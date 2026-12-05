@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Door Keys settings - see {@link DoorKeysFeature}'s class doc for the real noamm-ported
- *  highlight this is built on. Ships disabled by default, same as every other new feature in this mod. */
+/** Persisted Door Keys settings (see {@link DoorKeysFeature}). Disabled by default. */
 public final class DoorKeysConfig {
 
     private static final Path CONFIG_PATH =
@@ -25,23 +24,18 @@ public final class DoorKeysConfig {
     private boolean highlightWither = true;
     private boolean highlightBlood = true;
     private boolean showTracer = true;
-    /** killer560 (2026-09-20): tracer thickness setting. Visual only, both builds. */
+    /** Tracer thickness setting. Visual only, both builds. */
     private float tracerThickness = 2f;
     /** Cheat build only: draw the key box + tracer through walls. Ships OFF. */
     private boolean throughWalls = false;
-    /**
-     * How the pickup range is shown (killer560, 2026-10-15: "For door keys if it is on have a toggle for sphere or
-     * radius. Radius is just a circle drawn at its height. Sphere would be a shaded sphere where if i go inside it then
-     * I get the key."): {@link #RANGE_RADIUS} the flat circle, {@link #RANGE_SPHERE} a shaded sphere of the same radius
-     * around the key.
-     */
+    /** How the pickup range is shown: {@link #RANGE_RADIUS} a flat circle drawn at its height, {@link #RANGE_SPHERE} a shaded
+     *  sphere of the same radius around the key (inside it you get the key). */
     private int rangeStyle = RANGE_RADIUS;
     public static final int RANGE_RADIUS = 0;
     public static final int RANGE_SPHERE = 1;
-    /** "Radius" was renamed "Circle" on 2026-11-01: the Radius is now its own setting, applied to both styles. */
+    /** Old saved value "Radius" is now "Circle" (the Radius is its own setting, applied to both styles). */
     public static final String[] RANGE_STYLE_NAMES = {"Circle", "Sphere"};
-    /** The circle's / sphere's radius in blocks; {@link #RADIUS_PICKUP} (0) follows the key pickup range (killer560,
-     *  2026-11-01: "the radius should apply for the sphere and the circle options"). */
+    /** The circle's / sphere's radius in blocks; {@link #RADIUS_PICKUP} (0) follows the key pickup range. */
     public static final float RADIUS_PICKUP = 0f;
     public static final float MIN_RADIUS = 1f;
     public static final float MAX_RADIUS = 10f;
@@ -49,12 +43,10 @@ public final class DoorKeysConfig {
 
     public static final float MIN_CIRCLE_THICKNESS = 1f;
     public static final float MAX_CIRCLE_THICKNESS = 10f;
-    /** How far the Radius circle is moved from its default height, in blocks (killer560, 2026-10-18: "The key's outline
-     *  for the circle is too low"). The default height is the middle of the key stand's box. */
+    /** How far the Radius circle is moved from its default height (the middle of the key stand's box), in blocks. */
     public static final float MIN_CIRCLE_LIFT = -2f;
     public static final float MAX_CIRCLE_LIFT = 3f;
-    /** Color 0 means "the key's own color" at 50% alpha (black for a Wither Key, red for a Blood Key; killer560,
-     *  2026-11-01: "Make the circles default 50% alpha on full black ... For blood ... the red for the ring at 50%"). */
+    /** Color 0 means "the key's own color" at 50% alpha (black for a Wither Key, red for a Blood Key). */
     public static final int COLOR_AUTO = 0;
     private float circleThickness = 7f;
     private float circleLift = 0.0f;

@@ -35,46 +35,16 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Auto Boulder: get the Boulder room's reward chest, then walk back out so he can etherwarp again.
+ * Auto Boulder: gets the Boulder room's reward chest, then walks back out so he can etherwarp again.
  *
- * <p>killer560 (2026-10-06): "first detect if i have secret aura on or not, if i do then once I interactive map to the
- * room or walk into it then it should walk straight forward toward those iron bars at the back ... it can just run on
- * the barrier blocks and it should be able to reach the chest if it runs all the way forward ... If i dont have secret
- * auras on then it needs to pathfind to the buttons that it actually needs ... that pathfinding needs to look legit ...
- * after it gets both it needs to run back out of the room such that I am able to etherwarp again."
- *
- * <h2>Starting</h2>
- * It starts when he walks into the room (the live map names it), or when an Interactive Map path ends at Boulder's
- * doorway spot (relative 15,68,-2, which the map files under the tile next door) - the {@code ClearExecutor.arrivalSeq}
- * trigger Auto Teleport Maze uses. Never while the map is still moving him.
- *
- * <h2>Secret Aura ON (checked once, at the start, with {@code CheatUtilsConfig.isSecretAuraEnabled})</h2>
- * The doorway opens at roof height: the box grid is roofed with barrier at relative y 68, and at the far end the roof
- * meets a block wall topped by iron bars (relative z 27), directly over the alcove holding the chest (15,66,29). Standing
- * against that wall his eye is about 4.4 from the chest's box (Map Logger capture, decoded), inside the 4.5 reach. So he
- * turns smoothly to face along the room toward the chest's column, holds forward and sprint, and lets go of both the
- * moment the chest is inside Secret Aura's range - Secret Aura does the click. No button is pressed. If he is not on
- * the roof (he fell, or came in some other way) the room is played as with Secret Aura off.
- *
- * <h2>Secret Aura OFF</h2>
- * The buttons {@link BoulderSolverFeature} names - only those, one at a time, each once its button exists (it is laid
- * after the box before it moves) - then the chest. Each is reached by {@link BoulderPath}, which plans across heights,
- * so the walk from the doorway takes the stairs down instead of dropping through a hole in the roof; it never stands on
- * the barrier roof. The walk is smooth: {@link HumanLook} turns (eased, capped, on the mouse grid), forward held only
- * while roughly facing the way, sprint only on a long straight. At a button he turns to look at it and presses only
- * when the crosshair ray actually hits it, on a tick where he did not turn - the use packet carries what the previous
- * movement packet already reported. The chest is opened the same way.
- *
- * <h2>Out</h2>
- * Then he walks back to the doorway and on out until the live map no longer files him under Boulder (where etherwarp
- * is refused) - up the stairs in the legit mode, back along the roof in the aura one.
- *
- * <h2>Safety</h2>
- * Movement is the forward and sprint keys and rotation only - nothing written to position or velocity. The body turns
- * through {@link BodyAim} with the camera held by {@link ViewFreeze}, and after the room the body is turned back to his
- * view at the same human pace before the camera is released (no snap). Any of S/A/D/jump pressed after it started, or a
- * screen, stops or pauses it. A server position correction never does (mod rule, 2026-10-06): it posts a chat line, plays
- * the correction alarm, and the walk is planned again from where the server put him. Every stage change and refusal is an INFO line.
+ * <p>Starts when he walks into the room, when an Interactive Map path ends at the doorway spot (relative 15,68,-2), or
+ * after any server teleport that leaves him there. Never while the map is still moving him.
+ * <p>Secret Aura on: holds forward and sprint along the barrier roof until the chest is in Secret Aura's range, which
+ * does the click. Off: presses the buttons {@link BoulderSolverFeature} names, one at a time, along {@link BoulderPath},
+ * then opens the chest; turns go through {@link HumanLook} and presses need the crosshair on the target.
+ * <p>Then it walks out until the live map no longer files him under Boulder.
+ * <p>Safety: forward and sprint keys and rotation only, the camera held by {@link ViewFreeze}; S/A/D/jump or a screen
+ * stops it. A server correction never does: it is reported and the walk is planned again.
  */
 public final class AutoBoulder {
 
@@ -90,7 +60,7 @@ public final class AutoBoulder {
     /** Press / open from a standing eye within this of the box when there is such a spot; else {@link #REACH_LOOSE}. */
     private static final double REACH_SNUG = 3.3;
     private static final double REACH_LOOSE = 4.0;
-    /** Boulder's reward chest, room-relative: the back alcove (SimBoulderPuzzle.CHEST_SPOT, and his Hypixel log). */
+    /** Boulder's reward chest, room-relative: the back alcove (SimBoulderPuzzle.CHEST_SPOT). */
     private static final int[] KNOWN_CHEST_REL = {15, 66, 29};
     private static final long BUTTON_WAIT_MS = 3000L;
     private static final long SOLVER_WAIT_MS = 4000L;
@@ -98,8 +68,7 @@ public final class AutoBoulder {
     private static final long AURA_WAIT_BASE_MS = 1000L;
     private static final long ROOM_TIMEOUT_MS = 120_000L;
     private static final int MAX_REPLANS = 3;
-    /** Eye-to-box distance to the chest from against the bars, measured 4.29-4.42 (93-solve-boulder-aura, 2026-10-06):
-     *  an aura range under this cannot take it from there. */
+    /** Eye-to-box distance to the chest from against the bars, measured 4.29-4.42: an aura range under this cannot take it from there. */
     private static final double AURA_CHEST_REACH = 4.4;
     private static final long PLAN_RETRY_MS = 250L;
     private static final long PLAN_GIVE_UP_MS = 2500L;
@@ -151,7 +120,7 @@ public final class AutoBoulder {
     private static long buttonMissingSinceMs = 0L;
     private static long pushStartMs = 0L;
     /** util/ServerLag readings taken with stageStartMs, pushStartMs and buttonMissingSinceMs: each wait measures the
-     *  time the server has had ({@code ServerLag.serverMsSince}), so a server stall never runs one out (2026-10-15). */
+     *  time the server has had ({@code ServerLag.serverMsSince}), so a server stall never runs one out. */
     private static long stageLag = 0L;
     private static long pushLag = 0L;
     private static long buttonLag = 0L;
@@ -212,9 +181,8 @@ public final class AutoBoulder {
     private static boolean testRunning = false;
 
     /**
-     * For the testkit's GrimAC case (1016-grim-puzzle-speed): run out toward {@code target} every tick, exactly as the
-     * room's run out does (turn at the human pace with the camera held, forward and sprint once facing it), with no room
-     * around it - a dedicated test server has no Boulder. Null ends it: keys up, the body turned back under the view.
+     * For the testkit's GrimAC case: run out toward {@code target} every tick, as the room's run out does, with no room
+     * around it (a dedicated test server has no Boulder). Null ends it: keys up, the body turned back under the view.
      */
     public static void testRunTo(Vec3 target) {
         testTarget = target;
@@ -362,9 +330,8 @@ public final class AutoBoulder {
         }
         if (correction) {
             correction = false;
-            // Mod rule (killer560, 2026-10-06): a correction never stops an auto - chat line + alarm, then carry on from
-            // where the server put him. A walk is planned again from here (not counted against MAX_REPLANS); the run to
-            // the bars steers from the live position every tick anyway.
+            // A correction never stops an auto: chat line + alarm, then carry on from where the server put him. A walk is planned
+            // again from here (not counted against MAX_REPLANS).
             ServerCorrections.report("Auto Boulder", (walking ? "walking to " + walkLabel : "on the run to the bars")
                     + " - planning again from here", ServerCorrections.lastMoveDistance());
             LOGGER.info("[AutoPuzzles] Boulder: server correction of {} blocks in stage {} - now at {} (tick {})",
@@ -414,14 +381,8 @@ public final class AutoBoulder {
     }
 
     /**
-     * Boulder's clay/rotation when a teleport has just put him on its doorway spot, else null.
-     *
-     * <p>killer560 (2026-10-15): "Auto boulder does not work if i ehterwarp to the room on interactive map but it does if
-     * i step into the room." The doorway spot the map lands on (relative 15, 68, -2) is filed by the live map under the
-     * tile NEXT door, so "he is in the room" never starts it there; the one other start was ClearExecutor's arrival
-     * counter, which only moves when a path ends within 1.5 blocks of its last planned landing ("ended N blocks from the
-     * planned landing" moves nothing) - and not at all for an etherwarp of his own. Now ANY server teleport (every map
-     * hop, every etherwarp) that leaves him on that spot starts it, once he is on the ground with no map path running.
+     * Boulder's clay/rotation when a teleport has just put him on its doorway spot, else null. The live map files that spot
+     * under the next tile, so "he is in the room" never starts it there.
      */
     private static int[] mapArrivalAtDoor(LocalPlayer player) {
         long now = System.currentTimeMillis();
@@ -546,12 +507,8 @@ public final class AutoBoulder {
                         found.size(), AutoPuzzleUtil.fmt(bestRel));
             }
             if (bestRel == null) {
-                // Boulder has one layout and its chest is always in the back alcove, relative (15, 66, 29) - read off his
-                // Hypixel run (Mod Only Test 2026-10-19 15:51:39) and the sim's CHEST_SPOT. After a map warp onto the
-                // doorway the far end of the room had not reached the client yet: the chunks read loaded but the chest
-                // block was not in them, and the auto stood at the doorway for 12 s "looking again every 20 ticks" until
-                // the blocks arrived (15:51:27 -> 15:51:39), which read as waiting for him to walk in. Go for the known
-                // spot now; the run to the bars and Secret Aura only need where it is.
+                // Boulder has one layout and its chest is always in the back alcove, relative (15, 66, 29). After a map warp the far
+                // end may not have reached the client yet, so go for the known spot rather than wait for the chest block.
                 bestRel = new BlockPos(KNOWN_CHEST_REL[0], KNOWN_CHEST_REL[1], KNOWN_CHEST_REL[2]);
                 LOGGER.info("[AutoPuzzles] Boulder: no chest block in the client's copy of the room yet - going for "
                         + "Boulder's known chest spot (relative {}, {}, {}) instead of waiting for the blocks to arrive",
@@ -568,8 +525,7 @@ public final class AutoBoulder {
             advance(Stage.DONE, "this room's chest was already taken");
             return;
         }
-        // Whether Secret Aura will actually OPEN this chest, not just whether it is switched on (killer560,
-        // 2026-10-06: "if I have chest aura off as well then it needs to go and press the buttons").
+        // Whether Secret Aura will actually open this chest, not just whether it is switched on.
         String refusal = SecretAuraFeature.chestRefusal(client, AURA_CHEST_REACH);
         boolean aura = refusal == null;
         double roofY = PuzzleCoords.real(15, ROOF_FEET_REL, 0, cr).getY();
@@ -646,11 +602,8 @@ public final class AutoBoulder {
         float yaw = AutoPuzzleUtil.direction(player.getEyePosition(), aim)[0];
         LOOK.begin("bars");
         turnToward(client, player, yaw, 10f);
-        // Forward AND sprint from the very first tick to the bars (killer560, 2026-10-06: sprinting the whole time).
-        // He is already roughly facing down the room on the way in; the turn finishes while he runs.
-        // But only once he faces roughly down the room: the map can leave him at the doorway facing along the corridor
-        // he came in by, and forward held through the turn ran him 4 blocks the wrong way into a wall outside the room,
-        // and Auto Boulder gave up (fullclear-1016 runs 055 and 057, both at the north door of a rotation-0 Boulder).
+        // Forward and sprint from the first tick, but only once he faces roughly down the room: forward held through the turn
+        // from a doorway facing along the corridor runs him into a wall.
         boolean forward = Math.abs(net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot())) <= FACING_TOLERANCE;
         if (!Boolean.valueOf(forward).equals(loggedBarsForward)) {
             loggedBarsForward = forward;
@@ -734,12 +687,8 @@ public final class AutoBoulder {
             }
             RoomEntry here = LiveMapFeature.currentRoomEntry();
             if (!sawSolution && (here == null || !ROOM.equals(here.name)) && rel(player).getZ() < 1) {
-                // THE SOLVER ONLY READS THE BOXES FROM INSIDE THE ROOM. 142-sim-autopilot2 (2026-10-06): the map put
-                // him on Boulder's doorway spot (relative z -2), which the live map files under the tile next door;
-                // Boulder Solver scans only while the live map says Boulder, so it never read the arrangement, the
-                // 4 s wait ran out where he stood, and with the boxes unmoved "no walkable spot has the reward chest
-                // in reach and in sight". He walks in first (the nearest spot inside the tile, as he would), and the
-                // solver's wait starts there. Same on Hypixel: the map lands on the doorway there too.
+                // The solver only reads the boxes from inside the room, but the map can put him on the doorway spot, which it files
+                // under the next tile. He walks in first (the nearest spot inside the tile) and the solver's wait starts there.
                 pushStartMs = System.currentTimeMillis();
                 pushLag = com.killer560.hub.util.ServerLag.mark();
                 if (walking) {
@@ -786,9 +735,8 @@ public final class AutoBoulder {
         }
         buttonMissingSinceMs = 0L;
         if (boxHashAtPress != 0) {
-            // The box the last press moved reaches the client a few ticks later; a walk planned before that plans
-            // round where it used to be (2026-10-06 run: "no walk", 223 nodes, the very tick of the press). Waited for
-            // by what it is - a box layer that has changed - not a fixed 400 ms (killer560's rule: no fixed waits).
+            // The box the last press moved reaches the client a few ticks later, and a walk planned before that plans round where
+            // it was. Wait for the box layer to change, not a fixed time.
             if (boxHash(client) == boxHashAtPress
                     && com.killer560.hub.util.ServerLag.serverMsSince(lastPressMs, pressLag) < BOX_MOVE_TIMEOUT_MS) {
                 releaseKeys(client);
@@ -827,8 +775,7 @@ public final class AutoBoulder {
     }
 
     /**
-     * Walks to a spot with {@code target} in reach and in sight, turns to look at it, and right-clicks it when the
-     * crosshair is on it.
+     * Walks to a spot with {@code target} in reach and in sight, turns to it, and right-clicks it when the crosshair is on it.
      *
      * @return true on the tick the click was sent
      */
@@ -972,11 +919,8 @@ public final class AutoBoulder {
         }
         var b = shape.bounds();
         java.util.concurrent.ThreadLocalRandom r = java.util.concurrent.ThreadLocalRandom.current();
-        // A point he can actually SEE from here. The walk stops once the outline's middle is in sight, but a random
-        // point of the outline can be behind a stair edge: 93-solve-boulder-mapdoor (2026-10-06) stood 2.2 blocks
-        // below and beside the alcove's chest, aimed at a point the step hid, and gave up "could not get the crosshair
-        // onto the reward chest in 60 ticks" with the chest in plain sight. Up to eight tries, else the middle, which
-        // sees() already checked.
+        // A point he can actually see from here: a random point of the outline can be behind a stair edge. Up to eight tries,
+        // else the middle, which sees() already checked.
         Vec3 eye = client.player.getEyePosition();
         for (int i = 0; i < 8; i++) {
             double fx = 0.2 + 0.6 * r.nextDouble();
@@ -1087,16 +1031,8 @@ public final class AutoBoulder {
     }
 
     /**
-     * The point the run out aims at: past the doorway gap, on the doorway's center line, at his feet height.
-     *
-     * <p>Why a run and not the path (killer560, 2026-10-16: "the boulder pathfinder broke going out, it didn't just run
-     * in and out"). The way out from the bars is a straight line along the roof, and the walk followed it as 30 path
-     * points with a 1.2-block pursuit carrot and a "more than 1.6 off the segment means pushed" test. At his sim speed
-     * (600, about 1.7 blocks a tick sprinting) the carrot is less than a tick ahead and each tick's turn is an eased
-     * fraction of what is left, so the steering lagged a tick behind and swung across the line wider every tick until the
-     * test called it "pushed off the path" - a re-plan from a standstill, three times, then up to giving up
-     * (93-solve-boulder-speed on main: 4 of 4 runs, the trace in that case's log). Nothing pushed him. Aimed at one point
-     * far ahead there is nothing to swing across: the run in already worked that way, and the run out now does too.
+     * The point the run out aims at: past the doorway gap, on the doorway's center line, at his feet height. A single far
+     * point, because following the path with a short carrot at his sim speed swung across the line and read as "pushed".
      */
     private static Vec3 outPoint() {
         // Relative x 15 is the middle of the doorway's three columns, so its block center is the doorway's center line,
@@ -1273,10 +1209,8 @@ public final class AutoBoulder {
         // Blocks a tick: at his sim speed (600) a sprint covers ~1.7 a tick, and every distance below that was tuned for
         // a walk (0.2) scales with it.
         double speed = Math.hypot(player.getDeltaMovement().x, player.getDeltaMovement().z);
-        // Advance past points he has reached; skip ahead to a nearer later one (a corner he cut).
-        // A stair point is only passed by standing on it: taken early from the floor beside it, the next step is aimed at
-        // across the stair's side and he walks off it (2026-10-16, a fall off the side of the stairs and 30 ticks into
-        // their wall).
+        // Advance past points he has reached; skip ahead to a nearer later one. A stair point is only passed by standing on
+        // it, or the next step is aimed across the stair's side and he walks off it.
         while (ptIdx < pts.size() - 1 && (stairPoint(ptIdx)
                 ? hdist(p, pts.get(ptIdx)) < 0.45 && Math.abs(p.y - pts.get(ptIdx).y) < 0.6
                 : hdist(p, pts.get(ptIdx)) < Math.max(0.75, speed) || passed(p, ptIdx))) {
@@ -1316,10 +1250,8 @@ public final class AutoBoulder {
             replanOrFail(client, player);
             return;
         }
-        // Pure pursuit: a carrot 1.2 blocks along the path from the point he is heading for - and at least three ticks
-        // of travel ahead, or at his sim speed it sits under a tick away and the eased turn swings across the line. The
-        // path is already pulled tight (simplify), so a point left in it is a real corner, and the carrot never goes
-        // round one: aimed past a corner he would cut it into the box.
+        // Pure pursuit: a carrot 1.2 blocks along the path and at least three ticks of travel ahead, else at his sim speed it
+        // sits under a tick away and the eased turn swings across the line. The path is pulled tight, so it never goes round a corner.
         Vec3 carrot = pts.get(ptIdx);
         double budget = Math.max(1.2, Math.min(4.0, speed * 3.0)) - hdist(p, carrot);
         for (int i = ptIdx + 1; i < pts.size() && budget > 0; i++) {
@@ -1372,11 +1304,8 @@ public final class AutoBoulder {
             client.options.keySprint.setDown(true);
             return;
         }
-        // Forward only while he is slower than his heading error allows: square on, any speed; a turn under way, a
-        // walk's pace; further off, he turns where he stands. At a vanilla sprint (0.28) only the last rule ever bites,
-        // which is the old "forward within 55 degrees"; at his sim speed (1.7) the others stop him overshooting a point
-        // and circling it while the eased turn catches up (93-solve-boulder-speed-buttons, 2026-10-16: 25 ticks circling
-        // the stair top, yaw -27 to -709).
+        // Forward only while he is slower than his heading error allows: square on, any speed; mid-turn, a walk's pace;
+        // further off, he turns where he stands. Stops him overshooting and circling a point at his sim speed.
         double allowed = err < 15f ? Double.MAX_VALUE : err < 35f ? 0.6 : err < 55f ? 0.3 : 0.0;
         if (stairPoint(ptIdx) && err >= 12f) {
             allowed = 0.0; // a stair is one block wide: square on to it before the step
@@ -1386,26 +1315,20 @@ public final class AutoBoulder {
         }
         boolean coast = mustCoast(p, speed);
         boolean forward = speed < allowed && !coast;
-        // Fast (more than twice a vanilla walk's attribute; his sim's 600 is 0.6): one tick of W alone carries him ~1.7
-        // blocks, so in the box maze a corner, a one-wide stair or the end cannot be met by letting go of W - he slid
-        // past corners, fell off the side of the stairs and pressed into their wall (93-solve-boulder-speed-buttons,
-        // 2026-10-16: 0 of 4 runs with sprint-and-coast, every one re-planned). So a fast walk on the path is a SNEAKING
-        // walk, ~0.4 a tick (8 blocks a second, still faster than a vanilla sprint), which the follower holds like a
-        // vanilla sprint and which keeps him on a stair's edge as it does a player. The sprint key stays held. The run
-        // out at the end (runOut) is a real sprint. Discrete keys; at a vanilla speed nothing here changes.
+        // Fast (over twice a vanilla walk's attribute): one tick of W alone carries him ~1.7 blocks, so corners and stairs
+        // cannot be met by letting go of W. A fast walk on the path is therefore a sneaking walk (~0.4 a tick) held like a
+        // vanilla sprint; the sprint key stays held. The run out (runOut) is a real sprint. Discrete keys.
         boolean fast = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) > 0.2;
         boolean creeping = fast && allowed > 0.0;
         if (creeping) {
-            // A turn of more than 25 degrees is mostly made standing: at ~0.4 a tick the eased turn would otherwise carry
-            // him a block and a half past a corner (2026-10-16, the first corner off the doorway, 1.7 off the line).
+            // A turn of more than 25 degrees is mostly made standing: at ~0.4 a tick the eased turn would carry him past a corner.
             forward = err < 25f || err < 55f && speed < 0.15;
         }
         LOGGER.debug("[AutoPuzzles] Boulder: walk tick - point {} of {}, {} left, speed {}, yaw error {}, forward {},"
                 + " coast {}, creep {}", ptIdx, pts.size(), remaining, speed, err, forward, coast, creeping);
         creep(client, creeping || fast && sneakByUs && !player.onGround());
         client.options.keyUp.setDown(forward);
-        // Sprinting whenever he walks (killer560, 2026-10-15: "make sure that it is sprinting not walking"); it was
-        // only on a long straight, so the stair walk and every short leg in button mode went at walking pace.
+        // Sprinting whenever he walks, so the stair walk and every short leg in button mode are not at walking pace.
         client.options.keySprint.setDown(forward);
     }
 
@@ -1453,10 +1376,8 @@ public final class AutoBoulder {
     private static final double V_END = 0.3;
 
     /**
-     * The planner's cell-by-cell path pulled tight: from each kept point, the furthest later one reachable in a straight
-     * line on the same level with room for his body (the line and 0.35 either side standable at that height), so what
-     * is left is the real corners and every change of height. On a cell path at his sim speed every grid step read as a
-     * turn - the steering zig-zagged and pressed into box corners (93-solve-boulder-speed-buttons, 2026-10-16).
+     * The planner's cell path pulled tight: from each kept point, the furthest later one reachable in a straight line on
+     * the same level with room for his body, so what is left is the real corners and every change of height.
      */
     private static List<Vec3> simplify(BoulderPath grid, List<Vec3> raw) {
         if (raw.size() < 3) {
@@ -1589,25 +1510,18 @@ public final class AutoBoulder {
     }
 
     /**
-     * One human step toward (yaw, pitch). Secret Aura off: his REAL rotation, camera and all - he actually looks
-     * where he walks and at what he clicks (killer560: "it needs to have the player actually looking at the button").
-     * Secret Aura's run: the body through {@link BodyAim}, camera held.
+     * One human step toward (yaw, pitch). Secret Aura off: his real rotation, camera and all, so he looks where he walks
+     * and at what he clicks. Secret Aura's run: the body through {@link BodyAim}, camera held.
      */
     private static void turnToward(Minecraft client, LocalPlayer player, float yaw, float pitch) {
         float[] next = LOOK.step(client, player.getYRot(), player.getXRot(), yaw, pitch);
         beginStep(player, next[0], next[1], !realCamera);
     }
 
-    // ------------------------------------------------------------------ the rotation, drawn per frame
-    //
-    // killer560 (2026-10-06): "The boulder turning is really choppy." Each tick's turn (up to 28 degrees) used to be
-    // written at once, so at a high frame rate the camera sat still for several frames and then jumped. Now a tick's
-    // step is only PLANNED in the tick (beginStep); every render frame (frame) draws the rotation part-way from where
-    // the step started to where it ends, by how far through the tick that frame is; and the next tick first finishes
-    // the step exactly (finishStep). So the camera moves every frame by one frame's share of a step; each tick's
-    // movement packet carries a rotation that was fully drawn, a whole number of mouse counts on from the one before
-    // (HumanLook); and a click - sent at the START of a tick, before that tick's movement packet - goes out only when
-    // the ray from the rotation the LAST packet reported hits the target as well as the one now on screen.
+    // ---- the rotation, drawn per frame
+    // A tick's step is only planned in the tick (beginStep); every render frame (frame) draws it part-way, and the next
+    // tick first finishes it exactly (finishStep). Each movement packet so carries a fully drawn rotation, a whole number
+    // of mouse counts on (HumanLook), and a click goes out only when the ray from the last reported rotation hits too.
 
     private static boolean stepping = false;
     private static boolean stepBody = false;
@@ -1769,8 +1683,7 @@ public final class AutoBoulder {
         LOGGER.info("[AutoPuzzles] Boulder: finished - {} ({} s after the start, {} press(es), mode {}, tick {})", why,
                 fmt((System.currentTimeMillis() - engagedMs) / 1000.0), presses, mode, tick());
         stage = Stage.DONE;
-        // Its last step is over: Auto Secret, Autopilot and Auto Routes carry on now, not AutoPuzzleActivity's 40-tick
-        // grace later (his 2026-10-16 log: "Auto Boulder is done - carrying on" 2 s after "finished").
+        // Its last step is over: Auto Secret, Autopilot and Auto Routes carry on now, not after AutoPuzzleActivity's 40-tick grace.
         AutoPuzzleActivity.ended();
     }
 

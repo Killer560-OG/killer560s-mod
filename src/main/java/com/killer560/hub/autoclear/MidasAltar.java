@@ -15,24 +15,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The King Midas altar: the gold-trimmed stone tomb in the middle of King Midas, which a Superboom has to open before the
- * room's mob spawns (killer560, 2026-10-19/20: "for king midas yellow room it needs to clear the room", "it still needs
- * to learn to superboom the crypt"; his screenshot: the central altar between the two red banners, at the end of the red
- * carpet, gold trim left and right and a skull on its front).
- *
- * <h2>Where it is (the room capture, {@code rooms/King_Midas.json}, taken in a real Hypixel dungeon)</h2>
- * A 5 x 7 stone-brick tomb at capture x 14..18, y 67..69, z 9..15 (the capture is 33 x 33 with a 1-block margin, so the
- * room's own x/z are one less: 13..17 and 8..14 of 0..30, centered on the room's x and on the carpet's axis). Its top is
- * a lid of 35 bottom smooth stone slabs at y 69 - the only smooth stone slabs in the whole capture. Gold blocks stand at
- * its four foot corners ((14|18, 67, 9|15)) and three more under the lid's front row at y 68 (x 15..17, z 14); the skull
- * (player_head, rotation 8) is at (16, 68, 15) on the front face, and the red carpet runs from the front out to z 20
- * (and a stub of it behind, z 7..8). The room database counts one crypt in King Midas: this is it.
- *
- * <h2>How it is found at run time</h2>
- * The room can be pasted at any rotation, so it is found by its blocks rather than by translated coordinates: the
- * largest horizontal run of bottom smooth stone slabs in the room's bounds that is bigger than any crypt lid
- * ({@code CryptScanner} stops at 20; this one is 35) and has a gold block directly under one of its slabs. Nothing else
- * in King Midas comes close, and the test is only ever asked inside King Midas.
+ * The King Midas altar: the gold-trimmed stone tomb a Superboom must open before the room's mob spawns.
+ * Found by its blocks at any rotation: the largest horizontal run of bottom smooth stone slabs in the room (bigger than
+ * any crypt lid) with a gold block directly under one of its slabs. Only ever asked inside King Midas.
  */
 final class MidasAltar {
 

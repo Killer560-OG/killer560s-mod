@@ -28,16 +28,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.function.Predicate;
 
 /**
- * Shared helpers for the Auto Puzzles ports - straight Java ports of the reference utilities the puzzle autos use
- * ({@code VecUtils.getDirection/getArrowDirection/getArrowOrigin/isPathClear/getVisiblePoint/getLook},
- * {@code TeleportUtils.getEtherwarpDirection/traverseVoxels}, {@code PlayerUtils.useItem/at/eyePosition},
- * {@code ItemUtils.isShortbow/hasTerminator}, {@code SwapManager}).
- * <p>
- * Rotation rule (this mod): a use-with-rotation never sends a wrapped/clamped yaw - the yaw used is
- * {@code currentYaw + wrapDegrees(targetYaw - currentYaw)}. The {@code useItem(yaw, pitch)} puts the rotation only
- * in the {@code ServerboundUseItemPacket}; vanilla 26.1.2 {@code MultiPlayerGameMode.useItem} builds that packet from
- * {@code player.getYRot()/getXRot()} inside the synchronous prediction lambda (javap-verified), so the rotation is set
- * for the duration of that one call and restored straight after - the camera never visibly moves.
+ * Shared helpers for the Auto Puzzles ports (aim vectors, etherwarp voxel walk, item use, swaps).
+ * A use-with-rotation never sends a wrapped yaw: it is {@code currentYaw + wrapDegrees(targetYaw - currentYaw)}, and the
+ * rotation is set only for the duration of the use packet's prediction call.
  */
 public final class AutoPuzzleUtil {
 
@@ -147,9 +140,8 @@ public final class AutoPuzzleUtil {
     }
 
     /** Right-click the held item with the given rotation on the use packet only (see class doc).
-     *  Passes through {@link ActionGate}; callers MUST treat false as "nothing was sent this tick" and must not
-     *  advance any cooldown / stage / one-shot state on it.
-     *  @return false if the gate held this tick back, or the server must hear the look first (util/RightClick): nothing sent */
+     *  Passes through {@link ActionGate}; false means nothing was sent this tick, so do not advance any state on it.
+     *  @return false if the gate held this tick back, or the server must hear the look first (util/RightClick) */
     public static boolean useItemRotated(Minecraft client, LocalPlayer player, float targetYaw, float targetPitch) {
         // A right click on a block may be waiting on the server for its second half while the server's look meets a block
         // (util/RightClick): a use now would be taken as that click's end. The body turns to the use's look now (camera
@@ -183,27 +175,9 @@ public final class AutoPuzzleUtil {
         float pitch = Mth.clamp(targetPitch, -90f, 90f);
         player.setYRot(yaw);
         player.setXRot(pitch);
-        // THE ROTATION IS LEFT WHERE THE SHOT NEEDED IT, ON PURPOSE. Do not "restore" it here.
-        //
-        // This used to set the aim, fire, and put the rotation back in a finally, so the aim existed only
-        // inside the use packet and the client never reported looking there. Measured 2026-09-27 against a
-        // live GrimAC: that drew a BadPacketsJ on EVERY shot - ten flags for ten shots - while a control
-        // firing the same item with no rotation at all was clean, and yaw alone and pitch alone each
-        // reproduced it. So it was the unreported aim, not the use, and not the size of the angle.
-        //
-        // Leaving it means the next tick's own sendPosition reports the rotation the ordinary way, which is
-        // what {@link #rotateCamera} has always done for Auto Teleport Maze - and that measured clean even at
-        // an instant 150 degrees, so a large turn in a movement packet is not itself the problem. Same run
-        // after this change: zero flags at 12 and at 150 degrees.
-        //
-        // One thing NOT tried, because it was measured and it was worse: sending a rotation packet first and
-        // then restoring. That produced 7-8 Post violations plus about 36 other flags, because the server then
-        // hears a turn, a use, and the turn snapping back inside one tick. AutoI4Feature#fireNoRotate is built
-        // that way and is worth re-measuring for the same reason.
-        //
-        // The visible cost is that he ends a shot facing the target. His CAMERA does not move - ViewFreeze
-        // above holds the view - but his body does, so a walk started right after a shot sets off in the new
-        // direction. That is the same trade rotateCamera already makes.
+        // The rotation is left where the shot needed it, on purpose: do not restore it here. Restoring made the aim exist only
+        // inside the use packet, which draws GrimAC BadPacketsJ on every shot. Left in place, the next tick's sendPosition
+        // reports it the ordinary way. His body ends a shot facing the target; the CAMERA does not move (ViewFreeze).
         com.killer560.hub.util.RightClick.beforeUse(client, player, yaw, pitch, "[AutoPuzzles] Use");
         LOGGER.info("[PuzzleUtil] use sent: item={} yaw={} pitch={} (was {}/{}) from {} sneaking={} tick={}",
                 heldName(player), fmt2(yaw), fmt2(pitch), fmt2(realYaw), fmt2(realPitch), fmt3(player.position()),
@@ -218,16 +192,9 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Visible camera rotation, unwrapped per this mod's rule.
-     * <p>
-     * The REAL yaw and pitch still move - the aim has to be real or the shot misses and the server sees something
-     * the client did not do. What changed (2026-09-27) is that his CAMERA no longer follows it: killer560, "if it
-     * goes to reposition I should have my camera put into a similar free state as ap3 so my vision isn't gonna
-     * give me epileptic attacks as it rotates everywhere."
-     * <p>
-     * {@link ViewFreeze} takes the view at the first rotation of a run and holds it for every one after, while his
-     * mouse keeps steering that held view. It is a LEASE, renewed on each rotation and lapsing by itself shortly
-     * after the solver stops, so a puzzle that is canceled or throws cannot leave him looking the wrong way.
+     * Visible camera rotation, unwrapped per this mod's rule. The real yaw and pitch move, but {@link ViewFreeze} holds the
+     * view from the first rotation of a run. The hold is a lease renewed on each rotation, so a canceled puzzle cannot leave
+     * him looking the wrong way.
      */
     public static void rotateCamera(LocalPlayer player, float targetYaw, float targetPitch) {
         ViewFreeze.hold(player.getYRot(), player.getXRot());
@@ -248,10 +215,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * The reference {@code player.at(pos)}: {@code BlockPos(x, ceil(y - 1), z) == pos} - or hovering up to {@link #LANDING_HOVER}
-     * over its top. An etherwarp lands him 0.05 over the block and gravity sets him down the tick after; the test read
-     * that landing tick as "not there yet", so every reposition saw its arrival a tick late (93-solve-*-timing,
-     * 2026-10-15: landing to the sneak let go 2 ticks on main).
+     * The reference {@code player.at(pos)}: {@code BlockPos(x, ceil(y - 1), z) == pos}, or hovering up to
+     * {@link #LANDING_HOVER} over its top, since an etherwarp lands him 0.05 over the block and gravity sets him down a tick later.
      */
     public static boolean at(LocalPlayer player, BlockPos pos) {
         BlockPos floor = new BlockPos(Mth.floor(player.getX()), (int) Math.floor(Math.ceil(player.getY() - 1.0)), Mth.floor(player.getZ()));
@@ -318,16 +283,9 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Finds a shortbow in the hotbar and swaps to it - the ONE way Auto Ice Path, Auto Blaze and Auto Creeper Beams
-     * get a bow into his hand.
-     *
-     * <p>A shortbow is any item whose lore has {@value #SHORTBOW_LORE} once color codes are stripped
-     * ({@link #loreContains}), which is how Hypixel marks every shortbow - the Terminator's lore carries it as a gold
-     * line under the name. Before 2026-10-04 only Auto Ice Path swapped; Auto Blaze and Auto Beams only checked the
-     * hand, so with the AOTV still held from the reposition they logged "not a shortbow" and never fired.
-     *
-     * <p>The swap is a plain selected-slot change ({@link #swapTo}, at most one a tick), so the shot belongs on a
-     * LATER tick: the slot packet goes out with this tick and a use sent in the same tick would race it.
+     * Finds a shortbow in the hotbar and swaps to it, the one way Auto Ice Path, Auto Blaze and Auto Creeper Beams get a bow.
+     * A shortbow is any item whose color-stripped lore has {@value #SHORTBOW_LORE} ({@link #loreContains}). The swap is a
+     * plain slot change ({@link #swapTo}), so the shot belongs on a later tick.
      */
     public static BowState holdShortbow(Minecraft client, LocalPlayer player) {
         if (isShortbow(player.getMainHandItem())) {
@@ -467,13 +425,9 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * The aim for an etherwarp that will actually LAND on {@code to}, for {@link AutoReposition}.
-     *
-     * <p>{@link #etherwarpDirection} is its top-center point sits exactly on the top face, which the voxel
-     * walk files under the air block above, so from above it never matches and what gets used is a point 0.001
-     * from an edge - a grazing aim that a rounding can put on the neighbor (the same fault
-     * {@code TeleportUtils.getEtherwarpDirection} documents and fixes). That one aims inside the face and checks the
-     * real hop, so it is tried first; the reference answer is the fallback so nothing that warped before stops warping.
+     * The aim for an etherwarp that will actually land on {@code to}, for {@link AutoReposition}. {@link #etherwarpDirection}
+     * aims at the top-center point, which the voxel walk files under the air above; this aims inside the face and checks the
+     * real hop, so it is tried first, with the reference answer as the fallback.
      */
     public static float[] etherwarpAim(Level level, LocalPlayer player, BlockPos to) {
         Vec3 eye = eyePosition(player, true);
@@ -551,21 +505,13 @@ public final class AutoPuzzleUtil {
                 & com.killer560.hub.livemap.autoclear.TeleportUtils.PASSABLE) != 0;
     }
 
-    // ------------------------------------------------------------------ Interactive Map pathing (killer560, 2026-09-27)
+    // ---- Interactive Map pathing
 
     /**
-     * Kicks off an Interactive-Map-powered walk to {@code target}, reusing {@code livemap.autoclear.ClearExecutor}
-     * exactly the way "Interactive Map" itself already walks a player into/out of a room
-     * ({@code AutoClearUtils.pathToRoom}/{@code pathToDoor} - same {@code ClearExecutor.etherPath} call). Gated on
-     * Interactive Map being ON (killer560, Auto Boulder: "if you are using interactive map it needs to walk to
-     * this if auto boulder is on") - with it off, {@code ClearExecutor}'s own tick handler cancels any queued path
-     * the very next tick regardless of who queued it, so this declines instead of fighting that.
-     * <p>
-     * {@code onArrive} runs once the walk is server-confirmed complete (same completion callback
-     * {@code AutoClearUtils.pathToDoor}'s "face the door on arrival" uses) - NOT merely once nodes are queued.
-     * @return true once a walk is queued (or the player was already there, which runs {@code onArrive} at once);
-     * false if nothing was started this tick (Interactive Map off, or already pathing) - callers should just try
-     * again on a later tick rather than treat false as a failure.
+     * Starts an Interactive-Map-powered walk to {@code target} through {@code livemap.autoclear.ClearExecutor.etherPath}.
+     * Declines when Interactive Map is off, since its own tick handler would cancel the path.
+     * {@code onArrive} runs once the walk is server-confirmed complete.
+     * @return true once a walk is queued (or he was already there); false if nothing started this tick, so try again later
      */
     public static boolean pathIfMapOn(BlockPos target, Runnable onArrive) {
         return pathIfMapOn(target, onArrive, false);
@@ -613,28 +559,19 @@ public final class AutoPuzzleUtil {
     /** True from a puzzle auto's own Interactive Map trip ({@link #pathIfMapOn}) until it is over. */
     private static boolean mapTripOurs = false;
 
-    // ------------------------------------------------------------------ chest secrets (killer560, 2026-09-27)
+    // ---- chest secrets
 
     /**
-     * The block reach the server actually enforces, squared.
-     *
-     * <p>Every puzzle auto carried its own constant - 36.0 (6.0 blocks) in Blaze, Boulder, Teleport Maze,
-     * Tic Tac Toe and the Quiz, 30.0 (5.48) in Weirdos and Water - and all of them measured to the block's
-     * CENTER, which reads up to half a block further still. Measured on a real server, the limit is 4.5 to the
-     * BOX and past it the server refuses the interaction outright. Those numbers were inherited from the reference and
-     * were never tied to the measurement.
-     *
-     * <p>One constant, derived from {@link CheatUtilsConfig#MEASURED_MAX_REACH}, so it cannot drift again.
+     * The block reach the server enforces, squared: 4.5 to the block's box, past which the interaction is refused.
+     * One constant derived from {@link CheatUtilsConfig#MEASURED_MAX_REACH}.
      */
     public static final double BLOCK_REACH_SQ =
             com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH
                     * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
 
     /**
-     * Nearest CHEST/TRAPPED_CHEST within {@code rangeSq} of the player's eyes, or null. Same block-type scan
-     * {@link com.killer560.hub.cheatutils.SecretAuraFeature} uses, but self-contained: this is for autos (Boulder /
-     * Teleport Maze / Tic Tac Toe / Higher-Lower) that must aura a chest of their own "even if secret aura is off"
-     * (killer560, Auto Boulder). Never depends on Secret Aura being enabled or on its done-tracking.
+     * Nearest CHEST/TRAPPED_CHEST within {@code rangeSq} of the player's eyes, or null. Self-contained, for autos that
+     * aura a chest of their own even with Secret Aura off.
      */
     public static BlockPos nearestChest(Minecraft client, LocalPlayer player, double rangeSq) {
         Vec3 eye = player.getEyePosition();
@@ -662,16 +599,10 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Every CHEST / TRAPPED_CHEST inside a room-relative box, as world positions.
-     *
-     * <p>The corners go through {@link com.killer560.hub.puzzlesolvers.PuzzleCoords}, so the band carries the sim's
-     * floor shift and the room's rotation; the same call finds the same chest on Hypixel and in the sim. Asks each
-     * chunk section's palette first ({@code maybeHas}), the way Secret Waypoints' lever scan does, so a room with no
-     * chest costs a handful of palette checks rather than ~20,000 block reads.
-     *
-     * <p>Returns {@code null} - "not known yet, ask again" - when any chunk under the box is not loaded on the client.
-     * A missing chunk reads as air, so a partial answer would be a confident "no chest there" (Reward Chest gave up with
-     * "no reward chest appeared") or the wrong chest (Boulder takes the furthest one it can see).
+     * Every CHEST / TRAPPED_CHEST inside a room-relative box, as world positions. The corners go through
+     * {@link com.killer560.hub.puzzlesolvers.PuzzleCoords} (sim shift and room rotation), and each chunk section's palette is
+     * asked first ({@code maybeHas}). Null, "not known yet", when any chunk under the box is not loaded, since a missing
+     * chunk reads as air.
      */
     public static java.util.List<BlockPos> chestsInRoom(Level level, int[] clayAndRotation, int relMinX, int relMinY,
                                                         int relMinZ, int relMaxX, int relMaxY, int relMaxZ) {
@@ -733,10 +664,9 @@ public final class AutoPuzzleUtil {
     // ------------------------------------------------------------------ standing spots in reach of a block
 
     /**
-     * Standable blocks (solid, two clear above, etherwarpable, inside the live map's room when it knows one) from
-     * which BOTH the standing and the sneaking eye reach every one of {@code targets}' boxes within {@code reach}.
-     * {@code needSight}: the standing eye must also see each target's center (the target itself or nothing hit
-     * first). Ordered nearest-to-{@code prefer} first. The same rules Auto Blaze's aura spots use, for any block.
+     * Standable blocks (solid, two clear above, etherwarpable, inside the live map's room) from which both the standing and
+     * sneaking eye reach every target's box within {@code reach}; {@code needSight} also needs the standing eye to see each
+     * center. Nearest to {@code prefer} first.
      */
     public static java.util.List<BlockPos> reachSpots(Minecraft client, java.util.List<BlockPos> targets, double reach,
                                                      boolean needSight, Vec3 prefer) {
@@ -805,9 +735,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * A first etherwarp for when none of {@code goals} can be aimed at from here: the standable block (within 10 of a
-     * goal) that he CAN warp onto and from whose sneaking eye a goal can be warped onto. Null when there is none. A
-     * covered alcove (Tic Tac Toe's secret, 93-solve-tictactoe-grab 2026-10-15) has no line in from the board.
+     * A first etherwarp for when none of {@code goals} can be aimed at from here: the standable block (within 10 of a goal)
+     * he can warp onto and from whose sneaking eye a goal can be warped onto, or null. A covered alcove has no line in.
      */
     public static BlockPos hopToward(Minecraft client, LocalPlayer player, java.util.List<BlockPos> goals) {
         if (client.level == null) {
@@ -858,12 +787,9 @@ public final class AutoPuzzleUtil {
                 || (hit instanceof BlockHitResult b && b.getBlockPos().equals(target));
     }
 
-    /** Claims this client tick's single automated interaction for the puzzle autos.
-     *  <p>
-     *  Every {@link #interactBlock} caller must pass this FIRST, as its very last check before it touches its own
-     *  attempt counter / one-shot / cooldown state, so a denied tick costs the feature nothing. The gate is not
-     *  inside {@code interactBlock} itself because its {@code false} already means "this block has no shape", which
-     *  callers treat as a permanent failure (burn the attempt, stop the room) - the opposite of "retry next tick".
+    /** Claims this client tick's single automated interaction for the puzzle autos. Every {@link #interactBlock} caller passes
+     *  this first, as its last check before touching its own attempt state, so a denied tick costs nothing: it is not inside
+     *  {@code interactBlock} because that returns false for "no shape", a permanent failure.
      *  @return true at most once per client tick, mod-wide */
     public static boolean gateWorldClick() {
         if (!ActionGate.tryAct(ActionGate.Actor.PUZZLE_WORLD)) {
@@ -873,8 +799,8 @@ public final class AutoPuzzleUtil {
             }
             return false;
         }
-        // Every puzzle click claims this gate, so the click-only autos (Quiz, Three Weirdos) read as working too;
-        // they never move him, and 93-solve-quiz/-threeweirdos found them invisible to the hold (2026-10-15).
+        // Every puzzle click claims this gate, so the click-only autos (Quiz, Three Weirdos) read as working too, though they
+        // never move him.
         AutoPuzzleActivity.note(AutoPuzzleActivity.GENERIC);
         return true;
     }
@@ -887,10 +813,8 @@ public final class AutoPuzzleUtil {
     static void turnTick(Minecraft client) {
         TURN.tick(client.player);
         if (mapTripOurs) {
-            // A trip a puzzle auto asked the Interactive Map for lands him where the auto wanted him: its landings are the
-            // auto's own, so the gate's 6-tick teleport settle must not hold the auto's next shot or warp (Lower Blaze's
-            // far-spot walks, 93-solve-lowerblaze-timing 2026-10-15: every warp 6 ticks after the map's landing). Renewed
-            // every tick of the trip and once more on its last, so the waiver outlasts the settle the landing starts.
+            // A trip asked of the Interactive Map lands him where the auto wanted him, so the gate's 6-tick teleport settle must not
+            // hold the auto's next shot or warp. Renewed every tick of the trip and once on its last.
             com.killer560.hub.util.ActionGate.expectSelfTeleport(ActionGate.Actor.PUZZLE_WORLD, ActionGate.TELEPORT_SETTLE_TICKS);
             if (!com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
                 mapTripOurs = false;
@@ -899,10 +823,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * {@link #gateWorldClick()} for a click on {@code pos}, which may be anywhere around him (these autos pick blocks
-     * by reach, not by the crosshair): false also when the reported look does not reach it, in which case the BODY
-     * was turned to it this tick and the click goes on a later tick - "held back, retry", exactly like a denied gate.
-     * A block use the reported look misses draws GrimAC RotationPlace (testkit 419, 2026-10-07).
+     * {@link #gateWorldClick()} for a click on {@code pos}: false also when the reported look does not reach it, in which
+     * case the body was turned to it this tick and the click goes later. A block use the reported look misses draws GrimAC RotationPlace.
      */
     public static boolean gateWorldClick(Minecraft client, BlockPos pos) {
         if (!gateWorldClick()) {
@@ -926,11 +848,8 @@ public final class AutoPuzzleUtil {
             }
             return false;
         }
-        // The body meets it, but the server judges the click by the look it last HEARD. An auto that turned the body
-        // earlier in this very tick (Auto Water's prepare() on the tick after a landing) would otherwise click before the
-        // movement packet that reports the turn: killer560's Hypixel run 2026-10-18 19:25:17 and :19 clicked two wall levers
-        // with the heard look 0.00/14.57 and -180.00/14.57, three blocks off the lever, and the puzzle failed. Held back a
-        // tick; the turn is heard in this tick's movement packet and the click goes the next.
+        // The server judges the click by the look it last heard, so a body turned earlier this tick would click before the
+        // movement packet that reports it. Held back a tick: the turn is heard in this tick's packet and the click goes the next.
         boolean heard = heardLookMeets(client.player, client.player.getEyePosition(), pos);
         if (!heard && mayLog("click-heard " + pos.asLong())) {
             float[] h = com.killer560.hub.util.RightClick.heardLook();
@@ -943,10 +862,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Whether the look the server last heard in a movement packet ({@code util/RightClick.heardLook}, the body's look
-     * when nothing has been sent yet) meets {@code pos}'s shape from {@code eye}, within the distance to its surface and a
-     * block. A block click is judged against that look (GrimAC RotationPlace; Hypixel's own check), not the body's look
-     * this tick, which may have been turned since and not been reported yet.
+     * Whether the look the server last heard in a movement packet ({@code util/RightClick.heardLook}) meets {@code pos}'s shape
+     * from {@code eye}, within the distance to its surface and a block. A block click is judged against that look.
      */
     public static boolean heardLookMeets(LocalPlayer player, Vec3 eye, BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
@@ -976,10 +893,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Whether the look the server was last told (the BODY's, never the held camera's) meets {@code pos} within reach from
-     * where he stands: a click now is one the reported look makes, so {@link #gateWorldClick(Minecraft, BlockPos)} lets it
-     * straight through. The same test as {@code TurnFirst.readyBlock}, from his standing eye (a landing leaves him crouched
-     * for the one tick the release of sneak takes; the click goes once he stands).
+     * Whether the look the server was last told (the body's, never the camera's) meets {@code pos} within reach from where he
+     * stands, so {@link #gateWorldClick(Minecraft, BlockPos)} lets the click through. Same test as {@code TurnFirst.readyBlock}.
      */
     public static boolean aimedAt(LocalPlayer player, BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
@@ -999,10 +914,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * Turns the BODY onto {@code pos} from his standing eye, under {@code camera} (engaged here if it is not), so the next
-     * movement packet reports the look and the click on it can go the very next tick with no turn tick of its own - the
-     * way Auto Water readies its next lever (water-late-1015). Nothing is sent. No-op when he already looks at it.
-     * {@code camera} is only taken when no puzzle camera is held already.
+     * Turns the BODY onto {@code pos} from his standing eye, under {@code camera} (engaged if none is held), so the next
+     * movement packet reports the look and the click can go the very next tick. Nothing is sent; no-op when already looking at it.
      * @return true when the body was turned
      */
     static boolean aimBodyAt(LocalPlayer player, BlockPos pos, FreeCam camera) {
@@ -1031,9 +944,8 @@ public final class AutoPuzzleUtil {
     }
 
     /**
-     * {@link #aimBodyAt(LocalPlayer, BlockPos, FreeCam)} for an entity's box (a Three Weirdos NPC): the body turns onto
-     * the point of the box nearest the line to its center, so the interact the next tick meets it on the reported look
-     * (an interact the reported look misses is GrimAC Hitboxes) and needs no turn tick of its own.
+     * {@link #aimBodyAt(LocalPlayer, BlockPos, FreeCam)} for an entity's box (a Three Weirdos NPC): the body turns onto the
+     * point of the box nearest the line to its center, so the reported look meets it (else GrimAC Hitboxes).
      * @return true when the body was turned
      */
     static boolean aimBodyAt(LocalPlayer player, net.minecraft.world.phys.AABB box, FreeCam camera) {
@@ -1103,9 +1015,8 @@ public final class AutoPuzzleUtil {
         return heard;
     }
 
-    /** No-rotate block interact - same as {@code AutoPuzzlesFeature}'s:
-     *  {@code useItemOn} with the eye-to-shape-center ray clipped against the real shape, then a main-hand swing.
-     *  Callers must have claimed the tick with {@link #gateWorldClick()} first.
+    /** No-rotate block interact: {@code useItemOn} with the eye-to-shape-center ray clipped against the real shape, then a
+     *  main-hand swing. Callers claim the tick with {@link #gateWorldClick()} first.
      *  @return false (nothing sent) if the block has no shape */
     public static boolean interactBlock(Minecraft client, BlockPos pos) {
         AutoPuzzleActivity.note(AutoPuzzleActivity.GENERIC);
@@ -1122,9 +1033,8 @@ public final class AutoPuzzleUtil {
         Vec3 end = eyes.add(dir.scale(eyes.distanceTo(centre) + 1.5));
         BlockHitResult hit = shape.clip(eyes, end, pos);
         if (hit == null) {
-            // Only reached when the ray misses the outline entirely. These two paths ALREADY clip from the eye
-            // above, which is the thing that matters (see BlockHits and the PositionPlace measurement of
-            // 2026-09-28) - so this last-resort center is fine where it is and was deliberately left alone.
+            // Only reached when the ray misses the outline entirely. The two paths above already clip from the eye, which is what
+            // matters, so this last-resort center is left alone.
             hit = new BlockHitResult(centre, Direction.getApproximateNearest(eyes.subtract(centre)), pos, false);
         }
         double boxDistSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eyes, pos);

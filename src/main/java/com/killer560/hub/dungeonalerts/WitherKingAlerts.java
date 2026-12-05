@@ -18,15 +18,10 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Wither King Statue Box and Dimensional Slash Alert (the reference MasterMode7Features; featB-1108), both M7 phase 5 only.
- * <ul>
- * <li>Statue Box: a wire box (27 wide, from 8 below to 15.5 above the dragon's spawn point) in the dragon's color around each
- * statue still standing. A statue is gone once its block (the one Wither Dragons already watches, {@code statuePos}) went
- * from solid to air; seen every 5 ticks, drawn from five cached boxes.
- * <li>Dimensional Slash: glowstone the server places (not over packed ice) marks a slash zone, a 10-block cube around it;
- * standing in one shows "Dimensional Slash!" (at most every 15 ticks). Any glowstone leaving clears the zones. Zones are
- * read off block packets only while the switch is on, capped at 64.
- * </ul>
+ * Wither King Statue Box and Dimensional Slash Alert, both M7 phase 5 only. Statue Box: a wire box in the dragon's color around each
+ * statue still standing (gone once its {@code statuePos} block went solid to air; seen every 5 ticks, five cached boxes).
+ * Dimensional Slash: server-placed glowstone (not over packed ice) marks a 10-block cube zone; standing in one shows "Dimensional
+ * Slash!" (at most every 15 ticks). Any glowstone leaving clears the zones; read off block packets only while on, capped at 64.
  */
 final class WitherKingAlerts {
 

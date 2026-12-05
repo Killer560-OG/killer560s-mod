@@ -9,9 +9,8 @@ import java.util.function.Predicate;
 /**
  * Works out where the Egglocator's particle trail is heading. The trail does not reach the egg: Hypixel draws only the start of a
  * cubic Bezier curve from the player toward it, so the last particle is wherever the trail happened to be when it stopped, often
- * far short of the egg. This is the method (PolynomialFitter.kt's BezierFitter / ParticlePathBezierFitter and
- * LocationUtils.computePitchWeight, LGPL-2.1, read for behavior; written again here): fit a cubic in the particle's index to
- * each of x, y and z by least squares, then follow the fitted curve out to the parameter where the real curve ends.
+ * far short of the egg. The method: fit a cubic in the particle's index to each of x, y and z by least squares, then
+ * follow the fitted curve out to the parameter where the real curve ends.
  * <p>
  * That end parameter comes from the curve's start: the first control point sits a pitch-dependent distance from the player
  * ({@link #controlPointDistance}), the derivative of a cubic Bezier at 0 is 3 x (P1 - P0), so the curve's own end is at
@@ -66,9 +65,8 @@ final class TrailFitter {
         double toLast = points.get(points.size() - 1).distanceTo(p);
         if (toLast > maxDistanceToLast) {
             if (points.size() == 1) {
-                // One point is no trail yet. The reference keeps whatever arrived first, so one stray happy villager (an NPC,
-                // another player's Egglocator) ahead of the real trail made every real point "too far" and the click
-                // found nothing. Here an unconnected second point starts the trail over instead.
+                // One point is no trail yet: an unconnected second point starts the trail over, so one stray happy villager
+                // (an NPC, another player's Egglocator) cannot make every real point "too far".
                 points.set(0, p);
                 lastReject = String.format("%.1f from a lone first point: restarted the trail here", toLast);
                 return false;
@@ -186,8 +184,7 @@ final class TrailFitter {
 
     /**
      * How far the curve's first control point sits from its start, from the pitch the trail leaves at: sqrt(24 sin(pitch - pi)
-     * + 25), where pitch is the player's look pitch recovered by inverting y = atan2(sin(x) - 0.75, cos(x)) (the
-     * computePitchWeight and getPitchFromDerivative, a 100-step bisection).
+     * + 25), where pitch is the player's look pitch recovered by inverting y = atan2(sin(x) - 0.75, cos(x)) (a 100-step bisection).
      */
     static double controlPointDistance(Vec3 derivative) {
         double xz = Math.sqrt(derivative.x * derivative.x + derivative.z * derivative.z);

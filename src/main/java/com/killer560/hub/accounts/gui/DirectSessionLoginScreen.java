@@ -23,9 +23,8 @@ import com.killer560.hub.compat.McCompat;
  * A "Direct Connect"-style quick login: paste a Minecraft session/access token straight from
  * another tool and swap the running client to whatever account it belongs to, without adding it
  * to Prism's saved account list. The token itself IS persisted (via {@link SessionLoginStore}, its
- * own small file) so it survives closing and reopening the game - per killer560, he wants it to still
- * be there next launch, he just doesn't want it showing up in the main account list like a
- * permanent saved account.
+ * own small file) so it survives closing and reopening the game, but it does not show up in the main
+ * account list like a permanent saved account.
  */
 public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen {
 
@@ -46,8 +45,8 @@ public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen
     private String statusMessage;
     private boolean busy;
 
-    /** IGN last resolved for the currently-saved token, so killer560 can tell which account it is
-     *  without decoding the token himself - null/blank until a resolve has actually run. */
+    /** IGN last resolved for the currently-saved token, to show which account it is
+     *  without decoding the token - null/blank until a resolve has actually run. */
     private String resolvedName;
     private boolean resolving;
     private boolean resolveAttempted;
@@ -208,7 +207,7 @@ public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen
     }
 
     /** Resolves and caches the IGN for {@code token} without applying it as the active account -
-     *  this is purely to answer "whose session is this," matching killer560's request. */
+     *  this is purely to answer "whose session is this". */
     private void resolveIgn(String token) {
         this.resolveAttempted = true;
         this.resolving = true;

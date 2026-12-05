@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The F5 half of the server-side yaw lock - killer560 (2026-09-21): "If I go into f5 it still looks like my head is
- * facing the way my actual crosshair is pointed when it should be at whatever angle is most optimal." While a held
+ * The F5 half of the server-side yaw lock: while a held
  * walk has the yaw the server receives locked to the walk ({@link Ap3Executor#strafeServerYaw()}), the LOCAL
  * player's third-person model is drawn with body and head at that yaw instead of the camera yaw, so his own F5 view
  * shows what the server and everyone else are told. Afterward the model glides back onto vanilla's body yaw

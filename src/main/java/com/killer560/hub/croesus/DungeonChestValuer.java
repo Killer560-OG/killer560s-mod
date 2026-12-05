@@ -21,21 +21,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Values dungeon reward chests. Every fact about the menus comes from reference mods, not guesses:
- * <ul>
- *   <li>Menu titles - {@code "(1/2) Croesus"}, {@code "[Master ]Catacombs - Floor VII"} (the reference also
- *   accepts the truncated {@code "Master Catacombs - Flo"}), chest screens {@code "Bedrock[ Chest]"}:
- *   (the sources agree).</li>
- *   <li>Chest lore - {@code Contents} / item lines / blank / {@code Cost} / {@code "1,000,000 Coins"} or
- *   {@code FREE} / optional {@code Dungeon Chest Key} / {@code Already opened!};
- *   {@code Can't open another chest!}.</li>
- *   <li>Reward line formats - {@code "Enchanted Book (Ultimate Wise V)"}, {@code "Wither Essence x20"},
- *   {@code "[Lvl 1] Spirit"}, {@code "... Shard"}, {@code "Shiny "} prefix, and the display-name -> id
- *   replacement table.</li>
- *   <li>In an open chest screen the claim button is slot 31 (a real chest item whose lore holds "Cost"):
- *    (items[31]) + another mod (clicks 31); rewards live in slots 0-40: the reference.</li>
- * </ul>
- * Prices come ONLY from {@link RngMeterEngine#PRICES} (Bazaar first, AH lowest-BIN fallback).
+ * Values dungeon reward chests from the menus' own lore: titles, chest lore (Contents / Cost / Dungeon Chest Key / Already
+ * opened!), reward line formats, and slot 31 as the claim button. Prices come ONLY from {@link RngMeterEngine#PRICES}.
  */
 public final class DungeonChestValuer {
 
@@ -82,8 +69,7 @@ public final class DungeonChestValuer {
         }
     }
 
-    /** @param requiresKey the chest's own lore listed "Dungeon Chest Key", i.e. a key is spent opening it and
-     *                     that key's Bazaar price is already inside {@link #cost}. */
+    /** @param requiresKey the chest's lore listed "Dungeon Chest Key": a key is spent opening it and its price is in {@link #cost}. */
     public record ChestValue(ChestType type, int slot, long cost, List<PricedItem> items, long value, long profit,
                              boolean opened, int unpricedCount, boolean requiresKey) {
     }
@@ -104,8 +90,7 @@ public final class DungeonChestValuer {
     public static final int REROLL_BUTTON_SLOT = 50;
     /** The Croesus run head lore line that marks a run with nothing claimed yet. */
     public static final String RUN_UNOPENED_LORE = "No chests opened yet!";
-    /** Where the Croesus menu puts its run heads - shared by Auto Croesus and the
-     *  claimed/unclaimed highlight so the two can never disagree about which slots are runs. */
+    /** Where the Croesus menu puts its run heads - shared by Auto Croesus and the highlight. */
     public static final int[] RUN_HEAD_SLOTS = {
             10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25,
             28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43
@@ -117,10 +102,9 @@ public final class DungeonChestValuer {
     /** Reroll button lore once this run's one reroll has been spent. */
     private static final String REROLL_ALREADY_USED = "You already rerolled a chest";
 
-    /** Display name -> id where the name doesn't map mechanically - merged from 's
-     *  itemReplacements and itemReplacements. */
+    /** Display name -> id where the name does not map mechanically. */
     private static final Map<String, String> REPLACEMENTS = new HashMap<>();
-    /** Unsellable/near-worthless ids valued at 0 - defaultAutoCroesusWorthless. */
+    /** Unsellable/near-worthless ids valued at 0. */
     private static final Set<String> WORTHLESS_PREFIXES = Set.of(
             "DUNGEON_DISC_", "MAXOR_THE_FISH", "STORM_THE_FISH", "GOLDOR_THE_FISH",
             "ENCHANTMENT_ULTIMATE_NO_PAIN_NO_GAIN_", "ENCHANTMENT_ULTIMATE_COMBO_", "ENCHANTMENT_ULTIMATE_BANK_",
@@ -231,11 +215,8 @@ public final class DungeonChestValuer {
     }
 
     /**
-     * What a chest is worth once a Dungeon Chest Key is paid for it - killer560, 2026-09-20: "highlight the
-     * best chest, and the second best if it makes profit assuming i use a dungeon chest key on it".
-     * <p>
-     * A chest whose own lore already says "Dungeon Chest Key" has the key inside {@link ChestValue#cost()}
-     * already (see {@link #fromLore}), so subtracting it again would charge for two keys.
+     * What a chest is worth once a Dungeon Chest Key is paid for it. A chest whose lore already says "Dungeon Chest Key"
+     * has the key inside {@link ChestValue#cost()}, so subtracting it again would charge for two keys.
      */
     public static long profitWithKey(ChestValue chest) {
         if (chest == null) {
@@ -248,9 +229,8 @@ public final class DungeonChestValuer {
         return key == null ? chest.profit() : chest.profit() - key;
     }
 
-    /** Values an opened chest screen: real reward stacks in slots 0-40, cost/opened state from the
-     *  slot-31 button's lore. Falls back to the button's own "Contents" lore when no real
-     *  reward stack could be identified. */
+    /** Values an opened chest screen: real reward stacks in slots 0-40, cost/opened state from the slot-31 button's lore;
+     *  falls back to the button's "Contents" lore when no real reward stack is found. */
     public static ChestValue fromChestScreen(ChestType type, List<ItemStack> containerStacks) {
         ItemStack button = containerStacks.size() > CLAIM_BUTTON_SLOT ? containerStacks.get(CLAIM_BUTTON_SLOT) : ItemStack.EMPTY;
         ChestValue fromButton = fromLore(type, -1, cleanLore(button));
@@ -296,8 +276,7 @@ public final class DungeonChestValuer {
         return false;
     }
 
-    /** Whether the slot-31 button currently looks like a real, still-claimable chest ("Cost" in lore,
-     *  not already opened) - the precondition every reference checks before treating a click as a claim. */
+    /** Whether the slot-31 button looks like a real, still-claimable chest ("Cost" in lore, not already opened). */
     public static boolean isClaimableButton(ItemStack button) {
         List<String> lore = cleanLore(button);
         return lore.contains("Cost") && !lore.contains("Already opened!") && !lore.contains("Can't open another chest!");
@@ -385,9 +364,8 @@ public final class DungeonChestValuer {
             String id = resolveEnchantId(book.group(1), book.group(2));
             return id == null ? new PricedItem(line, "", 1, null, false) : priced(line, id, 1);
         }
-        // This table first: it is the dungeon-chest one. RngItemNames carries every RNG meter's names, and one of those
-        // ("Spirit Stone" -> SPIRIT_STONE, Wolf slayer) was an id that does not exist, so a Croesus chest's Spirit
-        // Stone (SPIRIT_DECOY, ~110k insta-sell / ~890k sell offer) was valued at nothing (2026-10-11, testkit 773).
+        // This table first: it is the dungeon-chest one; RngItemNames had an id that does not exist for "Spirit Stone", which
+        // valued a Croesus chest's Spirit Stone at nothing.
         String id = REPLACEMENTS.get(line);
         if (id == null) {
             id = RngItemNames.BY_NAME.get(line);
@@ -420,7 +398,7 @@ public final class DungeonChestValuer {
             }
         }
         if (id == null) {
-            // 's last-resort: uppercase, drop apostrophes and " -", spaces -> underscores.
+            // Last resort: uppercase, drop apostrophes and " -", spaces -> underscores.
             id = name.toUpperCase(Locale.US).replace("'", "").replace(" -", "").replace(" ", "_");
         }
         return priced(line, id, Math.max(1, amount));
@@ -440,8 +418,7 @@ public final class DungeonChestValuer {
         return RngMeterEngine.PRICES.getPrice(id, CroesusConfig.getInstance().getPriceMode().sellOffer());
     }
 
-    /** Same bare-vs-ULTIMATE_ Bazaar existence check RngMeterOverlay.resolveEnchantId uses (Croesus shows
-     *  some ultimates without their "Ultimate " word, e.g. "Wisdom", "One For All"). */
+    /** Same bare-vs-ULTIMATE_ Bazaar existence check as RngMeterOverlay.resolveEnchantId (some ultimates show without "Ultimate "). */
     private static String resolveEnchantId(String enchantName, String tierText) {
         Integer tier = roman(tierText);
         if (tier == null) {

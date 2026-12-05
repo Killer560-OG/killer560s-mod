@@ -16,8 +16,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Read-only observation of the server's position corrections for AP3's align diagnostics - killer560 (2026-09-21, real
- * Hypixel): "it kind of does this short lag at the end moving me". A {@code ClientboundPlayerPositionPacket} that
+ * Read-only observation of the server's position corrections for AP3's align diagnostics. A {@code ClientboundPlayerPositionPacket} that
  * arrives during an align, or in the 10 ticks after it, is Hypixel putting him somewhere else than where the client
  * walked; {@link Ap3Executor#onServerPositionPacket} logs its delta from the client position and the dev align line
  * counts them ("server corrections N"), so the next test log says whether the movement was rejected.

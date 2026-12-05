@@ -30,12 +30,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The egg spots for each island (killer560, 2026-10-19: "make their current egg table saved, then if they ever find an egg
- * at a non saved spot add that spot"). Two sources, both read at startup:
+ * The egg spots for each island. Two sources, both read at startup:
  * <ul>
  * <li>{@code assets/killer560smod/egg_locations.json}: the spots the HoppityEggLocations table lists per island
- * (public data, MIT). Converted to {@code [x,y,z]} per island; no meal, since the table
- * does not give one.</li>
+ * (public data, MIT), as {@code [x,y,z]} per island with no meal.</li>
  * <li>{@code killer560smod-eggpositions.json}: every egg armor stand this client has seen loaded (an invisible, unnamed
  * armor stand wearing an egg head, {@link EggEsp#mealOf}). A spot not already in the set is added and the file saved.</li>
  * </ul>
@@ -48,7 +46,7 @@ public final class EggPositions {
     private static final Path PATH = ModPaths.config("killer560smod-eggpositions.json");
     private static final String BUNDLED = "/assets/killer560smod/egg_locations.json";
 
-    /** The Egglocator's guess is snapped only to an egg this close (the reference MAX_GUESS_DISTANCE). */
+    /** The Egglocator's guess is snapped only to an egg this close. */
     static final double MAX_SNAP = 5.0;
     /** Two stands of one meal this close on one island are the same egg. */
     private static final double SAME_EGG = 0.75;
@@ -72,11 +70,9 @@ public final class EggPositions {
     }
 
     /**
-     * The island the player is on, as the egg table names it, or null when unknown. The Glacite Tunnels are their own path
-     * graph but one island to Hypixel, and the egg table files their eggs under DWARVEN_MINES, so the graph name is folded
-     * back (standing in Dwarven Base Camp used to look the eggs up under a key the table does not have). A tab name with no
-     * graph is turned into the table's key shape ("Spider's Den" -> SPIDERS_DEN) rather than used as written ("Hub"), which
-     * no table key ever matched.
+     * The island the player is on, as the egg table names it, or null when unknown. The Glacite Tunnels' graph name is
+     * folded back to DWARVEN_MINES, and a tab name with no graph is turned into the table's key shape ("Spider's Den" ->
+     * SPIDERS_DEN).
      */
     static String island() {
         String graph = IslandDetector.graphIsland();
@@ -96,7 +92,7 @@ public final class EggPositions {
     /** Client tick: every few ticks, records each egg stand loaded near the player. */
     static void tick(Minecraft client) {
         try {
-            // Off with the helper's master switch: it used to scan every entity here whether the feature was on or not.
+            // Off with the helper's master switch.
             if (client.level == null || client.player == null || !ChocolateFactoryConfig.getInstance().isEnabled()
                     || !SkyblockGate.allows()) {
                 return;

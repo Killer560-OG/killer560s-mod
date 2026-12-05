@@ -7,9 +7,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 
 /**
- * F7/M7 Wither boss detection (Maxor/Storm/Goldor/Necron) 26.1.2 {@code floor7/WitherESP.kt}.
- * The highlighting itself moved into Dungeon Mob Highlight ({@link com.killer560.hub.mobesp.MobEspFeature}, 2026-09-15) - this
- * class only answers "is this the real boss Wither" and "are we in the part of the boss fight where one exists":
+ * F7/M7 Wither boss detection (Maxor/Storm/Goldor/Necron). The highlighting is Dungeon Mob Highlight's
+ * ({@link com.killer560.hub.mobesp.MobEspFeature}); this class only answers "is this the real boss Wither" and "are we
+ * in the part of the boss fight where one exists":
  * <ul>
  * <li>A real boss is a {@link WitherBoss} that is NOT invisible and whose invulnerable ticks != 800 (the exact
  * filter - the invisible/800-tick withers are Hypixel's fake display withers).
@@ -29,7 +29,7 @@ public final class WitherEspFeature {
     public static boolean isRealWither(Entity entity) {
         return entity instanceof WitherBoss wither && !wither.isRemoved() && !wither.isInvisible()
                 && wither.getInvulnerableTicks() != 800
-                // A dying wither (hp 0 or its death animation running) drops out at once (killer560, 2026-11-08).
+                // A dying wither (hp 0 or its death animation running) drops out at once.
                 && !wither.isDeadOrDying() && wither.deathTime == 0;
     }
 

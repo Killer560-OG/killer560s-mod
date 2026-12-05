@@ -26,8 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * newest copy of a position and can never shadow a live chunk with a stale one.
  * <li>{@code getChunk(II Lnet/minecraft/world/level/chunk/status/ChunkStatus;Z)} is injected at its two "not loaded"
  * returns only (ordinal 1 = the shared empty chunk when {@code load}, ordinal 2 = null), so the normal hit path is
- * untouched and no callback object is even allocated for it. Verified against 26.1.2 bytecode: the method has exactly
- * three ARETURNs - 42 (the live chunk), 52 (emptyChunk), 54 (null).
+ * untouched and allocates no callback object.
  * </ul>
  * Only {@code ChunkStatus.FULL} is served from the cache: {@code ChunkSource.getChunkForLighting} asks for
  * {@code EMPTY}, and the light engine must keep seeing exactly what vanilla sees.
@@ -35,9 +34,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(ClientChunkCache.class)
 public abstract class ChunkCacheClientChunkCacheMixin implements ChunkCacheHolder {
 
-    /** Volatile: {@code getChunk} (and therefore this field) is read from worker threads - see
-     *  {@link ChunkCacheStore}'s class javadoc - while the write happens on the client thread inside {@code <init>}.
-     *  Without it a worker can observe the default null after the constructor has already run. */
+    /** Volatile: read from worker threads ({@code getChunk}) while written on the client thread inside {@code <init>}. */
     @Unique
     private volatile ChunkCacheStore killer560smod$store;
 
@@ -51,10 +48,8 @@ public abstract class ChunkCacheClientChunkCacheMixin implements ChunkCacheHolde
         killer560smod$store = new ChunkCacheStore();
     }
 
-    /** 26.2 {@code replaceWithPacketData(int, int, FriendlyByteBuf, Map, Consumer)}, 26.3 {@code (int, int,
-     *  ClientboundLevelChunkPacketData)} (javap, both; both return the applied LevelChunk). A handler that named the 26.2
-     *  arguments would fail Mixin's descriptor check on 26.3 at load, so it takes only the callback info and reads the
-     *  position off the returned chunk. */
+    /** The 26.2 and 26.3 {@code replaceWithPacketData} signatures differ, so the handler takes only the callback info and
+     *  reads the position off the returned chunk. */
     @Inject(method = "replaceWithPacketData", at = @At("RETURN"), require = 0)
     private void killer560smod$rememberChunk(CallbackInfoReturnable<LevelChunk> cir) {
         LevelChunk chunk = cir.getReturnValue();
@@ -68,7 +63,7 @@ public abstract class ChunkCacheClientChunkCacheMixin implements ChunkCacheHolde
      * {@code drop(ChunkPos)} returns at once for a position outside the ring around the view center, but the ring only
      * moves its center ({@code updateViewCenter}) and keeps every chunk in its slot, so a chunk forgotten while he is
      * far away comes back as loaded when the center returns. For a forget the sim asked for
-     * ({@link ChunkCacheManager#takeSimDrop}) the slot is let go wherever the center is (javap 26.3 and 26.2: one inRange call).
+     * ({@link ChunkCacheManager#takeSimDrop}) the slot is let go wherever the center is.
      */
     @ModifyExpressionValue(method = "drop", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;inRange(II)Z"), require = 0)

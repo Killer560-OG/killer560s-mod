@@ -38,18 +38,9 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * What the unified Auction House knows about an item's market, all from Hypixel's public API and computed off the
- * render thread:
- * <ul>
- *   <li><b>Lowest BIN</b> and how many are listed, per SkyBlock id, rebuilt from every full scan of
- *       {@code /v2/skyblock/auctions} ({@code AuctionHouseApi}).</li>
- *   <li><b>Lowest-BIN history</b>: one point per hour per id (the lowest seen in that hour), the last 24 kept, so a
- *       sparkline needs no extra request.</li>
- *   <li><b>Recent sales</b> from {@code /v2/skyblock/auctions_ended} (the last minute's ended auctions: auction_id,
- *       seller, buyer, timestamp, price, bin, item_bytes - checked with curl 2026-10-07, 55 entries), polled once a minute
- *       and only while the Auction House is in use ({@link #markInUse}), last 20 per id.</li>
- * </ul>
- * History survives a restart in {@code killer560smod-auction-history.json} (gzip), written at most every ten minutes.
+ * An item's market for the unified AH, from Hypixel's public API off the render thread: lowest BIN and count per
+ * SkyBlock id (each full scan), hourly lowest-BIN history (last 24), recent sales from {@code /v2/skyblock/auctions_ended}
+ * (polled once a minute while the AH is in use, {@link #markInUse}, last 20 per id). History persists in {@code killer560smod-auction-history.json}.
  */
 public final class AhMarket {
 

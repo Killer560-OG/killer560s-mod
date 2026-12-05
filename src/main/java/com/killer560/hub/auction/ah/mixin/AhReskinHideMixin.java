@@ -9,10 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hides the real AH chest's slots, hover highlight, tooltip and labels under the reskin. The Bazaar reskin's five
- *  targets on {@code AbstractContainerScreen} (javap, 26.1.2 and 26.2): {@code extractSlot(GuiGraphicsExtractor, Slot,
- *  int, int)}, {@code extractSlotHighlightBack/Front(GuiGraphicsExtractor)}, {@code extractTooltip(GuiGraphicsExtractor,
- *  int, int)}, {@code extractLabels(GuiGraphicsExtractor, int, int)}. */
+/** Hides the real AH chest's slots, hover highlight, tooltip and labels under the reskin: the Bazaar reskin's five
+ *  {@code AbstractContainerScreen} targets ({@code extractSlot}, {@code extractSlotHighlightBack/Front}, {@code
+ *  extractTooltip}, {@code extractLabels}). */
 @Mixin(AbstractContainerScreen.class)
 public abstract class AhReskinHideMixin {
 

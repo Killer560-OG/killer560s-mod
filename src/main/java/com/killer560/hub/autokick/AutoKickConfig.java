@@ -8,17 +8,9 @@ import java.nio.file.Path;
 import java.util.EnumMap;
 
 /**
- * Persisted Auto Kick settings - see {@link AutoKickFeature} for the logic.
- * <p>
- * killer560, 2026-10-09: "Auto kick is only something to be used during the party finder stage while you are queuing
- * for a run ... Each floor should have a bar that goes from 30s to 4m; for F7 make it go to 6 and for M7 make it go to
- * 7." So each floor's number is the slowest timed completion (S+ personal best, or S per Time Mode) a Party Finder
- * joiner may have on that floor: 30 s to 4 min, F7 to 6 min, M7 to 7 min. There is no "disabled" value any more; a floor ships at the top
- * of its range, the most lenient requirement, and the master switch stays off by default. killer560, 2026-10-14:
- * there is no Warn Only - a joiner who misses the floor's time is always kicked.
- * <p>
- * Per-floor keys are individual JSON entries ("target.F1", "target.M7", ...): a hand-edited key only resets that one
- * floor. An old file's 0 ("disabled") reads as the top of the range.
+ * Persisted Auto Kick settings, see {@link AutoKickFeature}. Each floor's number is the slowest timed completion a Party
+ * Finder joiner may have (30 s to 4 min, F7 6, M7 7); a floor ships at the top of its range and the master switch is off.
+ * Per-floor keys ("target.F1" ...) are separate JSON entries; an old file's 0 reads as the top of the range.
  */
 public final class AutoKickConfig {
 
@@ -66,7 +58,7 @@ public final class AutoKickConfig {
             return "target." + raw;
         }
 
-        /** The JSON key of this floor's own on/off ("judge.F1" ... "judge.M7", menufix-1102). */
+        /** The JSON key of this floor's own on/off ("judge.F1" ... "judge.M7"). */
         String judgeKey() {
             return "judge." + raw;
         }
@@ -85,7 +77,7 @@ public final class AutoKickConfig {
         }
     }
 
-    /** Which of a joiner's times is judged (killer560, 2026-10-11: "have a toggle for which ones it uses"). */
+    /** Which of a joiner's times is judged. */
     public enum TimeMode {
         /** His S+ personal best only - the behavior before this setting existed, and the default. */
         S_PLUS("S+"),
@@ -105,7 +97,7 @@ public final class AutoKickConfig {
         }
     }
 
-    /** Where the floor being queued comes from (killer560, 2026-10-11: "detects which floor I just queued for"). */
+    /** Where the floor being queued comes from. */
     public enum FloorSource {
         /** The floor he last queued in Party Finder - Party Finder only, never /joininstance
          *  ({@link QueuedFloorDetector}); Last Run until he has queued something since the game started. Default. */
@@ -134,11 +126,11 @@ public final class AutoKickConfig {
     private boolean enabled = false;
     private TimeMode timeMode = TimeMode.S_PLUS;
     private FloorSource floorSource = FloorSource.DETECT;
-    /** The floor used when {@link #floorSource} is FIXED (the JSON key "queueFloor", kept from before 2026-10-11). */
+    /** The floor used when {@link #floorSource} is FIXED (the JSON key "queueFloor", kept for old files). */
     private Floor queueFloor = Floor.F7;
     private final EnumMap<Floor, Integer> targetSeconds = new EnumMap<>(Floor.class);
-    /** Each floor's own on/off (killer560, 2026-11-02: "make auto kick have a toggle for each floor as well"). OFF: Auto
-     *  Kick never judges or kicks anyone for that floor. Every floor defaults ON, so an older file behaves as before. */
+    /** Each floor's own on/off. OFF: Auto Kick never judges or kicks anyone for that floor. Every floor defaults ON, so an
+     *  older file behaves as before. */
     private final EnumMap<Floor, Boolean> floorEnabled = new EnumMap<>(Floor.class);
 
     private AutoKickConfig() {

@@ -14,12 +14,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Freeze State + tick rewind, a node-placing tool for AP3 - killer560 (2026-09-21): "create a freezestate command.
- * This should freeze my character where they are. If I want to do /ap3 add ___ it should use my angle even if my
- * character has a different facing angle because it is frozen. Also I should be able to set a keybind for backward
- * or forward in time by 1 tick. It should have a configurable amount of ticks it remembers. Make it so on main I
- * have to type /rewind for it to go back as it will insta ban." /freezestate and /rewind were removed on 2026-11-01
- * (killer560): the three keys are the only way in, and they refuse to step on Hypixel.
+ * Freeze State + tick rewind, a node-placing tool for AP3. The three keys (freeze, back, forward) are the only way
+ * in, and the step keys refuse on Hypixel.
  * <ul>
  * <li><b>History</b>: every client tick while NOT frozen, the player's position, velocity, rotation, ground state
  *     and fall distance are recorded, newest last, up to {@link Ap3Config#getRewindTicks()}.</li>
@@ -158,7 +154,7 @@ public final class Ap3FreezeState {
     }
 
     private static void freeze(LocalPlayer player, boolean announce) {
-        // The tick you froze on is the newest one you can come back to - unless this tick's end already recorded
+        // The tick you froze on is the newest one you can come back to, unless this tick's end already recorded
         // exactly this state (a key press lands after it), which would make the first rewind a no-op.
         Vec3 p = player.position();
         Snap last = history.isEmpty() ? null : history.get(history.size() - 1);
@@ -197,10 +193,9 @@ public final class Ap3FreezeState {
 
     /**
      * Back ({@code dir = -1}): the character goes to the tick before the one it is on now, from the recorded history.
-     * Forward ({@code +1}): PREDICTED, not replayed (killer560, 2026-09-21: "the go forward should predict my
-     * movement and put me there") - the game itself runs exactly one movement tick from the current state (its
-     * velocity, the keys you are holding, gravity), then freezes again; anything recorded after this tick is dropped,
-     * since it is a new timeline. No chat per step. Refused on Hypixel.
+     * Forward ({@code +1}): predicted, not replayed: the game runs exactly one movement tick from the current state
+     * (velocity, held keys, gravity), then freezes again; anything recorded after this tick is dropped as a new
+     * timeline. No chat per step. Refused on Hypixel.
      */
     public static void step(int dir, int count) {
         LocalPlayer player = Minecraft.getInstance().player;
@@ -262,7 +257,7 @@ public final class Ap3FreezeState {
     private static void apply(LocalPlayer player, Snap s) {
         player.setPos(s.x, s.y, s.z);
         player.setDeltaMovement(Vec3.ZERO);
-        // The recorded running values themselves, reached by adding the difference to the live ones - never wrapped.
+        // The recorded running values are reached by adding the difference to the live ones, never wrapped.
         player.setYRot(player.getYRot() + (s.yRot - player.getYRot()));
         player.setXRot(s.xRot);
         player.yHeadRot = s.yRot;

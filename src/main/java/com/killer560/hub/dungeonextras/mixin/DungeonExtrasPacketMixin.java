@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Custom Mage Beam packet hook. Injected after {@code PacketUtils.ensureRunningOnSameThread} (verified with javap on
- *  the 26.1.2 merged jar: first call in {@code handleParticleEvent}), so it only runs on the main thread. */
+/** Custom Mage Beam packet hook, injected after {@code PacketUtils.ensureRunningOnSameThread} (first call in
+ *  {@code handleParticleEvent}), so it only runs on the main thread. */
 @Mixin(ClientPacketListener.class)
 public abstract class DungeonExtrasPacketMixin {
 
@@ -30,9 +30,8 @@ public abstract class DungeonExtrasPacketMixin {
         }
     }
 
-    // An exception out of a clientbound packet hook does not just log: ClientCommonPacketListenerImpl
-    // .onPacketError disconnects the client with disconnect.packetError ("Network Protocol Error"). Fail
-    // closed to a log line and let vanilla handle the packet - see BloodCampPacketMixin for the real case.
+    // An exception out of a clientbound packet hook disconnects the client ("Network Protocol Error"): fail closed to a
+    // log line and let vanilla handle the packet.
     @Unique
     private static void killer560smod$dungeonExtras$hookThrew(String what, RuntimeException e) {
         ModLog.get("killer560smod-dungeonextras").error("[DungeonExtras] {} packet hook threw", what, e);

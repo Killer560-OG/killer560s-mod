@@ -11,17 +11,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The {@code /bzflip} setup menu (killer560, 2026-10-19: "it opens an option for npc or for bazaar ... then asks total profit
- * or best percentage ... insta buy or buy order"). Four steps, one question each, two buttons per question. Choosing an
- * answer stores it at once; the last step closes the menu and prints the summary in chat.
+ * The {@code /bzflip} setup menu: four steps, one question each. An answer is stored at once; the last step prints the
+ * summary in chat.
  */
 public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemedScreen {
 
-    /** Widest the panel gets; on a narrow screen it shrinks to the screen less a 4 unit margin, like the other compact
-     *  screens (Auto Sell List, Custom Items), instead of running off both edges. */
+    /** Widest the panel gets; on a narrow screen it shrinks to the screen less a 4 unit margin. */
     private static final int PANEL_MAX_W = 320;
-    /** Header, question, the two answers and Use last, each with room around it. The saved answers' "Last: ..." line under
-     *  the answers was removed (killer560, 2026-11-01: "there is a line that goes last: npc - ... remove that"). */
+    /** Header, question, the two answers and Use last, each with room around it. */
     private static final int PANEL_H = 100;
     private static final int ANSWER_Y = 42;
 
@@ -68,11 +65,9 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
             }
         }
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Close"), b -> onClose())
-                // Inside the 16-high header bar (y+2..y+18), as Choice List's Back button: at 16 high from y+3 it stuck out
-                // under the bar (killer560, 2026-11-01: "the close button is a bit bigger ... than the bar it is on").
+                // Inside the 16-high header bar (y+2..y+18).
                 .bounds(panelX + panelW - 7 - 44, panelY + 3, 44, 14).build());
-        // Use last (killer560, 2026-10-19: "on every turn on have it make me select ... or have a button for use last"):
-        // keeps the saved answers and carries on without asking again.
+        // Use last keeps the saved answers and carries on.
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Use last"), b -> useLast())
                 .bounds(panelX + 12, panelY + PANEL_H - 28, panelW - 24, 20).build());
     }
@@ -112,7 +107,7 @@ public final class BazaarAdvisorSetupScreen extends Screen implements MenuThemed
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, panelW, PANEL_H);
-        // The title stops short of the Close button (it ran under it on a narrow screen).
+        // The title stops short of the Close button.
         ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16,
                 MenuStyle.ellipsize("Bazaar Advisor - question " + (step + 1) + " of 4", panelW - 70));
         String[] questions = {

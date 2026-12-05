@@ -24,14 +24,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Real Hypixel Bazaar scanner - killer560's item 8.1, Bazaar half ("the same for Bazaar"). One GET to the
- * keyless {@code https://api.hypixel.net/v2/skyblock/bazaar} resource returns every product at once (no
- * pagination, unlike the Auction House), so a "scan" here is just that one request, off the render/tick
- * thread, on the same background/auto-refresh schedule as the item catalog and the AH scan. Names, categories and
- * rarity come from the bundled {@link BazaarCatalog} (then the live {@link SkyblockItemRepository} for products newer
- * than it); icons from {@link BazaarIcons}, built on the render thread - the Bazaar resource itself has no icon data.
- */
+/** Hypixel Bazaar scanner: one GET to {@code /v2/skyblock/bazaar} returns every product, off the render/tick thread, on
+ *  the auto-refresh schedule. Names, categories and rarity from {@link BazaarCatalog} (then {@link
+ *  SkyblockItemRepository}); icons from {@link BazaarIcons}. */
 public final class BazaarApi {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bazaar");
@@ -77,10 +72,9 @@ public final class BazaarApi {
     }
 
     /**
-     * When Hypixel built the snapshot {@link #peekProducts()} returns, on this machine's clock: the response's own
-     * {@code lastUpdated}, shifted by how far this clock is from the server's {@code Date} header when there is one (so a
-     * client clock set wrong does not age it). A failed refresh leaves it alone, which is the point - the products keep
-     * their old age. 0 before any snapshot.
+     * When Hypixel built the {@link #peekProducts()} snapshot, on this machine's clock: the response's {@code
+     * lastUpdated} shifted by the server's {@code Date} header offset (so a wrong client clock does not age it). A failed
+     * refresh leaves it alone. 0 before any snapshot.
      */
     public static long getProductsUpdatedMs() {
         return productsUpdatedMs;
@@ -128,14 +122,9 @@ public final class BazaarApi {
         });
     }
 
-    /**
-     * Every product's instant-buy book together with the response's own {@code lastUpdated} (epoch ms, when Hypixel
-     * built that snapshot; 0 when absent or on failure). The request asks every cache on the way not to answer from a
-     * stored copy ({@code Cache-Control: no-cache} and a never-repeated query parameter): the API sits behind Cloudflare
-     * with {@code s-maxage=300} (response headers, 2026-10-17), so a cached snapshot could be minutes old. A cache that
-     * ignores both still cannot fool the caller, which judges {@code lastUpdated} itself (Bazaar Flip refuses one older
-     * than 60 s).
-     */
+    /** Every product's instant-buy book with the response's {@code lastUpdated} (0 on failure). Asks caches not to answer
+     *  ({@code no-cache}, unique query) because Cloudflare serves {@code s-maxage=300}; the caller judges
+     *  {@code lastUpdated} itself. */
     public record InstantBuyBooks(Map<String, List<BazaarOrderLevel>> books, long lastUpdatedMs) {
     }
 
@@ -152,35 +141,11 @@ public final class BazaarApi {
     }
 
     /**
-     * One on-demand GET that returns every product's real <b>instant-buy</b> order book, cheapest level
-     * first. Used by the Bazaar-to-NPC Flipper, which has to walk the book level by level to price a real
-     * purchase. Deliberately <b>not</b> wired into {@link #ensureAutoStarted()}'s five-minute loop and it
-     * never touches {@link #products}: the flipper only scans while it is actually running (killer560,
-     * 2026-09-29: "only have the rescan go while the bot is running"), and the always-on Auction House scan
-     * is already a known performance complaint.
-     *
-     * <p><b>The naming trap.</b> Hypixel's two summaries are named the opposite of how they read:
-     * <ul>
-     *   <li>{@code buy_summary} is the book you <b>instant-buy out of</b>, i.e. what you PAY. Verified live
-     *       on {@code VIBRANT_CORAL} (2026-09-29):
-     *       {@code quick_status.buyPrice} 3324220.9 lines up with {@code buy_summary[0].pricePerUnit}
-     *       3324220.8, and {@code quick_status.sellPrice} 221606.1 lines up with
-     *       {@code sell_summary[0].pricePerUnit} 221606.1 exactly. So {@code buy_summary} is the expensive
-     *       side and is the one an instant BUY consumes.</li>
-     *   <li>{@code sell_summary} is the cheap side, the book an instant SELL fills into.</li>
-     * </ul>
-     * Reading them the other way round produced a fake 1.6-billion-coin "flip" the first time this was
-     * written. This method returns {@code buy_summary} only, because that is the only book a
-     * buy-from-Bazaar/sell-to-NPC flip ever touches.
-     *
-     * <p>{@code quick_status.buyPrice} is <b>not</b> the top of that book - it is a weighted average of the
-     * top orders, and it matched the exact top price on only 628 of 1833 products with a book (measured
-     * 2026-09-29). Anything sizing a real purchase must walk the levels, not read that average.
-     *
-     * <p>Blocking; call off the render thread.
-     *
-     * @return product id -&gt; levels sorted ascending by {@code pricePerUnit} (cheapest first, i.e. the
-     * order a real instant-buy consumes them in). Never null; an empty map on any failure, never partial.
+     * One on-demand GET of every product's <b>instant-buy</b> book, cheapest level first, for the Bazaar-to-NPC Flipper;
+     * not in the auto loop, never touches {@link #products}. Blocking. <b>Naming trap:</b> {@code buy_summary} is the book
+     * you instant-buy OUT OF (what you PAY), {@code sell_summary} the side an instant SELL fills; only {@code buy_summary}
+     * is returned, and {@code quick_status.buyPrice} is a weighted average, not the top of the book: walk the levels.
+     * @return product id -&gt; levels ascending by {@code pricePerUnit}; an empty map on any failure, never partial.
      */
     public static InstantBuyBooks fetchInstantBuyBooks() {
         try {
@@ -211,7 +176,7 @@ public final class BazaarApi {
                     continue;
                 }
                 JsonObject obj = entry.getValue().getAsJsonObject();
-                // buy_summary ONLY - see this method's doc for why that is the instant-BUY side.
+                // buy_summary ONLY (the instant-BUY side, see this method's doc).
                 if (!obj.has("buy_summary") || !obj.get("buy_summary").isJsonArray()) {
                     continue;
                 }
@@ -221,8 +186,7 @@ public final class BazaarApi {
                         continue;
                     }
                     JsonObject lvl = el.getAsJsonObject();
-                    // Never-throwing reads: a JSON null in one level used to throw out of the whole parse and
-                    // empty every product's book. Now that level reads 0 and is skipped below; the rest stay.
+                    // Never-throwing reads: a JSON null in one level reads 0 and is skipped below instead of emptying every book.
                     double ppu = com.killer560.hub.util.ConfigJson.getDouble(lvl, "pricePerUnit", 0);
                     long amount = com.killer560.hub.util.ConfigJson.getLong(lvl, "amount", 0);
                     int orders = com.killer560.hub.util.ConfigJson.getInt(lvl, "orders", 0);
@@ -249,8 +213,7 @@ public final class BazaarApi {
 
     private static Fetched fetchAndParse() {
         try {
-            // Past every cache, as fetchInstantBuyBooks does: the Bazaar Flipper refuses a snapshot older than a few
-            // minutes, and Cloudflare's s-maxage=300 could otherwise hand back one five minutes old.
+            // Past every cache, as fetchInstantBuyBooks does: the Bazaar Flipper refuses a snapshot older than a few minutes.
             HttpResponse<String> response = fetchUncached();
             if (response.statusCode() / 100 != 2) {
                 // Thrown, not swallowed: refreshAsync's error branch logs it and puts the status in getLastError.
@@ -358,8 +321,8 @@ public final class BazaarApi {
         long sellWeek = (long) num(qs, "sellMovingWeek");
         int buyOrders = (int) num(qs, "buyOrders");
         int sellOrders = (int) num(qs, "sellOrders");
-        // sell_summary = the buy orders (an instant SELL fills them), best = highest; buy_summary = the sell offers,
-        // best = lowest. See fetchInstantBuyBooks for the naming trap.
+        // sell_summary = the buy orders (an instant SELL fills them), best = highest; buy_summary = the sell offers, best =
+        // lowest. See fetchInstantBuyBooks for the naming trap.
         List<BazaarOrderLevel> buyOrderBook = book(obj, "sell_summary", false);
         List<BazaarOrderLevel> sellOfferBook = book(obj, "buy_summary", true);
 

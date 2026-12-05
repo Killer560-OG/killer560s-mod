@@ -13,15 +13,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Reading Hypixel's Bazaar and {@code /trades} menus BY CONTENTS.
- *
- * <p>No slot index is hardcoded here. Bazaar pages are recognized by {@link BazaarPages} (the Bazaar reskin's own
- * classifier, built from other implementations and the wiki) and buttons are found by their visible name. The one
- * real dump on record (killer560's Untested Cheat client, 2026-10-08) confirmed the first hop: {@code /bz Lump of
- * Magma} opens {@code Bazaar ➜ "Lump of Magma"} with the product at slot 11 under its own name, and Hypixel's chat
- * confirmed an instant buy is direct ({@code [Bazaar] Executing instant buy...} then {@code [Bazaar] Bought 16x
- * Ender Pearl for 112.0 coins!}). Selling from {@code /trades} needs an active Booster Cookie (wiki, Trades).
- * {@link #describe} is still logged whenever a page is not the one expected, so a layout change names itself.
+ * Reading Hypixel's Bazaar and {@code /trades} menus by contents: no slot index is hardcoded; pages are recognized by
+ * {@link BazaarPages} and buttons by their visible name. {@link #describe} is logged when a page is not the expected one.
  */
 public final class BazaarFlipMenus {
 
@@ -70,9 +63,8 @@ public final class BazaarFlipMenus {
     }
 
     /**
-     * First MENU slot whose item name contains any of {@code needles}, case-insensitively. Menu slots only -
-     * never the player's own inventory, so a needle like "Sell" can't match an item he happens to be
-     * carrying.
+     * First MENU slot whose item name contains any of {@code needles}, case-insensitively; never the player's own
+     * inventory.
      *
      * @return the container slot index to click, or -1 if nothing matched
      */
@@ -91,10 +83,7 @@ public final class BazaarFlipMenus {
         return -1;
     }
 
-    // ---- the flip's own reads (2026-10-11) -------------------------------------------------------------
-
-    /** The open menu as {@link BazaarPages} classifies it - the same classifier the Bazaar reskin uses, so the
-     *  flipper and the reskin can never disagree about which Bazaar page is open. */
+    /** The open menu as {@link BazaarPages} classifies it (shared with the reskin). */
     public static BazaarPages.Page page(AbstractContainerScreen<?> screen) {
         AbstractContainerMenu menu = screen.getMenu();
         List<BazaarPages.Item> items = new ArrayList<>();
@@ -207,9 +196,7 @@ public final class BazaarFlipMenus {
     }
 
     /**
-     * Every non-empty MENU slot as {@code index=Name xN} text. This is the whole point of the dry run: it is
-     * what turns "I don't know Hypixel's Bazaar buy flow" into a list of real button names that a click step
-     * can then be written against.
+     * Every non-empty MENU slot as {@code index=Name xN} text, for logging unexpected pages.
      */
     public static String describe(AbstractContainerScreen<?> screen) {
         AbstractContainerMenu menu = screen.getMenu();

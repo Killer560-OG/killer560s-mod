@@ -5,22 +5,9 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * The order to take the rooms in - pure, no Minecraft state (testkit 364-logic-room-tour drives it with made-up floors).
- *
- * <p>killer560, 2026-10-15: "you need to focus more on not etherwarping all the way across the map. Rooms of 5 secrets or
- * more are worth it. Rooms of 3 secrets or less are about equal time wise. But for instance spending 20 ticks
- * etherwarping across a map for 2 secrets is less optimal than doing 2 1 secret rooms taking 5 ticks each." Taking the
- * room with the most secrets first, or the best secrets-per-second next, looks one room ahead and crosses the floor for a
- * small room whenever it is the biggest left. This looks at the whole order: every room has a value {@code w} (its
- * secrets, or Dungeon Autopilot's score) and is worth it by the tick it is done, so the order minimizes
- * {@code sum(w_i * done_i)} - the value-weighted time every room is waiting for. With no travel at all that is exactly
- * "best value per tick first" (Smith's rule); with travel it also counts what a long trip makes every OTHER room wait,
- * which is the cost of crossing the map for two secrets.
- *
- * <p>{@code fromHere[i]} is the trip from where he is (or will be) to room {@code i}'s start, {@code between[i][j]} from
- * where room {@code i}'s work ends to room {@code j}'s start, {@code work[i]} the time the room itself takes, all in
- * ticks. Exact (branch and bound) while it fits in the budget - every floor's handful of rooms does; past it, the best
- * order found so far, which starts from the value-per-tick greedy order and is improved by moving single rooms.
+ * The order to take the rooms in: pure, no Minecraft state. Every room has a value {@code w} (its secrets, or Dungeon Autopilot's score) and the order minimizes {@code sum(w_i * done_i)}, the value-weighted time every room waits,
+ * so a long trip across the map for a small room costs what it makes every other room wait. {@code fromHere[i]} is the trip from where he is to room {@code i}'s start, {@code between[i][j]} from room {@code i}'s end to {@code j}'s start,
+ * {@code work[i]} the room's own time, all in ticks. Exact (branch and bound) while it fits the budget, else the best order found, starting from value-per-tick greedy.
  */
 public final class TourPlanner {
 
@@ -131,12 +118,8 @@ public final class TourPlanner {
     }
 
     /**
-     * The order with the least travel through EVERY room, whatever they hold - Auto Secret's "Least Etherwarps" (killer560,
-     * 2026-10-18: "as few etherwarps possible pathfinding the whole dungeon no room order preference"). The trips are in
-     * ticks, which are a warp count times a constant ({@code RoomTour}), so least travel is fewest warps. Always exact, on
-     * the calling thread, with no time limit (killer560, 2026-10-19: "give it no time budget"): {@code budgetNanos} is
-     * ignored and kept only for callers. Auto Secret itself uses {@link LeastWarpSearch#order}, which answers at once and
-     * keeps searching in the background.
+     * The order with the least travel through EVERY room, whatever they hold: Auto Secret's "Least Etherwarps". Trips are a warp count times a constant, so least travel is fewest warps.
+     * Always exact, on the calling thread; {@code budgetNanos} is ignored and kept only for callers. Auto Secret itself uses {@link LeastWarpSearch#order}.
      */
     public static Result shortest(double[] fromHere, double[][] between, long budgetNanos) {
         LeastWarpSearch.Snapshot s = LeastWarpSearch.solve(fromHere, between, () -> false);

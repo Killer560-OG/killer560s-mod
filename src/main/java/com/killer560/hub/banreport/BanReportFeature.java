@@ -44,21 +44,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Report Bans (killer560, 2026-11-01, to-do Doc "BAN LOGGER"): opt-in, OFF by default. When a player who switched it
- * on is banned on Hypixel, one report goes through the relay ({@code POST /ban-report}) to a private staff channel, so we
- * can tell whether the mod flagged, a spectator reported him, or something else: the ban screen's text (Ban ID hidden),
- * the mod's version and variant, which features were on and their settings, and that session's mod log (server
- * corrections included).
- *
- * <p><b>What never leaves:</b> account tokens and session IDs (the login and proxy files are never read, every remaining
- * setting key that looks like a secret is redacted, token shapes are scrubbed), other players' chat (chat loggers are never
- * tapped: {@link SessionLogTap#SKIP}), other players' names and UUIDs (replaced by {@code <player>} / {@code <uuid>}), IP
- * addresses, e-mail addresses, the Hypixel key and the home folder.
- *
- * <p><b>What starts it:</b> only a disconnect screen ({@code accounts.mixin.DisconnectedScreenMixin}) whose text is a
- * Hypixel ban ({@link BanDetector}), on a connection the player made to hypixel.net. Never chat, never a title, never a
- * kick from another server. Once per ban (hashed key kept in {@link BanReportConfig} and checked by the relay), at most
- * one send per 10 minutes and three a day from this client.
+ * Auto Report Bans: opt-in, OFF by default. When a player who switched it on is banned on Hypixel, one report goes through the relay ({@code POST /ban-report}) to a private staff channel: the ban screen's text (Ban ID hidden), mod version and variant, features on, settings and that session's mod log.
+ * Never leaves: tokens and session IDs, other players' chat, names and UUIDs, IP and e-mail addresses, the Hypixel key, the home folder. Starts only from a Hypixel ban disconnect screen ({@code accounts.mixin.DisconnectedScreenMixin}, {@link BanDetector}) on a connection to hypixel.net;
+ * once per ban (hashed key in {@link BanReportConfig}, checked by the relay), at most one send per 10 minutes and three a day.
  */
 public final class BanReportFeature {
 
@@ -168,8 +156,7 @@ public final class BanReportFeature {
         }
     }
 
-    /** The last screen read: DisconnectedScreen's constructors chain into each other, so the mixin sees one screen
-     *  up to three times (testkit 4101 found it); each screen is read once. */
+    /** The last screen read: DisconnectedScreen's constructors chain, so the mixin sees one screen up to three times; each screen is read once. */
     private static java.lang.ref.WeakReference<Object> lastScreen = new java.lang.ref.WeakReference<>(null);
 
     /** DisconnectedScreenMixin: every disconnect screen's reason, before anything else looks at it. */

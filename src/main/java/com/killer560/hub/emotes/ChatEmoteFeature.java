@@ -5,12 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Hypixel's own chat-emote shorthand, pulled directly from the real in-game {@code /emotes}
- * command output at killer560's request (2026-09-02) rather than guessed - the full list, both the
- * "Available to MVP++" and "Available through Rank Gifting" sections. Per killer560, this mod sends
- * the real emote text itself rather than sending the trigger and relying on Hypixel's own
- * server-side conversion to fire - so the trigger is replaced client-side, exactly like Auto
- * Correct replaces a typo, before Translate ever sees the message.
+ * Hypixel's own chat-emote shorthand, from the real {@code /emotes} output (MVP++ and Rank Gifting sections). This mod sends
+ * the real emote text itself, replacing the trigger client-side before Translate sees the message.
  */
 public final class ChatEmoteFeature {
 
@@ -23,12 +19,8 @@ public final class ChatEmoteFeature {
     }
 
     /**
-     * Messages are normalized to single-space-separated tokens before this runs (vanilla's own
-     * {@code normalizeChatMessage}). Peels off any leading/trailing run of exact trigger tokens
-     * (case-sensitive, matching Hypixel's own real trigger text) and replaces each with its real
-     * emote text - the remaining "body" (if any) is everything in between, left untouched, for
-     * Auto Correct/Translate to still process normally - e.g. "o/ tysm" becomes prefix
-     * "( ﾟ◡ﾟ)/" + body "tysm" (still translatable).
+     * Messages are normalized to single-space tokens first. Peels off any leading/trailing run of exact (case-sensitive)
+     * trigger tokens, replacing each with its emote text; the body in between is left for Auto Correct/Translate.
      */
     public static Split split(String text) {
         if (text.isEmpty()) {

@@ -11,11 +11,9 @@ import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-/** Public bridge from {@code DungeonAlertsPacketMixin} (main thread) into the package-private features.
- *  Each call is guarded so a feature bug can never break vanilla packet handling.
- *  <p>The handlers are passed as non-capturing method references with their arguments, not as capturing lambdas:
- *  these run for every sound and block packet in every world, and four capturing lambdas per sound packet were four
- *  objects per packet (mixin FPS pass, 2026-10-15). What runs, in which order and inside which guard, is unchanged. */
+/** Public bridge from {@code DungeonAlertsPacketMixin} (main thread) into the package-private features. Each call is guarded
+ *  so a feature bug can never break vanilla packet handling. Handlers are non-capturing method references with their
+ *  arguments, not capturing lambdas: these run for every sound and block packet, and a lambda per packet is garbage. */
 public final class DungeonAlertsPackets {
 
     private DungeonAlertsPackets() {
@@ -37,8 +35,7 @@ public final class DungeonAlertsPackets {
     public static void onSound(ClientboundSoundPacket packet) {
         guard("sound/secret", SecretSound::onSoundPacket, packet);
         guard("sound/springboots", SpringBootsOverlay::onSoundPacket, packet);
-        // Rag Axe lives in com.killer560.hub.ragaxe now; it reuses this one sound-packet bridge
-        // rather than adding a second mixin for the same packet.
+        // Rag Axe reuses this sound-packet bridge rather than a second mixin for the same packet.
         guard("sound/ragaxe", com.killer560.hub.ragaxe.RagAxeFeature::onSoundPacket, packet);
         guard("sound/abilitycooldown", com.killer560.hub.abilitycooldown.AbilityCooldownFeature::onSoundPacket, packet);
         if (com.killer560.hub.util.RemoveFor20.ACTIVE) {

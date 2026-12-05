@@ -4,12 +4,9 @@ import com.killer560.hub.secrets.DungeonState;
 import net.minecraft.sounds.SoundEvents;
 
 /**
- * Shadow Assassin Alert -: Hypixel sends a
- * {@code ClientboundInitializeBorderPacket} (the red world-border flash) when a Shadow Assassin teleports behind
- * you. The reference (area = Dungeon) fires on every such packet except in the F2/F3 boss fights, showing an empty title
- * with subtitle "§aShadow Assassin!", stay 35 ticks, no fades, and playing {@code BLAZE_HURT} (vol 1, pitch 1 -
- * The {@code setTitle} defaults). The party-chat variant of this alert was this mod's own optional extra;
- * removed 2026-09-27 (killer560: "remove the party chat alert to shadow assassin").
+ * Shadow Assassin Alert: Hypixel sends a {@code ClientboundInitializeBorderPacket} (the red border flash) when a Shadow
+ * Assassin teleports behind you. It fires on every such packet except in the F2/F3 boss fights: an empty title with a
+ * "Shadow Assassin!" subtitle, 35 ticks, no fades, and {@code BLAZE_HURT} (vol 1, pitch 1).
  */
 final class ShadowAssassinAlert {
 
@@ -20,7 +17,7 @@ final class ShadowAssassinAlert {
         // Packet hook lives in DungeonAlertsPacketMixin (handleInitializeBorder).
     }
 
-    /** The subtitle, in the color he chose (purple by default; killer560, 2026-10-18). */
+    /** The subtitle, in the color he chose (purple by default). */
     static net.minecraft.network.chat.Component subtitle(DungeonAlertsConfig cfg) {
         return net.minecraft.network.chat.Component.literal("Shadow Assassin!").withStyle(
                 net.minecraft.network.chat.Style.EMPTY.withColor(

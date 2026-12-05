@@ -30,31 +30,22 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Cross-Mod Bridge: killer560s-mod speaks Devonian's and Odin's own party sockets, so party data
- * flows between our users and theirs in both directions. killer560 (2026-09-21): "I will never have access to
- * joy's bridge so I need you to build it", "Also make it work for Odin", "I really want everything to tie into
- * my mod."
- * <p>
- * The protocols are documented, source-cited, in the staging research ({@code BRIDGE-PROTOCOLS.md}); every
- * identifier translation lives in {@link BridgeTables}; the wire formats are {@link DevonianCodec} and
- * {@link OdinCodec}; the connection rules shared by both are in
- * {@link SocketAdapter}. This class is the client-thread glue:
+ * Cross-Mod Bridge: this mod speaks Devonian's and Odin's own party sockets, so party data flows between our users and
+ * theirs in both directions. Identifier translation is in {@link BridgeTables}, the wire formats are {@link DevonianCodec}
+ * and {@link OdinCodec}, the shared connection rules {@link SocketAdapter}. This class is the client-thread glue:
  * <ul>
- * <li><b>Out:</b> every 5 ticks it reads a {@link BridgeContext} - including
- * {@link PartyDataFeature#selfFactSnapshot()}, the same SELF facts our own relay publishes, so nothing is
- * re-derived - and hands it to each adapter, which translates and queues what its mod understands.</li>
- * <li><b>In:</b> adapters decode and validate on their own threads, then call back here on the client thread,
- * where facts go into {@link PartyInteropState} as {@link InteropSource#SOCKET} (below our own relay and the
- * local-mod bridge, above party chat) or into {@link PartyRoomIntel}/{@link MelodyIntel}.</li>
+ * <li><b>Out:</b> every 5 ticks it reads a {@link BridgeContext} (including {@link PartyDataFeature#selfFactSnapshot()}, the
+ * facts our own relay publishes) and hands it to each adapter, which translates and queues what its mod understands.</li>
+ * <li><b>In:</b> adapters decode and validate on their own threads, then call back here on the client thread, where facts go
+ * into {@link PartyInteropState} as {@link InteropSource#SOCKET} (below our own relay and the local-mod bridge, above party
+ * chat) or into {@link PartyRoomIntel}/{@link MelodyIntel}.</li>
  * </ul>
- * <b>Hard rules</b> (all enforced in the adapters' {@code decide}): never connect to a mod's socket when that
- * mod is installed here - it already holds the connection and a duplicate might kick it; Hypixel only; only while
- * the grouping applies; only while the per-mod toggle is on; never any identity but the signed-in account's own.
+ * <b>Hard rules</b> (enforced in the adapters' {@code decide}): never connect to a mod's socket when that mod is installed
+ * here (it holds the connection); Hypixel only; only while the grouping applies and the per-mod toggle is on; never any
+ * identity but the signed-in account's own.
  * <p>
- * <b>No NoammAddons socket.</b> NoammAddons' socket ({@code ws.noamm.org}) is for NoammAddons' own users only: its
- * owner asked us (2026-11-01) to stop authenticating into it, so this mod never opens it, never calls its auth
- * endpoint, and {@code util/ModNet} refuses both outright. A player who also runs NoammAddons still gets what
- * NoammAddons' own connection learned, read in-process by {@code interop/LocalModBridge}.
+ * <b>No NoammAddons socket.</b> Its owner asked us to stop authenticating into {@code ws.noamm.org}, so this mod never opens
+ * it and {@code util/ModNet} refuses it; NoammAddons' own state is read in-process by {@code interop/LocalModBridge}.
  */
 public final class BridgeFeature {
 
@@ -101,11 +92,7 @@ public final class BridgeFeature {
     /** Test hook: when set, every bridge tick hands this context to the adapters instead of reading the game. */
     private static volatile BridgeContext contextOverrideForTest;
 
-    /**
-     * Test hook (testkit, by reflection): {@code ctx} replaces the context every bridge tick reads, until set back to
-     * null, so a harness can put the bridge in a Hypixel-shaped run (which a local test server never is) and read
-     * {@code ModNet.attemptsForTest()} to see which sockets it tried to open. Never set by the mod itself.
-     */
+    /** Test hook (testkit, by reflection): {@code ctx} replaces the context every bridge tick reads, until set back to null. Never set by the mod itself. */
     public static void setContextOverrideForTest(BridgeContext ctx) {
         contextOverrideForTest = ctx;
     }
@@ -144,7 +131,7 @@ public final class BridgeFeature {
 
     private static void onChat(String plain) {
         if (plain == null || plain.isEmpty() || !plain.startsWith("[BOSS] Goldor: ") && !plain.startsWith("The Core ")) {
-            return; // P3_START / CORE_OPEN are anchored on these (fps-idle-1015)
+            return; // P3_START / CORE_OPEN are anchored on these
         }
         if (OdinCodec.P3_START.matcher(plain).matches()) {
             p3Active = true;
@@ -194,20 +181,16 @@ public final class BridgeFeature {
                 teammates, partyHash, serverCode, selfFacts, p3Active, runEpoch);
     }
 
-    /** hypixel.net only. p3sim has none of the identifiers these sockets group by (no Hypixel party for
-     *  Devonian's Mod-API hash, no Hypixel server code for Odin), so it is deliberately excluded. */
+    /** hypixel.net only: p3sim has none of the identifiers these sockets group by, so it is excluded. */
     private static boolean onHypixel(Minecraft client) {
         ServerData server = client.getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net");
     }
 
     /**
-     * Devonian's party hash (spec 1.3), or null unless it can be computed EXACTLY: our UUID plus every party
-     * mate's, each resolved from the player list Hypixel sends this client. Devonian itself reads the member set
-     * from Hypixel's Mod API party packet, which this mod does not depend on; inside a dungeon the whole party is
-     * in this instance, so their real UUIDs are known. Anything unresolvable -> null -> do not connect (a wrong
-     * set would just be a room nobody else is in). Hypixel's fake tab-list entries use version-2 UUIDs; a real
-     * account is always version 4, so only those count.
+     * Devonian's party hash (spec 1.3), or null unless it can be computed EXACTLY: our UUID plus every party mate's, each
+     * resolved from the player list. Unresolvable -> null -> do not connect. Hypixel's fake tab entries use version-2 UUIDs;
+     * a real account is always version 4, so only those count.
      */
     static Integer devonianPartyHash(Minecraft client, UUID self, List<String> teammates) {
         ClientPacketListener connection = client.getConnection();

@@ -7,9 +7,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Blink's Show Server Position. While a hold is on: a red box where the server last heard he was. While charging with
- * ticks banked and moving: a green box where a shot fired now would put him (killer560, 2026-10-25: "if i am running with
- * charge it should show where i will end up when I let go"), from {@link BlinkCharge#landingEstimate}. Draws only.
+ * Blink's Show Server Position. While a hold is on: a red box where the server last heard him. While charging with
+ * ticks banked and moving: a green box where a shot fired now would land ({@link BlinkCharge#landingEstimate}).
  */
 final class BlinkRender {
 

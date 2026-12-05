@@ -19,19 +19,9 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 
 /**
- * Fixes common English typos in outgoing chat before it's sent - a VolcAddons-style "message
- * corrector", per killer560's request. Two mechanisms, both deliberately narrow rather than a general
- * fuzzy/dictionary spellchecker (which would happily "fix" usernames, Skyblock item names, and
- * slang like "gg"/"afk"/"hotm" into nonsense - far worse than leaving a genuine typo alone):
- * <ol>
- *   <li>{@link #TYPO_MAP} - a fixed table of specific known misspellings that are essentially
- *   never valid words on their own (e.g. "teh", "definately").</li>
- *   <li>{@link #fixDoubledLetter} - catches the "held a key too long" typo class (e.g. "wwork" -&gt;
- *   "work"), but ONLY when the typed word isn't already in {@link #DICTIONARY} AND collapsing
- *   exactly one doubled-letter run unambiguously produces a word that IS - so real double-letter
- *   words ("book", "letter", "committee", ...) are never touched, since the gate never opens for a
- *   word already recognized as valid.</li>
- * </ol>
+ * Fixes common English typos in outgoing chat. Deliberately narrow, not a dictionary spellchecker: a fixed
+ * {@link #TYPO_MAP} of known misspellings, and {@link #fixDoubledLetter} for a word not in {@link #DICTIONARY} that
+ * collapsing exactly one doubled-letter run turns into one that is.
  */
 public final class AutoCorrectFeature {
 
@@ -57,27 +47,20 @@ public final class AutoCorrectFeature {
     }
 
     /**
-     * Only fires when {@code lower} isn't already a real word. Tries collapsing each run of 2+
-     * identical consecutive letters down to one, one run at a time; if exactly one distinct
-     * collapse lands on a real word, returns it - if more than one run works (ambiguous) or none
-     * do, returns null rather than guess.
+     * Only for a word that is not already real: collapses each run of 2+ identical letters one at a time and returns the
+     * result when exactly one collapse is a real word, else null.
      */
     private static String fixDoubledLetter(String lower) {
         return lower.length() < 3 || DICTIONARY.contains(lower) ? null : collapseDoubledRun(lower, DICTIONARY);
     }
 
-    /** Shortest word the collapse is allowed to produce. killer560 (2026-09-20): "make it so i can type
-     *  hee that currently gets corrected to he." Every correction into a one- or two-letter word is an
-     *  intentionally stretched chat word, never a typo - "hee"/"bee"->"he"/"be", "noo"->"no", "sooo"->"so",
-     *  "tooo"->"to", "okk"->"ok" - so the whole class is refused rather than patched word by word. */
+    /** Shortest word the collapse is allowed to produce: a correction into a one- or two-letter word is an intentionally
+     *  stretched chat word ("hee", "noo", "sooo"), never a typo, so the whole class is refused. */
     private static final int MIN_COLLAPSE_RESULT_LENGTH = 3;
 
-    /** The collapse half of {@link #fixDoubledLetter}, against any set of valid words - shared with
-     *  command-name correction ({@link #correctCommand}) so both use exactly the same rule.
-     *  <p>
-     *  A run that ends the word is never collapsed (killer560's "hee" report): a stuck/repeated key
-     *  lands anywhere in a word ("wwork", "leetter"), but a doubled LAST letter is how people stretch a
-     *  word on purpose ("hee", "yess", "heyy", "okk", "lolll", "nahh"), so word-final runs are left alone. */
+    /** The collapse half of {@link #fixDoubledLetter}, against any set of valid words, shared with command-name
+     *  correction ({@link #correctCommand}). A run that ends the word is never collapsed: a stuck key lands anywhere in a
+     *  word ("wwork"), but a doubled LAST letter is how people stretch a word on purpose ("hee", "yess", "okk"). */
     private static String collapseDoubledRun(String lower, Set<String> valid) {
         String found = null;
         int i = 0;
@@ -101,11 +84,8 @@ public final class AutoCorrectFeature {
         return found;
     }
 
-    // Command-name correction (2026-09-15 roadmap: "Extend Auto Correct to also fix typos in
-    // commands"), behind AutoCorrectConfig#isCorrectCommands (default OFF). The rules are in CommandFixer.
-    // Hooked from experiments.mixin.AutoCorrectCommandMixin, a @ModifyArg on the sendCommand(String) call inside
-    // ChatScreen.handleChatInput, so only commands the player actually TYPES are touched; a typed line the server
-    // still answers with "Unknown command ... ('<line>')" is corrected once more here (onChat).
+    // Command-name correction (default OFF, rules in CommandFixer), hooked by AutoCorrectCommandMixin so only typed
+    // commands are touched; a typed line the server answers "Unknown command" is corrected once more in onChat.
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autocorrect");
     private static final Pattern UNKNOWN = Pattern.compile("^Unknown command\\. Type \"/help\" for help\\. \\('(.{1,256})'\\)$");
@@ -309,8 +289,7 @@ public final class AutoCorrectFeature {
         put(m, "englsh", "English");
         put(m, "englihs", "English");
 
-        // A few more common English typos, checked for and added per killer560's request - same
-        // "essentially never a valid word on its own" bar as the rest of this table.
+        // A few more common English typos, same "essentially never a valid word on its own" bar as the rest.
         put(m, "accomodate", "accommodate");
         put(m, "basicly", "basically");
         put(m, "buisness", "business");
@@ -324,9 +303,7 @@ public final class AutoCorrectFeature {
         put(m, "recieving", "receiving");
         put(m, "seperated", "separated");
 
-        // Pulled from a real pass over killer560's own chat logs (2026-09-06) - genuine typos he
-        // actually made, not slang/abbreviations (which are left alone on purpose - "arch",
-        // "bers", "rq", "ss", etc. are intentional Skyblock shorthand, not misspellings).
+        // Genuine typos, not slang/abbreviations (which are left alone: "arch", "bers", "rq", "ss" are Skyblock shorthand).
         put(m, "dotn", "dont");
         put(m, "swearp", "swear");
         put(m, "awufl", "awful");
@@ -352,8 +329,8 @@ public final class AutoCorrectFeature {
         put(m, "tankj", "tank");
         put(m, "damnnnn", "damn");
 
-        // Typos killer560 made in his own requests (October 2026), plus the forms around them. "ther" is
-        // safe only because the table matches whole words, so "there", "other" and "father" are untouched.
+        // More typos plus the forms around them. "ther" is safe only because the table matches whole words, so "there",
+        // "other" and "father" are untouched.
         put(m, "dissapoint", "disappoint");
         put(m, "dissapointed", "disappointed");
         put(m, "dissapointing", "disappointing");
@@ -377,10 +354,8 @@ public final class AutoCorrectFeature {
     }
 
     /**
-     * Common-English-word gate for {@link #fixDoubledLetter}. Not exhaustive - it doesn't need to
-     * be, since a word missing from here just means a real typo goes uncorrected (safe failure),
-     * never that a correctly-spelled word gets mangled (that would need the word to be BOTH
-     * missing here AND have some collapsed form that happens to also be listed here).
+     * Common-English-word gate for {@link #fixDoubledLetter}. Not exhaustive: a missing word only leaves a typo
+     * uncorrected, never mangles a correct one.
      */
     private static Set<String> buildDictionary() {
         String words = "a about above after again against all am an and any are aren't around as ask at away "
@@ -418,10 +393,8 @@ public final class AutoCorrectFeature {
                 + "who's whole whose why will win wind wish with within without won won't wood word work "
                 + "world worse would wouldn't write wrong yard year yell yes yet you you're your yours "
                 + "yourself";
-        // Real double-letter words that were missing above, so the doubled-letter collapse can't "fix"
-        // them into something else. Found by auditing the table for this failure mode after killer560's
-        // "hee" report (2026-09-20) - "loot" -> "lot" was the other live one, which matters in Skyblock.
-        // Chat interjections ("hee", "aww", "hmm", ...) are listed as words for the same reason.
+        // Real double-letter words, so the doubled-letter collapse can't "fix" them into something else ("loot" -> "lot"
+        // matters in Skyblock). Chat interjections ("hee", "aww", "hmm", ...) are listed as words for the same reason.
         String doubles = "loot loots boot boots root roots moon moons soon tool tools wool spoon spoons "
                 + "sweet speed street teeth tooth wheel wheels steel cheese coffee cookie cookies dinner "
                 + "summer winner runner hammer hammers arrow arrows mirror error bottle middle rabbit "

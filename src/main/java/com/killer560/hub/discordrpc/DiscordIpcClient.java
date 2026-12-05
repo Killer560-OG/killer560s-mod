@@ -19,21 +19,9 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Dependency-free Discord IPC client - no JNA, no discord-rpc native, no extra library. Talks the same
- * local socket protocol the official Discord Game SDK uses:
- * <ul>
- *   <li>Transport: Windows named pipe {@code \\.\pipe\discord-ipc-N} (N = 0..9, first one that opens wins);
- *       everywhere else a unix domain socket {@code discord-ipc-N} under {@code $XDG_RUNTIME_DIR},
- *       {@code $TMPDIR}, {@code $TMP}, {@code $TEMP} or {@code /tmp} (also inside the Flatpak/Snap
- *       subfolders Discord uses there).</li>
- *   <li>Framing: little-endian int32 opcode, little-endian int32 payload length, then UTF-8 JSON.</li>
- *   <li>Opcode 0 HANDSHAKE with {@code {"v":1,"client_id":"..."}}, then opcode 1 frames carrying
- *       {@code {"cmd":"SET_ACTIVITY","nonce":"...","args":{"pid":N,"activity":{...}}}}.</li>
- * </ul>
- * Every method here BLOCKS - it is only ever called from {@link DiscordRpcFeature}'s single daemon
- * worker thread, never from the client/render thread. Each {@link #setActivity} also reads the reply
- * frame back, both to notice a dropped connection and so Discord's pipe buffer can't slowly fill up over
- * a long session.
+ * Dependency-free Discord IPC client (no JNA or native): a Windows named pipe {@code \.\pipe\discord-ipc-N} or a unix
+ * socket {@code discord-ipc-N} (N = 0..9), frames of little-endian int32 opcode + length + UTF-8 JSON, HANDSHAKE then
+ * SET_ACTIVITY. Every method BLOCKS: only called from {@link DiscordRpcFeature}'s daemon worker, never the render thread.
  */
 final class DiscordIpcClient implements Closeable {
 
@@ -217,7 +205,6 @@ final class DiscordIpcClient implements Closeable {
     void setActivity(JsonObject activity) throws IOException {
         JsonObject args = new JsonObject();
         // Real pid: Discord clears the presence automatically if the game dies without a clean shutdown.
-        // (Sending 0 was tried on 2026-09-16 to dodge Medal's Minecraft presence and made no difference.)
         args.addProperty("pid", ProcessHandle.current().pid());
         if (activity == null) {
             args.add("activity", JsonNull.INSTANCE);
@@ -232,10 +219,8 @@ final class DiscordIpcClient implements Closeable {
 
         send(OP_FRAME, frame.toString());
         Frame reply = readFrame();
-        // Discord answers every SET_ACTIVITY; an "evt":"ERROR" reply is the only way to see WHY a presence
-        // silently fails to appear (bad asset key, unknown application, malformed activity...). Logged at INFO
-        // so a normal run shows exactly what was sent and what came back.
-        // Only worth a line when Discord actually complains - this runs every 15s for the whole session.
+        // Discord answers every SET_ACTIVITY; an "evt":"ERROR" reply is the only way to see WHY a presence silently fails.
+        // Only logged when Discord complains - this runs every 15s for the whole session.
         if (reply.payload() != null && reply.payload().contains("\"evt\":\"ERROR\"")) {
             LOGGER.warn("[DiscordRPC] Discord rejected the presence: {}", reply.payload());
         }

@@ -17,18 +17,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Hypixel's item skins, for Custom Items' Skin row (killer560, 2026-11-01: "I tried wither goggles and it doesnt show the
- * wither goggles custom skins ... Make sure itll work even with the item being starred or recombed or fragged").
- * <p>
- * The old Hypixel Skin list read Hypixel's public items resource and kept the entries whose NAME contained the selected
- * item's full display name. Two faults: that resource holds only ~170 skins and none of the Wither Goggles ones (checked
- * 2026-11-01), and a display name carries a reforge, stars and a fragged mark ("Heroic Wither Goggles ✪✪✪✪✪"), so nothing
- * matched. This table is the NotEnoughUpdates-REPO's 180 item skins (tools/item-skins-extract.py), each with the items its
- * lore says it "can be applied to". A stack matches a skin when its Skyblock id ({@code STARRED_} dropped by
- * {@link ArmourDye#identityOf}; a recomb only changes the rarity in the lore) names one of those items in the Hypixel
- * catalog, or, without a catalog, when its cleaned display name ends with one of them.
- */
+/** Hypixel's item skins for the Skin row: the NotEnoughUpdates-REPO's 180 skins (tools/item-skins-extract.py) with the
+ *  items each can be applied to. A stack matches when its Skyblock id ({@code STARRED_} dropped) names one of them in
+ *  the catalog, or its cleaned display name ends with one. */
 public final class ItemSkins {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-armourdye");
@@ -104,11 +95,8 @@ public final class ItemSkins {
         return at == 0 || name.charAt(at - 1) == ' ';
     }
 
-    /**
-     * A display name without what a reforge, stars or a fragment add: formatting, the {@code ⚚} fragged mark, the
-     * dungeon and master stars and anything else that is not a letter, digit, apostrophe or space, lower-cased. The reforge
-     * word stays in front; {@link #endsWithWord} ignores it.
-     */
+    /** A display name without formatting, the fragged mark, stars and non-alphanumerics (apostrophe and space kept),
+     *  lower-cased; the reforge word stays in front and {@link #endsWithWord} ignores it. */
     public static String baseName(String display) {
         if (display == null) {
             return "";

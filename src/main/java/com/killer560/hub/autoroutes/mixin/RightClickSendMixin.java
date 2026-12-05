@@ -16,10 +16,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * {@link RightClick}'s source of truth: the movement packets, right clicks on blocks and item uses as they LEAVE this
- * client, in the order the server receives them - vanilla's, every feature's and the sim's own. {@code public void
- * send(Packet<?>)} on {@code ClientCommonPacketListenerImpl} (javap 26.1.2 and 26.2, the target {@code OutboundBreakMixin}
- * and {@code SmoothTpOutboundMixin} use). Read-only, at HEAD, client thread only; a throw is swallowed so the packet goes.
+ * {@link RightClick}'s source of truth: the movement packets, block clicks and item uses as they LEAVE this client,
+ * in server order. Read-only, at HEAD of {@code ClientCommonPacketListenerImpl.send}, client thread only; a throw is
+ * swallowed so the packet goes.
  */
 @Mixin(ClientCommonPacketListenerImpl.class)
 public abstract class RightClickSendMixin {
@@ -39,7 +38,6 @@ public abstract class RightClickSendMixin {
                 if (packet instanceof net.minecraft.network.protocol.game.ServerboundPlayerActionPacket a
                         && (a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
                         || a.getAction() == net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
-                    // His digs: a powder chest appears at or beside the block he broke (TreasureChests, chestmiss-1113).
                     if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
                         com.killer560.hub.powdermining.TreasureChests.onDigSent(a.getPos());
                     }
@@ -50,12 +48,11 @@ public abstract class RightClickSendMixin {
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) {
-                // Anything that acts on the world (a dig, a swap, a use, a click, a swing): Auto Routes starts its next node
-                // in the same tick only when nothing of the kind went this tick (RouteExecutor.actionPacketsSent).
+                // Anything that acts on the world: the next node starts in the same tick only if none went.
                 com.killer560.hub.autoroutes.RouteExecutor.onActionPacket();
             }
             if (packet instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
-                // The click-gap clock: the server judges a use against a click by the client ticks between them.
+                // Click-gap clock: the server judges a use against a click by the ticks between them.
                 com.killer560.hub.autoroutes.RouteExecutor.onTickEndSent();
             }
             if (packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundUseItemOnPacket
@@ -71,7 +68,6 @@ public abstract class RightClickSendMixin {
                     RightClick.onMove(mc.player, move);
                 } else if (packet instanceof ServerboundUseItemOnPacket useOn) {
                     RightClick.onUseOn(mc.player, useOn);
-                    // A chest click that really left: what a powder chest's loot or "already looted" reply answers.
                     if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
                         com.killer560.hub.powdermining.TreasureChests.onUseBlock(McPackets.useItemOnHitResult(useOn).getBlockPos());
                     }
@@ -79,16 +75,14 @@ public abstract class RightClickSendMixin {
                     com.killer560.hub.autoroutes.RouteExecutor.onBlockClickSent(mc.player, McPackets.useItemOnHand(useOn));
                 } else {
                     RightClick.onUse(mc.player, (ServerboundUseItemPacket) packet);
-                    // A Spirit Sceptre use: its bat is logged from here to its hit (autoclear/BatLog).
                     com.killer560.hub.autoclear.BatLog.onUseSent(mc.player, (ServerboundUseItemPacket) packet);
                     com.killer560.hub.autoroutes.RouteExecutor.onItemUseSent(mc.player,
                             McPackets.useItemHand((ServerboundUseItemPacket) packet));
                 }
                 if (!(packet instanceof ServerboundMovePlayerPacket)) {
-                    // A use of ours as it leaves the client: what a sceptre BAT node counts its first downward uses by (the sim's
-                    // callback answers the game mode's calls at the head, so those are not seen). Was in BlockClickGapSendMixin.
+                    // A use as it leaves the client: what a sceptre BAT node counts its first downward uses by.
                     com.killer560.hub.autoroutes.AwaitEvents.onUseSent();
-                    // His own right click mid-route (a manual etherwarp): its teleport is not a server correction.
+                    // His own right click mid-route: its teleport is not a server correction.
                     com.killer560.hub.autoroutes.RouteExecutor.onUseSent();
                 }
             }

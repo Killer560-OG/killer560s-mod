@@ -26,30 +26,9 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Routes - per-room recorded routes that play back when you etherwarp onto their start node. CHEAT BUILD
- * ONLY, default off; every entry point is behind {@link AutoRoutesConfig#isEnabled()}.
- * <p>
- * This class owns registration, the tick wiring ({@link RouteRecorder} while recording, {@link RouteExecutor}
- * while a route runs, arming otherwise), world / room change handling, edit mode, and every interlock killer560
- * asked for:
- * <ol>
- * <li><b>Interactive Map open</b> - every node is hidden and inert: nothing renders, nothing arms, a running route
- * stops ("While the Interactive Map menu is open, hide all auto route nodes and make them non-applicable").
- * <li><b>Map click on the room you are already in</b> - {@link #onMapRoomClicked} etherwarps to that room's START
- * node instead of the Interactive Map's own room spot (the main session calls it from
- * {@code InteractiveMapScreen.onClick} before {@code AutoClearUtils.pathToRoom}).
- * <li><b>Map closed</b> - the room's route arms again from its start node ("When I close the menu, the route for
- * the room I'm in starts again").
- * <li><b>Never enter a route mid-way via the map</b> - after a map close / map teleport / Blood Rush, only the
- * START node can arm until the player has been through it (or leaves the room), even with "start from start node
- * only" off ("I shouldn't be able to use Interactive Map to go across the map and randomly hit a node halfway
- * through").
- * <li><b>Auto Blood Rush running</b> (or any Interactive Map teleport in flight) - Auto Routes is inert for the
- * duration.
- * <li>"Start from start node only" - forced on in legit mode ({@link AutoRoutesConfig#isStartFromStartNodeOnly}).
- * </ol>
- * A tick or render exception never escapes: it is logged, the feature switches itself off (saved) and says so in
- * chat, so a broken route can't take the frame down.
+ * Auto Routes: per-room recorded routes that play back when you etherwarp onto their start node. CHEAT BUILD ONLY, default off.
+ * Owns registration, tick wiring, world / room changes, edit mode and the interlocks (map open, map teleports, Blood Rush, auto puzzles).
+ * A tick or render exception switches the feature off (saved) and says so in chat.
  */
 public final class AutoRoutesFeature {
 
@@ -74,9 +53,7 @@ public final class AutoRoutesFeature {
     private static boolean externalTeleport;
     /** The node the player is currently standing in (so a finished route doesn't instantly re-arm underfoot). */
     private static RouteNode latchedNode;
-    /** The node whose ring he was last seen in, and the client tick he entered it - for the "armed N tick(s) after you
-     *  entered its ring" log line (killer560, 2026-10-14: breaker nodes "take a really long time to actually break";
-     *  the log only had whole seconds and every node acted on its firing tick, so where the wait was could not be told). */
+    /** The node whose ring he was last seen in, and the client tick he entered it - for the "armed N tick(s) after you entered its ring" log line. */
     private static RouteNode ringNode;
     private static int ringEnteredAt;
     private static String lastRoom;
@@ -93,7 +70,7 @@ public final class AutoRoutesFeature {
     }
 
     public static void register() {
-        // Emergency Cancel Key (killer560, 2026-11-01): stops a route and Mimic Killer on top of their own stop rules.
+        // Emergency Cancel Key: stops a route and Mimic Killer on top of their own stop rules.
         com.killer560.hub.macrostop.MacroStop.register("Auto Routes", com.killer560.hub.macrostop.MacroStop.Kind.EMERGENCY, RouteExecutor::isRunning,
                 why -> RouteExecutor.stop(RouteExecutor.STOPPED_BY_EMERGENCY));
         com.killer560.hub.macrostop.MacroStop.register("Mimic Killer", com.killer560.hub.macrostop.MacroStop.Kind.EMERGENCY, MimicKiller::isBusy,
@@ -101,9 +78,7 @@ public final class AutoRoutesFeature {
         // A boom's settle waits out the measured round trip (RouteExecutor.boomSettleTicks).
         com.killer560.hub.util.PingTracker.register();
         com.killer560.hub.util.PingTracker.addDemand(() -> AutoRoutesConfig.getInstance().isEnabled());
-        // START, not END (docs/AP3.md: interaction features tick on START_CLIENT_TICK). A node's held-item / use /
-        // break packets then go out ahead of this tick's input and movement packets, as vanilla's handleKeybinds
-        // sends a click, and the sneak or keys the executor asks for are read by the input mixin in this same tick.
+        // START, not END (docs/AP3.md): a node's held-item / use / break packets go out ahead of this tick's input and movement packets.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoRoutesFeature.tick", AutoRoutesFeature::tick));
         // Breaker Block Display "Waypoint" draws through walls; the pipelines must exist before the first frame.
         com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
@@ -144,11 +119,8 @@ public final class AutoRoutesFeature {
                             : ModChat.value("#" + breakerIndex()));
         } else {
             editBreakerNode = null;
-            // Picking breaks nothing (killer560, 2026-10-11), and that includes the tick edit mode closes: standing on the
-            // node he just picked blocks for, the breaker re-fire read the picks as "blocks grown back" and broke them
-            // on the next tick (testkit 96-ar-add). Every breaker node of this room counts as already fired for the
-            // blocks it has now - the re-fire's own once-per-stand rule, so it fires again only once all of them were
-            // seen gone (a real regrow after that), or after he steps off every node and back on.
+            // Picking breaks nothing, including the tick edit mode closes: every breaker node of this room counts as already fired for the
+            // blocks it has now, so it fires again only once all were seen gone, or after he steps off every node and back on.
             Route route = currentRoute();
             if (route != null) {
                 for (RouteNode n : route.nodes()) {
@@ -166,11 +138,7 @@ public final class AutoRoutesFeature {
         return editMode;
     }
 
-    /**
-     * Edit-mode right click on a block (the UI's {@code UseBlockCallback}): adds it to the breaker node being
-     * edited, shift removes it. @return true when consumed - the caller then suppresses the real interaction so
-     * "right-clicking doesn't also use your item".
-     */
+    /** Edit-mode right click on a block: adds it to the breaker node being edited, shift removes it. @return true when consumed (the real interaction is suppressed). */
     public static boolean onEditRightClick(BlockPos pos, boolean shift) {
         if (!editMode || pos == null || !AutoRoutesConfig.getInstance().isEnabled()) {
             return false;
@@ -188,11 +156,7 @@ public final class AutoRoutesFeature {
             }
         }
         BlockPos rel = RouteCoords.toRelativeBlock(frame, pos);
-        // killer560, 2026-10-09: "I can manually click on blocks but it says they are too far for my breaker." This
-        // measured from the NODE's spot (feet + 1.6), wherever he stood, so a block in his own reach was refused
-        // whenever he was not on the node. Now from his EYE to the block's BOX, the measure the executor and a vanilla
-        // dig use, at the Dungeon Breaker's range - a plain dig, so the 4.5 block reach (the wiki gives the item no
-        // range of its own). Any block his crosshair picks is inside it.
+        // Measured from his EYE to the block's BOX at the Dungeon Breaker's range (a plain dig, 4.5 block reach), as the executor does.
         LocalPlayer me = Minecraft.getInstance().player;
         if (me != null && com.killer560.hub.util.BlockHits.boxDistanceSq(me.getEyePosition(), pos) > EDIT_MAX_DIST_SQ) {
             LOGGER.info("[AutoRoutes] Edit click at {} refused: out of reach (distSq={} > {})", pos.toShortString(),
@@ -251,9 +215,7 @@ public final class AutoRoutesFeature {
         return route == null ? Collections.emptyList() : route.nodes();
     }
 
-    /** Deletes node {@code index} (0-BASED; shown as {@code index + 1}) of the current room's route, remembered
-     *  for {@code /ar undo}. Every later node's number drops by one - numbers are positions in the room's list, the
-     *  same as AP3's. @return true when something was deleted. */
+    /** Deletes node {@code index} (0-BASED; shown as {@code index + 1}) of the current room's route, remembered for {@code /ar undo}. @return true when something was deleted. */
     public static boolean deleteNode(int index) {
         return deleteNode(index, true);
     }
@@ -282,11 +244,7 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /**
-     * The route a delete, undo, node edit or breaker pick changes: what is shown, except Auto Trap's bundled route in a room he has no own route for,
-     * which first becomes his own copy - a delete of the bundled one lived only until the game closed and never reached
-     * his file (killer560 2026-11-23, newtrap-pathnodes-1123).
-     */
+    /** The route a delete, undo, node edit or breaker pick changes: what is shown, except Auto Trap's bundled route in a room he has no own route for, which first becomes his own copy. */
     private static Route editTarget() {
         Route shown = currentRoute();
         RouteCoords.Frame f = RouteCoords.Frame.current();
@@ -299,13 +257,12 @@ public final class AutoRoutesFeature {
 
     /** {@code /ar delete} with no number: nearest node within this many blocks... */
     private static final double NEAREST_MAX = 3.0;
-    /** ...and every other node at least this much further away, or it is ambiguous. AP3's two constants. */
+    /** ...and every other node at least this much further away (AP3's two constants). */
     private static final double NEAREST_MARGIN = 1.0;
 
     /**
-     * {@code /ar delete} / {@code /ar remove} with no number - AP3's {@code deleteNearestNode}: the node you stand
-     * clearly nearest, within {@value #NEAREST_MAX} blocks and every other node at least {@value #NEAREST_MARGIN}
-     * further, else it says why (with AP3's wording) and deletes nothing.
+     * {@code /ar delete} / {@code /ar remove} with no number (AP3's {@code deleteNearestNode}): the node you stand clearly nearest
+     * (within {@value #NEAREST_MAX} blocks, others {@value #NEAREST_MARGIN} further), else it says why and deletes nothing.
      * @return the 0-based index to delete, or -1 after saying why not
      */
     public static int nearestNodeIndex() {
@@ -344,10 +301,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * {@code /ar undo} - AP3's {@code undoLastAdded}, widened to a history: reverts the most recent add, remove,
-     * breaker edit or clear, whatever room it was in ({@link RouteHistory}). With nothing left to undo it does
-     * what AP3's does then - deletes the last node of the room you stand in (that delete is not itself undoable,
-     * or undo would just put it back on the next press).
+     * {@code /ar undo}: reverts the most recent add, remove, breaker edit or clear ({@link RouteHistory}). With nothing left it
+     * deletes the last node of the room you stand in (not itself undoable).
      */
     public static boolean undo() {
         RouteHistory.Undone done = RouteHistory.undo();
@@ -373,11 +328,7 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /**
-     * {@code /ar redo} (killer560, 2026-10-04: "the opposite of undo and will restore things I just deleted or
-     * undid"): re-applies the most recent undone change. Anything new done since that undo has emptied the redo
-     * history, so this never replays a change onto a route it was not made against.
-     */
+    /** {@code /ar redo}: re-applies the most recent undone change; anything new since the undo has emptied the redo history. */
     public static boolean redo() {
         RouteHistory.Undone done = RouteHistory.redo();
         if (done == null) {
@@ -418,7 +369,6 @@ public final class AutoRoutesFeature {
         }
     }
 
-    // ------------------------------------------------------------------------------- /ar edit <n> (node editor)
 
     /** The live route the node editor works on (the recording, else the saved route of the room you stand in). */
     static Route editableRoute() {
@@ -436,11 +386,9 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * The node editor's Save ({@link AutoRoutesEditScreen}): copies every field of {@code edited} onto the live
-     * {@code node} in place, through {@link RouteHistory#changed} so {@code /ar undo} reverts the whole edit and
-     * {@code /ar redo} re-applies it. Setting the start flag moves it off whichever node had it (the rule
-     * {@code /ar add ... start} follows). An edit that changed nothing records nothing.
-     * @return false (after saying why) when the node is no longer in the route
+     * The node editor's Save ({@link AutoRoutesEditScreen}): copies every field of {@code edited} onto the live {@code node}
+     * through {@link RouteHistory#changed}, so undo reverts the whole edit. Setting the start flag moves it off the old start node.
+     * An edit that changed nothing records nothing. @return false (after saying why) when the node is no longer in the route
      */
     static boolean applyNodeEdit(Route route, RouteNode node, RouteNode edited) {
         if (route == null || route.indexOf(node) < 0 || (route != currentRoute())) {
@@ -486,10 +434,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * Breaker edit mode aimed at {@code node} (the editor's "Pick Blocks", and the end of a Go-to): the same edit
-     * mode {@code /ar edit db} toggles - nothing arms while it is on - with the right-clicks landing on this node
-     * when it is a breaker, else on the nearest breaker as {@code /ar edit db} picks. {@code node} is latched, so
-     * turning edit mode off while still standing in it does not fire it under him.
+     * Breaker edit mode aimed at {@code node} (the editor's "Pick Blocks", and the end of a Go-to): right-clicks land on this node
+     * when it is a breaker, else on the nearest. {@code node} is latched, so it does not fire under him when edit mode ends.
      */
     static void enterEditModeAt(RouteNode node) {
         if (!AutoRoutesConfig.getInstance().isEnabled()) {
@@ -520,13 +466,9 @@ public final class AutoRoutesFeature {
     private static Route gotoRoute;
 
     /**
-     * The editor's "Go To" (killer560, 2026-10-04: "If I press that it should etherwarp pathfind to the node, same
-     * logic as the interactive map, and once it gets there it should put itself into edit mode"). The warp is the
-     * Interactive Map's own {@link ClearExecutor#etherPath} - the call {@link #warpToStartNode} and the map's room
-     * clicks make - so it plans with whatever planner the map has. Goal: the block under the node, or the nearest
-     * etherwarpable block to it. On arrival {@link #onGotoArrived} turns edit mode on and latches the node; a search
-     * that finds nothing is reported by the tick once {@code ClearExecutor} goes idle without calling back.
-     * @return true when the warp was started (or he was already there)
+     * The editor's "Go To": warps with the Interactive Map's own {@link ClearExecutor#etherPath} to the block under the node
+     * (or the nearest etherwarpable one); on arrival {@link #onGotoArrived} turns edit mode on and latches the node. A search
+     * that finds nothing is reported by the tick once {@code ClearExecutor} goes idle. @return true when the warp was started (or he was already there)
      */
     static boolean goToNode(Route route, RouteNode node) {
         RouteCoords.Frame frame = editableFrame();
@@ -577,8 +519,7 @@ public final class AutoRoutesFeature {
         ClearExecutor.setExternalOwner(true);
         chat(ModChat.text("Warping to "), ModChat.value("#" + number + " " + node.type.label()),
                 ModChat.dim(" at " + goal.toShortString()));
-        // EXACT: a node arms within its ring (1 block across by default), so the floor graph's "near" landing - up to
-        // five blocks off, where its 2x2 buckets miss the block's own landings - can never arm it (see warpToStartNode).
+        // EXACT: a node arms within its ring, so the floor graph's "near" landing (up to five blocks off) can never arm it (see warpToStartNode).
         ClearExecutor.etherPathExact(goal, () -> {
             ClearExecutor.setExternalOwner(false);
             externalTeleport = false;
@@ -632,18 +573,14 @@ public final class AutoRoutesFeature {
                 ? " (" + ClearExecutor.lastFailReason() + ")" : "") + " - edit mode not turned on.");
     }
 
-    /** After an edit he may be standing in a node that is new, renumbered or back again: like AP3's
-     *  {@code suppressAutoArm}, the node he is in when arming next looks counts as already stood in, so it fires
-     *  when he walks back onto it, not under him the moment chat closes. */
+    /** After an edit he may stand in a node that is new, renumbered or back again: like AP3's {@code suppressAutoArm}, it counts as already stood in. */
     private static boolean suppressArm;
 
     private static void suppressAutoArm() {
         LOGGER.info("[AutoRoutes] Route edited: node underfoot will be latched on the next arm check, map-arrival start-only"
                 + " hold dropped (was {})", mapArrivalGuard);
         suppressArm = true;
-        // An edit means he is building this room's route where he stands, so a map arrival's "start node only" is
-        // over: it outlived a map warp into a route with no start node and silently skipped every node he then added
-        // (his Museum breaker nodes, Mod Only Test 2026-10-12).
+        // An edit means he is building this room's route where he stands, so a map arrival's "start node only" is over.
         mapArrivalGuard = false;
     }
 
@@ -656,8 +593,7 @@ public final class AutoRoutesFeature {
         }
         if (RouteRecorder.isRecording()) {
             RouteRecorder.discard();
-        // A stop the player made must not outlive the run it happened in: it used to persist into the next
-        // dungeon and silently refuse to arm until they stepped off and back onto a node (2026-09-16 review).
+        // A stop the player made must not outlive the run it happened in.
         RouteExecutor.clearStoppedByUser();
         }
         if (RouteExecutor.isRunning()) {
@@ -680,11 +616,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * Interlock 2 - the Interactive Map was clicked on the room the player is already in: etherwarp to that room's
-     * START node (the Interactive Map's own {@code ClearExecutor.etherPath}, owned externally the way Auto Fairy
-     * Souls does it) instead of the map's generic room spot. Integration point: call from
-     * {@code InteractiveMapScreen.onClick} right before {@code AutoClearUtils.pathToRoom(layout, room, ...)}.
-     * @return true when consumed (the caller skips its own pathing).
+     * Interlock 2 - the Interactive Map was clicked on the room he is already in: etherwarp to that room's START node
+     * ({@code ClearExecutor.etherPath}) instead of the map's generic room spot. @return true when consumed (the caller skips its own pathing).
      */
     public static boolean onMapRoomClicked(DungeonLayout layout, int room) {
         if (layout == null || room < 0 || room != layout.currentRoom()) {
@@ -696,17 +629,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * killer560, 2026-09-29: "If I double click a room then it should auto pathfind to the start node to start
-     * secreting." - the same START-node warp {@link #onMapRoomClicked} does, for ANY room on the map rather than
-     * only the one under your feet.
-     * <p>
-     * A {@link RouteCoords.Frame} is nothing but a room name plus its clay corner and rotation, and
-     * {@link DungeonLayout} already carries both for every room it has identified, so a room across the floor
-     * resolves exactly like the current one - {@code Frame.current()} is just the live-map shortcut for the room
-     * you are standing in. The room's name is checked against the {@code "Unknown"} placeholder
-     * {@link DungeonLayout#name} hands back for a room it has not identified yet: every unidentified room shares
-     * that one string, so looking a route up by it would hand back whatever route happens to be saved under it.
-     *
+     * The same START-node warp as {@link #onMapRoomClicked}, for ANY identified room on the map ({@link DungeonLayout} carries each
+     * room's corner and rotation). The {@code "Unknown"} placeholder name is refused: every unidentified room shares it.
      * @return true when the warp was started; false when this room has no recorded route (the caller falls back).
      */
     /** The room's route and its frame, or null (no identified room, no rotation, no route with a start node). */
@@ -752,10 +676,7 @@ public final class AutoRoutesFeature {
     /** How far (flat) from a trap route's start node he may stand inside the room for the route to walk onto it. */
     private static final double TRAP_START_WALK_REACH = 12.0;
 
-    /**
-     * He stands in TRAP room {@code room}, off its route's start node, with the route not running: nothing warps there, so
-     * the route walks onto its start node and fires it ({@link RouteExecutor#startByWalk}). @return true when it started
-     */
+    /** He stands in TRAP room {@code room}, off its route's start node, route not running: it walks onto the start node and fires it ({@link RouteExecutor#startByWalk}). @return true when it started */
     public static boolean walkOntoTrapStart(DungeonLayout layout, int room) {
         LocalPlayer player = Minecraft.getInstance().player;
         RoomRoute rr = roomRoute(layout, room);
@@ -775,8 +696,7 @@ public final class AutoRoutesFeature {
     }
 
     public static boolean warpToStartNode(DungeonLayout layout, int room) {
-        // Asking to be taken to the start node is as deliberate as typing /ar start: a stop the player made
-        // earlier must not make the route refuse to arm when they land (2026-09-16 review).
+        // Asking to be taken to the start node is as deliberate as /ar start: an earlier stop must not make the route refuse to arm.
         RouteExecutor.clearStoppedByUser();
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         if (!cfg.isEnabled() || layout == null || room < 0) {
@@ -815,16 +735,9 @@ public final class AutoRoutesFeature {
         externalTeleport = true;
         startTrip = new RoomRoute(frame, route, start);
         ClearExecutor.setExternalOwner(true);
-        // EXACT (2026-10-07, testkit 102-sim-autosecret): the start node arms only inside its ring, so a landing NEAR the
-        // block is worth nothing here. With the plain request the floor graph's near landing (its 2x2 buckets missed the
-        // block's own landing) was taken as is, he stood off the node, and Auto Secret skipped Silver Sword as "did not
-        // arm" - the one near landing in 151 start-node warps logged. Now the room-by-room planner aims at the block
-        // itself first, as for Auto Blaze's ledge chest.
-        // The trip ends on the tick the server confirms its last landing (ClearExecutor.etherPathArrive), so the start node
-        // arms then, not ~9 ticks later (killer560, 2026-10-15: routes as fast as possible). A start stack that opens with
-        // a warp (warp into warp, as a route's own chain does) or a plain movement goes on that very tick; one that opens
-        // with a block or item action (a breaker, a boom, a use) keeps the interact delay a route keeps after a landing:
-        // a breaker fired on the landing tick broke nothing on the dedicated server (LESSONS-AUTOMATION, chain timing).
+        // EXACT: the start node arms only inside its ring, so a near landing is worth nothing. The trip ends on the tick the server confirms
+        // its last landing (ClearExecutor.etherPathArrive). A start stack that opens with a warp or plain movement goes that tick; one opening
+        // with a block or item action (breaker, boom, use) keeps the interact delay a route keeps after a landing (LESSONS-AUTOMATION, chain timing).
         RouteNode first = route.stackOf(start).get(0);
         markIfOpensItself(route, start, goal);
         // A turn, a walk, a jump or an unsneak sends nothing the server has to have the landing for first either.
@@ -842,9 +755,7 @@ public final class AutoRoutesFeature {
             externalTeleport = false;
             startTrip = null;
             latchedNode = null; // landing ON the start node must arm it
-            // Obvious mode holds nothing (killer560, 2026-10-19: "the very next tick the start node goes off"): a breaker
-            // or boom start node re-sends what the server did not take (RouteExecutor.tickBreaker / tickBoom), which is
-            // the only thing the old interact-delay hold guarded. Legit mode keeps the delay.
+            // Obvious mode holds nothing: a breaker or boom start node re-sends what the server did not take. Legit mode keeps the delay.
             arrivalHoldTicks = warpFirst || !AutoRoutesConfig.getInstance().isLegitMode() ? 0
                     : AutoRoutesConfig.getInstance().getInteractDelayTicks();
             LOGGER.info("[AutoRoutes] Start-node warp landed: latch cleared, arrival hold {} tick(s), tick={}",
@@ -854,10 +765,7 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /**
-     * He stands in the ring of the start node of the room he is in, where it arms (Auto Secret's arrival check,
-     * ap-startnode-arm-1129: a start-node trip that ended off it waited 40 ticks for an arm that could not come).
-     */
+    /** He stands in the ring of the start node of the room he is in, where it arms (Auto Secret's arrival check). */
     public static boolean inStartNodeRing() {
         LocalPlayer p = Minecraft.getInstance().player;
         RouteCoords.Frame frame = p == null ? null : RouteCoords.Frame.current();
@@ -897,10 +805,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * Auto Secret / Dungeon Autopilot (ap-stop289-1122): a path-less route stands between nodes because its next node
-     * needs a walk, and nobody walks under them, so his Atlas, Archway, Bridges and Market routes were given up a node or
-     * two in and their 13 secrets were never got (his 11-22 F7, stopped at 289). The map warps him onto that node, as its
-     * Go To does, and the route goes on from it on landing. @return true when the warp was started
+     * Auto Secret / Dungeon Autopilot: a path-less route stands between nodes because its next node needs a walk. The map warps him
+     * onto that node, as Go To does, and the route goes on from it on landing. @return true when the warp was started
      */
     public static boolean warpOntoWalkNode() {
         RouteExecutor.WalkGap gap = RouteExecutor.walkGap();
@@ -921,11 +827,7 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /**
-     * A go-back for missed secrets (killer560, 11-27: "itll miss a secret and redo the whole room"): warps onto the one of
-     * {@code redo} (nodes of the room's route, {@code RouteRunMemory.missedNodes}) nearest to him, and the run that
-     * starts there runs only {@code redo} ({@link RouteExecutor#carryAllBut}). False when no node of it can be warped onto.
-     */
+    /** A go-back for missed secrets: warps onto the one of {@code redo} (the route's missed nodes) nearest to him; the run there runs only {@code redo} ({@link RouteExecutor#carryAllBut}). False when none can be warped onto. */
     public static boolean warpOntoMissed(DungeonLayout layout, int room, List<RouteNode> redo) {
         RoomRoute rr = roomRoute(layout, room);
         LocalPlayer p = Minecraft.getInstance().player;
@@ -962,11 +864,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * One warp of {@link #warpOntoWalkNode}. A long flat warp made right on a landing can come down a block short of the
-     * node (62-argrim-1123-walkgap-same-again: 12 blocks, landed on the block before it), and the node then never fires
-     * (tickAddedNode wants him in its ring), so a landing off the goal warps again, twice at most. Only a landing within
-     * {@link #WALK_GAP_RETRY_BLOCKS} of the goal: one farther off is where the plan itself ended (the goal can only be
-     * landed near), and asking again only answered "already there" twice, 2 s (acperfect-1204, his 12-03 Buttons go-back).
+     * One warp of {@link #warpOntoWalkNode}. A long flat warp can land a block short of the node (then it never fires), so a landing
+     * within {@link #WALK_GAP_RETRY_BLOCKS} of the goal warps again, twice at most; a farther one is where the plan itself ended.
      */
     private static final int WALK_GAP_RETRY_BLOCKS = 2;
 
@@ -994,26 +893,11 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * killer560, 2026-09-29: "For the map make it such that if I am in the middle of a secret route and use it
-     * then it'll use the interactive map portion instead of the secret route portion." The Interactive Map wins
-     * outright - it is about to move him, and two things steering at once is the one outcome neither of them
-     * can recover from.
-     *
-     * <p>Interlock 1 already stops a route when the map SCREEN opens, and interlock 5 keeps it stopped while a
-     * map teleport is in flight. This is the press itself saying so, which matters for two cases neither covers:
-     * a press landing in the same tick the screen opened (the two features tick in different phases of the
-     * client tick, so which one sees the other first is not something to rely on), and the ticks a map goal spends QUEUED, where
-     * {@code ClearExecutor.isBusy()} is deliberately false - see {@link InteractiveMapFeature#isSteering()},
-     * which interlock 5 now also checks.
-     *
-     * <p>{@link RouteExecutor#stop} is a real cancel and needs nothing added: it drops the step machine, calls
-     * {@code releaseKeys()} (which zeroes the want-flags the input mixin reads, so it works whether the mixin
-     * applied or not) and {@code RouteRotation.clear()} (which releases the camera). Everything a node builds
-     * up - the breaker queue, the boom block snapshot, the swap and await state - is rebuilt from scratch by
-     * {@code beginAction}, so a cancel mid-node cannot leak into the next route. What it does NOT clear is
-     * {@code stoppedByUser}, and that one would make the next route refuse to arm, so it is cleared here for the
-     * same reason {@code onMapRoomClicked} already cleared it: being taken somewhere by the map is as deliberate
-     * as typing {@code /ar start}.
+     * A map press during a secret route: the Interactive Map wins outright (two things steering at once is unrecoverable). Interlock 1
+     * stops a route when the map SCREEN opens and interlock 5 keeps it stopped during a teleport; this covers a press in the same tick
+     * the screen opened and the ticks a map goal spends QUEUED ({@link InteractiveMapFeature#isSteering()}).
+     * {@link RouteExecutor#stop} is a full cancel; it does not clear {@code stoppedByUser}, which would make the next route refuse to
+     * arm, so that is cleared here as {@code onMapRoomClicked} does.
      */
     public static void cancelForInteractiveMap(String why) {
         if (!AutoRoutesConfig.getInstance().isEnabled()) {
@@ -1027,16 +911,13 @@ public final class AutoRoutesFeature {
         }
         RouteExecutor.clearStoppedByUser();
         RouteExecutor.clearJustFinished();
-        // The map is about to move him, so hold the feature in the same state a map teleport puts it in: only
-        // the START node may arm until he has been through it. latchedNode is deliberately left alone - nulling
-        // it is what lets a node arm UNDER him, which is the arrival callback's job, not the press's.
+        // The map is about to move him: only the START node may arm until he has been through it. latchedNode is left alone (the arrival callback handles it).
         mapArrivalGuard = true;
         arrivedByTeleport = true;
         teleportSettleTicks = TELEPORT_SETTLE_TICKS;
     }
 
-    /** The node {@code /ar add} just placed, waiting to fire on the first tick nothing is in the way (see
-     *  {@link #fireAddedNode}), and its route. */
+    /** The node {@code /ar add} just placed, waiting to fire on the first tick nothing is in the way (see {@link #fireAddedNode}), and its route. */
     private static RouteNode addedToFire;
     private static Route addedToFireRoute;
     /** The queued node was warped onto only NEAR (the goal cannot be landed on): it fires from where he came down
@@ -1045,15 +926,10 @@ public final class AutoRoutesFeature {
     private static final double NEAR_FIRE_BLOCKS = 8;
 
     /**
-     * {@code /ar add} placed {@code node} at his feet: it fires as if he had just walked onto it (killer560,
-     * 2026-10-04: "Make it so once I add a node it performs that action immediately, so if I add an etherwarp it will
-     * instantly warp"). Not here and now - the command runs inside the chat screen's key handler, outside the
-     * START-of-tick slot every route action is sent from, and a route refuses to run under a screen - but on the first
-     * tick the chat is closed, through {@link RouteExecutor#start}, the normal firing path: its whole stack, the
-     * route carrying on from it, a landing re-fire (ping-pong) included. The start-only setting, the latch and a
-     * finished or user-stopped run do not hold it back: he asked for this one. It is latched meanwhile, so the normal
-     * arming never fires it a second time. While a route is already running it is only latched, as before.
-     *
+     * {@code /ar add} placed {@code node} at his feet: it fires as if he had walked onto it, on the first tick the chat is closed
+     * (the command runs outside the START-of-tick slot and a route refuses to run under a screen), through {@link RouteExecutor#start}.
+     * The start-only setting, the latch and a finished or stopped run do not hold it back; it is latched meanwhile so normal arming
+     * never fires it twice. While a route is running it is only latched.
      * @return true when it will fire
      */
     static boolean fireAddedNode(Route route, RouteNode node) {
@@ -1075,8 +951,7 @@ public final class AutoRoutesFeature {
         return true;
     }
 
-    /** Fires the node {@link #fireAddedNode} queued, once no screen is open. @return true when this tick is spent
-     *  on it (fired, or still waiting for the chat to close). */
+    /** Fires the node {@link #fireAddedNode} queued, once no screen is open. @return true when this tick is spent on it. */
     private static boolean tickAddedNode(Minecraft client, LocalPlayer player, RouteCoords.Frame frame,
                                          AutoRoutesConfig cfg) {
         RouteNode node = addedToFire;
@@ -1173,17 +1048,13 @@ public final class AutoRoutesFeature {
         AwaitEvents.tick(client);
         MimicKiller.tick(client);
 
-        // The Interactive Map is one of the mod's own screens, so routes run under it like under no screen (killer560,
-        // 2026-11-26; it was Interlock 1 + 3, behind the old Run While Map Open switch). Its warps are interlock 5 below.
+        // The Interactive Map is one of the mod's own screens, so routes run under it as under no screen. Its warps are interlock 5 below.
         hidden = false;
 
         // A start-node trip whose last landing the server has just confirmed ends now, so the node can arm this tick.
         ClearExecutor.finishArrivalEarly(client);
         // Interlock 5: Blood Rush (or any Interactive Map teleport in flight) -> inert.
-        // isSteering() covers the ticks a map goal spends QUEUED behind a canceled path, where isBusy() is
-        // false by design and a node underfoot would otherwise arm in the gap and steer against the warp that
-        // is about to start (killer560, 2026-09-29: "it'll use the interactive map portion instead of the
-        // secret route portion").
+        // isSteering() covers the ticks a map goal spends QUEUED behind a canceled path, where isBusy() is false and a node underfoot would arm against the coming warp.
         if (ClearExecutor.isBusy() || InteractiveMapFeature.isSteering()) {
             gate("inert: " + (ClearExecutor.isBusy() ? "Interactive Map teleport in flight" : "Interactive Map steering"));
             if (RouteExecutor.isRunning()) {
@@ -1191,17 +1062,12 @@ public final class AutoRoutesFeature {
             }
             mapArrivalGuard = true;
             addedToFire = null;
-            // The teleport we are waiting on IS a room change, and the room-change branch below used to
-            // clear the guard the moment it landed - handing back exactly the mid-route entry the guard
-            // exists to prevent (2026-09-16 review). Latch it so that branch knows the arrival was a
-            // teleport, not walking in through a door.
+            // The teleport we are waiting on IS a room change: latch it so the room-change branch knows the arrival was a teleport, not a door.
             arrivedByTeleport = true;
             teleportSettleTicks = TELEPORT_SETTLE_TICKS;
             return;
         }
-        // Interlock 6: an auto puzzle is working -> inert (killer560, 2026-10-14: "auto clear related things need to
-        // realize when an auto puzzle is working to stop making it etherwarp back to the start"). A node the puzzle
-        // walks or warps him through must not arm and warp him off the puzzle; it arms as usual once it is quiet.
+        // Interlock 6: an auto puzzle is working -> inert; a node the puzzle walks or warps him through must not arm and warp him off it.
         if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
             String puzzle = com.killer560.hub.autopuzzles.AutoPuzzleActivity.what();
             gate("inert: " + puzzle + " is working");
@@ -1212,9 +1078,7 @@ public final class AutoRoutesFeature {
             return;
         }
         if (teleportSettleTicks > 0 && --teleportSettleTicks == 0) {
-            // A same-room warp (the map click that takes you to your own start node) never produces a room
-            // change, so the flag had nothing to clear it and start-only stayed enforced for one extra room
-            // afterward. Clear it once the teleport has settled instead (2026-09-16 review).
+            // A same-room warp (the map click onto your own start node) never produces a room change, so clear the flag once the teleport has settled.
             arrivedByTeleport = false;
             LOGGER.info("[AutoRoutes] Map teleport settled: arrivedByTeleport cleared, start-only hold still {}, tick={}",
                     mapArrivalGuard, AwaitEvents.now());
@@ -1274,9 +1138,7 @@ public final class AutoRoutesFeature {
                             + (entered.startNode() == null ? "none" : "#" + (entered.indexOf(entered.startNode()) + 1))
                             + ")");
             latchedNode = null;
-            // A go-back's warp from another room lands (and queues its node, finishArrivalEarly above) on the tick this
-            // room change is seen: a node queued for THIS room's route stays (goback-weigh-1127: it was dropped here, so
-            // 1127-sim-ap-goback-partial's #3 never ran and Auto Secret gave up "did not arm").
+            // A go-back's warp from another room queues its node on the tick this room change is seen: a node queued for THIS room's route stays.
             if (addedToFireRoute == null || addedToFireRoute != entered) {
                 addedToFire = null;
                 addedToFireRoute = null;
@@ -1303,9 +1165,7 @@ public final class AutoRoutesFeature {
             RouteRecorder.tick(client);
             return;
         }
-        // killer560, 2026-10-11: "in edit mode the node should not break blocks but I should be able to." Nothing of the
-        // route acts while breaker edit mode is open - no arming, no just-added node firing, and anything that started
-        // a route meanwhile is stopped - so the only digs are his own clicks.
+        // In edit mode the route does nothing (no arming, no just-added node firing, a started route is stopped), so the only digs are his own clicks.
         if (editMode) {
             RouteExecutor.clearBreakerLinger("edit mode");
             if (RouteExecutor.isRunning()) {
@@ -1325,10 +1185,8 @@ public final class AutoRoutesFeature {
             gate("running");
             chargedChainBurst(client);
             RouteExecutor.tick(client);
-            // No Blink (acloss-1203, his 12-03 alpha runs: every multi-hop PATH node sent its first hop alone and the rest a
-            // tick later, 83 nodes): the chain is ready only once its first hop is out, which this tick's own executor tick
-            // just did, so the rest go now in the same tick. Never from a bank: a banked tick after this one's would put two
-            // whole ticks in the wrong order on the wire.
+            // No Blink: the chain is ready once its first hop is out, which this tick's executor tick just did, so the rest go now in the same tick.
+            // Never from a bank: a banked tick after this one's would put two whole ticks in the wrong order on the wire.
             if (com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
                     && com.killer560.hub.blink.BlinkCharge.banked() == 0 && RouteExecutor.chargedChainReady()) {
                 chargedChainBurst(client);
@@ -1342,15 +1200,11 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * Charged Chain (killer560, 2026-10-25: "multiple etherwarps in a tick for 0tick routes"): while a chain is mid-flight
-     * and Blink Charge has ticks banked, run the route's next ticks NOW, one banked tick each - each its own whole tick on
-     * the wire (the use, his move with its look, the tick-end), so GrimAC sees one warp per tick as ever - until the chain
-     * ends or the bank does. The chain's warps all leave in this one real tick. Never a tick past the bank (GrimAC Timer,
-     * mwtick-1111).
+     * Charged Chain: while a chain is mid-flight and Blink Charge has ticks banked, run the route's next ticks NOW, one banked tick
+     * each (each its own whole tick on the wire, so Grim sees one warp per tick) until the chain or the bank ends. Never a tick past the bank.
      */
     private static void chargedChainBurst(Minecraft client) {
-        // Only while GrimAC covers the bank: spent after a teleport's answers went early (a chain's confirms), the burst
-        // draws TimerLimit until the still ticks have backed it again.
+        // Only while GrimAC covers the bank: spent after a teleport's answers went early, the burst draws TimerLimit until the still ticks back it.
         int max = com.killer560.hub.zpew.ZeroPingEtherwarp.chainMax();
         if (!AutoRoutesConfig.getInstance().isChargedChain()) {
             return;
@@ -1380,9 +1234,7 @@ public final class AutoRoutesFeature {
                 fired++;
                 idle = 0;
             } else if (++idle >= 3 || com.killer560.hub.blink.BlinkCharge.noBlinkRan()) {
-                // The chain is waiting on something else - keep the rest of the bank. A No Blink tick puts no tick on the
-                // wire, so a second executor tick that sends nothing only runs its clock ahead (his 12-01 log: 0-warp
-                // No Blink bursts of 3 executor ticks while a node waited on its await).
+                // The chain is waiting on something else: keep the rest of the bank. A No Blink tick puts nothing on the wire, so a second executor tick only runs its clock ahead.
                 break;
             }
         }
@@ -1396,11 +1248,7 @@ public final class AutoRoutesFeature {
         }
     }
 
-    /**
-     * Whether the open screen holds Auto Routes back: every screen but the mod's own ({@code util/ModScreens}, killer560
-     * 2026-11-26). Chests, inventories and chat still pause it, and so does its own node editor: a node half edited there
-     * must not fire under it.
-     */
+    /** Whether the open screen holds Auto Routes back: every screen but the mod's own ({@code util/ModScreens}), and its own node editor (a half-edited node must not fire). */
     public static boolean screenBlocks(Minecraft client) {
         return com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || McCompat.screen(client) instanceof AutoRoutesEditScreen;
@@ -1411,19 +1259,13 @@ public final class AutoRoutesFeature {
             java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /**
-     * killer560 (2026-10-12), on blocks a breaker node broke growing back: "Only if I am on the node and there are blocks
-     * to be broke then it should break them." Where the normal arming would NOT fire (the tile is latched: the last run
-     * ended or was stopped here, or he just placed it), a DUNGEON_BREAKER node on the tile he stands on fires again - on
-     * its own, not the rest of the route - when at least one of its blocks is standing. Once per stand: it fires again
-     * only after all its blocks have been seen gone (they grew back after it broke them) or he stepped off. One dig per
-     * standing block per fire (the node's own queue), and the fire takes the tick through ActionGate. Nothing fires
-     * when every block is already gone. @return true when it fired
+     * Where normal arming would NOT fire (the tile is latched), a DUNGEON_BREAKER node on his tile fires again on its own when one
+     * of its blocks is standing. Once per stand: again only after all its blocks were seen gone or he stepped off; one dig per
+     * standing block per fire, taking the tick through ActionGate. @return true when it fired
      */
     private static boolean breakerRefire(Minecraft client, Route route, RouteCoords.Frame frame, RouteNode inside) {
         if (RouteExecutor.wasStoppedByUser()) {
-            // He took the controls back (a movement key, /ar stop) - typically while the node waited for charges, its
-            // blocks still standing. Re-firing here restarted it the next tick (testkit 96-ar-breakerwait): nothing
-            // fires again until he steps off every node, which clears the stop, and back on.
+            // He took the controls back (a movement key, /ar stop): nothing fires again until he steps off every node and back on.
             return false;
         }
         // Most tiles hold no breaker node: say so without the sorted stack list (this runs every tick he stands in a node).
@@ -1484,15 +1326,12 @@ public final class AutoRoutesFeature {
         }
         if (screenBlocks(client)) {
             gate("a screen is open");
-            // Nothing arms under a screen, but the latch is kept: clearing it here undid /ar add's latch every time
-            // the chat that typed "/ar add" was still open, so a node fired under him the moment chat closed.
+            // Nothing arms under a screen, but the latch is kept: clearing it undid /ar add's latch while the chat was open.
             return;
         }
         AABB playerBox = player.getBoundingBox();
         double height = cfg.getHeight();
-        // "Start node only" (the toggle, or a map arrival's hold) applies only to a route that HAS a start node. On one
-        // without, it used to mean "never", so nothing in that room fired again; killer560 (2026-10-12): "they should
-        // work without a start node anyways incase I dont want one treated as a start node" - so every node arms.
+        // "Start node only" applies only to a route that HAS a start node; without one every node arms.
         List<RouteNode> nodes = route.nodes();
         boolean hasStartNode = false;
         for (int i = 0; i < nodes.size(); i++) {
@@ -1502,11 +1341,8 @@ public final class AutoRoutesFeature {
             }
         }
         boolean startOnly = hasStartNode && (cfg.isStartFromStartNodeOnly() || mapArrivalGuard);
-        // The first node (path order) whose ring he is in. Every node on that node's tile then fires with it, as one
-        // stack in the approved type order - RouteExecutor.beginStack / Route#stackOf.
-        // Path order is Route#nodesInPathOrder's stable sort by pathIndex; the first ring hit in it is the hit with the
-        // lowest pathIndex, ties to the earlier node in the list - found here in one pass over the list, with no copy,
-        // sort, stream or per-node Vec3/AABB (fps-auto-1015; this runs every tick he stands in a room with a route).
+        // The first node (path order, lowest pathIndex, ties to the earlier in the list) whose ring he is in; every node on its tile fires with it as one stack
+        // (RouteExecutor.beginStack / Route#stackOf). One pass over the list with no copy, sort or stream: this runs every tick he stands in a room with a route.
         RouteNode inside = null;
         for (int i = 0; i < nodes.size(); i++) {
             RouteNode node = nodes.get(i);
@@ -1537,14 +1373,12 @@ public final class AutoRoutesFeature {
             gate(idleGate(route, frame, startOnly));
             latchedNode = null;
             refired.clear();
-            // Clear of every node: a route the player stopped by hand - or that just finished on top of one -
-            // may arm again from here.
+            // Clear of every node: a route the player stopped by hand, or that just finished on top of one, may arm again.
             RouteExecutor.clearStoppedByUser();
             RouteExecutor.clearJustFinished();
             return;
         }
-        // A jump node that just finished holds its tile for 3 s (RouteExecutor.JUMP_COOLDOWN_MS), in addition to the
-        // latch rules below: the jump lifts him out of the ring, which clears them, and he lands back in it.
+        // A jump node that just finished holds its tile for 3 s (RouteExecutor.JUMP_COOLDOWN_MS) on top of the latch rules: the jump lifts him out of the ring.
         long cooldown = RouteExecutor.jumpCooldownLeft(inside);
         if (cooldown > 0) {
             String prefix = "in node #" + (route.indexOf(inside) + 1) + " - jump cooldown ";
@@ -1556,9 +1390,7 @@ public final class AutoRoutesFeature {
         if (breakerRefire(client, route, frame, inside)) {
             return;
         }
-        // Latched per TILE: every node on it fires as one stack (Route#stackOf), and the node found first above
-        // need not be the one latched - "/ar add" latches the node it just placed, which on an occupied tile is
-        // the second one there, and comparing nodes fired the whole tile under him the moment chat closed.
+        // Latched per TILE (every node on it fires as one stack): "/ar add" latches the node it just placed, which on an occupied tile need not be the one found first.
         if (inside == latchedNode || inside.sameTile(latchedNode)) {
             if (standingGateChanged(1, route, inside, startOnly)) {
                 gate("in node #" + (route.indexOf(inside) + 1) + " but latched (just placed it, or the last run "
@@ -1574,8 +1406,7 @@ public final class AutoRoutesFeature {
                 gate("in node #" + (route.indexOf(inside) + 1) + " where the last run finished - latched");
                 standingGateText = lastGate;
             }
-            // Latch where the route ended without starting anything: otherwise the last node's action runs
-            // a second time the moment it finishes (2026-09-16 review).
+            // Latch where the route ended without starting anything, or the last node's action runs again the moment it finishes.
             latchedNode = inside;
             return;
         }
@@ -1584,9 +1415,7 @@ public final class AutoRoutesFeature {
                 gate("in node #" + (route.indexOf(inside) + 1) + " after you stopped the route - walk clear first");
                 standingGateText = lastGate;
             }
-            // The player took the controls back while standing inside a node. Re-arming here would mean
-            // every W tap stops the route and every release restarts it (2026-09-16 review) - they have to
-            // walk clear of the route first.
+            // The player took the controls back inside a node: re-arming here would restart the route on every key release; they must walk clear first.
             latchedNode = inside;
             return;
         }
@@ -1642,9 +1471,8 @@ public final class AutoRoutesFeature {
         }
     }
 
-    /** Logs an arming decision once per change - every gate between "standing on a node" and "the route started"
-     *  says which one it is, so a node that never fires names its own reason in the log. */
-    /** Whether the arm gate last said he stands in no node of the room's route (acloss-1203: Auto Secret's start-node wait). */
+    /** Logs an arming decision once per change, so a node that never fires names its own reason in the log. */
+    /** Whether the arm gate last said he stands in no node of the room's route. */
     public static boolean standsInNoNode() {
         return lastGate != null && lastGate.startsWith("in no node of ");
     }
@@ -1656,8 +1484,7 @@ public final class AutoRoutesFeature {
         }
     }
 
-    /** The standing-in-a-node gate text last logged and the inputs it was built from: standing latched in a node used to
-     *  build its several-concat text (and a list indexOf or two) every tick only for {@link #gate} to find it unchanged. */
+    /** The standing-in-a-node gate text last logged and its inputs, so an unchanged state builds nothing every tick. */
     private static String standingGateText;
     private static int standingGateKind;
     private static RouteNode standingGateInside;
@@ -1700,12 +1527,10 @@ public final class AutoRoutesFeature {
         LOGGER.info("[AutoRoutes] Re-fire held: {} (tick {})", detail, now);
     }
 
-    /** Standing in no node: name the start node and where it really is, so a coordinate mismatch shows. Built only
-     *  from the route, never the player's position, so it does not change every tick. */
+    /** Standing in no node: name the start node and where it really is, so a coordinate mismatch shows. Built from the route only, so it is stable. */
     private static String idleGate(Route route, RouteCoords.Frame frame, boolean startOnly) {
         RouteNode start = route.startNode();
-        // Rebuilt only when one of its inputs changed (fps-auto-1015): it was a String.format, a Vec3 and a
-        // concatenation every tick he stood clear of every node, thrown away by gate() as unchanged.
+        // Rebuilt only when one of its inputs changed: gate() throws away an unchanged text.
         int startIdx = start == null ? -1 : route.indexOf(start);
         int shift = com.killer560.hub.livemap.DungeonLayout.simYOffset();
         if (idleGateText != null && route == idleGateRoute && frame.equals(idleGateFrame) && startOnly == idleGateStartOnly
@@ -1771,10 +1596,8 @@ public final class AutoRoutesFeature {
     }
 
     /**
-     * A new run without a world change: the live map was reset (a dungeon entered, a sim floor or room built - the sim's
-     * {@code /reset} rebuilds the room he is standing in). The rooms are new, so no node he stood in is still "the one
-     * he stopped or finished in": the latches go, and a route still running stops. Edit mode and a recording are his
-     * and stay; a world change ({@link #resetForWorld}) still drops those.
+     * A new run without a world change (the live map was reset: a dungeon entered, a sim floor or room built): the rooms are new, so
+     * the latches go and a running route stops. Edit mode and a recording stay; a world change ({@link #resetForWorld}) drops those.
      */
     private static void resetForRun() {
         LOGGER.info("[AutoRoutes] Reset for new run: running={} stoppedByUser={} justFinished={} lastRoom={} tick={}",
@@ -1801,8 +1624,7 @@ public final class AutoRoutesFeature {
             RouteExecutor.stop(reason);
         }
         RouteRecorder.discard();
-        // Edit mode swallows every block right-click, so leaving it on across a world change meant walking
-        // into the next dungeon unable to open a chest or flip a lever (2026-09-16 review).
+        // Edit mode swallows every block right-click, so it must not survive into the next dungeon.
         editMode = false;
         AutoRoutesEditInput.reset();
         editBreakerNode = null;
@@ -1830,9 +1652,7 @@ public final class AutoRoutesFeature {
     }
 
     private static Route currentRoute() {
-        // While recording, the live route is the recorder's - reading the saved one made /ar list show the
-        // previous route's nodes and /ar clear delete the saved route while the recording carried on
-        // (2026-09-16 review).
+        // While recording, the live route is the recorder's: reading the saved one showed the previous route's nodes in /ar list.
         Route recording = RouteRecorder.recordingRoute();
         if (recording != null) {
             return recording;
@@ -1841,9 +1661,7 @@ public final class AutoRoutesFeature {
         return frame == null ? null : RouteStore.getInstance().forRoom(frame.roomName());
     }
 
-    /** The breaker node most recently placed with /ar add breaker (killer560, 2026-10-06: "once I add the auto route
-     *  node i should do the command /ar editdb or /ar db and that adds breaker blocks [...] from that node
-     *  specifically"). */
+    /** The breaker node most recently placed with /ar add breaker. */
     private static RouteNode lastAddedBreaker;
 
     static void noteAddedBreaker(RouteNode node) {
@@ -1880,9 +1698,7 @@ public final class AutoRoutesFeature {
         }
     }
 
-    /** 1-BASED, to match /ar list, /ar delete and the settings tab. Every number the player ever sees for a
-     *  node has to agree, or reading "#3" off a world label and typing "/ar delete 3" deletes a different
-     *  node (2026-09-16 review). */
+    /** 1-BASED, to match /ar list, /ar delete and the settings tab: every number the player sees for a node must agree. */
     private static int breakerIndex() {
         Route route = currentRoute();
         return route == null || editBreakerNode == null ? -1 : route.indexOf(editBreakerNode) + 1;
@@ -1892,7 +1708,7 @@ public final class AutoRoutesFeature {
         ModChat.send(CHAT, parts);
     }
 
-    /** A progress line: logged word for word, never shown (killer560, 2026-10-16: start/stop lines only in chat). */
+    /** A progress line: logged word for word, never shown. */
     static void note(Component... parts) {
         ModChat.log(CHAT, parts);
     }

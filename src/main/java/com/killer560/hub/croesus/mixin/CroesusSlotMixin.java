@@ -10,12 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The Croesus menu's run heads (killer560, 2026-10-12). Highlight Runs is drawn at the one {@code Slot.isFake()} call
- * in {@code extractSlot(GuiGraphicsExtractor, Slot, int, int)}, right before the item - the point Inventory Search and
- * the Inventory Theme use - so the item, the hover highlight and the tooltip all sit on top of it (it used to be
- * painted after the whole screen, over the tooltip). Hide Opened Runs cancels only a finished run's slot drawing (its item
- * and highlight): killer560, 2026-10-12, "I should still be able to click where there is no run to open it, just the
- * texture is missing" - the hover square, the tooltip and every click still work on it.
+ * The Croesus menu's run heads. Highlight Runs is drawn at the one {@code Slot.isFake()} call in {@code extractSlot(...)},
+ * right before the item (as Inventory Search does), so the item, hover highlight and tooltip sit on top of it. Hide Opened
+ * Runs cancels only a finished run's slot drawing; the hover square, tooltip and every click still work on it.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class CroesusSlotMixin {

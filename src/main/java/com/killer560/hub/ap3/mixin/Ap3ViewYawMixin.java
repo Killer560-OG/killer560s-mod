@@ -9,8 +9,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * The screen half of the Camera Planner's view freeze - killer560 (2026-09-21): "for that camera change one, do the
- * same freecam style we used for walk nodes so client side I stay looking the same way." While an align turns his
+ * The screen half of the Camera Planner's view freeze: while an align turns his
  * REAL yaw (what the physics and every packet use - the part Hypixel accepted 8/8), the camera is drawn from the
  * view yaw he had instead ({@link Ap3Executor#frozenViewYaw()}), which his mouse keeps steering
  * ({@code Ap3MouseYawMixin}).
@@ -29,7 +28,7 @@ public abstract class Ap3ViewYawMixin {
         Ap3Executor.onViewMixinApplied();
         // Freeze State's free camera first, then the align/walk view freeze, then anything else holding the
         // camera - today the auto puzzles, which turn him to aim and would otherwise whip the view around
-        // (killer560, 2026-09-27: "so my vision isn't gonna give me epileptic attacks as it rotates everywhere").
+        // so the view does not whip around.
         // AP3 keeps priority because it is the one actually driving him when both are live.
         float yaw = Ap3FreezeState.isFrozen() ? Ap3FreezeState.viewYaw() : Ap3Executor.frozenViewYaw();
         if (Float.isNaN(yaw)) {

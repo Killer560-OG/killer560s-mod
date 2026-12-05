@@ -6,20 +6,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The pure half of Boss Health: which names count as a boss on which floor, their max health, the name-tag pattern, and
- * the number formats. No Minecraft types, so it reads the same in the client and in a test.
+ * The pure half of Boss Health: which names count as a boss on which floor, their max health, the name-tag pattern and the
+ * number formats. No Minecraft types, so it reads the same in the client and in a test.
  *
- * <h2>Where the numbers come from</h2>
- * Name-tag bosses (F1-F6): the armor stand over the boss, "﴾ Bonzo 250k❤ ﴿" for the boss itself and "Healthy Guardian
- * 1M❤" for a minion (Dungeons Guide {@code BossfightProcessor*.java} match exactly these stands; the reference
- * {@code BossHPDisplays.kt} reads the Sadan and giant stands the same way). The tag's number is the current health.
- * Boss-bar bosses (F4 Thorn, F7 withers): the bar's name and fill times a per-floor max (the reference
- * {@code dungeon/BossBarHealth.kt}, the reference {@code DungeonFeatures.onBossBarSet}; the two agree on every number).
+ * <p>Name-tag bosses (F1-F6): the armor stand over the boss ("﴾ Bonzo 250k❤ ﴿", or "Healthy Guardian 1M❤" for a minion);
+ * the tag's number is the current health. Boss-bar bosses (F4 Thorn, F7 withers): the bar's fill times a per-floor max.
  * <p>
- * Max health: hypixelskyblock.minecraft.wiki, read 2026-10-25 (Bonzo, Scarf, The Professor, Livid, Sadan pages), which
- * agrees with Dungeons Guide's table except the Reinforced Guardian (wiki 1.2M on F3, DG 1M; the wiki is used). Where
- * neither gives a number (M6 Sadan) the max is the highest health seen this run, and a shown max is never below a
- * seen current, so a wrong table entry cannot read "300M/250M".
+ * Max health is from the wiki, except the Reinforced Guardian (wiki 1.2M on F3, Dungeons Guide 1M; the wiki is used). Where
+ * no source gives a number (M6 Sadan) the max is the highest health seen this run, and a shown max is never below a seen
+ * current, so a wrong table entry cannot read "300M/250M".
  */
 public final class BossHealthText {
 

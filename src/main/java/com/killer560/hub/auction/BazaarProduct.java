@@ -3,17 +3,7 @@ package com.killer560.hub.auction;
 import java.util.List;
 
 /**
- * One Hypixel Bazaar product from the keyless {@code https://api.hypixel.net/v2/skyblock/bazaar} resource.
- * <p>
- * <b>Hypixel names the two sides from the instant trader's point of view</b> (see {@link BazaarApi}'s order-book doc):
- * {@code buyPrice}/{@code buyVolume}/{@code buyOrders}/{@code buyMovingWeek} describe the SELL OFFERS an instant buy
- * consumes, and the {@code sell*} fields the BUY ORDERS an instant sell fills. Verified on ENCHANTED_DIAMOND
- * 2026-10-07: {@code buy_summary} starts at 1,319.1 next to {@code quick_status.buyPrice} 1,320.0. The fields below
- * keep Hypixel's names; the screen labels them by what they are.
- * <p>
- * Name, category, group and rarity come from {@link BazaarCatalog} (the bundled table) first and the live item catalog
- * second. The icon is not stored here: {@link BazaarIcons} builds it on the render thread when first drawn.
- *
+ * One Hypixel Bazaar product; Hypixel's {@code buy*} fields are the sell offers, {@code sell*} the buy orders.
  * @param topBuyOrders  highest buy orders first (Hypixel's {@code sell_summary}), at most {@link BazaarApi#BOOK_DEPTH}
  * @param topSellOffers lowest sell offers first (Hypixel's {@code buy_summary}), at most {@link BazaarApi#BOOK_DEPTH}
  */

@@ -17,24 +17,11 @@ import java.util.PriorityQueue;
 import java.util.function.Predicate;
 
 /**
- * A walking planner for Auto Boulder that works across HEIGHTS - the doorway is five blocks over the floor and the only
- * legitimate way down is a pair of staircases.
- *
- * <p>Why it exists. killer560 (2026-10-06): "It seems to struggle pathfinding down the stairs right now." The old
- * walk ({@link MazeWalk}) plans on ONE feet level: it samples every column at the target's height and allows a step of
- * at most 0.6 up / 1.25 down between neighbors, so a staircase spanning five blocks is not a path at all. Auto Boulder
- * worked around it by looking for a hole in the roof and dropping through it, which is the "struggle" - a walk to a
- * roof edge that timed out, a step into the air, a five-block fall. A real player takes the stairs.
- *
- * <p>The model: a node is a column (x, z) plus the block his feet are in (y), standable when the block under him (or a
- * low shape in his feet block - a slab) gives a surface and 1.8 blocks over it are clear. Neighbors are the eight
- * columns around, at feet y one up, level, or one/two down, joined when the step is one a player walks: up at most 0.6
- * (a slab, a stair's lower half), or onto a BOTTOM-half stair entered from its low side (one block, the way stairs are
- * climbed without jumping); down at most 1.25 (a stair, a step off a ledge). Diagonals never cut a corner and stay on
- * one level. Going down a ledge that is not a stair costs extra, so stairs win over drops. Optionally barrier blocks
- * are not stood on - Boulder's roof is barrier, and a legit walk does not cross the invisible ceiling.
- *
- * <p>Movement is not done here; see {@link AutoBoulder}. Nothing writes position or velocity.
+ * A walking planner for Auto Boulder that works across HEIGHTS (the doorway is five blocks over the floor, reached by
+ * stairs); {@link MazeWalk} plans on one feet level only. A node is a column (x, z) plus the feet block (y); neighbors
+ * are the eight columns around at feet y +1, 0, -1 or -2, joined only by steps a player walks (up 0.6 or a bottom-half
+ * stair from its low side, down 1.25), diagonals never cut a corner. Ledge drops cost extra so stairs win; barrier
+ * blocks can be excluded (Boulder's roof). Movement is in {@link AutoBoulder}; nothing writes position or velocity.
  */
 final class BoulderPath {
 
@@ -59,7 +46,7 @@ final class BoulderPath {
     private final List<Vec3> points = new ArrayList<>();
     private BlockPos goalFeet = null;
     private int expanded = 0;
-    /** Why the last {@link #plan} failed, in plain words, or null after a success (for the caller's log line). */
+    /** Why the last {@link #plan} failed, or null after a success (for the caller's log line). */
     private String failure = null;
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-autopuzzles");
@@ -89,7 +76,6 @@ final class BoulderPath {
         return expanded;
     }
 
-    /** Why the last plan failed, or null when it succeeded (or none ran). */
     String failure() {
         return failure;
     }
@@ -194,8 +180,7 @@ final class BoulderPath {
                     if (rise < -STEP_DOWN) {
                         continue;
                     }
-                    // His body passes from one column into the other: the lower column must be clear up to the
-                    // higher stand + 1.8.
+                    // His body passes from one column into the other: the lower column must be clear up to the higher stand + 1.8.
                     if (rise < 0 ? !clearColumn(nx, nz, ns, cs + 1.8) : rise > 0 && !clearColumn(cx, cz, cs, ns + 1.8)) {
                         continue;
                     }

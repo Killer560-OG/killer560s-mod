@@ -15,9 +15,8 @@ import java.util.Locale;
  * Writes out everything one plan was given - where he was, what the nodes ask for, and every collision box the
  * snapshot read - so the exact same problem can be replayed away from the game.
  * <p>
- * Built on 2026-09-22 after several rounds of rebuilding killer560's geometry from descriptions and getting it
- * wrong each time: the offline course always worked and his never did. Guessing at the world is the slow way to
- * fix a pathfinder; having the world is the fast one.
+ * Rebuilding a course by hand from descriptions never matched the real one, so the offline replay uses the world
+ * the game actually read.
  */
 final class Ap3RouteDump {
 
@@ -37,8 +36,7 @@ final class Ap3RouteDump {
 
     /**
      * Write a dump because a plan could not be finished - automatically, at most one every few seconds, rotating
-     * through a handful of files. killer560 offered to "take a scan of the room" by hand; this saves him the job,
-     * and it captures the failure at the moment it happens rather than the next time he can be bothered.
+     * through a handful of files. It captures the failure at the moment it happens, so nobody has to scan the room by hand.
      */
     static void writeFailure(Ap3RouteMath.RouteState start, List<Ap3RoutePlanner.Gate> gates,
                              List<Ap3RoutePlanner.Blocked> blocked, Ap3RouteRunner.Snap snap,
@@ -47,9 +45,9 @@ final class Ap3RouteDump {
         if (now - lastWrite < 4000) {
             return;
         }
-        // One failure that keeps happening must not cost us the other three captures. On 2026-09-23 he fell into a
-        // pit and the route retried from down there over and over; each retry took a slot, and within a minute all
-        // four held the same unsolvable attempt - the capture of the failure actually worth looking at was gone.
+        // One failure that keeps happening must not cost us the other three captures. A player who fell into a
+        // pit made the route retry from down there over and over; each retry took a slot, and within a minute all
+        // four held the same unsolvable attempt.
         // Same start, same nodes, same reason: it is the same failure, and one copy of it is enough.
         String fingerprint = String.format(Locale.US, "%.2f,%.2f,%.2f|%d|%s", start.x, start.y, start.z,
                 gates.size(), why);
@@ -61,8 +59,7 @@ final class Ap3RouteDump {
         recent[slot % recent.length] = fingerprint;
         lastWrite = now;
         // Named after the ROUTE - its last node - rather than a global slot, so one section's failures cannot
-        // evict another's. On 2026-09-23 four captures of his storm route were overwritten within eight minutes
-        // by his s3 testing, and storm was the one that needed looking at. Two slots each is enough to see a
+        // evict another's. Two slots each is enough to see a
         // pattern, and a route is identified by where it ends, which is what makes it that route.
         Ap3RoutePlanner.Gate last = gates.isEmpty() ? null : gates.get(gates.size() - 1);
         String where = last == null ? "unknown"

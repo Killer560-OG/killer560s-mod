@@ -17,17 +17,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Saved etherwarp waypoints, in their own file ({@code killer560smod-etherwarp-waypoints.json}) separate
- * from {@link EtherwarpWaypointsConfig}'s settings - same split {@code RouteStore}/{@code WaypointRoutesConfig}
- * use for Waypoint Routes.
- * <p>
- * Persisted across restarts (unlike the old per-run-only list this replaces) because every position here is
- * room-relative (see {@link EtherwarpWaypoint}'s doc) rather than an absolute world coordinate - the exact
- * change killer560 asked for ("Make sure they dont save based off of location but off of location in a
- * room") is also what makes keeping them around safe: a spot marked in "Fire Room" this run is still the
- * same spot in "Fire Room" next run, however that copy of the room happens to be rotated or placed.
- * <p>
- * Every mutation is followed by {@link #save()} from the caller, same discipline as {@code RouteStore}.
+ * Saved etherwarp waypoints, in their own file ({@code killer560smod-etherwarp-waypoints.json}) apart from
+ * {@link EtherwarpWaypointsConfig}'s settings, like {@code RouteStore}. Positions are room-relative (see
+ * {@link EtherwarpWaypoint}), so they persist and stay valid however a room is rotated or placed. Callers {@link #save()}
+ * after every mutation.
  */
 public final class EtherwarpWaypointsStore {
 
@@ -48,8 +41,7 @@ public final class EtherwarpWaypointsStore {
         return waypoints;
     }
 
-    /** Every waypoint saved for this room template, in placement order (the order {@link #nextOrder} and the
-     *  on-screen numbering both rely on). */
+    /** Every waypoint saved for this room template, in placement order. */
     public static List<EtherwarpWaypoint> forRoom(String roomName) {
         List<EtherwarpWaypoint> out = new ArrayList<>();
         if (roomName == null) {
@@ -64,8 +56,7 @@ public final class EtherwarpWaypointsStore {
         return out;
     }
 
-    /** The next placement-order number for a new waypoint in this room - one past the highest currently
-     *  saved, so a gap left by a removed waypoint is never reused and numbers only ever grow. */
+    /** The next placement-order number for a new waypoint in this room: one past the highest saved, so numbers never reuse a gap. */
     public static int nextOrder(String roomName) {
         int max = 0;
         for (EtherwarpWaypoint w : forRoom(roomName)) {
@@ -81,17 +72,16 @@ public final class EtherwarpWaypointsStore {
         return version;
     }
 
-    // ---- undo / redo (killer560, 2026-10-19: "/ew undo and redo") ----
-    // add, remove and clearRoom are the only three ways the list changes, and each records itself here, so every
-    // caller (commands, the tab's X and Clear buttons) is undoable without doing anything. In memory only, never saved.
+    // add, remove and clearRoom are the only ways the list changes, and each records itself here, so every caller is
+    // undoable. In memory only, never saved.
 
     /** How many changes {@code /ew undo} can walk back. */
     static final int HISTORY_MAX = 50;
 
     public enum Kind { ADD, DELETE, CLEAR }
 
-    /** One change: applying it forward removes {@code removed} and puts {@code added} back; undo does the opposite.
-     *  The waypoint objects themselves are kept, so an undone delete returns with its id, name and number intact. */
+    /** One change: applying it forward removes {@code removed} and puts {@code added} back; undo does the opposite. The
+     *  waypoint objects are kept, so an undone delete returns with its id, name and number intact. */
     public record Change(Kind kind, String roomName, List<EtherwarpWaypoint> added, List<EtherwarpWaypoint> removed) {
     }
 
@@ -166,8 +156,7 @@ public final class EtherwarpWaypointsStore {
         }
     }
 
-    /** killer560, 2026-09-27: "If i do clear it should only clear the ones in the room I am in." @return how
-     *  many were removed. */
+    /** Clears only the waypoints in the room he is in. @return how many were removed. */
     public static int clearRoom(String roomName) {
         if (roomName == null) {
             return 0;
@@ -207,8 +196,7 @@ public final class EtherwarpWaypointsStore {
                         obj.has("order") ? obj.get("order").getAsInt() : 1));
             }
         } catch (Exception e) {
-            // Same rule RouteStore follows: every later mutation calls save(), which would silently overwrite
-            // an unreadable file with only what parsed so far - back the original up first.
+            // Every later mutation calls save(), which would overwrite an unreadable file with only what parsed: back it up first.
             LOGGER.warn("[Etherwarp] Failed to load waypoints file ({} waypoint(s) recovered), backing it up",
                     waypoints.size(), e);
             try {

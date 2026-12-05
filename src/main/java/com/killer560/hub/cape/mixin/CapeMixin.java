@@ -13,11 +13,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Wears the custom cape on your own player: after the avatar renderer has read the player's skin, its cape texture is replaced
- * by the chosen built-in design. Checked with javap on 26.1.2 and 26.2: {@code extractRenderState(Avatar, AvatarRenderState, float)}
- * is the same descriptor on both, and {@code PlayerSkin} is a record with the same five components.
- */
+/** Wears the custom cape on your own player by replacing the cape texture after the renderer reads the skin. */
 @Mixin(AvatarRenderer.class)
 public abstract class CapeMixin {
 
@@ -39,7 +35,7 @@ public abstract class CapeMixin {
         if (cfg.isCustom()) {
             com.killer560.hub.cape.CustomCapeTexture.ensure(cfg); // rebuilds only when the design changed
         }
-        // The identifiers and the cape asset depend only on the chosen name, so they are built once per choice, not per frame.
+        // Built once per choice, not per frame.
         if (!name.equals(cachedName)) {
             Identifier texture = cfg.isCustom() ? com.killer560.hub.cape.CustomCapeTexture.ID
                     : Identifier.fromNamespaceAndPath("killer560smod", "textures/cape/" + name + ".png");

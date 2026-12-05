@@ -20,12 +20,8 @@ public final class AutoClearConfig {
     public enum Mode {
         /** Every uncleared mob room on the floor, nearest first. */
         ANY_MOB_ROOM,
-        /**
-         * Only the blood rush: the uncleared mob rooms on the shortest room-graph path from the Entrance to the Blood
-         * door (the rooms a blood-rush path walks through). killer560's own words were "only the rooms on the blood
-         * rush"; the exact rule is this agent's reading of it and is written into the setting's tooltip so he can
-         * correct it.
-         */
+        /** Only the blood rush: the uncleared mob rooms on the shortest room-graph path from the Entrance to the Blood door
+         *  (the rooms a blood-rush path walks through). */
         BLOOD_RUSH_SPLIT;
 
         public String label() {
@@ -36,8 +32,8 @@ public final class AutoClearConfig {
     /** What attacks the starred mobs - the Auto Routes crypt node's Crypt Weapon pattern. */
     public enum Weapon {
         HYPERION, SPIRIT_SCEPTRE,
-        /** Whichever of the two is better for each mob, from what is in the hotbar ({@link WeaponChoice}; killer560,
-         *  2026-11-29). The kill paths never see this value: {@code AutoClearFeature.weaponNow} is one of the other two. */
+        /** Whichever of the two is better for each mob, from what is in the hotbar ({@link WeaponChoice}). The kill paths
+         *  never see this value: {@code AutoClearFeature.weaponNow} is one of the other two. */
         BOTH;
 
         public String label() {
@@ -51,9 +47,9 @@ public final class AutoClearConfig {
     }
 
     /**
-     * When a Spirit Sceptre bat is enough to kill its mob in one hit (killer560, 2026-10-20), what Auto Clear does after
-     * sending it: keep on it as before, move on to the next mob when the bat is due to land, or move on the tick it leaves
-     * (the next etherwarp overlaps the bat's flight).
+     * When a Spirit Sceptre bat is enough to kill its mob in one hit, what Auto Clear does after sending it: keep on it,
+     * move on to the next mob when the bat is due to land, or move on the tick it leaves (the next etherwarp overlaps the
+     * bat's flight).
      */
     public enum OneTap {
         OFF, AFTER_IMPACT, AT_ONCE;
@@ -81,17 +77,17 @@ public final class AutoClearConfig {
     private boolean hyperionHops = true;
     /** How long one mob is attacked without dying before it is skipped. Ticks. */
     private int mobTimeoutTicks = 160;
-    /** Go for a Wither Key that drops during a clear before going on (killer560, 2026-10-19). */
+    /** Go for a Wither Key that drops during a clear before going on. */
     private boolean pickUpKeys = true;
-    /** Walk (sprint, jump) to a mob or a room spot when that is estimated faster than etherwarping (killer560, 2026-10-19). */
+    /** Walk (sprint, jump) to a mob or a room spot when that is estimated faster than etherwarping. */
     private boolean walkWhenFaster = true;
-    /** Aim each bat where a moving mob will be when it gets there (killer560, 2026-10-20). */
+    /** Aim each bat where a moving mob will be when it gets there. */
     private boolean predictiveBats = true;
-    /** What follows a bat that kills its mob in one hit (killer560, 2026-10-20). */
+    /** What follows a bat that kills its mob in one hit. */
     private OneTap oneTap = OneTap.AT_ONCE;
-    /** Only wither doors toward Blood: no rooms, mobs or secrets; stops once the Blood door is open (killer560, 2026-11-15). */
+    /** Only wither doors toward Blood: no rooms, mobs or secrets; stops once the Blood door is open. */
     private boolean doorOnly = false;
-    /** Plan and time clears from how long each room really took before (killer560, 2026-11-23). */
+    /** Plan and time clears from how long each room really took before. */
     private boolean learnedRoomCosts = true;
 
     private AutoClearConfig() {
@@ -119,8 +115,8 @@ public final class AutoClearConfig {
             cfg.oneTap = ConfigJson.getEnum(o, "oneTap", OneTap.class, cfg.oneTap);
             cfg.doorOnly = ConfigJson.getBool(o, "doorOnly", cfg.doorOnly);
             cfg.learnedRoomCosts = ConfigJson.getBool(o, "learnedRoomCosts", cfg.learnedRoomCosts);
-            // "statusHud" (the old Clear Status HUD switch) is read no more: one Status HUD serves every auto clear
-            // since 2026-10-15, switched in Auto Secret's config (AutoSecretConfig.statusHud).
+            // "statusHud" (the old Clear Status HUD switch) is read no more: one Status HUD serves every auto clear, switched in
+            // Auto Secret's config (AutoSecretConfig.statusHud).
         }
         instance = cfg;
     }
@@ -141,15 +137,14 @@ public final class AutoClearConfig {
         ConfigJson.write(CONFIG_PATH, o);
     }
 
-    /** On while the Dungeons Autopilot switch is (apmenu-1121), or {@link #setEnabled} (testkit). The legit jar can never
-     *  report true. */
+    /** On while the Dungeons Autopilot switch is, or {@link #setEnabled} (testkit). The legit jar can never report true. */
     public boolean isEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && isEnabledRaw()
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     public boolean isEnabledRaw() { return enabled || com.killer560.hub.autosecret.DungeonsAutopilot.isOn(); }
-    /** Not saved and not in the menu since apmenu-1121: the one switch is Dungeons Autopilot's. Tests turn Auto Clear on here. */
+    /** Not saved and not in the menu: the one switch is Dungeons Autopilot's. Tests turn Auto Clear on here. */
     public void setEnabled(boolean v) { enabled = v; }
 
     /** What one Dungeons Autopilot step runs ({@code AutoClearFeature.startRun}); null = the saved values. */

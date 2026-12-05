@@ -15,17 +15,9 @@ import java.util.regex.Pattern;
 import com.killer560.hub.compat.McBlocks;
 
 /**
- * "I Hate Diorite" - real F7/M7 Storm-phase pillar swap own {@code
- * IHateDiorite.kt}. Real mechanic: killer560's own description - "it just changes the texture to be
- * glass for the f7 pillars" - Storm's real boss arena has 4 real diorite pillars she can hide behind
- * during her fight; this replaces their real diorite/polished diorite blocks with real stained glass
- * client-side (same real {@code Level#setBlock} technique the confirmed, shipped mod uses,
- * flag 19 - a real client-only visual block swap, never touched server-side). Glass has the exact same
- * real solid full-cube collision box as diorite, so this changes nothing about movement or hitboxes -
- * purely lets you see through the pillar. No legit variant exists for this (same own
- * reference, which gates the whole feature behind its own cheat flag) - the real information this
- * exposes (Storm's exact position/aim behind a decorative pillar) isn't something a normal client would
- * ever be able to see, unlike {@code MobEspFeature}'s legit line-of-sight mode.
+ * "I Hate Diorite": client-side {@code Level#setBlock} swap of the F7/M7 Storm-phase pillars' diorite blocks for stained
+ * glass, so you can see Storm through them. Glass has the same collision box, so movement and hitboxes are unchanged. Cheat
+ * build only: it exposes what a normal client could not see.
  */
 public final class DioriteGlassFeature {
 
@@ -55,10 +47,8 @@ public final class DioriteGlassFeature {
     }
 
     public static void register() {
-        // ChatObserver, not Fabric CHAT/GAME: other implementations can cancel a server line via
-        // ALLOW_GAME and re-add their own copy straight to ChatComponent, which Fabric listeners never see.
-        // Triggers here are exact/anchored server-format lines, so this mod's own client-side messages (which
-        // ChatObserver also delivers) can't match. Overlay (action bar) lines are not delivered - none needed.
+        // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line via ALLOW_GAME and re-add their own copy,
+        // which Fabric listeners never see. Triggers are exact/anchored server-format lines, so this mod's own messages can't match.
         ChatObserver.subscribe(DioriteGlassFeature::onChatMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DioriteGlassFeature", client -> tick(client)));
     }
@@ -75,8 +65,8 @@ public final class DioriteGlassFeature {
         }
     }
 
-    /** The glass for a diorite block at {@code pos}, or null. Called by the level mixin the moment a server block change
-     *  is applied, so a pillar that is lowered or rebuilt shows glass the same tick (killer560, 2026-11-03). */
+    /** The glass for a diorite block at {@code pos}, or null. Called by the level mixin the moment a server block change is
+     *  applied, so a pillar that is lowered or rebuilt shows glass the same tick. */
     public static BlockState glassFor(BlockPos pos, BlockState state) {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || state == null) {
             return null;
@@ -126,8 +116,7 @@ public final class DioriteGlassFeature {
                 || client.level == null || client.player == null) {
             return;
         }
-        // Real per-block scan is cheap but not free - throttled to every 10 ticks (0.5s), same real
-        // idiom the InactiveWaypoints uses for its own real per-tick entity scan.
+        // The per-block scan is cheap but not free: throttled to every 10 ticks (0.5s).
         if (tickCounter++ % 10 != 0) {
             return;
         }

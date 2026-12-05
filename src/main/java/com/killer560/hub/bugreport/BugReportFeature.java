@@ -30,53 +30,33 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * "/killer560 bugreport" - bundles everything needed to diagnose a problem (log, configs, environment)
- * into one zip the user can drag into Discord. Written for the public release: today the only way to get
- * diagnostics out of a stranger is to talk them through finding {@code logs/latest.log} by hand.
- * <p>
- * REDACTION IS THE POINT OF THIS CLASS, not an afterthought. This mod talks to a private relay with
- * Mojang-keypair auth and stores a raw login token ({@code killer560smod-session-login.json}, see
- * {@code accounts.core.SessionLoginStore}) and proxy credentials ({@code killer560smod-account-proxies.json},
- * see {@code proxy.config.AccountProxyStore}) on disk. {@code profiles.ProfileManager} already treats those
- * two files as too sensitive to put in a *shared profile* zip and excludes them outright (its own
- * {@code EXCLUDED_FILES} / secret-field handling) - this class follows that same precedent and skips them
- * entirely rather than trying to redact them field-by-field, on top of the generic key-based redaction
- * below that would otherwise catch their "token"/"password" fields anyway. A bug report that leaks a
- * credential into a public Discord channel is a worse outcome than a bug report that never got filed, so
- * every decision below is written to err toward redacting too much rather than too little.
+ * "/killer560 bugreport" bundles log, configs and environment into one zip. REDACTION IS THE POINT: the session
+ * login and account proxy files are skipped entirely, everything else is redacted by key and by credential shape,
+ * and every decision errs toward redacting too much.
  */
 public final class BugReportFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bugreport");
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
-    /** Same two files {@code profiles.ProfileManager.EXCLUDED_FILES} keeps out of a shared profile zip for
-     *  the exact same reason - a raw login token and proxy username/password. Skipped outright rather than
-     *  redacted-in-place so a bug in the redaction logic below can never leak them. */
+    /** A raw login token and proxy credentials: skipped outright so a redaction bug can never leak them. */
     private static final Set<String> FULLY_EXCLUDED_CONFIG_FILES = Set.of(
             "killer560smod-session-login.json",
             "killer560smod-account-proxies.json"
     );
 
-    /** JSON-key substrings (case-insensitive) that mark a value as secret - exactly the list the feature
-     *  request specifies. "key" is handled separately below because it also matches keybind settings. */
+    /** JSON-key substrings (case-insensitive) that mark a value as secret; "key" is handled separately. */
     private static final String[] SECRET_KEY_MARKERS = {
             "token", "secret", "password", "auth", "session", "cookie",
-            // A Discord webhook URL is a credential too (added with Auto Report Bans, 2026-11-01).
             "webhook"
     };
 
-    /** "key" alone would redact every keybind in the mod (abilityKeyCode, editKeyCode, Ap3's keybinds map,
-     *  keybindsSectionOpen, ...) into uselessness - none of those are secrets, they're key codes. Anything
-     *  containing "key" is still treated as secret UNLESS it also matches one of these keybind markers. */
+    /** A key name containing "key" is secret unless it also has one of these markers, so keybinds stay readable. */
     private static final String[] KEYBIND_ALLOWLIST_MARKERS = {
             "keycode", "keybind"
     };
 
-    // Log-line redaction. Conservative on purpose (see class doc): a JWT-shaped token is redacted outright
-    // wherever it appears, a "word: value" / "word=value" pair is redacted by value only (keeps the log
-    // readable), and as a last resort a whole line is dropped if it contains one of the bare keywords in
-    // a shape neither of those patterns caught - better an unreadable line than a leaked token.
+    // Log lines: JWTs are redacted anywhere, "word: value" pairs by value, and a line with a bare keyword neither caught is dropped.
     /** The server a game log says it connects to (host, or host:port); a private server address is personal. */
     private static final Pattern CONNECT_HOST = Pattern.compile("(?i)(connecting to |server address |lost connection to )[^,\\s]+");
     private static final Pattern JWT_PATTERN =
@@ -88,9 +68,7 @@ public final class BugReportFeature {
     private static final Pattern BARE_KEYWORD_PATTERN =
             Pattern.compile("(?i)\\b(token|secret|password|passwd|cookie|session|auth)\\b");
 
-    // Credential SHAPES, redacted wherever they appear in a log line or a config value, whatever the key or word
-    // next to them (security audit 2026-10-27: a "key=<uuid>" query string, an "API-Key: <uuid>" header line, a
-    // Microsoft refresh token or a Discord token passed every check above).
+    // Credential shapes, redacted wherever they appear whatever key or word sits next to them.
     private static final Pattern[] TOKEN_SHAPES = {
             // A query parameter that carries a credential: ?key=..., &client_id=..., &access_token=..., &sig=...
             Pattern.compile("(?i)([?&](?:key|api_?key|token|access_token|refresh_token|client_id|client_secret|sig|signature|auth)=)[^&\\s\"']+"),
@@ -103,8 +81,7 @@ public final class BugReportFeature {
             Pattern.compile("()\\b[MNO][A-Za-z0-9_-]{23,27}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,40}\\b"),
             // A Minecraft legacy session id.
             Pattern.compile("()token:[A-Za-z0-9._-]{30,}:[0-9a-f]{32}"),
-            // The rest of tools/verify-artifact.py's shapes (added with Auto Crash Reports, 2026-11-04: a crash report or
-            // hs_err log carries the launcher's command line and environment).
+            // The rest of tools/verify-artifact.py's shapes.
             Pattern.compile("()-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----[\\s\\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)"),
             Pattern.compile("()https://(?:ptb\\.|canary\\.)?discord(?:app)?\\.com/api/webhooks/[0-9]{15,22}/[A-Za-z0-9_-]{20,}"),
             Pattern.compile("()\\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{60,}|sk-ant-[A-Za-z0-9_-]{20,}"
@@ -116,8 +93,7 @@ public final class BugReportFeature {
             Pattern.compile("(?i)(--(?:accessToken|xuid|clientId|session)[ =])\\S+"),
     };
 
-    /** The player's home folder (C:\Users\<name>, /home/<name>, /Users/<name>): the account name in it is personal and
-     *  says nothing about the bug, so it becomes {@code <home>} everywhere in the report. */
+    /** The player's home folder, whose account name is personal; it becomes {@code <home>}. */
     private static final Pattern HOME_PATH = Pattern.compile(
             "(?i)(?:[A-Z]:[\\\\/]+Users[\\\\/]+|/home/|/Users/)[^\\\\/\\s\"':]{1,64}");
 
@@ -317,7 +293,6 @@ public final class BugReportFeature {
         Path bugReportsDir = ModPaths.config("bug-reports");
         Files.createDirectories(bugReportsDir);
         Path zipPath = bugReportsDir.resolve("killer560smod-bugreport-" + TIMESTAMP_FORMAT.format(LocalDateTime.now()) + ".zip");
-        // Straight to the file, whole: a report has no size limit and is never trimmed.
         try (ZipOutputStream zos = new ZipOutputStream(Files.newOutputStream(zipPath))) {
             for (java.util.Map.Entry<String, String> e : files.entrySet()) {
                 writeEntry(zos, e.getKey(), e.getValue());
@@ -328,12 +303,9 @@ public final class BugReportFeature {
 
     private static void writeEntry(ZipOutputStream zos, String name, String content) throws Exception {
         zos.putNextEntry(new ZipEntry(name));
-        // Every entry, whatever produced it, goes through the credential-shape and home-folder pass last.
         zos.write(redactShapes(content).getBytes(StandardCharsets.UTF_8));
         zos.closeEntry();
     }
-
-    // ------------------------------------------------------------------ report.txt
 
     private static String buildReportText() {
         StringBuilder sb = new StringBuilder();
@@ -368,8 +340,6 @@ public final class BugReportFeature {
     }
 
     private static String loaderVersion() {
-        // "fabricloader" is Fabric Loader's own built-in mod id - it always registers itself, so this is
-        // real loader version rather than a hardcoded gradle.properties copy that would drift.
         return FabricLoader.getInstance().getModContainer("fabricloader")
                 .map(m -> m.getMetadata().getVersion().getFriendlyString())
                 .orElse("unknown");
@@ -378,21 +348,18 @@ public final class BugReportFeature {
     public static List<Path> listConfigFiles() {
         List<Path> files = new ArrayList<>();
         try {
-            // Every killer560smod-*.json across the config/killer560 tree - ModPaths keeps the names unchanged.
             for (Path entry : ModPaths.settingFiles()) {
                 if (!FULLY_EXCLUDED_CONFIG_FILES.contains(entry.getFileName().toString())) {
                     files.add(entry);
                 }
             }
         } catch (Exception ignored) {
-            // No config dir yet, or can't be listed - the report just ships with fewer configs, not a crash.
+            // No config dir yet or not listable: the report ships with fewer configs.
         }
         return files;
     }
 
-    /** @return the pretty-printed, redacted JSON text for {@code file}, or {@code null} if it couldn't be
-     *  parsed as JSON - a file that doesn't parse as an object is skipped rather than shipped raw, since an
-     *  unparseable file can't be redacted with any confidence. */
+    /** The pretty-printed redacted JSON, or null when it does not parse as an object (skipped, never shipped raw). */
     public static String redactConfigFile(Path file) {
         try {
             String text = Files.readString(file, StandardCharsets.UTF_8);
@@ -436,9 +403,7 @@ public final class BugReportFeature {
         }
     }
 
-    /** See {@link #SECRET_KEY_MARKERS} / {@link #KEYBIND_ALLOWLIST_MARKERS} for why "key" is special-cased:
-     *  redact anything containing "key" UNLESS it's shaped like a keybind field (keyCode/editKeyCode/the
-     *  keybind(s) map), which would otherwise get wiped every single time this runs. */
+    /** See {@link #KEYBIND_ALLOWLIST_MARKERS} for why "key" is special-cased. */
     private static boolean isSecretKey(String key) {
         if (key == null) {
             return false;
@@ -475,16 +440,13 @@ public final class BugReportFeature {
     private static String ownUuid;
     private static Pattern ownUuidPattern;
 
-    /** @return the redacted contents of {@code logs/latest.log} from the run directory, or {@code null}
-     *  if it doesn't exist / can't be read - never throws. */
+    /** The redacted {@code logs/latest.log}, or null if missing or unreadable. Never throws. */
     static String readRedactedLog(String self, String selfUuid) {
         Path logPath = FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
         if (!Files.isRegularFile(logPath)) {
             return null;
         }
         try {
-            // Files.readString's UTF-8 decoder replaces malformed sequences rather than throwing, so a log
-            // with a stray non-UTF-8 byte (e.g. from a foreign-language server MOTD) still comes through.
             String content = Files.readString(logPath, StandardCharsets.UTF_8);
             StringBuilder out = new StringBuilder(content.length());
             Set<String> names = com.killer560.hub.banreport.BanReportFeature.otherNames(self);
@@ -496,8 +458,6 @@ public final class BugReportFeature {
                 line = noOwnUuid(CONNECT_HOST.matcher(line).replaceAll("$1<server>"), selfUuid);
                 out.append(com.killer560.hub.banreport.BanReportFeature.scrub(redactLogLine(line), self, selfUuid, names)).append('\n');
             }
-            // split(..., -1) + trailing append('\n') adds one extra blank line at the end - harmless in a
-            // log file, not worth a special case.
             return out.toString();
         } catch (Exception e) {
             LOGGER.warn("Bug report: couldn't read latest.log", e);
@@ -516,9 +476,7 @@ public final class BugReportFeature {
         kv.appendTail(sb);
         redacted = sb.toString();
 
-        // Last-resort fallback: the line still mentions one of the bare keywords (so the key=value regex
-        // above didn't match its shape) - drop the whole line rather than risk shipping whatever is next to
-        // that word. Costs some log readability; per the feature request, that's the correct trade.
+        // Last resort: a bare keyword the patterns above missed drops the whole line.
         if (BARE_KEYWORD_PATTERN.matcher(redacted).find() && !redacted.contains("[redacted]")) {
             return "[redacted - line contained a sensitive keyword]";
         }
@@ -527,12 +485,10 @@ public final class BugReportFeature {
 
     private static void tryOpenContainingFolder(Path zipPath) {
         try {
-            // Same real API every other "open folder" button in this mod uses (CringeTab, GifPlayerTab,
-            // SpotifyTab, ...) - java.awt.Desktop is headless under Minecraft and just silently fails.
+            // java.awt.Desktop is headless under Minecraft, so go through ExternalOpen.
             ExternalOpen.path(zipPath.getParent());
         } catch (Exception e) {
             LOGGER.warn("Bug report: couldn't open the bug-reports folder", e);
-            // Not reported in chat - the "Saved: <path>" message already told them where it is.
         }
     }
 }

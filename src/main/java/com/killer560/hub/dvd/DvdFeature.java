@@ -31,22 +31,15 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 /**
- * An old-school bouncing "DVD screensaver" box, per killer560's request - several can be configured
- * and run at once ({@link DvdConfig}), each showing either typed text or one of the same gifs
- * {@code GifPlayerFeature} can show, bouncing around the screen and reversing direction off each
- * wall it hits. A "perfect corner hit" (bouncing off a vertical AND horizontal wall on the exact
- * same frame - the actual screensaver meme) can optionally play a sound and show a one-off on-screen
- * message (not sent to chat - this is a purely visual/audio gimmick, unlike Leap Message which is
- * genuinely about announcing to Party Chat), with {name} in that message replaced by the gif's
- * filename (or this DVD's own given name, for text content). Color can optionally change on any
- * wall hit and/or specifically on a perfect corner hit.
+ * Bouncing "DVD screensaver" boxes, several configurable at once ({@link DvdConfig}), each typed text or a gif
+ * {@code GifPlayerFeature} can show. A perfect corner hit (both walls on one frame) can play a sound and show an on-screen
+ * message ({name} replaced by the gif's filename or the DVD's name); color can change on a wall or corner hit.
  */
 public final class DvdFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dvd");
     private static final float BASE_SPEED_PX_PER_SEC = 90f;
-    /** Small margin added around the measured text size so a background box (if enabled) doesn't
-     *  render literally flush against the glyphs. */
+    /** Margin around the measured text so a background box does not sit flush against the glyphs. */
     private static final int TEXT_PADDING = 8;
 
     private static final int[] COLOR_PALETTE = {
@@ -98,8 +91,7 @@ public final class DvdFeature {
     private static final ConcurrentLinkedQueue<Decoded> ready = new ConcurrentLinkedQueue<>();
 
     public static void register() {
-        // Nothing to do at mod-init time - same "GPU device not ready yet" hazard GifPlayerFeature
-        // hit applies here too, so the first sync is deferred to the first render call, same fix.
+        // Nothing at mod-init time: the GPU device is not ready yet, so the first sync waits for the first render call.
     }
 
     /** Re-reads {@link DvdConfig} and syncs runtimes (add/remove/reload gif textures) to match. */
@@ -127,10 +119,8 @@ public final class DvdFeature {
         }
     }
 
-    /** For a profile switch ({@code ProfileManager#applyProfile}) after {@link DvdConfig#load()} replaced
-     *  every {@link DvdEntry}: drops every runtime (closing its texture) so each box is rebuilt from the
-     *  new entries with {@code loadedGifFileName == null} - i.e. the profile's saved Width/Height are kept
-     *  instead of being treated as a fresh gif pick. If the first render hasn't synced yet, it will. */
+    /** For a profile switch after {@link DvdConfig#load()} replaced every {@link DvdEntry}: drops every runtime (closing
+     *  its texture) so each box is rebuilt with {@code loadedGifFileName == null}, keeping the profile's saved Width/Height. */
     public static void reloadFromConfig() {
         for (String id : List.copyOf(runtimes.keySet())) {
             closeAndRemove(id);
@@ -185,9 +175,8 @@ public final class DvdFeature {
         dropTexture(rt);
         rt.gif = null;
         rt.pendingGif = null;
-        // Captured before overwriting: null means this runtime never had a gif file selected this session
-        // (fresh launch, or a profile reload), so the file in the config is the one already saved WITH its
-        // box width/height - see the resize below.
+        // Captured before overwriting: null means no gif was selected this session (launch or profile reload), so the
+        // config's file was already saved with its box width/height.
         String previousGifFileName = rt.loadedGifFileName;
         rt.loadedGifFileName = e.gifFileName;
         if (e.gifFileName.isBlank()) {
@@ -241,14 +230,9 @@ public final class DvdFeature {
         rt.gif = decoded;
         rt.frameIndex = 0;
         rt.lastFrameChangeAtMs = System.currentTimeMillis();
-        // Default to the gif's real decoded size the moment it's picked, instead of the
-        // generic Width/Height defaults - only for a genuinely new file selection, so it doesn't
-        // fight with dimensions killer560 deliberately changed afterward for that same file.
-        // Bug fix (2026-09-15 persistence audit): after a restart loadedGifFileName starts null, so
-        // the equals-check above alone treated the saved file as "new" and overwrote the saved
-        // Width/Height with the gif's native size on every launch. A real pick in the tab always has
-        // a non-null previous name (the wizard's GIF step syncs the blank "" name first, or the
-        // previously shown file when cycling), so only resize then.
+        // Default to the gif's real decoded size the moment it's picked, only for a genuinely new file selection. After a
+        // restart loadedGifFileName starts null, so the equals-check alone would overwrite the saved Width/Height on every
+        // launch; a real pick in the tab always has a non-null previous name, so only resize then.
         if (resize) {
             e.boxWidth = decoded.width();
             e.boxHeight = decoded.height();
@@ -263,8 +247,7 @@ public final class DvdFeature {
 
     /** Called every frame from {@link com.killer560.hub.hud.GuiOverlays}. */
     public static void renderOverlay(GuiGraphicsExtractor graphics) {
-        // killer560, 2026-10-11: "make it so gifs and dvds and whatnot dont show in the storage or any inventory".
-        // The switch first: it is off for nearly everyone (2026-10-15).
+        // The switch first (off for nearly everyone); nothing shows in storage or inventory screens.
         if (!DvdConfig.getInstance().isDvdEnabled() || com.killer560.hub.hud.GuiOverlays.containerOpen()
                 || !com.killer560.hub.util.SkyblockGate.allows()) {
             return;
@@ -281,9 +264,8 @@ public final class DvdFeature {
             return;
         }
         long now = System.currentTimeMillis();
-        // Auto Scale: bounce on a canvas 1/f the GUI area and draw it scaled by f, so the box, its speed and the
-        // walls it bounces off are all the same fraction of the window on every monitor.
-        // Auto Scale x HUD Scale, like every other part of the mod (2026-10-08).
+        // Auto Scale: bounce on a canvas 1/f the GUI area and draw it scaled by f, so the box, its speed and the walls are
+        // the same fraction of the window on every monitor (times HUD Scale, like the rest of the mod).
         float f = com.killer560.hub.hud.AutoScale.menuFactor();
         int screenW = com.killer560.hub.hud.AutoScale.layoutSize(graphics.guiWidth(), f);
         int screenH = com.killer560.hub.hud.AutoScale.layoutSize(graphics.guiHeight(), f);
@@ -317,12 +299,8 @@ public final class DvdFeature {
         int w;
         int h;
         if (e.contentType == DvdContentType.TEXT) {
-            // Sized to the actual text, not the configured Width/Height (those only matter for
-            // GIF content) - field-tested (2026-09-05): the bounce box itself already correctly
-            // reaches the true screen edge (proven by the gif fix using this exact same bounce
-            // math), but text is centered WITHIN that box, so a box much wider than short text
-            // left a visible gap at the edges even though the box itself was flush. Sizing the box
-            // to the text means the visible glyphs are what actually reaches the edge.
+            // Sized to the actual text, not the configured Width/Height (those only matter for GIF content): text is
+            // centered within the box, so a wider box left a visible gap at the edges.
             Font font = Minecraft.getInstance().font;
             String text = e.text.isBlank() ? "DVD" : e.text;
             if (!text.equals(rt.measuredText)) {
@@ -438,7 +416,7 @@ public final class DvdFeature {
             rt.frameIndex = (rt.frameIndex + 1) % frames.size();
             changed = true;
         }
-        // One write and one upload per draw however many frames were due (a slow frame used to upload each one).
+        // One write and one upload per draw however many frames were due.
         if (changed) {
             GifTextureUtil.writeFrame(rt.texture.getPixels(), frames.get(rt.frameIndex).argb());
             rt.texture.upload();

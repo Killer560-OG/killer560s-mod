@@ -5,97 +5,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
-
 /**
- * Ground truth for "color by tier" - killer560, 2026-09-20: "They should follow another mod where the color is
- * based off of tier not enchant." Replaces the old per-enchant color table entirely.
- * <p>
- * <b>2026-09-27 correction, killer560: "make the enchant colors the exact same as another mod's for the actual
- * colors."</b> The 2026-09-20 pass got the goodLevel/maxLevel tier MATH right but the actual default COLOR
- * VALUES wrong (they read like a leftover from an earlier legacy-16-color guess, not the real
- * defaults). Re-verified from two concrete sources, both dated 2026-09-27:
- * <ol>
- *   <li>{@code javap -c -p -constants} against the actually-installed 1.21.11 jar
- *       (an earlier doc cited a different jar that isn't on this machine - that citation
- *       was wrong). {@code EnchantParsingConfig}'s constructor bytecode shows the real default {@code
- *       Property} values: {@code poorEnchantColor = LorenzColor.GRAY}, {@code goodEnchantColor =
- *       LorenzColor.BLUE}, {@code greatEnchantColor = LorenzColor.GOLD}, {@code perfectEnchantColor =
- *       LorenzColor.CHROMA}, {@code ultimateEnchantColor = LorenzColor.LIGHT_PURPLE}, {@code
- *       boldPerfectEnchant = false}. {@code Enchant.getStyle}'s bytecode confirms the tier comparison
- *       ({@code level >= maxLevel} -&gt; Perfect, etc. - see below) reads exactly these four properties, in
- *       that order, so there's no advanced-color override or hidden per-enchant table involved.</li>
- *   <li>{@code LorenzColor}'s own {@code <clinit>} (same jar) gives each name's literal {@code
- *       java.awt.Color(r,g,b)} - they are exactly Minecraft's 16 legacy chat colors: GRAY = (170,170,170),
- *       BLUE = (85,85,255), GOLD = (255,170,0), LIGHT_PURPLE = (255,85,255). CHROMA is NOT a static color -
- *       its constructor uses alpha 0 and its {@code toChromaColor}/{@code ChromaManager} path animates a
- *       cycling rainbow. This mod has no chroma-cycling renderer, so {@link
- *       com.killer560.hub.enchantcolors.EnchantColorsConfig#isPerfectChroma()} reimplements just the "Perfect
- *       is an animated rainbow by default" behavior (see that class and {@code EnchantColorsFeature}), and
- *       {@link #PERFECT} below is only the STATIC fallback used while that toggle is off - not what the reference
- *       actually ships.</li>
- * </ol>
- * {@link #TIERS} (each enchant's {@code goodLevel}/{@code maxLevel}) and {@link #ULTIMATES} are copied
- * straight out of the repo constants file - not guessed - read from a live the reference install's
- * cache at {@code C:\Users\...\config\another mod\repo\constants\Enchants.json} (re-checked 2026-09-27 against
- * the same file), keyed by its {@code loreName} (lower-cased) so every key here is exactly what Hypixel
- * prints, NOT a guess from the NBT id. That distinction matters: an id-derived guess like "dragon hunter"
- * (from the {@code dragon_hunter} enchant id) never appears in real lore - Hypixel prints that enchant as
- * "Gravity" - so it would never match and never get recolored. See
- * {@link EnchantColorsFeature#ID_TO_LORE_NAME} for the full list of ids whose id and printed name diverge
- * like this (also "Drain"/syphon, "Pyroclasm"/magmarizer, "Woodsplitter"/arcane).
- * <p>
- * <b>2026-09-27 diff against the live {@code Enchants.json}</b> turned up more bugs from the 2026-09-20 pass,
- * fixed here: {@code forest pledge} was {@code goodLevel 2, maxLevel 6}, the file says {@code 2, 5};
- * {@code stealth} was {@code 0, 6}, the file says {@code 0, 1}; {@code thorns} was {@code 3, 4}, the file
- * says {@code 3, 3}. The four mana/vitality enchants carry both the old Mana and the current Vitality lore names (Hypixel renamed them in lore, the NBT ids stay *_mana; EnchantColorsFeature stores each level under both). Two entries with no match
- * anywhere in the live repo file at all - {@code karma} and {@code petalfall} - are removed rather than kept
- * on a guessed maximum: per killer560's own rule, "a wrong color table applied to every enchant is worse
- * than leaving it," so an unconfirmed enchant is left uncolored (falls through to Unknown/untouched) instead
- * of carrying forward a number nothing here can verify.
- * <p>
- * The four-tier split and the "ultimates ignore level entirely" rule are decompiled (javap) from the
- * own {@code Enchant.getStyle}/{@code Enchant$Ultimate.getStyle}
- * ({@code features/misc/items/enchants/Enchant.class}): {@code level >= maxLevel} -&gt; Perfect;
- * {@code goodLevel < level < maxLevel} -&gt; Great; {@code level == goodLevel} -&gt; Good;
- * {@code level < goodLevel} -&gt; Poor. An {@code Enchant$Ultimate} never reads goodLevel/maxLevel at all -
- * it is always the ultimate color, which is why ultimates aren't in {@link #TIERS}.
- * <p>
- * Stacking enchants (Absorb, Compact, Cultivating, Expertise, Hecatomb, Champion, Toxophilite) are folded
- * into the same table using their own goodLevel/maxLevel (all 0/10) - the tier math is identical, this mod
- * doesn't render their separate stacking-progress footer either way, and leaving them out would mean a
- * fully-stacked farming tool never lights up "Perfect" for a genuinely maxed enchant.
- * <p>
- * <b>2026-09-27, killer560: "For the enchant color you can refrence another mod they have some way of detecting
- * something like gk5 being a t7."</b> The {@code maxLevel} half of every pair below is already the enchant's
- * real ceiling, not the level you'd get from an enchanting table or a plain anvil combine - e.g. {@code
- * giant killer}'s {@code maxLevel} is 7, even though the enchanting table and ordinary book-combining only
- * ever reach V. Spot-checked against hypixelskyblock.minecraft.wiki (2026-09-27, not wiki.hypixel.net or
- * Fandom per killer560's standing instruction) rather than trusted on the reference decompile alone:
- * <ul>
- *   <li>Giant Killer - table/combine max V, true max VII via the Dark Auction (Scorpius' Darker Auctions
- *       perk) or Experiments; VI and VII are <i>not</i> reachable by combining books at all.</li>
- *   <li>Sharpness - table/combine max V, true max VII (VI from Tomioka/Dark Auction/Experiments, VII an
- *       ultra-rare Experiments/Darker-Auction drop).</li>
- *   <li>Ender Slayer - book combination alone reaches VI (hence {@code goodLevel} 5 here is the enchanting
- *       table's own cap, not the combine cap - combining is what gets you from Good to Great), VII only via
- *       applying an End Stone Idol (Voidgloom Seraph T4 drop, or Experiments) to an Ender Slayer VI item.</li>
- *   <li>Growth - table/combine max V, true max VII via the Dark Auction or Experiments (VI likewise
- *       Dark-Auction/Experiments-only).</li>
- * </ul>
- * All four already matched this table's existing {@code maxLevel} of 7 (or, for Ender Slayer, the existing
- * split between table-cap 5 and combine-reachable 6), so nothing needed correcting - this was verification,
- * not a fix. <b>Left deliberately unverified</b>: the other ~25 enchants sharing the same {@code 5, 7} shape
- * almost certainly follow the identical Experiments/Dark-Auction pattern (that mechanic isn't per-enchant,
- * it's a Skyblock-wide endgame system), but "almost certainly" isn't a wiki citation, so they're not
- * individually confirmed here - if one of them turns out wrong, fix that one entry rather than distrust the
- * whole table. Ultimate enchants are NOT part of this at all despite killer560's phrasing grouping them in:
- * an item can only carry one Ultimate enchant, applying a second overwrites rather than stacks, and the
- * highest tier of any of them is V - there is no "shown level above the normal max" case for an ultimate to
- * detect, which is exactly why {@link #ULTIMATES} still bypasses goodLevel/maxLevel entirely (see
- * {@code EnchantColorsFeature}) instead of getting its own maxLevel entry here.
- * <p>
- * {@link com.killer560.hub.enchantcolors.EnchantColorsConfig#isTrueMaxDetection()} is the toggle that gates
- * this - see its own doc for why it defaults ON and what turning it off falls back to.
+ * Default colors by tier (poor GRAY, good BLUE, great GOLD, ultimate LIGHT_PURPLE; Perfect is an animated rainbow when
+ * {@code EnchantColorsConfig#isPerfectChroma()} is on, {@link #PERFECT} the static fallback). Level >= maxLevel is Perfect, between
+ * goodLevel and maxLevel Great, == goodLevel Good, below Poor. {@link #TIERS} and {@link #ULTIMATES} are keyed by the lore name
+ * Hypixel prints (see {@link EnchantColorsFeature#ID_TO_LORE_NAME}); an enchant with no confirmed entry is left uncolored.
  */
 public final class EnchantColorsDefaults {
 
@@ -112,16 +26,13 @@ public final class EnchantColorsDefaults {
     /** The reference default: {@code LorenzColor.LIGHT_PURPLE} = legacy §d, (255,85,255). Also the fallback color
      *  for anything the NBT says is an {@code ultimate_*} id. */
     public static final int ULTIMATE = 0xFFFF55FF;
-    /** Anything not in {@link #TIERS}, when "Only Known Enchantments" is off. Hypixel's own lore blue - not
-     *  a the reference value, since the reference has no equivalent "recognized but untiered" state. */
+    /** Anything not in {@link #TIERS}, when "Only Known Enchantments" is off: Hypixel's own lore blue (a recognized but untiered enchant). */
     public static final int UNKNOWN = 0xFF5555FF;
 
     /** Lore-normalized enchant name -&gt; {goodLevel, maxLevel}. Never mutated - copy before editing. */
     public static final Map<String, int[]> TIERS = Collections.unmodifiableMap(buildTiers());
 
-    /** Lore-normalized names of every known ultimate enchant, for the "New" 2026-09 additions
-     *  (First Impression, Flowstate, Refrigerate, Sunset, Crop Fever) the old hardcoded list shipped
-     *  without. Ultimate detection itself still comes from the {@code ultimate_} NBT id prefix in
+    /** Lore-normalized names of every known ultimate enchant. Ultimate detection itself still comes from the {@code ultimate_} NBT id prefix in
      *  {@link EnchantColorsFeature}; this set only backs the lore-name fallback for the handful of ids
      *  Hypixel renamed (see {@code ULTIMATE_ID_ALIASES}). */
     public static final Set<String> ULTIMATES = Collections.unmodifiableSet(buildUltimates());
@@ -132,26 +43,15 @@ public final class EnchantColorsDefaults {
     private static Map<String, int[]> buildTiers() {
         Map<String, int[]> t = new LinkedHashMap<>();
         t.put("angler", new int[]{5, 6});
-        // Checked against the Enchants.json (2026-09-28), which is where its tier coloring gets
-        // goodLevel/maxLevel from - killer560: "somehow another mod knows which enchants are what tier so you can
-        // find it from them". Its rule turned out to be the one this file already implements
-        // (level >= maxLevel is Perfect, level > goodLevel is Great), so only the DATA was behind.
-        //
-        // Six entries were simply absent, so those enchants got no tier color at all. Four of them are the
-        // vitality family, which is the current name for what Hypixel used to call the mana enchants - the old
-        // "ferocious mana" / "hardened mana" / "mana vampire" / "strong mana" keys further down are kept so an
-        // old item still colors, but they are legacy and these are the live names.
+        // The vitality family is the current name for the mana enchants; the old "ferocious mana" etc. keys further down are kept
+        // so an old item still colors.
         t.put("hardened vitality", new int[]{0, 10});
         t.put("strong vitality", new int[]{0, 10});
         t.put("vampiric vitality", new int[]{0, 10});
         t.put("vivacious vitality", new int[]{0, 10});
         t.put("karma", new int[]{0, 6});
         t.put("petalfall", new int[]{0, 5});
-        //
-        // The 26 ultimate enchants in that file are deliberately NOT here. An ultimate is colored by its own
-        // fixed color whatever its level, in this mod and in the reference alike, so a good/max pair would never be
-        // read. Stealth was the largest single correction: it was 0/1 here and is 0/6 there, so every level
-        // above 1 was being called Perfect.
+        // The 26 ultimate enchants are deliberately NOT here: an ultimate is colored by its own fixed color whatever its level.
         t.put("aqua affinity", new int[]{1, 1});
         t.put("bane of arthropods", new int[]{5, 7});
         t.put("big brain", new int[]{2, 5});

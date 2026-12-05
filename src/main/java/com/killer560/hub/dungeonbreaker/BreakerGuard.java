@@ -12,23 +12,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * What a Dungeon Breaker (Breaker Aura, an Auto Routes breaker node) must never break
- * (killer560, 2026-10-18: "make an option for no breaking secrets and add in the fairy room stuff but not for
- * puzzles"). Two rules, one answer for every caller:
- * <ul>
- * <li>Anything inside a Fairy room - always, no setting. The room is the one over the BLOCK, by the map's own room
- * type ({@link LiveMapFeature#roomTypeAt}).</li>
- * <li>A dungeon secret block, when {@link DungeonBreakerConfig#isNoBreakSecrets} is on. The kinds are the Secret
- * Triggerbot's: chests, trapped chests, levers that are not dummies, and the Wither
- * Essence / Redstone Key skulls.</li>
- * </ul>
- * Puzzle rooms are deliberately not touched by either rule.
+ * What a Dungeon Breaker (Breaker Aura, an Auto Routes breaker node) must never break: anything inside a Fairy room (the room
+ * over the BLOCK, {@link LiveMapFeature#roomTypeAt}), and a dungeon secret block when {@link DungeonBreakerConfig#isNoBreakSecrets}
+ * is on (the Secret Triggerbot's kinds). Puzzle rooms are not touched.
  */
 public final class BreakerGuard {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-dungeonbreaker");
-    /** Positions currently reported as protected, with the reason - logged on change only, since Breaker Aura asks about
-     *  every pick every tick. Bounded; cleared when it grows past the cap (the next verdicts simply log again). */
+    /** Positions currently reported as protected, logged on change only. Bounded; cleared past the cap. */
     private static final java.util.Map<BlockPos, String> PROTECTED_LOGGED =
             new java.util.concurrent.ConcurrentHashMap<>(); // AP3's planner may ask from another thread
     private static final int PROTECTED_LOG_CAP = 4096;

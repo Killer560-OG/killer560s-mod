@@ -13,9 +13,8 @@ import net.minecraft.world.item.ItemStack;
 
 
 /**
- * Breaker Charges HUD (from the 2026-10-18 review): the Dungeon Breaker's "Charges: N/M" lore line as a movable HUD
- * line, read from the first breaker in your hotbar, while you are in a dungeon. Hypixel rewrites the lore as the
- * charges are spent and come back, so the line follows it. The digits are bounded.
+ * Breaker Charges HUD: the Dungeon Breaker's "Charges: N/M" lore line (first breaker in your hotbar) as a movable HUD line while
+ * you are in a dungeon. Hypixel rewrites the lore as charges are spent and come back. The digits are bounded.
  */
 public final class BreakerChargesHud {
 

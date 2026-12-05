@@ -16,11 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Auto Report Bans' settings (killer560, 2026-11-01, to-do Doc "BAN LOGGER"): the switch, OFF by default and never turned
- * on by anything but the player (a profile someone else made cannot change it: ProfileManager's import-locked fields), and
- * the bookkeeping that makes a ban reported once: the hashed keys of the bans already sent and when the last sends were.
- */
+/** Auto Report Bans' settings: the switch (OFF by default, import-locked so only the player turns it on) and the bookkeeping that makes a ban reported once (hashed keys of bans sent, send times). */
 public final class BanReportConfig {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();

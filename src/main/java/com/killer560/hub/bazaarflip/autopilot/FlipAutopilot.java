@@ -10,13 +10,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Bazaar Flipper autopilot's decision core: given everything the bot knows, the ONE next action. Pure - no Minecraft
- * type, no clock, no randomness - so {@code tools/bazaarflip-sim} runs it over recorded or synthetic order books and the
- * menu driver runs it in game, and both get the same answer from the same inputs.
- * <p>
- * Pricing is {@link FlipPricing}, the Bazaar Advisor's model, and the answers are the advisor's /bzflip answers. On top
- * of that this adds what a bot needs and a one-shot recommendation does not: order bookkeeping, relisting, collecting,
- * capital limits and stop conditions.
+ * The Bazaar Flipper autopilot's decision core: given everything the bot knows, the one next action. Pure (no Minecraft
+ * type, clock or randomness). Pricing is {@link FlipPricing} under the advisor's /bzflip answers; this adds order
+ * bookkeeping, relisting, collecting, capital limits and stop conditions.
  *
  * <h2>Order of business, every decision</h2>
  * <ol>
@@ -36,9 +32,8 @@ import java.util.Set;
  *
  * <h2>Fill model</h2>
  * A buy order fills from instant sells ({@code sellMovingWeek / 7} a day), a sell offer from instant buys
- * ({@code buyMovingWeek / 7}). Sitting at the top of the book, the order gets a share of that flow that shrinks with
- * the number of competing orders on its side ({@link #fillShare}): flippers outbid each other, so a crowded product
- * fills a top order only part of the time.
+ * ({@code buyMovingWeek / 7}); a top order gets a share of that flow that shrinks with its side's competing orders
+ * ({@link #fillShare}).
  */
 public final class FlipAutopilot {
 
@@ -47,8 +42,7 @@ public final class FlipAutopilot {
     /** Floor of {@link #fillShare}. */
     public static final double MIN_FILL_SHARE = FlipPricing.MIN_FILL_SHARE;
     /**
-     * Most buy orders the session keeps open on one product at once (killer560, 2026-10-20: "at most 5"). How many it
-     * actually puts up follows the product's daily fills, {@link #offersFor}.
+     * Most buy orders the session keeps open on one product at once; how many it puts up follows {@link #offersFor}.
      */
     public static final int MAX_OFFERS_PER_PRODUCT = 5;
     /** A price this close to the best counts as matching it (Hypixel prices to 0.1). */
@@ -68,7 +62,7 @@ public final class FlipAutopilot {
      * @param maxHoldDays          stock or an order expected to take longer than this to sell or fill is sized down or sold
      * @param collectMinFraction   a part-filled order is collected once this share of it is waiting (a full one always)
      * @param minCycleProfit       coins one new position (an Insta Buy, or a buy order's expected fills) must be expected to
-     *                             make, or it is not opened (killer560, 2026-11-01: "minimum profit per cycle"; 0 = any)
+     *                             make, or it is not opened (0 = any)
      */
     public record Limits(double reserve, int maxOpenOrders, int maxOrdersPerSession, int maxRelistsPerOrder,
                          long minRelistAgeMs, long maxOrderUnits, double maxSpendFraction, double instaSellSlack,
@@ -88,7 +82,7 @@ public final class FlipAutopilot {
                     maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit);
         }
 
-        /** Hypixel's real order-slot count (its "You reached your maximum of N Bazaar orders!" line names it). */
+        /** Hypixel's real order-slot count, as its max-orders line names it. */
         public Limits withMaxOpenOrders(int n) {
             return new Limits(reserve, Math.max(1, n), maxOrdersPerSession, maxRelistsPerOrder, minRelistAgeMs, maxOrderUnits,
                     maxSpendFraction, instaSellSlack, maxHoldDays, collectMinFraction, minCycleProfit);
@@ -100,13 +94,11 @@ public final class FlipAutopilot {
         }
     }
 
-    /** Hypixel wants an Insta Buy's quote (the cheapest offer plus 4%, the unused part refunded) in the purse up front
-     *  (docs/LESSONS.md, "The Instant Buy page quotes the book plus 4%"). Same value as {@code BazaarFlipScanner}'s. */
+    /** An Insta Buy's quote (cheapest offer plus 4%, the unused part refunded) must be in the purse up front. */
     public static final double INSTANT_BUY_QUOTE_MARGIN = 0.04;
 
-    /** Units the sell offers hold below {@code limitEach}, cheapest first: an Insta Buy bigger than this pays more
-     *  than the sale brings back for the extra units. The levels the API gives are only the top of the book, so a
-     *  book that runs out below the limit caps the buy at what was seen. */
+    /** Units the sell offers hold below {@code limitEach}, cheapest first; the API gives only the top of the book, so
+     *  the buy is capped at what was seen. */
     public static long profitableDepth(BazaarProduct p, double limitEach) {
         long units = 0;
         for (com.killer560.hub.auction.BazaarOrderLevel l : p.topSellOffers()) {
@@ -119,10 +111,8 @@ public final class FlipAutopilot {
     }
 
     /**
-     * The most units, up to {@code max}, whose walked cost plus Hypixel's 4% quote fits {@code coins}: the Instant Buy page
-     * wants the whole quote in the purse, and the price climbs as the book is eaten, so the top of the book alone (what the
-     * pick is priced at) under-counts a big purchase (killer560, 2026-11-01: "it is more expensive when it actually buys
-     * it so it cannot buy the right amount"). Binary search: the cost only grows with the count.
+     * The most units, up to {@code max}, whose walked cost plus Hypixel's 4% quote fits {@code coins}; the price climbs
+     * as the book is eaten, so the top of the book alone under-counts. Binary search: cost only grows with the count.
      */
     public static long affordableUnits(BazaarProduct p, long max, double coins) {
         long lo = 0;
@@ -233,14 +223,14 @@ public final class FlipAutopilot {
             }
         }
         if (ours == 0) {
-            // Nothing of the session's is open, so nothing will change by waiting on it: a wait here was forever.
+            // Nothing of the session's is open, so waiting would never end.
             long held = 0;
             for (Long v : s.holdings().values()) {
                 held += v == null ? 0 : Math.max(0, v);
             }
             FlipPricing.Answers ans = s.answers();
             if (ans.npc() && (held > 0 || s.lookups().npcRemaining() <= 0)) {
-                // The NPCs take nothing more today: what it holds cannot be sold there, and nothing new pays.
+                // The NPCs take nothing more today.
                 return new FlipAction.Stop(STOP_NPC_LIMIT + (held > 0
                         ? String.format(Locale.US, " - the %,d unit(s) it holds stay with you", held) : ""));
             }
@@ -257,7 +247,6 @@ public final class FlipAutopilot {
     /** The stop reason when no product pays and nothing of the session's is open or held. */
     public static final String STOP_NOTHING_PROFITABLE = "nothing on the Bazaar is profitable right now";
 
-    // ---- 1. collect --------------------------------------------------------------------------------------------
 
     private static FlipAction collect(Situation s) {
         for (FlipOrder o : s.orders()) {
@@ -283,7 +272,6 @@ public final class FlipAutopilot {
         return null;
     }
 
-    // ---- 2. sell what the session holds ---------------------------------------------------------------------------
 
     private static FlipAction sellHoldings(Situation s, Map<String, BazaarProduct> byId) {
         FlipPricing.Answers ans = s.answers();
@@ -344,7 +332,6 @@ public final class FlipAutopilot {
         return null;
     }
 
-    // ---- 3. relist or cancel --------------------------------------------------------------------------------------
 
     private static FlipAction relistOrCancel(Situation s, Map<String, BazaarProduct> byId) {
         Limits lim = s.limits();
@@ -368,8 +355,7 @@ public final class FlipAutopilot {
             if (!outbid && !o.expired()) {
                 continue;
             }
-            // The best bid may be the session's own (another of its orders on this product, relisted first): match it
-            // instead of outbidding it, so the session's orders never bid against each other.
+            // The best bid may be the session's own: match it so its orders never bid against each other.
             double newPrice = round1(o.buy() ? (ourBuyAt(s, o, best) ? best : best + FlipPricing.TICK)
                     : best - FlipPricing.TICK);
             if (o.relists() >= lim.maxRelistsPerOrder()) {
@@ -418,7 +404,6 @@ public final class FlipAutopilot {
         return FlipPricing.bazaarSellNet(p, a.instaSell());
     }
 
-    // ---- 4. open a new position -------------------------------------------------------------------------------------
 
     private static FlipAction open(Situation s, Map<String, BazaarProduct> byId) {
         Limits lim = s.limits();

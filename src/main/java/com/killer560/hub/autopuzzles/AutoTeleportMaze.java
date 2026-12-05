@@ -20,27 +20,14 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Teleport Maze - port of 's {@code auto}, which IS movement automation: once
- * the first maze teleport has happened (you step on the start pad yourself), one tick after every maze teleport it
- * picks the pad to use in the current cell ({@link MazeRoute} since 2026-10-06: the exit pad, or a way to it over links
- * already taken, else the exploring order - best, unvisited diagonal, farthest - else a known way to a chamber with
- * a pad still untried), turns the camera to face that pad's center and holds the forward key until the next teleport. Nothing
- * beyond no pathing, jumping or strafing. Stops when a screen opens, when there is no pad to go to (the end),
- * when you leave the room, and (safety addition) after 3 seconds of walking without a teleport.
+ * Auto Teleport Maze: once the first maze teleport has happened (you step on the start pad yourself), one tick after
+ * every teleport it picks the next pad ({@link MazeRoute}), turns the camera to it and holds forward until the next
+ * teleport. Stops on a screen, at the end, when you leave the room, or after 3 s of walking without a teleport.
  * <p>
- * killer560, 2026-09-27: "For auto tp maze make it also aura the chest once it detects it stepped on the final
- * correct pad, then have it walk to the exit pad and walk out of the room as well." {@link TeleportMazeSolverFeature}
- * tracks exactly two pads outside every cell - "end" (relative 15,69,14) and "start" (relative 15,69,12), the same
- * fixed layout every solver of this room uses - so "the final correct pad" is detected the moment {@code getPad} would
- * normally report "no pad to go to" (the existing stop condition) AND the landing pad is that "end" pad specifically.
- * From there this walks (plain forward-key + camera turn, same primitive already used above for pad-to-pad hops -
- * both "end" and "start" sit on the maze's own starting platform, not across a void gap, so no etherwarp/pathfinder
- * is needed or appropriate here - {@code AutoClearUtils.canPath} already refuses to path ANY "Maze" room for exactly
- * that reason). Since 2026-10-19 the finish walks toward the center cell's chest, clicking it with its own deliberate
- * interact (not {@code SecretAuraFeature} - works even with Secret Aura off) once he is in that cell and in reach, until
- * the server confirms the click; then walks onto the only pad in that cell (the "end" pad, which sends him out), then
- * to this room's own doorway-side spot ({@link AutoClearUtils#roomOverride}, the same one "Interactive Map" uses to
- * walk a player INTO this room) so an etherwarp can be used again right after. See {@link #tickFinish}.
+ * At the final correct pad ("end", relative 15,69,14) it walks to the center cell's chest, clicks it with its own
+ * interact (not Secret Aura) until the server confirms, steps onto the end pad, then walks to the room's doorway-side
+ * spot ({@link AutoClearUtils#roomOverride}) so an etherwarp works again. No etherwarp or pathing: the maze's start
+ * and end pads share a platform. See {@link #tickFinish}.
  */
 final class AutoTeleportMaze {
 
@@ -48,7 +35,7 @@ final class AutoTeleportMaze {
     private static final String ROOM = "Teleport Maze";
     private static final long WALK_TIMEOUT_MS = 3000L;
     private static final long FINISH_WALK_TIMEOUT_MS = 5000L;
-    /** Ticks on the end pad's walk with no teleport before it steps off and back on, again and again (mazestuck-1202). */
+    /** Ticks on the end pad's walk with no teleport before it steps off and back on, again and again. */
     private static final int PAD_RETRY_AFTER = 30;
     /** The measured block reach, squared - was 36.0 (6.0 blocks) measured to the center. */
     private static final double AURA_REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
@@ -106,15 +93,8 @@ final class AutoTeleportMaze {
     private static boolean chestMissingLogged = false;
 
     /**
-     * Whether the auto is running, and so holding the free camera.
-     *
-     * <p>killer560 (2026-10-04): "make the auto solver for it put me in that freecam state" - the same
-     * {@link ViewFreeze} hold every other puzzle auto uses. {@link AutoPuzzleUtil#rotateCamera} only took a lease
-     * per pad hop, and the lease is 400 ms against walks of up to 3 s, so the camera was handed back mid-walk and
-     * every teleport's turn and every re-aim whipped it round. Held every tick from the first maze teleport until
-     * the auto stops or finishes, then released - since 2026-10-06 through {@link FreeCam}, which turns the body
-     * back under the held view before letting go (it used to just drop the hold, so the camera jumped onto the
-     * body's last walk direction at the end).
+     * Whether the auto is running, and so holding the free camera ({@link ViewFreeze} through {@link FreeCam}): held every
+     * tick from the first maze teleport until it stops, since the per-hop lease is shorter than a walk.
      */
     private static final FreeCam CAMERA = new FreeCam("TeleportMaze");
     /** His view on the tick before, so the hold starts from where he was looking BEFORE the first teleport
@@ -127,7 +107,7 @@ final class AutoTeleportMaze {
     /** Where he stood last tick while stepping on the end pad: a jump of more than 1.5 blocks in one tick is the pad's teleport. */
     private static Vec3 finishLastPos;
     /** util/ServerLag readings taken with finishStageStartMs and walkStartMs: a server stall never runs a wait for a
-     *  pad's teleport out (2026-10-15). */
+     *  pad's teleport out. */
     private static long finishStageLag = 0L;
     private static long walkLag = 0L;
 
@@ -166,16 +146,15 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * Forward and sprint together (acpuzzles2-1121): abilities are refused in the maze, so every leg is on foot, and
-     * the walk held forward only, at walking pace (his sprint key is not toggled). Sprinting is about 30% faster on
-     * every pad hop, the start-pad walk and the finish. Discrete key presses, same as Auto Boulder.
+     * Forward and sprint together: abilities are refused in the maze, so every leg is on foot. Sprinting is about 30%
+     * faster on every pad hop, the start-pad walk and the finish. Discrete key presses, same as Auto Boulder.
      */
     static void forward(Minecraft client, boolean on) {
         client.options.keyUp.setDown(on);
         client.options.keySprint.setDown(on);
     }
 
-    /** This floor's maze is finished (walked out after the last cell): no start-pad or entrance walk again (mazestuck-1202). */
+    /** This floor's maze is finished (walked out after the last cell): no start-pad or entrance walk again. */
     private static boolean mazeFinished = false;
 
     private static boolean mazeDone() {
@@ -191,7 +170,7 @@ final class AutoTeleportMaze {
         return false;
     }
 
-    /** His own movement key ends every walk of this auto at once; the walk is not retried this visit (mazestuck-1202). */
+    /** His own movement key ends every walk of this auto at once; the walk is not retried this visit. */
     private static void takeOver(Minecraft client) {
         LOGGER.info("[AutoPuzzles] TeleportMaze: he took over with his own movement key - walk stopped (startWalking={}"
                 + " walking={} finishStage={}) tick={}", startWalking, walking, finishStage, nowTick());
@@ -217,7 +196,7 @@ final class AutoTeleportMaze {
 
     static void tick(Minecraft client, String roomName) {
         AutoPuzzlesConfig cfg = AutoPuzzlesConfig.getInstance();
-        // A live view of the solver's set; only taken when something below can read it (fps-auto-1015).
+        // A live view of the solver's set; only taken when something below can read it.
         Set<BlockPos> visited = GUARD.observing() || startWalking || cfg.isAutoTeleportMazeEnabled()
                 ? TeleportMazeSolverFeature.getVisited() : null;
         if (visited != null) {
@@ -253,9 +232,8 @@ final class AutoTeleportMaze {
                 LOGGER.info("[AutoPuzzles] TeleportMaze: left the maze (room={} enabled={}) - reset: hops={}"
                                 + " finishStage={} walking={} tick={}", roomName, cfg.isAutoTeleportMazeEnabled(), hops,
                         finishStage, walking, nowTick());
-                // Out of the maze after its last cell (the end pad sends him out, or he walked out): that is the auto's
-                // last step, so the working spell ends now. Left to the 40-tick grace (and the grace's server-lag
-                // extension), Auto Secret stood at the maze's exit for 64 s on one floor of fullclear acplan-1020.
+                // Out of the maze after its last cell: that is the auto's last step, so the working spell ends now rather than after
+                // the 40-tick grace.
                 boolean finished = finishStage == FinishStage.STEP_ON_END_PAD || finishStage == FinishStage.WALK_OUT
                         || finishStage == FinishStage.DONE;
                 reset(client);
@@ -430,14 +408,8 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * Walks from where the Interactive Map put him onto the start pad, which is what starts the maze.
-     *
-     * <p>killer560 (2026-10-04): "When I teleport to tp maze using interactive map it doesn't auto run to the first
-     * tp node." The auto only ever reacted to a maze teleport - the design, where you step on the start pad
-     * yourself - so a map path ending at this room's doorway spot left him standing there. Now an arrival by the
-     * map ({@code ClearExecutor.arrivalSeq}, which only moves when a path ends with him where it planned) inside
-     * this room, before any maze teleport, walks him onto the start pad; from its teleport on the auto runs as
-     * before. Walking in yourself does not trigger it, so it never fights his own keys.
+     * Walks from where the Interactive Map put him onto the start pad, which starts the maze. Triggered by a map arrival
+     * ({@code ClearExecutor.arrivalSeq}) in this room before any maze teleport; walking in yourself never triggers it.
      */
     private static void tickStartWalk(Minecraft client, LocalPlayer player) {
         int arrival = com.killer560.hub.livemap.autoclear.ClearExecutor.arrivalSeq();
@@ -521,16 +493,9 @@ final class AutoTeleportMaze {
     private static final double ENTRANCE_MAX_WALK = 24.0;
 
     /**
-     * Walks onto the start pad when he is standing in the maze's ENTRANCE, not only after a map arrival.
-     *
-     * <p>2026-10-04, 93-solve: with the player at the room's own spawn in the entrance chamber, the auto never moved
-     * him; the test walked him onto the start pad itself. The design leaves that first step to the player, but
-     * the arrival-only trigger above misses every way in that is not the Interactive Map (walking in, /goto, a
-     * door). So: in the Teleport Maze, before any maze teleport, on the ground, with none of his movement keys
-     * down for {@link #ENTRANCE_IDLE_TICKS} ticks, and with a walk on foot to the start pad of at most
-     * {@link #ENTRANCE_MAX_WALK} blocks (the start pad is alone in its chamber, so a walk that short only exists
-     * from the entrance side), the auto walks him onto it - once per visit, so a stopped walk is not retried in a
-     * loop. His own keys still win: the walk only starts when he is standing still. Same on Hypixel.
+     * Walks onto the start pad when he stands in the maze's entrance, not only after a map arrival: before any maze
+     * teleport, on the ground, no movement key down for {@link #ENTRANCE_IDLE_TICKS} ticks, and a walk of at most
+     * {@link #ENTRANCE_MAX_WALK} blocks to the start pad. Once per visit; his own keys win.
      */
     private static void tickEntrance(Minecraft client, LocalPlayer player) {
         boolean ownKeys = client.options.keyUp.isDown() || client.options.keyDown.isDown()
@@ -648,13 +613,8 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * The last cell: walk toward the chest (clicking it once he is in the center cell and in reach) until the server
-     * confirms the click, then walk to the only pad in that cell - the end pad - which sends him out, then walk out.
-     *
-     * <p>killer560, 2026-10-19: "in tp maze once it gets to the final thing have it walk toward the chest till it
-     * realizes it clicked it then once it clicks it have it walk to the only pad in that cell", and the chest is
-     * aura'd once he is in the middle cell and in range. This replaced the old finish (one click from the end pad, then
-     * a walk to the start pad, which the center's wall at z 13 made impossible on Hypixel - SIM.md).
+     * The last cell: walk toward the chest (clicking it once in the center cell and in reach) until the server confirms,
+     * then to the only pad in that cell, the end pad, which sends him out, then walk out.
      */
     private static void tickFinish(Minecraft client) {
         if (finishStage == FinishStage.CHEST) {
@@ -696,10 +656,8 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * Whether the server has answered a click on the center chest, and how - the signals the other puzzle autos read
-     * for a chest (AutoBoulder.chestTaken): a chest window since the final step began (counted as its packet arrives,
-     * so Auto Close Chest canceling the screen does not hide it), a container screen open, Secret Aura having seen it
-     * taken, or its lid open. Null while none has come.
+     * Whether the server has answered a click on the center chest, and how: a chest window since the final step began
+     * (counted as its packet arrives), a container screen, Secret Aura having seen it taken, or its lid open. Null while none.
      */
     private static String chestClickConfirmed(Minecraft client) {
         if (com.killer560.hub.util.ChestWindows.since(chestWindowMark)) {
@@ -749,10 +707,8 @@ final class AutoTeleportMaze {
     }
 
     /**
-     * Walks toward the chest in the center cell, holding forward until right beside it, and clicks it (the puzzle
-     * autos' own click: gateWorldClick, then interactBlock) whenever he is inside the center cell and it is in reach,
-     * again every {@link #CHEST_RECLICK_MS} while no answer has come. Gives up, and says why, after
-     * {@link #CHEST_TIMEOUT_MS} with no confirmation.
+     * Walks toward the chest in the center cell, holding forward until beside it, and clicks it whenever he is in the cell
+     * and it is in reach, again every {@link #CHEST_RECLICK_MS}. Gives up, and says why, after {@link #CHEST_TIMEOUT_MS}.
      */
     private static void tickChest(Minecraft client, LocalPlayer player) {
         if (com.killer560.hub.util.ServerLag.serverMsSince(finishStageStartMs, finishStageLag) > CHEST_TIMEOUT_MS) {
@@ -855,8 +811,8 @@ final class AutoTeleportMaze {
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
         BlockPos pad = cr == null ? null
                 : PuzzleCoords.real(END_PAD_RELATIVE[0], END_PAD_RELATIVE[1], END_PAD_RELATIVE[2], cr);
-        // A jump of more than a block and a half in one tick is the pad's teleport, however near the pad it lands: the exit
-        // can land six blocks back in the room (21:09 run, 2026-10-19), and the walk toward the pad then ran him back in.
+        // A jump of more than a block and a half in one tick is the pad's teleport, however near the pad it lands: the exit can
+        // land six blocks back in the room, and the walk toward the pad then ran him back in.
         Vec3 here = player.position();
         boolean jumped = finishLastPos != null && here.distanceTo(finishLastPos) > 1.5;
         finishLastPos = here;
@@ -877,10 +833,8 @@ final class AutoTeleportMaze {
         }
         float[] dir = AutoPuzzleUtil.direction(player.getEyePosition(), Vec3.atCenterOf(pad));
         AutoPuzzleUtil.rotateCamera(player, dir[0], dir[1]);
-        // mazestuck-1202: the pad did not fire on his walk back (two alpha floors; a step of his own backwards fired it) and
-        // the walk used to give up after 5 s and carry on from the sealed center cell. Never: after PAD_RETRY_AFTER ticks
-        // with no teleport, cycle 6 ticks of back, then forward onto the pad's middle with a jump at its start (the frame is
-        // above step height), until a teleport is seen.
+        // The pad may not fire on the walk back: after PAD_RETRY_AFTER ticks with no teleport, cycle 6 ticks of back, then
+        // forward onto the pad's middle with a jump at its start, until a teleport is seen.
         long waited = nowTick() - finishStageStartTick;
         int phase = waited < PAD_RETRY_AFTER ? -1 : (int) ((waited - PAD_RETRY_AFTER) % 26);
         boolean back = phase >= 0 && phase < 6;
@@ -946,10 +900,8 @@ final class AutoTeleportMaze {
     private static String padReason = "";
 
     /**
-     * The next pad, from {@link MazeRoute} over what this visit has learned (the solver's visited pads, exit candidates,
-     * best pad and the links its teleports showed). The pick - best, unvisited diagonal, farthest, and once a
-     * chamber was used up "the diagonal again" - walked him BACK through the maze from any pad he had come back
-     * through, and on two generated floors of three never reached the middle (2026-10-06); see MazeRoute.
+     * The next pad, from {@link MazeRoute} over what this visit has learned (visited pads, exit candidates, best pad and
+     * the links its teleports showed); see MazeRoute.
      */
     private static BlockPos getPad(Vec3 pos) {
         List<BlockPos> pads = new ArrayList<>(TeleportMazeSolverFeature.getTpPads());

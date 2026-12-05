@@ -5,20 +5,13 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 
 /**
- * Human-looking camera controller for Auto Routes - killer560: "Smooth rotations like the ones designed for Auto SS
- * (the slight jerk, human-looking)". Modeled on {@code simonsays/SimonSaysFeature}'s Rotate Mode (per-approach
- * smoothing factor, a smoothly-decaying overshoot, an occasional decaying perpendicular curve, a rise-then-fade
- * feint toward the NEXT target, elapsed-tick easing, per-FRAME updates scaled by real elapsed time). SimonSays
- * itself is live-tested and deliberately not refactored; this is its equivalent as a standalone controller.
+ * Human-looking camera controller for Auto Routes, modeled on {@code simonsays/SimonSaysFeature}'s Rotate Mode
+ * (smoothing, decaying overshoot, arc, feint toward the NEXT target, per-FRAME updates scaled by elapsed time).
  * <p>
- * <b>Rotation 360 rule (never wrap the live yaw):</b> the only thing this class ever writes is
- * {@code current + Mth.wrapDegrees(target - current) * step}. {@link #targetYaw} is a target, never assigned to the
- * player; the running yaw Hypixel watches keeps growing past +-360 exactly as a real mouse would leave it. Pitch gets
- * the same +-90 clamp the game applies, nothing more.
+ * <b>Rotation 360 rule:</b> it only writes {@code current + Mth.wrapDegrees(target - current) * step}; the live yaw
+ * is never wrapped or assigned. Pitch gets the game's +-90 clamp.
  * <p>
- * Two entry points: {@link #beginApproach} rolls a fresh humanized turn (etherwarp / use-item / rotate nodes) and
- * {@link #follow} continuously eases toward a moving target without any rolled randomness (walking a recorded path,
- * where the recorded look itself already carries the human wobble).
+ * {@link #beginApproach} rolls a humanized turn; {@link #follow} eases toward a moving target without randomness.
  */
 public final class RouteRotation {
 
@@ -51,9 +44,8 @@ public final class RouteRotation {
     }
 
     /**
-     * Rolls a fresh humanized approach to a real-world look direction, the way {@code beginRotateApproach} does:
-     * 0.45-0.65 per-tick smoothing, a 20% chance of a small decaying overshoot, a 20% chance of a slight arc, and
-     * (when the next node's direction is known) a 30% chance of a feint most of the way toward it first.
+     * Rolls a fresh humanized approach to a real-world look direction: 0.45-0.65 smoothing, 20% overshoot, 20% arc,
+     * and (with a next node) a 30% feint most of the way toward it first.
      */
     public static void beginApproach(float yaw, float pitch, boolean hasNext, float nextYaw, float nextPitch) {
         active = true;
@@ -74,12 +66,10 @@ public final class RouteRotation {
         feintYaw = 0f;
         feintPitch = 0f;
         if (hasNext && Math.random() < 0.3) {
-            // "have it go all the way to the next button essentially then back" - 85% of the real angular gap.
             feintYaw = Mth.wrapDegrees(nextYaw - yaw) * 0.85f;
             feintPitch = Mth.wrapDegrees(nextPitch - pitch) * 0.85f;
         }
-        // Callers re-issue the same approach every tick once settled ("!isActive() || settled(1) -> beginApproach"), so
-        // the same target logs at most once per 20 ticks; a new target logs at once.
+        // Callers re-issue the same approach every tick once settled: log the same target once per 20 ticks.
         int nowTick = AwaitEvents.now();
         boolean sameTarget = Math.abs(Mth.wrapDegrees(yaw - lastBeginYaw)) < 0.5f && Math.abs(pitch - lastBeginPitch) < 0.5f;
         if (sameTarget && nowTick - lastBeginTick < 20) {
@@ -140,8 +130,7 @@ public final class RouteRotation {
         return active;
     }
 
-    /** Forget the last applied rotation after a server-driven one (the etherwarp teleport reply) - the same fix
-     *  {@code AutoWalker.rebaseCamera} carries, so the teleport's own camera change isn't read as the user's mouse. */
+    /** Forget the last applied rotation after a server-driven one (the teleport reply), so it is not read as the mouse. */
     public static void rebase() {
         lastAppliedYaw = Float.NaN;
         lastAppliedPitch = Float.NaN;
@@ -164,15 +153,9 @@ public final class RouteRotation {
     }
 
     /**
-     * True when the player has turned the mouse since this class last wrote the rotation.
-     * <p>
-     * This is a LATCH set inside {@link #frame()}, not a comparison done by the caller, and that detail is
-     * the whole bug it fixes (2026-09-16 review). {@code Minecraft.runTick} runs ticks, then applies
-     * accumulated mouse movement, and only then renders - so by the time the next tick compared
-     * {@code getYRot()} against {@code lastAppliedYaw}, this frame step had already overwritten the
-     * player's own mouse input and re-recorded it. The comparison could never be true, the abort was dead
-     * code, and the route dragged the camera back out of the player's hands every frame. AutoWalker's
-     * version of this check works only because it writes once per tick, not per frame.
+     * True when the player has turned the mouse since this class last wrote the rotation. A LATCH set inside
+     * {@link #frame()}: a per-tick comparison by the caller can never be true, because the frame step has already
+     * overwritten the mouse input by then.
      */
     public static boolean userMovedCamera(LocalPlayer player) {
         return userMoved;
@@ -183,8 +166,7 @@ public final class RouteRotation {
         userMoved = false;
     }
 
-    /** Per-render-frame step (registered on {@code LevelRenderEvents} by the feature, like SimonSays'
-     *  {@code tickRotateFrame}) - real mouse look updates every frame, a 20Hz tick update looks stepped. */
+    /** Per-render-frame step (a 20Hz tick update looks stepped). */
     public static void frame() {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
@@ -200,8 +182,7 @@ public final class RouteRotation {
 
         float currentYaw = player.getYRot();
         float currentPitch = player.getXRot();
-        // Check BEFORE writing: this is the only moment the player's own mouse movement is still visible,
-        // since the write below replaces it (see userMovedCamera).
+        // Check BEFORE writing: the write below replaces the player's own mouse movement.
         if (!Float.isNaN(lastAppliedYaw)
                 && (Math.abs(Mth.wrapDegrees(currentYaw - lastAppliedYaw)) > 0.05f
                     || Math.abs(currentPitch - lastAppliedPitch) > 0.05f)) {
@@ -259,15 +240,12 @@ public final class RouteRotation {
         float frameSmoothing = 1f - (float) Math.pow(1.0 - smoothing, dtTicks);
         float newYaw = currentYaw + yawDelta * frameSmoothing;
         float newPitch = Mth.clamp(currentPitch + pitchDelta * frameSmoothing, -90f, 90f);
-        // The last hundredth of a degree lands EXACTLY on the target. An exponential ease never gets there by itself
-        // (it can stall a float ulp short), and Auto Routes' crypt node and Kill Mimic fire only at pitch 90.0 exactly
-        // (killer560, 2026-10-11: "always straight down"). A 0.01-degree last step is not a snap.
+        // The last 0.01 degree lands EXACTLY on the target (an exponential ease stalls short; crypt and Kill Mimic
+        // fire only at pitch 90.0).
         if (Math.abs(rawPitch - newPitch) < 0.01f) {
             newPitch = Mth.clamp(rawPitch, -90f, 90f);
         }
-        // Landed on the target pitch: the arc's tail stops here, so the camera stays EXACTLY on it. The decaying curve
-        // offset otherwise kept nudging it a few thousandths off and back (a crypt node's first use reached the sim's
-        // server at 89.98532 after the camera had read 90.0 - testkit 96-ar-653).
+        // On the target pitch the arc's tail stops, so the camera stays EXACTLY on it.
         if (newPitch == Mth.clamp(targetPitch, -90f, 90f) && overshootPitch == 0f && feintPitch == 0f) {
             curve = false;
         }

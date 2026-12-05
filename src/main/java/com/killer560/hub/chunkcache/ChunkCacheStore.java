@@ -8,25 +8,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One world's chunk cache (killer560, 2026-09-15: "whenever I go too far away from chunks in Skyblock they unload...
- * it would be very useful for things like the Interactive Map to have every chunk always loaded after I've loaded it
- * once, and keep them stored in memory").
- * <p>
- * Every chunk the server sends is remembered here by packed {@link net.minecraft.world.level.ChunkPos} key, so once
- * vanilla's fixed-size {@code ClientChunkCache.Storage} ring drops it (view center moved, or a forget packet), the
- * chunk object itself is still reachable and every world read (block states, block entities, heightmaps) keeps
- * working. The entry for a position is always the newest chunk object the server sent for it, so a live chunk is
+ * One world's chunk cache: every chunk the server sends, by packed {@link net.minecraft.world.level.ChunkPos} key, so it
+ * stays reachable once vanilla's ring drops it. The entry is always the newest chunk object sent, so a live chunk is
  * never shadowed by a stale copy.
  * <p>
- * One store belongs to one {@code ClientChunkCache} instance (see {@link ChunkCacheHolder}), which belongs to one
- * {@code ClientLevel}. A world change (island switch, dungeon enter/leave, respawn, disconnect) builds a new
- * {@code ClientLevel} with a new chunk source, so nothing can leak from one world into the next; the manager also
- * clears the outgoing store explicitly.
+ * One store belongs to one {@code ClientChunkCache} (see {@link ChunkCacheHolder}), hence one {@code ClientLevel}, so
+ * nothing leaks across worlds; the manager also clears the outgoing store.
  * <p>
  * Access-ordered LRU: {@link #get} moves the entry to the end, {@link #trim} evicts from the front. Every method is
- * synchronized because {@code ClientChunkCache.getChunk} is deliberately callable off the client thread (vanilla uses
- * an {@code AtomicReferenceArray} for exactly that reason, and this mod's own pathfinder raycasts world blocks from
- * worker threads).
+ * synchronized because {@code getChunk} is callable off the client thread (the pathfinder raycasts from worker threads).
  */
 public final class ChunkCacheStore {
 
@@ -134,7 +124,7 @@ public final class ChunkCacheStore {
                 }
             }
         } catch (RuntimeException ignored) {
-            // A chunk mid-replace can throw here; the estimate is cosmetic, never let it break caching.
+            // A chunk mid-replace can throw here; the estimate is cosmetic.
         }
         return bytes;
     }

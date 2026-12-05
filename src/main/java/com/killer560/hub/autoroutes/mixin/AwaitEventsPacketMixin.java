@@ -9,9 +9,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Auto Routes' await: an item pickup, and who picked it up. Same hook point as {@code DungeonAlertsPacketMixin}
- * (javap-verified, 26.1.2 and 26.2): right after {@code PacketUtils.ensureRunningOnSameThread}, so on the main thread
- * and before vanilla removes the item entity. Read-only, never cancels.
+ * Auto Routes' await: an item pickup, and who picked it up. Hooks right after
+ * {@code PacketUtils.ensureRunningOnSameThread} (main thread, before vanilla removes the item entity). Read-only.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class AwaitEventsPacketMixin {

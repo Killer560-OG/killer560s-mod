@@ -13,18 +13,10 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Discord Rich Presence - "Playing Killer560's Mod" on the user's Discord profile (2026-09-15, killer560's
- * request). Default OFF, and it does nothing at all until the user pastes in the Application ID of a
- * Discord application THEY created: Rich Presence shows that application's name, so no id ships with the mod.
- * <p>
- * Threading: the client thread only ever builds a {@link DiscordRpcPresence.Key} (reading cached statics)
- * and drops a job into a small bounded queue. All socket work - connect, handshake, send, reconnect - runs
- * on one daemon thread, so a hung or missing Discord can never stall rendering. Nothing is ever printed to
- * chat; failures are logged once and then stay quiet.
- * <p>
- * Rate limiting: Discord throttles SET_ACTIVITY (roughly 5 updates / 20 s), so an update is only sent when
- * at most once per {@link #MIN_UPDATE_INTERVAL_MS} - re-sent every window even when unchanged, so Discord's own
- * game detection can't take the slot back.
+ * Discord Rich Presence. Default OFF, and nothing happens until the user pastes the Application ID of a Discord application
+ * THEY created (no id ships with the mod). The client thread only builds a {@link DiscordRpcPresence.Key} and queues a job; all
+ * socket work runs on one daemon thread. Discord throttles SET_ACTIVITY, so an update goes out at most once per
+ * {@link #MIN_UPDATE_INTERVAL_MS}, re-sent each window even when unchanged.
  */
 public final class DiscordRpcFeature {
 
@@ -117,11 +109,8 @@ public final class DiscordRpcFeature {
             // Never let presence building take the client tick down with it.
             return;
         }
-        // Re-send on a steady heartbeat even when the text hasn't changed. Discord's own game detection sees the
-        // Minecraft process and keeps replacing our presence with a plain "Minecraft" entry (killer560, 2026-09-16:
-        // "I can see it show up for a second then the minecraft overrides it"); re-asserting every window keeps the
-        // mod's presence on top without the user having to unregister Minecraft in Discord's settings. 15s is
-        // Discord's own SET_ACTIVITY rate limit, so this is the fastest allowed re-assert.
+        // Re-send on a steady heartbeat even when the text hasn't changed: Discord's own game detection keeps replacing our
+        // presence with a plain "Minecraft" entry. 15s is Discord's SET_ACTIVITY rate limit, so this is the fastest re-assert.
         lastSentMs = now;
         enqueue(new Job(appId, DiscordRpcPresence.toActivity(key, startedAtMs), false));
     }
@@ -149,10 +138,8 @@ public final class DiscordRpcFeature {
     }
 
     /**
-     * Stops the worker and drops the Discord connection; Discord clears the presence by itself when the
-     * socket closes. Safe to call twice, from the client thread, from CLIENT_STOPPING or from the JVM
-     * shutdown hook. The worker is a daemon thread, so even a socket read that never returns (Discord
-     * killed mid-frame) can't hold the game open.
+     * Stops the worker and drops the Discord connection (Discord clears the presence when the socket closes). Safe to call
+     * twice; the worker is a daemon thread, so a socket read that never returns can't hold the game open.
      */
     public static synchronized void stop(String reason) {
         if (!running) {

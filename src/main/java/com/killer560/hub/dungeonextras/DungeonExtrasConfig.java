@@ -19,10 +19,8 @@ public final class DungeonExtrasConfig {
             ModPaths.config("killer560smod-dungeonextras.json");
 
     public static final int DEFAULT_BEAM_COLOR = 0xFFCC6600;
-    /** Mage beam thickness range. killer560 (2026-09-20): "make it so the width is much more impactful" -
-     *  the old 1-6 range fed a GL line width, which the driver clamps to 1px on a core profile, so the
-     *  slider did almost nothing. The beam is now a world-space billboard quad (see
-     *  {@link MageBeamFeature}) and this is its thickness in {@link #BEAM_WIDTH_BLOCKS} units. */
+    /** Mage beam thickness range: the beam is a world-space billboard quad (see {@link MageBeamFeature}) and this is
+     *  its thickness in {@link #BEAM_WIDTH_BLOCKS} units. */
     public static final float MIN_BEAM_WIDTH = 1f;
     public static final float MAX_BEAM_WIDTH = 20f;
     /** Blocks of real beam thickness per width unit: 1.0 -> 5cm, the default 2.0 -> 10cm, 20 -> a full block. */
@@ -36,15 +34,13 @@ public final class DungeonExtrasConfig {
     private int mageBeamColor = DEFAULT_BEAM_COLOR;
     private float mageBeamWidth = 2.0f;
     private int mageBeamDurationTicks = 40;
-    /** The beam's cross-section (killer560, 2026-10-18: "should have the option to be flat, square, cylindrical, ect. Make
-     *  square the default"): an index into {@link #BEAM_SHAPE_NAMES}. */
+    /** The beam's cross-section: an index into {@link #BEAM_SHAPE_NAMES}. */
     private int mageBeamShape = BEAM_SHAPE_SQUARE;
     public static final int BEAM_SHAPE_SQUARE = 0;
     public static final int BEAM_SHAPE_FLAT = 1;
     public static final int BEAM_SHAPE_CYLINDER = 2;
     public static final String[] BEAM_SHAPE_NAMES = {"Square", "Flat", "Cylinder"};
-    /** The beam's coloring (killer560, 2026-11-01: "for color have a left to right fade option and rotating color
-     *  options"): Solid (Beam Color), Fade (Beam Color at the start, Fade Color at the end) or Rotating (a rainbow
+    /** The beam's coloring: Solid (Beam Color), Fade (Beam Color at the start, Fade Color at the end) or Rotating (a rainbow
      *  that runs along the beam and turns over time). */
     private int mageBeamColorMode = BEAM_COLOR_SOLID;
     public static final int BEAM_COLOR_SOLID = 0;
@@ -64,70 +60,44 @@ public final class DungeonExtrasConfig {
     private boolean breakerAuraEnabled = false;
     /** The measured limit, from the constant rather than a literal that has to be kept in step. */
     private double breakerAuraReach = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
-    /** The pick/unpick key. Semicolon by default - killer560 (2026-09-23): "default the breaker key to ;". */
+    /** The pick/unpick key. Semicolon by default. */
     private int breakerAuraSelectKey = com.killer560.hub.util.Keys.SEMICOLON;
-    /**
-     * LEGACY (2026-09-27): the picks used to live here, and only here. {@link BreakerAuraStore} is the live copy
-     * now - one file per named config, swappable "just like the auto routes can swap" (killer560) - so nothing
-     * here is read by {@link BreakerAuraFeature} any more. The field stays, and still round-trips through
-     * {@link #load} / {@link #save} exactly as before, purely as the seed {@link BreakerAuraStore} migrates his
-     * real picks from into {@code default.json} the first time that folder has no file of its own; see
-     * {@code BreakerAuraStore#migrateLegacyPicks}.
-     */
+    /** LEGACY: {@link BreakerAuraStore} holds the live picks; nothing here is read by {@link BreakerAuraFeature}. The field still
+     *  round-trips as the seed {@code BreakerAuraStore#migrateLegacyPicks} copies into {@code default.json}. */
     private final java.util.LinkedHashSet<String> breakerAuraSelected = new java.util.LinkedHashSet<>();
     /** Which {@link BreakerAuraStore} config file is active, by name inside {@link BreakerAuraStore#directory()} -
      *  "Choose Breaker Aura Config". Always a plain {@code *.json} name {@link BreakerAuraStore#validateConfigName}
      *  accepts; anything else in a hand-edited settings file falls back to the default. */
     private String breakerAuraConfigFile = BreakerAuraStore.DEFAULT_CONFIG_NAME;
     /**
-     * Multi Break: every picked block in reach (and every block of an Auto Routes breaker node, its linger and re-dig)
-     * is queued and broken BACK TO BACK, one a client tick with no tick between and the next block's turn riding the
-     * previous dig's movement packet; no cooldown or Interact Delay between the blocks of one run (multibreak-1102).
-     * OFF: one block per break cycle - Breaker Aura's Cooldown after every block, Auto Routes' legit-mode Interact Delay.
-     *
-     * <p>Until 2026-11-02 it sent every block in reach on ONE tick. GrimAC 2.3.74's experimental MultiBreak allows one
-     * block (and face) per server tick, and a vanilla client sends exactly one tick packet per client tick, so one a tick
-     * is the fastest clean pace (util/DigWindow has the source lines). Removed that day (gridexp-1102), restored the same
-     * day at one a tick with the same keys, so his old value comes back.
-     *
-     * <p>Default ON since 2026-09-29, switched on ONCE for a config that predates that - see
-     * {@link #breakerAuraMultiBreakDefaulted}.
+     * Multi Break: every picked block in reach (and every block of an Auto Routes breaker node, its linger and re-dig) is queued
+     * and broken BACK TO BACK, one a client tick, with no cooldown or Interact Delay between the blocks of one run. OFF: one block
+     * per break cycle. One a tick is the fastest clean pace under GrimAC's experimental MultiBreak (util/DigWindow). Default ON,
+     * switched on ONCE for an older config - see {@link #breakerAuraMultiBreakDefaulted}.
      */
     private boolean breakerAuraMultiBreak = true;
 
-    /** Whether the Multi Break default has already been applied to this config. One-time, like Interop's. A new
-     * install starts with it applied (Multi Break is already on): with false here, a fresh client's first save wrote
-     * "false" and the next load switched Multi Break back on over his "off" (testkit 310, 2026-10-22). Only a file
-     * with no such key, written before 2026-09-29, gets the one-time switch. */
+    /** Whether the Multi Break default has already been applied to this config (one-time). A new install starts with
+     * it applied: with false here, a fresh client's first save wrote "false" and the next load switched Multi Break
+     * back on over the player's "off". Only an old file with no such key gets the one-time switch. */
     private boolean breakerAuraMultiBreakDefaulted = true;
 
     /**
-     * Burst Multi Break (owner exception, killer560 2026-11-02: "Have a setting that says use multibreak - flags newest
-     * test grim. So someone can still use the old one because I don't think it flags on hypixel yet."). Every block in
-     * reach goes on ONE tick, exactly as Multi Break did before 2026-11-02 (d2da5856). GrimAC 2.3.74's experimental
-     * MultiBreak flags it, and its label says so. Default OFF. Since breaker3-1110 (killer560 2026-11-10: "one for legit
-     * multi break (doesnt flag any grim) and one for burst multi break (flags grim)") it is its own row, and it and
-     * {@link #breakerAuraMultiBreak} (Legit Multi Break) are never both on: each setter turns the other off, and a file
-     * from before with both on loads as Burst.
+     * Burst Multi Break (owner exception): every block in reach goes on ONE tick. GrimAC 2.3.74's experimental
+     * MultiBreak flags it, and its label says so. Default OFF. It and {@link #breakerAuraMultiBreak} (Legit Multi
+     * Break) are never both on: each setter turns the other off, and a file with both on loads as Burst.
      */
     private boolean breakerAuraBurstMultiBreak = false;
      /**
       * Edit Mode: show the picked blocks and let him change them, but break NOTHING.
-      *
-      * <p>killer560 (2026-09-29): "There should be a button to toggle edit mode that makes it not break them
-      * for me to add or remove them." Until now the only way to edit a wall was to turn the whole feature off
-      * - and with it off the boxes were still drawn, which was the other half of the complaint.
       */
      private boolean breakerAuraEditMode = false;
      /** Legacy, read at load only, to migrate a Blocks Per Cycle above 1 into {@link #breakerAuraMultiBreak}. */
      private int breakerAuraBlocksPerCycle = 1;
-    /**
-     * Ticks to wait between breaks, on top of the one-a-tick the gate already enforces. Zero by default now: the
-     * tick is the rate limit, twenty a second, which is what the reference does and what he asked for.
-     */
+    /** Ticks to wait between breaks, on top of the one-a-tick the gate already enforces. Zero by default: the tick is the rate limit. */
     private int breakerAuraCooldownTicks = 0;
     private boolean breakerAuraZeroPing = false;
-    /** killer560: "when I am in the edit mode, the breaker aura will not work ... toggle that in the actual setting." */
+    /** Whether Edit Mode stops the aura (a setting of its own). */
     private boolean breakerAuraRespectEditMode = true;
     private boolean breakerAuraAutoSwap = false;
     private int breakerAuraSwapDelayTicks = 4;
@@ -135,9 +105,7 @@ public final class DungeonExtrasConfig {
     private int breakerAuraSwapBackIdleTicks = 20;
 
     /**
-     * How picked blocks are drawn (killer560, 2026-10-06: "make an option for dungeon breaker aura to have the blocks
-     * as highlights or as waypoints, waypoints should just show as long as it is in its render distance").
-     * HIGHLIGHT is the original look: depth-tested, brighter once in reach. WAYPOINT draws through walls, out to the
+     * How picked blocks are drawn. HIGHLIGHT is the original look: depth-tested, brighter once in reach. WAYPOINT draws through walls, out to the
      * render distance.
      */
     public enum BreakerDisplay {
@@ -155,8 +123,7 @@ public final class DungeonExtrasConfig {
         }
     }
 
-    /** Outline (the original look), Fill, or both - "allow an option for them to be outlines, fills, or filled
-     *  outlines" (killer560, 2026-10-06). Applies to either {@link BreakerDisplay}. */
+    /** Outline (the original look), Fill, or both. Applies to either {@link BreakerDisplay}. */
     public enum BreakerStyle {
         OUTLINE("Outline"), FILL("Fill"), FILLED_OUTLINE("Filled Outline");
 
@@ -215,10 +182,10 @@ public final class DungeonExtrasConfig {
                 cfg.autoDialogueDelayTicks = clampInt(o.has("autoDialogueDelayTicks") ? o.get("autoDialogueDelayTicks").getAsInt() : cfg.autoDialogueDelayTicks, 0, 40);
                 cfg.breakerAuraEnabled = bool(o, "breakerAuraEnabled", cfg.breakerAuraEnabled);
                 // 4.5, not 5.5: past the measured limit the server refuses the break outright. Clamped on LOAD as
-                // well as in the setter, or a config saved at 5.5 before this change would load unchanged.
+                // well as in the setter, or an old config saved at 5.5 would load unchanged.
                 cfg.breakerAuraReach = clamp((float) (o.has("breakerAuraReach") ? o.get("breakerAuraReach").getAsDouble() : cfg.breakerAuraReach), 1f, (float) com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH);
-                // breakerAuraSideReach and breakerAuraSelectedOnly (removed 2026-10-05: picked blocks only, always)
-                // are simply not read any more; an old file carrying them loads fine and the next save drops them.
+                // The removed breakerAuraSideReach and breakerAuraSelectedOnly keys are not read; an old file carrying
+                // them loads fine and the next save drops them.
                 cfg.breakerAuraSelectKey = o.has("breakerAuraSelectKey")
                         ? o.get("breakerAuraSelectKey").getAsInt() : cfg.breakerAuraSelectKey;
                 cfg.breakerAuraSelected.clear();
@@ -236,8 +203,8 @@ public final class DungeonExtrasConfig {
                 cfg.breakerAuraMultiBreak = o.has("breakerAuraMultiBreak")
                         ? o.get("breakerAuraMultiBreak").getAsBoolean()
                         : cfg.breakerAuraBlocksPerCycle > 1;
-                // The 2026-09-29 default, applied ONCE. A config written before then carries the old "false" and would
-                // otherwise never see the change; after this it is his setting and is never touched again.
+                // The Multi Break default, applied ONCE: an old config carries "false" and would otherwise never see
+                // the change; after this it is the player's setting and is never touched again.
                 cfg.breakerAuraMultiBreakDefaulted = bool(o, "breakerAuraMultiBreakDefaulted", false);
                 if (!cfg.breakerAuraMultiBreakDefaulted) {
                     cfg.breakerAuraMultiBreakDefaulted = true;

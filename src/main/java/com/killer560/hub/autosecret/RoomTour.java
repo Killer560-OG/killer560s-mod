@@ -17,20 +17,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Travel between the rooms Auto Secret and Dungeon Autopilot can go to next, in ticks, from the Interactive Map's own
- * planner - the floor graph's warp count for each trip ({@link EtherwarpPathfinder#findDungeonPath}), searched on its
- * planner thread (the only thread the graph may be used from) while a route runs - and the order to take them in
- * ({@link TourPlanner}).
- *
- * <p>Each room is a {@link Site}: where a trip into it lands ({@code arrive}: the route's start node block, or a map tile)
- * and where its work leaves him ({@code leave}: the route's predicted end, or the tile's landing). A trip's cost is
- * {@link #TRIP_FIXED_TICKS} plus {@link #TICKS_PER_WARP} a warp - Auto Clear's measured model of the Interactive Map's
- * runner. Costs are kept for the run, so after the first search only the trips from where he now is are new; a trip not
- * searched yet (the budget ran out, or it was never asked) is estimated from the straight line, as before.
- *
- * <p>When the search was asked for from a route's predicted end ({@link #request} with {@code planAhead}), it also picks
- * the next room there and then and searches its trip ({@link ClearExecutor#offerPreplan}), so the warp goes the tick the
- * route is over.
+ * Travel between the rooms Auto Secret and Dungeon Autopilot can go to next, in ticks, from the Interactive Map's planner (the floor graph's warp count per trip, searched on its planner thread), and the order to take them in ({@link TourPlanner}).
+ * A trip costs {@link #TRIP_FIXED_TICKS} plus {@link #TICKS_PER_WARP} a warp, kept for the run; an unsearched trip is estimated from the straight line.
+ * With {@code planAhead} the search also picks the next room and searches its trip ({@link ClearExecutor#offerPreplan}), so the warp goes the tick the route is over.
  */
 final class RoomTour {
 
@@ -44,8 +33,7 @@ final class RoomTour {
     private static final double FROM_MATCH = 3.0;
     /** The planner-thread budget of all of one request's searches (in slices; the rest is estimated). */
     private static final long TOTAL_BUDGET_NANOS = 3_000_000_000L;
-    /** One room-order search's budget on the floor graph (ms): it shares the planner thread with a correction's replan,
-     *  which waits for it (his 11-21 log: 300-900 ms behind a full search that went on to the room-by-room fallback). */
+    /** One room-order search's budget on the floor graph (ms): it shares the planner thread with a correction's replan, which waits for it. */
     private static final long TOUR_SEARCH_MS = 25;
 
     /**
@@ -69,7 +57,7 @@ final class RoomTour {
     /** The leave points searched from, by key. */
     private static final Map<String, Vec3> LEAVES = new ConcurrentHashMap<>();
     private static volatile int generation;
-    /** Searches that found no way, by leave key + "|" + arrive key: how many times (acplan2-1121, audit S2). */
+    /** Searches that found no way, by leave key and arrive key: how many times. */
     private static final Map<String, Integer> FAILS = new ConcurrentHashMap<>();
     /** A trip with no way found is searched again by later requests up to this many times in all. */
     private static final int MAX_FAILED_SEARCHES = 3;
@@ -126,16 +114,12 @@ final class RoomTour {
         return best;
     }
 
-    /** Warps an estimated trip takes for each room it crosses on the map: about what the searched trips took (2026-10-15,
-     *  145's floors: 13 warps for 6 rooms, 19 for 9, 3 for 2) - walls send a trip round by the doors. */
+    /** Warps an estimated trip takes for each room it crosses on the map: about what the searched trips took; walls send a trip round by the doors. */
     static final double WARPS_PER_ROOM = 2.0;
 
     /**
-     * A trip not searched yet: the more of the straight distance over the hop range (a quarter longer for walls) and
-     * {@link #WARPS_PER_ROOM} for every room of the map's path between the two rooms. With no open way the path through the
-     * shut doors counts: the trip is made once they are open (aclastroom-1202, his 12-02 floor 3: Dragon to Boulder, a wall
-     * between them, read 0.8 s by the straight line and took 2.5 s round by eight rooms, so Boulder was planned after
-     * Dragon and done last, alone in its corner).
+     * A trip not searched yet: the more of the straight distance over the hop range (a quarter longer for walls) and {@link #WARPS_PER_ROOM} for every room of the map's path between the two rooms.
+     * With no open way the path through the shut doors counts: the trip is made once they are open.
      */
     static double estimate(Vec3 from, BlockPos to, DungeonLayout layout) {
         double dx = from.x - (to.getX() + 0.5);
@@ -250,10 +234,8 @@ final class RoomTour {
     }
 
     /**
-     * Searches (on the planner thread) the trips from {@code from} into every site and between the sites, those not
-     * searched yet - in slices of {@link #SLICE_NANOS}, each queued behind whatever the planner thread has waiting, so a
-     * trip of the map's own never waits long for it. With {@code planAhead}: then picks the next room from {@code from}
-     * by {@link TourPlanner} and searches that trip in full ({@link ClearExecutor#offerPreplan}). Client thread.
+     * Searches (on the planner thread) the trips from {@code from} into every site and between the sites not searched yet, in slices of {@link #SLICE_NANOS} queued behind whatever is waiting.
+     * With {@code planAhead}: then picks the next room by {@link TourPlanner} and searches that trip in full ({@link ClearExecutor#offerPreplan}). Client thread.
      */
     static void request(Vec3 from, List<Site> sites, boolean planAhead, boolean travelOnly, String why) {
         Minecraft client = Minecraft.getInstance();
@@ -312,9 +294,7 @@ final class RoomTour {
                 LEAVES.putIfAbsent(leaveKey(s.leave()), s.leave());
                 starts.add(s.leave());
             }
-            // A trip whose search found no way holds the estimate meanwhile and is searched again (a door may have opened),
-            // up to MAX_FAILED_SEARCHES times: it was cached as 2000 ticks for the run, so a Quiz trip back that failed once
-            // ruled out every room near the Quiz (audit S2).
+            // A trip whose search found no way holds the estimate meanwhile and is searched again (a door may have opened), up to MAX_FAILED_SEARCHES times.
             for (Map.Entry<String, Integer> e : FAILS.entrySet()) {
                 if (e.getValue() < MAX_FAILED_SEARCHES) {
                     int bar = e.getKey().indexOf('|');
@@ -372,9 +352,7 @@ final class RoomTour {
                     if (gen != generation) {
                         return true;
                     }
-                    // On a cold floor graph one search can take a second: the estimate stands in until it is warm. The
-                    // same while a block change waits or the graph re-warms after one (acloss-1203: a search then applied
-                    // it and re-warmed for 400-970 ms first, so every map trip queued 150-230 ms behind it, once 1156 ms).
+                    // On a cold floor graph one search can take a second: the estimate stands in until it is warm, also while a block change waits or the graph re-warms after one.
                     if (!warm || !com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.searchReady()
                             || System.nanoTime() - t0 > TOTAL_BUDGET_NANOS) {
                         skipped++;
@@ -391,7 +369,7 @@ final class RoomTour {
                         skipped++;
                         continue;
                     }
-                    // No way: the estimate meanwhile, searched again by later requests (FAILS, acplan2-1121).
+                    // No way: the estimate meanwhile, searched again by later requests.
                     if (warps == EtherwarpPathfinder.TOUR_NO_WAY) {
                         FAILS.merge(leaveKey(start) + "|" + to.arriveKey(), 1, Integer::sum);
                     }
@@ -462,12 +440,8 @@ final class RoomTour {
     }
 
     /**
-     * Auto Secret's own order for these sites, by its Room Order setting: Largest To Smallest is {@link #byWeight} (each
-     * site's weight is its room's unfound secrets), Least Etherwarps is {@link LeastWarpSearch#order} over the trips - an
-     * order at once, and a search with no time limit behind it that keeps improving it until it is proven; each call
-     * reads its best so far (killer560, 2026-10-19). When every room left has {@link AutoSecretConfig#SMALL_ROOM_SECRETS}
-     * unfound or fewer it is Least Etherwarps whatever the setting says (killer560, 2026-10-18). Both the choice now and
-     * the pick planned ahead come through here.
+     * Auto Secret's own order for these sites, by its Room Order setting: Largest To Smallest is {@link #byWeight}, Least Etherwarps is {@link LeastWarpSearch#order} (an order at once, improved in the background until proven).
+     * When every room left has {@link AutoSecretConfig#SMALL_ROOM_SECRETS} unfound or fewer it is Least Etherwarps whatever the setting says. The choice now and the pick planned ahead both come through here.
      */
     static Choice secretOrder(Matrix m, List<Site> sites) {
         return secretOrder(m, sites, AutoSecretConfig.getInstance().getSecretOrder());

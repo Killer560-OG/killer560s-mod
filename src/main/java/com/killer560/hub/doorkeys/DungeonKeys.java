@@ -12,25 +12,14 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * The team's dungeon keys and the keys lying on the ground. Hypixel keys belong to the whole team
- * (hypixelskyblock.minecraft.wiki, Wither Key / Blood Key: "usable by any person within the dungeon, regardless of
- * whether or not they are the player who obtained it"), so possession is the team's:
- * <ul>
- *   <li>the sidebar's "Keys: ■ ✓ ■ 1x" line when there is one ({@link DungeonState#sidebarBloodKey},
- *       {@link DungeonState#sidebarWitherKeys}) - it is the server's own count;</li>
- *   <li>otherwise the chat lines: "&lt;name&gt; has obtained Wither Key!" adds one, "&lt;name&gt; opened a WITHER door!"
- *       spends one, "&lt;name&gt; has obtained Blood Key!" / "The BLOOD DOOR has been opened!" for the blood key. A
- *       teammate's pickup is the same line, so it counts the same.</li>
- * </ul>
- * A dropped key is a named armor stand ("Wither Key" / "Blood Key"), as {@link DoorKeysFeature} draws them.
- * Every pattern is anchored with a {@code [A-Za-z0-9_]{1,16}} name: these lines make automation click doors and travel,
- * and a player's chat always has a prefix before the name (CLAUDE.md, "anchor every chat pattern that gates an action").
+ * The team's dungeon keys (Hypixel keys belong to the whole team) and the keys lying on the ground: the sidebar's Keys line
+ * when there is one, else the chat lines. Every pattern is anchored with a {@code [A-Za-z0-9_]{1,16}} name: these lines
+ * make automation click doors and travel.
  */
 public final class DungeonKeys {
 
-    /** A ranked player's pickup line carries the rank first ("[MVP+] Name has obtained Wither Key!", every one in his 12-03
-     *  logs): without it no pickup was ever counted from chat, so the count waited up to 1 s for the sidebar (acperfect2-1204).
-     *  A player's own chat has a colon after the name, so a rank in front does not open these to forging. */
+    /** A ranked player's pickup line carries the rank first ("[MVP+] Name has obtained Wither Key!"); a player's own chat
+     *  has a colon after the name, so a rank in front does not open these to forging. */
     private static final String RANK = "(?:\\[[A-Z+]{1,10}\\] )?";
     public static final Pattern WITHER_OBTAINED = Pattern.compile("^" + RANK + "[A-Za-z0-9_]{1,16} has obtained Wither Key!?$");
     public static final Pattern BLOOD_OBTAINED = Pattern.compile("^" + RANK + "[A-Za-z0-9_]{1,16} has obtained Blood Key!?$");
@@ -40,19 +29,10 @@ public final class DungeonKeys {
     public static final Pattern WITHER_DOOR_OPENED = Pattern.compile("^[A-Za-z0-9_]{1,16} opened a WITHER door!?$");
     public static final Pattern BLOOD_DOOR_OPENED = Pattern.compile("^The BLOOD DOOR has been opened!?$");
 
-    // ---- pickup range (killer560, 2026-10-06: confirmed in game that the Magnetic Talisman does NOT apply to keys) ----
-    /**
-     * SOURCED: Hypixel SkyBlock 0.27.2 (the Minister Update, a permanent addition - "the complete set of 'Minister Perks'"),
-     * F22_Raptor's Folf Shard & Dungeon Improvements: "Increased the pickup range of Wither Keys and Blood Keys in the
-     * Catacombs by 5 blocks" (hypixel.net patch notes; hypixelskyblock.minecraft.wiki Changelog/2026/October 6).
-     */
+    /** Hypixel SkyBlock 0.27.2 (Minister Update): the pickup range of Wither and Blood Keys in the Catacombs is +5 blocks. */
     public static final double KEY_RANGE_BONUS = 5.0;
-    /**
-     * UNVERIFIED default for the base key pickup range: neither the wiki nor the patch notes give one. 1 block is
-     * vanilla's own item pickup reach (26.1.2 {@code Player.aiStep}: the hitbox inflated by 1, 0.5, 1 - javap). The
-     * Magnetic Talisman does NOT apply to keys (confirmed in game by killer560, 2026-10-06). A setting (Key Base Range)
-     * so a measurement can replace it.
-     */
+    /** UNVERIFIED default base pickup range (no source gives one): 1 block, vanilla's item pickup reach. The Magnetic
+     *  Talisman does not apply to keys. A setting, so a measurement can replace it. */
     public static final double DEFAULT_BASE_RANGE = 1.0;
 
     /** Blocks from his feet to a key within which it is picked up: base + the 0.27.2 bonus. */
@@ -66,7 +46,6 @@ public final class DungeonKeys {
     /**
      * The landing block (etherwarpable, inside the dungeon) whose feet position is within {@code reach} of the key and
      * nearest to {@code from} - the shortest warp that still puts the key in range. Null when none is. Client thread.
-     * Auto Secret's key trips and Auto Clear's (2026-10-19) both stand here.
      */
     public static net.minecraft.core.BlockPos standWithin(net.minecraft.world.phys.Vec3 key, double reach,
                                                           net.minecraft.world.phys.Vec3 from) {
@@ -156,10 +135,7 @@ public final class DungeonKeys {
         }
     }
 
-    // ---- chat ahead of the sidebar (acbloodfirst-1118) ----
-    // Hypixel redraws the sidebar's Keys line about once a second, so it shows a pickup or a door 0.05-1.0 s after the chat
-    // line (his 11-18 logger: "has obtained Wither Key!" at 4:58:50.217, "Keys ... 1x" at 4:58:50.823). Read in between,
-    // the sidebar said 0 keys and Blood First went to a puzzle or another room instead of the door. A chat change is
+    // Hypixel redraws the sidebar's Keys line about once a second, so it lags the chat line by up to 1 s. A chat change is
     // laid over the sidebar value it was seen on until that value changes or SIDEBAR_LAG_MS passes.
     static final long SIDEBAR_LAG_MS = 2000L;
     private static int witherDelta;
@@ -196,20 +172,14 @@ public final class DungeonKeys {
         return Math.max(0, sidebar + witherDelta);
     }
 
-    /**
-     * Whether {@code msg} could be one of the key or door lines above (or AutoDoorOpener's / Wither Doors' "RIGHT CLICK
-     * on a WITHER door" / "... BLOOD DOOR"): every one of them contains "Key", "door" or "DOOR". A literal test in front
-     * of six Matchers for every chat line (fps-idle-1015, 2026-10-15).
-     */
+    /** Whether {@code msg} could be one of the key or door lines above (or a door-open prompt): every one contains "Key",
+     *  "door" or "DOOR". A literal test in front of six Matchers for every chat line. */
     public static boolean mayBeKeyOrDoorLine(String msg) {
         return msg.contains("Key") || msg.contains("door") || msg.contains("DOOR");
     }
 
-    /**
-     * A new run in the same world (the sim): the next read forgets the chat counts, as a new world does. Without it a key
-     * picked up in the run before stayed counted and the Autopilot went to a wither door it could not open
-     * (keylost-stop-flake-1129: 13 "has obtained Wither Key!" against 7 door openings over one test session).
-     */
+    /** A new run in the same world (the sim): the next read forgets the chat counts, as a new world does; else a key from
+     *  the run before stayed counted. */
     public static void newRun() {
         level = null;
     }

@@ -16,15 +16,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Settings of the unified Auction House (killer560, 2026-10-07: "redo the auction house in a similar manner" to the
- * Bazaar): the API-drawn browser ({@code auction/screen/AuctionHouseScreen}) and Hypixel's real AH menus drawn in the
- * same look ({@code auction/ah/AhReskin}). Kept out of {@link AuctionConfig}, which the Bazaar shares, in its own file
- * {@code killer560smod-auction-house.json} (the {@code auction} row of {@code ModPaths}: skyblock/auction).
- * <p>
- * The older AH settings that already lived in {@link AuctionConfig} stay there and keep their meaning: the feature
- * toggle, the {@code /ah} override, the open key, sort, rarity and category.
- */
+/** Settings of the unified Auction House (API browser + Hypixel's real menus reskinned) in {@code
+ *  killer560smod-auction-house.json}; the feature toggle, {@code /ah} override, key, sort, rarity and category stay in
+ *  {@link AuctionConfig}. */
 public final class AuctionHouseConfig {
 
     /** BIN filter of the API browser. */

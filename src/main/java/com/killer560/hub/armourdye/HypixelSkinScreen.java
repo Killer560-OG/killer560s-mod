@@ -14,12 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * The Hypixel item skins picker (2026-10-18, killer560: "custom hypixel item skins if they exist"; rebuilt 2026-11-01 on
- * {@link ItemSkins}). Lists the skins that can be applied to the selected item - matched by its Skyblock id, so a starred,
- * recombed or fragged item finds its skins too - with the current one marked. Pick one and it becomes the item's Skin;
- * search narrows the list, any word typed matching. Returns to the Custom Color page on pick or Escape.
- */
+/** The Hypixel item skins picker: skins that can be applied to the selected item (matched by Skyblock id), current one
+ *  marked. Returns to the Custom Color page on pick or Escape. */
 public final class HypixelSkinScreen extends ListScreenBase {
 
     private static final int PANEL_MAX_W = 340;

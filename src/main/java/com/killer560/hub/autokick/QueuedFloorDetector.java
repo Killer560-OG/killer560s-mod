@@ -16,21 +16,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Kick's "Detect Queued Floor" - Party Finder ONLY (killer560, 2026-10-11: "auto kick detection should happen
- * whenever I queue on party finder only. Whenever I queue it shows what floor I am queuing for and if it is master mode
- * or not. Read that."). /joininstance and the /f7-style shortcuts are deliberately NOT sources.
- * <p>
- * From his screenshots of the real menus: Party Finder's "Start a New Queue" opens the "Group Builder", whose
- * "Select Dungeon Type" item carries the lore line "Currently Selected: Master Mode The Catacombs" (or "... The
- * Catacombs") and whose "Select Floor" item carries "Currently Selected: Floor IV". Both are found by item NAME, never
- * by slot, with color codes stripped. That reading becomes the queued floor only when Hypixel says
- * "Party Finder > Your party has been queued in the dungeon finder!" (the line the PartyUtils matches). The menu is
- * the server's own, and the chat line is anchored on both ends and starts with "Party Finder > ", which no player's
- * chat line can (a player line starts with a rank or a name, and a name has no spaces), so another player can forge
- * neither. Entrance has no Auto Kick times, so queuing it leaves no floor (nobody is judged).
- * <p>
- * The same commit also dual-lists the party in the Custom Party Finder ({@code lfg.LfgFeature#onHypixelDungeonQueued}),
- * whether or not Auto Kick is on: this detector runs from Auto Kick's chat and tick listeners, which are never gated.
+ * Auto Kick's "Detect Queued Floor", Party Finder only. The Group Builder's "Select Dungeon Type" and "Select Floor"
+ * items (found by name, colors stripped) become the queued floor only when Hypixel says "Party Finder > Your party has
+ * been queued in the dungeon finder!", which no player's chat can forge. Entrance leaves no floor.
+ * Also dual-lists the party in the Custom Party Finder, whether or not Auto Kick is on.
  */
 public final class QueuedFloorDetector {
 
@@ -181,7 +170,7 @@ public final class QueuedFloorDetector {
             detected = true;
             detectedFloor = builderPick.toFloor();
             LOGGER.info("[AutoKick] Queued floor {} (from Party Finder)", builderPick.describe());
-            // The Custom Party Finder lists the same party too ("dual list", killer560's to-do item 1, 2026-10-18).
+            // The Custom Party Finder lists the same party too ("dual list").
             com.killer560.hub.lfg.LfgFeature.onHypixelDungeonQueued(builderPick.describe());
         }
     }

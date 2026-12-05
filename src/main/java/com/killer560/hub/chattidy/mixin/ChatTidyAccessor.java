@@ -7,8 +7,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.List;
 
-/** The chat window's full message list (newest first), read by Chat Tidy's test hooks. Same field on 26.1.2 and 26.2
- *  (javap 2026-10-07). */
+/** The chat window's full message list (newest first), read by Chat Tidy's test hooks. */
 @Mixin(ChatComponent.class)
 public interface ChatTidyAccessor {
 

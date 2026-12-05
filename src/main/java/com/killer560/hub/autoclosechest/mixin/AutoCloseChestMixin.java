@@ -9,10 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Intercepts the real screen-opening packet at the HEAD of the one real vanilla method that handles it,
- *  before the game ever sets the screen - see {@link AutoCloseChestFeature}'s own class doc for why this
- *  has to happen here (a flicker-free auto-close) rather than opening the screen and closing it a tick
- *  later. */
+/** Intercepts the screen-opening packet at the HEAD of the vanilla method that handles it, before the game sets the
+ *  screen (see {@link AutoCloseChestFeature}). */
 @Mixin(ClientPacketListener.class)
 public abstract class AutoCloseChestMixin {
 

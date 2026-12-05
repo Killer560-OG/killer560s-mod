@@ -9,22 +9,11 @@ import net.minecraft.client.multiplayer.ServerData;
 
 import java.util.Locale;
 
-/** When enabled, sends {@code /skyblock} shortly after the client first connects to Hypixel - so
- *  killer560 doesn't have to type it every time he logs on. Modeled on the
- *  {@code AutoJoinSkyblock} (which fires off the same true rising-edge "just connected to Hypixel"
- *  signal a real login handler gives, not anything scoreboard/chat based, so it can't misfire on
- *  {@code /lobby}, which never re-triggers a login) and another mod's equivalent feature.
- *  <p>
- *  One deliberate improvement over both of those references, per killer560's explicit requirement:
- *  neither of them cancels if the player manually navigates away during the delay window - the reference
- *  just blindly fires {@code /skyblock} after a flat 30s no matter what the player did in the
- *  meantime. Here, any command the player sends themselves during {@link #DELAY_MS} (typing
- *  {@code /lobby} included) cancels the pending auto-join outright - see
- *  {@link ClientSendMessageEvents#COMMAND}. */
+/** Sends {@code /skyblock} shortly after the client first connects to Hypixel; any command the player sends within
+ *  {@link #DELAY_MS} cancels it, see {@link ClientSendMessageEvents#COMMAND}. */
 public final class AutoJoinSkyblockFeature {
 
-    // Per killer560's explicit request (2026-09-08): fire almost immediately after loading in
-    // rather than waiting several seconds.
+    // Fire almost immediately after loading in rather than waiting several seconds.
     private static final long DELAY_MS = 500;
 
     // volatile: DISCONNECT (cancelPending) runs on the Netty thread, the tick on the render thread

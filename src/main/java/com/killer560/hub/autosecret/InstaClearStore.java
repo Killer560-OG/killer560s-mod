@@ -20,20 +20,9 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The evidence {@link InstaClearTracker} has gathered, and the rule that turns it into "known to insta clear".
- *
- * <p>Pure Java plus Gson - no Minecraft type - so the decision logic is the same thing whether it is fed by a real
- * room entry or by a test's fake one.
- *
- * <p>One {@link Obs} per room entry. Only three outcomes count: {@link Outcome#INSTA} is a success, {@link
- * Outcome#KILLED} and {@link Outcome#NO_CLEAR} are failures (only on an entry that could insta clear, {@link
- * Obs#attempt}), and everything else (no starred mobs, room already
- * cleared, no dungeon map, flip not observable) is kept for the record but proves nothing either way. A manual
- * {@code verdict} (set by killer560 with the removed {@code /autosecret instaclear mark}) overrides the measured outcome.
- *
- * <p>The rule ({@link #known}): at least {@link #minSuccesses()} successes and ZERO failures for that exact room and
- * entry key. One failure ever disqualifies the entry, because Auto Secret is only allowed to try an insta clear it
- * knows will work.
+ * The evidence {@link InstaClearTracker} has gathered, and the rule that turns it into "known to insta clear". Pure Java plus Gson.
+ * One {@link Obs} per room entry: {@link Outcome#INSTA} is a success, {@link Outcome#KILLED} and {@link Outcome#NO_CLEAR} are failures (only on an entry that could insta clear),
+ * the rest proves nothing. A manual {@code verdict} overrides. {@link #known}: at least {@link #minSuccesses()} successes and zero failures for that room and entry key.
  */
 final class InstaClearStore {
 
@@ -52,12 +41,9 @@ final class InstaClearStore {
         NO_MAP,
         /** Not counted: the flip happened while he was too far from the room to see its mobs. */
         UNOBSERVED,
-        /** Not counted: he only passed through - left within a few seconds, and the room did not flip while he was
-         *  in it or just after (a mid-path landing of an Interactive Map trip, say). Not a failure: he never gave it
-         *  the chance to flip. */
+        /** Not counted: he only passed through (left within seconds, no flip). Not a failure. */
         PASS_THROUGH,
-        /** Not counted: a KILLED / NO_CLEAR written by the version 1 recorder, which counted every room an
-         *  Interactive Map path passed through as a failure. The original outcome is kept in {@code v1Outcome}. */
+        /** Not counted: a v1 KILLED / NO_CLEAR for a pass-through; the original outcome is kept in {@code v1Outcome}. */
         LEGACY,
         /** Manual verdict only: "this was not an insta clear" - counted as a failure. */
         NOT_INSTA,
@@ -99,9 +85,7 @@ final class InstaClearStore {
             return verdict != null ? verdict : outcome;
         }
 
-        /** The entry could have insta cleared: the map had not shown the room yet (or its state is unknown). A kill
-         *  visit to a room the map already showed (instaclear-pick-1127: 1,705 KILLED "discovered" and 496 "unopened"
-         *  in his file, against 16 "undiscovered") never tried one, so it is no failure of that entry. */
+        /** The entry could have insta cleared: the map had not shown the room yet (or its state is unknown). */
         boolean attempt() {
             return !"unopened".equals(before) && !"discovered".equals(before) && !"failed".equals(before);
         }
@@ -176,10 +160,8 @@ final class InstaClearStore {
     static final int DEFAULT_MIN_SUCCESSES = 2;
     static final int DEFAULT_WINDOW_SECONDS = 15;
     /**
-     * File format version. 2 (2026-10-06): pass-throughs are PASS_THROUGH and the Entrance is not recorded. A version 1
-     * file is migrated on load ({@link #fromJson}): its KILLED / NO_CLEAR become LEGACY (the v1 recorder counted every
-     * room an Interactive Map path passed through as a failure, and it kept nothing that tells a pass from a stop), and
-     * its Entrance entries are dropped. INSTA and manual verdicts are kept as they were.
+     * File format version. 2: pass-throughs are PASS_THROUGH and the Entrance is not recorded. A version 1 file is migrated on load ({@link #fromJson}):
+     * its KILLED / NO_CLEAR become LEGACY and its Entrance entries are dropped.
      */
     static final int VERSION = 2;
 

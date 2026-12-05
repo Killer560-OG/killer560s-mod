@@ -13,15 +13,12 @@ import org.spongepowered.asm.mixin.injection.At;
  *
  * <p>{@code Font$PreparedTextBuilder.accept(int, Style, BakedGlyph)} reads {@code style.getColor()} once per glyph,
  * turns it into the glyph color with {@code getTextColor} (keeping the text's alpha) and derives the shadow from that,
- * while {@code x}/{@code y} still hold the glyph's own origin (javap, identical in 26.1.2 and 26.2). GUI text is
- * prepared there at its GUI coordinates every frame ({@code GuiTextRenderState.ensurePrepared}), so the color
- * animates without any component being rebuilt, and the lines of one tooltip share one coordinate space.
+ * while {@code x}/{@code y} still hold the glyph's own origin. GUI text is prepared there at its GUI coordinates every
+ * frame, so the color animates without any component being rebuilt.
  *
- * <p>A {@code @ModifyExpressionValue} on the {@code getColor()} result rather than a cancellable {@code @Inject}: this
- * runs for every glyph the game draws, and a callback object per glyph is the allocation storm the chroma rewrite was
- * asked to avoid. It was a {@code @Redirect} until 2026-11-01; a modify-value composes with other mods hooking the same
- * call (a second redirect on one call fails, and a require-1 one in another mod crashes the game). The non-chroma cost
- * is one identity-map check that returns at once while no spec exists.
+ * <p>A {@code @ModifyExpressionValue} on the {@code getColor()} result, not a cancellable {@code @Inject} (a callback
+ * object per glyph is an allocation storm) and not a {@code @Redirect} (it does not compose with other mods hooking the
+ * same call). The non-chroma cost is one identity-map check that returns at once while no spec exists.
  */
 @Mixin(targets = "net.minecraft.client.gui.Font$PreparedTextBuilder")
 public abstract class ChromaGlyphColorMixin {

@@ -43,34 +43,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The Bazaar Flipper's autopilot (CHEAT BUILD ONLY: reached only through {@link BazaarFlipFeature#start()} when
- * {@link BazaarFlipConfig#isAutopilot()}, which is gated on {@code BuildVariant.CHEAT_FEATURES_ENABLED}).
- * <p>
- * killer560, 2026-10-19: a fully autonomous flipping bot - buy orders, sell offers, Insta Sell where it pays, relisting
- * unfilled or expired orders at the current price, collecting what filled and selling or relisting it. WHAT to do comes
- * from {@link FlipAutopilot#decide} (pure; priced by the Bazaar Advisor's model and answers). This class only carries
- * the chosen action out through Hypixel's Bazaar GUI and keeps the books the decision needs: what the session holds,
- * what each unit cost, which open orders are its own.
- *
- * <h2>Menus</h2>
- * Every page is classified by {@link BazaarPages} (the reskin's classifier) and every button found by a name the repo
- * already records from other implementations and the wiki: the product page's Buy Instantly / Sell Instantly / Create Buy
- * Order / Create Sell Offer; "How many do you want?" (Custom Amount, or a preset whose lore states exactly the amount);
- * "How much do you want to pay?" (Top Order +0.1); Confirm Buy Order (Buy Order); "At what price are you selling?" (Best
- * Offer -0.1); Confirm Sell Offer (Sell Offer); the bar's Manage Orders; Your Bazaar Orders (each order read by
- * {@link BazaarOrderParser}); Order options (the item named Cancel Order); Confirm Instant Buy (as the cycle handles it).
- * A page the current action does not expect stops the session with "unknown menu" and the page described. Nothing is
- * clicked by slot number.
- *
- * <h2>Bookkeeping</h2>
- * A session first reads Manage Orders: every order already there is the player's and is never touched. An order that
- * appears later for a product the session just ordered is adopted as its own. Products the player already carries are
- * never flipped (Sell Instantly and a Sell Offer take every unit of the item, not just the bot's).
- *
- * <h2>Discipline</h2>
- * Same as the cycle: START_CLIENT_TICK, every click and command through {@link BazaarFlipFeature#click} /
- * {@link BazaarFlipFeature#sendCommand} (ActionGate, the menu speed slider, the session click cap), a page judged only
- * once its items settle, the amount sign filled in one tick, never any movement.
+ * The Bazaar Flipper's autopilot (cheat build only, reached through {@link BazaarFlipFeature#start()} when
+ * {@link BazaarFlipConfig#isAutopilot()}). {@link FlipAutopilot#decide} chooses what to do; this class carries it out
+ * through Hypixel's Bazaar GUI (pages classified by {@link BazaarPages}, buttons found by name, never by slot) and
+ * keeps the books: what the session holds, what each unit cost, which open orders are its own. A page the action does
+ * not expect stops the session with "unknown menu". Orders already in Manage Orders at the start and products the
+ * player carries are never touched. Pacing, gate, click cap and stop are the cycle's ({@link BazaarFlipFeature}).
  */
 final class BazaarFlipAutopilot {
 
@@ -88,9 +66,8 @@ final class BazaarFlipAutopilot {
     /** Manage Orders is re-read this often while the session has orders open, so fills and outbids are seen. */
     private static final long ORDERS_REFRESH_MS = 60_000L;
     /**
-     * No trade is started on a Bazaar snapshot older than this, by the snapshot's own timestamp
-     * ({@link BazaarApi#getProductsUpdatedMs}): three refresh intervals, so two failed refreshes in a row are survived and
-     * a third is not. A failed refresh leaves the old products in place, and this is what stops them being traded on.
+     * No trade is started on a Bazaar snapshot older than this ({@link BazaarApi#getProductsUpdatedMs}): three refresh
+     * intervals, so two failed refreshes are survived. A failed refresh keeps the old products in place.
      */
     static final long MAX_SNAPSHOT_AGE_MS = 3 * PRODUCTS_REFRESH_MS;
     /** With nothing to do, the next decision waits this long. */
@@ -149,8 +126,7 @@ final class BazaarFlipAutopilot {
     /** The carried count CARRIED_UP last saw, and when it last changed: a big buy arrives over several ticks. */
     private static int carriedLast;
     private static long carriedChangedAtMs;
-    /** How long the carried count must stay put before a partial delivery is taken as the whole buy. Hypixel delivered
-     *  "Bought 1,472x Gravel" over more than one tick and the first rise read 832 (his log, 2026-10-30 11:01:17). */
+    /** How long the carried count must stay put before a partial delivery is taken as the whole buy. */
     static final long CARRIED_SETTLE_MS = 750L;
     private static int orderClicks;
     /** Set when Cancel Order was clicked (the next Order options page is not a reason to click again). */
@@ -181,10 +157,8 @@ final class BazaarFlipAutopilot {
     private static FlipAutopilot.Limits limits = FlipAutopilot.Limits.defaults();
     private static double reserve;
     /**
-     * Units of a product a live page proved too many this session (its Instant Buy quote or confirm price came out over the
-     * purse above the reserve, or no longer beat the sale), by product id: the next decision sizes under it instead of
-     * skipping the product for the session (killer560, 2026-11-01: "it is more expensive when it actually buys it so it
-     * cannot buy the right amount").
+     * Units of a product a live page proved too many this session (its quote or confirm price came out over the purse
+     * above the reserve, or no longer beat the sale), by product id: the next decision sizes under it.
      */
     private static final Map<String, Long> unitCap = new HashMap<>();
     /** Times a product's Insta Buy was sized down and tried again this session; past {@link #MAX_RESIZES} it is skipped. */
@@ -275,8 +249,7 @@ final class BazaarFlipAutopilot {
 
     /**
      * A Bazaar line that reads like a refusal or a limit. Anchored on "[Bazaar] " at the very start, which no player's
-     * chat can produce (theirs start with a rank or name), and bounded. The success lines are not in the repo, so this
-     * goes by the warning's words rather than by a list of known good lines - a new success wording does not stop it.
+     * chat can produce, and bounded; it goes by the warning's words, so a new success wording does not stop it.
      */
     static final Pattern BAZAAR_WARNING = Pattern.compile(
             "^\\[Bazaar\\] (?=.{0,200}$).{0,200}\\b(?i:cannot|can't|couldn't|could not|not enough|don't have|do not have|"
@@ -287,9 +260,8 @@ final class BazaarFlipAutopilot {
     private static volatile String chatWarning;
 
     /**
-     * Hypixel's order cooldown (killer560's chat, 2026-10-20 00:39: "[Bazaar] Placing orders is on cooldown for up to 1
-     * minute!", shown "(x2)" by Chat Tidy when it came twice). Anchored on "[Bazaar] " at the very start like
-     * {@link #BAZAAR_WARNING}, and bounded. Not a refusal that stops the session: it pauses it.
+     * Hypixel's order cooldown ("[Bazaar] Placing orders is on cooldown for up to 1 minute!"), anchored like
+     * {@link #BAZAAR_WARNING} and bounded. It pauses the session instead of stopping it.
      */
     static final Pattern ORDER_COOLDOWN = Pattern.compile("^\\[Bazaar\\] Placing orders is on cooldown(?=.{0,80}$).{0,80}$");
     /** The cooldown's "up to N minute(s)" figure, bounded to three digits so the parse cannot overflow. */
@@ -336,8 +308,8 @@ final class BazaarFlipAutopilot {
     }
 
     /**
-     * Hypixel's order-slot limit, his Dungeons log 2026-10-30 10:35:47: "[Bazaar] You reached your maximum of 21 Bazaar
-     * orders!". Anchored at the start like {@link #BAZAAR_WARNING}; the count is bounded to three digits.
+     * Hypixel's order-slot limit ("[Bazaar] You reached your maximum of 21 Bazaar orders!"), anchored at the start like
+     * {@link #BAZAAR_WARNING}; the count is bounded to three digits.
      */
     static final Pattern MAX_ORDERS_LINE = Pattern.compile("^\\[Bazaar\\] You reached your maximum of (\\d{1,3}) Bazaar orders!$");
     /** Set from the chat thread when Stop At Max Orders is off, acted on by the next tick. */
@@ -427,7 +399,7 @@ final class BazaarFlipAutopilot {
             BazaarApi.refreshAsync();
         }
         Screen open = McCompat.screen(client);
-        // ---- stops (killer560's step 4): a Bazaar warning, the purse under the reserve, a menu nobody asked for ----
+        // Stops: a Bazaar warning, the purse under the reserve, a menu nobody asked for.
         String warning = chatWarning;
         if (warning != null) {
             chatWarning = null;
@@ -643,7 +615,7 @@ final class BazaarFlipAutopilot {
         if (!cfg.isStopAtMaxOrders() && placed >= limits.maxOrdersPerSession() && pending.isEmpty()
                 && orders.stream().noneMatch(FlipOrder::ours)
                 && holdings.values().stream().noneMatch(v -> v != null && v > 0)) {
-            // Stop At Max Orders off (killer560, 2026-11-01): the round's orders are all done - start the next round.
+            // Stop At Max Orders off: the round's orders are all done - start the next round.
             round++;
             placed = 0;
             LOGGER.info("[BazaarFlip] Autopilot: round {} - the last round's {} new orders are done", round,
@@ -964,10 +936,9 @@ final class BazaarFlipAutopilot {
                     onCarriedUp(client, have - expectBaseline);
                     return false;
                 }
-                // Hypixel asked to confirm: the dispatch handles that page. Not the confirm page this step already clicked
-                // (its container id is the expectation's): it stays open until the server answers, and taking it for a
-                // new question dropped the wait, so the Instant Buy page Hypixel reopens after the purchase was bought
-                // from a second time (2762, 2026-10-22).
+                // Hypixel asked to confirm: the dispatch handles that page, but not the confirm page this step already
+                // clicked (its container id is the expectation's): it stays open until the server answers, and taking it
+                // for a new question bought from the reopened Instant Buy page a second time.
                 if (action instanceof FlipAction.InstaBuy && open instanceof AbstractContainerScreen<?> c
                         && c.getMenu().containerId != expectContainerId
                         && BazaarFlipFeature.CONFIRM_INSTANT_BUY.equals(BazaarFlipMenus.titleOf(c))) {
@@ -1134,8 +1105,6 @@ final class BazaarFlipAutopilot {
         done((action instanceof FlipAction.Relist ? "canceled for a relist: " : "canceled: ") + o.key());
     }
 
-    // ---- product pages: Insta Buy, Insta Sell, buy orders, sell offers --------------------------------------------------
-
     private static void tickProductPages(Minecraft client, AbstractContainerScreen<?> screen, BazaarPages.Page page,
                                          BazaarFlipConfig cfg, long now) {
         String name = action.name();
@@ -1281,8 +1250,7 @@ final class BazaarFlipAutopilot {
         var menu = screen.getMenu();
         int stack = Math.max(1, BazaarAdvisorFeature.lookups(menu).stackSize(b.productId()));
         long room = BazaarFlipMenus.roomFor(menu, b.productId(), b.name(), stack);
-        // "Fill my inventory!" is Hypixel's own count of the room for this item, stacking by Hypixel's rules (killer560,
-        // 2026-11-01: Kaleidoscopic Mineral stacks to 1, and the flipper typed 254). Never ask for more than it offers.
+        // "Fill my inventory!" is Hypixel's own count of the room for this item, stacking by its rules: never ask for more.
         BazaarPages.Item fill = BazaarFlipMenus.item(page, "Fill my inventory!");
         long fillAmount = fill == null ? -1 : BazaarPages.presetAmount(fill);
         if (fillAmount > 0) {
@@ -1310,10 +1278,9 @@ final class BazaarFlipAutopilot {
         double sale = saleEach(client, b.productId());
         Double purse = BazaarFlipFeature.readPurse();
         double spendable = purse == null ? 0 : purse - reserve;
-        // The page's presets are the live price. The biggest one at or under the amount is a floor on its price per unit
-        // (the book is eaten cheapest first, so more units never cost less each): if even that no longer beats the sale,
-        // the product is done. A preset ABOVE the amount says nothing about it - it averages in dearer levels - so it no
-        // longer abandons a buy that pays (killer560, 2026-11-01).
+        // The page's presets are the live price. The biggest one at or under the amount is a floor on the price per unit
+        // (the book is eaten cheapest first): if even that no longer beats the sale, the product is done. A preset ABOVE
+        // the amount says nothing about it, since it averages in dearer levels.
         BazaarPages.Item exact = null;
         double exactPrice = -1;
         long floorAmount = 0;
@@ -1337,8 +1304,7 @@ final class BazaarFlipAutopilot {
             return;
         }
         // The quote for the whole amount: exact when a preset states it, else the snapshot's book walked to it plus 4%
-        // (never under the live floor). The top of the book alone under-counted a big buy and let the quote run past the
-        // purse above the reserve.
+        // (never under the live floor); the top of the book alone under-counts a big buy.
         double quote = exact != null && exactPrice > 0 ? exactPrice / want : estimateQuoteEach(b, want, floorEach);
         if (want * quote > spendable) {
             BazaarProduct p = product(b.productId());
@@ -1426,8 +1392,7 @@ final class BazaarFlipAutopilot {
                     "the confirm price (%,.1f each) no longer beats the sale (%,.1f)", each, sale));
             return;
         }
-        // The exact quote against the purse above the reserve (killer560, 2026-11-01: "It also isnt accounting for the
-        // reserve it seems"): the page used to be clicked whatever it asked.
+        // The exact quote against the purse above the reserve.
         Double purse = BazaarFlipFeature.readPurse();
         double spendable = purse == null ? 0 : purse - reserve;
         if (price > spendable) {
@@ -1480,17 +1445,14 @@ final class BazaarFlipAutopilot {
         }
     }
 
-    // ---- Manage Orders: read, collect, cancel, relist -------------------------------------------------------------------
-
     private static void tickOrderPages(Minecraft client, AbstractContainerScreen<?> screen, BazaarPages.Page page,
                                        BazaarFlipConfig cfg, long now) {
         if (page.kind() == BazaarPages.Kind.ORDERS) {
             Map<String, Integer> slots = readOrders(screen);
             if (refresh) {
                 done("read " + orders.size() + " order(s) (" + refreshWhy + ")");
-                // Leave Manage Orders before the next decision: the buy that follows starts from the product page, and it
-                // stopped with "unknown menu" when this page was still open (killer560, 2026-10-19, 14:23:38). Closing it
-                // sends the next step back through /bz, as any other reopen does, without counting toward the reopen cap.
+                // Leave Manage Orders before the next decision so the buy starts from the product page; closing it sends
+                // the next step back through /bz without counting toward the reopen cap.
                 closeMenu(client);
                 commandSentAtMs = 0L;
                 lastStepAtMs = 0L;

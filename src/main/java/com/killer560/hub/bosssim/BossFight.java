@@ -40,9 +40,8 @@ import java.util.Random;
  * The F7/M7 boss fight in the sim: Maxor, Storm, Goldor, Necron and (on Master Mode) the Wither King, on the server
  * thread, one server tick at a time.
  *
- * <p>Every line is Hypixel's own text and comes at Hypixel's pace (server ticks from the phase's first line), as
- * recorded in reference recordings and the mod's own trackers. What the players DO is simplified to
- * what one player can do alone - the parts the mod's features read are kept exact:
+ * <p>Every line is Hypixel's own text at Hypixel's pace (server ticks from the phase's first line). What the players DO is
+ * simplified to what one player can do alone - the parts the mod's features read are kept exact:
  * <ul>
  * <li><b>P1 Maxor</b>: the two Energy Crystals appear on their towers; walking within 1 block picks it up (a click from reach does too); standing on
  * a block touching a pylon's pressure plate places a carried one, never a click; two placed fire the laser, which stuns Maxor and empties the pylons, and the next set is back on the towers
@@ -93,20 +92,13 @@ public final class BossFight {
     static final int[] P1_HOLE = {66, 56, 80, 70};
     static final int[] P2_HOLE = {98, 38, 102, 42};
     static final int[] CORE_HOLE = {41, 99, 68, 117};
-    /**
-     * The capture's core floor (bossfloor-1104): a 7x7 gold and bedrock plug at y 113 over x 51-57, z 111-117. The shaft
-     * under it is open down to P4's platform (63) in the room already, so the plug is all that goes.
-     */
+    /** The capture's core floor: a 7x7 gold and bedrock plug at y 113 over x 51-57, z 111-117; the shaft under it is already open down to P4's platform (63). */
     static final int[] CORE_PLUG = {51, 111, 57, 117};
     static final int CORE_PLUG_Y = 113;
-    /** The capture's core door: the gold blocks x 52-56, y 115-121 at z 54; opening the core removes only them (killer560). */
+    /** The capture's core door: the gold blocks x 52-56, y 115-121 at z 54; opening the core removes only them. */
     static final int[] CORE_DOOR = {52, 115, 54, 56, 121, 54};
     static final int[] P4_HOLE = {50, 72, 58, 80};
-    /**
-     * The capture's shaft under Necron's central disc (y 63-64): the stone ring at y 54-62 around it is hollow down to the
-     * P5 floor. Opening P4 clears only the disc over the hollow and keeps the ring (simdragons-1105: clearing P4_HOLE's
-     * y 61-62 cut the ring's top off and left the disc hanging, his "missing the underside").
-     */
+    /** The capture's shaft under Necron's central disc (y 63-64): the stone ring at y 54-62 around it is hollow down to the P5 floor. Opening P4 clears only the disc over the hollow and keeps the ring. */
     static final int[] P4_SHAFT = {51, 73, 57, 79};
 
     /**
@@ -122,7 +114,7 @@ public final class BossFight {
     /** The five dragons' statues (WitherDragon.java): x, statue top y, z - and the color the mod names them by. */
     static final int[][] DRAGON_STATUES = {{27, 8, 59}, {85, 8, 56}, {27, 8, 94}, {84, 8, 94}, {56, 8, 125}};
 
-    // ---- timings (server ticks), Hypixel's, as measured ---------------------------------------------------
+    // Timings (server ticks), Hypixel's, as measured
 
     private static final int STORM_AFTER = 62;
     private static final int STORM_SON = 42;
@@ -132,10 +124,7 @@ public final class BossFight {
     private static final int NECRON_AFTER = 62;
     private static final int NECRON_INTRO = 42;
     private static final int DRAGON_SPAWN = 100;
-    /**
-     * A P5 dragon's one health pool, in 1/15 units (killer560, 2026-11-09: "15 bow hits ... or 5 mage beams ... combined"):
-     * an arrow takes {@link #ARROW_UNITS}, a Mage beam {@link #BEAM_UNITS}. Integers, so a mix never drifts.
-     */
+    /** A P5 dragon's one health pool, in 1/15 units: an arrow takes {@link #ARROW_UNITS}, a Mage beam {@link #BEAM_UNITS}. Integers, so a mix never drifts. */
     public static final int DRAGON_UNITS = 15, ARROW_UNITS = 1, BEAM_UNITS = 3;
 
     private static final Vec3 P1_SPAWN = new Vec3(73.5, BossArena.P1_FLOOR + 1, 14.5);
@@ -190,9 +179,9 @@ public final class BossFight {
     private static final int[] placedAt = {-1, -1};
     private static final ArmorStand[][] pylonStands = new ArmorStand[2][];
     private static final List<Integer> placeTimes = new ArrayList<>();
-    /** Per player (coopsim-1109): each carrier's own slot 8 comes back to him, never to the host. */
+    /** Per player: each carrier's own slot 8 comes back to him, never to the host. */
     private static final java.util.Map<java.util.UUID, ItemStack> savedSlot8 = new java.util.HashMap<>();
-    /** Crystals each player carries (coopsim-1109): a pylon takes only the clicker's own. */
+    /** Crystals each player carries: a pylon takes only the clicker's own. */
     private static final java.util.Map<java.util.UUID, Integer> carrying = new java.util.HashMap<>();
     private static boolean pylonsOpen, beaconIn, maxorStunned;
     private static int laserHits, chargeAt = -1, maxorEnrageAt = -1, maxorMoveAt, maxorTauntAt = -1, maxorSkullAt = -1;
@@ -233,7 +222,7 @@ public final class BossFight {
     private static boolean goldorFirstLap, goldorFlying, goldorAtCore, goldorDtEarly;
     private static final boolean[] goldorReached = new boolean[6];
     private static int goldorHits;
-    /** Necron's damage parts (simitems-1105): how many of {@link #NECRON_DRAIN}'s bar drops a hit has dealt. */
+    /** Necron's damage parts: how many of {@link #NECRON_DRAIN}'s bar drops a hit has dealt. */
     private static int necronDone;
     private static int goldorDeadAt = -1;
     // P4
@@ -250,7 +239,7 @@ public final class BossFight {
     private static final int[] dragonHits = new int[5];
     private static final boolean[] dragonDead = new boolean[5];
     private static final int[] dragonSpawnAt = {-1, -1, -1, -1, -1};
-    /** This P5's spawn order (indices of WitherDragon.values()), drawn from {@link #RNG} at P5 (simleapspots-1117). */
+    /** This P5's spawn order (indices of WitherDragon.values()), drawn from {@link #RNG} at P5. */
     private static final int[] dragonOrder = {0, 1, 2, 3, 4};
     private static int[] dragonOrderForTest;
     private static int kingLine;
@@ -494,7 +483,7 @@ public final class BossFight {
         if (stayPut) {
             return;
         }
-        // A clear standing spot, held until his client has it (simspawn-1104).
+        // A clear standing spot, held until his client has it.
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             com.killer560.hub.roomsim.SimArrival.place(p, level, at.x, at.y, at.z, yaw, 0f);
         }
@@ -600,15 +589,10 @@ public final class BossFight {
         BossLava.tick(s, level);
     }
 
-    //
-    // Facts from measurements of Hypixel after the 2026-10-05/06 boss update (Phases.kt): Maxor and the crystals
-    // appear at t 5, the crystals' stands at 28, the pylons open at 80 (the two blocks under the beam go), the beacon is in
-    // at 120. Maxor holds still until 84, then flies at the closest player (+1 y) at min(0.9, 0.24 + 0.02 d) and stops
-    // within 3. A laser hit needs both crystals in for 28 ticks (the "charging" line), the beacon, and Maxor at y >= 225
-    // within 3.5 of the beam, read on the 10-tick checks. A hit freezes him facing south; his stun line comes 6 later (or
-    // 62 after a taunt he was in); damage ends the stun (100-199 ticks without), the crystals are back at hit + 40, the
-    // placed ones go at + 41. The second hit kills him 8-15 ticks later; his floor crumbles at kill + 59, and Storm's line
-    // comes at kill + 62 once someone is below y 196 (2 ticks after the first one gets there, if later).
+    // Measured facts (Maxor): he and the crystals appear at t 5, the crystals' stands at 28, the pylons open at 80, the beacon is
+    // in at 120. A laser hit needs both crystals in for 28 ticks, the beacon, and Maxor at y >= 225 within 3.5 of the beam. A hit
+    // freezes him facing south, his stun line comes 6 later; the second hit kills him 8-15 ticks later, his floor crumbles at
+    // kill + 59 and Storm's line comes at kill + 62.
 
     private static final int P1_OPEN = 80, P1_BEACON = 120, P1_MOVE = 84, P1_LABELS = 28, P1_FUSE = 28;
     private static final Vec3 BEAM = new Vec3(73.5, 226.0, 73.5);
@@ -792,11 +776,7 @@ public final class BossFight {
         }
     }
 
-    /**
-     * Hypixel needs no click near a crystal: within 1 block of a tower crystal picks it up, and standing on any block touching
-     * an open pylon's pressure plate (or on the plate) places a carried one (killer560 2026-11-17: "You shouldn't place
-     * crystals by clicking just being within proximity"). A click there is never the pylon's, so a leap opens its menu.
-     */
+    /** Hypixel needs no click near a crystal: within 1 block of a tower crystal picks it up, and standing on a block touching an open pylon's pressure plate places a carried one. A click there is never the pylon's, so a leap opens its menu. */
     private static void walkInCrystals() {
         if (maxorKilledAt >= 0 || (tops[0] == null && tops[1] == null && carrying.isEmpty())) {
             return;
@@ -860,7 +840,7 @@ public final class BossFight {
         carrying.clear();
     }
 
-    /** Testkit (coopsim-1109): crystals {@code uuid} carries now. */
+    /** Testkit: crystals {@code uuid} carries now. */
     public static int carriedForTest(java.util.UUID uuid) {
         return carrying.getOrDefault(uuid, 0);
     }
@@ -1017,11 +997,7 @@ public final class BossFight {
         }
     }
 
-    /**
-     * Damage on Maxor: while he is stunned, one hit is the whole stun's damage (killer560 2026-11-05: "my mage beam should
-     * do all the damage for a phase"): the bar drops to the stun's floor and, after the first laser, the stun ends 6-12
-     * ticks later as a party's burst ends it. The second laser's kill stays on its own clock.
-     */
+    /** Damage on Maxor: while stunned, one hit is the whole stun's damage: the bar drops to the stun's floor and, after the first laser, the stun ends 6-12 ticks later as a party's burst ends it. The second laser's kill stays on its own clock. */
     private static void hitMaxor() {
         if (!maxorStunned || maxorDamage > 0) {
             return;
@@ -1067,16 +1043,10 @@ public final class BossFight {
         }
     }
 
-    //
-    // Measured facts (post-update): Storm appears at (103, 188, 53) and flies his opening route at 0.4 a tick,
-    // (73, 183, 83) -> (43, 183, 53) -> (73, 183, 23) -> (103, 183, 53), parks at (102.375, 183, 52.375), and leaves 99
-    // ticks after his lightning line (548) to chase the closest player 3 above his feet at min(0.9, 0.2 + 0.023 d), holding
-    // within 3. Pads are read on the t % 20 == 19 checks: a pad on a resting pillar queues 5 steps, one every 4 ticks; at
-    // the floor a pillar waits 28, is drawn up to 189, waits 24 and comes back to 186. A crush is Storm in a pillar's
-    // square, his y + 2.975 at or over its bottom, and that pillar stepped in the last 60 ticks. Crush 1 pins him (0-60
-    // ticks, median 10, with no Mage beam), then "Storm is enraged!", takeoff 2-3 later: after Purple he flies to Yellow
-    // (46, 172.8, 65), after Yellow/Green he chases slower. Crush 2: his death line 0-30 ticks later (median 6). A crushed
-    // pillar goes back up at crush + 20 and hangs at 183-189 for good. Giga Lightning at line + 10 and + 19/20.
+    // Measured facts (Storm): he appears at (103, 188, 53), flies his opening route at 0.4 a tick, parks, and leaves 99 ticks after
+    // his lightning line to chase the closest player at min(0.9, 0.2 + 0.023 d). A crush is Storm in a pillar's square with his
+    // y + 2.975 at or over its bottom and that pillar stepped in the last 60 ticks: crush 1 pins him, then he enrages and takes off;
+    // crush 2 kills him 0-30 ticks later. A crushed pillar goes back up at crush + 20 and hangs at 183-189.
 
     private static final Vec3 STORM_AT = new Vec3(103.0, 188.0, 53.0);
     private static final Vec3[] STORM_ROUTE = {new Vec3(73.0, 183.0, 83.0), new Vec3(43.0, 183.0, 53.0),
@@ -1449,14 +1419,9 @@ public final class BossFight {
         later(GOLDOR_LEAD, "goldor", () -> startP3(1));
     }
 
-    //
-    // Measured facts (GoldorPhase.kt): Goldor walks a closed loop round the four sections, S1 corner (99.55, 119, 40) ->
-    // (99.55, 119, 131.7) -> (8.4, 118.5, 131.7) -> (8.4, 118, 40) and back, starting at (80, 119, 40) (s 344.7, 19.5
-    // before the S1 corner) at 0.048 a tick for 194 ticks, then 0.06; he never waits for a gate. When a section's door
-    // opens while he is still in that section's stretch, 48-59 ticks later he sprints (0.6) to the next corner. Once the
-    // core is open (4 ticks at the earliest) and everyone is in the core box, he flies there at 0.8 (core point (53.6,
-    // 117, 40)), then in along z, 0.4 to z 56 and 0.07 after. Lines come one at a time, 62 apart. Death ticks hit a
-    // section's zone before it starts (and the section in progress once he walked out of it) on n % 60 == 59.
+    // Measured facts (Goldor): he walks a closed loop round the four sections at 0.048 a tick for 194 ticks, then 0.06, and never
+    // waits for a gate. When a section's door opens while he is in that stretch, 48-59 ticks later he sprints (0.6) to the next
+    // corner. Once the core is open and everyone is in the core box he flies there at 0.8. Lines come one at a time, 62 apart.
 
     private static final double G_LOOP = 364.2, G_START_S = 344.7, G_S1_ENTRY = 361.5;
     private static final double[] G_BOUNDS = {0.0, 90.7, 182.1, 272.8, 364.2};
@@ -1816,7 +1781,7 @@ public final class BossFight {
         if (!goldorFlying || goldorDeadAt >= 0) {
             return;
         }
-        // One hit is the core fight's whole damage (simitems-1105); it used to take ten.
+        // One hit is the core fight's whole damage.
         goldorHits++;
         goldorDeadAt = t;
         // He stops where he is (no death animation) and stays until Necron's body goes; his "...." queues behind
@@ -1830,13 +1795,10 @@ public final class BossFight {
         });
     }
 
-    //
-    // Measured facts (P4Necron.kt, the post-update script measured on 176 F7 runs): Necron's lines at 0/42/84/126, a taunt
-    // at 188, "ARGH!" at 270, "Let's make some space!" at 332; the fight runs on its own clock, not on damage. He holds at
-    // mid (54, 66, 76), sidesteps at 80-86 (0.25 a tick, 45-75 degrees off south), holds 3, flies at the closest player (+2)
-    // at 0.49 until 98, is teleported back to mid; holds facing the platform he will break from 175, flies again at 0.63
-    // at 235-239, back to mid at 240. That platform goes at 275. Nuclear Frenzy on t % 20 == 8 (99-174, 241-309) for
-    // players within 12 of mid. Death animation at 369, gone at 389 (Goldor's body with him).
+    // Measured facts (Necron): lines at 0/42/84/126, a taunt at 188, "ARGH!" at 270, "Let's make some space!" at 332; the fight runs
+    // on its own clock, not on damage. He holds at mid (54, 66, 76), sidesteps at 80-86, flies at the closest player until 98, holds
+    // facing the platform he will break from 175, flies again at 235-239, back to mid at 240; that platform goes at 275. Nuclear
+    // Frenzy on t % 20 == 8 (99-174, 241-309) for players within 12 of mid. Death animation at 369, gone at 389.
 
     private static final int N_L1 = 80, N_B1 = 98, N_V1 = 20, N_V2 = 175, N_L2 = 235, N_B2 = 240, N_BREAK = 275;
     private static final int N_TAUNT = 188, N_ARGH = 270, N_SPACE = 332, N_THROES = 310, N_GONE = 389;
@@ -1847,12 +1809,7 @@ public final class BossFight {
     private static final double[] PULL_SHAFT = {52.0, 112.0, 57.0, 117.0};
     private static final double PULL_SPEED = 1.2;
 
-    /**
-     * Necron's pull (necronpull-1111, killer560 2026-11-11: "implement the necron pull down sequence into p4"): as the
-     * core's floor goes (2 ticks before his first line) he drags everyone down the shaft and holds them hovering over his
-     * platform through his welcome lines (the wiki: "Necron hovers them in the air over a platform" while he speaks);
-     * "Goodbye." (P4 t 84) lets them drop the 3 blocks onto it, before he can first be hit (89). Server side only.
-     */
+    /** Necron's pull: as the core's floor goes (2 ticks before his first line) he drags everyone down the shaft and holds them hovering over his platform through his welcome lines; "Goodbye." (P4 t 84) lets them drop onto it, before he can first be hit (89). Server side only. */
     private static void startNecronPull() {
         pullHoverY = BossArena.standY(level, 54.5, 114.5, BossArena.P4_FLOOR, 100) + 3.0;
         pullHeld.clear();
@@ -1946,14 +1903,9 @@ public final class BossFight {
         return k;
     }
 
-    /**
-     * Necron's bar: his fight runs on its own clock (measured: it "does not wait for damage"), but each drop now waits for his
-     * hit in that part (simitems-1105, killer560 2026-11-05: "necron took a bunch of damage withotu me hitting him"),
-     * and one hit is the whole drop. His death throes empty it on their clock.
-     */
+    /** Necron's bar: his fight runs on its own clock, but each drop waits for his hit in that part, and one hit is the whole drop. His death throes empty it on their clock. */
     private static float necronHealth() {
-        // Only his hits move the bar (killer560, 2026-11-11: "necrons phases are going down even without me hitting him"):
-        // a part he skipped no longer drops it on the clock, and the throes empty it only after all three drops.
+        // Only his hits move the bar: a part he skipped no longer drops it on the clock, and the throes empty it only after all three drops.
         if (necronDone >= NECRON_DRAIN.length && t >= N_THROES) {
             return 0f;
         }
@@ -2034,12 +1986,7 @@ public final class BossFight {
         }
     }
 
-    /**
-     * One whole side platform gone in a single tick (the one he faced from 175). Over a capture the platform's blocks at
-     * y 59-64 go to air so the lava sea (y 58) shows under it, its iron pillars stay; a lava plane at P4_FLOOR floated one
-     * block over most of the box, which is open sea (simdragons-1105, his "offset lava"). The plan's flat floor still turns
-     * to lava.
-     */
+    /** One whole side platform gone in a single tick (the one he faced from 175). Over a capture the platform's blocks at y 59-64 go to air so the lava sea (y 58) shows under it and its iron pillars stay; the plan's flat floor turns to lava. */
     private static void breakNecronPlatform() {
         int[] b = NECRON_PLATFORMS[necronPlatform];
         if (!"capture".equals(BossArena.source())) {
@@ -2083,8 +2030,7 @@ public final class BossFight {
             bar.removeAllPlayers();
             bar = null;
         }
-        // A random spawn order every run (killer560 2026-11-17: "make the dragons spawn in a random order in p5 not the
-        // same order every time"): the first two of it come together, then one more after each death.
+        // A random spawn order every run: the first two come together, then one more after each death.
         if (dragonOrderForTest != null) {
             System.arraycopy(dragonOrderForTest, 0, dragonOrder, 0, 5);
         } else {
@@ -2108,8 +2054,8 @@ public final class BossFight {
         for (int i = 0; i < 5; i++) {
             if (dragonSpawnAt[i] >= 0 && t == dragonSpawnAt[i]) {
                 BlockPos st = WitherDragon.values()[i].spawnPos;
-                // Hypixel's warning: a FLAME burst over the spawn point (count 20, y 19, spread 2/3/2, speed 0), 100 ticks out,
-                // sent long-range: a plain send reaches only 32 blocks, and Red's point is about 35 from where P5 lands (simdragons-1105).
+                // Hypixel's warning: a FLAME burst over the spawn point (count 20, y 19, spread 2/3/2, speed 0), 100 ticks out, sent
+                // long-range: a plain send reaches only 32 blocks, and Red's point is about 35 from where P5 lands.
                 level.sendParticles(ParticleTypes.FLAME, true, true, st.getX(), 19.0, st.getZ(), 20, 2.0, 3.0, 2.0, 0.0);
             }
             if (dragonSpawnAt[i] >= 0 && t == dragonSpawnAt[i] + DRAGON_SPAWN && dragons[i] == null) {
@@ -2173,11 +2119,7 @@ public final class BossFight {
         return b.toString();
     }
 
-    /**
-     * The spawn point a P5 leap to a Tank, Healer or Mage lands under (simleapspots-1117): the first dragon in spawn order
-     * whose flame burst has shown and that has not appeared yet, else the one whose burst came last, else (before the King's
-     * line) the first to come. Null outside P5. Server thread.
-     */
+    /** The spawn point a P5 leap to a Tank, Healer or Mage lands under: the first dragon in spawn order whose flame burst has shown and that has not appeared yet, else the one whose burst came last, else (before the King's line) the first to come. Null outside P5. Server thread. */
     static BlockPos leapDragon() {
         if (phase != Phase.P5) return null;
         int last = -1;
@@ -2216,11 +2158,7 @@ public final class BossFight {
     private static int lastHitClock = -1, lastHitUnits;
     private static Object lastHitTarget;
 
-    /**
-     * A boss wither or dragon took a hit from him (melee, the Mage beam, a Terminator volley, an ability). One counts per
-     * target per server tick, and that one is the whole damage of the boss's current part (killer560 2026-11-05: "my mage
-     * beam should do all the damage for a phase of any boss andd term as well"); the crystal, pillar and core steps stay.
-     */
+    /** A boss wither or dragon took a hit from him (melee, Mage beam, Terminator volley, ability). One counts per target per server tick and is the whole damage of the boss's current part; the crystal, pillar and core steps stay. */
     static void onHurt(Object target, int units) {
         if (clock == lastHitClock && target == lastHitTarget && units == lastHitUnits) {
             return;
@@ -2253,11 +2191,7 @@ public final class BossFight {
         return -1;
     }
 
-    /**
-     * Every damage a boss wither is offered (simitems-1105): his own hits go to the fight, anything else (lava, fire, a
-     * mob, an explosion with no player behind it) is refused and logged, at most once a second. No boss loses health
-     * to anything: the fight's bars are its only health.
-     */
+    /** Every damage a boss wither is offered: his own hits go to the fight, anything else (lava, fire, a mob, an explosion with no player behind it) is refused and logged, at most once a second. The fight's bars are the only health. */
     static boolean bossDamage(Object target, DamageSource source, float amount) {
         if (source.getEntity() instanceof ServerPlayer) {
             onHurt(target, amount == com.killer560.hub.roomsim.SimClass.BEAM_DAMAGE ? BEAM_UNITS : ARROW_UNITS);
@@ -2286,7 +2220,6 @@ public final class BossFight {
         return phase + (phase == Phase.P3 ? " S" + section : "") + " t " + t;
     }
 
-    // ---- the boss as Hypixel shows one ------------------------------------------------------------------------------
 
     /**
      * A boss: a plain wither with no AI (blue armor on while its health is at or under half), its name on a stand 3.6875
@@ -2457,23 +2390,13 @@ public final class BossFight {
         }
     }
 
-    /**
-     * A P5 dragon. Vanilla's AI never runs (phases, block breaking, wing knockback, the head's damage): it flies from
-     * point to point inside its own dragon's area (the mod's {@code WitherDragon.box}). A no-AI dragon was used until
-     * simdragons-1105, and vanilla's aiStep returns before it places the body parts, so they stayed at 0,0,0 and no
-     * arrow or sword could reach it (the body itself is not pickable): 36 Terminator shots in his 2026-11-05 log, no hit.
-     * The parts are placed here as vanilla places them in level flight.
-     */
+    /** A P5 dragon. Vanilla's AI never runs: it flies from point to point inside its own dragon's area (the mod's {@code WitherDragon.box}). A no-AI dragon left its body parts at 0,0,0 (vanilla's aiStep returns before placing them), so no arrow could reach it; the parts are placed here as vanilla places them in level flight. */
     static final class SimDragon extends EnderDragon {
         /** Hypixel's M7 dragon health (Wither Dragons colors it by 750m / 500m / 250m of it). */
         static final float HP = 1_000_000_000f;
         private static final double SPEED = 0.3, RISE = 0.12;
         private static final int RISE_TICKS = 40;
-        /**
-         * Ticks of past hitboxes an arrow may still strike: the client draws a dragon 1-1.5 blocks (4-5 ticks at
-         * {@link #SPEED}) behind the server's boxes (position sent every few ticks, then interpolated), and he aims at the
-         * drawn one (necronpull-1111: arrows at the drawn body missed or started inside the server box).
-         */
+        /** Ticks of past hitboxes an arrow may still strike: the client draws a dragon 1-1.5 blocks (4-5 ticks at {@link #SPEED}) behind the server's boxes, and he aims at the drawn one. */
         private static final int LAG = 6;
         private final AABB area;
         private Vec3 center;
@@ -2483,13 +2406,7 @@ public final class BossFight {
         private final AABB[][] past = new AABB[LAG][];
         private int pastAt;
 
-        /**
-         * Its flight (simdragonfly-1111, killer560 2026-11-11: "mimic the movement from hypixel not this random type of
-         * flying"): it comes up out of its spawn point, straight up for {@link #RISE_TICKS} (its body passes the point the
-         * mods stack arrows on, spawn + 3.5, as it does on Hypixel), then circles its own statue's area: a loop round the
-         * area's middle clear of every block (see {@link #clearLoop}), rising and dipping,
-         * neighbors turning opposite ways.
-         */
+        /** Its flight: it rises straight up for {@link #RISE_TICKS} out of its spawn point (its body passes spawn + 3.5, where the mods stack arrows, as on Hypixel), then circles its own statue's area on a loop clear of every block (see {@link #clearLoop}), rising and dipping, neighbors turning opposite ways. */
         SimDragon(Level level, WitherDragon spec, boolean clockwise) {
             super(McEntities.ENDER_DRAGON, level);
             area = spec.box;
@@ -2509,12 +2426,7 @@ public final class BossFight {
         /** How far past its area (up, and out across) a loop may go to clear its statue and the room's roof. */
         private static final double CLIMB = 8.0, REACH = 8.0;
 
-        /**
-         * The nearest, then lowest, then widest loop whose every point keeps all 8 parts out of the arena's blocks (his "never inside
-         * blocks": Red's loop ran through its statue and arrows stopped on it). Centers nearest the area's middle first,
-         * up to {@link #REACH} outside it across and {@link #CLIMB} above it; a level loop if no rising and dipping one is
-         * clear. Keeps the first plan, with a WARN, if nothing is clear.
-         */
+        /** The nearest, then lowest, then widest loop whose every point keeps all 8 parts out of the arena's blocks: centers nearest the area's middle first, up to {@link #REACH} outside it across and {@link #CLIMB} above it; a level loop if no rising and dipping one is clear. Keeps the first plan, with a WARN, if nothing is clear. */
         private void clearLoop(WitherDragon spec) {
             double[] plan = LOOPS.get(spec);
             long t0 = System.nanoTime();
@@ -2735,8 +2647,7 @@ public final class BossFight {
                         net.minecraft.sounds.SoundSource.PLAYERS, 0.18f, 0.45f);
             }
             if (source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow) {
-                // Every arrow is its own hit (killer560, 2026-11-11: "the dragon doesnt feel like it is taking every single
-                // arrow"): a volley's three land in one tick, and onHurt's one-per-tick rule kept only the first.
+                // Every arrow is its own hit: a volley's three land in one tick, and onHurt's one-per-tick rule kept only the first.
                 hitDragon(this, ARROW_UNITS);
             } else {
                 onHurt(this, amount == com.killer560.hub.roomsim.SimClass.BEAM_DAMAGE ? BEAM_UNITS : ARROW_UNITS);
@@ -2759,19 +2670,14 @@ public final class BossFight {
             return false;
         }
 
-        // A name stand whose box dips into the arena lava caught fire and drew a column of flames over the terminal
-        // (killer560, 2026-11-11: "i dont want the thing to have the fire"). Hypixel's stands never burn.
+        // A name stand whose box dips into the arena lava caught fire and drew flames over the terminal; Hypixel's stands never burn.
         @Override
         public boolean fireImmune() {
             return true;
         }
     }
 
-    /**
-     * Keeps every chunk of the boss room loaded while a fight runs. Without it a section he is far from unloads, and its
-     * stands, frames and bosses come back as NEW objects the fight does not know (2026-11-01: S2's far terminal "was no
-     * terminal's" when clicked, 1101-boss-p3).
-     */
+    /** Keeps every chunk of the boss room loaded while a fight runs; otherwise a far section unloads and its stands, frames and bosses come back as NEW objects the fight does not know. */
     private static void forceChunks(boolean on) {
         if (level == null) {
             return;

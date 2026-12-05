@@ -9,29 +9,18 @@ import java.net.URI;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Odin's only socket message - Melody terminal progress (spec section 3.4) - plus the shared "Hypixel server
- * code" scrape both Odin and NoammAddons group by. Pure: no Minecraft classes.
- */
+/** Odin's only socket message (Melody progress) plus the Hypixel server code scrape. Pure, no Minecraft classes. */
 public final class OdinCodec {
 
-    /** Spec 3.1: the hidden {@code StringSetting} default in {@code ClickGUIModule.<clinit>}; the full URL is
-     *  {@code getWebSocketUrl() + lobbyId} with no separator of its own. */
+    /** The full URL is this plus the lobby id, with no separator. */
     public static final String WS_BASE = ModNet.url("odin-ws", "wss://ws.odtheking.com/");
 
-    /** Spec 3.3: {@code p3StartRegex} (constant pool #690) - Odin connects on this line. */
+    /** Odin connects on this line. */
     public static final Pattern P3_START = Pattern.compile("^\\[BOSS] Goldor: Who dares trespass into my domain\\?$");
-    /** Spec 3.3: {@code coreRegex} (constant pool #686) - Odin disconnects on this line. (The spec calls it
-     *  "the start of a fresh Catacombs run"; on Hypixel it is the line when the P3 terminals are done and the
-     *  Goldor core opens - either way it is where Odin closes, and where we close too.) */
+    /** Odin disconnects on this line, and so do we. */
     public static final Pattern CORE_OPEN = Pattern.compile("^The Core entrance is opening!$");
 
-    /**
-     * Spec 2.3 / 3.1: {@code \d\d/\d\d/\d\d (\w{0,6}) *}, byte-identical in NoammAddons
-     * ({@code LocationUtils.kt:140}, applied to each scoreboard team's prefix + suffix, color codes stripped,
-     * {@code LocationUtils.kt:54-56}) and Odin ({@code LocationUtils} constant pool #93). The group is the
-     * Hypixel server code shown on the sidebar date line, e.g. {@code m104BN}.
-     */
+    /** The group is the Hypixel server code on the sidebar date line (e.g. m104BN), as NoammAddons and Odin read it. */
     private static final Pattern SERVER_CODE = Pattern.compile("\\d\\d/\\d\\d/\\d\\d (\\w{0,6}) *");
     private static final Pattern IGN = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
     private static final Pattern LOBBY = Pattern.compile("^\\w{1,6}$");
@@ -39,7 +28,7 @@ public final class OdinCodec {
     private OdinCodec() {
     }
 
-    /** @return the server code in this (color-stripped) sidebar text, or {@code null} if absent/blank. */
+    /** The server code in this color-stripped sidebar text, or null. */
     public static String serverCode(String strippedTeamText) {
         if (strippedTeamText == null) {
             return null;
@@ -52,14 +41,12 @@ public final class OdinCodec {
         return code == null || code.isEmpty() ? null : code;
     }
 
-    /** Spec 3.1: {@code wss://ws.odtheking.com/<lobbyId>}; {@code null} for a lobby id that is not a plain
-     *  server code (never put arbitrary text in a URL path). */
+    /** Null for a lobby id that is not a plain server code (never put arbitrary text in a URL path). */
     public static URI socketUri(String lobbyId) {
         return lobbyId == null || !LOBBY.matcher(lobbyId).matches() ? null : URI.create(WS_BASE + lobbyId);
     }
 
-    /** Spec 3.4: {@code {"user": <ign>, "type": <int>, "slot": <int>}}, Gson field order user/type/slot.
-     *  Encoded for the test harness; the bridge sends nothing to Odin (see {@code OdinAdapter}'s class doc). */
+    /** {@code {"user", "type", "slot"}} in that field order; null if invalid. */
     public static String update(String ign, int type, int slot) {
         if (ign == null || !IGN.matcher(ign).matches() || !validPayload(type, slot)) {
             return null;
@@ -75,8 +62,7 @@ public final class OdinCodec {
     public record Update(String ign, int type, int slot) {
     }
 
-    /** @return the update, or {@code null} for malformed JSON, a non-IGN {@code user}, types 3/4 (no-ops in
-     *  Odin itself), unknown types, or a slot outside the range {@link BridgeTables} documents for its type. */
+    /** Null for malformed JSON, a non-IGN user, types 3/4 (no-ops in Odin), unknown types or an out-of-range slot. */
     public static Update decode(String text) {
         if (text == null || text.length() > 512) {
             return null;

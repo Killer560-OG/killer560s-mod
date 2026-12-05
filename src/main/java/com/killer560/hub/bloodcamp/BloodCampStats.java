@@ -16,29 +16,18 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Blood Camp Stats (killer560, 2026-11-01): mobs left, the mob ticks lost to slow kills, the server lag during the camp,
- * a HUD for them and an end-of-run party message.
+ * Blood Camp Stats: mobs left, the mob ticks lost to slow kills, the server lag during the camp, a HUD for them and an
+ * end-of-run party message.
  * <p>
- * <b>Mob ticks</b>, his rules word for word: "start counting from the second kill goes off to the second the first mob is
- * killed, since for blood camp you have to kill just 1 mob to make it start moving but you have to wait till after that
- * kill message so i dont want it counting to kill all the 4 mobs there just the first one. Then from there on out it
- * should only count every tick a blood mob is alive. If a mob is dead or a mob is about to spawn it shouldnt count." So:
- * Changed 2026-11-04 (killer560: "it will time mobs alive from the tick the kill timer goes off. it should wait till
- * the mob after that spawns to count any alive mobs"):
+ * <b>Mob ticks</b> count server ticks ({@code util.PerTickServerClock}; a stall is reported apart as the camp's lag):
  * <ol>
- *   <li>Nothing counts until the kill timer goes off (the Kill Popup's KILL, {@link BloodCampMoveTimer#killReached}).</li>
- *   <li>Nothing counts after it either until the next mob spawns: a trip after the last-wave line whose mob lands
- *   after the kill timer ({@link #onTripMobLanded}). The mobs already on the floor do not start the count.</li>
- *   <li>From that spawn a tick counts only while at least one blood mob is alive on the floor (tagged, landed, not dead);
- *   a mob still on its way from the wall is "about to spawn" and does not count.</li>
- *   <li>It stops on "You have proven yourself. You may pass." (the room is cleared).</li>
+ *   <li>Nothing counts until the kill timer goes off ({@link BloodCampMoveTimer#killReached}).</li>
+ *   <li>Nor until the next mob spawns: a trip after the last-wave line whose mob lands after the kill timer ({@link #onTripMobLanded}).</li>
+ *   <li>From that spawn a tick counts only while at least one blood mob is alive on the floor (tagged, landed, not dead).</li>
+ *   <li>It stops on "You have proven yourself. You may pass.".</li>
  * </ol>
- * Ticks are SERVER ticks ({@code util.PerTickServerClock}: one per server ping on Hypixel, client ticks elsewhere), so a server
- * stall adds nothing here: it is reported apart, as the camp's lag (the ticks {@code util.PerTickServerClock} saw the server miss since the Watcher's greeting).
- * <p>
- * It is all read from what the client sees - the Watcher's lines and the blood mobs' own entities - so it works from any
- * room the blood mobs are loaded in, whoever camps. Party Message sends it the moment the camp clears ("You have proven yourself") when he camped himself (was in
- * the Blood Room after the kill timer); Send For Any Class sends it whoever camped.
+ * It is read from what the client sees, so it works from any room the blood mobs are loaded in. Party Message sends it when
+ * the camp clears if he camped himself (was in the Blood Room after the kill timer); Send For Any Class sends it whoever camped.
  */
 public final class BloodCampStats {
 
@@ -74,8 +63,7 @@ public final class BloodCampStats {
             }
             return net.minecraft.world.InteractionResult.PASS;
         });
-        // One step per server tick of util.PerTickServerClock (not ServerTickClock, which an anticheat's ~15 pings a
-        // second already make "ping-driven"), stepped at the end of each client tick.
+        // One step per server tick of util.PerTickServerClock (not ServerTickClock, which an anticheat's pings make "ping-driven").
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
             long now = com.killer560.hub.util.PerTickServerClock.now();
             long steps = Math.max(0L, Math.min(200L, now - lastClock));
@@ -136,8 +124,7 @@ public final class BloodCampStats {
         if (phase == Phase.ALIVE && counts[0] > 0) {
             ticksLost++;
         } else if (counts[0] == 0 && counts[1] == 0 && !BloodCampFeature.watcherInView() && WatcherBar.mobsLeft(client) != 0) {
-            // Out of entity range (far away, other room): the mobs and the Watcher are not in the client world, so a tick
-            // with a mob alive cannot be told from one without. Never counted as zero (killer560, 2026-11-09).
+            // Out of entity range the mobs and the Watcher are not in the client world, so a tick is never counted as zero.
             farTicks++;
             blindTicks += phase == Phase.ALIVE ? 1 : 0;
         }
@@ -154,8 +141,7 @@ public final class BloodCampStats {
         }
     }
 
-    /** A tracked trip's mob landed (the trip took it). The first one after the last-wave line and after the kill timer
-     *  is "the mob after that spawns": the count starts there. */
+    /** A tracked trip's mob landed. The first one after the last-wave line and the kill timer is "the mob after that spawns": the count starts there. */
     static void onTripMobLanded(int mobId, boolean firstSpawnTrip) {
         if (phase != Phase.WAITING_SPAWN || firstSpawnTrip) {
             return;
@@ -317,7 +303,6 @@ public final class BloodCampStats {
         return partyMessagesSent;
     }
 
-    // ---- HUD -------------------------------------------------------------------------------------------------------
 
     /** The lines the HUD shows now (empty outside a camp). */
     static List<String> lines(boolean preview) {
@@ -335,10 +320,7 @@ public final class BloodCampStats {
             }
             return out;
         }
-        // Gone once the boss is entered (killer560, 2026-11-02: "blood camp hud should go away once boss is entered"):
-        // it stayed up for the rest of the run, since nothing but a world change ends a camp. DungeonState's F7/M7 boss
-        // phase, and the map's per-floor boss room for the other floors (LiveMapFeature.isInBoss reads both). The stats
-        // and the end-of-run party message are untouched.
+        // Gone once the boss is entered (DungeonState's F7/M7 boss phase, the map's boss room for other floors); the stats and party message are untouched.
         if (phase == Phase.IDLE || com.killer560.hub.livemap.LiveMapFeature.isInBoss()) {
             return out;
         }
@@ -356,11 +338,8 @@ public final class BloodCampStats {
     }
 
     /**
-     * Mobs Left (killer560, 2026-11-02): every blood mob the camp still needs - alive AND not spawned yet - read off the
-     * Watcher's boss bar ({@link WatcherBar}). "1" only when one mob is left in the whole camp. Without his bar the
-     * client cannot see the mobs still to come, so it shows "?" until the Watcher says no more are coming ("That will be
-     * enough for now."), then the mobs it counts (alive, and on their way from the wall): never a low number while more
-     * are due.
+     * Mobs Left: every blood mob the camp still needs (alive and not spawned yet), read off the Watcher's boss bar
+     * ({@link WatcherBar}). Without it the HUD shows "?" until "That will be enough for now.", then the mobs it counts.
      */
     static String mobsLeftText(Minecraft client) {
         int fromBar = WatcherBar.mobsLeft(client);

@@ -3,13 +3,9 @@ package com.killer560.hub.bloodcamp;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * When the next between-hits click may go: a spam-clicker's pace, never a metronome.
- * <p>
- * Each engagement (from the moment there is a mob to click until there is none) rolls its own pace, 7-10 clicks a
- * second; every gap is that pace's interval with a log-normal jitter (sigma 0.35), rounded to whole ticks, at least 2
- * (so never above 10 clicks a second from these alone, well under the ~14 a fast human manages), and about one gap in
- * twelve is a short pause (3-6 ticks more) - a hand resetting its grip. The registering hits count as clicks too, so
- * the gap after one is measured from it.
+ * When the next between-hits click may go: a spam-clicker's pace, never a metronome. Each engagement rolls 7-10 clicks a
+ * second; every gap is that interval with log-normal jitter (sigma 0.35), in whole ticks, at least 2, and about one gap in
+ * twelve is a 3-6 tick pause. The registering hits count as clicks too.
  */
 final class HumanClicks {
 

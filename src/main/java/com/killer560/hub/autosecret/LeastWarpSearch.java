@@ -10,20 +10,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * Auto Secret's "Least Etherwarps" room order: the order through every room with the least travel, found with no time
- * limit (killer560, 2026-10-19: "give it no time budget. It should keep working. ... At the start it should just choose a
- * close room as it starts doing the calculations, then once it gets the best one have it follow that"). Pure - no
- * Minecraft state, so the background search may run on its own thread.
- *
- * <p>The problem is an open path from where he is through every room, any room last: {@code fromHere[i]} the trip into
- * room {@code i}, {@code between[i][j]} from room {@code i}'s end to room {@code j}'s start. Up to
- * {@link #SYNC_HELD_KARP_MAX} rooms it is solved exactly at once (Held-Karp). Past that {@link #order} answers at once with
- * the nearest-room-next order improved by moving rooms, and a worker thread keeps searching: Held-Karp up to
- * {@link #HELD_KARP_MAX}, else iterated local search and then a depth-first branch and bound to the end. The bound is the
- * Held-Karp Lagrangian one (a minimum spanning tree of what is left, its degrees pushed toward a path's by subgradient
- * steps), and a bounded table of (rooms done, last room) to the cheapest way seen there cuts every repeat. A branch and
- * bound that runs out is a proof: no order is cheaper. Each better order is published as it is found; the caller reads
- * the best so far at every room boundary.
+ * Auto Secret's "Least Etherwarps" room order: the order through every room with the least travel, no time limit. Pure, so the background search may run on its own thread.
+ * Up to {@link #SYNC_HELD_KARP_MAX} rooms it is solved exactly at once (Held-Karp); past that {@link #order} answers at once with an improved nearest-room order and a worker keeps searching
+ * (Held-Karp, else iterated local search, then branch and bound with a Lagrangian bound; running out is a proof). Each better order is published as found.
  */
 public final class LeastWarpSearch {
 
@@ -65,10 +54,8 @@ public final class LeastWarpSearch {
     }
 
     /**
-     * The best order known for these rooms and trips. When it is the problem already being searched (the same rooms, the
-     * same trips) that search's best so far; when it is new, an order at once - exact up to {@link #SYNC_HELD_KARP_MAX}
-     * rooms, else the nearest room next improved by moves (or the last search's order for the rooms left, if better) - and
-     * a background search that keeps improving it. Thread-safe.
+     * The best order known for these rooms and trips: the running search's best so far for the same problem, else an order at once (exact up to {@link #SYNC_HELD_KARP_MAX} rooms)
+     * plus a background search that keeps improving it. Thread-safe.
      */
     public static Snapshot order(List<String> keys, double[] fromHere, double[][] between) {
         int n = keys.size();
@@ -280,9 +267,7 @@ public final class LeastWarpSearch {
         }
 
         /**
-         * When this problem's proven order began with a room {@code q} no longer has, and {@code q} is the rest of this one
-         * from that room's end (the same trips), the rest of the order in {@code q}'s indices - optimal for {@code q} too,
-         * since the tail of an optimal path is an optimal path from where it starts. Else null.
+         * When this problem's proven order began with a room {@code q} no longer has, the rest of the order in {@code q}'s indices (the tail of an optimal path is optimal), else null.
          */
         int[] provenSuffix(Problem q) {
             Snapshot s;
@@ -669,10 +654,7 @@ public final class LeastWarpSearch {
             }
         }
 
-        /**
-         * The table of the cheapest way seen to each (rooms done, last room): reaching one again no cheaper means everything
-         * after it was already searched from a way at least as good. Bounded; a full slot is overwritten.
-         */
+        /** The cheapest way seen to each (rooms done, last room): reaching one again no cheaper was already searched. Bounded; a full slot is overwritten. */
         private boolean memoPrunes(long mask, int cur, double cost) {
             if (memoKey == null) {
                 return false;
@@ -703,11 +685,8 @@ public final class LeastWarpSearch {
         }
 
         /**
-         * A lower bound on the travel still to come from {@code cur} through every room left: a path through them is a
-         * spanning tree of {cur} + the rooms left in which {@code cur} has one edge (its own trip out) and every room at most
-         * two, so its travel is at least the minimum spanning tree's (each room-room edge at the cheaper way round). The
-         * Lagrangian penalties {@code pi} (free at {@code cur}, never below 0 at a room) push the tree's degrees to a path's;
-         * the bound stays valid for any of them. Started from the parent's penalties, so a few steps a node suffice.
+         * A lower bound on the travel still to come from {@code cur} through every room left: the minimum spanning tree of {cur} + the rooms left (each edge at the cheaper way round),
+         * with Lagrangian penalties {@code pi} pushing the degrees toward a path's; valid for any of them, started from the parent's.
          */
         private double bound(int depth, int cur, long mask, double cost) {
             double[] pi = piStack[depth];

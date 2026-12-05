@@ -10,15 +10,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Resolves a held item to a stable identity for {@code USE_ITEM} nodes - killer560: "match on the actual item, not
- * the slot and not a UUID, so a Heroic Spirit Sceptre and a plain non-starred non-fragged Spirit Sceptre both count
- * as the same item."
- * <p>
- * First choice is the Skyblock item id in the {@code ExtraAttributes} NBT ({@code DataComponents.CUSTOM_DATA} ->
- * {@code "id"}), read the same way {@code itemprotect/ItemProtect.skyblockId}, {@code CheatUtils.skyblockId} and
- * {@code EtherwarpHopper.hotbarItem} already read it. That id already ignores reforges ({@code modifier} tag) and
- * stars ({@code upgrade_level}); fragging is the {@code STARRED_} prefix, which is stripped. Fallback for an item
- * with no id: the display name with formatting codes, star/master-star glyphs and a leading reforge word removed.
+ * Resolves a held item to a stable identity for {@code USE_ITEM} nodes: the Skyblock id in the CUSTOM_DATA "id" (reforges and stars
+ * do not change it; {@code STARRED_} is stripped), else the display name without formatting, star glyphs and a leading reforge word.
  */
 public final class ItemIdentity {
 
@@ -38,31 +31,9 @@ public final class ItemIdentity {
             "waxed", "wise", "withered", "zealous", "zooming");
 
     /**
-     * Items a {@code USE_ITEM} node treats as the same item, id to family key.
-     *
-     * <p>killer560 (2026-09-28): "if I set up a used item node with a Hyperion it should work with any of the
-     * other wither blade variant [...] whether they are starred or not starred [...] and if they're recombed or
-     * not." Stars and reforges were already handled - neither changes the Skyblock id, and the {@code STARRED_}
-     * prefix is stripped above. Recombobulating changes an item's RARITY, not its id and not its name text, so it
-     * was never a factor. The FOUR WITHER BLADES were the real gap: they are four separate ids, so a node
-     * recorded with a Hyperion simply never matched an Astraea.
-     *
-     * <p>Every id here was read from Hypixel's own item list (api.hypixel.net item resource, 2026-09-28) rather
-     * than from memory. That check found {@code ClearNode}'s teleport list had been carrying "ASTREA" - one
-     * letter short of {@code ASTRAEA} - so that entry had never matched anything.
-     *
-     * <p>Aspect of the End and Aspect of the Void ARE one family. An earlier version of this kept them apart on
-     * the belief that AOTE teleports 8 blocks and AOTV 12, which is wrong - killer560 (2026-09-28): "The tp range
-     * depends on how many transmission tuners you add but can be done to any of them. Treat the default as 12
-     * nearly no one plays with less." Both have the same 8-block Instant Transmission, and a Transmission Tuner
-     * adds a block to either of them, four maximum (wiki, checked 2026-09-28). So the range is a property of the
-     * ITEM IN YOUR HAND, not of which of the two it is, and a fully tuned one of each is the same 12 blocks. The
-     * Etherwarp Conduit joins them because {@code SimAbilities} and the etherwarp path already treat all three as
-     * one thing.
-     *
-     * <p><b>What is deliberately NOT in here.</b> Necron's Blade (Unrefined): it is the base item and has no
-     * Wither Impact to use, so handing it to a node that wants one would fail at the point of use instead of at
-     * the point of looking.
+     * Items a {@code USE_ITEM} node treats as the same item, id to family key: the four wither blades (separate ids), Aspect of the End /
+     * Void / Etherwarp Conduit (the range is a property of the tuned item in hand, not of which one it is). Necron's Blade (Unrefined)
+     * is deliberately not in here: it has no Wither Impact to use. Ids come from Hypixel's item list.
      */
     private static final Map<String, String> FAMILIES = Map.ofEntries(
             // The four wither blades: same ability, same teleport, interchangeable for a route.
@@ -70,8 +41,7 @@ public final class ItemIdentity {
             Map.entry("ASTRAEA", "WITHER_BLADE"),
             Map.entry("SCYLLA", "WITHER_BLADE"),
             Map.entry("VALKYRIE", "WITHER_BLADE"),
-            // Instant Transmission, which is the same ability at the same base range on all three. What
-            // differs is the tuner count on the individual item, which is not something an id can tell you.
+            // Instant Transmission is the same ability at the same base range on all three; the tuner count is per item.
             Map.entry("ASPECT_OF_THE_END", "INSTANT_TRANSMISSION"),
             Map.entry("ASPECT_OF_THE_VOID", "INSTANT_TRANSMISSION"),
             Map.entry("ETHERWARP_CONDUIT", "INSTANT_TRANSMISSION"),
@@ -81,8 +51,7 @@ public final class ItemIdentity {
             // Infinityboom TNT is the same for Superboom.
             Map.entry("SUPERBOOM_TNT", "SUPERBOOM"),
             Map.entry("INFINITE_SUPERBOOM_TNT", "SUPERBOOM"),
-            // Name-derived keys (fromName, a stack with no Skyblock id): the old names and SkyBlock 0.27.2's
-            // renames "InfiniBoom™ TNT" / "InfiniLeap™" (fromName drops the ™).
+            // Name-derived keys (a stack with no Skyblock id): the old names and the "InfiniBoom" / "InfiniLeap" renames (fromName drops the trademark sign).
             Map.entry("INFINITYBOOM_TNT", "SUPERBOOM"),
             Map.entry("INFINIBOOM_TNT", "SUPERBOOM"),
             Map.entry("INFINILEAP", "SPIRIT_LEAP"));
@@ -90,12 +59,7 @@ public final class ItemIdentity {
     private ItemIdentity() {
     }
 
-    /**
-     * The family key for an identity, or the identity itself when it is in no family.
-     *
-     * <p>Takes the same {@code STARRED_} strip {@link #of} does, because this is also handed identities that came
-     * out of a SAVED ROUTE - a node recorded before that strip existed can still be holding {@code STARRED_}.
-     */
+    /** The family key for an identity, or the identity itself when in no family. Strips {@code STARRED_} as {@link #of} does: SAVED ROUTE identities may still hold it. */
     public static String family(String identity) {
         if (identity == null) {
             return null;
@@ -144,13 +108,8 @@ public final class ItemIdentity {
     }
 
     /**
-     * Whether a stack satisfies a node's recorded item.
-     *
-     * <p>The family widening lives HERE and not in {@link #of}, which looks like the tidier place and is the wrong
-     * one. {@code of} is also what Auto Sell, the Inventory Sorter, Armor Dye and the mining profit tracker key
-     * on, and collapsing the wither blades there would make "sell my Hyperion" sell an Astraea and make the
-     * sorter treat two different swords as one. Only a route's USE_ITEM node wants the loose match, and
-     * {@code matches} is only reached from {@link #findHotbarSlot}, so this is the whole blast radius.
+     * Whether a stack satisfies a node's recorded item. The family widening lives HERE, not in {@link #of}, which Auto Sell, the
+     * Inventory Sorter, Armor Dye and the mining profit tracker also key on; only {@link #findHotbarSlot} reaches this.
      */
     public static boolean matches(ItemStack stack, String identity) {
         if (identity == null) {

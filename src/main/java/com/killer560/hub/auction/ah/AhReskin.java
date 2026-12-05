@@ -33,23 +33,9 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * The Auction House reskin (part of the Auction House Browser switch): Hypixel's real AH menus drawn as pages of the unified Auction House (killer560,
- * 2026-10-07: "redo the auction house in a similar manner" to the Bazaar).
- * <p>
- * Same contract as the Bazaar's reskin. {@link AhPages} decides which menu is open; the chest is hidden (the
- * {@code auction/ah/mixin} hide mixins) and every item it mapped is drawn as a card, tab, filter or bar button that
- * remembers its slot. One press sends exactly ONE {@code handleContainerInput} on that slot (the button pressed;
- * QUICK_MOVE with shift) - what the same press on Hypixel's chest sends - and only when the slot still holds the very
- * item drawn and the menu has settled. Nothing else ever clicks: no tick, timer or chat line reaches {@link #sendClick}.
- * Bidding, buying, the confirm step, creating and managing auctions and claiming all happen in Hypixel's own menus;
- * the bid and price signs are sign screens, never touched.
- * <p>
- * <b>No flash between pages.</b> Hypixel opens a new container for each step. The previous page keeps being drawn (not
- * clickable, the header's bar pulsing) until the new one's items have settled; a listing opened from the API browser
- * is drawn from its API data until its Auction View arrives. So the chest never shows and the panel never blanks.
- * <p>
- * Falls back to Hypixel's own GUI for any menu {@link AhPages} cannot map, while the Hypixel Menu key (Left Alt by
- * default) is held, after the header's "Hypixel menu" button, and with the Auction House off.
+ * The Auction House reskin: Hypixel's real AH menus drawn as pages of the unified Auction House.
+ * One press sends exactly one click on the slot it remembers, only while that slot still holds the drawn item; nothing else clicks.
+ * Falls back to Hypixel's GUI for menus {@link AhPages} cannot map, while the Hypixel Menu key is held, or with the AH off.
  */
 public final class AhReskin {
 

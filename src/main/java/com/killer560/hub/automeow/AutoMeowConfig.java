@@ -9,8 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Auto Meow settings: just an on/off - the trigger words and response lines are a fixed
- *  built-in set (see {@link AutoMeowFeature}/{@link AutoMeowLines}), not user-editable in v1. */
+/** Persisted Auto Meow settings: just an on/off; the trigger words and response lines are a fixed built-in set (see
+ *  {@link AutoMeowFeature}/{@link AutoMeowLines}). */
 public final class AutoMeowConfig {
 
     private static final Path CONFIG_PATH =
@@ -19,8 +19,7 @@ public final class AutoMeowConfig {
     private static AutoMeowConfig instance;
 
     private boolean enabled = false;
-    /** Per killer560's request: also play a real Minecraft cat sound effect locally when Auto Meow
-     *  triggers, alongside the text reply. */
+    /** Also play a Minecraft cat sound effect locally when Auto Meow triggers, alongside the text reply. */
     private boolean playCatNoises = true;
     /** 0.0-2.0 (0%-200%), passed straight to {@link net.minecraft.client.resources.sounds.SimpleSoundInstance#forUI}. */
     private float catVolume = 1.0f;
@@ -82,8 +81,8 @@ public final class AutoMeowConfig {
     }
 
     public void setCatVolume(float catVolume) {
-        // A typed "NaN" in the tab's Set field used to survive the clamp (Math.max/min pass NaN through)
-        // and get stored/saved as the volume - ignore non-finite input, keep the current value.
+        // A typed "NaN" in the tab's Set field survives the clamp (Math.max/min pass NaN through): ignore non-finite input,
+        // keep the current value.
         if (!Float.isFinite(catVolume)) {
             return;
         }

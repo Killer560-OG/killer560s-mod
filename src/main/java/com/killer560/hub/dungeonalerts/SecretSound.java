@@ -25,21 +25,10 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Secret Sound - (26.1.2 upstream) {@code features/impl/dungeon/Secrets.kt} ("Secret
- * Sound" section) + the {@code DungeonEvent.SecretEvent} sources in {@code event/EventDispatcher.kt} and
- * {@code utils/dungeons/DungeonUtils.kt}:
- * <ul>
- * <li>BAT: a {@code BAT_DEATH} sound packet while in a dungeon and not in boss.
- * <li>ITEM: {@code ClientboundTakeItemEntityPacket} / {@code ClientboundRemoveEntitiesPacket} for an item entity
- * named in the {@code dungeonItemDrops} list within 6 blocks (distSqr &lt;= 36), dungeon and not boss.
- * <li>CHEST / LEVER / WITHER_ESSENCE / REDSTONE_KEY: right-clicking a chest, trapped chest, lever, or a skull
- * whose owner UUID is one of the essence/key UUIDs, while in a dungeon. The reference hooks the outgoing
- * {@code ServerboundUseItemOnPacket}; here Fabric's {@link UseBlockCallback}, which Fabric fires from its
- * client {@code MultiPlayerGameModeMixin#useItemOn} right before that packet is sent.
- * </ul>
- * The rules: an ITEM within 2000 ms of the last CHEST is skipped (the chest's own drop), and the sound is
- * played via its "Play Sound" action, which plays it 5 times at once. Default sound EXPERIENCE_ORB_PICKUP,
- * volume 0.5, pitch 1.0 (the {@code createSoundSettings} defaults).
+ * Secret Sound: plays a sound on every secret you collect in a dungeon (not in boss): BAT death sound, ITEM pickup of a
+ * named secret drop within 6 blocks, and CHEST / LEVER / WITHER_ESSENCE / REDSTONE_KEY right clicks (Fabric's
+ * {@link UseBlockCallback}). An ITEM within 2000 ms of the last CHEST is skipped (the chest's own drop). The sound is the
+ * "Play Sound" action, 5 copies at once (default EXPERIENCE_ORB_PICKUP, volume 0.5, pitch 1.0).
  */
 public final class SecretSound {
 
@@ -103,15 +92,12 @@ public final class SecretSound {
     private SecretSound() {
     }
 
-    /** A chest's sound waits for proof it was not locked (killer560, 2026-11-01: "Make sure the secret sound doesnt play
-     *  on a locked chest"): the chest's menu opening plays it at once, Hypixel's whole "That chest is locked!" line drops
-     *  it, and with neither it plays after {@link #CHEST_CONFIRM_MS} (a round trip on any sane ping). */
+    /** A chest's sound waits for proof it was not locked: the chest's menu opening plays it at once, Hypixel's whole "That
+     *  chest is locked!" line drops it, and with neither it plays after {@link #CHEST_CONFIRM_MS}. */
     static final long CHEST_CONFIRM_MS = 500L;
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-secretsound");
 
-    /** The wait for the locked line: twice the connection's round trip plus 50 ms, between 150 ms and {@link #CHEST_CONFIRM_MS}
-     *  (killer560, 2026-11-09: "extremely delayed, 1-2 seconds" - the fixed 500 ms plus a slow menu; a locked chest still
-     *  stays silent, 2026-11-01). */
+    /** The wait for the locked line: twice the connection's round trip plus 50 ms, between 150 ms and {@link #CHEST_CONFIRM_MS}. */
     private static long confirmMs(Minecraft client) {
         var conn = client.getConnection();
         var info = conn == null || client.player == null ? null : conn.getPlayerInfo(client.player.getUUID());
@@ -119,11 +105,11 @@ public final class SecretSound {
         return Math.max(150L, Math.min(CHEST_CONFIRM_MS, rtt * 2 + 50));
     }
     private static final String LOCKED_LINE = com.killer560.hub.util.ChestWindows.LOCKED_LINE;
-    /** One entry per chest click awaiting its proof (a second click inside the wait used to overwrite the first: one sound for two). */
+    /** One entry per chest click awaiting its proof (a second click inside the wait must not overwrite the first). */
     private record Pending(long at, BlockPos pos, boolean knownLocked) { }
     private static final java.util.ArrayDeque<Pending> pendingChests = new java.util.ArrayDeque<>();
-    /** Chests Hypixel said were locked (killer560, 2026-11-18: clicking one again played the secret sound): a repeat click
-     *  never plays the secret sound unless the chest's menu really opens. Bounded; cleared on a world change. */
+    /** Chests Hypixel said were locked: a repeat click never plays the secret sound unless the chest's menu really opens.
+     *  Bounded; cleared on a world change. */
     private static final java.util.Set<BlockPos> lockedChests = new java.util.HashSet<>();
     private static int chestSoundsPlayed = 0;
     private static int lockedChestSoundsDropped = 0;
@@ -149,8 +135,7 @@ public final class SecretSound {
     }
 
     /** A block click as it LEAVES the client (RightClickSendMixin): counts the clicks UseBlockCallback never saw because a
-     *  listener ahead of ours answered non-PASS (killer560, 2026-11-08: "the secret sounds still dont play every time i click
-     *  a chest"). The same click seen by both is one: {@link #onInteract} drops a repeat of the position within 50 ms. */
+     *  listener ahead of ours answered non-PASS. The same click seen by both is one: {@link #onInteract} drops a repeat within 50 ms. */
     public static void onUseSent(BlockPos pos) {
         onInteract(pos);
     }

@@ -7,39 +7,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Which of Hypixel's real Bazaar menus is open, decided from the container's title AND its items - pure string work,
- * so the testkit can check it without a client, and it never throws.
- * <p>
- * A page is only reported when its title matches one of the formats below AND an item that page always carries is
- * there. Anything else is {@link Kind#UNKNOWN}, and {@code BazaarReskin} leaves that menu to Hypixel's own GUI: a menu
- * we cannot map is never drawn half-right. Sources (read 2026-10-07; all text color-stripped):
- * <ul>
- *   <li>Repo patterns (beta) {@code inventory.bazaar}:
- *       titles {@code Bazaar ➜ .*}, {@code How many do you want?}, {@code How much do you want to pay?},
- *       {@code Confirm Buy Order}, {@code Confirm Instant Buy}, {@code At what price are you selling?},
- *       {@code Confirm Sell Offer}, {@code Order options}, {@code Your Bazaar Orders}, {@code Co-op Bazaar Orders};
- *       product page slot 10 {@code Buy Instantly}; Order options slot 11 name contains {@code Cancel Order}.</li>
- *   <li>, {@code BazaarOrderTracker.java} (product page {@code.* ➜.*},
- *       product at slot 13), {@code ReorderHelper.java} ({@code ^Order options}).</li>
- *   <li>hypixelskyblock.minecraft.wiki {@code Bazaar/UI/General}, {@code /Farming}, {@code /Oddities}: the category page
- *       {@code Bazaar ➜ Farming} (categories Farming, Mining, Combat, Woods &amp; Fishes, Oddities down the left column,
- *       groups whose lore ends "Click to view products!", a bottom row of Search, Sell Inventory Now, Sell Sacks Now,
- *       Close, Manage Orders, Bazaar History, Bazaar Settings); a group page {@code Farming ➜ Wheat & Seeds} (products
- *       with {@code Buy price: # coins} / {@code Sell price: # coins}; also {@code (1/3) Oddities ➜ Reforge Stones}); the
- *       product page (Buy Instantly, Sell Instantly, the product, Create Buy Order, Create Sell Offer); {@code <Item> ➜
- *       Instant Buy} (Buy only one!, Buy a stack!, Fill my inventory!, Custom Amount); the buy order amount (Get me a
- *       stack!, A big stack!, One thousand!, Custom Amount; killer560's client, 2026-10-20: Buy only one!, Buy 4!, Buy
- *       32!, Custom Amount - see {@link #AMOUNT_PRESETS}) and price (Same as Top Order, Top Order +0.1, 5% of Spread,
- *       Custom Price) steps, Confirm Buy Order (Buy Order), the sell offer price step (Same as Best Offer, Best Offer
- *       -0.1, 10% of Spread, Custom Price), Confirm Sell Offer (Sell Offer), and Sell Inventory Now's {@code Are you
- *       sure?} (Selling whole inventory, Cancel).</li>
- * </ul>
- * Left to Hypixel's GUI on purpose, because no source shows their layout: Confirm Instant Buy, Bazaar Settings, Bazaar
- * History, and anything else. The sign screens (search, custom amount, custom price) are not containers and are never
- * touched.
- * <p>
- * The reskin depends on no slot NUMBER: every element it draws carries the slot it was read from, and a click goes back
- * to that slot. Roles only decide where an item is drawn (sidebar, list or card, bottom bar).
+ * Which of Hypixel's real Bazaar menus is open, decided from the container's title AND its items: pure string work, never throws.
+ * A page is reported only when its title matches a known format AND an item that page always carries is there; anything else is {@link Kind#UNKNOWN} and {@code BazaarReskin} leaves that menu to Hypixel's GUI. Sign screens are never touched.
+ * No slot NUMBER matters: every drawn element carries the slot it was read from and a click goes back to it. Left to Hypixel on purpose: Confirm Instant Buy, Bazaar Settings, Bazaar History.
  */
 public final class BazaarPages {
 
@@ -96,11 +66,8 @@ public final class BazaarPages {
     /** "A ➜ B": group and product pages. Both halves bounded; "(1/3) " page prefixes are inside the first. */
     static final Pattern ARROW_TITLE = Pattern.compile("^(.{1,48}) ➜ (.{1,48})$");
     /**
-     * "Wheat ➜ Instant Buy", and every cut of it. Hypixel cuts a container title at about 32 characters: titles in
-     * killer560's logs stop at 30-31 visible characters ("Enchanted Pufferfish ➜ Instant", "Enchanted Gunpowder ➜
-     * Instant B", "EXP Bottles ➜ Titanic Experienc"), so for any product name of 17 or more characters the suffix is
-     * cut. Group 1 is the product name; the suffix may be any non-empty start of "Instant Buy". A title cut before the
-     * arrow is {@link #instantBuyCut}'s job.
+     * "Wheat ➜ Instant Buy" and every cut of it: Hypixel cuts a container title at about 32 characters, so for a product name of 17 or more characters the suffix is cut.
+     * Group 1 is the product name; the suffix may be any non-empty start of "Instant Buy". A title cut before the arrow is {@link #instantBuyCut}'s job.
      */
     static final Pattern INSTANT_BUY_TITLE = Pattern.compile("^(.{1,48}) ➜ I(?:n(?:s(?:t(?:a(?:n(?:t(?: (?:B(?:uy?)?)?)?)?)?)?)?)?)?$");
     /** The full suffix every Instant Buy title starts out with, before Hypixel cuts it. */
@@ -259,13 +226,8 @@ public final class BazaarPages {
         return false;
     }
 
-    // ---- quantity presets ("How many do you want?" and Instant Buy) ---------------------------------------------------
 
-    /**
-     * Named quantity presets. The buy order step showed "Get me a stack!", "A big stack!", "One thousand!" (wiki);
-     * on 2026-10-20 killer560's client showed it as "Buy only one!", "Buy 4!", "Buy 32!" beside Custom Amount, so the
-     * Instant Buy names and the "Buy N!" shape ({@link #BUY_N}) are presets on both pages.
-     */
+    /** Named quantity presets (Buy only one!, Buy 4!, Buy 32!, Get me a stack!...): the Instant Buy names and the "Buy N!" shape ({@link #BUY_N}) are presets on both pages. */
     public static final List<String> AMOUNT_PRESETS = List.of("Get me a stack!", "A big stack!", "One thousand!",
             "Buy only one!", "Buy a stack!", "Fill my inventory!");
     /** "Buy 4!", "Buy 32!", "Buy 1,024!": a preset whose name states its amount. */
@@ -407,12 +369,8 @@ public final class BazaarPages {
     }
 
     /**
-     * Whether {@code title} (color-stripped, trimmed) is the Instant Buy page of {@code productName}, allowing for
-     * Hypixel's cut: either the whole "&lt;name&gt; ➜ Instant Buy", or a start of it at least {@link #CUT_TITLE_MIN} long.
-     * A cut product name is only ever accepted as the start of THIS product's title, so a page for another product
-     * whose name shares the first characters still needs those characters to be followed by exactly what this one's
-     * are. (Two products whose names agree on their first ~30 characters cannot be told apart by title at all; the
-     * flipper only reaches this page from the product page it verified by the product item's full name.)
+     * Whether {@code title} (color-stripped, trimmed) is the Instant Buy page of {@code productName}, allowing for Hypixel's cut: the whole "&lt;name&gt; ➜ Instant Buy", or a start of it at least {@link #CUT_TITLE_MIN} long.
+     * A cut name is accepted only as the start of THIS product's title. Two products agreeing on their first ~30 characters cannot be told apart by title.
      */
     public static boolean isInstantBuyTitleFor(String title, String productName) {
         if (title == null || productName == null || productName.isBlank()) {

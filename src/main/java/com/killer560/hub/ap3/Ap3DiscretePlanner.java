@@ -4,32 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Plans an align with DISCRETE keyboard input only. Every tick is one of the real key combinations - forward/back in
- * {-1, 0, +1}, strafe in {-1, 0, +1}, sneak on or off - through vanilla's own pipeline (the 0.98, the diagonal mapping,
- * the sneak multiplier); there is no fractional stick value anywhere. killer560's real Hypixel test of fda6ad4
- * (2026-09-21, 19:02): 14 server position corrections in 2 seconds during ONE align - the server reconstructs which
- * key combination could have produced each position delta and sets you back when none can, and "3% of S" is no key.
+ * Plans an align with discrete keyboard input only. Every tick is one of the real key combinations (forward/back and
+ * strafe in {-1, 0, +1}, sneak on or off) through vanilla's own pipeline; there is no fractional stick value, because
+ * the server sets you back when no key combination could have produced a position delta.
  * <p>
- * <b>Why keys alone cannot land to a thousandth, and what does.</b> With no more input, a press's whole slide is
- * {@code a / (1 - f)} of displacement whenever it is pressed (friction is linear), so the rest position of any key
- * sequence is a coarse lattice - 0.42 blocks a sneak tap at his speed - minus the tail the 0.003 zeroing rule cuts
- * off, which is only 0.0036-0.0066. A key sequence therefore lands within a few thousandths at best, exactly what
- * the other key-based mods manage (the reference public ~0.01, SeX5 ~0.005). The free continuous variable is the YAW the keys
- * are interpreted at: a W tap at yaw {@code t} slides {@code a / (1 - f)} in direction {@code t}, any direction, and the
- * yaw AP3 sends is already its own bounded-step running value (the walk lock). So the fine phase is: two taps, each
- * of a fixed size (sneak or full, straight key) and a chosen direction, turning at most {@link Model#yawStepCap}
- * degrees a tick between them - a triangle that closes on the point - solved on the EXACT simulation (zeroing tail
- * and all) with Newton's method to ~1e-7, or one tap when the remaining error is already one tap long. A human turning
- * while tapping is what the server sees. The nearest of W/A/S/D to the wanted direction is used so the turn stays
- * small. The coarse phase (running in, braking) is an exhaustive joint look-ahead over all 17 key combinations at the
- * current yaw, scored by the rest position.
+ * Keys alone land only on a coarse lattice (a press's whole slide is {@code a / (1 - f)}, minus the tail the 0.003
+ * zeroing rule cuts off), a few thousandths at best. The free continuous variable is the yaw the keys are
+ * interpreted at, so the fine phase is two taps, each of a fixed size and a chosen direction, turning at most
+ * {@link Model#yawStepCap} degrees a tick between them, solved on the exact simulation with Newton's method, or
+ * one tap when the remaining error is already one tap long. The nearest of W/A/S/D to the wanted direction keeps the
+ * turn small. The coarse phase (running in, braking) is an exhaustive joint look-ahead over all 17 key combinations at
+ * the current yaw, scored by the rest position.
  * <p>
- * No Minecraft types: the offline harness ({@code wave/AlignSimDiscrete.java}) runs this exact code against an
- * independent copy of the vanilla step. Every physics constant is {@link Ap3AlignMath}'s (26.1.2 bytecode); the
- * trig functions are injected so the game uses its own {@code Mth} table. Timing facts modeled (javap): sneak's
- * speed effect lags the key by ONE tick ({@code LocalPlayer.aiStep} computes {@code crouching} from
- * {@code isShiftKeyDown()} BEFORE {@code ClientInput.tick} installs the record); sprint continues only while the
- * record has a forward impulse and is never started here.
+ * No Minecraft types: the offline harness runs this exact code. Physics constants are {@link Ap3AlignMath}'s; the
+ * trig functions are injected so the game uses its own {@code Mth} table. Sneak's speed effect lags the key by one
+ * tick ({@code crouching} is computed before {@code ClientInput.tick} installs the record); sprint continues only
+ * while the record has a forward impulse and is never started here.
  */
 final class Ap3DiscretePlanner {
 
@@ -46,11 +36,9 @@ final class Ap3DiscretePlanner {
     static final int COARSE_DEPTH = 3;
 
     /**
-     * A hard wall-clock budget for one tick's planning (2026-10-26, killer560: "if an align walks into lava or something it
-     * lags my game to death"). The searches are bounded in count but not in time: off the ground (falling, a lava bounce)
-     * nothing lands, so Fast Align's solve walks its whole schedule space and the coarse look-ahead coasts every leaf for
-     * up to 60 ticks - 60-180 ms a tick in his 2026-10-26 23:15 and 23:17 logs. {@link #startBudget} arms it, the searches
-     * stop when it is spent and keep the best found, and {@link #budgetSpent} says so.
+     * A hard wall-clock budget for one tick's planning. The searches are bounded in count but not in time: off the
+     * ground (falling, a lava bounce) nothing lands, so they would walk their whole space. {@link #startBudget} arms
+     * it, the searches stop when it is spent and keep the best found, and {@link #budgetSpent} says so.
      */
     static final long PLAN_BUDGET_NANOS = 10_000_000L;
     private static long deadline = Long.MAX_VALUE;
@@ -114,17 +102,14 @@ final class Ap3DiscretePlanner {
         double sneakMul;
         double tolerance;
         Trig trig;
-        /** Whether the sent yaw can be steered (the rotation-send mixin is live); without it only keys at the camera
-         *  yaw are available and the fine phase is keys-only (a few thousandths at best). */
+        /** Whether the sent yaw can be steered (the rotation-send mixin is live); otherwise the fine phase is keys-only. */
         boolean yawSteerable = true;
         /** Most the sent yaw moves in one tick, degrees. */
         double yawStepCap = 30.0;
         /**
          * Whether a forward press will START a sprint, not just continue one. Vanilla drops sprint on any tick with
-         * no forward impulse, and begins one again the next time forward goes in WITH the sprint key down - and his
-         * key is read from the keyboard every frame, so during a hand-entered align every W after a sneak tap is a
-         * sprinting W. Without this the model expects a 1.0x push and the game gives 1.3x (his 2026-09-22 log:
-         * "model 0.39200, actual 0.50960"), the plan misses by 0.11 a tick, and the align takes 16 ticks instead of 3.
+         * no forward impulse and restarts it when forward goes in with the sprint key down, so with the key held
+         * every W after a sneak tap is a sprinting W (a 1.3x push the model must expect).
          */
         boolean sprintKeyHeld;
 
@@ -606,7 +591,7 @@ final class Ap3DiscretePlanner {
      * closer (or, when it cannot improve, the best two-tap plan is followed as progress).
      */
     /** A slide that already ends inside the tolerance but not this close is still refined when a tap or two can land
-     *  ten times closer within a few more ticks - killer560: 0.001 is what he settles for, not what he wants. */
+     *  ten times closer within a few more ticks. */
     static final double REFINE_ABOVE = 1.0E-4;
     static final int REFINE_EXTRA_TICKS = 3;
 
@@ -642,10 +627,8 @@ final class Ap3DiscretePlanner {
         }
         Plan fine = null;
         if (m.yawSteerable) {
-            // Combined (killer560, 2026-09-21: "you should be able to change angle as well as crouch and all the other
-            // things ... if it makes it faster"): the turned one- and two-tap solves AND the exhaustive key+sneak search
-            // at the current yaw all compete, and of the ones that land inside the tolerance the one at rest soonest
-            // wins (then the closer one).
+            // The turned one- and two-tap solves and the exhaustive key+sneak search at the current yaw all compete;
+            // of those that land inside the tolerance the one at rest soonest wins, then the closer one.
             fine = oneTapPlan(s, m);
             Plan two = twoTapPlan(s, m);
             if (two != null && (fine == null || better(two, fine))) {

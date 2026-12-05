@@ -4,9 +4,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 
 /**
- * The Dungeon Breaker's guard hook: a click on a block {@link BreakerGuard} protects never starts a dig. The charges
- * are the tracked count of {@link BreakerCharges}. The old client-side zero ping was removed 2026-11-11: vanilla's
- * startDestroyBlock already removes a block the held tool breaks in one hit, so it never acted.
+ * The Dungeon Breaker's guard hook: a click on a block {@link BreakerGuard} protects never starts a dig. The charges are the
+ * tracked count of {@link BreakerCharges}.
  */
 public final class DungeonBreakerFeature {
 
@@ -28,9 +27,8 @@ public final class DungeonBreakerFeature {
         LOGGER.info(fmt, args);
     }
 
-    /** Called from {@code DungeonBreakerMixin} at the HEAD of {@code startDestroyBlock}: true when the click must
-     *  not start a dig at all (nothing sent, nothing predicted) because a Dungeon Breaker with charges is in hand and
-     *  {@link BreakerGuard} protects the block (a Fairy room, or a secret with "Don't break secrets" on). */
+    /** Called from {@code DungeonBreakerMixin} at the HEAD of {@code startDestroyBlock}: true when the click must not start a dig
+     *  (nothing sent, nothing predicted) because a Dungeon Breaker with charges is in hand and {@link BreakerGuard} protects the block. */
     public static boolean shouldBlockStart(BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || client.player == null || client.level == null) {

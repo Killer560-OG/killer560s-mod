@@ -12,14 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted settings for killer560's item 8.1 - the custom Auction House browser, Bazaar browser, and
- * "Create BIN Auction" Listing Helper (see {@link AuctionHouseFeature}, {@code BazaarFeature},
- * {@code ListingHelperFeature}). One config file for all three sub-features since they're one requested
- * item, living in the New tab together. Every field here survives a restart.
- * <p>
- * Auction House and Bazaar ship ON by default (killer560, 2026-09-27: "Turn auction house and bazaar
- * settings on by default"); the Listing Helper and the {@code /ah} command override stay OFF, unrelated
- * asks with their own reasoning below.
+ * Persisted settings for the custom Auction House browser, Bazaar browser and "Create BIN Auction" Listing Helper
+ * (see {@link AuctionHouseFeature}, {@code BazaarFeature}, {@code ListingHelperFeature}). Auction House and Bazaar
+ * default ON; the Listing Helper and the {@code /ah} command override default OFF.
  */
 public final class AuctionConfig {
 
@@ -61,10 +56,8 @@ public final class AuctionConfig {
         }
     }
 
-    /** killer560, 2026-09-27: "make the ah viewer have an option to toggle between auctions and bins" -
-     *  which half of {@code AuctionHouseApi}'s scanned listings {@code AuctionHouseScreen} shows. BIN is the
-     *  default so an upgrade from an older config (missing this key) keeps showing exactly what it always
-     *  showed before this existed. */
+    /** Which half of {@code AuctionHouseApi}'s scanned listings {@code AuctionHouseScreen} shows. BIN is the default so
+     *  an older config (missing this key) behaves as before. */
     public enum ListingMode {
         BIN("BINs"),
         AUCTION("Auctions");
@@ -81,32 +74,25 @@ public final class AuctionConfig {
 
     private static AuctionConfig instance;
 
-    // killer560, 2026-09-27: "Turn auction house and bazaar settings on by default."
-    // killer560, 2026-10-11: "for the bazaar and ah overlay make it so the toggle to the mod is also the toggle to the
-    // reskin not a separate toggle." Each is ONE switch: the API browser AND Hypixel's real menus drawn in its look.
-    // The old reskinRealBazaar (this file) and reskinRealAh (killer560smod-auction-house.json) are read once by
-    // load() - on if either was on - and never written again.
+    // Each reskin is ONE switch with the browser: the API browser AND Hypixel's real menus drawn in its look. The old
+    // reskinRealBazaar (this file) and reskinRealAh (killer560smod-auction-house.json) are read once by load() (on if
+    // either was on) and never written again.
     private boolean ahEnabled = false;
     private boolean bazaarEnabled = false;
     private boolean listingHelperEnabled = false;
-    /** killer560's item 8.1: "/ah replacement toggle" - OFF by default, real Hypixel /ah always still
-     *  reachable through the Hypixel AH button. */
+    /** "/ah replacement" toggle, OFF by default; the real /ah stays reachable through the Hypixel AH button. */
     private boolean overrideAhCommand = false;
-    /** The /bz override is gone (2026-10-07): killer560, "The custom bazaar menu should essentially fully replace the
-     *  bazaar ... So the command /killer560bz should only work with a booster cookie." /bz is always Hypixel's own
-     *  command now, and Hypixel's real Bazaar is drawn in this browser's look whenever {@link #bazaarEnabled} is on. */
+    // No /bz override: /bz is Hypixel's own command; its real Bazaar is drawn in this browser's look whenever {@link #bazaarEnabled} is on.
     /** Held, shows Hypixel's own Bazaar menu instead of the reskin. Left Alt by default; -1 = none. */
     private int bazaarVanillaKeyCode = 342;
     private int openAhKeyCode = -1;
     private int openBazaarKeyCode = -1;
-    // killer560, 2026-09-27: "have it default to low to high price."
     private SortMode lastSort = SortMode.PRICE_LOW;
     /** Last-picked rarity filter, uppercase Hypixel tier name (e.g. "LEGENDARY"), or "" for Any. */
     private String lastRarityFilter = "";
     private int lastMinPetLevel = 0;
     private BazaarSortMode lastBazaarSort = BazaarSortMode.VOLUME_HIGH;
-    /** killer560, 2026-09-27: "toggle between auctions and bins" - which half of the scan {@code
-     *  AuctionHouseScreen} shows. See {@link ListingMode}. */
+    /** Which half of the scan {@code AuctionHouseScreen} shows. See {@link ListingMode}. */
     private ListingMode lastListingMode = ListingMode.BIN;
     /** Last-picked AH category rail filter (Hypixel's own real {@code category} string, e.g. "weapon"),
      *  or "" for "All" - see {@code AuctionHouseScreen}'s category rail. */
@@ -132,15 +118,12 @@ public final class AuctionConfig {
         boolean migrated = false;
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
-            // The fallback must be the FIELD's default, not false. These default to true (killer560,
-            // 2026-09-27: "turn auction house and bazaar settings on by default") but load resolved a
-            // missing or malformed key to false - so a config written before those keys existed, or one
-            // with a typo'd key, silently turned both off and looked like the feature was broken.
+            // The fallback must be the FIELD's default (true), not false, or a config missing the key turns both off.
             cfg.ahEnabled = ConfigJson.getBool(obj, "ahEnabled", false);
             cfg.bazaarEnabled = ConfigJson.getBool(obj, "bazaarEnabled", false);
             cfg.listingHelperEnabled = ConfigJson.getBool(obj, "listingHelperEnabled", false);
             cfg.overrideAhCommand = ConfigJson.getBool(obj, "overrideAhCommand", false);
-            // One switch since 2026-10-11: a reskin that was on keeps the whole feature on.
+            // One switch: a reskin that was on keeps the whole feature on.
             if (obj.has("reskinRealBazaar")) {
                 cfg.bazaarEnabled |= ConfigJson.getBool(obj, "reskinRealBazaar", false);
                 migrated = true;
@@ -213,8 +196,7 @@ public final class AuctionConfig {
         return ahEnabled && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    /** Raw flag (ignores the Skyblock-Only gate) - used by settings UI so the toggle always reflects
-     *  what's actually saved, same reasoning as every other {@code XyzConfig}'s tab. */
+    /** Raw flag (ignores the Skyblock-Only gate), so the settings toggle reflects what is saved. */
     public synchronized boolean isAhEnabledRaw() {
         return ahEnabled;
     }

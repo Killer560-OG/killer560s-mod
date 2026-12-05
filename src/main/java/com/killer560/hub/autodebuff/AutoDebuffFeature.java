@@ -24,69 +24,26 @@ import net.minecraft.world.phys.Vec3;
 import java.util.function.Predicate;
 
 /**
- * M7 dragon debuff: prefire Last Breath, jump, Ice Spray on the spawn tick, then swap and hit it.
- *
- * <p>killer560's sequence, 2026-09-28: "prefire last breath then stop firing it before the drag spawns. Jump on
- * about 300ms pre it spawning then ice spray the tick it spawns. Then they swap to flay and hit it and follow it
- * until it either dies or goes outside the killbox. As mage its the same but mele weapon instead."
- *
- * <p><b>The timing is the feature.</b> {@code timeToSpawn} counts down in TICKS from 100, so 300ms is exactly six
- * of them, and there is no slack between the jump and the spray - if they drift apart the spray misses the spawn
- * tick and the whole sequence was pointless. That is why the lead is ping-aware rather than a hardcoded six, the
- * same choice Blood Camp already makes for the same reason.
- *
- * <p>Last Breath has to stop early, and that is not an arbitrary delay: the Ice Spray Wand must be in hand and
- * used ON the spawn tick, so the hotbar swap has to have already happened.
- *
- * <p><b>Classes.</b> Mage, Healer and Tank each have their own toggle. Archer and Berserker are never touched and
- * deliberately have no setting - they have no part in this. Healer and Tank finish with Flay (Soul Whip or
- * Flaming Flay, matched by item id so either tier works) paced to Flay's real 0.5s cooldown. Mage melees instead,
- * preferring Dark Claymore, then Midas' Sword, then a Hyperion - Chimera before Ultimate Wise, which are the same
- * item and differ only by the ultimate enchant, so the enchant is read rather than just the id.
- *
- * <p>Every interaction goes through {@link ActionGate}, so this can never share a tick with another automated
- * click, and it ticks on START_CLIENT_TICK because an interaction sent after the tick's own movement packet is an
- * order no vanilla client produces and an anticheat can see exactly that.
- *
- * <p><b>Not finished:</b> walking. Automatic pathing to the split, the melee classes following the dragon, and
- * the walk back to the P5 start on a death are not implemented here - AP3 exposes no public walk-to-point and
- * writing new movement for a boss fight is not something to improvise against the no-direct-movement rule. Until
- * that lands, this positions nothing and only acts when the dragon is already reachable.
+ * M7 dragon debuff: prefire Last Breath, jump, Ice Spray on the spawn tick, then swap and hit it (mage the same with a
+ * melee weapon). The timing is the feature: {@code timeToSpawn} counts ticks, there is no slack between jump and spray,
+ * so the lead is ping-aware. Every interaction goes through {@link ActionGate} on START_CLIENT_TICK.
+ * Not implemented: walking to the split or following the dragon; it only acts when the dragon is reachable.
  */
 public final class AutoDebuffFeature {
 
-    // Item ids, checked against hypixelskyblock.minecraft.wiki on 2026-09-28. SOUL_WHIP upgrades to FLAMING_FLAY
-    // with Wither Essence and both carry the Flay ability, so either tier is accepted.
+    // SOUL_WHIP upgrades to FLAMING_FLAY with Wither Essence and both carry the Flay ability, so either tier is accepted.
     private static final String LAST_BREATH = "LAST_BREATH";
     private static final String ICE_SPRAY_WAND = "ICE_SPRAY_WAND";
     private static final String[] FLAY_ITEMS = {"FLAMING_FLAY", "SOUL_WHIP"};
 
-    /**
-     * Every id here is compared through {@link ItemIdentity#family}, never with {@code equals}.
-     *
-     * <p>killer560 (2026-09-28): "if I set up a used item node with a Hyperion it should work with any of the
-     * other wither blade variant [...] whether they are starred or not starred [...] and if they're recombed or
-     * not. Same with the spirit sceptre and any other items that might get used." That applies here as much as
-     * to a route node - this feature also picks an item out of the hotbar by id.
-     *
-     * <p>Two real gaps this closes, both checked against Hypixel's own item list (2026-09-28) rather than
-     * assumed. A fragged Midas' Sword is {@code STARRED_MIDAS_SWORD}, so the plain {@code equals} never found
-     * one; same for {@code STARRED_LAST_BREATH}. And the mage swap only ever looked for a Hyperion, so an
-     * Astraea, Scylla or Valkyrie with the same ultimate enchant was ignored. The wither blades turn out to have
-     * no starred form at all - only 30 items do - so the star handling and the family handling are genuinely two
-     * separate fixes rather than one.
-     *
-     * <p>Recombobulating was never a factor: it changes an item's rarity, not its id.
-     */
-    /** Mage's melee preference, best first. The Hyperions differ only by ultimate enchant. */
+    /** Ids are compared through {@link ItemIdentity#family}, never {@code equals}, so starred, fragged and recombed variants match. */
     private static final String DARK_CLAYMORE = "DARK_CLAYMORE";
     private static final String MIDAS_SWORD = "MIDAS_SWORD";
     private static final String HYPERION = "HYPERION";
     private static final String ULTIMATE_CHIMERA = "ultimate_chimera";
     private static final String ULTIMATE_WISE = "ultimate_wise";
 
-    /** Flay's real cooldown is 0.5s and costs no mana, so ten ticks is as fast as it legitimately goes. Clicking
-     *  faster than the cooldown is precisely the part a hand could not produce. */
+    /** Flay's real cooldown is 0.5s and costs no mana, so ten ticks is as fast as it legitimately goes. */
     private static final int FLAY_COOLDOWN_TICKS = 10;
 
     /** Vanilla's own swing rate, held to for the same reason. */
@@ -125,7 +82,7 @@ public final class AutoDebuffFeature {
         if (!cfg.isEnabled()) {
             return;
         }
-        // M7 only - killer560: "It doesn't work in f7 as there is no p5."
+        // M7 only: F7 has no p5.
         if (!DungeonState.isInDungeon() || !isMasterFloorSeven() || !P5State.inP5()) {
             reset();
             return;
@@ -193,13 +150,8 @@ public final class AutoDebuffFeature {
         }
     }
 
-    /**
-     * Whether the dragon is still somewhere this class can actually hit it.
-     *
-     * <p>killer560: mage has "infinite range since they are on mage in a sence", so for mage this only asks
-     * whether it is still a live target. The melee classes have to be on it, which is why they are the ones that
-     * have to follow it.
-     */
+    /** Whether the dragon is still somewhere this class can hit it. Mage has effectively infinite range, so for mage this
+     *  only asks whether it is a live target; the melee classes have to be on it. */
     private static boolean inKillbox(LocalPlayer player, WitherDragon dragon) {
         if (P5State.selfClass() == DungeonClass.MAGE) {
             return dragon.health() > 0f;
@@ -220,10 +172,9 @@ public final class AutoDebuffFeature {
         };
     }
 
-    /** Ping turned into ticks, so that 300ms stays 300ms on a real connection. The whole measured round trip
-     *  ({@link com.killer560.hub.util.PingTracker#automationMs}), not half: the spawn countdown is one way behind the
-     *  server and the spray takes one way to arrive. Until 2026-10-11 this read the tab-list latency, about 1 ms on
-     *  Hypixel, which rounded to no lead at all. */
+    /** Ping turned into ticks, so 300 ms stays 300 ms on a real connection. The whole measured round trip ({@link
+     *  com.killer560.hub.util.PingTracker#automationMs}), not half: the spawn countdown is one way behind the server and
+     *  the spray takes one way to arrive. */
     static int leadOffset(Minecraft client, AutoDebuffConfig cfg) {
         int offset = cfg.getManualOffsetTicks();
         if (cfg.isPingCompensation() && client.getConnection() != null && client.player != null) {
@@ -285,12 +236,8 @@ public final class AutoDebuffFeature {
     }
 
     /**
-     * Jumps by holding the real jump key for a tick.
-     *
-     * <p>Not {@code jumpFromGround} and not a velocity write: the standing rule is discrete key presses only,
-     * because Hypixel reconstructs which key combination could have produced a position delta and sets you back
-     * when none can. A jump the game performs itself from a held key is a jump; one written into the player is a
-     * position it cannot explain.
+     * Jumps by holding the real jump key for a tick: never {@code jumpFromGround} or a velocity write, since Hypixel sets
+     * you back when no key combination explains a position delta.
      */
     private static void pressJump(Minecraft client) {
         if (client.options != null) {

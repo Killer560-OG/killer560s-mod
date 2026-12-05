@@ -19,15 +19,9 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * The Auto Routes Progress HUD (killer560, 2026-10-15: "add a toggle to show what percent done with a rooms auto routes you
- * are as a hud. If using auto clear have a list of the rooms it is going to do in order with a total percent at the top and
- * a configurable amount of rooms it shows it is about to do").
- * <p>
- * Two shapes. With no planner running it is one line: the room you are in, how far its route got this run, and the node
- * count. While Auto Clear, Auto Secret or Dungeon Autopilot runs it is the plan: the planner's name and the whole run's
- * percent at the top, then the room it is on (with that room's route percent once its route has started), then the next
- * {@link AutoRoutesConfig#getProgressHudRooms()} rooms in the order the planner chose them, and a "+N more" line for the
- * rest. The queue is {@link RunPlan}, which each planner fills from its own ordering at the moment it picks.
+ * The Auto Routes Progress HUD. With no planner running: one line (room, route progress, node count). While Auto Clear,
+ * Auto Secret or Autopilot runs: the plan (planner and whole-run percent, the room under way, the next
+ * {@link AutoRoutesConfig#getProgressHudRooms()} rooms, "+N more"), read from {@link RunPlan}.
  */
 public final class AutoRoutesProgressHud {
 
@@ -60,7 +54,7 @@ public final class AutoRoutesProgressHud {
      */
     static List<Line> planLines(RunPlan.Snapshot plan, int upcoming, Function<String, int[]> progress) {
         List<Line> out = new ArrayList<>();
-        // The planner's estimate of the time the rest takes, counting down (killer560, 2026-10-18); none without one.
+        // The planner's estimate of the time the rest takes, counting down; none without one.
         double left = plan.secondsLeft(System.currentTimeMillis());
         out.add(new Line(plan.source().label() + " " + plan.percent() + "%  (" + plan.done() + "/" + plan.total() + ")"
                 + (Double.isNaN(left) || plan.rooms().isEmpty() ? "" : "  ~" + RunPlan.clock(left) + " left"),
@@ -198,8 +192,7 @@ public final class AutoRoutesProgressHud {
                     || !cfg.isProgressHud()) {
                 return;
             }
-            // Built once per frame (fps-auto-1015): render() and the box's width() and height() each rebuilt them,
-            // a room lookup and string building three times a frame; with nothing to show nothing is laid out.
+            // Built once per frame: render() and the box's width() and height() would each rebuild them.
             List<Line> l = lines();
             if (l.isEmpty()) {
                 return;
@@ -211,7 +204,7 @@ public final class AutoRoutesProgressHud {
                 frameLines = null;
             }
         } catch (RuntimeException e) {
-            // never take the HUD frame down over a status line
+
         }
     }
 

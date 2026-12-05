@@ -67,18 +67,17 @@ public class Killer560ModClient implements ClientModInitializer {
 
     private static final Logger LOGGER = ModLog.get("killer560smod");
     private static boolean editKeyWasDown = false;
-    /** Whether he was typing at the previous Edit HUD key poll - see checkHudEditKeybind. */
+    /** Whether the player was typing at the previous Edit HUD key poll - see checkHudEditKeybind. */
     private static boolean editKeyTypingLastTick = false;
-    // /language opens the menu with the Translate feature's drawer open (ModScreen.atTab takes a category or a
-    // feature name; by name, since indexes went stale whenever a category moved).
+    // /language opens the menu with the Translate feature's drawer open (ModScreen.atTab takes a category or feature name).
     private static final String TRANSLATE_TAB = "Translate";
 
     @Override
     public void onInitializeClient() {
         com.killer560.hub.util.BootTimer.begin();
         ModCompatibility.refuseIfFirmamentPresent();
-        // The shared record store's account, read once on this (the client) thread so a record touched from another
-        // thread later still finds its account folder (SharedRecords.accountId).
+        // The shared record store's account, read once on the client thread so a record touched from another thread
+        // still finds its account folder (SharedRecords.accountId).
         com.killer560.hub.shared.SharedRecords.accountId();
 
         // Before anything reads a setting: sweep every killer560smod-* file and folder out of the config root into
@@ -90,20 +89,15 @@ public class Killer560ModClient implements ClientModInitializer {
         // Copies setting changes into the active profile and imports zips dropped into the profile import folder.
         com.killer560.hub.profiles.ProfileManager.startBackgroundTasks();
 
-        // The one startup line worth keeping, and the only thing this class logs now: which jar is actually
-        // running. Four instances have been caught two builds behind with an unpromoted .jar.pending, and the
-        // legit and cheat variants are indistinguishable once installed - so say it once, in the log the bug
-        // report zip already collects.
+        // The one startup line: which jar is actually running (a stale .jar.pending, or legit versus cheat, cannot
+        // be told apart once installed), in the log the bug report zip collects.
         LOGGER.info("Killer560's Mod starting: {} variant, {} build",
                 BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit",
                 BuildVariant.DEV_TOOLS ? "dev" : "release");
 
-        // util/ChatColors carries the 16 legacy color RGB values by hand, because Minecraft 26.2 deleted
-        // ChatFormatting.getColor() and there is nothing left to ask. A wrong entry would compile, draw a
-        // plausible-looking color and never be noticed - so on the version that still HAS the real method,
-        // check the table against it and say so loudly if they ever disagree. On 26.2 the check cannot run and
-        // returns nothing, which is why the log line below says which version it spoke for rather than
-        // reporting a pass it did not earn.
+        // util/ChatColors carries the 16 legacy color RGB values by hand, because 26.2 removed
+        // ChatFormatting.getColor(). On the version that still has it, check the table against it and log loudly on a
+        // mismatch. On 26.2 the check cannot run, so the log line says which version it spoke for.
         if (BuildVariant.DEV_TOOLS) {
             List<String> chatColorProblems = McCompat.verifyChatColors();
             if (!chatColorProblems.isEmpty()) {
@@ -112,23 +106,15 @@ public class Killer560ModClient implements ClientModInitializer {
             }
         }
 
-        // THE ACTION GATE GOES FIRST, and the order is the whole point.
-        //
-        // Every automated interaction in this mod now runs on START_CLIENT_TICK, because an interaction sent
-        // after the tick's own movement packet is an order no vanilla client produces and a server can see it
-        // (measured 2026-09-27: 808 violations from Breaker Aura on END_CLIENT_TICK, zero on START; 17 from
-        // Secret Triggerbot, zero after). The gate observes on START_CLIENT_TICK too, and it ROLLS the
-        // per-tick want list - so if any actor's handler were registered before this one, it would ask for the
-        // tick and then have its request wiped by the roll, and the priority yielding would quietly stop
-        // working. Fabric runs handlers in registration order, so registering here, before any feature, is
-        // what makes that impossible rather than merely unlikely.
-        //
-        // It used to live in DungeonExtrasFeature.register(), which runs a hundred lines below several of
-        // those actors.
+        // THE ACTION GATE GOES FIRST. Every automated interaction runs on START_CLIENT_TICK, because one sent after
+        // the tick's own movement packet is an order no vanilla client produces. The gate also observes on
+        // START_CLIENT_TICK and rolls the per-tick want list, so an actor whose handler registered before it would
+        // have its request wiped and priority yielding would stop working. Fabric runs handlers in registration
+        // order, so it registers before any feature.
         com.killer560.hub.util.ScreenRestore.init();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ActionGate.onClientTick",
                 com.killer560.hub.util.ActionGate::onClientTick));
-        // Right after it: a camera lease nobody renewed gives the body back under the view (viewback-1201).
+        // Right after it: a camera lease nobody renewed gives the body back under the view.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ViewFreeze.startTick",
                 com.killer560.hub.util.ViewFreeze::startTick));
 
@@ -139,7 +125,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.compat.McRender.registerBatching();
         com.killer560.hub.compat.McRender.registerTextWidths();
         com.killer560.hub.autodebuff.AutoDebuffFeature.register();
-        // The first-launch tour over the title screen (killer560, 2026-11-01).
+        // The first-launch tour over the title screen.
         com.killer560.hub.intro.IntroLauncher.register();
         // The sim's entry point is the title screen's "Dungeon Sim" row, which MainMenuTitleLayout
         // places under Multiplayer - so there is nothing to register here.
@@ -148,12 +134,11 @@ public class Killer560ModClient implements ClientModInitializer {
         // Per-tick pings from the sim's server, as Hypixel sends them: what util/ServerLag measures stalls by.
         com.killer560.hub.roomsim.SimServerTicks.register();
         com.killer560.hub.util.ServerLag.register();
-        // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post, grim-post-autopilot-1016).
+        // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post).
         com.killer560.hub.util.HotbarSelect.register();
         com.killer560.hub.util.BeforeMove.register();
         com.killer560.hub.roomsim.SimSpiritSceptre.register();
-        // Only so the Terminator's own arrows can be recognized when they land - that is what arms Salvation
-        // now that the shot is real entities instead of a ray cast. Nothing else in this file needs it.
+        // Lets the Terminator's own arrows be recognized when they land, which arms Salvation.
         com.killer560.hub.roomsim.SimTerminator.register();
         com.killer560.hub.roomsim.SimPuzzleSolvedLine.register();
         com.killer560.hub.roomsim.SimWorld.register();
@@ -163,9 +148,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.roomsim.SimPauseEntry.register();
         com.killer560.hub.roomsim.SimSurvival.register();
         com.killer560.hub.roomsim.FloorSizeLog.register();
-        // Started without waiting for a screen to ask for it: reading it is slow enough to matter, so by the time he
-        // opens the sim it is done. But once the title screen is up rather than during the game's own loading, which
-        // it only competed with (fps-sim-1015, util/AfterStartup).
+        // Started without waiting for a screen to ask: reading it is slow, so it is done by the time the sim opens.
+        // Runs once the title screen is up, not during the game's own loading (util/AfterStartup).
         com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync);
         com.killer560.hub.roomsim.SimItems.register();
         com.killer560.hub.roomsim.SimCoop.register();
@@ -174,11 +158,10 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.roomsim.SimMobs.register();
         com.killer560.hub.roomsim.SimSecretItems.register();
         com.killer560.hub.roomsim.SimRun.register();
-        // The F7 boss in the sim (doc-boss-1101): its own package, after the sim it builds into.
+        // The F7 boss in the sim: its own package, after the sim it builds into.
         com.killer560.hub.bosssim.BossSim.register();
-        // The sim's Catacombs sidebar. Without it DungeonState sees no dungeon inside the sim, and every
-        // feature that gates on it - the live map, secret waypoints, every solver, the timers, the score -
-        // stays switched off there.
+        // The sim's Catacombs sidebar. Without it DungeonState sees no dungeon in the sim and every feature gated on
+        // it stays off there.
         com.killer560.hub.roomsim.SimSidebar.register();
         com.killer560.hub.roomsim.SimTabList.register();
         com.killer560.hub.roomsim.SimClass.register();
@@ -199,11 +182,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.roomsim.SimRoomDrills.HUD);
         com.killer560.hub.roomsim.SimResetCommand.register();
         com.killer560.hub.roomsim.SimLoadout.register();
-        // SimMimicRenderer is deliberately gone. It outlined every chest that could be the mimic, and because
-        // SimSecrets registers each placed secret chest as a candidate that was every secret chest on the
-        // floor, drawn whether or not Secret Waypoints was switched on - killer560 (2026-09-30): "dont have
-        // the secrets highlighted unless my secret highlight setting is on. just my secret highlight setting
-        // should work on this sim." The sim has no highlighter of its own now; Secret Waypoints is the only one.
+        // The sim has no secret highlighter of its own; Secret Waypoints is the only one.
         // The sim's puzzles. Each owns its own arena and its own failure rule; they do nothing outside the sim.
         com.killer560.hub.roomsim.SimSecrets.register();
         com.killer560.hub.roomsim.SimRoomLevers.register();
@@ -211,9 +190,6 @@ public class Killer560ModClient implements ClientModInitializer {
         // Creeper Beams draws a beam between the two ends of each pair it has joined.
         com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.registerRender();
         com.killer560.hub.roomsim.SimWhere.register();
-        // /mage (dev builds only): re-captures the room he stands in into the sim's room library.
-        // /mage (roomsim/RoomCapture, the one-room re-capture) was removed on 2026-11-01: it re-captured Mage and had no
-        // other use (killer560: "look for old code we dont need for things like /mage").
         // The always-on map logger: skulls in each dungeon room, for checking captures against (dev builds only).
         com.killer560.hub.maplog.MapLogger.register();
         com.killer560.hub.roomsim.puzzles.SimBlazePuzzle.register();
@@ -290,8 +266,7 @@ public class Killer560ModClient implements ClientModInitializer {
             com.killer560.hub.testing.TestingCommands.register();
         }
         if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-            // The Mining category's features pulled from staging-mining-3 (killer560, 2026-11-04: mining ships before 2.0
-            // now). No macros: Auto Nucleus Run and Lobby Swapper stay on the staging branch.
+            // The Mining category's features. No macros: Auto Nucleus Run and Lobby Swapper stay on staging.
             com.killer560.hub.mining.profit.MiningProfitTracker.register();
             com.killer560.hub.mining.nucleus.NucleusRunProfitTracker.register();
             com.killer560.hub.mining.chmap.ChDiscovery.register();
@@ -340,7 +315,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.pathfinding.PathfindingFeature.register();
         com.killer560.hub.chocolatefactory.ChocolateFactoryHelper.register();
         com.killer560.hub.accadvisor.AccessoryAdvisor.register();
-        com.killer560.hub.gardenplotmenu.GardenPlotMenu.register(); // Remove for 2.0, restore after (state file garden-plot-menu-1126)
+        com.killer560.hub.gardenplotmenu.GardenPlotMenu.register(); // Remove for 2.0, restore after
         com.killer560.hub.chestvalue.ChestValue.register();
         com.killer560.hub.craftcost.CraftCost.register();
         HudElementRegistry.register(new com.killer560.hub.witherdragons.WitherDragonsFeature.DragonTimersHudElement());
@@ -373,7 +348,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.autoroutes.AutoRoutesKeybinds.register();
         com.killer560.hub.autoroutes.AutoRoutesEditInput.register();
         com.killer560.hub.autoclear.AutoClearFeature.register();
-        // Every Spirit Sceptre bat's life (log only, both builds). The Bat Test (/test) was removed on 2026-11-01.
+        // Every Spirit Sceptre bat's life (log only, both builds).
         com.killer560.hub.autoclear.BatLog.register();
         com.killer560.hub.util.CommandTreeRefresh.watch(() -> com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabledRaw());
         com.killer560.hub.autosecret.AutoSecretFeature.register();
@@ -388,9 +363,9 @@ public class Killer560ModClient implements ClientModInitializer {
         // /ap3 and /ar are gated on their feature; re-add them to tab completion when it is switched on in game.
         com.killer560.hub.util.CommandTreeRefresh.watch(() -> com.killer560.hub.ap3.Ap3Config.getInstance().isEnabledRaw());
         com.killer560.hub.util.CommandTreeRefresh.watch(() -> com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabledRaw());
-        // Seven always-on overlays, formerly Gui mixins that crashed 26.2 at startup (see GuiOverlays).
+        // Seven always-on overlays (HUD layers, not Gui mixins, which crashed 26.2 at startup; see GuiOverlays).
         com.killer560.hub.hud.GuiOverlays.register();
-        // Session Recorder (2026-10-19): records feature log lines to a file while switched on; never acts on the game.
+        // Session Recorder: records feature log lines to a file while switched on; never acts on the game.
         com.killer560.hub.sessionrecorder.SessionRecorder.register();
         com.killer560.hub.gui.MenuCloseFade.register();
         // Custom Crosshair wraps vanilla's crosshair HUD layer (no Gui mixin, so nothing to break on 26.2).
@@ -426,7 +401,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.bridge.BridgeFeature.register();
         com.killer560.hub.melody.MelodyTrackerFeature.register();
         com.killer560.hub.interop.SharingDefaults.applyOnce();
-        // Auto Leap Out replaced by the reference AutoLeap port (fast leap + auto leaps) and the separate i4 leap.
         com.killer560.hub.fastleap.FastLeapFeature.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("QueueLeap.onEndTick", com.killer560.hub.fastleap.QueueLeap::onEndTick));
@@ -436,7 +410,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.puzzlesolvers.BoulderSolverFeature.register();
         // Before the Quiz Solver and Auto Quiz: Oruo's line moves the shared state first, so they read it on that line.
         com.killer560.hub.puzzlesolvers.QuizState.register();
-        com.killer560.hub.puzzlesolvers.QuizLog.register();   // always on, log only ([QuizLog], 2026-10-18)
+        com.killer560.hub.puzzlesolvers.QuizLog.register();   // always on, log only
         com.killer560.hub.puzzlesolvers.QuizSolverFeature.register();
         HudElementRegistry.register(new com.killer560.hub.puzzlesolvers.QuizSolverFeature.TimerHudElement());
         com.killer560.hub.puzzlesolvers.IceFillSolverFeature.register();
@@ -486,7 +460,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(new com.killer560.hub.quiver.QuiverDisplayFeature.QuiverHudElement());
         com.killer560.hub.inventoryhud.InventoryHudFeature.register();
         HudElementRegistry.register(com.killer560.hub.inventoryhud.InventoryHudFeature.InventoryHudElement.INSTANCE);
-        // Armor HUD (2026-11-03): worn armor and the cached Skyblock equipment.
+        // Armor HUD: worn armor and the cached Skyblock equipment.
         com.killer560.hub.armorhud.ArmorHudFeature.register();
         HudElementRegistry.register(com.killer560.hub.armorhud.ArmorHudFeature.Element.INSTANCE);
         HudElementRegistry.register(com.killer560.hub.realtime.RealTimeFeature.RealTimeHudElement.INSTANCE);
@@ -514,13 +488,12 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.slotbinds.SlotBindsFeature.register();
         com.killer560.hub.partycommands.PartyCommandsFeature.register();
         com.killer560.hub.autokick.AutoKickFeature.register();
-        // "/autokick populate [player]" - killer560's own request (2026-09-27): populate the per-floor
-        // target times from a real Hypixel clear time instead of guessing. See AutoKickCommands' own doc.
+        // "/autokick populate [player]" fills the per-floor target times from a real Hypixel clear time.
         com.killer560.hub.autokick.AutoKickCommands.register();
-        // Custom Party Finder (/pf), killer560's to-do item 1 (2026-10-18).
+        // Custom Party Finder (/pf).
         com.killer560.hub.lfg.LfgFeature.register();
         com.killer560.hub.lfg.LfgCommands.register();
-        // Auto Accept Invites (killer560, 2026-10-20); after PartyTracker, whose party it reads.
+        // Auto Accept Invites, after PartyTracker, whose party it reads.
         com.killer560.hub.partyinvites.AutoAcceptInvitesFeature.register();
         com.killer560.hub.doorkeys.DoorKeysFeature.register();
         com.killer560.hub.clicksound.ClickSounds.register();
@@ -532,7 +505,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.p4platform.P4PlatformHighlightFeature.register();
         com.killer560.hub.diorite.DioriteGlassFeature.register();
         com.killer560.hub.partyfinder.PartyFinderOverlay.register();
-        // Class Selection Overlay removed 2026-11-01 (its settings went first; killer560 did not know what it was for).
         com.killer560.hub.commandkeybinds.CommandKeybindsFeature.register();
         com.killer560.hub.inventorysearch.InventorySearchFeature.register();
         com.killer560.hub.autoreclaim.AutoReclaimFeature.register();
@@ -547,10 +519,10 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.abilitycooldown.AbilityCooldownFeature.register();
         HudElementRegistry.register(new com.killer560.hub.abilitycooldown.AbilityCooldownFeature.CooldownHudElement());
         if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-            // Pre-2.0 mining features (to-do Doc 2026-11-01): Commission HUD, Pickobulus Estimate, Ability Ready Alert,
-            // Carpet Highlighter, Mithril As Stone, Titanium Highlight, Raffle Ticket Highlight.
+            // Commission HUD, Pickobulus Estimate, Ability Ready Alert, Carpet Highlighter, Mithril As Stone,
+            // Titanium Highlight, Raffle Ticket Highlight.
             com.killer560.hub.miningqol.MiningQolFeatures.register();
-            // Crystal Hollows powder grinding (2026-11-03): treasure chests, lockpick helper, powder tracker, 2x powder.
+            // Crystal Hollows powder grinding: treasure chests, lockpick helper, powder tracker, 2x powder.
             com.killer560.hub.powdermining.PowderMiningFeatures.register();
         }
         com.killer560.hub.collectiontracker.CollectionTracker.register();
@@ -598,8 +570,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.imagepreview.ImagePreviewFeature.register();
         com.killer560.hub.gfs.LegitGfs.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            // Zero Ping Etherwarp is cheat-only since 2026-11-02 (killer560: "all zero ping etherwarp stuff should be
-            // cheat only nothing in legit").
             com.killer560.hub.zpew.ZeroPingEtherwarp.register();
             com.killer560.hub.streamer.StreamerCommands.register();
             com.killer560.hub.blink.BlinkFeature.register();
@@ -632,17 +602,14 @@ public class Killer560ModClient implements ClientModInitializer {
                 c -> com.killer560.hub.util.SweatMode.tick(),
                 WindowModeFeature::tickApplyOnce));
 
-        // "/ew waypoint add|remove|undo" (killer560, 2026-09-21: "change the command to /ew waypoint add. add in
-        // remove that removes the closest, undo that undoes the last as well").
+        // "/ew waypoint add|remove|undo|redo|clear": remove deletes the closest, undo undoes the last.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("ew")
                         .then(ClientCommands.literal("waypoint")
                                 .then(ClientCommands.literal("add")
                                         .executes(context -> {
                                             if (blockedBySkyblockOnly()) return 0;
-                                            // killer560, 2026-09-27: "Do not pop up the hud when they are
-                                            // added." addAtFeet still logs and returns a status string (see
-                                            // its own doc) - it just isn't shown here any more.
+                                            // addAtFeet logs and returns a status string; no HUD pop-up is shown.
                                             EtherwarpFeature.addAtFeet(null);
                                             return 1;
                                         })
@@ -661,13 +628,11 @@ public class Killer560ModClient implements ClientModInitializer {
                                         .executes(context -> EtherwarpFeature.undo() ? 1 : 0))
                                 .then(ClientCommands.literal("redo")
                                         .executes(context -> EtherwarpFeature.redo() ? 1 : 0))
-                                // killer560, 2026-09-27: "If i do clear it should only clear the ones in the room I
-                                // am in" - clearCurrentRoom() both does that and says how many.
+                                // clearCurrentRoom() clears only the room the player is in and says how many.
                                 .then(ClientCommands.literal("clear")
                                         .executes(context -> EtherwarpFeature.clearCurrentRoom() ? 1 : 0)))
-                        // killer560, 2026-10-19: "/ew clear to clear the room /ew undo and redo", plus /ew delete and
-                        // /ew remove as AP3 has them (no number = the one you clearly stand on). One history covers
-                        // every add, delete and clear, so all of these are undoable (EtherwarpWaypointsStore).
+                        // /ew delete and /ew remove work as in AP3 (no number = the one you clearly stand on). One history
+                        // covers every add, delete and clear, so all are undoable (EtherwarpWaypointsStore).
                         .then(ClientCommands.literal("clear")
                                 .executes(context -> EtherwarpFeature.clearCurrentRoom() ? 1 : 0))
                         .then(ClientCommands.literal("undo")
@@ -676,13 +641,12 @@ public class Killer560ModClient implements ClientModInitializer {
                                 .executes(context -> EtherwarpFeature.redo() ? 1 : 0))
                         .then(ewDeleteBranch("delete"))
                         .then(ewDeleteBranch("remove"))));
-        // /leaporder opens the Leap Order editor, the one place a player's class is set. /class did the same until killer560
-        // removed it (2026-11-01).
+        // /leaporder opens the Leap Order editor, the one place a player's class is set.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommands.literal("leaporder")
                     .executes(context -> com.killer560.hub.leapmenu.LeapOrderScreen.openFromCommand()));
-            // /bugreport and /logreport open the bug report screen, as "/killer560 bugreport" does (killer560, 2026-11-15;
-            // the screen 2026-11-22); text after them goes in its Title box.
+            // /bugreport and /logreport open the bug report screen, as "/killer560 bugreport" does; text after them
+            // goes in its Title box.
             for (String n : new String[] {"bugreport", "logreport"}) {
                 dispatcher.register(ClientCommands.literal(n)
                         .executes(context -> com.killer560.hub.bugreport.BugReportFeature.generate())
@@ -697,38 +661,27 @@ public class Killer560ModClient implements ClientModInitializer {
                             com.killer560.hub.commandprefix.CommandPrefixFeature.requireOn(name);
                             Minecraft client = Minecraft.getInstance();
                             client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
-                            // Deferred via client.execute: ChatScreen sets the screen to null right after the
-                            // command returns, so a setScreen here would be undone. A real chat Enter runs as a
-                            // Minecraft.execute task (GLFW's key callback), so this execute is queued until after
-                            // that; testkit 1920 checks it (docs/LESSONS-GUI.md, "closed again by the chat screen").
+                            // Deferred via client.execute: ChatScreen sets the screen to null right after the command
+                            // returns, so a setScreen here would be undone (docs/LESSONS-GUI.md, "closed again by the
+                            // chat screen").
                             client.execute(() -> {
                                 client.setScreenAndShow(new ModScreen(McCompat.screen(client)));
                             });
                             return 1;
                         })
-                        // "/killer560 bugreport" - one zip with the log, the configs and the build details,
-                        // so a stranger in the Discord can be diagnosed without being talked through finding
-                        // their log folder. Credentials are stripped before anything goes in it.
+                        // "/killer560 bugreport": one zip with the log, the configs and the build details, credentials stripped.
                         .then(ClientCommands.literal("bugreport").requires(src -> com.killer560.hub.commandprefix.CommandPrefixFeature.on(name))
                                 .executes(context -> com.killer560.hub.bugreport.BugReportFeature.generate())
                                 .then(ClientCommands.argument("note", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
                                         .executes(context -> com.killer560.hub.bugreport.BugReportFeature.generate(
                                                 com.mojang.brigadier.arguments.StringArgumentType.getString(context, "note")))))
-                        // "/Killer560 leaporder" (2026-09-13 request) - opens the Leap Order menu
-                        // directly rather than going through the mod menu's Dungeon folder.
-                        // "/killer560 class", "ew", "mapdump", "profile" and "sim" were removed (killer560, 2026-11-01):
-                        // /leaporder opens the same editor, /ew keeps the waypoints, the Profiles tab has every profile
-                        // action, and the testkit flips DungeonState.toggleSimOverride directly.
+                        // "/killer560 leaporder" opens the Leap Order menu directly.
                         .then(ClientCommands.literal("leaporder").requires(src -> com.killer560.hub.commandprefix.CommandPrefixFeature.on(name))
                                 .executes(context -> com.killer560.hub.leapmenu.LeapOrderScreen.openFromCommand())));
-                        // "/killer560 ah" and "/killer560 bz" were removed with /killer560ah and /killer560bz (killer560,
-                        // 2026-11-01: "they are not needed"): the browsers open from their keys and Open buttons.
 
-        // Posmsg: killer560's request (2026-09-13) for a chat-relayed waypoint system, syntax exactly
-        // as he specified it - "/Posmsg add" then the message, then the center coordinate, then the
-        // radius. "add" always creates a reusable custom waypoint AND sends it immediately (same as
-        // pressing Send on it right after adding); "send <name>" re-sends an existing preset/custom
-        // entry by name (case-insensitive), honoring its own once-per-run toggle.
+        // Posmsg, a chat-relayed waypoint system: "/posmsg add" then the message, the center coordinate and the
+        // radius creates a reusable custom waypoint and sends it at once; "send <name>" re-sends an existing
+        // preset/custom entry by name (case-insensitive), honoring its own once-per-run toggle.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("posmsg")
                         .then(ClientCommands.literal("add")
@@ -756,8 +709,7 @@ public class Killer560ModClient implements ClientModInitializer {
                     return 1;
                 })));
 
-        // Termism: killer560's own terminal-practice request (2026-09-09) - "/termism or... through the
-        // settings" - this is the command half, TermismTab (Dungeon folder) is the settings half.
+        // Termism: the command half; TermismTab is the settings half.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("termism")
                         .executes(context -> {
@@ -783,8 +735,7 @@ public class Killer560ModClient implements ClientModInitializer {
                             .suggests(languageSuggestions)
                             .executes(Killer560ModClient::setLanguageFromCommand)));
 
-            // "/language" alone opens the searchable picker; "/language <name>" sets it directly,
-            // same as "/translate <name>" - both accepted since killer560 expects either to work.
+            // "/language" alone opens the searchable picker; "/language <name>" sets it directly, like "/translate <name>".
             dispatcher.register(ClientCommands.literal("language")
                     .executes(context -> {
                         Minecraft client = Minecraft.getInstance();
@@ -829,10 +780,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.util.BootTimer.end();
     }
 
-    /** Parses {@code /posmsg add <message...> <x> <y> <z> <radius>} - the message itself can contain
-     *  spaces (e.g. "Simon Says"), so this takes the trailing 4 whitespace-separated tokens as the
-     *  numbers and joins everything before them back into the message text, rather than using
-     *  separate Brigadier arguments (which can't express "greedy string, but not the last 4 words"). */
+    /** Parses {@code /posmsg add <message...> <x> <y> <z> <radius>}: the message can contain spaces, so the trailing
+     *  4 tokens are the numbers and the rest is the message (Brigadier cannot express "greedy but not the last 4"). */
     private static int posmsgAdd(CommandContext<FabricClientCommandSource> context) {
         if (blockedBySkyblockOnly()) return 0;
         String rest = StringArgumentType.getString(context, "rest").trim();
@@ -898,8 +847,8 @@ public class Killer560ModClient implements ClientModInitializer {
     private static boolean openMenuTypingLastTick = false;
 
     /**
-     * The Open Menu key (killer560, 2026-10-26: "a keybind to open our mod ... default to the \ key", backslash): opens the mod's
-     * menu like /killer560, in game with no screen open and not while typing (the same typing rule as the Edit HUD key).
+     * The Open Menu key (backslash by default): opens the mod's menu like /killer560, in game with no screen open
+     * and not while typing (the same typing rule as the Edit HUD key).
      */
     private static void checkOpenMenuKey(Minecraft client) {
         int code = HudConfig.getInstance().getOpenMenuKeyCode();
@@ -927,15 +876,12 @@ public class Killer560ModClient implements ClientModInitializer {
             return;
         }
         boolean down = com.killer560.hub.util.KeyUtil.isKeyDown(client.getWindow(), code);
-        // Over any screen EXCEPT while he is typing (killer560, 2026-10-12, replacing 2026-10-08's "no screen at all":
-        // "it should work in menus but not if typing ... regular chat, renaming menus, using search bars"). Opened over a
-        // container, the editor draws that container behind its boxes and Esc goes back to it, so its overlays (Start
-        // Croesus, the chest profit panel) are placed in context. The key is read raw every tick, so a letter typed into
-        // a text box must not count: util/TypingDetector.
+        // Works over any screen except while typing. Opened over a container, the editor draws that container behind
+        // its boxes and Esc goes back to it, so its overlays are placed in context. The key is read raw every tick,
+        // so a letter typed into a text box must not count: util/TypingDetector.
         Screen open = McCompat.screen(client);
-        // Typing on the previous tick counts too: a key press is delivered to the screen before this end-of-tick poll,
-        // so the press that ends a "Press any key..." capture (or submits a text box) already finds it over (testkit
-        // 862, 2026-10-12: binding a key in the menu also opened the editor).
+        // Typing on the previous tick counts too: a key press reaches the screen before this end-of-tick poll, so the
+        // press that ends a "Press any key..." capture (or submits a text box) already finds it over.
         boolean typing = com.killer560.hub.util.TypingDetector.isTyping(client);
         boolean typedLastTick = editKeyTypingLastTick;
         editKeyTypingLastTick = typing;

@@ -17,28 +17,25 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Persisted AP3 settings ({@code killer560smod-ap3-settings.json}). Cheat build only; ships disabled. Kept SEPARATE
- * from the chains files ({@link Ap3Store}) so sharing your chains never hands over your keybinds and colors, and
- * someone else's chains file never overwrites your settings. Which chains file is in use IS a setting
- * ({@link #getChainsFile()}), so it survives a restart.
+ * Persisted AP3 settings ({@code killer560smod-ap3-settings.json}). Cheat build only; ships disabled. Kept separate
+ * from the chains files ({@link Ap3Store}) so sharing chains never hands over keybinds and colors; which chains file
+ * is in use ({@link #getChainsFile()}) is a setting.
  * <p>
  * Same split as {@code autoroutes/AutoRoutesConfig}: every getter that can make the feature act is gated on
  * {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and {@link com.killer560.hub.util.SkyblockGate},
  * the {@code ...Raw()} getters are for tab labels. Per-key {@link ConfigJson} readers, defaults on any bad key.
- * Every keybind is stored under a stable id ({@link #KEYBIND_IDS}), all
- * defaulting to unbound ({@link KeyUtil#NONE}).
+ * Every keybind is stored under a stable id ({@link #KEYBIND_IDS}), all defaulting to unbound ({@link KeyUtil#NONE}).
  */
 public final class Ap3Config {
 
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-ap3-settings.json");
 
-    /** Stable keybind ids, one per {@code /ap3} command - all default to unbound. The ids of renamed commands are
-     *  kept (add_line = Add Align, add_axisline = Add Axis Align, add_leapdetector = Add Leap Counter, delete = the
-     *  nearest-node delete) so a key bound before the 2026-09-20 rework still works. */
+    /** Stable keybind ids, one per {@code /ap3} command, all default unbound. Renamed commands keep their old ids
+     *  (add_line = Add Align, add_axisline = Add Axis Align, add_leapdetector = Add Leap Counter) so saved keys work. */
     public static final String KEY_ADD_ALIGN = "add_line";
     public static final String KEY_ADD_AXIS_ALIGN = "add_axisline";
-    /** Renamed to Fast Align 2026-09-22; the id stays as it shipped so a bound key survives the rename. */
+    /** Fast Align; the id stays as it shipped so a bound key survives the rename. */
     public static final String KEY_ADD_FAST_ALIGN = "add_testalign";
     public static final String KEY_ADD_PATH = "add_path";
     public static final String KEY_ADD_NO_GO = "add_nogo";
@@ -80,35 +77,24 @@ public final class Ap3Config {
     public static final float MAX_THICKNESS = 8f;
     public static final float MIN_HEIGHT = 0.1f;
     public static final float MAX_HEIGHT = 1f;
-    /** "Align Tolerance": how far from the point, per axis, an align may settle. 0.0005 = the coordinate reads the
-     *  exact 3-decimal value (killer560: "down to 3 decimals of perfect"). AP3 lands there by movement input alone -
-     *  it never writes position, Hypixel lags that back - solving vanilla's own step exactly ({@code Ap3AlignMath}). */
     /**
-     * The tightest align tolerance that can be asked for.
-     *
-     * <p>Lowered from 0.0001 to 1e-8 (2026-09-28). killer560: Caleb's align lands within .00000003 and he wants
-     * ours as close to that as possible - and at the old floor that number could not even be typed in, so the
-     * question of whether the solver could reach it was never actually asked.
-     *
-     * <p>The DEFAULT is deliberately left at 0.001. A tighter tolerance is harder to satisfy in few ticks, and
-     * the planner takes the first schedule that lands, so tightening trades ticks for precision. That is his
-     * trade to make per node, not one to impose.
+     * The tightest align tolerance ("Align Tolerance": how far from the point, per axis, an align may settle). A
+     * tighter tolerance trades ticks for precision, since the planner takes the first schedule that lands.
      */
     public static final double MIN_ALIGN_TOLERANCE = 1e-8;
     public static final double MAX_ALIGN_TOLERANCE = 0.1;
     /**
-     * How an ALIGN lands (killer560, 2026-09-21, after Hypixel corrected every tap made under a sent yaw that differed
-     * from the camera): three methods he can A/B on an alt, each reporting its server corrections in the dev line.
+     * How an ALIGN lands: three methods, each reporting its server corrections in the dev line.
      */
     public enum AlignMethod {
-        /** The camera yaw only, sent yaw == camera always; discrete keys + sneak taps planned exhaustively
-         *  over a short horizon - as close as a keyboard gets (a few thousandths), nothing hidden. */
+        /** The camera yaw only, sent yaw == camera always; discrete keys + sneak taps planned exhaustively over a
+         *  short horizon (a few thousandths). */
         KEYS_SNEAK("Keys + Sneak"),
-        /** The two-tap planner steering the yaw the SERVER receives (the strafe lock) while the camera stays put -
-         *  exact, but Hypixel corrected it on the first tap in his test. */
+        /** The two-tap planner steering the yaw the server receives (the strafe lock) while the camera stays put;
+         *  exact, but Hypixel corrected the first tap. */
         SENT_YAW("Sent-Yaw Planner"),
-        /** The same planner turning his REAL camera (bounded deltas on the live yaw) so the sent yaw always equals the
-         *  camera - exact, and 8/8 with no corrections on Hypixel (2026-09-21). DEFAULT. */
+        /** The same planner turning the real camera (bounded deltas on the live yaw) so the sent yaw always equals
+         *  the camera; exact, with no corrections on Hypixel. DEFAULT. */
         CAMERA("Camera Planner");
 
         public final String label;
@@ -128,16 +114,9 @@ public final class Ap3Config {
         }
     }
 
-    /** 0.001 = the worst case killer560 accepts ("if it can get to .001 as the worst it ever does ... good enough");
-     *  the discrete planner typically lands far inside it. */
     /**
-     * How close an align has to land, per axis.
-     *
-     * <p>0.0001 because killer560 asked for ".0001 level of precision" and align nodes are designed for the speed
-     * he actually plays at - 550 to 600 on the Hypixel scale. Measured there (2026-09-28, 400 cases): tightening
-     * from 0.001 to this costs NOTHING - the same 3-or-4 tick spread, the same solve time - while the worst
-     * landing improves from 0.00053 to 0.00000086. The old 0.001 was quietly letting an align finish half a
-     * thousandth out because that was inside its tolerance, which is five times looser than he asked for.
+     * How close an align has to land, per axis. 0.0001 costs no extra ticks at the speed the nodes are designed for
+     * (550 to 600 on the Hypixel scale).
      */
     public static final double DEFAULT_ALIGN_TOLERANCE = 0.0001;
     public static final int MIN_ALIGN_TIMEOUT = 20;
@@ -151,16 +130,14 @@ public final class Ap3Config {
     public static final float MAX_LABEL_SCALE = 4f;
     public static final float MIN_LABEL_HEIGHT = 0f;
     public static final float MAX_LABEL_HEIGHT = 5f;
-    /** White: readable over every node color, and the color the labels always had before it was a setting. */
+    /** White: readable over every node color. */
     public static final int DEFAULT_LABEL_COLOR = 0xFFFFFFFF;
 
     private static Ap3Config instance;
 
     private boolean enabled = false;
     private boolean chatFeedback = true;
-    /** How much the chat says when a node is added (and whether "Queued ..." lines show) - killer560, 2026-09-21:
-     *  "by default it should just be added 1 align ... Detailed should be as it is now. If it is in detailed then
-     *  show the queued as well. Otherwise hide it. Also have an option to show none." */
+    /** How much the chat says when a node is added; "Queued ..." lines show only in Detailed. */
     private MessageDetail messageDetail = MessageDetail.SIMPLE;
 
     public enum MessageDetail {
@@ -181,39 +158,31 @@ public final class Ap3Config {
         }
     }
     /**
-     * killer560 (2026-09-21): "there should only be a 45 degree strafe toggle" - the old "45 degree Walk Angle"
-     * (the 1.00 W+A speed) and "Server Strafe Angle" (the server-side yaw at the strafe angle) rolled into one.
-     * A held walk ALWAYS locks the yaw the server receives to the walk now; this decides what that yaw is: ON =
-     * walk direction +-45 with W and A/D held (a real sprinting diagonal strafe, 1.00 speed), OFF = the walk
-     * direction exactly with W only (0.98). See {@code Ap3Executor#tickStrafe} / {@code #writeMove}. Loaded from
-     * the two old keys when the new one is absent: either old one on = this one on.
+     * The 45 degree strafe toggle. A held walk always locks the yaw the server receives to the walk; this decides
+     * what that yaw is: ON = walk direction +-45 with W and A/D held (a sprinting diagonal strafe, 1.00 speed), OFF =
+     * the walk direction exactly with W only (0.98). See {@code Ap3Executor#tickStrafe} / {@code #writeMove}.
      */
     private boolean strafe45 = false;
     /** DEV BUILDS ONLY ({@code BuildVariant.DEV_TOOLS}): time every align from box entry to fully aligned and say
-     *  so in chat. Default ON because that is what he asked for; never shipped in a {@code -Prelease=true} jar. */
+     *  so in chat. Default ON; never shipped in a {@code -Prelease=true} jar. */
     private boolean alignTimerDev = true;
     /** The class filter new nodes go into ({@code /ap3 add ...} / the tab); null = the class-less chain. */
     private DungeonClass editClassFilter = null;
-    /** The chains file in use, by file name inside {@link Ap3Store#directory()} - "Choose AP3 Config" (killer560,
-     *  2026-09-21: "select any of the ap3's in my folder, and create new ones"). Always a plain {@code *.json} name
-     *  that {@link Ap3Store#validateConfigName} accepts; anything else in the file falls back to the default. */
+    /** The chains file in use ("Choose AP3 Config"), by file name inside {@link Ap3Store#directory()}. Always a plain
+     *  {@code *.json} name that {@link Ap3Store#validateConfigName} accepts; anything else falls back to the default. */
     private String chainsFile = Ap3Store.DEFAULT_CONFIG_NAME;
     /** The two collapsible sections on the tab (Colors, Keybinds) - closed by default, remembered across restarts. */
     private boolean colorsSectionOpen = false;
     private boolean keybindsSectionOpen = false;
     /** STOPWATCH nodes always print to chat; this also shows the running / last time on the HUD (default OFF). */
     private boolean stopwatchHud = false;
-    /** Post a finished stopwatch to party chat ("s3 took 12.345s") - killer560, 2026-09-21. Off by default. */
+    /** Post a finished stopwatch to party chat ("s3 took 12.345s"). Off by default. */
     private boolean stopwatchToParty = false;
-    // "stopOnCorrections" (Stop On Server Corrections) was removed 2026-10-06: a correction never stops AP3 now
-    // (util/ServerCorrections). An old file's key is simply not read, and the next save drops it.
-    /** The line joining consecutive nodes (killer560, 2026-09-21: "an option to hide the lines going from one node to
-     *  another"). On by default - it is what was always drawn. */
+    /** The line joining consecutive nodes. On by default. */
     private boolean showChainLines = true;
-    /** Draw the nodes at all (killer560, 2026-09-21: "add an option to hide nodes entirely"). Only the drawing -
-     *  nodes still fire. On by default. */
+    /** Draw the nodes at all; only the drawing, nodes still fire. On by default. */
     private boolean showNodes = true;
-    /** With Show Nodes on, draw only the align nodes (killer560, 2026-12-04). Off by default. */
+    /** With Show Nodes on, draw only the align nodes. Off by default. */
     private boolean onlyAlignNodes = false;
     private boolean uniformColor = false;
     /** The mod's own amber, so a uniform-colored chain matches the menu. */
@@ -225,20 +194,15 @@ public final class Ap3Config {
     private float height = 0.1f;
     private boolean showLabels = true;
     /**
-     * World labels (killer560, 2026-09-16: "for ap3 specifically have it label nodes that i make. For instance the
-     * very first node is 1 the second is 2 and so on. It should be toggleable for color and if it shows"). The
-     * number is ON by default because that is what he asked for; type and details default ON so a label looks
-     * exactly as it did before these toggles existed ("#3 Line 4.0 x 1.0").
+     * World labels: the node's number, type and details, each toggleable; all default ON ("#3 Line 4.0 x 1.0").
      */
     private boolean showNodeNumbers = true;
     private boolean showNodeType = true;
     private boolean showNodeDetails = true;
-    /** "toggleable for color": ON = each label in its own node's color (the number matches the box it sits on),
-     *  OFF = every label in {@link #labelColorArgb}. ON is how labels were always drawn. */
+    /** ON = each label in its own node's color, OFF = every label in {@link #labelColorArgb}. */
     private boolean labelUseNodeColor = true;
     private int labelColorArgb = DEFAULT_LABEL_COLOR;
-    /** Multiplier on the label size (1 = the size it has always been) and blocks lifted above the marker (0 =
-     *  where it has always sat) - the same two knobs Posmsg's waypoints got. */
+    /** Multiplier on the label size and blocks lifted above the marker; the same two knobs as Posmsg's waypoints. */
     private float labelScale = 1f;
     private float labelHeightOffset = 0f;
     /** Route optimizer: may the plan use jumps? At Skyblock speed a jump is slower (the air's 0.026 input cannot
@@ -264,16 +228,13 @@ public final class Ap3Config {
     /** Alignment (ALIGN / AXIS_ALIGN) is done within this many blocks of the target (see the constants). */
     private double alignTolerance = DEFAULT_ALIGN_TOLERANCE;
     private AlignMethod alignMethod = AlignMethod.CAMERA;
-    /** Camera Planner only: his screen keeps the view he had while the real yaw does the planner's turns
-     *  (killer560, 2026-09-21: "do the same freecam style we used for walk nodes"). */
+    /** Camera Planner only: the screen keeps the view it had while the real yaw does the planner's turns. */
     private boolean alignFreezeView = true;
     /** Freeze State: how many ticks of position history are kept for stepping back (20 ticks = 1 second). */
     private int rewindTicks = DEFAULT_REWIND_TICKS;
-    /** Freeze State as a whole (killer560, 2026-10-13: "make a toggle for that portion as a whole"). On by default, as
-     *  it always was; off, its keys refuse, and a freeze in progress resumes. */
+    /** Freeze State as a whole. On by default; off, its keys refuse and a freeze in progress resumes. */
     private boolean freezeStateEnabled = true;
-    /** The box every newly placed node gets (killer560, 2026-09-21: "a default size option so I can set the default
-     *  nodes to .5 of a block or 1 block"); w/l modifiers on the add command still override it. */
+    /** The box every newly placed node gets; w/l modifiers on the add command still override it. */
     private double defaultNodeSize = 0.5;
     private int alignTimeoutTicks = 100;
     /** WALK / RUN: no progress toward the end of the travel for this many ticks and the chain gives up. */
@@ -322,8 +283,7 @@ public final class Ap3Config {
         };
     }
 
-    /** The pre-rework name a type's color was saved under (2026-09-20: LINE -> ALIGN, AXIS_LINE -> AXIS_ALIGN,
-     *  LEAP_DETECTOR -> LEAP_COUNTER); the type's own name when it was never renamed. */
+    /** The name a type's color was saved under before the rename (LINE, AXIS_LINE, LEAP_DETECTOR), else its own name. */
     private static String legacyColorKey(Ap3Node.Type t) {
         return switch (t) {
             case ALIGN -> "LINE";
@@ -354,8 +314,7 @@ public final class Ap3Config {
                 cfg.enabled = ConfigJson.getBool(o, "enabled", cfg.enabled);
                 cfg.chatFeedback = ConfigJson.getBool(o, "chatFeedback", cfg.chatFeedback);
                 cfg.messageDetail = ConfigJson.getEnum(o, "messageDetail", MessageDetail.class, cfg.messageDetail);
-                // Migration (2026-09-21): a file from before the merge has "diagonalWalk" / "serverStrafeAngle"
-                // and no "strafe45" - either of those on means the merged toggle is on.
+                // An older file has "diagonalWalk" / "serverStrafeAngle" and no "strafe45": either on means this is on.
                 boolean legacyStrafe = ConfigJson.getBool(o, "diagonalWalk", false)
                         || ConfigJson.getBool(o, "serverStrafeAngle", false);
                 cfg.strafe45 = ConfigJson.getBool(o, "strafe45", legacyStrafe);
@@ -375,8 +334,7 @@ public final class Ap3Config {
                 JsonObject colors = ConfigJson.getObject(o, "nodeColors");
                 if (colors != null) {
                     for (Ap3Node.Type t : Ap3Node.Type.values()) {
-                        // A settings file from before the rename still has the old keys; read those as a fallback
-                        // so a color he picked for "Line" is the color "Align" shows up in.
+                        // Fall back to the pre-rename key so a color picked for "Line" carries over to "Align".
                         int fallback = ConfigJson.getInt(colors, legacyColorKey(t), cfg.nodeColors.get(t));
                         cfg.nodeColors.put(t, ConfigJson.getInt(colors, t.name(), fallback));
                     }
@@ -391,16 +349,10 @@ public final class Ap3Config {
                 cfg.labelColorArgb = ConfigJson.getInt(o, "labelColorArgb", cfg.labelColorArgb);
                 cfg.setLabelScale(ConfigJson.getFloat(o, "labelScale", cfg.labelScale));
                 cfg.setLabelHeightOffset(ConfigJson.getFloat(o, "labelHeightOffset", cfg.labelHeightOffset));
-                // Saved under a new key: the previous build's "alignTolerance" was a loose 0.03 default, and aligns must now
-                // land to 3 decimals, so that old value is deliberately ignored once (killer560, 2026-09-21).
-                // Third key for this one value, and for the same reason as the second: the stored number has to be
-                // retired when what it MEANS changes. "alignToleranceExact" was written by a build whose getter
-                // ignored it, so every value saved under it (0.001 and 0.0005 were found in his own instances) is
-                // a number that never actually drove an align. Reading them now would silently put real installs
-                // above the 0.0001 the nodes are designed to hold, so they are left behind.
+                // The key is versioned on purpose: values saved under the older keys never drove an align, and
+                // reading them would put installs above the 0.0001 the nodes are designed to hold.
                 cfg.setAlignTolerance(ConfigJson.getDouble(o, "alignToleranceV3", cfg.alignTolerance));
-                // New key: Camera Planner won the 2026-09-21 Hypixel A/B (8/8 exact, no corrections) and is the default
-                // now, so whatever was cycled to during that test is dropped once.
+                // Versioned key: Camera Planner became the default, so an older cycled value is dropped.
                 cfg.alignMethod = ConfigJson.getEnum(o, "alignMethodV2", AlignMethod.class, cfg.alignMethod);
                 cfg.alignFreezeView = ConfigJson.getBool(o, "alignFreezeView", cfg.alignFreezeView);
                 cfg.setRewindTicks(ConfigJson.getInt(o, "rewindTicks", cfg.rewindTicks));
@@ -651,9 +603,8 @@ public final class Ap3Config {
         }
     }
 
-    /** Fixed (killer560, 2026-09-21: "No longer have the align method"): every align is the combined planner - the
-     *  real camera turns, any key combination, sneak - which is the Camera Planner path. The other two stay in the
-     *  code only as history; nothing selects them. */
+    /** Fixed: every align is the combined planner (real camera turns, any key combination, sneak), the Camera Planner
+     *  path. The other two methods are not selectable. */
     public AlignMethod getAlignMethod() { return AlignMethod.CAMERA; }
     public void setAlignMethod(AlignMethod m) { alignMethod = m == null ? AlignMethod.CAMERA : m; }
 
@@ -668,24 +619,14 @@ public final class Ap3Config {
     public void setRewindTicks(int v) { rewindTicks = Math.max(MIN_REWIND_TICKS, Math.min(MAX_REWIND_TICKS, v)); }
 
     public double getDefaultNodeSize() { return defaultNodeSize; }
-    /** Only the two sizes he asked for: half a block or a whole block. */
+    /** Only half a block or a whole block. */
     public void setDefaultNodeSize(double v) { defaultNodeSize = v >= 0.75 ? 1.0 : 0.5; }
     public void setAlignFreezeView(boolean v) { alignFreezeView = v; }
 
-    /**
-     * The align tolerance in force.
-     *
-     * <p>This used to return the constant and ignore the stored value, which made {@code /ap3 tolerance} a command
-     * that printed a new number, saved it, and changed nothing - every align kept running at the default. The
-     * "keep them fixed" instruction it was honoring was about removing GUI SLIDERS; it is honored by the default
-     * above being a fixed sensible value, not by making a typed command a no-op.
-     */
     public double getAlignTolerance() { return alignTolerance; }
     public void setAlignTolerance(double v) {
         if (Double.isFinite(v)) {
-            // No rounding: it used to snap to four decimals, so ANY value under 0.0001 became zero and then
-            // got clamped up to the floor - which made MIN_ALIGN_TOLERANCE unreachable and meant Caleb's
-            // 0.00000003 could not be stored even though the range advertised it.
+            // No rounding: snapping to four decimals would make MIN_ALIGN_TOLERANCE unreachable.
             alignTolerance = Math.max(MIN_ALIGN_TOLERANCE, Math.min(MAX_ALIGN_TOLERANCE, v));
         }
     }
@@ -721,9 +662,8 @@ public final class Ap3Config {
 
     private static String canonical(String id) {
         String t = id.trim();
-        // Every keybind poller asks for each of its actions by its own known id every tick: answer those with one hash
-        // lookup instead of an equalsIgnoreCase scan over the whole list (fps-auto-1015). EXACT maps each known id to
-        // the first known id the scan below would return for it, so the answer is the same.
+        // Pollers ask for their own known id every tick: one hash lookup instead of an equalsIgnoreCase scan. EXACT
+        // maps each known id to the first id the scan below would return, so the answer is the same.
         String exact = EXACT_IDS == null ? null : EXACT_IDS.get(t); // null during class init
         if (exact != null) {
             return exact;

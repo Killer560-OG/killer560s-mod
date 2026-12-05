@@ -17,30 +17,14 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Devonian's party socket ({@code ws://wss.docilelm.top/}, spec section 1).
- * <p>
- * <b>Grouping:</b> Devonian groups by {@code Party[<sum of member UUID hashCodes>]} (spec 1.3), which it gets
- * from Hypixel's Mod API party packet. This mod has no Mod API dependency, so {@link BridgeFeature} only
- * produces the hash when it can resolve EVERY party member to a real UUID from the players Hypixel has sent
- * this client - in practice, inside a dungeon run, where the whole party is in the same instance. A wrong
- * member set would just put us alone in a room nobody else is in, so "unknown" means "do not connect", never
- * "guess".
- * <p>
- * <b>Sign-in (spec 1.2):</b> random {@code r}; Mojang {@code joinServer(uuid, accessToken,
- * serverIdHash(r))} - the access token goes to Mojang's session server only, via authlib, exactly as vanilla
- * does when joining any server - then {@code Authenticate[<ign>, <r>]} on the socket. The server sends no
- * acknowledgment (spec 1.2 step 7), so the connection counts as signed in once it has stayed open
- * {@link #VERIFY_MS} after that frame; a close inside that window counts as a sign-in failure.
- * <p>
- * <b>Carried:</b> in, {@code RoomSecrets} (mapped through {@link BridgeTables}) and {@code SecretTracker}
- * (teammates only); out, {@code RoomSecrets} for rooms whose secret count we worked out ourselves. Devonian has
- * no message for flags, counters, doors or dragons.
+ * Devonian's party socket. Groups by the sum of the party members' UUID hashes, so it connects only when every
+ * member resolves to a real UUID (in a dungeon run); unknown means do not connect, never guess. Sign-in is Mojang
+ * joinServer then Authenticate; with no acknowledgment, the connection counts as signed in after {@link #VERIFY_MS} open.
  */
 final class DevonianAdapter extends SocketAdapter {
 
     static final long VERIFY_MS = 3_000L;
-    /** Answer the server's "3002" re-announce request at most this often - a misbehaving server must not be
-     *  able to make us loop. */
+    /** Minimum gap between answers to the server's "3002" re-announce request. */
     private static final long REANNOUNCE_MIN_MS = 30_000L;
     static final String TARGET_PREFIX = "party:";
 
@@ -92,12 +76,11 @@ final class DevonianAdapter extends SocketAdapter {
             return CompletableFuture.failedFuture(new IllegalStateException("Mojang busy"));
         }
         markAuthenticating();
-        String r = UUID.randomUUID().toString(); // spec 1.2 step 2: fresh per attempt, canonical form
+        String r = UUID.randomUUID().toString();
         String serverId = DevonianCodec.serverIdHash(r);
         return CompletableFuture.supplyAsync(() -> {
             Minecraft mc = Minecraft.getInstance();
             User user = mc.getUser();
-            // Only ever the signed-in account's own identity, and only if it is still the one decide() saw.
             if (user == null || !uuid.equals(user.getProfileId()) || !name.equals(user.getName())) {
                 throw new BridgeAuthException("signed-in account changed", false);
             }
@@ -106,7 +89,7 @@ final class DevonianAdapter extends SocketAdapter {
                 mc.services().sessionService().joinServer(user.getProfileId(), user.getAccessToken(), serverId);
             } catch (Exception e) {
                 com.killer560.hub.util.MojangBudget.noteIf429(e);
-                // Never log the exception detail - some authlib messages include request context.
+                // Never log the exception detail: authlib messages can include request context.
                 throw new BridgeAuthException("Mojang session check failed (offline account or expired login)", false);
             }
             return r;
@@ -133,7 +116,7 @@ final class DevonianAdapter extends SocketAdapter {
 
     @Override
     protected boolean onTargetChanged(String oldTarget, String newTarget) {
-        announce(newTarget, true); // spec 1.3: PartyLeave first, then the new Party[hash]
+        announce(newTarget, true);
         return true;
     }
 
@@ -159,7 +142,6 @@ final class DevonianAdapter extends SocketAdapter {
             long now = System.currentTimeMillis();
             if (partyAnnounced && now - lastReannounceMs >= REANNOUNCE_MIN_MS) {
                 lastReannounceMs = now;
-                // spec 1.3: on "3002" while in a party, PartyLeave then Party[hash] again
                 sendNow(DevonianCodec.PARTY_LEAVE);
                 String target = currentTarget();
                 Integer hash = hashOf(target);
@@ -169,13 +151,12 @@ final class DevonianAdapter extends SocketAdapter {
             }
             return;
         }
-        String target = currentTarget(); // the party hash this frame was announced to, checked against the team
+        String target = currentTarget();
         BridgeFeature.applyOnClientThread(() -> BridgeFeature.applyDevonian(msg, target));
     }
 
     @Override
     protected List<String> goodbye(Desire why) {
-        // spec 1.3: PartyLeave on leaving a party, Disconnect when the feature is switched off
         return partyAnnounced ? List.of(DevonianCodec.PARTY_LEAVE, DevonianCodec.DISCONNECT)
                 : List.of(DevonianCodec.DISCONNECT);
     }
@@ -200,8 +181,7 @@ final class DevonianAdapter extends SocketAdapter {
             Integer found = BridgeFeature.integer(p, "found");
             Integer total = BridgeFeature.integer(p, "total");
             BridgeTables.Room known = BridgeTables.room(room);
-            // Devonian's receiver only applies a count whose total equals its own table's
-            // (DungeonScanner.kt:229) - which agrees with ours for every room - so an unknown total is skipped.
+            // Devonian ignores a count whose total differs from its own table.
             if (known == null || known.devonianId() < 0 || found == null || total == null
                     || total != known.secrets() || found < 0 || found > total) {
                 continue;

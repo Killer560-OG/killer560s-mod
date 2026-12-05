@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * The server's break-progress packets, for the obsidian dig's log ({@code dungeonbreaker.ObsidianDig}). Observes only.
- * {@code handleBlockDestruction(ClientboundBlockDestructionPacket)} starts with {@code PacketUtils.ensureRunningOnSameThread}
- * on both 26.1.2 and 26.2 (javap, 2026-10-19), so the hook sits after it and runs once, on the render thread.
+ * {@code handleBlockDestruction} starts with {@code PacketUtils.ensureRunningOnSameThread}, so the hook sits after it and runs
+ * once, on the render thread.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class ObsidianDigPacketMixin {

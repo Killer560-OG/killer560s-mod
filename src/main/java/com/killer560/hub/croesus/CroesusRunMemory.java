@@ -24,23 +24,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What the mod knows about each Croesus run, kept with the run wherever it moves in the list and across restarts
- * (killer560, 2026-10-12: "if it moves it still needs to be tracked").
- * <p>
- * <b>Identity.</b> A run is its name (Master or not), floor and players, plus the instant its chests expire: the head's
- * "Chests expire in 1d 12h!" (or, without it, "Completed: 2 hours ago" + Croesus's 72 hours) turned into an absolute time,
- * with a tolerance as coarse as the text (an hour when it shows hours, a minute when minutes). That instant is fixed for
- * a run, so it survives the run sliding a slot when one before it expires.
- * <p>
- * <b>Matching a page.</b> Runs with the same party and floor whose windows overlap cannot be told apart by time alone (he
- * runs the same floor with the same party all day), so on each page read the in-window pairs vote on the shift of the
- * list (a run ahead expiring moves every later run back by one; the order of the rest never changes) and the most common
- * shift assigns them. What is left is assigned only when exactly one run fits within a few places; anything still
- * ambiguous reads "not looked at" (never hidden) and is logged.
- * <p>
- * <b>Persistence.</b> {@code killer560smod-croesus-runs.json} (dungeons/runs); runs past their expiry are dropped on load
- * and save. Run data, not a setting, so profiles do not carry it. The same file keeps each Croesus page as last read
- * (its runs' expiry and state), so the info box's totals survive a restart (2026-10-13).
+ * What the mod knows about each Croesus run, kept with the run wherever it moves in the list and across restarts. A run is its
+ * name, floor, players and the absolute instant its chests expire (coarse as the head's text); runs whose windows overlap are
+ * assigned by the most common list shift, and what stays ambiguous reads "not looked at", never hidden. Stored in
+ * {@code killer560smod-croesus-runs.json} (dungeons/runs; run data, not a setting), with each page as last read.
  */
 final class CroesusRunMemory {
 
@@ -124,8 +111,7 @@ final class CroesusRunMemory {
         }
     }
 
-    /** killer560, 2026-10-13: "make it save across reloading my instance". The pages behind the info box's totals, saved
-     *  with the runs so "Unclaimed X / 60" and "Already claimed" are right straight after a restart. */
+    /** The pages behind the info box's totals, saved with the runs so "Unclaimed X / 60" and "Already claimed" are right after a restart. */
     private static final Map<Integer, Page> PAGES = new HashMap<>();
     private static int pageCount = 0;
     private static boolean loaded = false;
@@ -183,30 +169,10 @@ final class CroesusRunMemory {
     }
 
     /**
-     * A run only moves along the list as fast as runs are added to it. One that a list read saw a minute ago at place 5
-     * cannot be the run now at place 33: a run takes minutes, so a shift of 28 would need 28 runs in that minute. Without
-     * this, two pages read back to back, with the same party's runs all inside each other's expiry window (an hour wide
-     * when the head only gives hours), voted for a shift of one whole page and gave page 2's runs page 1's states - the
-     * highlights that "completely bug out and won't update" after Auto Croesus had been through page 1 (killer560,
-     * 2026-10-18). Allowed: 2 places, plus one for every {@link #MIN_RUN_GAP_MS} since the run was last seen.
-     * <p>
-     * Later in the list only as many places as runs could have been added since (no slack): only a new run pushes a run
-     * later. With the 2 free places, page 1's last run, read a second before, was "reachable" from page 2's first slot,
-     * voted for a shift of one there and was handed page 2's first head, so every run on page 2 took its neighbor's
-     * memory and the run left over read "not looked at" (killer560, 2026-10-24: "randomly marks a run as not seen
-     * before", most of all off page 1). Earlier keeps the slack: a run ahead expiring needs no time (testkit 888).
-     * <p>
-     * Runs finish at least {@link #MIN_RUN_GAP_MS} apart, but the first can finish a moment after the read, so up to
-     * 1 + (time since seen) / gap runs can have joined. That one extra join is allowed only to a run that was on the page
-     * now read: those runs vote for both "no join" and "one join", so the page's own heads decide between them and a tie
-     * goes to no join. A run from another page carried here by it would add a vote the "no join" shift cannot have (the
-     * run it would pair with is off the page), so a join nothing shows would win by that one vote, which is the leak
-     * above. Across a page edge only the joins the time allows count (testkit 906, 1018-croesus-page-match).
-     * <p>
-     * Time alone is not enough across a page edge: once 3 minutes have passed, page 1's last run is "reachable" from page
-     * 2's first head again, adds the vote above, and the leak is back (page 1, a 4-minute pause, page 2: 10 votes for a
-     * join against 9 for none). So a run from an earlier page never votes, and {@link #crossOk} lets it in only behind a
-     * join the page's own runs show (testkit 907).
+     * A run only moves along the list as fast as runs are added: 2 places, plus one per {@link #MIN_RUN_GAP_MS} since it was
+     * last seen. Later in the list only as many places as runs could have joined since (no slack: only a new run pushes a run
+     * later); earlier keeps the slack. The extra join is allowed only to a run that was on the page now read, and a run from an
+     * earlier page never votes: {@link #crossOk} lets it in only behind a join the page's own runs show.
      */
     static boolean reachable(Run r, Entry e, long now, int pageFirst, int per) {
         if (r.seenAtMs <= 0) {
@@ -231,31 +197,26 @@ final class CroesusRunMemory {
     }
 
     /**
-     * A run may cross into this page from an earlier one only behind a run that has really been added in front of it since
-     * it was seen. The evidence is this page's own remembered runs: the shift they voted for, without any run from another
-     * page voting, puts them later in the list ({@code win < 0}), and every one of them was last seen no earlier than
-     * {@code r} was, so the joins they show happened after {@code r}'s sighting. Then {@code r} moves by exactly that shift.
-     * Anything less is ambiguous and {@code r} stays where it was: the head it would take reads "not looked at" (never
-     * hidden) rather than another run's state. A head that matches no remembered run is no evidence of a join on its own:
-     * every run he never opened looks like that (906's last head).
+     * A run may cross into this page from an earlier one only behind a run really added in front of it since it was seen:
+     * this page's own remembered runs, voting alone, shift later ({@code win < 0}) and were all last seen no earlier than
+     * {@code r}. Then {@code r} moves by that shift; anything less is ambiguous, {@code r} stays and the head reads "not
+     * looked at". A head matching no remembered run is no evidence of a join alone.
      */
     private static boolean crossOk(Run r, Entry e, int pageFirst, int win, long winSeenMs) {
         return !fromEarlierPage(r, e, pageFirst) || win < 0 && e.order() - r.order == -win && r.seenAtMs <= winSeenMs;
     }
 
     /**
-     * The head says {@code e} cannot be {@code r}: a claim of {@code r} seen over {@link ChestProfitFeature#CLAIM_TRUST_MS}
-     * ago (so not a head lagging it) under a head that still says "No chests opened yet!", or {@code e} expiring later than
-     * any run already in the list when {@code r} was last seen could (it finished after that read). Such a pair does not
-     * vote and counts against its shift in a tie: one party's new run at the front ties shift 0 against shift -1, and
-     * shift 0 hands it the remembered run before it.
+     * The head says {@code e} cannot be {@code r}: a claim of {@code r} seen over {@link ChestProfitFeature#CLAIM_TRUST_MS} ago
+     * under a head that still says "No chests opened yet!", or {@code e} expiring later than any run in the list when
+     * {@code r} was last seen could. Such a pair does not vote and counts against its shift in a tie.
      */
     private static boolean contradicts(Run r, Entry e, long now) {
         if (r.claimType != null && e.unopened() && now - r.claimAtMs >= ChestProfitFeature.CLAIM_TRUST_MS) {
             return true;
         }
-        // The head names the chest that was opened. A run remembered as claimed (without a key) from another chest is not
-        // this run: paired, its claimed chest read as still closed and the run as "needs key" (croesusreload-1119).
+        // The head names the chest that was opened. A run remembered as claimed (without a key) from another chest is not this
+        // run: paired, its claimed chest would read as still closed and the run as "needs key".
         if (r.claimType != null && !r.claimKeyed && e.opened() != null && !e.opened().equals(r.claimType)) {
             return true;
         }
@@ -299,18 +260,10 @@ final class CroesusRunMemory {
     }
 
     /**
-     * How many heads at the front of page 1 are runs that joined the list since it was last read, from the heads alone.
-     * Croesus lists the newest run first, so a run joins at place 0 and pushes every run one place later. Let {@code front}
-     * be the place of the first remembered run on page 1. The heads before it were not remembered at the last read either
-     * (runs he never opened), so a head there that fits nothing is no evidence of a join (906's last head, crossOk). But
-     * when the head at {@code front} itself fits no remembered run, the first remembered run is no longer there, and it
-     * cannot have moved earlier: the runs ahead of it are newer, and the newest run expires last. So runs joined in front
-     * of it. Returns {lead, joins}: the first {@code lead} heads (consecutive from place 0) fit no remembered run, and
-     * {@code joins} = lead - front of them are new; {0, 0} when the heads show no join.
-     * <p>
-     * One party all day, 28 remembered runs at places 0..27 and a new run N at place 0: before this, the page 1 read gave
-     * shift 0 28 votes (N paired with run 0, in window, its claim only breaking ties) against 27 for shift -1, so every run
-     * took its successor's state and N took run 0's memory (testkit 908).
+     * How many heads at the front of page 1 joined the list since it was last read, from the heads alone: the newest run is
+     * first, so a join pushes every run one place later. With {@code front} the place of the first remembered run, a head
+     * at {@code front} that fits no remembered run means runs joined in front of it. Returns {lead, joins}, {joins} =
+     * lead - front; {0, 0} when the heads show no join.
      */
     private static int[] frontJoins(List<Entry> entries, long now, int pageFirst, int per) {
         if (pageFirst != 0) {
@@ -428,9 +381,9 @@ final class CroesusRunMemory {
             }
         }
         // 2b. A run its own page no longer shows was pushed onto a later page by more new runs than that page could count
-        // (a whole page of them: frontJoins sees only a lower bound). It takes the one head here that is surely it
-        // ({@link #pushedOn}): no other such run fits that head, no other head fits that run, and every run already placed
-        // keeps its side of it in the list. Before, his claimed runs read "not looked at" for good (croesus-unseen-1129).
+        // 2b. A run its own page no longer shows was pushed onto a later page by more new runs than that page could count
+        // (frontJoins sees only a lower bound). It takes the one head here that is surely it ({@link #pushedOn}): no other such run
+        // fits that head, no other head fits that run, and every run already placed keeps its side of it in the list.
         for (int i = lead; i < entries.size(); i++) {
             Entry e = entries.get(i);
             Run only = null;
@@ -538,10 +491,8 @@ final class CroesusRunMemory {
     // ---- pages (the info box's totals) ------------------------------------------------------------------------------
 
     /**
-     * A page was read. When page 1 shows a run newer than the newest it showed before, or the number of pages changed,
-     * runs were added and the list moved along: every other page is marked stale until it is read again (its runs are
-     * real, but the runs now between pages are not counted). A run that expired drops off by itself (below), which does
-     * not move the pages before it.
+     * A page was read. When page 1 shows a run newer than the newest before, or the number of pages changed, runs were added:
+     * every other page is marked stale until read again. A run that expired drops off by itself, which moves no earlier page.
      */
     static synchronized void notePage(int page, int pages, List<PageRun> runs, long now) {
         ensureLoaded();
@@ -618,7 +569,7 @@ final class CroesusRunMemory {
         pageCount = 0;
         version++;
         try {
-            // This account's file in the shared store (shared-stats-1101), followed across an account switch.
+            // This account's file in the shared store, followed across an account switch.
             file = SharedRecords.file(RecordCatalog.CROESUS_RUNS);
             JsonObject obj = SharedRecords.load(file);
             JsonArray runs = ConfigJson.getArray(obj, "runs");
@@ -731,9 +682,7 @@ final class CroesusRunMemory {
 
     /**
      * Puts {@code tmp} in place of {@code target}. Windows refuses the replace while anything else has the target open
-     * (FileAlreadyExistsException: a scanner, or a reader at that moment), and a refused replace used to drop the save
-     * outright, so a restart read the save before it (890 lost pages 2 and 3 that way, 2026-10-22). Then the file is
-     * written in place instead, which an open reader does not block.
+     * (a scanner, or a reader at that moment); the file is then written in place, which an open reader does not block.
      */
     static void replace(Path tmp, Path target, String json) throws java.io.IOException {
         try {

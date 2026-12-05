@@ -21,11 +21,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Auto Superboom (cheat build, killer560, 2026-11-08, featsweep item 11): his own left click on a cracked wall (cracked stone
- * bricks) with something else in hand swaps to the Superboom first, and back one tick later. The click itself stays his: the
- * swap goes out at the START of the tick his press is queued in, ahead of that tick's handleKeybinds, so the dig the game
- * sends is the one a vanilla client sends after pressing the Superboom's hotbar key (hotbar keys are read before the attack
- * key). The swap back waits for a later tick and for {@link HotbarSelect#swapWouldFlag()} (GrimAC PacketOrderE).
+ * Auto Superboom (cheat build): his own left click on a cracked wall with something else in hand swaps to the Superboom first and back one tick later.
+ * The swap goes out at the START of the tick his press is queued in, ahead of handleKeybinds; the swap back waits for a later tick and {@link HotbarSelect#swapWouldFlag()}.
  */
 public final class AutoSuperboomFeature {
 

@@ -8,23 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Recognizes Hypixel's ban disconnect screen. Hypixel tells a banned player only by kicking them (or refusing the join)
- * with a screen shaped like this, one line each:
- * <pre>
- * You are temporarily banned for 29d 23h 59m 59s from this server!
- *
- * Reason: Cheating through the use of unfair game advantages.
- * Find out more: https://www.hypixel.net/appeal
- *
- * Ban ID: #1A2B3C4D
- * Sharing your Ban ID may affect the processing of your appeal!
- * </pre>
- * or "You are permanently banned from this server!" as the first line. Only the disconnect REASON is read, never chat:
- * the text arrives from the server in a disconnect packet that no other player can write, so a player typing these
- * words in chat cannot start a report. The first line and the Reason line are matched whole (anchored, bounded), so a
- * kick that merely mentions a ban ("You were kicked: ban evasion is not allowed") is not one.
- *
- * <p>Pure Java, no Minecraft class: the testkit calls {@link #parse} directly.
+ * Recognizes Hypixel's ban disconnect screen: "You are temporarily banned for ... from this server!" (or "permanently banned"), then a Reason line and a Ban ID. Only the disconnect REASON is read, never chat,
+ * and the first line and Reason line are matched whole (anchored, bounded), so a kick that merely mentions a ban is not one. Pure Java: the testkit calls {@link #parse} directly.
  */
 public final class BanDetector {
 

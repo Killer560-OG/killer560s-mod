@@ -5,16 +5,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Where Auto Clear stands in a room - pure, no Minecraft state (testkit 364-logic-room-tour drives it).
- *
- * <p>killer560, 2026-10-15: "For rooms that need repositioning make sure that it always chooses the repositioning path
- * that will require the least amount of total repositions in the room." Auto Clear used to take the nearest mob and the
- * standing block nearest to THAT mob, one mob at a time, so three mobs nine blocks apart took three etherwarps where one
- * block between the first two reaches both. This is a minimum set cover: every standing block is the set of mobs its
- * weapon reaches from there ({@link WeaponReach#hyperionHits} / {@link WeaponReach#sceptreHits}), and the plan is the
- * fewest blocks that reach every mob between them - exact (iterative deepening) for any room's handful of mobs, the
- * greedy cover past the budget. Of the plans with that fewest count, the one with the shortest walk between its blocks
- * from where he stands, visited nearest first.
+ * Where Auto Clear stands in a room: pure, no Minecraft state. A minimum set cover of standing blocks whose weapon
+ * reach covers every mob (exact for a handful of mobs, greedy past the budget); ties go to the shortest walk.
  */
 public final class RepositionPlanner {
 
@@ -33,7 +25,6 @@ public final class RepositionPlanner {
 
     /**
      * @param covers per candidate block, the mobs it reaches (bit i = mob i; at most 63 mobs)
-     * @param mobs   how many mobs
      * @param spots  per candidate block, its x, y, z
      * @param from   where he stands: x, y, z
      * @return null when some mob is reached from no block at all

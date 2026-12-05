@@ -23,7 +23,7 @@ import java.util.UUID;
  * <li>If so, and it has not bounced you in the last 4 ticks, your motion becomes exactly (0, 2.25, 0), or (0, 3.0375, 0)
  * when you look at pitch -40.7 or further up. Any lava, no health lost, never on fire.</li>
  * <li>The client's own physics does the rest (from 106.00: 108.25, 110.03, 111.69 ...).</li>
- * <li>About half the bounces come with the hurt tilt on Hypixel; the sim sends none (killer560, 2026-11-05).</li>
+ * <li>About half the bounces come with the hurt tilt on Hypixel; the sim sends none.</li>
  * </ul>
  * The sim is the server here: it sets the motion and tells the client, as Hypixel's does. Nothing on the client moves him.
  */
@@ -63,8 +63,7 @@ final class BossLava {
             double vy = p.getXRot() <= HIGH_PITCH ? VY_HIGH : VY;
             p.fallDistance = 0;
             p.clearFire();
-            // A launch on purpose, so it passes the sim's no-knockback filter. Hypixel tilts the camera on about half the
-            // bounces (a recorded capture); the sim does not (killer560 2026-11-05: lava "moves my pov like im taking damage").
+            // A launch on purpose, so it passes the sim's no-knockback filter. Hypixel tilts the camera on about half the bounces; the sim does not.
             com.killer560.hub.roomsim.SimLaunch.push(p, new Vec3(0.0, vy, 0.0));
             bounces++;
             LOGGER.info("[BossSim] lava bounce at y {} (vy {})", String.format(java.util.Locale.ROOT, "%.2f", p.getY()), vy);

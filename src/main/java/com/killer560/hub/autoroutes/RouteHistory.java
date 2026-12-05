@@ -8,23 +8,11 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * {@code /ar undo} and {@code /ar redo}'s history: every add, remove, breaker edit, node-editor change and clear,
- * newest first, whichever room it was in.
+ * {@code /ar undo} and {@code /ar redo}'s history, newest first, whichever room it was in. Session only, never saved.
  * <p>
- * Mirrors AP3's undo ({@code Ap3Feature.undo}): it reaches the most recent change "whatever area it went into",
- * lives only for the session (never written to the routes file), and when there is nothing left to undo it falls
- * back to deleting the last node of the room you stand in. killer560 asked for undo across adds, removes, edits and
- * deletes, so this keeps a stack of {@link #MAX} entries, each one the inverse of a single change.
- * <p>
- * Redo (killer560, 2026-10-04: "a /ar redo where it is the opposite of undo and will restore things I just deleted
- * or undid"): applying an entry hands back its own inverse, which goes on the other stack - so undo feeds redo and
- * redo feeds undo, and every entry kind only has to know how to apply itself once. A NEW change (anything recorded
- * through {@link #added}, {@link #removed}, {@link #edited}, {@link #changed} or {@link #cleared}) empties the redo
- * stack, as every editor's redo does: redoing past a fresh edit would replay a change onto a state it never saw.
- * <p>
- * Entries hold the live {@link Route} and {@link RouteNode} objects, not copies, so an undo puts back the very node
- * that was removed (the start flag, await, item and breaker blocks with it). An entry whose route is no longer the
- * live one for its room - re-recorded, cleared since, or replaced by {@code /ar reload} - is stale and skipped.
+ * Applying an entry hands back its own inverse for the other stack, so each kind applies itself once. A NEW change
+ * empties the redo stack. Entries hold the live {@link Route} and {@link RouteNode} objects; one whose route is no
+ * longer the live one for its room is stale and skipped.
  */
 final class RouteHistory {
 
@@ -150,9 +138,8 @@ final class RouteHistory {
     private static final java.util.Set<Entry> restoreMarks = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
     /**
-     * {@code /ar redo} with nothing undone to redo (killer560, 2026-10-12: "if i do /ar delete or /ar remove and then do
-     * /ar redo then it should bring them back. Same if i do /clear"): brings back the newest delete or clear still on
-     * the undo history, looking past earlier restores. Its inverse goes on the undo stack, so /ar undo deletes it again.
+     * {@code /ar redo} with nothing undone to redo: brings back the newest delete or clear still on the undo
+     * history, looking past earlier restores. Its inverse goes on the undo stack.
      * @return what was restored, or null when the newest change is not a delete or clear
      */
     static Undone restoreNewestRemoval() {
@@ -182,7 +169,6 @@ final class RouteHistory {
             if (a != null) {
                 push(to, a.inverse());
                 if (restoreMarks.remove(e)) {
-                    // Undoing a restore and redoing it again is still that restore: the next restore looks past it.
                     restoreMarks.add(a.inverse());
                 }
                 return a.done();
@@ -217,8 +203,7 @@ final class RouteHistory {
                 int i = Math.max(0, Math.min(r.index(), route.nodes().size()));
                 RouteNode displaced = null;
                 if (r.node().start) {
-                    // A route has at most one start node (RouteRecorder.addNode's rule): if another took the flag
-                    // since, the restored one takes it back, because it is the older decision being reinstated.
+                    // One start node per route: the restored node takes the flag back from any other.
                     for (RouteNode n : route.nodes()) {
                         if (n.start) {
                             n.start = false;

@@ -2,20 +2,8 @@ package com.killer560.hub.armourdye;
 
 import java.util.List;
 
-/**
- * Every Hypixel Skyblock armor dye and its color, for the Dye list of the Custom Color page.
- *
- * <p>Hypixel's public item list ({@code /v2/resources/skyblock/items}, which the item browser caches) has no
- * {@code DYE_*} items at all, and its {@code color} field is only on leather armor, so the colors cannot come from
- * there (checked 2026-10-19: the cached list has 5,680 items, none with a {@code DYE_} id). Each color below is the
- * hex Hypixel prints in the dye's own lore - "Changes the color of an armor piece to #RRGGBB!", or for an animated
- * dye "Animates the color of an armor piece between #A and #B!" - as copied into the NotEnoughUpdates item repo,
- * {@code github.com/NotEnoughUpdates/NotEnoughUpdates-REPO}, commit {@code b19b032b79527c1999e278535160f411ad95bece},
- * file {@code items/<ID>.json}, {@code lore} lines 3-4. Every {@code DYE_*} file there plus {@code TENTACLE_DYE};
- * {@code BUCKET_OF_DYE} is an accessory, not a dye, and is left out. Nothing here is a guess.
- *
- * <p>An animated dye has two colors; {@code to} is -1 for a dye with one.
- */
+/** Every Hypixel armor dye and its color: the hex in the dye's own lore (NotEnoughUpdates item repo; Hypixel's item
+ *  list has no {@code DYE_*} items). {@code to} is -1 for a dye with one color. */
 public final class HypixelDyes {
 
     private HypixelDyes() {

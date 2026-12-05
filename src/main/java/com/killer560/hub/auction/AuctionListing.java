@@ -4,58 +4,36 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.UUID;
 
-/**
- * One real, live Hypixel Auction House listing - either a BIN (buy-it-now) or a normal bid auction, as
- * returned by the keyless {@code https://api.hypixel.net/skyblock/auctions} endpoint (see
- * {@link AuctionHouseApi} for the exact shape and why that path, not {@code /v2/skyblock/auctions}).
- * <p>
- * killer560, 2026-09-27: "make the ah viewer have an option to toggle between auctions and bins" - both
- * kinds are scanned and kept now (see {@link #bin}); {@code AuctionHouseScreen}'s mode toggle just filters
- * which half of this same list it shows, via {@link com.killer560.hub.auction.AuctionConfig.ListingMode}.
- * <p>
- * {@code icon} is either the real decoded item (built by {@link AuctionHouseApi} from the listing's own
- * real {@code item_bytes} NBT via {@link com.killer560.hub.profileviewer.item.LegacyItems#decodeBase64}
- * during a live scan - the exact real skin/reforge/model of the item actually being sold) or, for a
- * listing that only came from the on-disk cache before the first live scan of this session finishes, a
- * catalog-approximate icon resolved by {@link #skyblockId} through
- * {@link com.killer560.hub.itembrowser.SkyblockItemRepository} and
- * {@link com.killer560.hub.itembrowser.SkyblockItemStackFactory} (see {@link AuctionHouseApi#loadFromDisk}) -
- * never a placeholder that pretends to be the real item.
- */
+/** One Hypixel AH listing (BIN or bid; shape in {@link AuctionHouseApi}); the screen filters by {@link
+ *  com.killer560.hub.auction.AuctionConfig.ListingMode}. {@code icon} is the decoded item, or for a cache-only listing
+ *  a catalog icon by {@link #skyblockId}, never a placeholder. */
 public record AuctionListing(
         UUID uuid,
         UUID auctioneer,
-        /** Hypixel's own real display name for the listing, exactly as shown in-game (includes the
-         *  pet "[Lvl N]" prefix, reforge, stars, etc.) - color codes stripped for search/sort/display. */
+        /** Display name as shown in-game (pet "[Lvl N]" prefix, reforge, stars), color codes stripped. */
         String itemName,
-        /** Real Hypixel {@code ExtraAttributes.id} for the item being sold, or "" if the item_bytes
-         *  couldn't be decoded (a listing is never dropped just because of that - it still shows). */
+        /** {@code ExtraAttributes.id} of the item, or "" if item_bytes could not be decoded (the listing still shows). */
         String skyblockId,
-        /** Real Hypixel rarity tier string (e.g. {@code LEGENDARY}), or null if unknown. */
+        /** Rarity tier string (e.g. {@code LEGENDARY}), or null. */
         String tier,
         String category,
         long startingBid,
         /** True for a BIN (buy-it-now) listing, false for a normal bid auction. */
         boolean bin,
-        /** Highest real bid placed so far on a non-BIN auction (the max of Hypixel's own real
-         *  {@code bids[].amount} entries), or 0 if it's a BIN or has no bids yet - see
-         *  {@link AuctionHouseApi#decode}. Always 0 for a BIN listing. */
+        /** Highest bid so far on a non-BIN auction (max of {@code bids[].amount}), 0 for a BIN or no bids; see {@link AuctionHouseApi#decode}. */
         long highestBid,
         /** Number of bids placed ({@code bids} array length); 0 for a BIN. */
         int bidCount,
-        /** Real auction end time, epoch millis. */
+        /** Auction end time, epoch millis. */
         long end,
-        /** Real pet level parsed from the listing's own {@code [Lvl N]} name prefix, or -1 if this isn't
-         *  a pet listing - see {@link AuctionHouseApi#parsePetLevel}. */
+        /** Pet level from the {@code [Lvl N]} name prefix, or -1; see {@link AuctionHouseApi#parsePetLevel}. */
         int petLevel,
-        /** Real Ultimate enchant name (e.g. "Ultimate Wise"), or null if the item has none - parsed from
-         *  the real decoded item's own lore text, see {@link AuctionHouseApi#findUltimateEnchant}. */
+        /** Ultimate enchant name (e.g. "Ultimate Wise") from the decoded lore, or null; see {@link AuctionHouseApi#findUltimateEnchant}. */
         String ultimateEnchantName,
         /** Roman-numeral tier of {@link #ultimateEnchantName}, 0 if none. */
         int ultimateEnchantTier,
-        /** True when {@link #icon} is the real item decoded from the listing's own {@code item_bytes}; false for a
-         *  disk-cache-only listing or a failed decode. (This replaced a per-listing copy of the lore text that nothing
-         *  read - the tooltip comes from the icon - and which cost tens of MB across ~43,000 listings.) */
+        /** True when {@link #icon} is the item decoded from the listing's own {@code item_bytes}; false for a
+         *  disk-cache-only listing or a failed decode. */
         boolean decoded,
         ItemStack icon
 ) {
@@ -67,11 +45,8 @@ public record AuctionListing(
         return ultimateEnchantName != null;
     }
 
-    /** What the listing actually costs to act on right now: the current highest bid for a bid auction
-     *  that already has one, otherwise the starting bid (which IS the BIN price for a BIN listing, and
-     *  the opening bid for a fresh bid auction with no bids yet). Used for the "Price" sort/display in
-     *  both modes so a bid auction with active bids sorts and shows by what it'd actually cost to win it,
-     *  not its stale opening number. */
+    /** What the listing costs to act on now: the highest bid on a bid auction that has one, else the starting bid (the
+     *  BIN price for a BIN). Used for the Price sort/display in both modes. */
     public long currentPrice() {
         return highestBid > 0 ? highestBid : startingBid;
     }

@@ -5,10 +5,8 @@ import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.hud.HudElement;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Draggable HUD list of etherwarp/secret-spot bookmarks saved for the room you're currently standing in -
- *  name + room-order number. Posmsg used to have a matching list; it was replaced with real in-world rings
- *  (2026-09-16, see {@code PosmsgRenderer}), so this one could get the same treatment via
- *  {@code WorldRenderUtils}. */
+/** Etherwarp bookmark list for the room you're in (name + room-order number); never visible in game (the HUD list option was
+ *  removed) and registered only so old saved layouts load. */
 public final class EtherwarpHudElement extends BasicHud {
     public EtherwarpHudElement() {
         super("etherwarp_waypoints", "Etherwarp Waypoints", 10, 220);
@@ -29,19 +27,13 @@ public final class EtherwarpHudElement extends BasicHud {
 
     @Override
     public boolean isEnabledInSettings() {
-        // Deliberately false, not isEnabled(): the HUD list option was removed (killer560, 2026-09-21,
-        // "remove the hud list option to etherwarp waypoints") and isVisible() below always returns false,
-        // so this element can never appear in game. Reporting it as "on" would leave the HUD editor
-        // permanently showing it as "on but never seen", which is the opposite of informative. It stays
-        // registered only so old saved layouts still load.
+        // Deliberately false, not isEnabled(): isVisible() always returns false, so "on" would show in the HUD editor as on but never seen.
         return false;
     }
 
-    /** In-game gate used by {@code GuiOverlays}: any real menu hides the list, chat does not (killer560:
-     *  "dont make it hide the gui if i open chat"), and the HUD editor draws this element itself. */
+    /** In-game gate used by {@code GuiOverlays}: any real menu hides the list, chat does not; the HUD editor draws this element itself. */
     public boolean isVisible() {
-        // The HUD list is gone (killer560, 2026-09-21: "remove the hud list option to etherwarp waypoints") - the
-        // box on the block is the feature. Kept registered so saved HUD layouts don't break; it never draws.
+        // The box on the block is the feature; kept registered so saved HUD layouts don't break; it never draws.
         return false;
     }
 
@@ -52,10 +44,8 @@ public final class EtherwarpHudElement extends BasicHud {
         }
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
         int lineY = y;
-        // Room-relative storage (2026-09-27) means a waypoint only has a real position while you're
-        // standing in the room it belongs to - see EtherwarpFeature.waypointsHere() - so this preview (the
-        // HUD editor is the only thing that still calls render() for this element; see isVisible() above)
-        // shows the room-order number instead of a live distance.
+        // Waypoints are room-relative, so one only has a real position inside its room: this preview shows the room-order
+        // number instead of a live distance.
         for (EtherwarpWaypoint waypoint : EtherwarpFeature.waypointsHere()) {
             graphics.fill(x, lineY + 1, x + 8, lineY + 9, ThemeAccent.accent(COLOR));
             graphics.text(client.font, "#" + waypoint.order + " " + waypoint.name, x + 12, lineY, 0xFFFFFFFF, false);

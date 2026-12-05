@@ -1,9 +1,8 @@
 package com.killer560.hub.blink;
 
 /**
- * Blink's state readout for the testkit ({@link #debugLines}). It was the {@code /blink} command (start, release,
- * status, debug) until killer560 removed the command on 2026-11-01: Blink runs from its Hold and Charge keys, and every
- * event still goes to the log through {@link BlinkLog}. The class keeps its name because the testkit calls it by name.
+ * Blink's state readout for the testkit ({@link #debugLines}); events go to {@link BlinkLog}. The testkit calls this
+ * class by name.
  */
 final class BlinkCommands {
 

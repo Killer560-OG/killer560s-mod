@@ -10,16 +10,9 @@ import java.util.Arrays;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Raw-polled keybinds for every {@code /ar} command - "Keybinds for every command: start/stop recording,
- * etherwarp, all the others" (killer560, 2026-09-16). One key per {@link Action}, each stored in
- * {@link AutoRoutesConfig} under {@link Action#id}, all defaulting to {@link KeyUtil#NONE} (unbound).
- * <p>
- * Same pattern as {@code CommandKeybindsFeature}: polled every client tick with {@link KeyUtil#isKeyDown} (never
- * vanilla {@code KeyMapping}s, which would show up in Controls and could collide with real binds), edge-triggered so
- * a held key fires exactly once, and inert whenever any screen is open so typing "r" into chat or the settings
- * search box can't start a recording. A key press runs {@link Action#run()} - the identical code path the chat
- * command takes, including its gating and chat feedback - so there is no way for a keybind and its command to
- * drift apart.
+ * Raw-polled keybinds for every {@code /ar} command, one key per {@link Action} stored in {@link AutoRoutesConfig}, default
+ * {@link KeyUtil#NONE}. Polled with {@link KeyUtil#isKeyDown} (not vanilla {@code KeyMapping}s), edge-triggered, inert while
+ * any screen is open; a press runs {@link Action#run()}, the same path as the command.
  */
 public final class AutoRoutesKeybinds {
 
@@ -41,8 +34,7 @@ public final class AutoRoutesKeybinds {
         try {
             if (McCompat.screen(client) != null || client.player == null || client.getWindow() == null
                     || !AutoRoutesConfig.getInstance().isEnabledRaw()) {
-                // Reset the edge state so a key that was held while a screen opened doesn't fire the moment it
-                // closes - the press happened somewhere else.
+                // Reset the edge state so a key held while a screen opened does not fire when it closes.
                 Arrays.fill(wasDown, false);
                 return;
             }
@@ -55,8 +47,7 @@ public final class AutoRoutesKeybinds {
                 wasDown[i] = down;
             }
         } catch (Exception e) {
-            // Action#run already fences its own body; this only guards the config/poll itself. A tick handler
-            // that throws takes the whole client tick with it, so swallow and keep polling next tick.
+            // Action#run fences its own body; a throwing tick handler would take the whole client tick, so swallow it.
             Arrays.fill(wasDown, false);
         }
     }

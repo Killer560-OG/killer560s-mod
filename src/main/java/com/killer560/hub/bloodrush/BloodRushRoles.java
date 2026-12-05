@@ -14,10 +14,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Blood rush roles, in the shared form (role numbers, class roles in master mode and party chat claims exactly as the
- * shared table's users have them) so a party mixing players on different mods numbers its roles the same way (killer560,
- * 2026-11-03: "I just don't want someone on their mod to be player 1 and ours 2 and they go for the same mobs"). Nothing here
- * invents a role: what each role kills is {@link BloodRushData}'s table.
+ * Blood rush roles, in the shared form (role numbers, class roles in master mode and party chat claims) so a party mixing
+ * mods numbers its roles the same way. What each role kills is {@link BloodRushData}'s table.
  *
  * <p><b>Who kills.</b> Killers 2 to 4 (the door runner not counted) take roles 1..N; the door runner kills nothing, unless
  * Door Kills has him kill: then he is one more role, the last. Door Kills After Fairy has him kill only in rooms the rush
@@ -34,10 +32,8 @@ import java.util.regex.Pattern;
  *   <li>{@code !br d} / {@code !3br d} - "I am on the door".</li>
  * </ul>
  * Anyone in the party may claim. A line with a DIFFERENT count is a new sync: every role taken before it is forgotten. A
- * role above the killer count is ignored. Claims last until the dungeon they were made for is over (the first world change
- * after a dungeon), so a claim made in the hub before warping in still counts. Anchored on Hypixel's own
- * {@code Party > [RANK] name: } line with the name {@code [A-Za-z0-9_]{1,16}}, so a line in any other channel (which
- * starts with that channel's own prefix) never matches. Nothing is ever sent.
+ * role above the killer count is ignored. Claims last until the first world change after a dungeon. Anchored on Hypixel's
+ * own {@code Party > [RANK] name: } line, so a line in any other channel never matches. Nothing is ever sent.
  */
 public final class BloodRushRoles {
 

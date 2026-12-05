@@ -23,18 +23,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Class Colors - teammates colored by dungeon class, using this mod's shared {@link DungeonClass} colors.
- * <ul>
- * <li>Class detection: the reference (26.1.2 upstream) {@code utils/dungeons/DungeonListener.kt}'s tab-list regex
- * {@code ^\[\d+] (?:\[[^]]+] )*([A-Za-z0-9_]{1,16}) .*\((\w+)(?: (\w+))?\)$} on each listed entry's unformatted
- * display name; "DEAD" keeps the previously known class.
- * <li>Nametags: "Show Teammate Name" - "§e[C§e] " + class
- * color + name, drawn see-through at entity y + bbHeight + 0.7 + distance * 0.015, scale max(distance * 0.12, 1),
- * for every teammate except yourself. The vanilla nametag of a teammate drawn this way is hidden
- * ({@link #replacesVanillaNametag}, DungeonAlertsNametagMixin).
- * <li>Tab list: the teammate's name inside their tab entry is recolored (DungeonAlertsTabOverlayMixin -&gt;
- * {@link #recolorTabName}). This half is this mod's own; the ClassColors only defines the colors.
- * </ul>
+ * Class Colors: teammates colored by dungeon class ({@link DungeonClass}). The class comes from a tab-list regex on each
+ * entry's display name ("DEAD" keeps the known class); nametags show a class-colored name see-through for every teammate
+ * but you (the vanilla one is hidden, {@link #replacesVanillaNametag}); tab names are recolored ({@link #recolorTabName}).
  */
 public final class ClassColors {
 
@@ -43,16 +34,12 @@ public final class ClassColors {
     private static final Map<String, DungeonClass> CLASSES = new HashMap<>();
     private static int tickCounter = 0;
 
-    /** One player's cached nametag {@link Component}, plus the class it was built for - see
-     *  {@link #onWorldRender}'s FPS fix comment. */
+    /** One player's cached nametag {@link Component}, plus the class it was built for. */
     private record NametagEntry(DungeonClass clazz, Component text) {
     }
 
-    // FPS fix: the nametag Component (nested literal/Style/TextColor allocations) only actually depends on
-    // the player's name and resolved class, neither of which changes within a dungeon run except on an
-    // actual class swap/reroll - but onWorldRender used to rebuild it from scratch for every teammate every
-    // single frame of every dungeon run. Cached per name, rebuilt only when that player's resolved class
-    // changes.
+    // The nametag Component only depends on the player's name and resolved class, so it is cached per name and rebuilt
+    // only when that player's class changes, not every frame.
     private static final Map<String, NametagEntry> NAMETAG_CACHE = new HashMap<>();
 
     private ClassColors() {
@@ -65,8 +52,6 @@ public final class ClassColors {
             }
             tickCounter = 0;
             DungeonAlertsConfig cfg = DungeonAlertsConfig.getInstance();
-            // Rag Axe used to need this tab-list parse for its Tank/Healer skip; it reads
-            // witherdragons.P5State.selfClass() (PartyTracker) instead now, so only Class Colors drives it.
             boolean needed = cfg.classColorsEnabled || DuplicateClassAlert.wanted();
             if (!needed || client.getConnection() == null || !DungeonState.isInDungeon() || !com.killer560.hub.util.SkyblockGate.allows()) {
                 return;
@@ -117,7 +102,7 @@ public final class ClassColors {
             return null;
         }
         String name = client.player.getGameProfile().name();
-        // Your own class: the tab list first, a pick on your own name only while it does not know (leaporder-1102).
+        // Your own class: the tab list first, a pick on your own name only while it does not know.
         DungeonClass shown = CLASSES.get(name);
         return shown != null ? shown : ClassOverrides.classOf(name, null);
     }
@@ -128,9 +113,8 @@ public final class ClassColors {
     private static final Map<Component, String> TAB_NAMES = new java.util.IdentityHashMap<>();
 
     /**
-     * The teammate name in a tab row's display name, or null. Asked for every row of the held tab list every frame;
-     * the strip and the regex depend only on the display name object (Hypixel sends a new one when a row changes), so
-     * they run once per object instead (mixin FPS pass, 2026-10-15). Render thread only.
+     * The teammate name in a tab row's display name, or null. Asked for every row every frame, so the strip and regex run
+     * once per display name object (Hypixel sends a new one when a row changes). Render thread only.
      */
     private static String teammateName(Component displayName) {
         String known = TAB_NAMES.get(displayName);
@@ -149,8 +133,7 @@ public final class ClassColors {
      *  entry is a known teammate - then the name text is re-colored with the class color. */
     public static Component recolorTabName(PlayerInfo info, Component original) {
         DungeonAlertsConfig cfg = DungeonAlertsConfig.getInstance();
-        // The two switches before SkyblockGate.allows(), which off Skyblock looks at the open screen's class name, per
-        // tab row per frame even with Class Colors off (fps pass 2026-10-19; every test here only reads).
+        // The two switches before SkyblockGate.allows(), which looks at the open screen's class name per tab row per frame.
         if (original == null || info == null || !cfg.classColorsEnabled || !cfg.classColorsTab || !com.killer560.hub.util.SkyblockGate.allows() || !DungeonState.isInDungeon()
                 || info.getTabListDisplayName() == null) {
             return original;
@@ -209,10 +192,8 @@ public final class ClassColors {
     }
 
     /**
-     * True when this mod draws the class-color nametag for {@code player}, so the vanilla one above the model
-     * must not be drawn too (killer560, 2026-10-18: "they still keep their old nametag"). Same conditions as
-     * {@link #onWorldRender}'s per-player skip, nothing more: with Class Colors or its Nametags setting off this is
-     * false and vanilla is untouched. Called from AvatarRenderer.shouldShowName (DungeonAlertsNametagMixin), render thread.
+     * True when this mod draws the class-color nametag for {@code player}, so the vanilla one must not be drawn too. Same
+     * conditions as {@link #onWorldRender}'s per-player skip. Called from AvatarRenderer.shouldShowName, render thread.
      */
     public static boolean replacesVanillaNametag(Player player) {
         DungeonAlertsConfig cfg = DungeonAlertsConfig.getInstance();
@@ -240,9 +221,8 @@ public final class ClassColors {
         String selfName = client.player.getGameProfile().name();
         for (Player player : client.level.players()) {
             String name = player.getGameProfile().name();
-            // The two cheap tests first (fps pass 2026-10-19): the class lookup goes through the leap-menu picks and
-            // the name cache, and the local player and every NPC (non-v4 UUID) were paying it each frame only to be
-            // skipped. classOf only reads, so asking it fewer times changes nothing.
+            // The two cheap tests first: the class lookup goes through the leap-menu picks and the name cache, and the
+            // local player and every NPC were paying it each frame only to be skipped.
             if (name == null || name.equals(selfName) || player.getUUID().version() != 4) {
                 continue;
             }

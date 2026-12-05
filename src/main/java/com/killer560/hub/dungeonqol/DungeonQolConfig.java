@@ -8,7 +8,7 @@ import com.killer560.hub.util.SkyblockGate;
 
 import java.nio.file.Path;
 
-/** Settings of the small dungeon extras: Item Quality tooltip, Iced Mob Boxes, Room Name HUD (featE-1108), Block Ender Pearls In Boss.
+/** Settings of the small dungeon extras: Item Quality tooltip, Iced Mob Boxes, Room Name HUD, Block Ender Pearls In Boss.
  *  All default OFF except the pearl block; the feature getters also need Skyblock, the tabs read the {@code *Raw} ones. */
 public final class DungeonQolConfig {
 

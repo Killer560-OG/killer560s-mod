@@ -27,36 +27,20 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Custom Items (Armor Recolor until 2026-10-08) - client-side color, armor skin, trim, Look (item model) and
- * head-texture overrides for any item you hold. killer560 (2026-09-16): "add an option from another mod where you can
- * custom recolor armor, using dyes and armor skin client side"; 2026-10-08: "select an item in your inventory and you
- * can then apply a skin to it or recolor or something". Keyed per item UUID or per Skyblock id (see
- * {@link ArmourDyeEntry}).
+ * Custom Items: client-side color, armor skin, trim, Look (item model) and head-texture overrides for any item you
+ * hold, keyed per item UUID or per Skyblock id (see {@link ArmourDyeEntry}). The Skyblock id key is
+ * {@code ItemIdentity.of(stack)}, so every copy of a piece looks the same.
  * <p>
- * Armor customization: dye colors and trims, hooking {@code DyedItemColor}, {@code DataComponentHolder} and
- * {@code EquipmentLayerRenderer}.
- * Three deliberate divergences from the reference, all of them killer560's call:
- * <ol>
- *   <li><b>Keyed on the Skyblock item id, not the item UUID.</b> the reference stores one color per physical item, so
- *       a second Necron's Chestplate is a second job. killer560 asked for "every copy of that piece you own looks
- *       the same", so the key is {@code ItemIdentity.of(stack)} - the id this mod already reads for Auto Routes and
- *       Item Protect, with {@code STARRED_}, reforges and stars stripped.</li>
- *   <li><b>The skin is applied by rewriting {@code minecraft:equippable}'s {@code assetId}</b> rather than by a
- *       {@code @ModifyVariable} on {@code EquipmentLayerRenderer#renderLayers}. {@code HumanoidArmorLayer} reads
- *       the asset key off that component before it ever calls the renderer, so one hook does the job and we don't
- *       have to pin a renderer method descriptor that Mojang reshuffles most versions.</li>
- *   <li><b>No animated dyes.</b> the reference has keyframed OkLab dye animation; that is a whole second feature and
- *       killer560 asked for a recolor, so it isn't here.</li>
- * </ol>
+ * The skin is applied by rewriting {@code minecraft:equippable}'s {@code assetId}: {@code HumanoidArmorLayer} reads
+ * the asset key off that component before it calls the renderer, so no renderer method descriptor has to be pinned.
  *
  * <h2>Nothing leaves the client</h2>
- * Every override happens inside a component <i>getter</i> on the client's own copy of the stack. No
- * {@code ItemStack#set}, no NBT edit, no packet, no command - the server's item is untouched and other players see
- * the real armor. This is why the feature is legit and ships on both builds.
+ * Every override happens inside a component getter on the client's own copy of the stack: no {@code ItemStack#set},
+ * no NBT edit, no packet. The server's item is untouched and other players see the real armor.
  *
  * <h2>Never take down a frame</h2>
  * Both mixins funnel through here and every entry point is wrapped. After {@link #MAX_FAILURES} exceptions the
- * whole feature latches off for the session ({@link #failed}) and logs once, rather than throwing again every frame.
+ * whole feature latches off for the session ({@link #failed}) and logs once.
  */
 public final class ArmourDye {
 
@@ -70,13 +54,11 @@ public final class ArmourDye {
     private static int failures = 0;
 
     /**
-     * One-slot memo. A single armor piece is asked for {@code equippable}, then {@code trim}, then its dye color
-     * within the same render call, so remembering the last stack turns three id reads into one. Weak so a stack we
-     * looked at once can't keep a whole inventory alive.
+     * One-slot memo: a piece is asked for {@code equippable}, {@code trim} and its dye color in the same render call,
+     * so remembering the last stack turns three id reads into one. Weak so it cannot keep an inventory alive.
      * <p>
-     * Stack and entry live in ONE immutable record behind ONE volatile field: {@code DataComponentHolder#get} is
-     * also reached from off the render thread, and two separate fields could be read torn - a piece wearing another
-     * piece's color for a frame. One volatile read can't tear.
+     * Stack and entry live in one immutable record behind one volatile field, because
+     * {@code DataComponentHolder#get} is also reached off the render thread and two fields could be read torn.
      */
     private record Memo(WeakReference<ItemStack> stack, ArmourDyeEntry entry) {
     }
@@ -97,8 +79,7 @@ public final class ArmourDye {
                 }
             }
             snapshot = Map.copyOf(map);
-            // isEnabledRaw, not isEnabled: the Skyblock gate is re-checked per frame in active() so leaving and
-            // rejoining Skyblock puts the colors straight back without a config reload.
+            // isEnabledRaw, not isEnabled: active() re-checks the Skyblock gate per frame.
             active = !failed && cfg.isEnabledRaw() && !snapshot.isEmpty();
         } catch (Exception e) {
             snapshot = Map.of();
@@ -109,10 +90,8 @@ public final class ArmourDye {
     }
 
     /** The cheap gate both mixins hit first: one volatile read in the common (feature-off) case. */
-    /** Set the first time a render hook actually runs. The mixin config is {@code required:false} so a
-     *  cosmetic feature can never stop the game booting - but that also means it could silently do nothing,
-     *  which is exactly how Item Protect and Object Hider stayed dead for days. This is how the tab can say
-     *  so out loud instead. */
+    /** Set the first time a render hook runs. The mixin config is {@code required:false}, so the tab uses this to
+     *  say out loud when the hooks never applied. */
     private static volatile boolean renderHookSeen;
 
     public static void markRenderHook() {
@@ -134,12 +113,7 @@ public final class ArmourDye {
                 || type == DataComponents.PROFILE;
     }
 
-    // --- the two override entry points, both called from mixins ---
-
-    /**
-     * Replacement for {@code DyedItemColor.getOrDefault}. Works even on a piece with no {@code dyed_color}
-     * component at all, because it replaces the fallback the caller would otherwise have used.
-     */
+    /** Replacement for {@code DyedItemColor.getOrDefault}; works on a piece with no {@code dyed_color} component. */
     public static int dyeColor(ItemStack stack, int original) {
         markRenderHook();
         try {
@@ -147,8 +121,7 @@ public final class ArmourDye {
             if (entry == null || !entry.colorEnabled) {
                 return original;
             }
-            // Opaque: vanilla's armor-layer tint treats a zero alpha as "invisible", and the picker lets you drag
-            // alpha down. Same call the reference makes (ARGB.opaque).
+            // Opaque: vanilla's armor-layer tint treats zero alpha as invisible, and the picker can lower alpha.
             return 0xFF000000 | (entry.color & 0x00FFFFFF);
         } catch (Exception e) {
             note(e);
@@ -198,8 +171,7 @@ public final class ArmourDye {
         if (asset == null) {
             return original;
         }
-        // Rebuild the record with only assetId changed - equip sounds, slot, allowed entities and the rest of the
-        // component stay exactly as the server sent them, so nothing but the texture choice is affected.
+        // Rebuild the record with only assetId changed.
         return new Equippable(equippable.slot(), equippable.equipSound(), java.util.Optional.of(asset),
                 equippable.cameraOverlay(), equippable.allowedEntities(), equippable.dispensable(),
                 equippable.swappable(), equippable.damageOnHurt(), equippable.equipOnInteract(),
@@ -212,8 +184,7 @@ public final class ArmourDye {
 
     /**
      * The Look: the entry's own model, or the player-head model when it carries a head texture. Failing those, an armor
-     * skin's matching vanilla icon for this slot ({@link ArmourSkin#iconModel}). That last step was missing until
-     * 2026-10-18: the skin only changed the worn texture, so the inventory icon, the menu and the hand never showed it.
+     * skin's matching vanilla icon for this slot ({@link ArmourSkin#iconModel}), so the icon and hand show the skin.
      */
     private static Identifier iconModel(ArmourDyeEntry entry, ItemStack stack) {
         if (!entry.iconModel.isBlank()) {
@@ -245,8 +216,7 @@ public final class ArmourDye {
 
     private static final Identifier PLAYER_HEAD_MODEL = Identifier.withDefaultNamespace("player_head");
 
-    /** One resolved head profile per texture, built once: a fresh UUID per call would make the skin cache miss
-     *  every frame (see {@code SkyblockItemStackFactory}, the same lesson). */
+    /** One resolved head profile per texture, built once: a fresh UUID per call would miss the skin cache every frame. */
     private static final Map<String, ResolvableProfile> HEADS = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static ResolvableProfile headProfile(String texture) {
@@ -263,8 +233,7 @@ public final class ArmourDye {
         });
     }
 
-    /** The head texture an item carries (a player head's {@code textures} value), or null. Read raw, past our own
-     *  override, so copying a look copies the real item's. */
+    /** The head texture an item carries (a player head's {@code textures} value), or null; read past our own override. */
     public static String headTextureOf(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
@@ -289,9 +258,8 @@ public final class ArmourDye {
     }
 
     /**
-     * Raw component read that bypasses {@code DataComponentHolder#get} - {@code DataComponentMap} is a
-     * {@code DataComponentGetter}, not a holder, so our mixin isn't on this path. Without this, asking for
-     * {@code EQUIPPABLE} from inside the {@code EQUIPPABLE} override would recurse forever.
+     * Raw component read that bypasses {@code DataComponentHolder#get}, so our mixin is not on this path; reading
+     * {@code EQUIPPABLE} inside its own override would otherwise recurse forever.
      */
     @SuppressWarnings("unchecked")
     private static <T> T raw(ItemStack stack, DataComponentType<T> type) {
@@ -304,7 +272,7 @@ public final class ArmourDye {
         if (stack == null || stack.isEmpty() || snapshot.isEmpty() || BYPASS.get()[0]) {
             return null;
         }
-        // Inside identityOf's display-name read: every component read there sees the real item (see NAMING).
+        // Inside identityOf's display-name read every component read sees the real item (see NAMING).
         if (NAMING.get()[0]) {
             return null;
         }
@@ -313,8 +281,7 @@ public final class ArmourDye {
             return cached.entry();
         }
         ArmourDyeEntry entry = lookup(snapshot, stack);
-        // Only a hit is remembered: the item model of EVERY drawn stack is read through here while the feature is on,
-        // and remembering misses evicted the memo and allocated for every item (FPS sweep, 2026-10-07).
+        // Only a hit is remembered: every drawn stack comes through here, and remembering misses would evict the memo.
         if (entry != null) {
             memo = new Memo(new WeakReference<>(stack), entry);
         }
@@ -333,11 +300,10 @@ public final class ArmourDye {
         return id == null ? null : map.get(id);
     }
 
-    // ArmourDyeConfig.uuidKey(uuid) per uuid String object (fps pass 2026-10-19). With an entry on the list, every drawn
-    // Skyblock item's model read comes through lookup(), and each built the key afresh: an upper-cased copy, a
-    // concatenation and a new String hash per read, hundreds of times a frame in a busy hub. A tag's uuid String is the
-    // same object for as long as the tag lives, so the key built from it is kept per that object (immutable entries in
-    // a small direct-mapped table: any thread can only miss, never get another uuid's key). Same key, so same lookup.
+    // ArmourDyeConfig.uuidKey(uuid) cached per uuid String object: lookup() runs for every drawn Skyblock item, and
+    // building the key (upper-cased copy, concatenation, hash) each time is hundreds of allocations a frame. A tag's
+    // uuid String is the same object for as long as the tag lives. Immutable entries in a small direct-mapped table,
+    // so any thread can only miss, never get another uuid's key.
     private record UuidKey(String uuid, String key) {
     }
 
@@ -366,10 +332,8 @@ public final class ArmourDye {
     }
 
     /**
-     * Same identity {@code ItemIdentity.of} produces, but reading {@code ExtraAttributes} without copying the tag -
-     * this runs per armor piece per frame, and {@code CustomData#copyTag} is a full NBT deep copy. Falls back to
-     * {@code ItemIdentity.of} (display-name path) only for a piece with no Skyblock id, which is rare enough that
-     * the extra copy there doesn't matter.
+     * Same identity {@code ItemIdentity.of} produces, but reading the Skyblock id without copying the tag (this runs
+     * per piece per frame). Falls back to {@code ItemIdentity.of} only for a piece with no Skyblock id.
      */
     public static String identityOf(ItemStack stack) {
         CustomData data = raw(stack, DataComponents.CUSTOM_DATA);
@@ -381,9 +345,8 @@ public final class ArmourDye {
                 return id.startsWith("STARRED_") ? id.substring("STARRED_".length()) : id;
             }
         }
-        // The display-name path runs four regexes. Since Custom Items looks at EVERY drawn item (not only armor), an
-        // id-less item (a menu's glass pane) would pay that each frame; the answer is remembered per stack object,
-        // which a menu keeps for as long as it shows the item.
+        // The display-name path runs four regexes, so the answer is remembered per stack object (an id-less menu item
+        // would otherwise pay it every frame).
         synchronized (NAME_IDENTITY) {
             String cached = NAME_IDENTITY.get(stack);
             if (cached != null) {
@@ -407,11 +370,9 @@ public final class ArmourDye {
 
     /**
      * Set while {@link #identityOf} reads a stack's display name, and {@link #entryFor} answers null while it is set.
-     * {@code getHoverName} on a player head is {@code PlayerHeadItem.getName}, which reads {@code minecraft:profile}
-     * through {@code DataComponentHolder#get} - one of the components our mixin overrides - so the override asked
-     * for the stack's identity, which asked for its name, which asked for the override, until the render thread
-     * overflowed (crash 2026-10-18: any id-less player head, e.g. on an armor stand, with any Custom Items entry
-     * saved). Per thread because {@code get} is also reached off the render thread.
+     * {@code getHoverName} on a player head reads {@code minecraft:profile} through {@code DataComponentHolder#get},
+     * which our mixin overrides, so without this guard the override recurses until the stack overflows. Per thread
+     * because {@code get} is also reached off the render thread.
      */
     private static final ThreadLocal<boolean[]> NAMING = ThreadLocal.withInitial(() -> new boolean[1]);
 

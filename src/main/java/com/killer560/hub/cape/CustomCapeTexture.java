@@ -6,16 +6,15 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
- * Builds the Make Your Own cape as a 64x32 texture at runtime and registers it with the texture manager. Regenerated only when
- * the colors or the pattern change. The back panel of a cape sheet is x 1..10, y 1..16; every other pixel of the sheet takes the
- * color of the nearest back-panel pixel, so the sides and front match.
+ * Builds the Make Your Own cape as a 64x32 texture, regenerated only when the colors or pattern change. The back panel
+ * is x 1..10, y 1..16; every other pixel takes the nearest back-panel pixel's color.
  */
 public final class CustomCapeTexture {
 
     public static final Identifier ID = Identifier.fromNamespaceAndPath("killer560smod", "textures/cape/custom.png");
 
     private static String builtFor = null;
-    /** The config the texture was built from: a reloaded config (a profile applied) restarts its revision at 0. */
+    /** The config the texture was built from; a reloaded config restarts its revision at 0. */
     private static CapeConfig builtFrom = null;
 
     private CustomCapeTexture() {
@@ -47,7 +46,7 @@ public final class CustomCapeTexture {
             Minecraft.getInstance().getTextureManager().register(ID, texture);
             builtFor = key;
         } catch (Exception ignored) {
-            builtFor = key; // do not retry every frame
+            builtFor = key;
         }
         return ID;
     }

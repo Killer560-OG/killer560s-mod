@@ -12,10 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Carry Tracker settings, {@code killer560smod-carrytracker.json}: the switch (ships OFF), Remove When Done, the default runs
- * per client, and the clients being carried, each with its own runs target. The run counts are records (shared store).
- */
+/** Carry Tracker settings, {@code killer560smod-carrytracker.json}. The run counts are records (shared store). */
 public final class CarryTrackerConfig {
 
     public static final int MAX_TRACKED = 12;

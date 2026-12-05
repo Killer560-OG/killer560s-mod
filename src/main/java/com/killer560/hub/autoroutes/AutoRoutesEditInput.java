@@ -8,29 +8,15 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * The clicking half of {@code /ar edit db}: "lets me right-click blocks to add them to that breaker and
- * shift-right-click to remove them" (killer560, 2026-09-16). While {@link AutoRoutesFeature#isEditMode()} is on
- * AND the Dungeon Breaker is in his main hand, a right-click on a block goes to
- * {@link AutoRoutesFeature#onEditRightClick} and the real interaction is suppressed. With any other item in hand
- * (AOTV, Hyperion, sceptre...) edit mode leaves both mouse buttons alone, so etherwarps and abilities work as usual
- * (killer560, 2026-10-06).
- * <p>
- * No mixin needed - this is exactly what Fabric's {@link UseBlockCallback} is for, and this repo already uses
- * it (KingRelicsFeature). Verified against fabric-events-interaction-v0 5.2.6 + the 26.1.2 jar: the client-side
- * hook runs at the top of {@code MultiPlayerGameMode#useItemOn}; a non-PASS result that doesn't
- * {@code consumesAction()} (i.e. {@link InteractionResult#FAIL}) sends NO {@code ServerboundUseItemOnPacket}, and
- * {@code Minecraft#startUseItem} returns as soon as {@code useItemOn} yields a {@code Fail} - so neither the block
- * use nor the follow-up item use (nor the off-hand pass) happens. The reference does the same job by watching outgoing
- * packets; hooking before the packet exists is the cleaner way to get "don't also use your item".
- * <p>
- * With the breaker held, every right click on a block is suppressed, consumed by the feature or not.
+ * The clicking half of {@code /ar edit db}: while {@link AutoRoutesFeature#isEditMode()} is on AND the Dungeon Breaker is in
+ * his main hand, a right-click on a block goes to {@link AutoRoutesFeature#onEditRightClick} and the real interaction is
+ * suppressed (a {@link UseBlockCallback} FAIL sends no use packet); other items keep both mouse buttons.
  */
 public final class AutoRoutesEditInput {
 
     private static final Logger LOGGER = ModLog.get("killer560smod/autoroutes");
 
-    /** Vanilla repeats a held right-click every 4 ticks (200 ms); anything faster than this on the same block with
-     *  the same shift state is that auto-repeat, not a second deliberate click. */
+    /** Vanilla repeats a held right-click every 4 ticks (200 ms); a faster click on the same block and shift state is that repeat. */
     private static final long HOLD_REPEAT_MS = 350;
 
     private static final net.minecraft.resources.Identifier EDIT_PHASE =
@@ -48,25 +34,19 @@ public final class AutoRoutesEditInput {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
-        // In a phase AHEAD of every other listener: the first non-PASS result wins, and any listener registered earlier
-        // that answers an ability item's click (the sim's own ability hook does, for a Superboom) took the click first -
-        // the pick was lost and the item fired, the one thing edit mode promises will not happen (found 2026-10-05,
-        // 96-ar-add: two picks with a Superboom in hand detonated it twice and saved no blocks).
-        // Left clicks are NOT touched (killer560, 2026-10-09: "I cannot break blocks while in the edit breaker mode"):
-        // the 2026-10-06 swallow of every left click with the breaker held was removed, so he digs as usual.
+        // A phase AHEAD of every other listener: the first non-PASS result wins, and an earlier ability hook (the sim's
+        // Superboom) would take the click and fire the item. Left clicks are NOT touched, so he digs as usual.
         UseBlockCallback.EVENT.addPhaseOrdering(EDIT_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         UseBlockCallback.EVENT.register(EDIT_PHASE, (player, level, hand, hit) -> {
             try {
                 if (hit == null || level == null || !level.isClientSide() || !AutoRoutesFeature.isEditMode() || !AutoRoutesConfig.getInstance().isEnabledRaw()) {
                     return InteractionResult.PASS;
                 }
-                // Only with the Dungeon Breaker in hand (killer560, 2026-10-06: holding his AOTV or Hyperion in edit
-                // mode he "should be able to do things like etherwarp and whatnot"). Anything else is a normal click.
+                // Only with the Dungeon Breaker in hand; any other item is a normal click (AOTV etherwarps, etc.).
                 if (!ItemIdentity.isDungeonBreaker(player.getMainHandItem())) {
                     return InteractionResult.PASS;
                 }
-                // The main-hand FAIL already ends startUseItem before the off-hand pass, but if anything else
-                // short-circuits that order, the off-hand must not slip through and use its item either.
+                // The main-hand FAIL ends startUseItem before the off-hand pass, but the off-hand must not slip through if that order changes.
                 if (hand != InteractionHand.MAIN_HAND) {
                     return InteractionResult.FAIL;
                 }
@@ -82,8 +62,7 @@ public final class AutoRoutesEditInput {
                 }
                 return InteractionResult.FAIL;
             } catch (Exception e) {
-                // Never let an edit-mode bug turn every right-click into a crash; log once per click and let the
-                // click through as if edit mode were off.
+                // Never let an edit-mode bug crash every right-click: log once per click and let it through.
                 LOGGER.warn("[AutoRoutes] edit click failed", e);
                 return InteractionResult.PASS;
             }

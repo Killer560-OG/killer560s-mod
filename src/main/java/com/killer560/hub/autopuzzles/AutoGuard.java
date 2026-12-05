@@ -5,13 +5,9 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Per-auto safety bookkeeping shared by the Auto Puzzles ports:
- * <ul>
- *   <li>"seen empty in this world" (same review fix as Auto Quiz/Weirdos): the solvers keep static state, so an auto
- *   never acts in a level until its solver has been observed with NO data at least once in that level - anything it
- *   reports afterward was produced in this instance, never a previous room/run.</li>
- *   <li>one chat warning per room visit when the auto is on but its solver is off.</li>
- * </ul>
+ * Per-auto safety bookkeeping shared by the Auto Puzzles ports: an auto never acts in a level until its solver has been
+ * seen with no data at least once there (static solver state is never from a previous room), and one chat warning per
+ * room visit when the auto is on but its solver is off.
  */
 final class AutoGuard {
 
@@ -41,9 +37,8 @@ final class AutoGuard {
     }
 
     /**
-     * Whether {@link #observe} can still change anything this level. Once the solver has been seen empty, a further
-     * observe only re-clears {@code staleLogged}, which is already false, so a caller may skip building the solver
-     * state it would pass (a list copy per auto per tick, with every auto off: fps-auto-1015).
+     * Whether {@link #observe} can still change anything this level: once the solver has been seen empty it cannot, so a
+     * caller may skip building the solver state it would pass.
      */
     boolean observing() {
         return !clearedThisLevel;

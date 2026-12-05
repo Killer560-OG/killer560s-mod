@@ -33,44 +33,16 @@ import java.util.TreeMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Auto Anvil (killer560, 2026-10-07: "look at another mod's auto anvil combiner and if you can improve it great but create
- * that as well. make sure it only combines the same tier of the exact same book.").
- * <p>
- * <b>What the {@code AutoBookCombine} does</b> (read with {@code javap -c -p}): on every
- * client tick end, while a container titled exactly "Anvil" is open in SkyBlock, it scans the player-inventory slots
- * for {@code minecraft:enchanted_book} stacks whose {@code custom_data.enchantments} has exactly one key, skips level
- * 5 and level 10 outright, and takes the first two with the same id and level. It then shift-clicks the first, waits
- * {@code clickDelay+1} ticks (default 4), shift-clicks the second, waits again, and left-clicks slot 22 twice
- * {@code resultDelay+1} ticks apart (default 10) - first to combine, second to take the result - checking only that
- * the same container id is still open. It never reads what landed in the anvil or what came out, so a slow server or
- * a surprise layout is clicked through blind, and its "not level 5" rule lets Looting III + III, Fire Aspect II + II
- * or Sharpness VI + VI through while refusing Infinite Quiver V + V, which the anvil does make.
- * <p>
- * <b>What this does instead.</b> The same shift-click / combine / take flow, but every step waits for the server to
- * show its result before the next click, and checks it: the book is in an input slot and gone from the inventory,
- * both inputs are the expected book, a result the anvil previews in slot 13 is exactly the book one level up, both
- * inputs were consumed, and the inventory gained exactly that book. Anything else stops it with the reason in chat -
- * nothing is clicked through. The claim click on 22 is only sent while the result is still sitting in the anvil
- * (where the reference always sends it). The cap is per enchantment ({@link AnvilBooks#canCombine}), not "not V". Books are
- * paired lowest level first, so with Combine Results Again on, four III books become two IV and then a V in one go.
- * Item Protect is honored: a protected book or one in a locked slot is never put in.
- * <p>
- * <b>Same book, same tier</b> is {@link AnvilBooks.Book#sameBookAs}, read from the ExtraAttributes Hypixel sends as
- * {@code custom_data} ({@link #readBook}); a book with more than one enchantment, a recombobulated book, a stack of more
- * than one, or anything whose SkyBlock id is not {@code ENCHANTED_BOOK} is never a candidate.
- * <p>
- * <b>Not verified against live Hypixel</b> (no server here): where exactly the combined book goes. The wiki's anvil UI
- * shows slot 13 as the result and 22 as "Combine Items"; the double click on 22 implies the result is then taken
- * with 22. This handles both a result left in 13 (claimed with 22, then 13 if that did nothing) and one delivered
- * straight to the inventory.
+ * Auto Anvil: combines two identical single-enchantment books in an open "Anvil" menu, each step waiting for the
+ * server's result and checking it; anything unexpected stops it with the reason in chat.
+ * Item Protect is honored. Result placement (slot 13 vs straight to the inventory) is not verified on live Hypixel.
  */
 public final class AutoAnvilFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autoanvil");
 
-    /** Hypixel's anvil (hypixelskyblock.minecraft.wiki Anvil/UI, 2026-10-07): 6 rows, upgrade input at row 4
-     *  column 3, sacrifice input at row 4 column 7, the Combine Items anvil at row 3 column 5, result at row 2
-     *  column 5. */
+    /** Hypixel's anvil (hypixelskyblock.minecraft.wiki Anvil/UI): 6 rows, upgrade input at row 4 column 3, sacrifice input
+     *  at row 4 column 7, the Combine Items anvil at row 3 column 5, result at row 2 column 5. */
     static final int SLOT_RESULT = 13;
     static final int SLOT_COMBINE = 22;
     static final int SLOT_LEFT = 29;
@@ -120,7 +92,7 @@ public final class AutoAnvilFeature {
             return;
         }
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoAnvilFeature.tick", AutoAnvilFeature::tick));
-        // Escape (which also closes the anvil) and the Emergency Cancel Key stop it (killer560, 2026-11-01).
+        // Escape (which also closes the anvil) and the Emergency Cancel Key stop it.
         com.killer560.hub.macrostop.MacroStop.register("Auto Anvil", com.killer560.hub.macrostop.MacroStop.Kind.CLICK, AutoAnvilFeature::isRunning,
                 why -> stop("you pressed " + why));
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register((client, level) -> reset());
@@ -206,8 +178,8 @@ public final class AutoAnvilFeature {
     }
 
     private static void tickUnsafe(Minecraft client) {
-        // Off and idle (the usual state): skip the title read and string strip below, which would otherwise run on
-        // every tick any container is open. A stale finished id is still cleared by the check underneath.
+        // Off and idle (the usual state): skip the title read and string strip below, which would run on every tick any
+        // container is open. A stale finished id is still cleared by the check underneath.
         if (containerId == -1 && finishedContainerId == -1 && !AutoAnvilConfig.getInstance().isEnabled()) {
             armed = false;
             return;
@@ -257,9 +229,8 @@ public final class AutoAnvilFeature {
     private static void run(Minecraft client, AbstractContainerScreen<?> screen) {
         AbstractContainerMenu menu = screen.getMenu();
         long now = System.currentTimeMillis();
-        // A left click on a menu button makes the CLIENT predict picking the button up until the server's resend
-        // arrives (seen on 26.2: the Combine Items anvil sat on the cursor for a tick and stopped the run). So a cursor
-        // stack mid-pair is waited out; only one that is still there after the server timeout, or one present before
+        // A left click on a menu button makes the CLIENT predict picking the button up until the server's resend arrives (seen
+        // on 26.2), so a cursor stack mid-pair is waited out; only one still there after the server timeout, or present before
         // a pair starts (his own), stops it.
         if (!menu.getCarried().isEmpty()) {
             if (carriedSinceMs == 0L) {
@@ -426,7 +397,7 @@ public final class AutoAnvilFeature {
                 if (now < nextActionAtMs) {
                     return;
                 }
-                // The reference takes the result with a second click on 22; if that has not moved it, try the result itself.
+                // Take the result with a second click on 22; if that has not moved it, try the result itself.
                 int target = claimClicks == 0 ? SLOT_COMBINE : SLOT_RESULT;
                 if (claimClicks >= 2) {
                     stop("the " + resultBook + " is still in the anvil - take it out by hand");
@@ -467,10 +438,8 @@ public final class AutoAnvilFeature {
     }
 
     /**
-     * Whether the server has sent anything for this menu since the last click. The client PREDICTS a click's effect
-     * (a shift-clicked book appears in the anvil at once), so a slot read alone could be the prediction; the menu's
-     * state id only changes when the server's own slot/content packets arrive. Past the timeout it reports true so the
-     * await below it can give its reason.
+     * Whether the server has sent anything for this menu since the last click: the client predicts a click, so only a
+     * changed state id proves a server answer. Past the timeout it reports true so the caller can give its reason.
      */
     private static boolean serverAnswered(long now) {
         Minecraft client = Minecraft.getInstance();
@@ -584,10 +553,7 @@ public final class AutoAnvilFeature {
     }
 
     /**
-     * The book this stack is, or null when it is not a single-enchantment SkyBlock book that may be combined: a
-     * vanilla {@code enchanted_book} item, ExtraAttributes id {@code ENCHANTED_BOOK}, a stack of one, exactly one key in
-     * {@code enchantments} with an integer level, and not recombobulated ({@code rarity_upgrades}). The display name is
-     * never read.
+     * The book this stack is, or null unless it is a single-enchantment, non-recombobulated SkyBlock book of one.
      */
     static AnvilBooks.Book readBook(ItemStack stack) {
         if (stack == null || stack.isEmpty() || stack.getItem() != Items.ENCHANTED_BOOK || stack.getCount() != 1) {

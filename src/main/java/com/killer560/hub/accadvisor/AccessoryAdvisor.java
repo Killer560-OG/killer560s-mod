@@ -45,8 +45,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Accessory Advisor (accadvisor-1113, killer560 2026-11-13: "when i open my accessory bag i want a tracker to show what the
- * next talisman i should buy is"): beside the Accessory Bag a panel lists the next buys for the chosen
+ * Accessory Advisor: beside the Accessory Bag a panel lists the next buys for the chosen
  * {@link AccessoryAdvisorConfig.Mode}, ranked by {@link AccessoryRanker}.
  * <p>
  * Data: the accessory list and base rarities come from Hypixel's public items resource (already fetched and cached by

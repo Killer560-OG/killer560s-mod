@@ -18,12 +18,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PV Link on Join (killer560, 2026-11-03: "whenever someone joins a party in dungeons have a chat line below their name
- * for me to pv them"). On Hypixel's "Party Finder > Name joined the dungeon group! (Class Level N)" and on a normal
- * "[Rank] Name joined the party." while in a dungeon (or with a Party Finder queue known), prints one local line under
- * it: a clickable "[PV] Name" that runs the mod's own client command {@code /pv Name}. Both patterns are whole anchored
- * Hypixel lines with a {@code [A-Za-z0-9_]{1,16}} name group, so no player's chat line can make one; a throw is caught
- * because a raw chat listener's throw would disconnect him.
+ * PV Link on Join: on Hypixel's "Party Finder > Name joined the dungeon group! (Class Level N)" and on "[Rank] Name joined the
+ * party." in a dungeon (or with a Party Finder queue known), prints one local clickable "[PV] Name" line running {@code /pv Name}.
+ * Both patterns are whole anchored lines with a {@code [A-Za-z0-9_]{1,16}} name, so no player's chat can make one; a throw is
+ * caught because a raw chat listener's throw would disconnect him.
  */
 public final class PvJoinLink {
 

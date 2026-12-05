@@ -21,22 +21,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Bazaar Order Helper (killer560, 2026-11-02: "add in another mod's bazaar order helper as well"). In Hypixel's Manage
- * Orders menu ({@code Your Bazaar Orders} / {@code Co-op Bazaar Orders}) each order's slot is colored: red when it has
- * expired, green when it is filled (100%), yellow when another player has a better order on its side (a buy order below
- * the best buy order, a sell offer above the cheapest sell offer), none otherwise; a partly filled order with items to
- * claim also gets a % mark. Its tooltip says which, against what price, and how
- * old that price is.
- * <p>
- *  (behavior only, read 2026-11-02): full orders green, a buy order under the
- * instant-sell price or a sell offer over the instant-buy price gold, nothing else. Here the orders are read by the
- * mod's own {@link BazaarOrderParser} (the same one {@link BazaarOrders} and the Bazaar screen use), the judgment is
- * {@link BazaarOrders#standing} against the mod's own Bazaar API data ({@link BazaarApi}), and an order that only has
- * something to claim is green too. With no price data, or prices older than {@link #MAX_PRICE_AGE_MS}, only the filled
- * state shows.
- * <p>
- * Draw-only: nothing here clicks or sends anything. The reskinned Bazaar screen shows the same states as a tinted row
- * ({@link #rowColor}).
+ * Bazaar Order Helper: in Hypixel's Manage Orders menu each order's slot is colored: red expired, green filled (100%), yellow when another player has a better order on its side; a partly filled order with items to claim gets a % mark. The tooltip says which, against what price, and how old that price is.
+ * Orders are read by {@link BazaarOrderParser}, judged by {@link BazaarOrders#standing} against {@link BazaarApi} data; with no price data, or prices older than {@link #MAX_PRICE_AGE_MS}, only the filled state shows.
+ * Draw-only; the reskinned Bazaar screen shows the same states as a tinted row ({@link #rowColor}).
  */
 public final class BazaarOrderHelper {
 
@@ -83,12 +70,12 @@ public final class BazaarOrderHelper {
             return State.FILLED;
         }
         if (o.expired()) {
-            return State.EXPIRED; // red (killer560, 2026-11-03), even with something to claim
+            return State.EXPIRED; // red, even with something to claim
         }
         if (BazaarOrders.standing(o, live(o)) == BazaarOrders.Standing.OUTBID) {
             return State.OUTBID;
         }
-        return State.NONE; // partly filled with items to claim: only the % mark, no fill (killer560, 2026-11-23)
+        return State.NONE; // partly filled with items to claim: only the % mark, no fill
     }
 
     /** Some of the order is filled and there is something to claim, but it is not 100%: the slot gets a % mark. */

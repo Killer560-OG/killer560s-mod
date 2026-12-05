@@ -5,13 +5,12 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Per-blood-mob tracking state - real fields own confirmed
- *  {@code BloodCamp.kt} ({@code BloodEntity}), see {@link BloodCampFeature}'s class doc. */
+/** Per-blood-mob tracking state, see {@link BloodCampFeature}'s class doc. */
 final class BloodMobState {
 
     Vec3 startVec;
     long startedAtTick;
-    /** {@code util.PerTickServerClock.now()} at the trip's start: the countdown counts server ticks (2026-11-01). */
+    /** {@code util.PerTickServerClock.now()} at the trip's start: the countdown counts server ticks. */
     long startedAtClock;
     boolean firstSpawn;
     final Deque<Vec3> deltaHistory = new ArrayDeque<>();
@@ -64,8 +63,7 @@ final class BloodMobState {
                         endVector.y, endVector.z), firstSpawn, startedAtTick, clicks, confirmed, gaveUp, mobId);
     }
 
-    /** Same entity, new trip - see {@link BloodCampFeature#onMoveEntity}. Everything derived from the previous
-     *  trip has to go, including the "already clicked" debounce, or the mob is only ever hit once per run. */
+    /** Same entity, new trip: everything derived from the previous trip goes, including the "already clicked" debounce. */
     void restart(Vec3 startVec, long startedAtTick, boolean firstSpawn) {
         this.startVec = startVec;
         this.startedAtTick = startedAtTick;

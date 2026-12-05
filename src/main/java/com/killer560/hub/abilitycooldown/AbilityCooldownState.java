@@ -28,49 +28,23 @@ import java.util.regex.Pattern;
 /**
  * All of the automatic detection and every running countdown for {@link ItemAbility}.
  *
- * <p>Ported from the reference {@code beta},
- * {@code features/itemabilities/abilitycooldown/ItemAbilityCooldown.kt} (fetched 2026-09-16). Three
- * independent detection paths, exactly them:
- * <ol>
- *   <li><b>Sound</b> - every sound id / pitch / volume triple below is the {@code onPlaySound}
- *       verbatim. Reached through the mod's existing {@code DungeonAlertsPackets.onSound} bridge (the same
- *       one {@code ragaxe} reuses) rather than a second sound mixin.</li>
- *   <li><b>Action bar</b> - Hypixel writes {@code -N Mana (AbilityName)} into the action bar whenever a mana
- *       ability fires; the {@code abilityUsePattern} is {@code ".*-\d+ Mana \((?<type>.*)\).*"} with
- *       the color codes spelled out. Only the abilities the reference gives an {@code abilityName} to are matched
- *       (the ones it notes "doesn't have a sound"), because those are the only real Hypixel ability names any
- *       reference mod actually confirms - nothing here invents one.</li>
- *   <li><b>Chat</b> - {@code Creeper Veil Activated!} for the Wither Cloak.</li>
- * </ol>
+ * <p>Three detection paths: item sounds (matched by id, pitch and volume, reached through
+ * {@code DungeonAlertsPackets.onSound}), the action bar's {@code -N Mana (AbilityName)} line (only for abilities
+ * with no sound), and chat ({@code Creeper Veil Activated!} for the Wither Cloak).
  *
- * <p><b>The 400 ms click gate.</b> the {@code ItemAbility.sound} only starts the timer when the
- * player clicked an item within the last 400 ms, so a teammate firing the same ability next to you can never
- * start your countdown. Reproduced here off Fabric's {@code UseItemCallback}/{@code UseBlockCallback}
- * (see {@link AbilityCooldownFeature}); the window is a slider because it really is a ping-sensitive value.
+ * <p>A sound only starts the timer when the player clicked an item within the click window (400 ms by default,
+ * a ping-sensitive slider), so a teammate's ability next to you never starts your countdown.
  *
- * <p><b>Simplifications, all deliberate:</b>
- * <ul>
- *   <li>the reference draws two-phase timers over the hotbar item (a colored "effect active" phase, then the
- *       rest of the cooldown). This draws one countdown per ability in a movable HUD list, so the
- *       Wither Shield's 5 s shield phase and Tactical Insertion's 3 s placed phase are folded into the one
- *       10 s / 20 s number. The numbers themselves are unchanged.</li>
- *   <li>the {@code recentlyHeld} (anything held in the last few seconds) is simplified to "the item
- *       in your main hand right now", used only to disambiguate sounds two different items share
- *       (Voodoo Doll vs. Wilted, Weird vs. Weirder Tuba, the flares, Totem of Corruption).</li>
- *   <li>Mage cooldown reduction is OFF by default. "Am I a Mage" is auto-detected
- *       ({@code PartyTracker.selfClass()}); the SIZE of the reduction is a flat percentage setting (25%
- *       default) rather than the unique-class/level formula, because nothing in this codebase reads
- *       your dungeon class LEVEL yet - the same simplification {@code RagAxeConfig} already made.</li>
- * </ul>
+ * <p>One countdown per ability in a movable HUD list, with no separate effect phase. The item in the main hand
+ * disambiguates sounds that two items share. Mage reduction is a flat percentage setting (OFF by default); only
+ * "am I a Mage" is detected.
  */
 public final class AbilityCooldownState {
 
-    /** The reference {@code abilityUsePattern}: {@code ".*§b-\d+ Mana \(§6(?<type>.*)§b\).*"}. Written here so the
-     *  color codes are optional - this mod's own {@code PlayerStatsFeature} learned the hard way that a real
-     *  action bar does not always carry the codes the reference mod's regex assumed. */
+    /** The action bar's "-N Mana (Name)" line; the color codes are optional because a real bar does not always carry them. */
     private static final Pattern ABILITY_USE =
             Pattern.compile("-[\\d,]+ Mana \\((?:\u00A7.)*([^\u00A7()]+?)(?:\u00A7.)*\\)");
-    /** The reference {@code onChat}: {@code "§dCreeper Veil §r§aActivated!"} (stripped of color codes here). */
+    /** The Wither Cloak chat line, color codes stripped. */
     private static final Pattern CREEPER_VEIL_ON = Pattern.compile("^Creeper Veil Activated!$");
 
     private static final Map<ItemAbility, Long> ENDS_AT = new EnumMap<>(ItemAbility.class);
@@ -160,8 +134,7 @@ public final class AbilityCooldownState {
         return out;
     }
 
-    /** Abilities that fired at least once this session and are now ready again - only used by the optional
-     *  "Show When Ready" line, so a never-used ability never clutters the HUD. */
+    /** Abilities that fired this session and are ready again, for the optional "Show When Ready" line. */
     public static List<ItemAbility> readyAgain() {
         AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
         List<ItemAbility> out = new ArrayList<>();
@@ -175,14 +148,9 @@ public final class AbilityCooldownState {
     }
 
     /**
-     * killer560, 2026-09-21: "implement auto mage reduction detection and class detection" - same pattern
-     * {@code RagAxeConfig#effectiveCooldownSeconds} already uses. The real formula (50% as the only
-     * Mage in the party, 25% otherwise, minus 1% per two class levels) needed a class LEVEL this mod has no
-     * way to read, so that formula and its two manual toggles ("Unique Class" / "Mage Class Level") are gone.
-     * "Am I a Mage" is now free from {@link PartyTracker#selfClass()}; the SIZE of the cut stays a setting
-     * ({@link AbilityCooldownConfig#getMageCooldownReductionPercent()}, 25% default) because Hypixel never
-     * tells the client the real number. {@code WAND_OF_ATONEMENT} and {@code RAGNAROCK_AXE} are still excluded
-     * ({@link ItemAbility#ignoresMageReduction}) - the reference treats them as effects over time, not cooldowns.
+     * Whether the player is a Mage comes from {@link PartyTracker#selfClass()}; the size of the cut is a setting
+     * ({@link AbilityCooldownConfig#getMageCooldownReductionPercent()}) because Hypixel never sends the real number.
+     * Abilities with {@link ItemAbility#ignoresMageReduction} are excluded.
      */
     private static double multiplier(ItemAbility ability) {
         AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
@@ -206,8 +174,7 @@ public final class AbilityCooldownState {
             return;
         }
         String name = m.group(1).trim();
-        // The same line is re-sent every tick while the bar holds it, so only a CHANGE counts as
-        // a new use.
+        // The bar re-sends the same line every tick, so only a change counts as a new use.
         if (name.equals(lastActionBarAbility)) {
             return;
         }
@@ -220,9 +187,7 @@ public final class AbilityCooldownState {
         }
     }
 
-    /** Wither Cloak. The reference instead shows a purple "veil active" phase and starts the 10 s cooldown on the
-     *  de-activation lines; this starts the table's 10 s cooldown right at activation, which is the same
-     *  number without the second phase. */
+    /** Wither Cloak: the table's cooldown starts at activation. */
     static void onChat(Component message) {
         AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
         if (!cfg.isEnabled()) {
@@ -235,8 +200,8 @@ public final class AbilityCooldownState {
     }
 
     /**
-     * Every branch below is the {@code onPlaySound} verbatim (sound id, pitch, volume). Reached from
-     * {@code DungeonAlertsPackets.onSound}, which is already on the client thread and already Skyblock-gated.
+     * Each branch matches one sound id, pitch and volume. Called from {@code DungeonAlertsPackets.onSound}, already on
+     * the client thread and Skyblock-gated.
      */
     public static void onSoundPacket(ClientboundSoundPacket packet) {
         AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
@@ -253,16 +218,13 @@ public final class AbilityCooldownState {
 
         switch (path) {
             case "entity.zombie_villager.cure" -> {
-                // Wither impact (all three scrolls), and Tactical Insertion's second phase. killer560,
-                // 2026-09-21: "remove shadow warp, wither shield and implosion from that list" - the three
-                // individual scrolls are no longer timed on their own, only the full combo.
+                // Wither Impact (all three scrolls), and Tactical Insertion's second phase.
                 if (eq(pitch, 0.6984127f) && eq(volume, 1f)) {
                     if (hasAllWitherComboScrolls(heldItem())) {
                         sound(ItemAbility.WITHER_IMPACT);
                     }
                 } else if (eq(pitch, 1.8888888f) && eq(volume, 0.7f)) {
-                    // TACTICAL_INSERTION.activate(null, 17_000) - the 17 s left after the 3 s placed
-                    // phase. Not gated on the click window: it is the server answering your own insertion.
+                    // The 17 s left after the 3 s placed phase; not click-gated, the server is answering your insertion.
                     activate(ItemAbility.TACTICAL_INSERTION, 17_000L);
                 }
             }
@@ -364,8 +326,7 @@ public final class AbilityCooldownState {
                 }
             }
             case "item.flintandsteel.use" -> {
-                // TACTICAL_INSERTION.activate(DARK_PURPLE, 3_000) - the 3 s placed phase. Here the
-                // whole 20 s runs from this moment; the cure sound above refreshes it to the real 17 s left.
+                // The placed phase: the whole 20 s runs from here; the cure sound above refreshes it to 17 s.
                 if (eq(pitch, 0.74603176f) && eq(volume, 1f)) {
                     sound(ItemAbility.TACTICAL_INSERTION);
                 }
@@ -387,9 +348,7 @@ public final class AbilityCooldownState {
                 }
             }
             default -> {
-                // Weird / Weirder Tuba: the reference keys on "entity.wolf.death" at volume 0.5. On 26.1.2 the wolf
-                // death sound is per-variant, so it is matched the same way ragaxe/RagAxeState matches
-                // Ragnarock's cast sound - against every WolfSoundVariant's own death sound.
+                // Weird / Weirder Tuba: a wolf death sound at volume 0.5, which is per variant on 26.1.2.
                 if (eq(volume, 0.5f) && isWolfDeath(id)) {
                     String heldId = heldId();
                     if (ItemAbility.WEIRD_TUBA.matchesItem(heldId)) {
@@ -406,8 +365,7 @@ public final class AbilityCooldownState {
         return Math.abs(a - b) < 1.0e-4f;
     }
 
-    /** The main-hand Skyblock id, read only by the sound branches that need it: copying the item's custom_data tag
-     *  for every sound packet of the game was a per-sound allocation for nothing. */
+    /** The main-hand Skyblock id, read only by the sound branches that need it (the tag copy allocates). */
     private static String heldId() {
         return skyblockId(heldItem());
     }
@@ -417,8 +375,7 @@ public final class AbilityCooldownState {
         return player == null ? ItemStack.EMPTY : player.getMainHandItem();
     }
 
-    /** Same read {@code ragaxe/RagAxeState#skyblockId} uses - Hypixel's ExtraAttributes arrive as the item's
-     *  {@code custom_data}, whose {@code id} is the Skyblock item id. */
+    /** The Skyblock item id, the {@code id} in the item's {@code custom_data}. */
     private static String skyblockId(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return null;
@@ -431,10 +388,7 @@ public final class AbilityCooldownState {
         return tag.getStringOr("id", null);
     }
 
-    /** The three scroll ids Wither Impact needs on one item. Kept as raw Skyblock ids, not {@link ItemAbility}
-     *  constants - killer560, 2026-09-21, dropped the three scrolls as individually-timed abilities, but
-     *  Wither Impact (all three at once) still needs to recognize them on the item. The reference reads exactly
-     *  this list in {@code misc/WitherShieldTimer.kt} ({@code data.getList("ability_scroll")}). */
+    /** The three scroll ids Wither Impact needs on one item, as raw Skyblock ids. */
     private static final Set<String> WITHER_COMBO_SCROLL_IDS =
             Set.of("WITHER_SHIELD_SCROLL", "SHADOW_WARP_SCROLL", "IMPLOSION_SCROLL");
 
@@ -455,7 +409,7 @@ public final class AbilityCooldownState {
         return found.containsAll(WITHER_COMBO_SCROLL_IDS);
     }
 
-    /** Copied from {@code ragaxe/RagAxeState#isWolfDeath} - 26.1.2 has one death sound per wolf variant. */
+    /** 26.1.2 has one death sound per wolf variant. */
     private static boolean isWolfDeath(Identifier id) {
         for (WolfSoundVariant variant : SoundEvents.WOLF_SOUNDS.values()) {
             if (variant.adultSounds().deathSound().value().location().equals(id)) {

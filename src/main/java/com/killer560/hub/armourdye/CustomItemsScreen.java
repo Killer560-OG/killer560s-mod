@@ -20,21 +20,9 @@ import net.minecraft.world.item.ItemStack;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * The Custom Items menu (killer560, 2026-10-08; main page redesigned 2026-10-18). Left: a search box and the grid of
- * the player's own items (armor, inventory, hotbar). Right: the selected item's preview, always drawn with its look
- * (killer560, 2026-11-01: the Show With Look switch is gone), and four buttons:
- * <ul>
- *   <li><b>Customize Custom Item</b> - {@link CustomItemPickerScreen}: search Minecraft and Hypixel items and apply one's
- *       look.</li>
- *   <li><b>Customize Custom Color</b> - {@link CustomColorScreen}: a large preview with one row per change (color, skin,
- *       trim color, trim pattern), each with its own clear button.</li>
- *   <li><b>Clear Changes</b> - removes every change from the selected item (at the bottom, 2026-11-01).</li>
- *   <li><b>Copy Look</b> - click Copy Look, then an item in the grid: that item takes the selected item's changes.</li>
- * </ul>
- * The child pages share this screen's selection through the public methods below, and every change they make is saved
- * at once. Nothing is ever sent to the server.
- */
+/** The Custom Items menu: item grid and search on the left; the preview and four buttons (Customize Custom Item,
+ *  Customize Custom Color, Clear Changes, Copy Look) on the right. Every change is saved at once; nothing is sent to
+ *  the server. */
 public class CustomItemsScreen extends Screen implements MenuThemedScreen {
 
     static final int SLOT = 22;
@@ -167,7 +155,7 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         cfg().save();
     }
 
-    /** Reset Color (it replaced Use Color, killer560 2026-11-01): the item's own color again. Also what Clear Dye does. */
+    /** Reset Color: the item's own color again. Also what Clear Dye does. */
     void resetColour() {
         ArmourDyeEntry e = entry();
         if (e == null) {
@@ -178,11 +166,7 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         saveOrDrop(e);
     }
 
-    /**
-     * Clear Skin: the Hypixel skin goes, and so does an armor-type skin an older version set (the Skin row no longer
-     * offers those - killer560, 2026-11-01: "If they want to make a leather chestplate diamond they will use the custom
-     * item thing").
-     */
+    /** Clear Skin: drops the Hypixel skin and any armor-type skin an older version set. */
     void clearSkin() {
         ArmourDyeEntry e = entry();
         if (e == null) {
@@ -261,10 +245,8 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         cfg().save();
     }
 
-    /**
-     * Applies another item's model and head texture as the selection's Look (the Customize Custom Item page).
-     * {@code pickedKey} ({@code minecraft:<id>} / {@code hypixel:<id>}) is kept so the page shows the pick again on reopen.
-     */
+    /** Applies another item's model and head texture as the selection's Look; {@code pickedKey} ({@code minecraft:<id>} /
+     *  {@code hypixel:<id>}) is kept so the page shows the pick on reopen. */
     void copyLookFrom(ItemStack source, String pickedKey) {
         ArmourDyeEntry e = editable();
         if (e == null || source == null || source.isEmpty()) {
@@ -322,18 +304,14 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /**
-     * Search: true when the item name contains EVERY word of the query, case-insensitive. A blank query matches all.
-     * Shared by the grid filter, the Custom Item page and the Hypixel skins page.
-     */
+    /** Search: true when the item name contains EVERY word of the query, case-insensitive; blank matches all. Shared by
+     *  the grid, the Custom Item page and the skins page. */
     static boolean matchesQuery(String name, String query) {
         return rank(name, query) >= 0;
     }
 
-    /**
-     * Search rank, lower is better, -1 for no match: 0 exact name, 1 name starts with the query, 2 every word starts a
-     * word of the name, 3 every word is somewhere in the name.
-     */
+    /** Search rank, lower is better, -1 no match: 0 exact name, 1 starts with the query, 2 every word starts a word of the
+     *  name, 3 every word is somewhere in it. */
     static int rank(String name, String query) {
         if (query == null || query.isBlank()) {
             return 3;
@@ -375,7 +353,6 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         boolean has = selectedKey != null;
         ArmourDyeEntry e = entry();
 
-        // The two pages, under the preview.
         SettingsButtonWidget customItem = SettingsButtonWidget.builder(Component.literal("Customize Custom Item"),
                         b -> minecraft.setScreenAndShow(new CustomItemPickerScreen(this)))
                 .bounds(rightX, row(0), rightW, BTN_H).build();
@@ -388,7 +365,7 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         customColor.active = has;
         addRenderableWidget(customColor);
 
-        // Clear Changes and Copy Look at the bottom of the panel (killer560, 2026-11-01).
+        // Clear Changes and Copy Look at the bottom of the panel.
         int bottom = panelY + panelH - 8 - BTN_H;
         SettingsButtonWidget clear = SettingsButtonWidget.builder(Component.literal("Clear Changes"), b -> {
                     clearChanges();
@@ -482,7 +459,6 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
             }
         }
 
-        // Right side: title, the preview, and its state.
         String title = selectedKey == null ? "Click an item to change its look" : selectedLabel;
         MenuStyle.text(graphics, ScreenChrome.readable(this.font.plainSubstrByWidth(title, rightW)), rightX, panelY + 24,
                 selectedKey == null ? MenuStyle.DIM : MenuStyle.TXT);

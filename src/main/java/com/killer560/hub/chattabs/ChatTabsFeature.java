@@ -27,19 +27,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Chat Tabs (to-do Doc 2026-11-01, "ADD CHAT TABS"): a row of tabs above the chat input while chat is open - All, Party,
- * Guild, Officer, Co-op, Messages. Clicking one shows only that channel's messages and, with Switch Channel, puts you in
- * that chat: Hypixel's {@code /chat all|party|guild|officer|coop} (hypixelskyblock.minecraft.wiki, Commands). Private
- * messages have no {@code /chat} channel, so with the Messages tab selected a plain line you type goes as
- * {@code /r <line>} (Hypixel's reply to whoever last messaged you). Typing {@code /chat p} yourself selects the
- * matching tab.
- *
- * <p>The filter is vanilla's own {@code ChatComponent.setVisibleMessageFilter} (see {@code ChatTabsFilterMixin}); it
- * applies while the chat is open, or always with Filter Closed Chat. The tabs are drawn and clicked through Fabric's
- * screen events, so nothing in {@code ChatScreen} is redirected and other chat mods (Lunar's, chat history mods) keep
- * their hooks. A message is put in a channel by its plain text prefix: "Party > ", "Guild > ", "Officer > ",
- * "Co-op > ", and "From " / "To " plus a name and ':' for Messages. Display only: a filter never acts on another
- * player's text.
+ * Chat Tabs: a row of tabs above the chat input (All, Party, Guild, Officer, Co-op, Messages) that filters the chat and,
+ * with Switch Channel, sends Hypixel's {@code /chat <channel>}. Messages has no channel, so a plain line typed there goes
+ * as {@code /r}. A message joins a channel by its plain text prefix. Display only; drawn and clicked through Fabric's
+ * screen events so other chat mods keep their hooks.
  */
 public final class ChatTabsFeature {
 
@@ -76,7 +67,6 @@ public final class ChatTabsFeature {
     private static volatile Tab applied = Tab.ALL;
     private static volatile boolean chatOpen = false;
 
-    // testkit
     private static int switches = 0;
     private static String lastChannelCommand = null;
     private static int repliesRewritten = 0;
@@ -217,8 +207,7 @@ public final class ChatTabsFeature {
         return null;
     }
 
-    /** Called from {@code ChatTabsScreenMixin} at the start of the chat screen's render: the vanilla suggestion box and
-     *  usage hint draw after it, so they cover the tabs. */
+    /** Called at the start of the chat screen's render, so the suggestion box and usage hint draw over the tabs. */
     public static void drawTabs(Screen s, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
         try {
             draw(s, graphics, mouseX, mouseY);
@@ -229,8 +218,7 @@ public final class ChatTabsFeature {
 
     private static java.lang.reflect.Field fSuggestions, fList, fRect;
 
-    /** Whether vanilla's suggestion list is open over (x, y): a click there picks the suggestion, never a tab. Reflection
-     *  on the three private fields (looked up once; Minecraft 26.x is unobfuscated), only on a click in the tab row. */
+    /** Whether vanilla's suggestion list is open over (x, y): a click there picks the suggestion, never a tab. Reflection, looked up once. */
     static boolean suggestionsAt(Screen s, double x, double y) {
         net.minecraft.client.renderer.Rect2i r = suggestionRect(s);
         return r != null && x >= r.getX() && x < r.getX() + r.getWidth() && y >= r.getY() && y < r.getY() + r.getHeight();
@@ -276,13 +264,13 @@ public final class ChatTabsFeature {
     /** A tab was clicked: show its messages and, with Switch Channel, go to its chat. */
     public static void select(Tab t) {
         ChatTabsConfig cfg = ChatTabsConfig.getInstance();
-        // A second /chat for the channel he is already in only draws Hypixel's red "You're already in this channel!"
+        // A repeat /chat for the current channel only draws Hypixel's red "already in this channel" line.
         boolean already = selected == t && t.channel != null;
         selected = t;
         switches++;
         if (cfg.isSwitchChannel() && !already) {
             if (ModChatChannel.isActive()) {
-                // Hypixel's /chat goes below Fabric's ALLOW_COMMAND, where Mod Chat would have seen it and switched off.
+                // Hypixel's /chat goes below Fabric's ALLOW_COMMAND, so Mod Chat never sees it.
                 ModChatChannel.setActive(false);
             }
             if (t.channel != null) {

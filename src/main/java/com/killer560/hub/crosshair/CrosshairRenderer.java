@@ -5,20 +5,11 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 
 /**
- * Draws a {@link CustomCrosshairConfig} crosshair - shared by the in-game HUD layer and the editor's live preview, so
- * the preview is exactly what the game draws.
- * <p>
- * <b>Pixel-perfect.</b> Everything is drawn in SCREEN pixels: the pose is reset and scaled by {@code 1 / guiScale}, so
- * an int passed to {@code fill} is one framebuffer pixel, and every size is rounded to whole pixels before drawing. A
- * one-pixel line is therefore one crisp pixel at any GUI Scale, never a smeared GUI pixel or a half-covered one. The
- * shape is laid out from the corner of its center square (thickness x thickness), so with integer sizes every edge is
- * an integer and the arms are exactly symmetric; quarter-turn rotations are done in integers too. Only a free rotation
- * (anything not a multiple of 90, including the X style's 45) goes through the pose and is not grid-aligned - a
- * diagonal line cannot be.
- * <p>
- * <b>Cheap.</b> No allocation per frame: the ring is a cached list of rectangles (one per run of identical pixel rows,
- * like the Custom Scoreboard border - docs/LESSONS.md "Every GUI fill costs more than its pixels"), rebuilt only when
- * its radius or thickness changes, into a buffer that only grows. A plain cross is at most eight fills plus the dot.
+ * Draws a {@link CustomCrosshairConfig} crosshair, shared by the in-game HUD layer and the editor's live preview.
+ * Everything is drawn in SCREEN pixels (the pose is scaled by {@code 1 / guiScale}) and every size is rounded to whole
+ * pixels, so lines stay crisp at any GUI Scale; only a free rotation (not a multiple of 90) goes through the pose. No
+ * allocation per frame: the ring is a cached list of rectangles (one per run of identical pixel rows), rebuilt only when
+ * its radius or thickness changes.
  */
 public final class CrosshairRenderer {
 
@@ -134,11 +125,9 @@ public final class CrosshairRenderer {
     public static int lastFillCount;
 
     /**
-     * Draws {@code c} centered on screen pixel ({@code centreX}, {@code centreY}).
-     *
-     * @param guiScale the window's GUI scale (screen pixels per GUI pixel), to reach screen pixels
-     * @param unit     screen pixels per crosshair unit ({@link CustomCrosshairFeature#unit})
-     * @param spread   extra gap/radius in crosshair units (dynamic spread and recoil), 0 when still
+     * Draws {@code c} centered on screen pixel ({@code centreX}, {@code centreY}). {@code guiScale}: screen pixels per GUI pixel;
+     * {@code unit}: screen pixels per crosshair unit ({@link CustomCrosshairFeature#unit}); {@code spread}: extra gap/radius in
+     * crosshair units (dynamic spread and recoil), 0 when still.
      */
     public static void draw(GuiGraphicsExtractor g, CustomCrosshairConfig c, float centreX, float centreY,
                             int guiScale, float unit, float spread, int mainColor, int dotColor) {

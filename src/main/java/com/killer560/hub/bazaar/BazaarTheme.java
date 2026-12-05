@@ -10,13 +10,8 @@ import net.minecraft.network.chat.TextColor;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * The Bazaar screen's colors. By default the mod menu's theme (its Screen Theme, set in the Bazaar tab: Theme Default
- * follows the menu, or any preset / Custom), derived from {@link MenuStyle} with {@code bevel} on, so the panel, wells
- * and buttons take the menu's beveled look (sweep-b, 2026-10-13). The Screen Theme "Inventory Theme" keeps the older
- * look: the Inventory Theme's Amber / Dark / Light (read only, from {@link InventoryThemeConfig#getTheme()}), flat.
- * <p>
- * On Light, every color Hypixel's own item names and lore carry (white, yellow, gray...) would vanish into the panel,
- * so {@link #seq} darkens each styled character's color the same way; on Amber and Dark it is the text unchanged.
+ * The Bazaar screen's colors: by default the menu's Screen Theme (Theme Default follows the menu), derived from {@link MenuStyle} with {@code bevel} on; "Inventory Theme" keeps the older flat look.
+ * On Light, {@link #seq} darkens each styled character's color so Hypixel's white, yellow and gray item text stays readable.
  */
 public record BazaarTheme(String name, boolean light, int backdrop, int panelBg, int border, int railBg, int listBg,
         int rowAlt, int rowHover, int selectedBg, int accent, int accentBright, int text, int dim, int faint, int gold,

@@ -32,9 +32,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * AH Price Buttons (killer560, 2026-11-03: "We used to have an auction helper that would auto copy the value of something.
- * Instead have it as buttons in the menu. It should work if you are using custom ah or normal. Have one for lbin one for
- * average and one for estimated value").
+ * AH Price Buttons: copy a price for the listed item from buttons in the menu, in Hypixel's own menu or the custom AH.
  *
  * <p>On Hypixel's "Create BIN Auction" menu, four buttons copy a price for the item in its item slot (13) to the clipboard
  * as plain digits (what Hypixel's price sign takes):
@@ -47,7 +45,7 @@ import java.util.Optional;
  *   <li><b>Copy Estimated Value</b>: the Price Tooltip's Est. Item Value ({@link ItemValueCalc}, its Value Mode) of the
  *       item with its modifiers, times the stack.</li>
  *   <li><b>Copy My Last Price</b>: the price you listed the same item at in the last 6 hours ({@link AhPriceCopier}),
- *       times the stack (the old copier's Use My Last Price, as a button).</li>
+ *       times the stack.</li>
  * </ul>
  * A button with no price is grayed out and its tooltip says why. Drawn beside the chest in Hypixel's own menu, and in the
  * toolbar of the Auction House reskin ({@code AhReskin}). Clipboard ONLY: nothing here clicks, types or sends anything.
@@ -279,7 +277,7 @@ public final class AhPriceButtons {
     private static final int BUTTON_H = 16;
 
     /**
-     * Auto copy (killer560, 2026-11-30): with a toggle on, the listed item is copied once as soon as the menu shows it and
+     * Auto copy: with a toggle on, the listed item is copied once as soon as the menu shows it and
      * again whenever it changes. My Last Price, when on and known for that exact item, wins over the other three; a grayed
      * price copies nothing (and is tried again, the quotes being cached half a second). Clipboard only, like the buttons.
      */

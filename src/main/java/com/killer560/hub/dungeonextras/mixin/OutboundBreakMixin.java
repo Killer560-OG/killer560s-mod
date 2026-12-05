@@ -14,22 +14,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * READ-ONLY tap on everything this client sends, so {@link ForeignBreakerProbe} can describe another mod's breaker
- * aura (killer560, 2026-09-27: "put loggers into my mod to see how the rsa one acts").
- * <p>
- * Target verified with javap against the 26.1.2 mapped jar
- * ({@code .gradle/loom-cache/.../minecraft-merged-043a8b3edf-26.1.2.jar}):
- * {@code public void send(net.minecraft.network.protocol.Packet<?>)} on
- * {@code net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl}, which {@code ClientPacketListener}
- * inherits - so every {@code player.connection.send(...)} in the game and in every other mod passes through here.
- * That verification is the point: a hook written against a guessed signature fails SILENTLY under this project's
- * mixin config ({@code defaultRequire: 0}), and a probe that quietly counts nothing is worse than no probe, because
- * its zeroes read as findings. The same trap already cost a wrong conclusion about
- * {@code continueDestroyBlock} on 2026-09-24.
- * <p>
- * At HEAD, nothing is canceled and no packet is touched or copied - it reads three getters and returns. Any throw
- * is swallowed: this sits on the send path of every packet the client produces, so a fault here must never be able
- * to take the connection down.
+ * READ-ONLY tap on everything this client sends, so {@link ForeignBreakerProbe} can describe another mod's breaker aura.
+ * Targets {@code ClientCommonPacketListenerImpl.send(Packet<?>)}, which {@code ClientPacketListener} inherits, so every
+ * {@code player.connection.send(...)} passes through. The target is verified: a hook on a guessed signature fails SILENTLY
+ * under {@code defaultRequire: 0}, and a probe that counts nothing reads as a finding. Nothing is canceled or copied; any
+ * throw is swallowed, since this sits on the send path of every packet.
  */
 @Mixin(ClientCommonPacketListenerImpl.class)
 public abstract class OutboundBreakMixin {

@@ -3,8 +3,7 @@ package com.killer560.hub.bazaarflip;
 import java.util.Locale;
 
 /**
- * One costed Bazaar-to-NPC flip: what {@link BazaarFlipScanner} worked out that a single buy-and-sell cycle
- * of this product would actually do, for a specific purse and a specific inventory size.
+ * One costed Bazaar-to-NPC flip from {@link BazaarFlipScanner}, for a specific purse and inventory size.
  *
  * <p>Every number here comes from walking the product's real instant-buy order book level by level (see
  * {@link BazaarFlipScanner#size}), not from {@code quick_status.buyPrice}, which is a weighted average and

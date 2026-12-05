@@ -16,20 +16,14 @@ import java.util.Set;
 
 /**
  * Auto GFS - refills sack items with {@code /gfs <sack_id> <amount>} on Hypixel Skyblock only (p3sim has no /gfs;
- * every send goes through {@link SackCommands}, which waits for the answer). Command syntax is
- * identical in both references: ({@code "gfs $id $count"}, e.g.
- * {@code gfs ender_pearl 12}) and the reference {@code PlayerUtils.fillItemFromSack} ({@code "gfs $sackName $missing"}).
+ * every send goes through {@link SackCommands}, which waits for the answer).
  * <ul>
- * <li>Counts inventory stacks by Skyblock id (ENDER_PEARL / SPIRIT_LEAP / SUPERBOOM_TNT / INFLATABLE_JERRY,
- * max 16/16/64/64 - both refs).
- * <li>Refills when count &lt; threshold% of max (the reference "Amount" mode), pulling {@code max - count} (both refs).
- * The {@code needed >= 4} floor and {@code current == 0 -> skip} are kept (the latter as a toggle).
- * <li>Checked every N seconds (the reference "Check Delay", default 20s); commands spaced &gt;= 3s apart (the
- * {@code sendCommand(..., 3000)} queue spacing). Never with a container screen open (both refs).
+ * <li>Counts inventory stacks by Skyblock id (ENDER_PEARL / SPIRIT_LEAP / SUPERBOOM_TNT / INFLATABLE_JERRY, max 16/16/64/64).
+ * <li>Refills when count &lt; threshold% of max, pulling {@code max - count}; the {@code needed >= 4} floor and
+ * {@code current == 0 -> skip} (a toggle) are kept.
+ * <li>Checked every N seconds (default 20s), commands spaced &gt;= 3s apart, never with a container screen open.
  * <li>"You have no X in your Sacks!" marks that item empty until world change.
- * <li>killer560 (2026-09-20): "make an option to only work in dungeons/kuudra" - {@code gfsDungeonKuudraOnly}
- * (off by default) gates on {@link ScoreboardData#inIsland}, mirroring the {@code AutoGFS} which keeps
- * separate {@code inSkyblock}/{@code inKuudra}/{@code inDungeon} toggles rather than one hardcoded location.
+ * <li>{@code gfsDungeonKuudraOnly} (off by default) gates on {@link ScoreboardData#inIsland}.
  * </ul>
  */
 public final class AutoGfsFeature {
@@ -85,7 +79,7 @@ public final class AutoGfsFeature {
 
     static void onChat(String plain) {
         if (!plain.startsWith("You have no ")) {
-            return; // every line below starts so; skips building one string per item for every chat line (fps-idle-1015)
+            return; // every line below starts so; skips building one string per item for every chat line
         }
         for (RefillItem item : RefillItem.values()) {
             if (plain.equals("You have no " + item.emptyName + " in your Sacks!")) {
@@ -114,8 +108,7 @@ public final class AutoGfsFeature {
             sent = null;
             lastCheckMs = System.currentTimeMillis(); // give the new world one interval before the first check
         }
-        // One /gfs at a time, and never another until this one is answered (2026-10-15: a server with no /gfs got
-        // the same command every interval forever). The items arriving is the answer; the sack-empty line and an
+        // One /gfs at a time, none until it is answered: the items arriving is the answer; the sack-empty line and an
         // unknown-command reply are handled in onChat/SackCommands; silence until the timeout counts as a miss, and
         // MAX_TRIES misses leave that item alone until the next world.
         if (sent != null) {
@@ -138,14 +131,7 @@ public final class AutoGfsFeature {
             }
         }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
-        // Real bug found (2026-09-20, killer560: "it isn't doing anything at all"): this was hardcoded to
-        // require DungeonState.isInDungeon(), which only matches a real Catacombs sidebar ("The Catacombs
-        // (..."). Kuudra never matches that, so Superboom TNT / Inflatable Jerry - the two items this
-        // feature exists to refill for Kuudra - could NEVER be topped up there; the log would have sat on
-        // "not in dungeon" the entire fight. Replaced with an opt-in restriction (gfsDungeonKuudraOnly,
-        // default off) using the mod's general island reader instead of the dungeon-only one, so by default
-        // Auto GFS works anywhere on Hypixel/p3sim (matching the master SkyblockGate scope) and killer560
-        // can additionally restrict it to Catacombs+Kuudra if he wants that.
+        // Not tied to DungeonState: it never matches Kuudra. Works anywhere on Hypixel/p3sim unless gfsDungeonKuudraOnly is set.
         boolean containerOpen = ActionGate.containerScreenOpen(client);
         String gate = !cfg.isAutoGfsEnabled() ? "disabled"
                 : client.player == null ? "no-player"
@@ -160,13 +146,7 @@ public final class AutoGfsFeature {
             lastGateLogged = logGate;
         }
         if (gate != null) {
-            // Real bug found (2026-09-20): this compared gate to the literal "screen open", which the gate
-            // string above never actually produces (it says "a container screen is open") - so the compare
-            // always failed and pending was wiped on EVERY gate hit, including a screen that closes a tick
-            // later. In a real dungeon that is constantly: opening your own inventory, a chest, the sack
-            // menu. Any one of those mid-cycle threw away a queued refill and forced a wait for the next
-            // full gfsIntervalSec check (up to 20s) before it could even be reconsidered - which is very
-            // plausibly why this "did nothing" in practice. Fixed to key off the actual boolean.
+            // A screen opening is routine: keep the queue then, wipe it only for other gates.
             if (!containerOpen) {
                 pending.clear();
             }
@@ -189,19 +169,8 @@ public final class AutoGfsFeature {
         if (pending.isEmpty() || now - lastCommandMs < COMMAND_SPACING_MS) {
             return;
         }
-        // Gap found (2026-09-20): ActionGate.Actor.AUTO_GFS already existed (today's mod-wide automated-
-        // action gate) but nothing ever called tryAct for it, so this command wasn't actually coordinated
-        // with the mod's other auras/solvers - not what was making it "do nothing" (COMMAND has no screen
-        // rules, and our own 3s spacing already dwarfs a single tick), but worth wiring up now that every
-        // other automated action goes through this gate. A denial here just retries next tick; it can never
-        // shrink the >=3s spacing above, only occasionally push a send back by a tick or two.
-        // Second gap found (2026-09-21, gate audit): the re-verify below used to run AFTER the gate had
-        // already been claimed, so an item that no longer needed a refill burned this tick's single mod-wide
-        // interaction slot and sent nothing - every other aura/solver stood down for a command that never
-        // went out. Worse, the queue entry was polled BEFORE the gate answered, so a denial silently threw
-        // the queued refill away (the same shape as the Experimentation Table bug). Now: peek, re-verify,
-        // drop a stale entry without asking the gate at all, and only claim the tick once there is really
-        // something to send - a denial leaves the entry queued for the next tick.
+        // Peek, re-verify, drop a stale entry without asking the gate, and claim the tick only when there is something
+        // to send: a denial leaves the entry queued for the next tick.
         RefillItem item = pending.peek();
         int amount = needed(client, cfg, item); // re-verify before the gate is asked for anything
         if (amount <= 0) {

@@ -9,9 +9,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /bazaarflip} - start, stop, and (the useful one) {@code scan}, which runs the scanner ONCE and prints
- * the ranking without touching a menu. That is how the numbers get checked against the market before any
- * automation is pointed at them, and it is the only scan this mod ever runs outside a live session.
+ * {@code /bazaarflip} - start, stop, and {@code scan}, which runs the scanner once and prints the ranking without
+ * touching a menu.
  *
  * <p>Cheat build only, like the feature: the command is simply never registered in the legit jar.
  */
@@ -49,7 +48,6 @@ public final class BazaarFlipCommands {
                             return 1;
                         }))
                         ));
-        // /bzscan replaces /bazaarflip scan (killer560, 2026-10-19).
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("bzscan")
                         .executes(context -> {
@@ -61,8 +59,6 @@ public final class BazaarFlipCommands {
                                     scan(IntegerArgumentType.getInteger(context, "top"));
                                     return 1;
                                 }))));
-        // The silent scan at world join (autoScanOnce) was removed 2026-10-21: it ran with the Flipper OFF, parsed the
-        // scoreboard every tick until a purse showed, and nothing read its result (the autopilot never uses the scanner).
     }
 
     private static void help() {

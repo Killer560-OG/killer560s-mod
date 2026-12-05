@@ -7,11 +7,8 @@ import com.killer560.hub.gui.ScreenThemes;
 import com.killer560.hub.inventorytheme.InventoryThemeConfig;
 
 /**
- * The unified Auction House's colors. By default the mod menu's theme (the AH's Screen Theme, set in its tab: Theme
- * Default follows the menu, or any preset / Custom), derived from {@link MenuStyle} with {@code bevel} on, so the panel,
- * field and buttons take the menu's beveled look (sweep-b, 2026-10-13). The Screen Theme "Inventory Theme" keeps the
- * older look, from the Inventory Theme (Amber, Dark or Light plus its accent), flat. Read once per frame; nothing is
- * written back.
+ * The unified Auction House's colors: the mod menu's theme by default, or the Inventory Theme's flat look.
+ * Read once per frame; nothing is written back.
  */
 public record AhTheme(boolean light, int accent, int accentBright, int backdrop, int panel, int surface, int surfaceAlt,
                       int hover, int selected, int border, int borderStrong, int text, int dim, int faint, int gold,

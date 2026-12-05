@@ -4,11 +4,7 @@ import com.killer560.hub.autopuzzles.AutoPuzzlesConfig;
 import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
 import com.killer560.hub.puzzlesolvers.QuizState;
 
-/**
- * Auto Secret's run state for the Quiz (killer560, 2026-10-17): "have it open quiz as its first goal if the setting is
- * on. Then after that go do ice fill then come back and answer it, then go secret a room then come back and answer it
- * till it finishes". The deciding is {@code AutoSecretFeature.decideQuiz}; this holds what a run has tried.
- */
+/** Auto Secret's run state for the Quiz. The deciding is {@code AutoSecretFeature.decideQuiz}; this holds what a run has tried. */
 final class QuizPlan {
 
     /** Tries at starting it (a walk into the room, a wait for his first line) before it is left to the rest of the run. */

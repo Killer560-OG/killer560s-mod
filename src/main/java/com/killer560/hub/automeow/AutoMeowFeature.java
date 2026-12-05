@@ -14,24 +14,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto-replies with a random cat noise whenever another player's chat message contains "meow", "purr", "nya", "mew"
- * (or a stretched-out version like "meowww"/"purrrrr"), and replies in the SAME channel the message came from
- * (killer560, 2026-10-12): party -> {@code /pc}, guild -> {@code /gc}, officer -> {@code /oc}, co-op -> {@code /cc},
- * a private message -> {@code /msg <sender>}, all chat -> {@code /ac}, and the mod's own Mod Chat -> Mod Chat (the relay,
- * never Hypixel; see {@link #onModChat}). {@code /msg} rather than {@code /r}: {@code /r}
- * answers whoever messaged LAST, which is a different player if a second message lands before the reply goes.
+ * Replies with a random cat noise when another player's chat message contains "meow", "purr", "nya" or "mew" (stretched
+ * versions too), in the channel it came from, including Mod Chat ({@link #onModChat}). Private messages use
+ * {@code /msg <sender>}, since {@code /r} answers whoever messaged last.
  * <p>
- * The channel is read from the whole line, never from a prefix search: every pattern below is anchored on Hypixel's
- * real line shape (the same shapes as {@code partycommands.CommandChatListener}; "Officer > " as in
- * {@code SupportersChatRewriter}) with a {@code [A-Za-z0-9_]{1,16}} name group, checked with {@code matches()}. So a
- * "Party > Mate: meow" typed in all chat arrives as "[VIP] Bob: Party > Mate: meow", which is ALL_LINE with Bob as the
- * sender, and is answered in {@code /ac}. A line that is none of these (an NPC, a server message, your own outgoing
- * "To Name: ..." echo) gets no reply at all.
- * <p>
- * Your OWN lines never trigger it (the sender group is your name, 2026-09-21), which also means a reply that comes back
- * to you in that channel ("Party > [MVP+] You: purr~") cannot answer itself; the 3 s cooldown after each reply stays
- * as the second guard. Only the message body is searched for the trigger, so a player NAMED "Meow" saying "hi" does
- * not trigger it.
+ * The channel is read from the whole line with patterns anchored on Hypixel's line shapes, so forged lines inside chat
+ * arrive as all chat. Your own lines never trigger it, and a 3 s cooldown follows each reply.
  */
 public final class AutoMeowFeature {
 
@@ -58,10 +46,7 @@ public final class AutoMeowFeature {
             + NAME + ": (.{1,256})$");
 
     private static final long COOLDOWN_MS = 3000;
-    /** Real Minecraft cat sound effects (the "baby" variants are the simple pre-registered constants
-     *  this MC version still exposes directly - adult cat sounds are now behind a datapack-driven
-     *  registry lookup (CatSoundVariants) that needs a RegistryAccess/RandomSource, unnecessary
-     *  complexity for a lighthearted chat-reaction feature). */
+    /** Cat sound effects: the "baby" variants are the constants this MC version still exposes directly. */
     private static final List<Holder<SoundEvent>> CAT_SOUNDS = List.of(
             SoundEvents.CAT_AMBIENT_BABY, SoundEvents.CAT_PURR_BABY, SoundEvents.CAT_PURREOW_BABY);
 
@@ -107,11 +92,8 @@ public final class AutoMeowFeature {
     }
 
     /**
-     * A Mod Chat line from the relay ({@code ModChatFeature}'s listener, on the client thread). Mod Chat lines never
-     * arrive as Hypixel chat: the relay hands over the sender, stamped from a Mojang-verified login, separately from
-     * the text, so there is no line to parse and nothing in the text can pose as another sender. The reply goes back
-     * into Mod Chat ({@code "kc"}, which {@code TranslateFeature} sends to the relay and never to Hypixel). The relay
-     * echoes your own lines, so your reply comes back here as yours and is ignored. Never throws.
+     * A Mod Chat line from the relay (client thread). The relay passes the verified sender separately from the text, so
+     * nothing in the text can pose as another sender; the reply goes back into Mod Chat. Your own echoed lines are ignored.
      */
     public static void onModChat(String from, String message) {
         try {
@@ -131,7 +113,7 @@ public final class AutoMeowFeature {
             return;
         }
         if (source.sender().equalsIgnoreCase(selfName())) {
-            // killer560 (2026-09-21): "Make it so auto meow does not toggle off of a message that I send."
+            // A message I send myself does not toggle it off.
             return;
         }
 

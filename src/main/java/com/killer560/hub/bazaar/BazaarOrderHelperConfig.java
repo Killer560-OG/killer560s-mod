@@ -15,9 +15,9 @@ public final class BazaarOrderHelperConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-bazaarorderhelper.json");
 
-    /** Outbid / undercut: yellow (killer560, 2026-11-03: "yellow if they are undercut and red if they expired"). */
+    /** Outbid / undercut: yellow. */
     public static final int DEFAULT_OUTBID_COLOR = 0x80FFFF55;
-    /** The red outbid default before 2026-11-03; a saved file still holding it moves to the new yellow. */
+    /** The old red outbid default; a saved file still holding it moves to the new yellow. */
     static final int OLD_OUTBID_COLOR = 0x80FF5555;
     /** Expired: red. */
     public static final int DEFAULT_EXPIRED_COLOR = 0x80FF5555;
@@ -54,7 +54,7 @@ public final class BazaarOrderHelperConfig {
             cfg.highlightFilled = ConfigJson.getBool(obj, "highlightFilled", true);
             cfg.outbidColor = ConfigJson.getInt(obj, "outbidColor", DEFAULT_OUTBID_COLOR);
             if (cfg.outbidColor == OLD_OUTBID_COLOR && !obj.has("expiredColor")) {
-                cfg.outbidColor = DEFAULT_OUTBID_COLOR; // the old red default moves to yellow (2026-11-03)
+                cfg.outbidColor = DEFAULT_OUTBID_COLOR; // the old red default moves to yellow
             }
             cfg.filledColor = ConfigJson.getInt(obj, "filledColor", DEFAULT_FILLED_COLOR);
             cfg.highlightExpired = ConfigJson.getBool(obj, "highlightExpired", true);

@@ -6,8 +6,7 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Chunk Cache settings - see {@link ChunkCacheManager}. Ships disabled by default, same as every other
- *  new feature in this mod. */
+/** Persisted Chunk Cache settings - see {@link ChunkCacheManager}. */
 public final class ChunkCacheConfig {
 
     public static final int MIN_CHUNKS = 500;
@@ -19,7 +18,7 @@ public final class ChunkCacheConfig {
 
     private static ChunkCacheConfig instance;
 
-    /** Default ON (killer560, 2026-09-21: "Default Chunk Cache to on"). */
+    /** Default ON. */
     private boolean enabled = true;
     private int maxChunks = DEFAULT_CHUNKS;
 
@@ -37,8 +36,7 @@ public final class ChunkCacheConfig {
         ChunkCacheConfig cfg = new ChunkCacheConfig();
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
-            // One-time switch-on: files written before the default changed saved the old OFF default, so they
-            // come up ON once (marked by defaultOnV1); after that his own choice is kept.
+            // One-time switch-on for files written before the default changed (marked by defaultOnV1).
             cfg.enabled = obj.has("defaultOnV1") ? ConfigJson.getBool(obj, "enabled", true) : true;
             cfg.setMaxChunks(ConfigJson.getInt(obj, "maxChunks", DEFAULT_CHUNKS));
         }

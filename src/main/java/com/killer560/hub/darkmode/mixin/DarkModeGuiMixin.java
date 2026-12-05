@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Dark Mode's one fill: {@code Gui.extractRenderState} ends with {@code graphics.applyCursor(window)}, after the HUD,
- * the open screen with its tooltips, toasts and the debug overlay (javap 26.2 and 26.3: same call, same owner). Wrapping
- * that call hands us the frame's own graphics without relying on the method's parameters, which differ between versions.
+ * Dark Mode's one fill: {@code Gui.extractRenderState} ends with {@code graphics.applyCursor(window)}, after the HUD, the open
+ * screen with its tooltips, toasts and the debug overlay. Wrapping that call hands us the frame's own graphics without relying
+ * on the method's parameters, which differ between versions.
  */
 @Mixin(Gui.class)
 public abstract class DarkModeGuiMixin {

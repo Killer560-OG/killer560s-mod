@@ -12,13 +12,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * The other half of {@link RightClickSendMixin}: vanilla answers a server teleport with an accept and a position-and-look
- * packet sent on the {@code Connection} directly (javap 26.1.2 and 26.2: {@code Connection.send} twice inside
- * {@code public void handleMovePlayer(ClientboundPlayerPositionPacket)}), which the listener-level send tap never sees.
- * At RETURN the teleport is applied and that packet has gone, so {@link RightClick#onTeleportAnswered} records what it
- * told the server. RETURN is reached once, on the client thread (the first call on the network thread throws out of
- * {@code ensureRunningOnSameThread} to reschedule). Read-only; a throw is swallowed - a clientbound hook that throws
- * disconnects him.
+ * The other half of {@link RightClickSendMixin}: vanilla answers a server teleport with packets sent on the
+ * {@code Connection} directly, which the listener-level send tap never sees. At RETURN of {@code handleMovePlayer}
+ * (reached once, on the client thread) {@link RightClick#onTeleportAnswered} records what it told the server.
+ * Read-only; a throw is swallowed (a clientbound hook that throws disconnects him).
  */
 @Mixin(ClientPacketListener.class)
 public abstract class RightClickTeleportMixin {
@@ -28,10 +25,8 @@ public abstract class RightClickTeleportMixin {
             "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V";
 
     /**
-     * Before vanilla applies the packet and answers it (the injection point {@code SmoothTpPositionMixin} and
-     * {@code Ap3PositionPacketMixin} use, client thread, both versions): an Auto Routes path hop landing may turn the body to
-     * the next hop's look here, so the answer carries it ({@code RouteExecutor.beforeTeleportAnswer}). The target is
-     * computed as vanilla does. Nothing is canceled; a throw is swallowed.
+     * Before vanilla applies the packet and answers it: a path hop landing may turn the body to the next hop's look
+     * here, so the answer carries it ({@code RouteExecutor.beforeTeleportAnswer}). Nothing is canceled.
      */
     @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER),
             require = 0)

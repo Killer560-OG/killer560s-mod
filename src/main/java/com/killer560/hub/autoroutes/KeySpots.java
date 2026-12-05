@@ -16,21 +16,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The Redstone Key's possible spots in the room a route runs in, and which of them the key never spawned at.
- *
- * <p>killer560, 2026-10-18: "Make it for redstone skulls specifically that in some rooms there are two spots they could be
- * in, so for auto routes it is a pain to make stuff check both because you need an await at each but then one you
- * manually have to click. SO make it such that if a redstone skull could be clicked from a spot but it didnt spawn there
- * then that spot has 1 await prefilled." The room database lists two key spots for Redstone Key (and one each for Golden
- * Oasis and Redstone Crypt); Hypixel puts the key in one of them. So a node with a secret await, standing where one of a
- * room's two or more key spots is in click reach (eye to the spot's block box within
- * {@link com.killer560.hub.cheatutils.CheatUtilsConfig#MEASURED_MAX_REACH}), starts its await one secret on for every
- * such spot that holds no key now and never held one this run ({@code RouteExecutor.beginAction}).
- *
- * <p>"Never held one" is what tells a spot the key was never at from one it was taken from: every tick in the room each
- * spot is looked at, and a key head seen there (or his click on it) marks it for the run. Any player head at the spot -
- * one whose block entity has not told the client its profile yet included - counts as not empty, so a spot is only ever
- * called empty when it plainly is.
+ * The Redstone Key's possible spots in the room a route runs in, and which of them the key never spawned at. The room database lists
+ * two key spots for some rooms (Hypixel puts the key in one); a node with a secret await, standing where one of them is in click reach
+ * ({@link com.killer560.hub.cheatutils.CheatUtilsConfig#MEASURED_MAX_REACH}), starts its await one secret on for every spot that holds
+ * no key now and never held one this run ({@code RouteExecutor.beginAction}). Any player head at a spot counts as not empty.
  */
 public final class KeySpots {
 
@@ -78,11 +67,7 @@ public final class KeySpots {
     private static int tickShift;
     private static BlockPos[] tickSpots = NO_SPOTS;
 
-    /**
-     * {@link #spots} for the per-tick scan, kept while the room and the sim's height shift stay the same: nearly every
-     * room has no key spot, and this ran a list, a database lookup and a loop for it every tick of a clear. A room the
-     * database cannot name yet is not remembered (it may load a moment later).
-     */
+    /** {@link #spots} for the per-tick scan, kept while the room and height shift stay the same. A room the database cannot name yet is not remembered. */
     private static BlockPos[] tickSpots(RouteCoords.Frame frame) {
         int shift = com.killer560.hub.livemap.DungeonLayout.simYOffset();
         if (frame.equals(tickFrame) && shift == tickShift) {

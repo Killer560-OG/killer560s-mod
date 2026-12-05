@@ -10,10 +10,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Reroll Protection (2026-10-25). {@code AbstractContainerScreen#slotClicked(Slot, int, int, ContainerInput)} is the one
- * funnel every click he makes in a container goes through before the packet is built (a click, a number key, a drop key
- * over the slot) - the same target Item Protection's guard uses. Canceling at HEAD sends nothing. Auto Croesus clicks
- * through {@code MultiPlayerGameMode#handleContainerInput} directly, so it never passes here.
+ * Reroll Protection. {@code AbstractContainerScreen#slotClicked} is the one funnel every click he makes in a container goes
+ * through before the packet is built (the same target Item Protection uses); canceling at HEAD sends nothing. Auto Croesus
+ * clicks through {@code MultiPlayerGameMode#handleContainerInput} directly, so it never passes here.
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class CroesusRerollMixin {

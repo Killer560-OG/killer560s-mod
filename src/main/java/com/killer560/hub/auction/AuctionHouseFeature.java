@@ -13,15 +13,9 @@ import net.minecraft.client.Minecraft;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * killer560's item 8.1, part 1+2: "Custom AH search/sell menu... /ah replacement toggle or
- * /killer560 ah, a keybind" (/killer560 ah and /killer560ah were removed 2026-11-01). This class owns opening the
- * browser (the /ah override, the keybind, the Open button) and the real
- * {@code /ah} override; {@link AuctionHouseApi} owns the actual scan, {@code AuctionHouseScreen} the UI.
- * <p>
- * Never buys, bids or lists anything itself - clicking a listing in the screen runs Hypixel's own real
- * {@code /viewauction <uuid>} (see {@code AuctionHouseScreen}) so Hypixel's own menu handles the actual
- * transaction; this class's only "action on his behalf" is running the exact same {@code /ah} he would
- * have typed himself, unchanged, when the override is off or he explicitly asks for the real one.
+ * Opens the custom browser (the /ah override, the keybind, the Open button) and runs the real {@code /ah};
+ * {@link AuctionHouseApi} owns the scan, {@code AuctionHouseScreen} the UI. Never buys, bids or lists: clicking a
+ * listing runs Hypixel's own {@code /viewauction <uuid>}.
  */
 public final class AuctionHouseFeature {
 
@@ -33,19 +27,14 @@ public final class AuctionHouseFeature {
     public static void register() {
         AuctionConfig.getInstance();
         AuctionHouseConfig.getInstance();
-        // Hypixel's real AH menus drawn in the unified look (2026-10-07).
         com.killer560.hub.auction.ah.AhReskin.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AuctionHouseFeature.tick", AuctionHouseFeature::tick));
-        // "/bazaar sugar" and "/ah hype" typed while a Bazaar or Auction House menu is open search that menu instead of
-        // being sent. With no menu open MenuSearch.allowCommand returns true and nothing changes.
+        // "/bazaar sugar" and "/ah hype" typed with a Bazaar or Auction House menu open search that menu (MenuSearch.allowCommand).
         ClientSendMessageEvents.ALLOW_COMMAND.register(MenuSearch::allowCommand);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            // Real Hypixel /ah - intercepted client-side only while both the browser is enabled AND
-            // killer560 turned the override on; otherwise this sends the exact same "/ah" straight to
-            // Hypixel, so a disabled/undecided player sees no behavior change at all.
-            // With anything after it ("/ah rec", "/ah Recombobulator 3000") it is always Hypixel's own search,
-            // forwarded whole. Without this argument node, the client dispatcher rejected every such line with
-            // "Incorrect argument for command at position 3" and Hypixel never saw it (killer560, 2026-10-06).
+            // Real /ah is intercepted only while the browser is enabled AND the override is on; otherwise the same "/ah" goes
+            // straight to Hypixel. Anything after it ("/ah rec") is always forwarded whole as Hypixel's own search: without this
+            // argument node the client dispatcher rejected such lines.
             dispatcher.register(ClientCommands.literal("ah").executes(ctx -> {
                 if (shouldOverrideAh()) {
                     openDeferred();
@@ -61,8 +50,7 @@ public final class AuctionHouseFeature {
                 }
                 return 1;
             })));
-            // /killer560ah was removed (killer560, 2026-11-01: "they are not needed"); the browser opens from /ah
-            // (with Override /ah on), its key and the Items tab.
+            // The browser opens from /ah (with Override /ah on), its key and the Items tab.
         });
     }
 
@@ -77,12 +65,8 @@ public final class AuctionHouseFeature {
     }
 
     /**
-     * Straight to Hypixel, BELOW the client dispatcher.
-     * <p>
-     * This used {@code sendCommand}, which Fabric's command API intercepts - so forwarding "ah" was handed back to
-     * the very handler that sent it, 156 frames deep, and the game died with a StackOverflowError. Five crash
-     * reports in killer560's Dungeons instance between 2026-09-25 and 2026-09-26 are all this. See
-     * {@link com.killer560.hub.util.ServerCommands}.
+     * Straight to Hypixel, BELOW the client dispatcher: {@code sendCommand} is intercepted by Fabric's command API and
+     * handed back to the same handler (StackOverflowError). See {@link com.killer560.hub.util.ServerCommands}.
      */
     private static void forwardToServer(String command) {
         com.killer560.hub.util.ServerCommands.toServer(command);
@@ -96,10 +80,8 @@ public final class AuctionHouseFeature {
             keyWasDown = false;
             return;
         }
-        // killer560, 2026-09-27: "make sure it auto rescans the ah and bazaar fairly often by default" -
-        // start AuctionHouseApi's own background scan/schedule loop the moment the feature is actually
-        // usable, not only the first time he opens the browser screen. ensureAutoScanStarted() is a no-op
-        // after its first real call (see AuctionHouseApi), so this is cheap to call every tick.
+        // Start the background scan loop as soon as the feature is usable, not on first browser open;
+        // ensureAutoScanStarted() is a no-op after its first call.
         AuctionHouseApi.ensureAutoScanStarted();
         int code = cfg.getOpenAhKeyCode();
         if (code == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {

@@ -12,9 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
-/** The container-slot half of Item Quality (see {@link ItemQualityTooltipMixin}): a chest-style menu's slot hover (the
- *  Auction House, the Museum, every Hypixel menu) builds its tooltip in {@code getTooltipFromContainerItem}, which does
- *  not pass through {@code Screen.getTooltipFromItem}. The feature never adds its line twice. */
+/** The container-slot half of Item Quality (see {@link ItemQualityTooltipMixin}): a chest-style menu's slot hover builds its
+ *  tooltip in {@code getTooltipFromContainerItem}, which does not pass through {@code Screen.getTooltipFromItem}. The line is never added twice. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ItemQualityContainerMixin extends Screen {
 

@@ -20,8 +20,8 @@ public final class AutoDebuffConfig {
 
     private boolean enabled = false;
 
-    /** Per class, because killer560 asked to pick which classes it runs on while he is playing them.
-     *  Archer and Berserker have no toggle at all and are never touched - they have no part in the debuff. */
+    /** Per class, so it runs only on the classes he is playing. Archer and Berserker have no toggle and are never
+     *  touched: they have no part in the debuff. */
     private boolean onMage = true;
     private boolean onHealer = true;
     private boolean onTank = true;
@@ -30,29 +30,23 @@ public final class AutoDebuffConfig {
     private boolean meleeAfter = true;
 
     /**
-     * Ticks before spawn to stop firing Last Breath.
-     *
-     * <p>It cannot run up to the spawn: the Ice Spray Wand has to be in hand and used ON the spawn tick, so the
-     * swap must finish first, and the jump goes in 6 ticks out. Ten leaves four ticks of slack before the jump.
+     * Ticks before spawn to stop firing Last Breath: the Ice Spray Wand must be in hand and used on the spawn tick, so the
+     * swap finishes first and the jump goes in 6 ticks out.
      */
     private int stopLastBreathTicks = 10;
 
-    /** Ticks before spawn to jump - killer560: "jump on about 300ms pre it spawning", and 300ms is 6 ticks. */
+    /** Ticks before spawn to jump: 300 ms is 6 ticks. */
     private int jumpLeadTicks = 6;
 
     /**
-     * Shift everything by your real ping instead of assuming a perfect connection.
-     *
-     * <p>300ms is 6 ticks only at 0 ping, and the jump and the spray have no slack between them - if they drift
-     * apart the spray misses the spawn tick entirely. Same choice Blood Camp already offers.
+     * Shift everything by your real ping: 300 ms is 6 ticks only at 0 ping, and the jump and spray have no slack.
      */
     private boolean pingCompensation = true;
 
     /** Extra ticks applied on top, for hand-tuning when ping compensation is off or not quite right. */
     private int manualOffsetTicks = 0;
 
-    /** Walk to the split by itself. Off by default: killer560 asked for a manual option, and manual is the
-     *  setting that cannot put you somewhere you did not intend during a boss. */
+    /** Walk to the split by itself. Off by default: manual cannot put you somewhere unintended during a boss. */
     private boolean autoPathing = false;
 
     private AutoDebuffConfig() {

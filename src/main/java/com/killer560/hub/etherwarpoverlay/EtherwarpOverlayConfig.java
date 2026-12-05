@@ -9,13 +9,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Etherwarp Overlay settings - see {@link EtherwarpOverlayFeature}'s class doc for the real
- *  landing-prediction this is built on. Ships disabled by default, same as every other new
- *  feature in this mod. */
+/** Persisted Etherwarp Overlay settings (see {@link EtherwarpOverlayFeature}). Ships disabled by default. */
 public final class EtherwarpOverlayConfig {
 
-    /** How the landing box is drawn - same three choices Simon Says / Secret Waypoints offer, so the option
-     *  reads the same everywhere (2026-09-16, killer560's testing feedback asked for a filled option). */
+    /** How the landing box is drawn: the same three choices Simon Says / Secret Waypoints offer. */
     public enum Style {
         OUTLINE("Outline"), FILLED("Filled"), FILLED_OUTLINE("Filled+Outline");
 
@@ -36,8 +33,7 @@ public final class EtherwarpOverlayConfig {
         }
     }
 
-    // The exact colors the overlay always drew before it had a color option (r/g/b 0.2/1.0/0.2 and
-    // 1.0/0.2/0.2, i.e. 0x33 = 51 = 0.2 * 255), exposed so the picker's "Set Default" restores them exactly.
+    // The overlay's original colors (r/g/b 0.2/1.0/0.2 and 1.0/0.2/0.2, 0x33 = 51 = 0.2 * 255), so the picker's "Set Default" restores them exactly.
     public static final int DEFAULT_SAFE_COLOR = 0xFF33FF33;
     public static final int DEFAULT_FAILED_COLOR = 0xFFFF3333;
 
@@ -49,9 +45,9 @@ public final class EtherwarpOverlayConfig {
     private boolean enabled = false;
     private boolean showWhenFailed = true;
     private boolean fullBlock = false;
-    /** Draws the box through blocks in front of it (killer560, 2026-11-04), so the whole target block shows. */
+    /** Draws the box through blocks in front of it, so the whole target block shows. */
     private boolean showThroughBlocks = false;
-    /** Moves the crosshair onto the spot the server's etherwarp ray meets (killer560, 2026-11-01, p3sim). */
+    /** Moves the crosshair onto the spot the server's etherwarp ray meets. */
     private boolean serverCrosshair = true;
     // Defaults reproduce the pre-option look exactly (outline only, green/red) so nobody's setup changes.
     private Style style = Style.OUTLINE;

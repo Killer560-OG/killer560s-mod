@@ -16,21 +16,13 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Ice Fill - port of 's {@code auto}. The reference automates it with Aspect of the
- * Void/End teleports: the solver path (the reference uses the "easy" patterns, so this only runs with the solver's Optimized
- * Path OFF) gets the {@code stupidStairs} midpoints and {@code fillGaps} 1-block interpolation; while holding an
- * AOTV/AOTE and standing on a path point (an etherwarp landing's hover counts), once the last hop has LANDED and "Ice
- * Fill Delay" ticks have passed since, it right-clicks aimed from that point's
- * eye position at the next point, stepping one block at a time. Done when relative (15,71,26) becomes packed ice.
- * With "Etherwarp Reposition" on and the player outside y 69.5..72.5 it warps onto the first still-unfilled ice tile
- * like the reference. Safety addition: requires an AOTV/AOTE in hand (the reference also passed on non-Skyblock items) and positions are
- * matched with a 1e-4 tolerance instead of exact double equality.
+ * Auto Ice Fill: with an AOTV/AOTE in hand and standing on a path point, once the last hop has landed and "Ice Fill
+ * Delay" ticks passed, right-clicks aimed from that point at the next one. Only with the solver's Optimized Path off.
+ * Done when relative (15,71,26) becomes packed ice. With "Etherwarp Reposition" on and the player outside y 69.5..72.5
+ * it warps onto the first unfilled ice tile.
  *
- * <p>A BROKEN SECTION (2026-10-05): when a section's tiles go to air or his feet drop under the section he was on,
- * everything stops until every tile of that section is fresh ice again (Hypixel brings back only that section,
- * "two-ish seconds" later), then he is put back on that section's first tile - etherwarp reposition, or an
- * Interactive Map walk if there is no line - and the hops carry on from there. Finished sections are left alone.
- * See {@link #recover}.
+ * <p>A broken section stops everything until every tile of it is fresh ice again, then he is put back on its first tile
+ * and the hops carry on. Finished sections are left alone. See {@link #recover}.
  */
 final class AutoIceFill {
 
@@ -53,17 +45,9 @@ final class AutoIceFill {
     private static boolean optimizedWarned = false;
     private static boolean wasInRoom = false;
 
-    // ---- sections and break recovery (2026-10-05) ----------------------------------------------------------------
-    //
-    // killer560, on Hypixel: "once it is broken on the main server. It will typically regenerate the path broken
-    // after two-ish seconds so if I complete the first of the three sections, then break the second then it would
-    // regenerate only the second ... if it breaks it will sense that it is on the floor below it. It just needs to
-    // pause everything that it is doing until it regenerates then it needs to make a teleport back onto the ice
-    // fill starting position and continue."
-    //
-    // Before this the only reaction to a break was the "off the ice band" reposition onto the first path tile still
-    // made of ICE - which, while the broken section is AIR, is the NEXT section's first tile, so it skipped the
-    // broken one and finished a fill the room never counted.
+    // ---- sections and break recovery ----
+    // Hypixel regenerates only the broken section after a couple of seconds. A reposition onto the first tile still made of
+    // ice would skip a broken (air) section, so a break is caught first and recovered on its own.
 
     /** Per path point: which section (0..2) it belongs to - the order its height first appears in the path. */
     private static int[] sectionOf = new int[0];
@@ -116,11 +100,7 @@ final class AutoIceFill {
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-autopuzzles");
 
     /**
-     * The last thing {@link #note} logged, so a state that holds for many ticks is one line, not twenty a second.
-     *
-     * <p>killer560 (2026-10-04): "Ice fill still does that thing where it starts completing it then freezes part
-     * way through on sim." His log had nothing to say where: every return in {@link #tick} was silent. Each one
-     * now names itself the first tick it applies, and each hop is logged with where it aimed from and to.
+     * The last thing {@link #note} logged, so a state that holds for many ticks is one line.
      */
     private static String lastNote = "";
 
@@ -180,7 +160,7 @@ final class AutoIceFill {
             CAMERA.release(client.player);
         }
         if (done) {
-            // Secret Aura skips Ice Fill entirely, so the chests at the end were never opened (killer560, 2026-10-15).
+            // Secret Aura skips Ice Fill entirely, so the chests at the end are opened here.
             CHEST.start();
             CHEST.tick(client);
             return;
@@ -232,8 +212,7 @@ final class AutoIceFill {
             REPOSITION.cancel(client);
             AutoReposition.releaseSneak(client);
             CAMERA.release(client.player);
-            // The chest step begins in this tick (its body turn; the click goes the next): it began a tick later, with
-            // nothing sent meanwhile (reledger-1127pm, his run tick 6641 to 6642).
+            // The chest step begins in this tick (its body turn; the click goes the next), not a tick later with nothing sent.
             CHEST.start();
             CHEST.tick(client);
             return;
@@ -262,12 +241,8 @@ final class AutoIceFill {
             note("reposactive", "waiting: etherwarp reposition under way");
             return;
         }
-        // 69.5..72.5 is the ROOM-RELATIVE band of this room's three ice levels, and the sim shifts every room
-        // vertically. Without the shift the test read "he is nowhere near the ice" on every sim floor and Auto
-        // Ice Fill spent the room warping onto the first unfilled tile instead of walking the path. Zero on a
-        // real run - the same DungeonLayout.simYOffset() every height in this mod goes through.
-        // This is the way ONTO the fill, not back after a break: a broken section is caught above and recovered
-        // on its own, so "the first tile still ICE" here can no longer be the next section's while one is air.
+        // 69.5..72.5 is the room-relative band of this room's three ice levels; the sim shifts every room vertically
+        // (DungeonLayout.simYOffset(), zero on a real run). This is the way onto the fill, not back after a break.
         double floor = com.killer560.hub.livemap.DungeonLayout.simYOffset();
         // Back after a stop between sections (holdAfterSection): straight onto the next section's first tile, not over
         // the finished ones' packed ice again.
@@ -337,13 +312,9 @@ final class AutoIceFill {
         if (lastIndex >= path.size() - 1) {
             return;
         }
-        // A HOP GOES ONLY FROM THE POINT HE IS STANDING ON (icefillbugs-1118). With Delay 1 and Adaptive off a hop went
-        // every tick whatever he stood on ("hop 2 -> 3 ... standing on point 0"), so on his 2026-11-18 Hypixel run two
-        // uses reached the server in one of its ticks, it saw him move two tiles at once ("Don't move diagonally! Bad!",
-        // pos ids 11 and 12 in one tick) and section 1, then 2, broke five times. So the next hop waits for the last
-        // one's landing, the stair step's too: two stair hops handled in one server tick are a two-block move from the
-        // exit tile to the next section's entry. A landing that never comes (a dropped use) is hopped again from where
-        // he stands.
+        // A hop goes only from the point he is standing on, and waits for the last hop's landing (the stair step's too): two
+        // uses reaching the server in one tick read as a two-tile move ("Don't move diagonally"). A landing that never comes
+        // (a dropped use) is hopped again from where he stands.
         if (index != lastIndex) {
             if (++landWait >= LANDING_RESEND_TICKS + com.killer560.hub.util.ServerLag.ticksSince(hopLag)) {
                 note("relanding" + lastIndex, "no landing on point {} {} tick(s) after its hop - hopping again from"
@@ -351,8 +322,8 @@ final class AutoIceFill {
                 lastIndex = index;
                 ticks = 0;
             } else {
-                // The landing is the server position packet that sets the gate's 1-tick teleport settle; one arriving
-                // after the hop's 3-tick waiver ran out denied the next hop and cost ~3 ticks (acpuzzles-1121).
+                // The landing is the server position packet that sets the gate's 1-tick teleport settle; one arriving after the hop's
+                // 3-tick waiver ran out would deny the next hop and cost ~3 ticks.
                 com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 2);
                 note("landing" + lastIndex, "waiting: hop to point {} not landed yet (standing on point {})",
                         lastIndex, index);
@@ -365,12 +336,8 @@ final class AutoIceFill {
             note("sneak" + lastIndex, "waiting: sneak is held - a hop now would be an etherwarp");
             return;
         }
-        // EACH SECTION'S FIRST TILE IS WAITED FOR, adaptive or not (killer560, 2026-10-15: "it needs to wait for the
-        // first block to register for each section before it can move on to using the normal etherwarping tick
-        // ratio"). The tile under it turns packed ice when the server has him on it; until then nothing hops on. No
-        // clock: the hop goes the tick the tile reads packed, the delay already counted out meanwhile.
-        // Asked to stop between sections (the Quiz showed on the map, autopilot-quiz-after-icefill-section-1126): never
-        // mid-section; it stays on the finished section's last tile, once every tile of it has registered.
+        // Each section's first tile is waited for, adaptive or not: it turns packed ice when the server has him on it, and the
+        // hop goes that tick. Asked to stop between sections, it stops only on a finished section's last registered tile.
         if (holdAfterSection && endsSection(lastIndex)) {
             int done = sectionOf[lastIndex];
             if (freshTiles(client, done) == 0 && heldAfter == 0) {
@@ -394,10 +361,8 @@ final class AutoIceFill {
         // ticks is only advanced on a tick we did NOT warp on: >= (not ==) so that a tick the gate holds back simply
         // leaves the warp due, and the very next allowed tick takes it. The unblocked cadence is unchanged.
         if (cfg.isIceFillAdaptive()) {
-            // Adaptive: no fixed delay - the next hop goes the moment the SERVER has taken the tile you stand on
-            // (plain ice turns to packed ice when it registers you on it). A slow server just means a longer wait
-            // here, never a hop off a tile it hasn't counted, so lag can't make it fail. Start / stair points are
-            // not ice at all and go straight away.
+            // Adaptive: no fixed delay, the next hop goes once the server has taken the tile he stands on (plain ice turns packed),
+            // so lag cannot make it fail. Start and stair points are not ice and go at once.
             Vec3 here = path.get(lastIndex);
             if (client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
                 note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", lastIndex);
@@ -567,9 +532,7 @@ final class AutoIceFill {
 
     /**
      * Standing on path point {@code p} (feet 0.1 under it), or hovering {@link #HOVER} over it the tick an etherwarp
-     * landed him there. Exact Y alone read the landing tick as "no path point", so on his 2026-11-18 run a recovery
-     * warp that had arrived (y 71.05) sent a second etherwarp straight down, and the first hop went before that one
-     * landed.
+     * landed him there; exact Y alone misread the landing tick as "no path point".
      */
     private static boolean onPoint(LocalPlayer player, Vec3 p) {
         double over = player.getY() + 0.1 - p.y;
@@ -578,13 +541,9 @@ final class AutoIceFill {
     }
 
     /**
-     * A look that etherwarps him onto {@code tile} from where he stands whichever eye height the server casts from, or
-     * null. His 2026-11-18 run: from (-22.5, 67.5, -27.5) the same look (yaw 90, pitch -35.0) landed on the section's
-     * first tile once and on its neighbor four seconds later, and from (-26.5, 66, -24.5) a look that met the tile's
-     * underside 0.04 block from the neighbor's (1.27 eye) landed on the neighbor, where a 1.54 or 1.62 eye puts it. A
-     * landing on another tile of the section spends that tile, and the walk then breaks on it ("Oops! You stepped on
-     * the wrong block!"). So every face point is tried and a look is taken only when it holds (TeleportUtils.holdsOn,
-     * the planner's margin) from all three eyes.
+     * A look that etherwarps him onto {@code tile} whichever eye height the server casts from, or null. Every face point is
+     * tried and a look is taken only when it holds (TeleportUtils.holdsOn) from all three eyes, since landing on a
+     * neighboring tile spends it and breaks the walk.
      */
     static float[] firmAim(LocalPlayer player, BlockPos tile) {
         Vec3 feet = player.position();
@@ -643,10 +602,8 @@ final class AutoIceFill {
     }
 
     /**
-     * One tick of a recovery: wait (doing nothing at all) until every tile of the broken section is fresh ice again,
-     * then get back onto that section's first tile the same way the auto gets onto the fill to begin with - an
-     * etherwarp reposition, or an Interactive Map walk when no warp line exists - and hand back to the hops, which
-     * carry on from that tile. Sections before it are finished and stay finished; nothing re-walks them.
+     * One tick of a recovery: wait until every tile of the broken section is fresh ice, then get back onto its first tile
+     * (etherwarp reposition, or an Interactive Map walk without a line) and hand back to the hops. Earlier sections stay finished.
      */
     private static void recover(Minecraft client, LocalPlayer player, AutoPuzzlesConfig cfg) {
         int s = recovering;
@@ -700,8 +657,7 @@ final class AutoIceFill {
             Vec3 used = REPOSITION.usePos();
             if (REPOSITION.inFlight() && used != null && warpTarget != null
                     && player.position().distanceToSqr(used) > 0.25 && !AutoPuzzleUtil.at(player, warpTarget)) {
-                // Landed, but not on the block it was aimed at: say so now, not after the 40-tick arrival timeout (his
-                // 2026-11-18 run waited 42 and 91 ticks on two such landings), and warp again from here.
+                // Landed, but not on the block it was aimed at: say so now, not after the 40-tick arrival timeout, and warp again from here.
                 LOGGER.info("[AutoIceFill] recovery: the warp onto {} landed at ({}, {}, {}) instead - warping again",
                         AutoPuzzleUtil.fmt(warpTarget), String.format(java.util.Locale.ROOT, "%.2f", player.getX()),
                         String.format(java.util.Locale.ROOT, "%.2f", player.getY()),
@@ -795,12 +751,12 @@ final class AutoIceFill {
         return dir;
     }
 
-    /** Testkit 1118-grim-icefill (GrimAC has no Ice Fill room): one hop exactly as the auto sends it, true when sent. */
+    /** For the testkit's GrimAC case (GrimAC has no Ice Fill room): one hop exactly as the auto sends it, true when sent. */
     static boolean hopForTest(Minecraft client, Vec3 current, Vec3 next) {
         return client.player != null && sendHop(client, client.player, current, next) != null;
     }
 
-    /** Testkit 1118-grim-icefill: the run is over, the camera goes back. */
+    /** For the testkit's GrimAC case: the run is over, the camera goes back. */
     static void endHopsForTest(Minecraft client) {
         CAMERA.release(client.player);
     }
@@ -810,7 +766,7 @@ final class AutoIceFill {
         recovering = -1;
         awaitingRegen = false;
         gaveUp = true;
-        // A stopped auto holds nothing: the camera stayed held 16 s after the give-up on his 2026-11-18 run.
+        // A stopped auto holds nothing, so the camera is not left held after a give-up.
         CAMERA.release(client.player);
         LOGGER.info("[AutoIceFill] recovery: gave up - {}", why);
         ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.bad("Auto Ice Fill stopped: "), ModChat.text(why
@@ -841,13 +797,8 @@ final class AutoIceFill {
     }
 
     /**
-     * The reference stupidStairs: add a midpoint before the first point at y 71.1 and before the first at y 72.1.
-     *
-     * <p>Both heights carry the sim's floor shift. 71.1 and 72.1 are Hypixel heights for the two steps up out
-     * of this room's basin, and the path these are matched against is built from the solver's own real
-     * positions - which in the sim are shifted by {@code SimAltitude.offset()} like everything else. Without
-     * the shift neither comparison could ever be true in there, so both midpoints were silently dropped and the
-     * walk tried to climb the steps without them.
+     * Adds a midpoint before the first point at y 71.1 and before the first at y 72.1 (the two steps up out of the basin).
+     * Both heights carry the sim's floor shift {@code SimAltitude.offset()}, or the comparisons never match there.
      */
     private static List<Vec3> stupidStairs(List<Vec3> points) {
         if (points.isEmpty()) {

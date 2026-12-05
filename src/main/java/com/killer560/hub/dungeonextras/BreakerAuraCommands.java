@@ -18,16 +18,10 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * {@code /breakeraura} - config file management only (list / select / new / delete / reload) plus
- * {@code clear}, mirroring how {@code /ap3} and {@code /ar} carry their own command trees. Picking and breaking
- * blocks themselves stay exactly where they were - the Pick Block key and {@link BreakerAuraFeature#onClientTick}
- * - this is only the "which named config" layer {@link BreakerAuraStore} added.
- * <p>
- * Registered on every build, same as {@code Ap3Commands}: the legit jar keeps the command tree so a shared config
- * can't crash it, {@link #ready()} just says it is not available there. Unlike {@code /ap3}'s gate, this does NOT
- * require the master toggle or Skyblock/p3sim - choosing which wall-set is active is meta-configuration, and
- * killer560 already asked for picking itself to work with the aura off ("I should have a keybind to select
- * blocks"); requiring the feature to be ON just to organize its saved sets would be a strange asymmetry with that.
+ * {@code /breakeraura}: config file management only (list / select / new / delete / reload) plus {@code clear}, like
+ * {@code /ap3} and {@code /ar}; picking and breaking stay in the Pick Block key and {@link BreakerAuraFeature#onClientTick}.
+ * Registered on every build, so a shared config can't crash the legit jar ({@link #ready()} says it is unavailable there). It
+ * does NOT require the master toggle or Skyblock/p3sim: choosing the active wall-set is meta-configuration.
  */
 public final class BreakerAuraCommands {
 
@@ -40,8 +34,7 @@ public final class BreakerAuraCommands {
     private static final SuggestionProvider<FabricClientCommandSource> CONFIG_SUGGEST =
             (ctx, b) -> suggestTokens(b, BreakerAuraStore.listConfigNames());
 
-    /** Same "complete the last token of a greedy string" trick {@code Ap3Commands} uses, so a name can be
-     *  completed even though it may contain spaces. */
+    /** Completes the last token of a greedy string, as {@code Ap3Commands} does, so a name with spaces can be completed. */
     private static CompletableFuture<Suggestions> suggestTokens(SuggestionsBuilder b, List<String> options) {
         String remaining = b.getRemaining();
         SuggestionsBuilder offset = b.createOffset(b.getStart());
@@ -114,8 +107,7 @@ public final class BreakerAuraCommands {
                                                 }))))));
     }
 
-    /** Cheat build only - the one gate every Breaker Aura config action needs. See the class doc for why this
-     *  does not also require the master toggle or Skyblock/p3sim. */
+    /** Cheat build only: the one gate every Breaker Aura config action needs (not the master toggle or Skyblock/p3sim). */
     private static boolean ready() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             LOGGER.info("[BreakerAura] /breakeraura refused: not available in this build (legit)");
@@ -197,9 +189,8 @@ public final class BreakerAuraCommands {
                 + DungeonExtrasConfig.getInstance().getBreakerAuraConfigFile() + "."));
     }
 
-    /** Same job as {@code /ap3 reload}: re-reads the active config's file so a friend's copy dropped into the
-     *  folder, or a hand-edit, works without a restart. Syntax is checked here first so a broken file gets NAMED
-     *  in chat instead of quietly loading as zero picks. */
+    /** Same job as {@code /ap3 reload}: re-reads the active config's file (a friend's copy or a hand-edit works without a
+     *  restart). Syntax is checked first so a broken file is NAMED in chat instead of loading as zero picks. */
     private static void reload() {
         Path file = BreakerAuraStore.file();
         String parseError = null;

@@ -23,17 +23,10 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Custom Crosshair: replaces vanilla's crosshair HUD layer with {@link CrosshairRenderer}'s.
- * <p>
- * <b>Suppressing vanilla cleanly, on both versions.</b> Vanilla's crosshair is a Fabric HUD layer of its own
- * ({@code VanillaHudElements.CROSSHAIR}, identical in Fabric API 0.155.2+26.1.2 and 0.160.0+26.2 - javap), so this
- * WRAPS that layer with {@code replaceElement} rather than mixing into {@code Gui}: no mixin, nothing that can fail to
- * apply on 26.2 (whose {@code Gui.extractRenderState} has a different signature - docs/LESSONS.md), and with the
- * feature off the wrapped vanilla layer runs untouched. On, the vanilla layer is never called, so its crosshair sprite
- * and its attack indicator are both gone; the indicator is redrawn here (Attack Indicator setting) from the same
- * sprites and the same rule vanilla uses ({@code Gui/Hud.extractCrosshair}, javap 26.1.2 and 26.2, identical).
- * <p>
- * Kept from vanilla: F1 hides it, spectator mode and the F3 3D crosshair go back to vanilla's own handling.
+ * Custom Crosshair: replaces vanilla's crosshair HUD layer with {@link CrosshairRenderer}'s. It WRAPS
+ * {@code VanillaHudElements.CROSSHAIR} with {@code replaceElement} rather than mixing into {@code Gui} (no mixin to fail on
+ * 26.2), so with the feature off vanilla's layer runs untouched. On, vanilla's layer is never called and the attack indicator
+ * is redrawn here by vanilla's rule. F1, spectator mode and the F3 3D crosshair keep vanilla's own handling.
  */
 public final class CustomCrosshairFeature {
 
@@ -70,9 +63,8 @@ public final class CustomCrosshairFeature {
     public static int baseColor(CustomCrosshairConfig c) {
         int main = c.getColor();
         if (c.isChroma()) {
-            // The shared chroma waterfall (util/ChromaWave), sampled where the crosshair sits - the screen center - so it
-            // shows the same color as any chroma text or border passing behind it. One color for the whole shape: a
-            // crosshair is a few units across, a sliver of one band.
+            // The shared chroma waterfall (util/ChromaWave), sampled at the screen center: one color for the whole shape, as a
+            // crosshair is a sliver of one band.
             com.mojang.blaze3d.platform.Window w = Minecraft.getInstance().getWindow();
             int rgb = com.killer560.hub.util.ChromaWave.rainbow(w.getGuiScaledWidth() / 2f, w.getGuiScaledHeight() / 2f,
                     c.getChromaSpeed(), 1f);

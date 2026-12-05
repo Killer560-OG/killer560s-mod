@@ -18,26 +18,9 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
- * One Dungeon Breaker dig of an OBSIDIAN block, held the way a hand holds left click on it.
- * <p>
- * killer560 (2026-10-19): obsidian does not break like the other blocks - it takes time, it is not one fast burst. Every
- * other block is broken by the Dungeon Breaker on the server's answer to a single START_DESTROY_BLOCK, which is why
- * Breaker Aura and Auto Routes send one START per block, zero-ping it, and go on. Obsidian treated that way left a ghost
- * hole (zero ping set it to air on the client while the server still had it), was re-STARTed every few ticks (each new
- * START restarts the server's dig), and the route's 40-tick confirm gave up on it before it could break.
- * <p>
- * So obsidian is dug as a vanilla client digs a block that is not instant, packet for packet: one START (through the
- * prediction sequence, nothing changed locally), a main-hand swing every tick while held, and a STOP_DESTROY_BLOCK on
- * the tick the client's own destroy progress ({@code BlockState.getDestroyProgress} with the held item, summed per tick
- * as {@code MultiPlayerGameMode.continueDestroyBlock} does) reaches one. Nothing is predicted: the block counts as
- * broken only when the SERVER's block update makes it air on the client. A STOP the server acks while the block still
- * stands is a refusal, and the dig starts over the tick after, as a hand still holding the button would. Leaving reach,
- * the tool leaving the hand, or the owner canceling sends the ABORT_DESTROY_BLOCK that letting go of the button sends.
- * No fixed wait anywhere: the dig ends on the server's answer. {@link #GIVE_UP_TICKS} only ends a dig the server never
- * answers at all, and says so.
- * <p>
- * Every step is logged at INFO under the owner's logger (block, start tick, tool, progress, the server's answers, the
- * finish or why it was abandoned) - grep "Obsidian dig" in latest.log.
+ * One Dungeon Breaker dig of an OBSIDIAN block, held the way a hand holds left click: one START (through the prediction
+ * sequence), a swing every tick, a STOP when the client's own destroy progress reaches one; broken only on the SERVER's
+ * block update. A refused STOP restarts the dig; no fixed wait ({@link #GIVE_UP_TICKS} ends a dig the server never answers).
  */
 public final class ObsidianDig {
 
@@ -108,19 +91,15 @@ public final class ObsidianDig {
     /** Digs held right now (any owner). */
     private static volatile int live;
 
-    /**
-     * True while any obsidian dig is held. Vanilla ignores a right click while its own hand dig is in progress
-     * ({@code Minecraft#startUseItem} returns on {@code isDestroying}); this dig is sent without it, so the player's click
-     * would go out in the middle of it and GrimAC's experimental PacketOrderI flags a place/use while digging.
-     */
+    /** True while any obsidian dig is held: vanilla ignores a right click during its own hand dig and this dig does not,
+     *  so a player click mid-dig would draw GrimAC's experimental PacketOrderI. */
     public static boolean holdingDig() {
         return live > 0;
     }
 
     /**
-     * Sends the dig's START for {@code at} (which must be obsidian, loaded and in reach; the caller has already chosen
-     * it, spent its charge and put the breaker in the hand). {@code aim}, when not null, turns the body to the block
-     * before each dig packet (Auto Routes' obvious mode, GrimAC RotationBreak).
+     * Sends the dig's START for {@code at} (obsidian, loaded, in reach, charge spent, breaker in hand). A non-null
+     * {@code aim} turns the body to the block before each dig packet.
      */
     public void start(Minecraft client, LocalPlayer player, BlockPos at, Direction digFace, Consumer<BlockPos> aim) {
         ClientLevel level = client.level;
@@ -159,11 +138,9 @@ public final class ObsidianDig {
     }
 
     /**
-     * One tick of the held dig. Call every client tick while {@link #active()} and send no other dig meanwhile - a START
-     * for another block would end this one on the server.
-     *
-     * @param rangeSq squared reach to the block's box; leaving it lets go of the dig
-     * @param mayAct  asked before a STOP or a restarted START goes out; false holds it to a later tick
+     * One tick of the held dig. Call every client tick while {@link #active()} and send no other dig meanwhile (a START for
+     * another block ends this one on the server). {@code rangeSq}: squared reach to the block's box, leaving it lets go;
+     * {@code mayAct}: asked before a STOP or restarted START goes out, false holds it a tick.
      */
     public Result tick(Minecraft client, LocalPlayer player, double rangeSq, BooleanSupplier mayAct,
                        Consumer<BlockPos> aim) {

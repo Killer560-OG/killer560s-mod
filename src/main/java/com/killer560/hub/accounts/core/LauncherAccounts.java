@@ -9,11 +9,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Which launcher started this game, and its saved accounts (killer560, 2026-11-01: "If i play on modrinth and try to swap
- * accounts ... it is pulling the accounts from my prism launcher instead of accounts from modrinth. Make that swap.").
+ * Which launcher started this game, and its saved accounts.
  * <p>
  * The Modrinth App starts the game through its own main class, {@code com.modrinth.theseus.MinecraftLaunch} (seen in the
- * stack traces of his Modrinth profiles' logs), so the JVM's {@code sun.java.command} names it; a game dir of the form
+ * stack traces of Modrinth profile logs), so the JVM's {@code sun.java.command} names it; a game dir of the form
  * {@code <app>/profiles/<name>} with an app.db two levels up is the fallback. Anything else is Prism, as before. The
  * system property {@code killer560smod.accounts.launcher} ({@code prism} or {@code modrinth}) overrides the detection.
  */

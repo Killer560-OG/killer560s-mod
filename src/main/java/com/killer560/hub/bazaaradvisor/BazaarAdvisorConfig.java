@@ -10,10 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Bazaar Advisor answers (killer560, 2026-10-19). {@code /bzflip} asks four questions - where to sell (NPC or
- * Bazaar), what to optimize (total profit per inventory or best profit percentage), how to buy (Insta Buy or Buy Order) and,
- * for a Bazaar sale, how to sell (Insta Sell or Sell Offer) - and the answers are what every Bazaar menu's recommendation
- * is worked out from. Legit: it only reads the Bazaar and prints chat lines, it never clicks anything.
+ * Persisted Bazaar Advisor answers from {@code /bzflip}: where to sell, what to optimize, how to buy and how to sell.
+ * Legit: it only reads the Bazaar and prints chat lines.
  */
 public final class BazaarAdvisorConfig {
 
@@ -74,9 +72,7 @@ public final class BazaarAdvisorConfig {
     private BazaarAdvisorConfig() {
     }
 
-    /** Whether the advisor's questions were answered (saved or "Use last") since the game started. The Bazaar Flipper asks
-     *  again every boot until they are (killer560, 2026-10-20: "if i havent set my bazaar flipping preferences on this boot
-     *  then it needs to ask me again"). Not saved: it is per boot by design. */
+    /** Whether the questions were answered since the game started; the Flipper asks every boot until they are. Not saved. */
     private static volatile boolean answeredThisBoot;
 
     public static boolean answeredThisBoot() {

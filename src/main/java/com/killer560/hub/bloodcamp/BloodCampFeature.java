@@ -42,40 +42,14 @@ import com.killer560.hub.compat.McRender;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Blood Camp - killer560's request: "use another mod's blood mob tracer thing it already has, then add a
- * triggerbot option so if i am looking at the right hitbox as the timer expires then it will left click
- * on the mob." Real mechanic and every constant below own confirmed,
- * compiling {@code BloodCamp.kt} (cloned reference, 2026-09-14) - the Blood Room "Blood Camp" mechanic,
- * present on every floor and skipped once the boss fight starts: a real {@code Zombie} wearing a real specific player-head skin is the Watcher, and real
- * {@code ArmorStand} entities wearing one of a real fixed set of player-head skins are the blood mobs,
- * both identified by their head skull's real texture value (not a guess - the exact real base64 values
- * in {@link #WATCHER_SKULL_TEXTURES}/{@link #MOB_SKULL_TEXTURES} are copied verbatim from that source).
- * <p>
- * A blood mob doesn't respawn as a new entity - the SAME entity periodically repositions, tracked via
- * real {@code ClientboundMoveEntityPacket} deltas and extrapolated forward (matching the real
- * math) to predict where it's about to settle ({@code endVector}) before it visibly arrives there, and a
- * real countdown (also the real formula) estimates when it'll be vulnerable again.
- * <p>
- * Extras killer560 asked for beyond the real feature: a Trigger Bot (real left-click once the
- * countdown expires AND the player's real crosshair is on that exact spot - see {@link #aimedAt} for why
- * "on that spot" is ray-traced here rather than read off {@code Minecraft#hitResult}), a Kill Popup for the
- * Watcher's own move schedule ({@link BloodCampMoveTimer}), a Trigger Offset of -10..10 ticks from the kill
- * timer for exactly when that click fires, one click per mob unless it missed (then it is retried), a
- * spawn-overlay-only mode with no clicking at all, and an "aura" ({@link BloodCampAim}) that turns him toward
- * the mob due next with a human-looking mouse movement. Both only act inside the Blood Room. The aura's rotation math follows this mod's own
- * standing rule: Hypixel tracks a real player's yaw as a continuously running, uncapped value, so this
- * never wraps/clamps the stored rotation at 0-360 - it only ever computes a bounded DELTA (via
- * {@link Mth#wrapDegrees}) and adds that onto the player's existing real yaw, exactly the same way a
- * real 10-times-spun player's yaw would keep climbing past 3600 instead of resetting.
+ * Blood Room mechanic: tracks the Watcher and the blood mobs by skull texture, predicts each mob's landing spot from move
+ * packets, and runs the Trigger Bot, Kill Popup and Aura. Yaw only ever changes by a bounded delta, never wrapped at 0-360.
  */
 public final class BloodCampFeature {
 
     static final Logger LOGGER = ModLog.get("killer560smod-bloodcamp");
 
-    // Real base64 skull "textures" property values own confirmed source -
-    // not re-derived or guessed. Two of the real mob skulls have no attached player profile at all (a
-    // bare MineSkin upload), so matching on the exact texture STRING (not a profile UUID) is the only way
-    // to catch every real one of them.
+    // Skull textures are matched by string: two mob skulls have no profile UUID.
     private static final Set<String> WATCHER_SKULL_TEXTURES = Set.of(
             "ewogICJ0aW1lc3RhbXAiIDogMTY5NzMwOTQxNzI1NiwKICAicHJvZmlsZUlkIiA6ICJjYjYxY2U5ODc4ZWI0NDljODA5MzliNWYxNTkwMzE1MiIsCiAgInByb2ZpbGVOYW1lIiA6ICJWb2lkZWRUcmFzaDUxODUiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvNTY2MmI2ZmI0YjhiNTg2ZGM0Y2RmODAzYjA0NDRkOWI0MWQyNDVjZGY2NjhkYWIzOGZhNmMwNjRhZmU4ZTQ2MSIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9",
             "ewogICJ0aW1lc3RhbXAiIDogMTcxOTYwNjM1MjMyMiwKICAicHJvZmlsZUlkIiA6ICI3MmY5MTdjNWQyNDU0OTk0YjlmYzQ1YjVhM2YyMjIzMCIsCiAgInByb2ZpbGVOYW1lIiA6ICJUaGF0X0d1eV9Jc19NZSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS8yNzM5ZDdmNGU2NmE3ZGIyZWE2Y2Q0MTRlNGM0YmE0MWRmN2E5MjQ1NWM5ZmM0MmNhYWIwMTQ2NjVjMzY3YWQ1IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0=",
@@ -114,26 +88,18 @@ public final class BloodCampFeature {
             "ewogICJ0aW1lc3RhbXAiIDogMTU5ODk3NzI1OTM1NywKICAicHJvZmlsZUlkIiA6ICJlNzkzYjJjYTdhMmY0MTI2YTA5ODA5MmQ3Yzk5NDE3YiIsCiAgInByb2ZpbGVOYW1lIiA6ICJUaGVfSG9zdGVyX01hbiIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9jMTAwN2M1YjcxMTRhYmVjNzM0MjA2ZDRmYzYxM2RhNGYzYTBlOTlmNzFmZjk0OWNlZGFkYzk5MDc5MTM1YTBiIgogICAgfQogIH0KfQ=="
     );
 
-    /** Boxes are grown this much before the crosshair ray is tested against them - the same inflation
-     *  {@code terminalaura.TerminalStands} uses for its own triggerbot. */
+    /** Boxes grow this much before the crosshair ray test. */
     private static final double AIM_INFLATE = 0.1;
-    /** The Trigger Bot's aim test ({@link #aimedAtRoughly}): the box is grown this much on every side, and a look within
-     *  this many degrees of the box's center counts as well. */
+    /** Trigger Bot aim test: box growth per side, and the look tolerance in degrees from the box center. */
     private static final double TRIGGER_AIM_MARGIN = 0.5;
     private static final double TRIGGER_AIM_CONE_DEGREES = 5.0;
     /** How far from a predicted spawn a real entity may be and still count as "the mob that spawned there". */
     private static final double TARGET_SEARCH_RADIUS = 2.0;
     /** How far past the Watcher's box a shot's line still counts as meeting him ({@link #lineOfFireClear}). */
     static final double WATCHER_LINE_MARGIN = 0.3;
-    /** The Trigger Bot only fires inside this many ticks past its due moment; after that the prediction is
-     *  stale and a click would just be a random swing at whatever is still standing there. */
+    /** The Trigger Bot fires only this many ticks past due; later the prediction is stale. */
     private static final double TRIGGER_WINDOW_TICKS = 20.0;
-    /**
-     * How far the crosshair test reaches for "looking at the spawn hitbox". It used to be the attack reach (3 blocks),
-     * so standing further than 3 blocks from where a mob lands - which is where anyone camps blood from - the Trigger
-     * Bot never saw his aim and never clicked (killer560, 2026-10-09: "I tried doing it on F1 with triggerbot and it
-     * didn't work"). Aiming is a line-of-sight question; only an ATTACK is limited to melee reach (see {@link #tick}).
-     */
+    /** Reach of the crosshair test; aiming is line of sight, only the attack is limited to melee reach (see {@link #tick}). */
     private static final double AIM_RANGE = 48.0;
     /** Trigger Bot left clicks sent, and how many of them hit an entity (the testkit reads these). */
     private static int triggerClicks;
@@ -189,9 +155,7 @@ public final class BloodCampFeature {
         }
     }
 
-    /** The lead registers these into {@code hud.HudElementRegistry} (one call each) so the HUD editor can move
-     *  and scale them; the same instances are drawn in-game by {@link #drawInGame}. Same split
-     *  {@code dungeonalerts.DungeonAlertsFeature} uses. */
+    /** HUD elements registered with the HUD editor; drawn in-game by {@link #drawInGame}. */
     public static java.util.List<com.killer560.hub.hud.HudElement> hudElements() {
         return java.util.List.of(BloodCampMoveTimer.HUD, BloodCampStats.HUD);
     }
@@ -199,21 +163,18 @@ public final class BloodCampFeature {
     private static void drawInGame(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
                                    com.killer560.hub.hud.HudElement element) {
         Minecraft client = Minecraft.getInstance();
-        // menuOpen(), not "screen != null": chat must not hide this (killer560), the HUD editor still does.
+        // menuOpen(), not "screen != null": chat must not hide this, the HUD editor still does.
         if (client.player == null || com.killer560.hub.hud.HudVisibility.menuOpen() || McCompat.hudHidden(client)
                 || !com.killer560.hub.util.SkyblockGate.allows() || !element.isEnabledInSettings()) {
-            // Off: the kill popup draws only while relevant() (the same two settings), so skip drawAt's position and
-            // pose work too (95-perf, 2026-10-15).
+            // Off: the popup draws only while relevant(), so skip drawAt's work too.
             return;
         }
         com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, element);
     }
 
     private static boolean isActive() {
-        // Every floor's Blood Room, never the boss fight - the gate. This used to be F7/M7 only,
-        // which is why it worked in F7 and silently did nothing everywhere else. The tracking also runs for Dungeon
-        // ESP's Blood Mobs (it highlights the mobs found here), even with Blood Camp itself off.
-        // The field read first: outside a dungeon (most frames) no config is consulted (fps-auto-1015).
+        // Every floor's Blood Room, never the boss fight; also runs for Dungeon ESP's Blood Mobs with Blood Camp off.
+        // The field is read first so no config is consulted outside a dungeon.
         return DungeonState.isInDungeon() && (BloodCampConfig.getInstance().isEnabled()
                 || com.killer560.hub.mobesp.MobEspConfig.getInstance().isBloodMobsEnabled())
                 && !com.killer560.hub.livemap.LiveMapFeature.isInBoss();
@@ -221,8 +182,7 @@ public final class BloodCampFeature {
 
     // Real packet hooks - called from BloodCampPacketMixin
 
-    /** Detects the real Watcher (a real {@code Zombie} wearing one of the real watcher skull textures) -
-     *  own real {@code ClientboundSetEquipmentPacket} check. */
+    /** Detects the Watcher from its equipment packet. */
     public static void onSetEquipment(ClientboundSetEquipmentPacket packet, Level level) {
         if (!isActive()) {
             return;
@@ -237,11 +197,7 @@ public final class BloodCampFeature {
         if (head == null || head.isEmpty() || !head.is(Items.PLAYER_HEAD)) {
             return;
         }
-        // killer560: "Whenever I join p3sim I get disconnected ... with the line Network Protocol Error. This
-        // only happens if someone else is in my server though." Another player's head slot is a PLAYER_HEAD
-        // with no resolvable "textures" property (p3sim serves unsigned skins), so getSkullTexture returns
-        // null - and Set.of(...).contains(null) throws NPE, which inside a packet handler makes the client
-        // disconnect itself with disconnect.packetError. Never hand a null to an immutable Set.
+        // Another player's head can have no textures property (null): never hand null to an immutable Set.contains.
         String texture = getSkullTexture(head);
         if (watcherEntityId == null && texture != null && WATCHER_SKULL_TEXTURES.contains(texture)) {
             watcherEntityId = packet.getEntity();
@@ -250,8 +206,7 @@ public final class BloodCampFeature {
         }
     }
 
-    /** Real movement-based extrapolation own real math - see this class's
-     *  own doc comment. */
+    /** Extrapolates a blood mob's trip from a relative move packet. */
     public static void onMoveEntity(ClientboundMoveEntityPacket packet, Level level) {
         if (!isActive()) {
             return;
@@ -269,17 +224,10 @@ public final class BloodCampFeature {
             return;
         }
 
-        // The model, exactly (killer560, 2026-10-07: "nearly identical to another mod's in look and function").
-        // Its sum is Short / 4096 in Kotlin - INTEGER division - so a blood mob's sub-block step adds nothing and the
-        // sample is the stand's position BEFORE this packet moves it (this hook runs ahead of the vanilla handler).
-        // The trip therefore starts at the skull's spot in the wall, not one step out of it; this used to add the
-        // exact step (/ 4096.0), which put the start, and so the predicted landing spot, one step too far along.
-        // The packet's step in 26.2's wire units (1/4096 block); McPackets decodes 26.3's stepped delta to the same.
+        // The sum is Short / 4096 as INTEGER division (as in the reference), so a sub-block step adds nothing and the sample
+        // is the stand's position before this packet moves it. Step units are 26.2's wire units (1/4096 block).
         long[] step = McPackets.moveEntityDelta(packet, entity);
-        // A packet that carries a position but no horizontal movement is not a move. 26.3's zero-step packets (one two
-        // ticks after a stand spawns, one after it stops) opened or restarted a trip: the countdown began 12 ticks off and
-        // a stopped stand lost its predicted spot (UI suite 392 and 552, 2026-11-01). The reference likewise reads only a
-        // packet with a horizontal move (hasHorizontalMove), so a vertical-only step is skipped too.
+        // A packet with a position but no horizontal movement is not a move (26.3 sends zero-step ones): skipped.
         if (step[0] == 0L && step[2] == 0L) {
             return;
         }
@@ -296,15 +244,7 @@ public final class BloodCampFeature {
                 entity.getY() + step[1] / 4096.0, entity.getZ() + step[2] / 4096.0), "move" + skin);
     }
 
-    /**
-     * An absolute move of an entity: a position-sync or teleport packet (from {@code BloodCampPacketMixin}, before the
-     * vanilla handler moves it). killer560, 2026-11-01: "Sometimes if it lags then it wont pick up a mob spawning arrow
-     * thing either." A blood mob's trip used to be read from relative move packets ONLY. A server sends an absolute
-     * position instead when a step is too large for a relative move (1.8 servers, Hypixel's, past 4 blocks - exactly what
-     * a stalled trip catching up looks like) and as a periodic sync, so a trip whose first movement came that way was never
-     * tracked: no box, no line, no countdown. Now the absolute position is the same step, measured from where the client
-     * has the stand, and goes through the same model as a move packet (the integer step included).
-     */
+    /** An absolute move (position sync or teleport): the same step as a relative move, measured from where the client has the stand. */
     public static void onAbsoluteMove(int entityId, Vec3 target, Level level, String kind) {
         if (target == null || !isActive()) {
             return;
@@ -331,13 +271,8 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Whether a stand that just moved sideways is a blood mob's skull on its way: a player head, in the Watcher's reach
-     * ({@link #tripStandInReach}), and either one of {@link #MOB_SKULL_TEXTURES} or - owner's camp 2026-11-02 run 3
-     * (bloodcamp-owner-run3-1102.log: "it missed a mob being spawned box") - a skin that list does not have, leaving one of
-     * the room's display cases. That log had 8 such case stands (#479421-#479428, 7 skins the list lacks) on exactly
-     * the blood mobs' case grid (x and z on a block's center, y N+0.75: 71.75 / 75.75 / 79.75) and two mobs that landed
-     * with no trip (#481789 or #481791 at tick ~1986 with one trip due, #482331 at 2579 with none). A trip in progress
-     * keeps going whatever its skin. Returns "" for a known skin, " (unknown skin)" for a case skull, null for no trip.
+     * Whether a sideways-moving stand is a blood mob's skull: a player head in the Watcher's reach with a known skin or a
+     * display-case skin. Returns "" for a known skin, " (unknown skin)" for a case skull, null for no trip.
      */
     private static String tripSkull(Level level, ArmorStand entity) {
         Vec3 anchor = watcherAnchor(level);
@@ -370,14 +305,7 @@ public final class BloodCampFeature {
         return Math.abs(a - b) < 0.02;
     }
 
-    /**
-     * Where the Watcher is, or was last seen in this world. Owner's camp 2026-11-02 run 3: "Watcher removed by the server:
-     * entity #481222" at 20:24:43 and found again at 20:24:49 (out of the client's tracking range while he flew to a case,
-     * the player not yet in the room). The first wave's skull #479215 left its case in between, every move packet was
-     * dropped for "no Watcher", and it was only tracked mid-flight from a position sync (start -20.78, 75.78, -19.53, no
-     * case spot), so its box sat about 7 blocks off and its countdown 48 ticks late. The Blood Room does not move, so his
-     * last spot stands in for him until he is back. Cleared with the level.
-     */
+    /** Where the Watcher is or was last seen; the room does not move, so his last spot stands in while he is out of range. */
     static Vec3 watcherAnchor(Level level) {
         Entity w = watcherEntityId == null || level == null ? null : level.getEntity(watcherEntityId);
         if (w != null) {
@@ -387,25 +315,14 @@ public final class BloodCampFeature {
     }
 
     private static Vec3 lastWatcherPos;
-    /** The Blood Room's centre as the live map knows it (refreshed once a second while the Watcher was never seen), so
-     *  the boxes draw from anywhere in the dungeon the server sends the skull stands to, not only once he stood in the room. */
+    /** The Blood Room's center from the live map (refreshed once a second until the Watcher is seen). */
     private static Vec3 mapBloodAnchor;
 
     private static boolean roomAnchorKnown() {
         return watcherEntityId != null || lastWatcherPos != null || mapBloodAnchor != null;
     }
 
-    /**
-     * Whether a skull stand can be one of the Watcher's: in his room tile (the Blood Room), or within 20 blocks of him.
-     * Owner's F7 camp, 2026-11-02 (bloodcamp-owner-run2-1102.log): a mob (player #334645, tick 1714) landed on the room's
-     * landing spot with no trip ever tracked for it, 6 ticks after another trip (stand #327332, from the far x -164.5
-     * wall) had started; his 2026-11-02 morning run shows the same (player #15481 at tick 1765, one tick after stand #6577
-     * left its wall). The gate here used to be 20 blocks from the Watcher only - the number - but the
-     * Watcher flies to the display case of the mob he picks (hypixelskyblock.minecraft.wiki "The Watcher"), and the room's
-     * cases sit on walls 24 blocks apart (x -164.5 and -140.5 in that log) and 4 to 12 blocks above the floor, so a skull
-     * leaving one wall while he is at the other is 24+ blocks from him and its whole trip (box, line, countdown, the
-     * Trigger Bot's timing) was dropped. The 20 blocks stay for a stand just outside his tile (the testkit's layout).
-     */
+    /** Whether a skull stand can be the Watcher's: in his room tile, or within 20 blocks (he flies between case walls 24 apart). */
     private static boolean tripStandInReach(Vec3 watcher, ArmorStand stand) {
         if (watcher == null) {
             return false;
@@ -420,10 +337,7 @@ public final class BloodCampFeature {
     /** Stand ids already logged as a moving skull with a texture that is not a blood mob's (once per stand). */
     private static final Set<Integer> UNKNOWN_SKULLS_LOGGED = new java.util.HashSet<>();
 
-    /**
-     * A player-head stand moving in the Watcher's reach whose texture is not one of {@link #MOB_SKULL_TEXTURES}: logged
-     * once per stand, so a camp whose spawn is missed for an unknown skin says so in his log instead of nothing.
-     */
+    /** A player-head stand moving in the Watcher's reach with an unknown texture: logged once per stand. */
     private static void noteUnknownSkull(ArmorStand stand, String texture, boolean taken) {
         if (UNKNOWN_SKULLS_LOGGED.size() < 256 && UNKNOWN_SKULLS_LOGGED.add(stand.getId())) {
             LOGGER.info("[BloodCamp] skull stand #{} moved sideways with a skin not in the blood mob list (texture {} hash {})"
@@ -443,9 +357,7 @@ public final class BloodCampFeature {
     /** The trip model, for a relative or an absolute move of a blood mob's skull stand. */
     private static void standMoved(Minecraft client, ArmorStand entity, Vec3 packetVec, Vec3 exact, String kind) {
         long nowTick = client.level != null ? client.level.getGameTime() : 0L;
-        // firstSpawns is the Watcher's, not this mob's: his first wave settles 40 ticks slower and that state ends
-        // on his "Let's see how you can handle this." line (the reference clears its own flag on exactly that line). This
-        // used to clear after the FIRST tracked mob, so every other mob of the first wave counted down 2s early.
+        // firstSpawns is the Watcher's: his first wave settles 40 ticks slower, ending on his "Let's see how you can handle this." line.
         boolean firstSpawn = BloodCampMoveTimer.isFirstSpawns();
         BloodMobState data = bloodMobs.get(entity);
         if (data == null) {
@@ -455,16 +367,8 @@ public final class BloodCampFeature {
             LOGGER.info("[BloodCamp] trip tracked ({}): stand #{} {} tracked={} tick={}", kind, entity.getId(), data.brief(),
                     bloodMobs.size(), nowTick);
         } else if (nowTick - data.lastMoveTick >= RESETTLE_GAP_TICKS) {
-            // This class's own doc: "the SAME entity periodically repositions". Deltas arrive every tick while a
-            // mob is traveling, so a gap usually means the last trip ended - without restarting here the start
-            // vector, the countdown origin and the accumulated delta history all stayed on trip #1 forever.
-            //
-            // But a gap is ALSO what a server or network stall looks like from here (killer560, 2026-10-08: "Blood camp
-            // can break and not show the path if the server lags for a tick"): no packets for half a second, then the
-            // same trip carries on. Restarting then threw the path away (endVector null until two more packets), moved
-            // the start into mid-air and restarted the countdown. So a gap only starts a new trip when the old one is
-            // over - the stand reached its predicted spot, or the gap is longer than any stall - or when the stand
-            // now goes a different way. Otherwise the trip, its path and its countdown are kept and simply resume.
+            // Deltas arrive every tick while a mob travels, so a gap usually means the trip ended. A stall looks the same, so a
+            // gap starts a new trip only when the old one is over, exceeds any stall, or the stand now goes a different way.
             if (continuesTrip(data, packetVec, nowTick - data.lastMoveTick)) {
                 stallsBridged++;
                 LOGGER.info("[BloodCamp] stall bridged: stand #{} gap={} ticks, same trip kept ({}) tick={}", entity.getId(),
@@ -477,8 +381,7 @@ public final class BloodCampFeature {
             }
         }
         if (data.firstPacketExact == null) {
-            // Where the trip's first packet actually put the stand - only for the testkit, which measures the old
-            // start (this point) against the new one (startVec, the wall spot) on the same movement.
+            // Where the trip's first packet put the stand (testkit only).
             data.firstPacketExact = exact;
         }
         data.lastMoveTick = nowTick;
@@ -525,11 +428,7 @@ public final class BloodCampFeature {
         return stallsBridged;
     }
 
-    /**
-     * Whether movement resuming after a gap of {@code gapTicks} is the SAME trip carrying on after a stall: the trip
-     * has a path, the stand had not reached its predicted spot, the gap is shorter than {@link #MAX_STALL_TICKS},
-     * and the stand is not now heading back the way it came.
-     */
+    /** Whether movement after a gap of {@code gapTicks} is the same trip resuming after a stall. */
     static boolean continuesTrip(BloodMobState data, Vec3 packetVec, long gapTicks) {
         if (data.endVector == null || gapTicks > MAX_STALL_TICKS) {
             return false;
@@ -542,27 +441,10 @@ public final class BloodCampFeature {
         return step.lengthSqr() < 1e-8 || tripDir.lengthSqr() < 1e-8 || step.dot(tripDir) >= 0.0;
     }
 
-    /**
-     * Mobs the server said died ({@code ClientboundEntityEventPacket} event 3, {@code EntityEvent.DEATH}) that the client
-     * still holds as alive. Owner's F7 run, 2026-11-02 ("the counter kept ticking for about 6s after i killed the first 4
-     * with no mobs spawned"; log bloodcamp-owner-run-1102.log): three of the first four blood mobs were player-model NPCs.
-     * A vanilla client takes event 3 as a death for every living entity EXCEPT a {@link Player} -
-     * {@code LivingEntity.handleEntityEvent(3)} plays the death sound and then sets health 0 and calls {@code die} only
-     * {@code if (!(this instanceof Player))} (javap 26.2 and 26.3) - because a player's health comes from its own data.
-     * So a killed player-model blood mob stayed {@code isAlive()} on the client until Hypixel removed it, and Mob Ticks
-     * counted it alive all that time (233 ticks for that camp). Event 3 is what Hypixel sends for a dungeon mob's death
-     * (the Mimic: the DungeonScore and the ScoreCalculation both read it), so the blood mob is dead from that
-     * packet on. Cleared with the level; pruned as the entities leave it.
-     */
+    /** Mobs the server said died (entity event 3) that the client still holds alive: a vanilla client skips the death for a Player-model mob. Cleared with the level. */
     private static final Set<Integer> DEAD_IDS = new java.util.HashSet<>();
 
-    /**
-     * Trips whose skull stand the server removed before their mob was seen, by stand id - kept for the landing tag only
-     * (nothing draws, aims or clicks from these), until the mob is tagged or the trip is {@link #RETRY_STALE_TICKS} past
-     * due. Owner's F7 camp, 2026-11-02: Hypixel removes the skull and adds the mob around the same tick, often the mob
-     * after; the trip used to be dropped with its stand, so most mobs were found only by the room scan instead of by
-     * their trip (and the first wave's giant, #331510, was taken by the NEXT trip's spot 4 blocks off, 10 ticks early).
-     */
+    /** Trips whose skull stand the server removed before the mob was seen, by stand id; kept only for the landing tag until tagged or {@link #RETRY_STALE_TICKS} past due. */
     private static final Map<Integer, Landed> LANDED = new HashMap<>();
 
     /** A {@link #LANDED} trip and the game tick its stand was removed on. */
@@ -611,8 +493,7 @@ public final class BloodCampFeature {
                 }
             }
         }
-        // Every remove-entities packet in every world comes here: with no blood mob tracked there is nothing to drop,
-        // so no capturing lambda and iterator are made for an empty map (mixin FPS pass, 2026-10-15).
+        // With no blood mob tracked there is nothing to drop; skip the lambda and iterator.
         if (!bloodMobs.isEmpty()) {
             int before = bloodMobs.size();
             long now = level != null ? level.getGameTime() : 0L;
@@ -638,12 +519,7 @@ public final class BloodCampFeature {
         }
     }
 
-    /** Real base64 "textures" property value off a real player-head ItemStack - same real
-     *  {@code DataComponents.PROFILE -> partialProfile() -> properties -> "textures"} chain this
-     *  codebase's own {@code SecretsFeature} already uses successfully for real skull identification,
-     *  extended one step further to the texture string itself instead of stopping at the profile UUID
-     *  (needed here since two of the real mob skulls have no attached player profile at all). */
-    /** The Watcher's head skin (the sim's Watcher wears it, simblood-1110): one fixed entry of the set this reads. */
+    /** The Watcher's head skin (the sim's Watcher wears it): one fixed entry of the set this reads. */
     public static String watcherSkin() {
         return WATCHER_SKULL_TEXTURES.stream().sorted().findFirst().orElseThrow();
     }
@@ -738,9 +614,7 @@ public final class BloodCampFeature {
         if (client.player == null || client.level == null) {
             return;
         }
-        // The Watcher is normally caught from his equipment packet, but that packet only arrives once - if Blood
-        // Camp was switched on mid-run, or the floor was not detected yet when it landed, nothing was ever tracked
-        // and the whole feature silently did nothing. A 1 Hz scan closes that hole.
+        // A 1 Hz scan catches a Watcher whose one-time equipment packet was missed (feature switched on mid-run, floor not detected yet).
         if (watcherEntityId != null && client.level.getEntity(watcherEntityId) == null) {
             LOGGER.info("[BloodCamp] Watcher #{} no longer in the client world: forgotten, rescanning", watcherEntityId);
             watcherEntityId = null;
@@ -765,11 +639,10 @@ public final class BloodCampFeature {
         tickSounds(cfg, now, pingMs);
         confirmHits(client, now);
 
-        // killer560, 2026-10-15: "Aura and triggerbot should both only work if I am in the blood room."
+        // Aura and Trigger Bot work only inside the Blood Room.
         boolean inRoom = inBloodRoom(client);
         BloodCampStats.noteInRoom(inRoom);
-        // killer560, 2026-11-01: "Have an option to only toggle as mage." With Mage Only on, the Trigger Bot and the
-        // Aura act only while the dungeon tab list says he is the Mage (before it says anything: not the Mage).
+        // Mage Only: the Trigger Bot and Aura act only while the dungeon tab list says he is the Mage.
         com.killer560.hub.dungeonclass.DungeonClass played = cfg.isMageOnly() ? com.killer560.hub.leapmenu.PartyTracker.selfClass() : null;
         boolean classOk = !cfg.isMageOnly() || played == com.killer560.hub.dungeonclass.DungeonClass.MAGE;
         classHeld = !classOk;
@@ -787,36 +660,22 @@ public final class BloodCampFeature {
         }
         lastInBloodRoom = inRoom;
 
-        // ---- Aura: pick the mob, then turn (before the Trigger Bot looks, as a hand would already be moving) ------
-        // Two kinds of target. A mob still on its way (a tracked trip, from AURA_START_TICKS before it is due), and -
-        // killer560, 2026-10-15: "if I run into the room after the kill timer and there are mobs on the floor the aura
-        // should kill them" - any mob already standing in the Blood Room that no live trip accounts for: landed before
-        // he arrived, past its trip, or hit but still alive. Only ever one he can SEE (killer560, 2026-10-15: "make
-        // sure it doesn't track them through walls"): a ray from his eye reaches its box without meeting a block.
+        // Aura target: a mob on its way (tracked trip) or any Blood Room mob no live trip accounts for, only if a ray from
+        // his eye reaches its box without meeting a block. Picked before the Trigger Bot looks, as a hand would already be moving.
         Map.Entry<ArmorStand, BloodMobState> auraTrip = null;
         Entity auraFloor = null;
-        // killer560, 2026-11-01: "Dont have it track until the timer is about to go off then it can start tracking if it
-        // is in the room." The Aura used to start turning 35 ticks before a mob was due - as soon as it left the wall, a
-        // second and a half of a crosshair glued to an empty spot. Now nothing is picked until the click moment (the kill
-        // timer, moved by Trigger Offset) is a reaction time plus the turn to it away ({@link #auraLeadTicks}): it starts as
-        // late as it can and still be on the mob when it may click.
-        // NEVER MISS (killer560, 2026-11-03: "it shouldn't control it. if never miss is on then it should just attack the
-        // tick after it spawns"): no Trigger Offset. It still waits for the kill timer itself (killer560, 2026-11-04:
-        // "blood camp triggerbot still kills before the kill alert goes off"): KILL at offset 0, then each mob the tick
-        // it is there.
+        // Nothing is picked until the click moment (kill timer plus Trigger Offset) is a reaction time plus the turn away
+        // ({@link #auraLeadTicks}). Never Miss: no Trigger Offset, but it still waits for the kill timer itself (KILL at
+        // offset 0), then each mob the tick it is there.
         boolean neverMiss = cfg.isNeverMiss();
         double clickBelowAura = triggerTargetTicks(cfg, client);
         long killIn = BloodCampMoveTimer.ticksUntilKillOpen(effectiveTriggerOffsetTicks(cfg));
-        // Pre-aim (killer560, 2026-11-18: "the second that a new mob spawn spot is posted unless it is killing something else it
-        // should start aiming there"): in Rotate mode a live trip is aimed at as soon as its spot is known, not only within
-        // the turn's lead of the kill timer; the one being turned to stays picked until it is dealt with (keep below), so a
-        // kill in progress finishes first. The click timing is unchanged (below).
+        // Pre-aim (Rotate mode): a live trip is aimed at as soon as its spot is known; the picked mob stays until dealt with
+        // (keep below). Click timing is unchanged.
         boolean preAim = cfg.isAuraRotate();
         if (cfg.isAuraEnabled() && inRoom && (preAim || killIn <= AURA_MAX_LEAD_TICKS)) {
             double best = Double.MAX_VALUE;
-            // Stay on the mob already being turned to while it is still a target (killer560, 2026-11-01: "it was doing kind
-            // of this snap thing if a mob was spawned with a new one being spawned close to it"): a second mob landing
-            // beside it, a little more due, used to take the aim mid-turn.
+            // Stay on the mob already being turned to while it is a target; a second mob landing beside it must not take the aim mid-turn.
             Map.Entry<ArmorStand, BloodMobState> keep = null;
             for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
                 BloodMobState data = entry.getValue();
@@ -856,8 +715,7 @@ public final class BloodCampFeature {
                     continue;
                 }
                 boolean seen = visible(client, mob.getBoundingBox());
-                // Kept through a short loss of sight (bloodcamp-boomer-1129: his 11-29 camp flipped between two live mobs
-                // 4 times before the kill timer while he walked past them); the click still needs a clear line.
+                // Kept through a short loss of sight; the click still needs a clear line.
                 if (current && (seen || now - floorSeenAt <= FLOOR_KEEP_TICKS)) {
                     keepFloor = mob;
                 }
@@ -881,8 +739,7 @@ public final class BloodCampFeature {
                 auraPickedAtRemaining = auraTrip != null ? remainingTicks(auraTrip.getValue(), now) - clickBelowAura : -killIn;
             }
         }
-        // Kill Silverfish (killer560, 2026-11-29: "kill the silver fish for the aura mode so long as it doesnt slow down what
-        // it is doing"): only on a tick with no live trip and no blood mob picked, so a blood mob's pre-aim and kill come first.
+        // Kill Silverfish: only on a tick with no live trip and no blood mob picked, so a blood mob's pre-aim and kill come first.
         boolean silverfish = false;
         if (auraTrip == null && auraFloor == null && cfg.isAuraEnabled() && cfg.isAuraSilverfish() && inRoom && !anyLiveTrip(now)) {
             auraFloor = silverfish(client);
@@ -920,10 +777,10 @@ public final class BloodCampFeature {
         }
         lastAuraPoint = auraPoint;
         lastAuraFloorTarget = auraFloor == null ? -1 : auraFloor.getId();
-        // No Rotate (killer560, 2026-11-18): no humanized turn at all; the body is turned by TURN right before the click.
+        // No Rotate: no humanized turn; the body is turned by TURN right before the click.
         boolean noRotate = cfg.isAuraEnabled() && !cfg.isAuraRotate();
-        // Where the eyes are (bloodcamp-move-1129): a target that cannot be clicked yet is followed loosely, and with no
-        // target they rest, go back to the middle of the landing spots, follow the Watcher or look around (BloodCampGaze).
+        // Where the eyes are: a target not yet clickable is followed loosely; with no target they rest, go back to the middle of
+        // the landing spots, follow the Watcher or look around (BloodCampGaze).
         double slowness = BloodCampConfig.lookSlowness(cfg.getAuraLookSpeed());
         double ticksToClick = silverfish ? 0.0 : auraFloor != null ? killIn
                 : auraTrip == null ? 0.0 : Math.max(killIn, remainingTicks(auraTrip.getValue(), now) - clickBelowAura);
@@ -946,30 +803,21 @@ public final class BloodCampFeature {
         AIM.tick(client, rotating ? BloodCampGaze.key : null, rotating ? BloodCampGaze.point : null,
                 rotating && cfg.isAuraFreecam(), rotating && BloodCampGaze.loose);
 
-        // ---- Attack speed (killer560, 2026-10-15: "limit it to only be able to attack as fast as their attack speed
-        // allows them to. For triggerbot do the same."): no click from Blood Camp - Trigger Bot, its retries or the Aura -
-        // comes sooner after the last than the held weapon's cooldown (util/AttackCooldown).
+        // Attack speed: no Blood Camp click (Trigger Bot, retries, Aura) comes sooner after the last than the held weapon's
+        // cooldown (util/AttackCooldown).
         int cooldown = com.killer560.hub.util.AttackCooldown.intervalTicks(client);
         lastCooldownTicks = cooldown;
-        // A click stamped on an earlier game clock (another world or server, where getGameTime started lower) reads as a
-        // negative gap for thousands of ticks, which held every click: -4404 of 7 in the 2026-10-19 log. A stamp ahead of
-        // the clock is stale, so the cooldown is ready.
+        // A click stamped on an earlier game clock (another world) is stale, so the cooldown is ready.
         boolean cooldownReady = now < lastClickTick || now - lastClickTick >= cooldown;
-        // ...and on the server's own clock when it is trusted at both clicks: the server counts the cap in ITS ticks, and a
-        // client that stalls and then catches up runs 10 of its ticks in 8 of the server's (testkit 186, bloodcamp2-1102:
-        // client clicks exactly 10 ticks apart, 400 ms of wall time, the server saw an 8-tick gap).
+        // ...and on the server's own clock when trusted at both clicks: the server counts the cap in its ticks, and a client
+        // catching up runs 10 of its ticks in 8 of the server's.
         long clockNow = com.killer560.hub.util.PerTickServerClock.now();
         if (cooldownReady && lastClickClockTrusted && com.killer560.hub.util.PerTickServerClock.trusted()
                 && clockNow >= lastClickClock && clockNow - lastClickClock < cooldown) {
             cooldownReady = false;
         }
-        // ---- The kill timer (killer560, 2026-10-18: "Blood just attacked for triggerbot before the kill timer went
-        // off"): no Blood Camp attack - Trigger Bot, Aura or a click between hits - before the Kill Popup's "KILL",
-        // moved by the Trigger Offset. A mob's own countdown only says when THAT mob can be hit; until then the
-        // Trigger Bot clicked on it alone, 100 ticks before "KILL" in his run. See BloodCampMoveTimer#killTimerAllows.
-        // Never Miss waits for it too, at offset 0 (bctrig-1104). From 2026-11-03 it held attackOpen open, and his
-        // 2026-11-03/04 camps show the cost: walking in at 00:25:21 it killed two floor mobs 11 and 4 ticks before KILL,
-        // and 5 of 27 camps had clicks before the gate (more once KILL moved onto the game time, 333-417 game ticks).
+        // The kill timer: no Blood Camp attack before the Kill Popup's "KILL" (moved by Trigger Offset); a mob's own countdown
+        // only says when that mob can be hit. See BloodCampMoveTimer#killTimerAllows. Never Miss waits for it too, at offset 0.
         boolean killTimerOpen = BloodCampMoveTimer.killTimerAllows(effectiveTriggerOffsetTicks(cfg));
         boolean attackOpen = killTimerOpen;
         BloodCampStats.noteKillTimer(killTimerOpen);
@@ -982,22 +830,14 @@ public final class BloodCampFeature {
         lastAttackOpen = attackOpen;
         trackFloorClicks(client, now);
 
-        // (Trigger Offset's sign: since 2026-11-01 positive is LATE, the slider's right - see BloodCampConfig.)
-        // killer560 (2026-09-20): "if I have two levers in my range at once ... have it only pick one and then the
-        // other on the next tick". Pick the most-due mob here and send at most one click below.
+        // (Trigger Offset's sign: positive is LATE, the slider's right - see BloodCampConfig.)
+        // Pick the most-due mob here and send at most one click below.
         //
-        // WHEN (killer560, 2026-10-15: "Triggerbot was attacking them before the kill timer actually went off", and an
-        // offset of -10..10, default -1, negative = late). The kill timer is the moment the box turns green and the Kill
-        // Sound plays: the first tick the time left is under your ping (killable). The click goes on the first tick with
-        // time left < ping ticks + offset: the kill timer's own tick, shifted by exactly the offset. With Auto Detect Lag
-        // off the ping term is left out, so the click is timed from the countdown's own end instead.
+        // WHEN: the kill timer is the moment the box turns green and the Kill Sound plays (time left under your ping). The
+        // click goes on the first tick with time left < ping ticks + offset; with Auto Detect Lag off the ping term is left out.
         //
-        // NEVER MISS (killer560, 2026-10-15: "attacks the tick it detects the mob is actually there not just when it
-        // thinks it will spawn"; 2026-11-03: "it shouldn't control it. if never miss is on then it should just attack the
-        // tick after it spawns"): no timer at all - neither the mob's countdown, nor Trigger Offset, nor the Kill Popup's
-        // kill timer. The first click goes the first tick a living blood mob is there under his look and in sight: a
-        // trip's mob near its landing spot, or (the next-mob pass) any other blood mob in the room. A mob hit but still
-        // alive is clicked again at the weapon's pace (his 2026-11-02 camp: one was hit once and left "already hit").
+        // NEVER MISS: no timer at all; the first click goes the first tick a living blood mob is there under his look and in
+        // sight (a trip's mob near its landing spot, or any other blood mob in the room), and again at the weapon's pace while alive.
         double clickBelow = triggerTargetTicks(cfg, client);
         hitSound(cfg, now, clickBelow, killTimerOpen);
         boolean triggerBotUsable = cfg.isTriggerBotEnabled() && inRoom
@@ -1032,24 +872,20 @@ public final class BloodCampFeature {
                 Entity mob = nearestMob(client, data.endVector);
                 if (data.clicks == 0) {
                     if (neverMiss) {
-                        // Really there: a living mob on the spot, his look on it and reaching it before any block - at any
-                        // range (a mage beam or a shortbow does not need melee reach).
+                        // Really there: a living mob on the spot, his look on it and reaching it before any block, at any range.
                         if (mob == null || remainingTicks < -RETRY_STALE_TICKS || !aimedAtRoughly(client, mob.getBoundingBox())) {
                             continue;
                         }
                     } else if (remainingTicks >= clickBelow || remainingTicks <= -RETRY_STALE_TICKS
                             || (remainingTicks < clickBelow - TRIGGER_WINDOW_TICKS && mob == null)) {
-                        // Due, and either inside the window or with the mob really standing on the spot: a prediction
-                        // that old with nothing there is stale, but a mob that landed while the kill timer held the
-                        // click back is still this trip's to hit (the trip ends at RETRY_STALE_TICKS, liveTrip).
+                        // Due, and inside the window or with the mob really on the spot: a mob that landed while the kill timer
+                        // held the click back is still this trip's to hit (the trip ends at RETRY_STALE_TICKS, liveTrip).
                         continue;
                     }
                 } else {
-                    // killer560, 2026-10-15: "If you detect that it missed hitting a mob then it should try to kill them
-                    // again immediately." A miss: a real mob stands on the landing spot, it took no damage within one
-                    // round trip + HIT_CONFIRM_TICKS of the click and is still alive (confirmHits) - or the click was a
-                    // swing on air and a mob is now under the crosshair in reach (it was not there yet). With no mob
-                    // there at all there is nothing to have missed, so a swing at an empty spot stays one click.
+                    // A miss: a real mob stands on the landing spot, took no damage within one round trip + HIT_CONFIRM_TICKS and
+                    // is alive (confirmHits), or the click swung on air and a mob is now under the crosshair in reach. With no mob
+                    // there a swing stays one click.
                     if (data.clicks > MAX_RETRIES) {
                         if (now - data.lastClickTick > retryWindow) {
                             data.gaveUp = true;
@@ -1069,11 +905,8 @@ public final class BloodCampFeature {
                     }
                     retry = true;
                 }
-                // "if my crosshair is looking in a blood mobs spawn hitbox when it goes to spawn have it click once."
-                // aimBox is that spawn hitbox, a mob-sized box standing on the predicted spot and reaching up through
-                // the drawn box; the stand's or the real mob's own box is accepted too. Judged on the BODY's look (what
-                // the movement packets report - the camera can be elsewhere in Freecam Mode), on both the look the
-                // server was last told and the one this tick's packet will carry, and never through a block.
+                // aimBox is the spawn hitbox: a mob-sized box on the predicted spot reaching up through the drawn box (the stand's
+                // or the mob's own box also counts). Judged on the BODY's look, both the last told and this tick's, never through a block.
                 if (!aimedAtRoughly(client, aimBox(data.endVector)) && !aimedAtRoughly(client, entity.getBoundingBox())
                         && (mob == null || !aimedAtRoughly(client, mob.getBoundingBox()))) {
                     continue;
@@ -1086,12 +919,9 @@ public final class BloodCampFeature {
             }
         }
 
-        // The Aura kills what it aims at: a floor mob at once, a mob on its way once it is killable (the Trigger Bot's
-        // moment, or with Never Miss the tick it is really there), at the weapon's pace, until it dies. At ANY range
-        // (killer560, 2026-10-15: "It should always attack with whatever weapon I am holding even if they are out of
-        // range no matter the weapon if I am in the room and they are not through a wall. Because mage beam can kill
-        // them or short bows. No one really melee them.") - so long as his body's look is on the mob and reaches it
-        // before any block. What is sent is what his own click with that weapon sends (see click()).
+        // The Aura kills what it aims at: a floor mob at once, a mob on its way once killable, at the weapon's pace until it
+        // dies, at any range while the body's look is on it and reaches it before any block. What is sent is what his own
+        // click with that weapon sends (see click()).
         Entity auraMob = null;
         BloodMobState auraHitData = null;
         if (triggerTarget == null && cfg.isAuraEnabled() && inRoom && (attackOpen || silverfish)
@@ -1130,25 +960,16 @@ public final class BloodCampFeature {
                     + " containerOpen=" + com.killer560.hub.util.ActionGate.containerScreenOpen(client));
         }
 
-        // ---- Trigger Bot on the next mob that comes into range (killer560, 2026-10-18: "then it attacked 1 mob after
-        // and didnt attack again"). The Trigger Bot used to act on a mob only through its trip: within 2 blocks of the
-        // predicted landing spot, from its due moment until TRIGGER_WINDOW_TICKS after it, while the skull stand was
-        // still tracked. A blood mob that landed while he looked elsewhere, or walked off its spot toward him, or landed
-        // before the kill timer let anything be clicked, was never clicked at all. Now any blood mob in the Blood Room
-        // that no live trip accounts for is clicked the first tick his look meets it (once, plus retries on a miss, the
-        // same rule as a trip's), at the weapon's pace - so the next mob is taken as soon as it is under his look.
+        // Next mob: any blood mob in the Blood Room that no live trip accounts for is clicked the first tick his look meets it
+        // (once, plus retries on a miss), at the weapon's pace.
         Entity triggerFloor = null;
         if (triggerTarget == null && auraMob == null && triggerBotUsable && cooldownReady && attackOpen) {
             triggerFloor = triggerFloorMob(client, now, pingMs, neverMiss);
         }
 
-        // ---- Human clicks between the hits (killer560, 2026-10-15: "make sure it is not only when the server should
-        // register, there should be some other ones thrown in to make it look more human as well"). While the Aura is
-        // on a mob, or the Trigger Bot is still on a mob it clicked that is not hit yet, extra clicks go between the
-        // registering ones at a spam-clicker's irregular pace (HumanClicks). They only fall well inside the weapon's
-        // cooldown - at least 2 ticks before the next registering hit may go, so none of them can land as a hit, and
-        // the registering hit still goes on the first tick the cap allows. Hypixel only: there a hit inside the
-        // cooldown does nothing; on a vanilla server it would cut the next hit's damage.
+        // Human clicks between the hits: while the Aura is on a mob, or the Trigger Bot is on a clicked mob not hit yet, extra
+        // clicks go at a spam-clicker's pace (HumanClicks), at least 2 ticks before the next registering hit may go so none
+        // lands as a hit. Hypixel only: on vanilla they would cut the next hit's damage.
         Entity fillerMob = null;
         if (auraMob == null || !cooldownReady) {
             fillerMob = auraMob;
@@ -1180,7 +1001,7 @@ public final class BloodCampFeature {
             fillerNow = true;
         }
 
-        // ---- Miss Percent: the early click of a kill rolled to miss (see auraMissDue). Nothing below changes at 0.
+        // Miss Percent: the early click of a kill rolled to miss (see auraMissDue); nothing below changes at 0.
         int missPercent = cfg.getMissPercent();
         if (missPercent > 0 && triggerTarget == null && auraMob == null && triggerFloor == null && !fillerNow && inRoom
                 && !com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
@@ -1239,10 +1060,8 @@ public final class BloodCampFeature {
             }
         }
 
-        // Mod-wide one-interaction-per-tick gate, after the target is chosen and before anything is marked: a
-        // denial leaves the mob as it was, so it is simply clicked on the next tick it allows.
-        // killer560, 2026-10-15: "range only blood mobs, because if you do any mob, you could end up hitting mobs
-        // outside of the room" - a click (beam, arrow or hit) only goes when nothing but the target is in its way.
+        // Mod-wide one-interaction-per-tick gate, after the target is chosen: a denial leaves the mob as it was, so it is
+        // clicked on the next tick it allows. A click only goes when nothing but the target is in its way.
         Entity firing = triggerTarget != null ? (triggerHit != null ? triggerHit : nearestMob(client, triggerData.endVector))
                 : auraMob != null ? auraMob : triggerFloor != null ? triggerFloor : fillerMob;
         // No Rotate, Auto Simon Says' way (util/TurnFirst): the look the server heard misses the mob, so the body is turned
@@ -1258,8 +1077,7 @@ public final class BloodCampFeature {
         if ((fillerNow || triggerTarget != null || auraMob != null || triggerFloor != null)
                 && !lineOfFireClear(client, firing)) {
             lineOfFireBlocks++;
-            // Said in his log (at most once a second): a held click left no trace at all, so "it never clicked" could not
-            // be told from "something stood in the way" (2026-10-19).
+            // Logged at most once a second, so a held click is told apart from something in the way.
             if (!fillerNow) {
                 logRefusal(now, "line of fire", lastLineOfFireBlocker + " in the line of fire, target "
                         + describe(client, firing));
@@ -1288,7 +1106,7 @@ public final class BloodCampFeature {
             holdBestWeapon(client, now);
         }
         if (!anyTarget && cfg.isTriggerBotEnabled()) {
-            // Nothing chosen: if his look is on a blood mob anyway, say why it was not clicked (2026-10-19).
+            // Nothing chosen: if his look is on a blood mob anyway, say why it was not clicked.
             explainTriggerIdle(client, now, inRoom, cooldownReady, cooldown, attackOpen, clickBelow, neverMiss, pingMs);
         }
         if (anyTarget && !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.BLOOD_CAMP)) {
@@ -1403,10 +1221,7 @@ public final class BloodCampFeature {
         }
     }
 
-    // ---- Why the Trigger Bot did not click (killer560, 2026-10-19: "watcher triggerbot still almost never fires") -----
-    // Every click already says "Trigger Bot clicked"; a click that did not go said nothing unless something stood in the
-    // line of fire, so his log could not tell "never aimed" from "aimed and held". These lines are logging only: they read
-    // the same state the decision above read and never change it.
+    // Why the Trigger Bot did not click: logging only; reads the decision's state and never changes it.
 
     /** The last refusal logged (its kind) and when; a new kind is logged at once, the same kind once a second. */
     private static String lastRefusalKey;
@@ -1562,8 +1377,7 @@ public final class BloodCampFeature {
 
     /** The between-hits click timing (a spam-clicker's pace; see {@link HumanClicks}). */
     private static final HumanClicks HUMAN = new HumanClicks();
-    /** Testkit hook: the cases that measure only the registering hits switch the between-hits clicks off. Not a saved
-     *  setting - it is always on in play. */
+    /** Testkit hook: cases measuring only the registering hits switch the between-hits clicks off; always on in play. */
     static boolean humanClicks = true;
     private static int fillerClicks;
     /** Every Blood Camp click's game tick, registering and between-hits alike (last 64, oldest first). */
@@ -1592,11 +1406,8 @@ public final class BloodCampFeature {
     }
 
     /**
-     * One click with whatever he holds, the way his own button would send it. A Hypixel shortbow ("Shortbow: Instantly
-     * shoots!" in its lore) shoots on a right click: a use, which vanilla lets go of on the next tick because the use key
-     * is not held - a tap. Anything else is a left click: an attack plus the swing on a mob within melee reach under his
-     * look ({@code melee}), otherwise the swing alone - which is all a real left click sends there, and what a mage
-     * weapon's beam (and Hypixel's other left-click abilities) fire on. The attack-speed cap is the caller's.
+     * One click with whatever he holds, as his own button sends it: a shortbow uses (a right-click tap); anything else is an
+     * attack plus swing on a mob in melee reach, otherwise the swing alone (mage beams fire on it). The cap is the caller's.
      */
     private static Click click(Minecraft client, Entity melee) {
         BloodCampStats.noteAction(client);
@@ -1614,14 +1425,8 @@ public final class BloodCampFeature {
         return kind;
     }
 
-    // ---- Blood mobs, by identity ---------------------------------------------------------------------------------
 
-    /**
-     * Entity ids of the Watcher's blood mobs: the mob that stands on a tracked trip's landing spot as the trip ends.
-     * Kept for as long as the entity is alive, wherever it walks (killer560, 2026-10-15: "they walk out of the room"),
-     * cleared with the level. The Aura, the Trigger Bot and Dungeon Mob Highlight's Blood Mobs only ever act on these
-     * (killer560: "don't have it attack any mob, range only blood mobs").
-     */
+    /** Entity ids of the Watcher's blood mobs: the mob on a tracked trip's landing spot as it ends, kept while alive wherever it walks and cleared with the level. The Aura, Trigger Bot and Blood Mob highlight act only on these. */
     private static final Set<Integer> BLOOD_IDS = new java.util.HashSet<>();
     /** A trip's mob is taken when it is due within this many ticks (or later): the moment it lands. */
     private static final double TAG_WITHIN_TICKS = 10.0;
@@ -1644,12 +1449,7 @@ public final class BloodCampFeature {
         return isAttackableMob(e) && BLOOD_IDS.contains(e.getId());
     }
 
-    /**
-     * {@code BloodMobNames.isBloodTag(strip(stand.getName().getString()).trim())}, remembered per stand for as long as
-     * its name Component is the same object (a name changes only by a new one arriving in the entity's data). The scan
-     * below reads every named stand of the loaded world every 5 ticks, and the sim's and a real floor's mob and secret
-     * labels made that a Component flatten, a strip and a regex each, every time (fps-auto-1015).
-     */
+    /** {@code BloodMobNames.isBloodTag} of a stand's name, remembered per stand while its name Component is the same object (the scan reads every named stand every 5 ticks). */
     private static boolean isBloodTagCached(ArmorStand stand) {
         net.minecraft.network.chat.Component name = stand.getName();
         TagMemo m = TAG_MEMO.get(stand.getId());
@@ -1677,9 +1477,7 @@ public final class BloodCampFeature {
             if (e != null && !e.isRemoved() && e.isAlive() && !DEAD_IDS.contains(id) && isAttackableMob(e)) {
                 return false;
             }
-            // bloodhl-1130 (his 2026-11-30 camp: a Livid tagged at 21:58:53 and 21:58:56 was dropped in between while the
-            // client had no entity for the id, walked out of the Blood Room tile and could never be tagged again, so it was
-            // never drawn): an id the client simply does not hold yet is kept for a while; only a dead mob or an expired id goes.
+            // An id the client does not hold yet is kept for a while (a mob can leave tracking range); only a dead mob or an expired id goes.
             if (e == null && !DEAD_IDS.contains(id) && now - taggedAt(id) < BLOOD_KEEP_TICKS) {
                 return false;
             }
@@ -1691,13 +1489,8 @@ public final class BloodCampFeature {
         if (!DEAD_IDS.isEmpty() && now % 20 == 0) {
             DEAD_IDS.removeIf(id -> client.level.getEntity(id) == null); // gone from the level: ids are not reused
         }
-        // By name (killer560, 2026-10-15): a blood mob that landed while he was too far away for the client to see its
-        // trip still has its name tag - see BloodMobNames. Every tick, over the Watcher's room tile only. This was every
-        // 5 ticks over every entity in the world, and the owner's F7 camp (2026-11-02, "Trigger Bot clicks were very
-        // delayed") shows what that cost: 9 of its 16 mobs were found only by this scan, every one on a tick that is a
-        // multiple of 5 (1270, 1330, 1530, 1580, 1730, 1835, 1850, 1945, 1995), so a mob that appeared just after a scan
-        // was no target for up to 4 more ticks ("aimed at player #334682 ... which is not tracked as a blood mob" the tick
-        // before it was tagged). Everything outside the tile was never tagged here anyway (inRoomTile below).
+        // By name: a mob that landed while he was too far to see its trip still has its name tag (BloodMobNames). Every tick,
+        // over the Watcher's room tile only (nothing outside it is tagged, inRoomTile below).
         Entity watcherNow = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);
         if (watcherNow != null) {
             double cx = com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(watcherNow.getX());
@@ -1705,16 +1498,12 @@ public final class BloodCampFeature {
             AABB tile = new AABB(cx - 16.5, watcherNow.getY() - 40, cz - 16.5, cx + 16.5, watcherNow.getY() + 40, cz + 16.5);
             for (Entity e : client.level.getEntities((Entity) null, tile, x -> true)) {
                 if (e instanceof ArmorStand stand && stand.hasCustomName()) {
-                    // Only inside the Blood Room (killer560, 2026-11-01: "something is highlighting all fels ... It is coming
-                    // currently from the blood mob highlight"): "Fels", "Skull" and the rest are ordinary dungeon mob names
-                    // too, so a name tag anywhere on the floor used to make its mob a blood mob. A starred tag (✯) is never
-                    // the Watcher's.
+                    // Only inside the Blood Room: "Fels", "Skull" and the rest are ordinary dungeon mob names too. A starred tag
+                    // (✯) is never the Watcher's.
                     if (inRoomTile(client, stand.position()) && isBloodTagCached(stand)
                             && !stand.getName().getString().contains("\u272F")) {
                         Entity mob = BloodMobNames.mobFor(client, stand);
-                        // isAttackableMob: alive, not dead by the death event, not a player summon (his 2026-11-02 camp:
-                        // "blood mob tagged by name tag: sheep #333445" - his own Guided Sheep under a blood name tag, which
-                        // Blood Mobs ESP then drew), not excluded.
+                        // isAttackableMob: alive, not dead by the death event, not a player summon (e.g. his Guided Sheep), not excluded.
                         if (mob != null && (watcherEntityId == null || mob.getId() != watcherEntityId) && isAttackableMob(mob)) {
                             if (addBloodId(mob.getId(), now)) {
                                 LOGGER.info("[BloodCamp] blood mob tagged by name tag: {} tick={}", describe(client, mob), now);
@@ -1722,18 +1511,14 @@ public final class BloodCampFeature {
                         }
                     }
                 } else if (BloodMobNames.isNamedNpc(client, e) && inRoomTile(client, e.position()) && isAttackableMob(e)) {
-                    // isAttackableMob (alive) too: a dead named NPC used to be re-tagged on every scan until Hypixel removed
-                    // it (his 2026-11-02 log: "tagged as named NPC: player #334484" at 1640, 1645, 1650 and 1655).
+                    // isAttackableMob (alive) too: a dead named NPC would be re-tagged on every scan until Hypixel removes it.
                     if (addBloodId(e.getId(), now)) {
                         LOGGER.info("[BloodCamp] blood mob tagged as named NPC: {} tick={}", describe(client, e), now);
                     }
                 } else if (isRoomNpc(client, e) && isAttackableMob(e)) {
-                    // killer560, 2026-10-19: "watcher triggerbot still almost never fires." His run's log: the click was
-                    // held for "player #1158128 in the line of fire" - a player-model NPC (not a real player: those are
-                    // version 4) standing in the Blood Room that neither its name tag nor a trip's landing had tagged.
-                    // Untagged, it was not a target (nearestMob, the next-mob pass and Never Miss all read BLOOD_IDS) and
-                    // it blocked the click on every mob behind it. Nothing but the Watcher's summons is a player-model
-                    // NPC inside the Blood Room, so one there is a blood mob.
+                    // A player-model NPC in the Blood Room that no name tag or landing tagged would be no target (nearestMob, the
+                    // next-mob pass and Never Miss read BLOOD_IDS) and would block the click on every mob behind it. Only the
+                    // Watcher's summons are player-model NPCs there, so one is a blood mob.
                     if (addBloodId(e.getId(), now)) {
                         LOGGER.info("[BloodCamp] blood mob tagged as player-model NPC in the room: {} tick={}",
                                 describe(client, e), now);
@@ -1769,11 +1554,7 @@ public final class BloodCampFeature {
         if (data.mobId >= 0 && BLOOD_IDS.contains(data.mobId)) {
             return true;
         }
-        // A mob tagged before this trip's window opened is never this trip's (owner's camp 2026-11-02 run 3: trip #479208,
-        // due at 1986, silently took the giant #481603 tagged by its name tag at 1862, which stood beside the spot - no
-        // "tagged" line, and no "kept for the mob" line when its stand went - so its own mob, the giant #481789, was never
-        // tagged: "aimed at giant #481789 ... which is not tracked as a blood mob" and no click on it after the kill timer).
-        // One tagged since (the room scan, the same tick) is its mob.
+        // A mob tagged before this trip's window opened is never this trip's; one tagged since (the room scan, the same tick) is its mob.
         long since = landed ? Math.min(removedAt, data.tagWindowAt) : data.tagWindowAt;
         AABB search = new AABB(data.endVector, data.endVector).inflate(TARGET_SEARCH_RADIUS);
         Entity best = null;
@@ -1785,7 +1566,7 @@ public final class BloodCampFeature {
             if (owedElsewhere(c, data.endVector, now)) {
                 continue;
             }
-            // Only a mob in the landing spot's own room tile (bloodhl-1130: a mob of another room that merely stood near).
+            // Only a mob in the landing spot's own room tile.
             if (roomTile(c.getX()) != roomTile(data.endVector.x) || roomTile(c.getZ()) != roomTile(data.endVector.z)) {
                 continue;
             }
@@ -1843,13 +1624,9 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Whether a click aimed along his body's look would only meet {@code target}: no other living thing that is not a
-     * blood mob inside the Blood Room within 0.6 blocks of the line, from his eye out to the first block (or 48 blocks)
-     * - past the target too, because a beam or an arrow carries on. Real players are not in the way (nothing of his
-     * hits them), and neither is what players fire into the room ({@link #isPlayerSummon}). The Watcher is in the way
-     * only in FRONT of the target: behind it he is what every hand's beam already flies at (he cannot be hurt and never
-     * leaves the Blood Room), and holding the click for him there held most of a camp's clicks (2026-10-19 log, "zombie
-     * #1158052 in the line of fire").
+     * Whether a click along his body's look would only meet {@code target}: no other living non-blood mob in the Blood Room
+     * within 0.6 blocks of the line from his eye to the first block (or 48), past the target too (beams and arrows carry on).
+     * Players and their summons ({@link #isPlayerSummon}) are not in the way; the Watcher only in FRONT of the target.
      */
     static boolean lineOfFireClear(Minecraft client, Entity target) {
         Vec3 eye = client.player.getEyePosition();
@@ -1865,18 +1642,15 @@ public final class BloodCampFeature {
             if (e == target) {
                 continue;
             }
-            // The Watcher never blocks (killer560, 2026-11-03: "it is not a true obstacle, my beam can still go through it").
+            // The Watcher never blocks a beam.
             if (watcherEntityId != null && e.getId() == watcherEntityId) {
                 continue;
             }
-            // Nor do his parts (2026-11-03 run: zombie #250442 beside Watcher #250440 held a swing 25 ticks - "the watchful eye
-            // things"): anything invisible, or anything within 3 blocks of the Watcher.
+            // Nor do his parts: anything invisible, or anything within 3 blocks of the Watcher.
             if (e.isInvisible() || lastWatcherPos != null && e.position().distanceToSqr(lastWatcherPos) <= 9.0) {
                 continue;
             }
-            // The Watcher's margin is a projectile's own (a vanilla arrow collides with a box grown by 0.3), not the 0.6 kept
-            // for every other thing in the room: owner's last mob 2026-11-03 (player #1135264 at 7.8 blocks) was held for 10
-            // ticks by the Watcher standing near the line, then swung at 6.8 blocks and missed (hit=false).
+            // The Watcher's margin is a projectile's own (a vanilla arrow collides with a box grown by 0.3), not the 0.6 kept for every other thing.
             double margin = watcherEntityId != null && e.getId() == watcherEntityId ? WATCHER_LINE_MARGIN : 0.6;
             if (!e.getBoundingBox().inflate(margin).clip(eye, end).isPresent() && !e.getBoundingBox().inflate(margin).contains(eye)) {
                 continue;
@@ -1904,8 +1678,7 @@ public final class BloodCampFeature {
 
     /** Whether {@code p} is in the Watcher's room tile (the Blood Room). */
     private static boolean inRoomTile(Minecraft client, Vec3 p) {
-        // The live Watcher only (his remembered spot is for trips, watcherAnchor): Dungeon Mob Highlight's Fel skulls and the name-tag
-        // scan read this, and with no Watcher in the world nothing is "in the Blood Room" (1101-esp-fels).
+        // The live Watcher only (his remembered spot is for trips, watcherAnchor): with no Watcher in the world nothing is "in the Blood Room".
         Entity watcher = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);
         return watcher != null && roomTile(p.x) == roomTile(watcher.getX()) && roomTile(p.z) == roomTile(watcher.getZ())
                 && Math.abs(p.y - watcher.getY()) < 40.0;
@@ -1916,8 +1689,7 @@ public final class BloodCampFeature {
     /** {@code PerTickServerClock} at the last click, and whether it was trusted then (the cap on the server's clock). */
     private static long lastClickClock = Long.MIN_VALUE / 2;
     private static boolean lastClickClockTrusted;
-    /** Testkit: the cap in force last tick, Aura attacks sent, the floor mob the Aura last aimed at (-1 none), and
-     *  whether a living mob stood on the spot when the last first click went. */
+    /** Testkit: the cap in force last tick, Aura attacks sent, the floor mob the Aura last aimed at (-1 none), and whether a living mob stood on the spot when the last first click went. */
     private static int lastCooldownTicks;
     /** Logging only: last Aura target key logged, and the active state last logged. */
     private static Object lastAuraKeyLogged;
@@ -1974,12 +1746,8 @@ public final class BloodCampFeature {
     }
 
     /**
-     * A clicked mob that was hit and is still alive gets clicked again (owner's camp 2026-11-02 run 3: "it killed the first
-     * few but not all of them it left one"; his log: player #481791 "hit seen" at 2107, then "Trigger Bot held: already hit"
-     * with him looking at it from 1.4 to 7.5 blocks until it died at 2228, 121 ticks later, killed by something else).
-     * "Hit" used to mean done for good, which is right for a mob one hit kills and leaves a tougher one standing. Now it may
-     * be clicked again once the last hit's hurt flash is over (its hurtTime back to 0, so a new hit can be seen) and the
-     * confirm window since our last click has passed; the click still waits for the weapon's cooldown like any other.
+     * A clicked mob that was hit and is still alive gets clicked again once the last hit's hurt flash is over (hurtTime back
+     * to 0) and the confirm window since our last click has passed; the click still waits for the weapon's cooldown.
      */
     private static boolean hitButAlive(Entity mob, FloorClick fc, long now, int confirm) {
         return mob.isAlive() && mob instanceof LivingEntity living && living.hurtTime == 0 && now - fc.lastTick > confirm;
@@ -2055,8 +1823,8 @@ public final class BloodCampFeature {
         Vec3 eye = client.player.getEyePosition();
         for (Entity mob : floorMobs(client, now)) {
             FloorClick fc = FLOOR_CLICKS.get(mob.getId());
-            // A hit mob that is still alive is clicked again: with Never Miss at once, at the weapon's pace, while his look is
-            // on it (nevermiss-1102); without it once the last hit's hurt flash is over (bloodcamp2-1102 hitButAlive).
+            // A hit mob still alive is clicked again: with Never Miss at once at the weapon's pace while his look is on it;
+            // without it once the last hit's hurt flash is over.
             if (fc != null && fc.hit ? !(neverMiss ? mob.isAlive() : hitButAlive(mob, fc, now, confirm))
                     : fc != null && (fc.clicks > MAX_RETRIES || now - fc.lastTick <= missRetry)) {
                 continue;
@@ -2077,7 +1845,7 @@ public final class BloodCampFeature {
     private static void walkTick(Minecraft client) {
         BloodCampConfig c = BloodCampConfig.getInstance();
         boolean wanted = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && c.isAuraEnabled() && c.isMoveAround() && isActive()
-                && client.player != null && client.level != null && watcherEntityId != null && inWatcherTile(client); // only while he stands in the room itself (killer560 11-18)
+                && client.player != null && client.level != null && watcherEntityId != null && inWatcherTile(client); // only while he stands in the room itself
         Vec3 centre = null;
         int plan = 0;
         double soonest = Double.MAX_VALUE;
@@ -2140,10 +1908,7 @@ public final class BloodCampFeature {
                 && remainingTicks(data, now) > -RETRY_STALE_TICKS;
     }
 
-    /**
-     * Mobs already standing in the Blood Room (the Watcher's room tile) that no live trip accounts for, the Watcher
-     * himself excluded. A mob hit by a trip's click but still alive is one of these, so it is finished off.
-     */
+    /** Mobs already in the Blood Room that no live trip accounts for, the Watcher excluded; a mob hit by a trip's click but still alive is one. */
     /**
      * Best Weapon: swaps to {@link BloodWeapon#bestSlot} when it is not held, never in a tick that already sent a use, click
      * or attack (HotbarSelect.swapWouldFlag, GrimAC PacketOrderE) and never with a screen open; the click that follows in
@@ -2155,7 +1920,7 @@ public final class BloodCampFeature {
             return;
         }
         int held = client.player.getInventory().getSelectedSlot();
-        // His own hotbar change wins for 2 s (testkit 1129-same-bloodbest-swap: it swapped back 203 times while he swapped).
+        // His own hotbar change wins for 2 s.
         if (weaponYieldUntil - now > 40) {
             weaponYieldUntil = 0; // a new world restarted the game time
         }
@@ -2269,11 +2034,7 @@ public final class BloodCampFeature {
         return new Vec3(b.getCenter().x + jx * w, b.minY + aimHeight(b.getYsize(), jy), b.getCenter().z + jz * w);
     }
 
-    /**
-     * How far above a mob's feet the Aura aims: its upper chest, but on a giant about the eye height of a normal mob
-     * (killer560, 2026-11-29: "for killing the giant dont aim at his head aim about eye height of a normal mob on him";
-     * his 11-29 camp aimed 8.5 blocks up a giant, the look tilted 30 degrees up from 13 blocks away).
-     */
+    /** How far above a mob's feet the Aura aims: its upper chest, but on a giant about the eye height of a normal mob. */
     static double aimHeight(double mobHeight, double jitter) {
         return mobHeight > TALL_MOB_HEIGHT ? NORMAL_EYE_HEIGHT + jitter * 2 : mobHeight * (AIM_HEIGHT_FRACTION + jitter);
     }
@@ -2281,10 +2042,7 @@ public final class BloodCampFeature {
     static final double TALL_MOB_HEIGHT = 3.0;
     static final double NORMAL_EYE_HEIGHT = 1.62;
 
-    /**
-     * Whether he can see any of {@code box}: a ray from his eye to its center, its upper part or its top meets no block
-     * first (killer560, 2026-10-15: "make sure it doesn't track them through walls").
-     */
+    /** Whether he can see any of {@code box}: a ray from his eye to its center, upper part or top meets no block first. */
     static boolean visible(Minecraft client, AABB box) {
         Vec3 eye = client.player.getEyePosition();
         Vec3 c = box.getCenter();
@@ -2379,14 +2137,12 @@ public final class BloodCampFeature {
         return (int) Math.ceil(pingMs / 50.0) + HIT_CONFIRM_TICKS;
     }
 
-    /** With Never Miss, ticks after a click that showed no hit before it is clicked again (nevermiss2t-1125). */
+    /** With Never Miss, ticks after a click that showed no hit before it is clicked again. */
     private static final int NEVER_MISS_RETRY_MARGIN = 2;
 
     /**
-     * Ticks a click that showed nothing waits before it counts as a miss and is clicked again. Never Miss (killer560,
-     * 2026-11-25: "our camp should be 2 ticking on the cant miss setting"): one round trip + 2 ticks, so the retry goes at
-     * the weapon's pace; his camps showed a kill 1-2 ticks past the round trip and the old 4-tick margin put every retry
-     * after a miss 2 ticks past his weapon's cooldown. Off: {@link #hitConfirmTicks}.
+     * Ticks a click that showed nothing waits before it counts as a miss: with Never Miss one round trip + 2 ticks, so the
+     * retry goes at the weapon's pace. Off: {@link #hitConfirmTicks}.
      */
     static int missRetryTicks(int pingMs, boolean neverMiss) {
         return neverMiss ? (int) Math.ceil(pingMs / 50.0) + NEVER_MISS_RETRY_MARGIN : hitConfirmTicks(pingMs);
@@ -2410,14 +2166,10 @@ public final class BloodCampFeature {
         return middle;
     }
 
-    // ---- Miss Percent (killer560, 2026-11-29: "add in a miss percent where it will hit just slightly early from the mob on
-    // purpus and then have to correct and kill it. same as an option for triggerbot where it will intentionally miss
-    // early"). On that share of kills one real click goes out early and hits nothing; the kill's own click is not moved.
+    // Miss Percent: on that share of kills one early click goes out and hits nothing; the kill's own click is not moved.
     //  - Aura: 2-4 ticks (rolled) before the mob may be clicked, a swing that attacks nothing; or, when it may be clicked
-    //    already and the look is still turning in, while its line passes 0.15 to 0.15 + missBlocks (0.3-1.0, rolled)
-    //    blocks beside the mob - never on it.
-    //  - Trigger Bot (Aura off): 2-4 ticks (rolled) before a trip's own click, while his look is in its spawn box and no
-    //    mob stands there yet.
+    //    already and the look is still turning in, while its line passes 0.15 to 0.15 + missBlocks blocks beside the mob.
+    //  - Trigger Bot (Aura off): 2-4 ticks before a trip's own click, while his look is in its spawn box and no mob stands there.
     // One roll per kill (HumanClicks.rollMiss), through ActionGate like every click, counted as a between-hits click.
     private static Object missKey;
     /** The mob the current kill's target stood on (or is): the Aura moving onto that same mob is the same kill. */
@@ -2457,8 +2209,7 @@ public final class BloodCampFeature {
             return false;
         }
         if (!auraKey.equals(missKey)) {
-            // A trip handing over to the mob that landed on it is the same kill: one roll. So is the Aura moving onto the
-            // mob this kill already clicked (hit confirmed by its hurt flash a tick before it dies).
+            // A trip handing over to the mob that landed on it is the same kill: one roll. So is the Aura moving onto the mob it already clicked.
             boolean handover = missKey instanceof Integer && auraKey instanceof String && !missClickedSince
                     || auraKey.equals("mob" + missMobId);
             missKey = auraKey;
@@ -2501,10 +2252,9 @@ public final class BloodCampFeature {
                 && box.inflate(0.15 + missBlocks).clip(eye, far).isPresent();
     }
     /**
-     * Where the look goes while an early miss is still owed and its mob can already be clicked (Never Miss clicks the tick
-     * the mob stands there, before the early-in-time window, and a look already on the spot never turns in past it): just
-     * beside the mob, half way through the miss band of auraMissDue, so the miss goes as the line passes there and the
-     * look then comes back for the kill. Null when there is no such mob; after 10 ticks beside it the miss is dropped.
+     * Where the look goes while an early miss is owed and its mob can already be clicked: just beside the mob, half way
+     * through the miss band of auraMissDue, so the miss goes as the line passes and the look then comes back for the kill.
+     * Null when there is no such mob; after 10 ticks beside it the miss is dropped.
      */
     private static Vec3 missAside(Minecraft client, Entity mob, long now) {
         if (mob == null) {
@@ -2585,15 +2335,9 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Whether he is inside the Blood Room: the room tile the Watcher is in, or a room the map calls BLOOD. The Watcher
-     * never leaves the Blood Room, which is always a 1x1 room, so his tile (32 x 32 on the grid {@code LiveMapFeature}
-     * uses, centers at -185 + 32n) IS the Blood Room. Without a Watcher there are no blood mobs, so nothing is lost by
-     * answering "no".
-     * <p>
-     * killer560, 2026-10-18: "I just tired blood camp triggerbot and it wasnt working in f1." Until then the map's room
-     * type, whenever it had one, decided ALONE - so a Blood Room the map had matched to an ordinary room (the same F1 run
-     * that showed his Blood Room "as a random room on the map") read as "not in the Blood Room" while he stood beside
-     * the Watcher, and the Trigger Bot and the Aura never acted. The Watcher's tile now settles it whatever the map says.
+     * Whether he is inside the Blood Room: the Watcher's room tile (32 x 32 on the {@code LiveMapFeature} grid, centers at
+     * -185 + 32n; he never leaves the 1x1 Blood Room), or a room the map calls BLOOD. The Watcher's tile settles it whatever
+     * the map says; without a Watcher there are no blood mobs, so "no" loses nothing.
      */
     static boolean inBloodRoom(Minecraft client) {
         if (client.player == null || client.level == null || watcherEntityId == null) {
@@ -2710,18 +2454,13 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Whether {@code mob} belongs to ANOTHER trip than the one whose landing spot is {@code end} (compared by reference):
-     * a trip within {@link #TARGET_SEARCH_RADIUS} of it that already took it, or one that has no mob yet and is more due
-     * (less time left). Owner's camp 2026-11-03: two skulls landed 0.75 blocks apart; the first one's stand was removed
-     * (-1.2 ticks left, its mob just spawned) and the second (4.8 ticks left) took that mob as its own, so the Trigger
-     * Bot "clicked at 4.8 ticks" - the kill was right, the attribution and the log said early, and the second trip was
-     * left marked clicked. A mob belongs to the trip whose timer ran out first; the other waits for its own.
+     * Whether {@code mob} belongs to ANOTHER trip than the one whose landing spot is {@code end} (compared by reference): a
+     * trip within {@link #TARGET_SEARCH_RADIUS} that already took it, or one with no mob yet that is more due. A mob belongs
+     * to the trip whose timer ran out first.
      */
     private static boolean owedElsewhere(Entity mob, Vec3 end, long now) {
         Claim claimed = CLAIMS.get(mob.getId());
-        // By trip, not by a copy of its landing spot: a trip whose stand is still moving builds a fresh endVector with
-        // every packet, so a claim that kept the vector it had on tagging the mob read as another trip's a packet later
-        // and the mob went to the floor path (testkit 686 B: floor clicks before the trip's own, 2026-11-04).
+        // By trip, not by a copy of its landing spot: a moving stand builds a fresh endVector every packet, so a kept vector would read as another trip's.
         if (claimed != null && (claimed.trip().endVector != end || claimed.trip().startedAtTick != claimed.started())) {
             return true; // a trip took it, and that trip may already be finished and dropped from LANDED (or restarted)
         }
@@ -2799,10 +2538,8 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Where the Aura aims (killer560, 2026-10-15: "Aura is aiming very low it should aim higher"). It used to aim at the
-     * predicted landing spot itself - the stand's FEET. Now: the real mob's upper chest ({@link #AIM_HEIGHT_FRACTION} of
-     * its height) once it stands there, else {@link #AIM_HEIGHT_EMPTY} above the landing spot, the bottom of the box
-     * Blood Camp draws. A small offset rolled per trip keeps two aims from being pixel-identical.
+     * Where the Aura aims: the real mob's upper chest ({@link #AIM_HEIGHT_FRACTION} of its height) once it stands there, else
+     * {@link #AIM_HEIGHT_EMPTY} above the landing spot. A small offset rolled per trip keeps two aims from being identical.
      */
     static Vec3 aimPoint(Minecraft client, BloodMobState data) {
         Entity own = data.mobId >= 0 ? client.level.getEntity(data.mobId) : null;
@@ -2837,17 +2574,12 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Countdown sounds (killer560, 2026-10-07: "make the kill timer for blood mobs also make a sound once it starts
-     * counting down and as you need to kill"). Legit, both builds. A mob's countdown STARTS the first tick its landing
-     * box exists ({@code endVector} set by its first move packet), and it is KILLABLE the tick {@link #killable} says
-     * so - your ping exceeds the time left, the same instant the box turns green. Each mob sounds each event once per trip; every mob that
-     * reaches an event on the same tick shares ONE sound, and a sound of the same kind is held off for
-     * {@link #SOUND_MIN_GAP_TICKS} after the last one, so a wave settling over a couple of ticks is one sound, not a
-     * burst. A kill moment that is already stale (Blood Camp switched on mid-countdown) is marked without a sound.
+     * Countdown sounds (legit, both builds). A mob's countdown starts the first tick its landing box exists and it is
+     * killable the tick {@link #killable} says so. Each mob sounds each event once per trip, mobs reaching an event on the
+     * same tick share one sound, and a kind is held off for {@link #SOUND_MIN_GAP_TICKS}. A stale kill moment is marked without a sound.
      */
     private static void tickSounds(BloodCampConfig cfg, long nowTick, int pingMs) {
-        // The kill timer's own moment (box green) is still recorded - the testkit measures the Trigger Offset from it -
-        // but nothing plays here any more: see hitSound.
+        // The kill timer's own moment (box green) is still recorded for the testkit; nothing plays here: see hitSound.
         for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
             BloodMobState data = entry.getValue();
             if (data.endVector == null || entry.getKey().isRemoved()) {
@@ -2866,13 +2598,9 @@ public final class BloodCampFeature {
     private static final double MIN_TRIP_BLOCKS = 2.0;
 
     /**
-     * The Kill Sound, once per mob, on the tick the Trigger Bot is to hit it (killer560, 2026-10-18: "The sound should
-     * play only on the tick the trigger bot should hit to kill a mob, not every tick while a mob is on the wall or
-     * starting to spawn"). That tick is the first one its countdown is below {@code clickBelow} (the kill timer moved by
-     * Trigger Offset, Auto Detect Lag's ping included) while the Kill Popup's kill timer lets attacks through - the same
-     * test the Trigger Bot's first click uses, so the two land on one tick. Only a stand that really traveled
-     * ({@link #MIN_TRIP_BLOCKS}) counts. The Countdown Start Sound no longer plays at all; it was the sound of a mob
-     * starting to spawn. Mobs due on the same tick, or within {@link #SOUND_MIN_GAP_TICKS}, share one sound.
+     * The Kill Sound, once per mob, on the tick the Trigger Bot is to hit it: the first tick its countdown is below
+     * {@code clickBelow} while the Kill Popup's kill timer lets attacks through (the Trigger Bot's own test). Only a stand
+     * that traveled ({@link #MIN_TRIP_BLOCKS}) counts; mobs due within {@link #SOUND_MIN_GAP_TICKS} share one sound.
      */
     private static void hitSound(BloodCampConfig cfg, long nowTick, double clickBelow, boolean killTimerOpen) {
         if (!killTimerOpen) {
@@ -2969,28 +2697,20 @@ public final class BloodCampFeature {
         }
     }
 
-    /** What the Trigger Bot treats as "the right hitbox" - a mob-sized box on the predicted landing spot, reaching up
-     *  to the top of the box Blood Camp draws (1.5 to 2.5 above the spot), so aiming at the drawn box counts too. */
+    /** What the Trigger Bot treats as "the right hitbox": a mob-sized box on the predicted landing spot reaching up to the top of the drawn box. */
     static AABB aimBox(Vec3 end) {
         return new AABB(end.x - 0.5, end.y, end.z - 0.5, end.x + 0.5, end.y + 2.5, end.z + 0.5);
     }
 
     /**
-     * Whether the crosshair ray meets {@code box} within reach.
-     * <p>
-     * Real bug found and fixed (2026-09-21) - killer560: "For blood camp triggerbot It didn't work." The old check
-     * was {@code client.hitResult instanceof EntityHitResult hit && hit.getEntity() == trackedStand}, and this
-     * repo already knows why that can never be true: {@code terminalaura.TerminalStands} says it outright - "a
-     * marker stand has no pickable hitbox" so Hypixel's stands never appear in {@code Minecraft#hitResult}. The
-     * Trigger Bot therefore had no reachable code path to a click at all. Ray-tracing the boxes ourselves is the
-     * same fix Terminal Triggerbot already shipped.
+     * Whether the crosshair ray meets {@code box} within reach. Rays are traced here because a marker stand has no pickable
+     * hitbox, so Hypixel's stands never appear in {@code Minecraft#hitResult} ({@code terminalaura.TerminalStands} does the same).
      */
     private static boolean aimedAt(Minecraft client, AABB box) {
         Vec3 eyes = client.player.getEyePosition();
         AABB grown = box.inflate(AIM_INFLATE);
-        // The BODY's look (getXRot/getYRot, what movement packets carry), never the view: in Freecam Mode the camera is
-        // somewhere else. Both the look the last movement packet reported and the one this tick's will carry must hit.
-        // And never through a wall (killer560, 2026-10-15): the look must reach the box before it meets a block.
+        // The BODY's look (what movement packets carry), never the view (Freecam moves the camera). Both the look the last
+        // packet reported and this tick's must hit, and the look must reach the box before it meets a block.
         Vec3 dirNow = Vec3.directionFromRotation(client.player.getXRot(), client.player.getYRot());
         if (!reachesBeforeBlock(client, grown, eyes, dirNow)) {
             return false;
@@ -3002,17 +2722,10 @@ public final class BloodCampFeature {
     }
 
     /**
-     * The Trigger Bot's "is he aimed at it": the general position, not the exact box (killer560, 2026-10-19: "Make sure
-     * it isnt super precise with where I have to aim, only in its general position."). {@link #aimedAt} grows the box by
-     * only {@link #AIM_INFLATE}, so on a 0.6-wide blood mob ten blocks away his crosshair had to sit inside about 4
-     * degrees, on both the look last reported and this tick's, and most of his clicks were never sent. Here a look counts
-     * when its ray passes through the box grown by {@link #TRIGGER_AIM_MARGIN} on every side, or points within
-     * {@link #TRIGGER_AIM_CONE_DEGREES} of the box's center (which is what matters at range, where half a block is a
-     * sliver of a degree). Still never through a wall: some part of the real box must be in sight, and the look's ray must
-     * not meet a block before the box. Both looks (reported and this tick's) must count, as in {@link #aimedAt}. Only
-     * the decision to click is widened: the entity an attack names is still the one under his real crosshair
-     * ({@link #resolveAttackTarget}, {@link #lookTarget}), so no attack packet names a mob his look misses. The Aura keeps
-     * {@link #aimedAt}.
+     * The Trigger Bot's "is he aimed at it": the general position, not the exact box. A look counts when its ray passes
+     * through the box grown by {@link #TRIGGER_AIM_MARGIN} on every side or points within {@link #TRIGGER_AIM_CONE_DEGREES}
+     * of its center, and not through a wall. Both looks (reported and this tick's) must count, as in {@link #aimedAt}. Only
+     * the decision to click is widened: the attack still names the entity under his real crosshair ({@link #resolveAttackTarget}).
      */
     static boolean aimedAtRoughly(Minecraft client, AABB box) {
         Vec3 eyes = client.player.getEyePosition();
@@ -3057,14 +2770,8 @@ public final class BloodCampFeature {
     }
 
     /**
-     * The entity to actually swing at for a blood mob that is due.
-     * <p>
-     * The tracked {@link ArmorStand} is what Hypixel moves around, but the thing that takes damage once the mob
-     * materializes is a real mob entity at the same spot, and attacking the stand instead is a wasted swing. So
-     * the nearest real, non-player living entity the crosshair ray meets near the prediction wins, and the stand
-     * is only the fallback - and only when the crosshair is genuinely on the stand's own box, which a marker
-     * stand (zero-size box) never satisfies, so that fallback quietly costs nothing when the stand is just a
-     * spawn marker but still works on the other reading, where the stand IS the mob.
+     * The entity to swing at for a blood mob that is due: the nearest real non-player living entity the crosshair ray meets
+     * near the prediction; the tracked stand only as a fallback, when the crosshair is on the stand's own box (a marker stand never is).
      *
      * @return the entity to attack within {@code range}, or null (the click is then a swing on air)
      */
@@ -3093,14 +2800,12 @@ public final class BloodCampFeature {
         return stand.getBoundingBox().inflate(AIM_INFLATE).clip(eyes, end).isPresent() ? stand : null;
     }
 
-    /** A mob to hit: alive, not a stand, and not a real player - but a player-model NPC (Hypixel gives those a version-2
-     *  UUID, real players version 4, the same test {@code leapcounter.LeapTracker} uses) is a mob. */
+    /** A mob to hit: alive, not a stand, not a real player; a player-model NPC (version-2 UUID, real players version 4) is a mob. */
     private static boolean isAttackableMob(Entity entity) {
         return isAttackableMob0(entity);
     }
 
-    /** The entity id, or -1 for an entity never added to a level: 26.3's getId() throws "Tried to access entity ID before
-     *  ID assignment" there (testkit 686 asks about an NPC it built). Such an entity is in no dead-id set. */
+    /** The entity id, or -1 for an entity never added to a level (26.3's getId() throws there). Such an entity is in no dead-id set. */
     private static int idOrNone(Entity entity) {
         try {
             return entity.getId();
@@ -3120,19 +2825,15 @@ public final class BloodCampFeature {
     }
 
     /**
-     * Never a blood mob, whatever tags it (killer560, 2026-11-01): "Sometimes it is highlighting those silverfish for the
-     * esp", "on occasion it can highlight the watcher and the watchful eyes", and "I had a primal fear spawn in the room
-     * as blood camp was happening and trigger bot would hit it as well. And the mob esp would highlight it." His
-     * 2026-10-29 log has the silverfish: "blood mob tagged by name tag: silverfish #880376" - a blood name tag mapped onto
-     * the silverfish one id below it. So: any silverfish, the Watcher (by id, or any zombie in his skull before his id is
-     * known), and a Primal Fear ({@link BloodExclusions}). The Trigger Bot, the Aura and Blood Mobs ESP all read
-     * {@link #isBloodMob}/{@link #isAttackableMob}, so one rule covers all three.
+     * Never a blood mob, whatever tags it: any silverfish, the Watcher (by id, or any zombie in his skull before his id is
+     * known), the Watchful Eyes, and a Primal Fear ({@link BloodExclusions}). The Trigger Bot, Aura and Blood Mobs ESP all
+     * read {@link #isBloodMob}/{@link #isAttackableMob}, so one rule covers all three.
      */
     static boolean excluded(Minecraft client, Entity e) {
         try {
             return excluded0(client, e);
         } catch (IllegalStateException notInLevel) {
-            // An entity with no id yet (never added to a level: testkit 686 asks about one it built) is not in the room.
+            // An entity with no id yet (never added to a level) is not in the room.
             return false;
         }
     }
@@ -3163,14 +2864,8 @@ public final class BloodCampFeature {
     private static final Set<Integer> COMPANIONS_LOGGED = new java.util.HashSet<>();
 
     /**
-     * One of the Watcher's two Watchful Eyes (hypixelskyblock.minecraft.wiki "The Watcher": from Floor IV on "the Watcher
-     * is next to 2 Watchful Eyes", mob id WATCHER_GUARDIAN_1). Owner's F7 camp, 2026-11-02 ("the Watcher's orbiting eye
-     * skull was highlighted as a mob"): the Watcher was zombie #330208 and two more zombies, #330210 and #330212, moved
-     * round the room with him ("aimed at zombie #330210 at 17.2 blocks", then 14.8, then 12.5); at tick 1982 #330210
-     * passed 1.76 blocks from a trip's landing spot 13 ticks before that trip's mob arrived and was "tagged by trip
-     * landing", so Blood Mobs ESP drew it and the trip took it as its mob. The doc-blood-1101 rule (a zombie in one of the
-     * Watcher's skulls) did not catch it, so the Eyes do not wear his skull. Caught two ways: a mob named "Watchful Eye"
-     * (its own name or its name tag, {@link BloodExclusions}), or a non-player mob whose id is within
+     * One of the Watcher's two Watchful Eyes (from Floor IV on). They do not wear his skull, so they are caught two ways: a
+     * mob named "Watchful Eye" (its own name or name tag, {@link BloodExclusions}), or a non-player mob whose id is within
      * {@link #COMPANION_ID_SPAN} after the Watcher's and that joined the client world with him.
      */
     static boolean isWatcherCompanion(Minecraft client, Entity e) {
@@ -3191,27 +2886,17 @@ public final class BloodCampFeature {
     }
 
     /**
-     * What players fire into the Blood Room themselves: Spirit Sceptre's bats (a real {@code Bat}, as roomsim's
-     * SimSpiritSceptre spawns it) and the Guided Sheep. No blood mob is either. killer560, 2026-10-19: "Blood camp is still
-     * missing for triggerbot" with Auto Detect Lag and Never Miss on - his run spammed the Spirit Sceptre through the whole
-     * camp, and every bat flying down his look counted as "a plain mob in the line of fire" (lineOfFireClear held the
-     * click, silently), a bat dying on a landing spot marked that trip hit (confirmHits), and a bat beside a landing spot
-     * could be tagged as the blood mob itself (tagBloodMobs) and become what Never Miss waited to see under his look.
+     * What players fire into the Blood Room themselves: Spirit Sceptre's bats and the Guided Sheep. No blood mob is either;
+     * left out they held the line-of-fire check, marked trips hit and could be tagged as the blood mob.
      */
     static boolean isPlayerSummon(Entity entity) {
         return entity instanceof net.minecraft.world.entity.ambient.Bat
                 || entity instanceof net.minecraft.world.entity.animal.sheep.Sheep
-                // Witherborn's wither (Wither armor: a wither of his own that flies to a nearby enemy and explodes on it).
-                // Owner's F7 camp, 2026-11-02: "wither #334736 in the line of fire" held the click on player #334738 for
-                // 7 ticks (1768-1775), and "Your Witherborn hit 1 enemy" followed at 17:04:55; his morning run tagged
-                // "wither #14739" as a blood mob by the name tag it flew past. No blood mob is a wither, and the boss
-                // withers are past isActive() (never in the boss).
+                // Witherborn's wither (Wither armor) flies to a nearby enemy; no blood mob is a wither, and boss withers are past isActive().
                 || entity instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
     }
 
-    /** Real countdown formula own real math (see this class's own doc
-     *  comment) - real ticks remaining until this specific blood mob has settled and become vulnerable
-     *  again. */
+    /** Ticks remaining until this blood mob has settled and become vulnerable again. */
     static double remainingTicks(BloodMobState data, long nowTick) {
         // Server ticks since the trip's first packet (util.PerTickServerClock: the server's per-tick pings on Hypixel,
         // client ticks on a server that does not ping every tick). A server stall pauses it as it pauses the mob.
@@ -3220,33 +2905,23 @@ public final class BloodCampFeature {
     }
 
     /**
-     * The Trigger Bot's first click goes on the first tick whose time left is below this. The kill timer (box green,
-     * Kill Sound) goes off on the first tick whose time left is below the ping in ticks ({@link #killable}), so with
-     * Auto Detect Lag on this is that moment moved by Trigger Offset: offset 0 clicks on the kill timer's own tick,
-     * -1 (the default) one tick after it, +2 two ticks before. With Auto Detect Lag off the ping is left out and the
-     * offset counts from the countdown's own end. The time left falls by exactly one a tick, so the click lands exactly
-     * -offset ticks after the kill timer (testkit 792 and the 1015 blood camp cases measure it).
+     * The Trigger Bot's first click goes on the first tick whose time left is below this: the kill timer's moment (time
+     * left below the ping in ticks, {@link #killable}) moved by Trigger Offset, so offset 0 clicks on the kill timer's tick.
+     * With Auto Detect Lag off the ping is left out and the offset counts from the countdown's own end.
      */
     static double triggerTargetTicks(BloodCampConfig cfg, Minecraft client) {
-        // Positive Trigger Offset is late (2026-11-01): it LOWERS the time left the click waits for.
+        // Positive Trigger Offset is late: it LOWERS the time left the click waits for.
         return autoLagOffsetTicks(cfg, client) - effectiveTriggerOffsetTicks(cfg);
     }
 
-    /**
-     * The Trigger Offset in force: the saved one, or 0 while Never Miss is on (killer560, 2026-11-03: "it shouldn't
-     * control it"). The saved value is kept for when Never Miss goes off again.
-     */
+    /** The Trigger Offset in force: the saved one, or 0 while Never Miss is on (the saved value returns when it goes off). */
     static int effectiveTriggerOffsetTicks(BloodCampConfig cfg) {
         return cfg.isNeverMiss() ? 0 : cfg.getTriggerOffsetTicks();
     }
 
     /**
-     * Auto Detect Lag's share: the round trip with any server stall taken out ({@code PingTracker#automationMsLagFree}).
-     * killer560, 2026-11-01: "sometimes the triggerbot comes out really late likely due to auto detect lag finding
-     * something wrong." His 2026-10-29 15:21:05 log: a 20-tick stall ("stall bridged: gap=20 ticks") put a 1170 ms pong in
-     * the ping median, so clickBelow was 24.4 ticks, the click went 9.8 ticks before the mob was due onto an empty spot,
-     * and the mob was only taken 15 ticks after it landed, by the next-mob pass. A stall is not ping: the countdown
-     * already leaves it out ({@link #remainingTicks}), so the click is timed by the connection's own round trip.
+     * Auto Detect Lag's share: the round trip with any server stall taken out ({@code PingTracker#automationMsLagFree}). A
+     * stall is not ping, and the countdown already leaves it out ({@link #remainingTicks}).
      */
     private static double autoLagOffsetTicks(BloodCampConfig cfg, Minecraft client) {
         if (!cfg.isAutoDetectLag() || client.getConnection() == null || client.player == null) {
@@ -3255,7 +2930,7 @@ public final class BloodCampFeature {
         return com.killer560.hub.util.PingTracker.automationMsLagFree() / 50.0;
     }
 
-    // Rendering - real box/line/timer overlay own real render layout
+    // Rendering
 
     private static void onWorldRender(LevelRenderContext context) {
         BloodCampConfig cfg = BloodCampConfig.getInstance();
@@ -3269,14 +2944,10 @@ public final class BloodCampFeature {
         if (client.player == null || client.level == null) {
             return;
         }
-        // The look of the Blood Camp helper (killer560, 2026-10-07: "nearly identical to another mod's in look and
-        // function - I don't quite like how ours looks"), reimplemented: per mob, a 1x1x1 OUTLINE box (2.5 px, no
-        // fill) from 1.5 to 2.5 above the predicted landing spot, magenta, turning green once your ping exceeds the
-        // time left; a cyan 2 px line from the stand's INTERPOLATED position + 2 (the skull in the wall, every frame,
-        // not the last tick's spot) to the landing spot + 2; and the time left, white with a shadow, 0.05 per pixel
-        // (Timer Text Scale 2 x 0.025), centered on the landing spot + 2 and hanging down from it. All of it draws
-        // through walls, from the first move packet until the stand is removed. Spawn Line and its width, Timer Text
-        // Scale and Show Overlay still switch their part.
+        // Per mob: a 1x1x1 outline box (2.5 px, no fill) from 1.5 to 2.5 above the landing spot, magenta, green once your ping
+        // exceeds the time left; a cyan 2 px line from the stand's interpolated position + 2 to the landing spot + 2; and the
+        // time left in white with a shadow (Timer Text Scale 2 x 0.025) centered on the spot + 2. All through walls, from the first
+        // move packet until the stand is removed. Spawn Line, its width, Timer Text Scale and Show Overlay switch their part.
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         int pingMs = pingMs(client);
         long now = client.level.getGameTime();
@@ -3311,8 +2982,7 @@ public final class BloodCampFeature {
         }
         LAST_FRAME.clear();
         LAST_FRAME.addAll(frame);
-        // The text rows are no longer rebuilt here every frame (a second String.format per mob, for the testkit only):
-        // lastFrameText() derives them from these rows, with the same timerText on the same ticks-left value.
+        // The text rows are derived by lastFrameText() from these rows, not rebuilt here every frame.
     }
 
     /** The box color (255, 0, 255), and its invert once the mob is due within your ping. */
@@ -3358,9 +3028,7 @@ public final class BloodCampFeature {
     static String timerText(double remainingTicks) {
         double seconds = (remainingTicks - 0.8) / 20.0;
         double rounded = Math.round(seconds * 10.0) / 10.0;
-        // Memoized on the rounded value (fps pass 2026-10-19): a String.format per mob per frame, for a label that
-        // changes a few times a second. Pure function of `rounded`; small direct-mapped table of immutable entries, so a
-        // reader on another thread (the testkit) can only miss, never pair one value with another's text.
+        // Memoized on the rounded value: a small direct-mapped table of immutable entries, so a reader on another thread can only miss, never pair a value with another's text.
         long bits = Double.doubleToRawLongBits(rounded);
         int slot = (int) (bits ^ (bits >>> 32) ^ (bits >>> 47)) & (TIMER_SLOTS - 1);
         TimerText known = TIMER_TEXT[slot];
@@ -3402,7 +3070,7 @@ public final class BloodCampFeature {
         float width = McRender.textWidth(font, text);
         // Centered across, hanging DOWN from the anchor (y 0 is the top of the glyphs), with a shadow and no
         // background plate, through walls - renderString draws it.
-        // Timer Text Color (killer560, 2026-10-18), white by default as it always was.
+        // Timer Text Color, white by default.
         int color = BloodCampConfig.getInstance().getTimerTextColor();
         lastTimerTextColor = color;
         McRender.drawText(context, font, text, -width / 2f, 0f, color, true, poseStack,

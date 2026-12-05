@@ -23,11 +23,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * All Auto Routes, in ONE shareable file: {@code config/killer560/dungeons/autoroutes/killer560smod-autoroutes.json} - killer560: "I am fine
- * with it being a json file as long as it is easy to edit in notepad and share really easily. I should only have to
- * share one file." Settings live in their own file ({@link AutoRoutesConfig}), so this one is nothing but routes.
+ * All Auto Routes, in ONE shareable, hand-editable file: {@code config/killer560/dungeons/autoroutes/killer560smod-autoroutes.json}.
+ * Settings live in {@link AutoRoutesConfig}.
  * <p>
- * Layout, chosen so a person can find a room, nudge a node and {@code /ar reload}:
+ * Layout:
  * <pre>
  * { "version": 1,
  *   "routes": {
@@ -38,15 +37,12 @@ import java.util.Map;
  *       "path": "x y z yaw pitch keys ground;..."   (one line, see RoutePath.encode)
  *     } } }
  * </pre>
- * {@code start} / {@code awaitEnabled}+{@code await}+{@code amount} are the {@code /ar add <type> [start]
- * [await:<n>]} modifiers (any node type may carry either, both, or neither) - see {@link RouteNode}. An OLDER
- * file's {@code "type": "START"} / {@code "AWAIT"} nodes still load: {@link #migrateLegacyMarkers} folds them
- * onto these fields on the node that plays right after them instead of dropping them.
+ * {@code start} / {@code awaitEnabled}+{@code await}+{@code amount} are the node modifiers (see {@link RouteNode});
+ * an old file's {@code "type": "START"} / {@code "AWAIT"} nodes are folded onto them by {@link #migrateLegacyMarkers}.
  * <p>
- * Loading is defensive because this file is meant to be handed around: node/sample counts and string lengths are
- * capped, NaN/infinite/absurd coordinates are dropped, a malformed node is skipped (the rest of the room loads), and
- * a file whose parse fails is copied aside as {@code killer560smod-autoroutes.broken.json (plus a timestamped sibling for any later, different corruption)} and never saved
- * over - the same rule {@code routes/RouteStore} and {@code posmsg/PosmsgConfig} follow.
+ * Loading is defensive because the file is shared: counts and lengths are capped, absurd coordinates dropped, a
+ * malformed node skipped, and a file that fails to parse is copied aside as {@code killer560smod-autoroutes.broken.json}
+ * (timestamped for a later different corruption) and never saved over.
  */
 public final class RouteStore {
 
@@ -111,10 +107,6 @@ public final class RouteStore {
     public static void load() {
         RouteStore store = new RouteStore();
         Path file = routesFile();
-        // Total legacy START/AWAIT nodes folded onto modifiers across every route (see migrateLegacyMarkers) -
-        // if any file's routes actually changed shape, the file itself is resaved once below so the next load
-        // (and the next friend it's shared with) reads the new schema straight away instead of re-migrating
-        // every single time.
         int migratedTotal = 0;
         if (Files.exists(file)) {
             try {
@@ -160,16 +152,10 @@ public final class RouteStore {
                 store.routes.clear();
                 LOGGER.warn("[AutoRoutes] Failed to parse {} - backing it up, nothing will be saved over it", FILE_NAME, e);
                 try {
-                    // One backup per broken file, not one per reload: /ar reload and every profile switch
-                    // come back through here, and the original is already safe after the first copy
-                    // (2026-09-16 review).
                     Path backup = file.resolveSibling("killer560smod-autoroutes.broken.json");
                     if (!Files.exists(backup)) {
                         Files.copy(file, backup);
                     } else if (Files.mismatch(file, backup) != -1L) {
-                        // A DIFFERENT corruption than the one already kept. Skipping it meant the next
-                        // /ar add cleared parseFailed and saved straight over it, losing the file with no
-                        // backup at all (2026-09-16 review).
                         Files.copy(file, file.resolveSibling(
                                 "killer560smod-autoroutes.broken-" + System.currentTimeMillis() + ".json"));
                     }
@@ -222,8 +208,7 @@ public final class RouteStore {
     }
 
     /**
-     * Routes another feature supplies for rooms this file has none for (Auto Trap's trap routes, 2026-10-06). Never used
-     * while recording, so a new recording never starts from someone else's route.
+     * Routes another feature supplies for rooms this file has none for (Auto Trap's). Never used while recording.
      */
     private static volatile java.util.function.Function<String, Route> overlay;
 
@@ -232,9 +217,8 @@ public final class RouteStore {
     }
 
     /**
-     * @return the route for this room, or null. The overlay (Auto Trap, when on and holding a route for this trap room in
-     * its current mode) wins over his own: it is the mode he or Dungeon Autopilot picked. Auto Trap offers its bundled
-     * route only for a room he has no own route for ({@code AutoTrap.overlayFor}). Never while recording.
+     * @return the route for this room, or null. The overlay (Auto Trap's, for a room he has no own route for) wins
+     * over his own. Never while recording.
      */
     public Route forRoom(String roomName) {
         if (roomName == null) {
@@ -370,20 +354,9 @@ public final class RouteStore {
     }
 
     /**
-     * Folds an old routes file's {@code START} / {@code AWAIT} nodes onto the modifier fields of a real node,
-     * per the redesign: "start should not be a node ... /ar add etherwarp start await:2" (killer560). Per
-     * {@link RouteExecutor#tickAction}, a {@code START} node already played back exactly like a {@code WALK}
-     * node (a no-op pass-through), and an {@code AWAIT} node blocked playback until its condition was met and
-     * THEN let the next node run - so folding either one onto "whichever node plays right after it" preserves
-     * exactly what the old file did, just without the marker taking up a slot of its own.
-     * <p>
-     * Two markers recorded back-to-back (same {@code pathIndex} - e.g. an await added the instant recording
-     * started, right after the automatic start node) fold onto the SAME following real node, which is exactly
-     * the combined {@code start await:<n>} syntax the new command produces. A marker with nothing real after it
-     * (the route's last node, or a route that is nothing but markers) keeps its own position instead and just
-     * becomes a {@code WALK} node carrying the flag - never dropped.
-     * @return how many legacy nodes this route had (0 when there was nothing to migrate, so the caller can
-     * decide whether the file needs resaving).
+     * Folds an old routes file's {@code START} / {@code AWAIT} nodes onto the modifier fields of the node that plays
+     * right after them (back-to-back markers fold onto the same node). A marker with nothing real after it becomes
+     * a {@code WALK} node carrying the flag. @return how many legacy nodes this route had.
      */
     private static int migrateLegacyMarkers(Route route) {
         List<RouteNode> ordered = route.nodesInPathOrder();
@@ -405,8 +378,6 @@ public final class RouteStore {
                 }
             }
             if (target == null) {
-                // Nothing real follows it - keep its own spot, just retyped (see the method doc: this is
-                // exactly what a lone START node already behaved like).
                 marker.type = RouteNode.Type.WALK;
                 target = marker;
             } else {
@@ -414,8 +385,6 @@ public final class RouteStore {
             }
             if (kind == RouteNode.Type.START) {
                 if (keptStartNode != null) {
-                    // More than one legacy START in a hand-edited file - Route#startNode() only ever
-                    // recognized one anyway, so keep the one that plays latest, same as before.
                     keptStartNode.start = false;
                 }
                 target.start = true;
@@ -458,7 +427,6 @@ public final class RouteStore {
         }
         n.item = cleanString(ConfigJson.getString(o, "item", null), MAX_ITEM_ID);
         n.command = cleanString(ConfigJson.getString(o, "command", null), MAX_COMMAND);
-        // A jump node saved before the count existed (killer560, 2026-10-12) jumps once, as it always did.
         n.jumpCount = Math.max(RouteNode.MIN_JUMPS, Math.min(RouteNode.MAX_JUMPS, ConfigJson.getInt(o, "jumps", 1)));
         // A trap room's boxed node of any other type (RouteNode#trapBox) keeps its W x L under the same keys as an align.
         n.trapBox = type != RouteNode.Type.ALIGN && ConfigJson.getBool(o, "box", false);
@@ -644,12 +612,9 @@ public final class RouteStore {
     private static JsonObject writeNode(RouteNode n) {
         JsonObject o = new JsonObject();
         o.addProperty("type", n.type.name());
-        // Six places, AP3's figure, written through the same helper a node is rounded with when it is placed or
-        // edited (RouteNode.roundToSaved) - so what is in memory before a reload is what comes back after one.
         o.addProperty("x", RouteNode.roundSaved(n.x));
         o.addProperty("y", RouteNode.roundSaved(n.y));
         o.addProperty("z", RouteNode.roundSaved(n.z));
-        // 5 places, as AP3: 1 place drifted an etherwarp about 0.05 blocks at 60 (testkit logic suite, 2026-10-04).
         o.addProperty("yaw", RouteNode.roundSaved(n.yaw));
         o.addProperty("pitch", RouteNode.roundSaved(n.pitch));
         o.addProperty("at", n.pathIndex);
@@ -665,8 +630,6 @@ public final class RouteStore {
         if (n.colour != null) {
             o.addProperty("colour", String.format(Locale.ROOT, "#%08X", n.colour));
         }
-        // Modifiers (killer560's redesign - see RouteNode's start/awaitEnabled fields): apply to any node type,
-        // so they're written outside the type switch below, sparse like radius/color just above.
         if (n.start) {
             o.addProperty("start", true);
         }
@@ -700,7 +663,6 @@ public final class RouteStore {
             o.addProperty("length", round(n.alignLength, 2));
         }
         if (n.type == RouteNode.Type.PATH && !n.pathHops.isEmpty()) {
-            // The saved warps (see RouteNode#pathHops) - planned once, replayed every run.
             o.addProperty("planFrom", String.format(Locale.US, "%.6f %.6f %.6f", n.planFromX, n.planFromY, n.planFromZ));
             o.addProperty("planTo", String.format(Locale.US, "%.6f %.6f %.6f", n.planToX, n.planToY, n.planToZ));
             o.addProperty("planBreakers", n.planBreakers);
@@ -713,7 +675,6 @@ public final class RouteStore {
             o.add("hops", hops);
         }
         if (n.type == RouteNode.Type.PATH && !n.walkSteps.isEmpty()) {
-            // The saved trap-room walk (see RouteNode#walkSteps) - planned once by AP3, replayed every run.
             o.addProperty("walkFrom", String.format(Locale.US, "%.6f %.6f %.6f %.6f %.6f %.6f %d", n.walkFromX,
                     n.walkFromY, n.walkFromZ, n.walkFromVX, n.walkFromVY, n.walkFromVZ, n.walkFromGround ? 1 : 0));
             o.addProperty("walkSrc", String.format(Locale.US, "%.6f %.6f %.6f", n.walkSrcX, n.walkSrcY, n.walkSrcZ));

@@ -7,14 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Where a room's clear spends its ticks (killer560, 2026-10-20: "the best legit players clear rooms faster than solo Auto
- * Clear, purely because of mob-kill speed"). One clock per room Auto Clear works on, started on the first tick the clear
- * itself owns (he is in the room, or a mob of it is in sight from where he stands - never the trip TO the room, which is
- * the route side's business), and ended when the room is cleared, done without a map or given up. Every running tick in
- * between goes into exactly one bucket, so the buckets add up to the room's ticks, and the line it logs is what to read:
- * <pre>[AutoClear] room time: Mossy 143 ticks (cleared): trips 3 (38 ticks, 6 warps), firing 21, turning 9, swap 3, ...</pre>
- * Trips are also logged one by one ({@code [AutoClear] trip time:}) with the estimate they were chosen on, so a price
- * that is off shows up as the difference between the two figures.
+ * Where a room's clear spends its ticks. One clock per room, started when the clear itself owns the tick (not the trip
+ * to the room) and ended when cleared, done without a map or given up. Each tick goes into exactly one bucket.
  */
 public final class RoomClock {
 
@@ -168,7 +162,7 @@ public final class RoomClock {
         LOGGER.info(String.format(Locale.US, "[AutoClear] room time: %s %d ticks (%s; last death %d): trips %d"
                         + " (%d ticks, %d warp use(s)), weapon uses %d, kills %d%s", room, total, how, lastDeath, trips,
                 tripTicks, tripWarps, weaponUses, kills, sb));
-        // Cleared with no kill of ours is an insta clear, not what the room costs to clear (instapick-1202).
+        // Cleared with no kill of ours is an insta clear, not what the room costs to clear.
         if ("cleared".equals(how) && kills > 0) {
             RoomCosts.record(room, total / 20.0);
         }

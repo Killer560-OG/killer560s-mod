@@ -20,8 +20,7 @@ import java.util.Map;
  * Persisted Automatic Ability Cooldowns settings ({@code killer560smod-abilitycooldown.json}).
  * <p>
  * Ships OFF, like every other new feature. Reads go through {@link ConfigJson} per key so one malformed
- * value can never wipe the rest of the file (2026-09-15 persistence audit), and every GUI change calls
- * {@link #save()} at the call site (killer560's settings-persistence rule).
+ * value can never wipe the rest of the file, and every GUI change calls {@link #save()} at the call site.
  * <p>
  * The per-ability on/off switches live in a nested {@code abilities} object keyed by
  * {@link ItemAbility#configKey()}, so adding, removing or renaming an entry in {@link ItemAbility} can
@@ -56,8 +55,7 @@ public final class AbilityCooldownConfig {
     private boolean actionBarDetection = true;
     private int clickWindowMs = 400;
 
-    // killer560, 2026-09-21: "implement auto mage reduction detection and class detection" - class detection
-    // is free from PartyTracker.selfClass() (see AbilityCooldownState#multiplier), same as RagAxeConfig. The
+    // Class detection is free from PartyTracker.selfClass() (see AbilityCooldownState#multiplier), same as RagAxeConfig. The
     // reduction's SIZE stays a setting because Hypixel never sends the real class-level-scaled number; 25 is
     // the commonly quoted base, same default RagAxeConfig uses.
     private boolean mageReduction = false;
@@ -94,11 +92,10 @@ public final class AbilityCooldownConfig {
                 cfg.actionBarDetection = ConfigJson.getBool(root, "actionBarDetection", cfg.actionBarDetection);
                 cfg.clickWindowMs = clampClickWindow(ConfigJson.getInt(root, "clickWindowMs", cfg.clickWindowMs));
                 cfg.mageReduction = ConfigJson.getBool(root, "mageReduction", cfg.mageReduction);
-                // Migration (2026-09-21): "mageUniqueClass"/"mageClassLevel" used to feed the formula
-                // (50% unique / 25% otherwise, minus 1% per 2 levels) - now replaced by one flat percentage.
-                // A file saved before this change has no "mageCooldownReductionPercent" key yet, so recompute
-                // what it used to work out to and seed the new setting with that, instead of silently
-                // resetting anyone who already had this on to the 25% default.
+                // Migration: "mageUniqueClass"/"mageClassLevel" fed the old formula (50% unique / 25% otherwise,
+                // minus 1% per 2 levels), now one flat percentage. A file saved before that has no
+                // "mageCooldownReductionPercent" key, so seed it with what the formula worked out to instead of
+                // resetting to the 25% default.
                 float legacyDefault = cfg.mageCooldownReductionPercent;
                 if (root.has("mageUniqueClass") || root.has("mageClassLevel")) {
                     boolean legacyUnique = ConfigJson.getBool(root, "mageUniqueClass", true);

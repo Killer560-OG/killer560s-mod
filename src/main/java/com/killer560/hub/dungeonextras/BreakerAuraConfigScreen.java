@@ -14,18 +14,10 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * "Choose Breaker Aura Config" - killer560: "breaker aura also needs an option to swap between breaker auras just
- * like the auto routes can swap. with the same easy copy and whatnot." Same panel {@link com.killer560.hub.ap3.Ap3ConfigScreen}
- * uses for "Choose AP3 Config": one row per config file in {@link BreakerAuraStore#directory()} with the one in
- * use marked, a Delete button per row (refused on the active config and on the last config left -
- * {@link BreakerAuraStore#delete}), a name box + New Config, Done.
- * <p>
- * Every change goes through {@link BreakerAuraStore#select} / {@link BreakerAuraStore#createConfig} /
- * {@link BreakerAuraStore#delete} - the same code the store itself uses - so picking a file here persists it
- * ({@link DungeonExtrasConfig#getBreakerAuraConfigFile()}) and reloads it at once; a name is checked by
- * {@link BreakerAuraStore#validateConfigName} (plain file name, safe characters, never an existing file) and the
- * reason is shown on the panel when it is not accepted. Closing goes back to the mod menu, which rebuilds the
- * Breaker Aura tab so the button shows the new name.
+ * "Choose Breaker Aura Config": the same panel as {@link com.killer560.hub.ap3.Ap3ConfigScreen}, one row per config file in
+ * {@link BreakerAuraStore#directory()} with the active one marked, a Delete button per row (refused on the active and the last
+ * config), a name box + New Config, Done. Changes go through {@link BreakerAuraStore#select} / {@link BreakerAuraStore#createConfig}
+ * / {@link BreakerAuraStore#delete}; a refused name shows its reason on the panel.
  */
 public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen {
 
@@ -104,12 +96,10 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
             SettingsButtonWidget del = SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {
                         String error = BreakerAuraStore.delete(name);
                         status = error != null ? "§c" + error : "§aDeleted " + name;
-                        // scrollRow is re-clamped to the fresh (shorter) list at the top of init(), so nothing
-                        // extra is needed here even though one fewer row now exists.
+                        // scrollRow is re-clamped to the fresh list at the top of init().
                         rebuildWidgets();
                     }).bounds(x + selW + GAP, y, DEL_W, ROW).build();
-            // Refused on the active config (switch away first) and when it is the only one left - same two rules
-            // BreakerAuraStore.delete enforces, so a disabled button never surprises with a reason it never shows.
+            // Refused on the active config and on the only one left, the same rules BreakerAuraStore.delete enforces.
             del.active = !isActive && names.size() > 1;
             this.addRenderableWidget(del);
             y += ROW + GAP;
@@ -147,8 +137,8 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): panel and header bar, the title in the cheat red (a cheat-only
-        // screen), the folder under it, the config rows as the menu's raised buttons.
+        // The menu theme: panel and header bar, the title in the cheat red (a cheat-only screen), the folder under it, the
+        // config rows as the menu's raised buttons.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);

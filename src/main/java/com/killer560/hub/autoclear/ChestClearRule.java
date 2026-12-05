@@ -15,22 +15,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * killer560's rule (2026-10-20): once Auto Clear or Auto Secret has grabbed a mob room's secret chest, that room counts as
- * cleared in their eyes. Not at once - the room's mobs still need a moment to show or die - but {@link #LEAVE_TICKS} after
- * the chest, so either may leave it then. If the map still does not show it cleared {@link #RETURN_TICKS} after the chest,
- * it stops counting as cleared and they may come back to it, once per room per run; after that only the map decides.
- * <p>
- * The chest is the one Auto Routes' run memory records ({@code RouteRunMemory.gotSecret}, a chest click of his while Auto
- * Clear or Auto Secret runs: a route node's, Secret Aura's under them, Auto Clear's). A run is the live map's reset
- * generation in one world, as for the run memory. Every decision is logged once. Client thread.
+ * Once Auto Clear or Auto Secret has grabbed a mob room's secret chest, that room counts as cleared {@link #LEAVE_TICKS}
+ * after it. If the map still does not show it cleared {@link #RETURN_TICKS} after, they may come back once per room per run.
+ * Client thread.
  */
 public final class ChestClearRule {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autoclear");
 
-    /** "A few seconds" after the chest before the room counts as cleared (killer560: not immediately). */
+    /** "A few seconds" after the chest before the room counts as cleared. */
     public static final int LEAVE_TICKS = 3 * 20;
-    /** Still not cleared on the map this long after the chest: it may be come back to, once (killer560: 30 seconds). */
+    /** Still not cleared on the map this long after the chest: it may be come back to, once (30 seconds). */
     public static final int RETURN_TICKS = 30 * 20;
 
     private enum State { WAITING, CLEARED, RETURNED }
@@ -179,17 +174,9 @@ public final class ChestClearRule {
     private static final java.util.Set<String> comeBacksTaken = new java.util.HashSet<>();
 
     /**
-     * killer560, 2026-10-20: "sometimes it is still leaving behind a random room uncleared and going back at the very end
-     * way out of its way". The come-back is taken while he is still near the room, not 30 s on from across the floor: a
-     * room this rule holds that the map does not show cleared, within one room of {@code here}, is handed back when the
-     * next pick ({@code next}, -1 for none) is not it -
-     * <ul>
-     *   <li>counted as cleared for its chest (past {@link #LEAVE_TICKS}) and the next pick is two or more rooms from it:
-     *       its come-back falls due now, before the run leaves its neighborhood (it then counts as uncleared, once);</li>
-     *   <li>already due (the 30 s passed) and he is near it again: it goes first, rather than wherever its order puts it.</li>
-     * </ul>
-     * Only rooms {@code allowed} passes (the ones the caller would clear; null for any). Each room at most once a run;
-     * after that only the map decides, as before. Null when there is none.
+     * Hands back a room this rule holds that the map does not show cleared, within one room of {@code here}, when the next
+     * pick ({@code next}, -1 for none) is not it: past {@link #LEAVE_TICKS} with the next pick two or more rooms away, or
+     * already due and near again. Only rooms {@code allowed} passes (null = any). Null when there is none.
      */
     public static String comeBackNear(DungeonLayout layout, int here, int next, java.util.function.IntPredicate allowed) {
         check();
@@ -278,9 +265,8 @@ public final class ChestClearRule {
     }
 
     /**
-     * The come-back falls due now, not 30 s after the chest: {@code name} holds the key to a shut door nobody has a key
-     * for, and that key drops only at the room's last starred death (simmobs2-1101: Waterfall counted as cleared for its
-     * chest, and Auto Secret waited 20 s at the wither door it opens). Once a run, like the timed one.
+     * Makes the come-back due now: {@code name} holds the key to a shut door nobody has a key for, and it drops only at
+     * the room's last starred death. Once a run.
      * @return true when the room was counted as cleared for its chest and is not any more
      */
     public static boolean returnNow(String name, String why) {
@@ -297,10 +283,8 @@ public final class ChestClearRule {
     }
 
     /**
-     * killer560, 2026-11-29: Red Green's chest was taken with 17 starred mobs alive and blood was opened 25 s later, before
-     * its 30 s come-back fell due. When nothing else is left to do (the Autopilot's last pick, Auto Clear's end), every room
-     * counted as cleared for its chest that the map does not show cleared is due its come-back NOW (once a run, like the
-     * timed one).
+     * When nothing else is left, every room counted as cleared for its chest that the map does not show cleared is due its
+     * come-back now (once a run).
      * @return the rooms handed back, in order; empty when none
      */
     public static List<String> releaseHeld(DungeonLayout layout) {

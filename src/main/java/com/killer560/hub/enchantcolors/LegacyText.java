@@ -11,18 +11,10 @@ import java.util.Optional;
 import com.killer560.hub.util.ChatColors;
 
 /**
- * Flattens a lore {@link Component} back into a legacy "§"-coded string and back again.
- * <p>
- * Hypixel writes lore as 1.8 "§"-coded text; by the time it reaches the client it has been split into
- * styled component children. The enchant parser runs its patterns against the re-flattened,
- * codes-intact form (its {@code formattedTextCompat()}) for exactly this reason - the enchant NAME and its
- * color have to be matched together, and the real strings contain duplicated/garbage runs like
- * {@code §5§r§d§l§r§d§lUltimate Wise V}. Same idea here.
- * <p>
- * Rebuilding is safe because Minecraft's own {@code StringDecomposer} still interprets "§" codes inside a
- * literal component (which is why every settings label in this mod can write {@code "§aON"}), and because a
- * legacy COLOR code resets bold/italic - so a rebuilt line that starts with a color code renders exactly
- * the way Hypixel's own line did.
+ * Flattens a lore {@link Component} back into a legacy "§"-coded string and back again. Hypixel lore reaches the client split
+ * into styled children; the enchant parser matches name and color together on the re-flattened, codes-intact form. Rebuilding
+ * is safe because {@code StringDecomposer} still reads "§" codes in a literal component, and a legacy color code resets
+ * bold/italic.
  */
 public final class LegacyText {
 
@@ -48,8 +40,7 @@ public final class LegacyText {
             return "";
         }
         StringBuilder out = new StringBuilder();
-        // visit(...) walks the whole tree with each child's style already resolved against its parents, so
-        // the styles seen here are the effective ones - no manual style merging needed.
+        // visit(...) walks the tree with each child's style resolved against its parents, so no manual style merging.
         component.visit((Style style, String text) -> {
             if (!text.isEmpty()) {
                 appendCodes(out, style);
@@ -67,8 +58,7 @@ public final class LegacyText {
             // A color code clears every other legacy flag, so it must come first.
             out.append('§').append(code.charValue());
         } else if (color != null) {
-            // Truecolor (no legacy equivalent): reset, then let the flags below re-apply. Hypixel lore never
-            // uses these, but another mod's injected line might.
+            // Truecolor (no legacy equivalent): reset, then let the flags below re-apply.
             out.append('§').append(ChatColors.code(ChatFormatting.RESET));
         }
         if (style.isObfuscated()) {
@@ -89,13 +79,9 @@ public final class LegacyText {
     }
 
     /**
-     * The "§" codes still in effect at {@code index}, as a ready-to-emit prefix (e.g. {@code "§9"} or
-     * {@code "§d§l"}). Used to re-state a color explicitly on an enchant we are NOT recoloring: once an
-     * earlier enchant on the same line has been given a new code, any following text without a code of its
-     * own would otherwise inherit it.
-     *
-     * @return the prefix, {@code "§r"} if formatting is active but no color was ever set, or {@code ""} if
-     *         nothing is in effect at all.
+     * The "§" codes still in effect at {@code index}, as a prefix (e.g. {@code "§9"}, {@code "§d§l"}), to re-state a color on an
+     * enchant we are NOT recoloring (else it would inherit the earlier enchant's new code). {@code "§r"} if formatting is
+     * active but no color was set, {@code ""} if nothing is.
      */
     public static String activeCodesAt(String legacy, int index) {
         char color = 0;

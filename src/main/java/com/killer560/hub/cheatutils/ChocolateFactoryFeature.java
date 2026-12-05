@@ -16,9 +16,7 @@ import com.killer560.hub.compat.McCompat;
 /**
  * Auto Chocolate Factory (BSD-3-Clause).
  * Only runs while the open container is titled exactly "Chocolate Factory". What is where comes from
- * {@link ChocolateFactoryMenu}, the reader the legit helper uses too (killer560, 2026-10-11: "It will click the cookie
- * but does nothing else. I think the menu has changed" - it had: the Time Tower moved 39 -> 38 and the Coach 42 -> 41,
- * and 42 is now a menu button).
+ * {@link ChocolateFactoryMenu}, the reader the legit helper uses too.
  * <ul>
  * <li>One action per random [min,max] delay, in priority order: activate the Time Tower (right-click) when it has a
  * charge and is inactive; claim a stray (top three rows, "CLICK ME!" / "Golden Rabbit"); click the chocolate.</li>
@@ -109,7 +107,7 @@ public final class ChocolateFactoryFeature {
         }
 
         // Both timers claim the tick through the gate, so a cookie click and a purchase never share a tick, and a
-        // denied tick leaves its timer where it was (2026-09-21 gate audit).
+        // denied tick leaves its timer where it was.
         if (now >= nextActionMs) {
             Boolean sent = null; // null = nothing was due to click at all
             if (cfg.isCfAutoTimeTower() && state.timeTowerReady()) {
@@ -161,9 +159,8 @@ public final class ChocolateFactoryFeature {
         if (slot < 0 || slot >= 54 || ChocolateFactoryMenu.DESTRUCTIVE_SLOTS.contains(slot)) {
             return false;
         }
-        // The action and upgrade timers are independent, so a purchase could follow a chocolate click on the very
-        // next client tick, and two client ticks can reach the server inside one of its ticks: testkit 754 saw two
-        // clicks in one server tick that way. Leave at least one empty tick between any two clicks.
+        // The two timers are independent and two client ticks can reach the server inside one of its ticks: leave at
+        // least one empty tick between any two clicks.
         if (ticks - lastClickTick < 2) {
             return false;
         }

@@ -16,13 +16,9 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Custom Mage Beam - port of (origin/26.1.2). The Mage beam arrives as a run of
- * {@code ClientboundLevelParticlesPacket}s with {@code ParticleTypes.FIREWORK}, spaced ~0.5 blocks along a straight
- * line, sent within one tick of each other. Consecutive collinear points (|dot| &gt; 0.99, &lt; 0.5 blocks from the
- * current end, &lt;= 1 tick apart) extend the same beam; anything else starts a new one. Hypixel sends every beam
- * twice, so exact duplicate points are ignored. A beam renders once it has at least 6 points, as a single line
- * from its first to its last point. Firework particle packets are canceled while in a dungeon if Hide Particles
- * is on (reference cancels unconditionally).
+ * Custom Mage Beam: the beam arrives as a run of FIREWORK {@code ClientboundLevelParticlesPacket}s ~0.5 blocks apart along
+ * a line. Collinear points close in time extend one beam (Hypixel sends each twice, so duplicates are ignored); it
+ * renders from 6 points. Firework particle packets are canceled in a dungeon if Hide Particles is on.
  */
 public final class MageBeamFeature {
 
@@ -130,7 +126,7 @@ public final class MageBeamFeature {
             return false;
         }
         onPoint(new Vec3(McPackets.particleX(packet), McPackets.particleY(packet), McPackets.particleZ(packet)));
-        // Custom Mage Beam on means the vanilla firework particles are always hidden (killer560, 2026-10-18).
+        // Custom Mage Beam on means the vanilla firework particles are always hidden.
         return true;
     }
 
@@ -197,21 +193,14 @@ public final class MageBeamFeature {
             if (alpha <= 0.01f) {
                 continue;
             }
-            // Width used to be handed straight to the GL line width, which a core profile clamps to 1px -
-            // killer560 (2026-09-20): "make it so the width is much more impactful". The beam body is a real
-            // world-space solid whose thickness the slider actually controls; the thin line stays as a core so a
-            // low width still reads at range, where a 5cm solid is under a pixel wide.
-            // 2026-10-18: "should not rotate as I run around it" - the body used to be one quad turned to face the
-            // camera, so it swung round with every step. It is now fixed to the beam (see beamQuads).
+            // The body is a real world-space solid fixed to the beam (the GL line width clamps to 1px, and a camera-facing quad
+            // swung round with every step); the thin line stays as a core so a low width still reads at range.
             int mode = cfg.getMageBeamColorMode();
             beam.quads(shape, widthBlocks);
             if (prepareBody(beam, cam, widthBlocks, cfg.getMageBeamColor(), cfg.getMageBeamColor2(), mode, alpha, now)) {
                 McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.FILLED, beam.draw);
             }
-            // The core line only where the body is too thin to see (killer560, 2026-11-01: with Flat and a wide beam "the
-            // very middle is still a bit darker than the rest ... for all variants"): the 2 px core was drawn over the
-            // body in the same translucent color, so wherever both showed, the middle doubled up. Now it is drawn only
-            // while the body is under 2 px on screen, at range or at the thinnest widths.
+            // The core line shows only where the body is under 2 px on screen, else its middle doubles up in the same color.
             // beam.core is only replaced, never changed, so the render callback may read it later in the frame (26.2).
             if (coreNeeded(context, beam.min(), beam.max(), widthBlocks)) {
                 float[] c = colorAt(cfg.getMageBeamColor(), cfg.getMageBeamColor2(), mode, 0f, now);
@@ -281,10 +270,8 @@ public final class MageBeamFeature {
     }
 
     /**
-     * The beam body's faces for {@code shape}, as quads of four world-space corners. Nothing here knows where the camera
-     * is, which is the point: the cross-section is laid out from the beam's own axis and the world's up, so walking round
-     * the beam never turns it. Square is four faces round the axis (a square beam coming out), Flat one horizontal ribbon,
-     * Cylinder an eight-sided prism. A vertical beam, which has no side to call "up", uses world X as its reference.
+     * The beam body's faces for {@code shape}, as quads of four world-space corners, laid out from the beam's own axis and
+     * the world's up so walking round never turns it. Square: four faces; Flat: one ribbon; Cylinder: an eight-sided prism.
      */
     public static List<Vec3[]> beamQuads(Vec3 start, Vec3 end, int shape, float widthBlocks) {
         List<Vec3[]> quads = new ArrayList<>();
@@ -323,9 +310,8 @@ public final class MageBeamFeature {
     private static final int ROTATING_PIECES = 24;
 
     /**
-     * No part of the body is drawn within this many blocks (plus the body's own half diagonal) of the camera
-     * (magebeamfade-1109). His own shot starts at his eye, so the body's near end sat inside the near plane and each
-     * face became one huge flat triangle from the crosshair to the screen's corner (the "orange wedge" he saw fading).
+     * No part of the body is drawn within this many blocks (plus its half diagonal) of the camera: his shot starts at his
+     * eye, and a body end inside the near plane became one huge flat triangle.
      */
     static final double NEAR_CLEAR = 1.0;
 
@@ -415,10 +401,7 @@ public final class MageBeamFeature {
         return n;
     }
 
-    /**
-     * Packed ARGB at each piece boundary, all at one alpha. The faces used to be drawn twice (both windings, but the
-     * fill type does not cull), which doubled every face's coverage; one draw at {@code 1 - (1 - a)^2} looks the same.
-     */
+    /** Packed ARGB at each piece boundary, all at one alpha (one draw at {@code 1 - (1 - a)^2}, as the fill type does not cull). */
     private static int fillColors(int c1, int c2, int mode, float a, long now, int[] out) {
         int pieces = mode == DungeonExtrasConfig.BEAM_COLOR_ROTATING ? ROTATING_PIECES : 1;
         int alpha = Math.round((1f - (1f - a) * (1f - a)) * 255f) << 24;
@@ -429,10 +412,8 @@ public final class MageBeamFeature {
     }
 
     /**
-     * Writes the body: only the faces that face the camera (a convex body's front faces never overlap on screen, so the
-     * beam has one even alpha everywhere and its fade dims it evenly), each cut to the clear spans and, for Rotating,
-     * into pieces, plus the end caps that face the camera (a cut end left open showed as a notch). Each quad's corners
-     * 0 and 3 are at the beam's start and 1 and 2 at its end.
+     * Writes the body: only the faces that face the camera, each cut to the clear spans and, for Rotating, into pieces,
+     * plus the end caps that face the camera. Each quad's corners 0 and 3 are at the beam's start and 1 and 2 at its end.
      */
     static void emitBody(List<Vec3[]> quads, Vec3 start, Vec3 end, double cx, double cy, double cz, double[] spans,
                          int spanCount, int[] cols, int pieces, Sink out) {

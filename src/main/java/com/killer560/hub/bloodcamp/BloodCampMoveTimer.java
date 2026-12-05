@@ -18,42 +18,18 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * "Kill Popup" - killer560 (2026-09-21): "make it so it gives a hud popup saying kill as an option for time to kill
- * to skip dialogue."
+ * "Kill Popup": predicts when the Watcher moves and shows "KILL" then, so killing the remaining mobs skips his closing
+ * dialogue. Since SkyBlock 0.27.2 every Watcher moves at a fixed time per floor after his greeting
+ * ({@link #fastWatcherMoveTicks}, timed on {@link #elapsedSinceGreeting}); the old gap bucket table is unused.
  * <p>
- * The signal is not the mobs, it is the Watcher's own schedule. He greets the room with one of
- * {@link #BLOOD_OPEN} when the blood door opens, and says {@link #BLOOD_MOVE} ("Let's see how you can handle this.")
- * when he sends the last wave out. From the gap between those two lines the moment he MOVES can be predicted, and
- * killing the remaining mobs on that moment is what skips his closing dialogue. The bucket table below is the same
- * one the {@code features/dungeon/BloodTimer} and the {@code dungeon/BloodCamp} use (both
- * javap-read on the real jars, 2026-09-21, and they agree constant for constant):
- * <pre>
- *   gap 31-34s -&gt; he moves 36s after the greeting     gap 25-28s -&gt; 30s
- *   gap 28-31s -&gt; 33s                                 gap 22-25s -&gt; 27s
- *   gap 1-22s -&gt; 24s anything else -&gt; gap + 3s (the generalization)
- * </pre>
- * i.e. the move lands on the next 3-second boundary a couple of seconds after the last wave goes out. The reference fires
- * its own "Kill Blood" title 150 ms (3 ticks) before that instant; that lead is {@link BloodCampConfig#getKillPopupLeadTicks()}
- * here so killer560 can tune it against his own ping instead of living with a hardcoded number.
- * <b>The table is no longer used</b> (bctrig-1104): since SkyBlock 0.27.2 every Watcher moves at a fixed time per floor
- * after his greeting whatever the gap ({@link #fastWatcherMoveTicks}), timed on {@link #elapsedSinceGreeting}.
- * <p>
- * Timed in {@code ClientLevel#getGameTime()} ticks, not wall clock, for the same reason the rest of this feature is:
- * it is the one clock the Watcher and this mod share. Unlike the reference there is no separate server-time mark to take a
- * client/server drift correction from, so the prediction carries whatever drift the tick clock has - flagged, not
- * fixed, because it cannot be checked without a live blood room.
- * <p>
- * Also owns {@link #isFirstSpawns()}: the Watcher's first wave settles 40 ticks slower than every later one, and that
- * "first" state ends exactly on the {@link #BLOOD_MOVE} line (the reference sets its own {@code firstSpawns = false} on that
- * same line). {@link BloodCampFeature} used to clear its own copy after the first tracked mob instead, which made
- * every other mob of the first wave count down two seconds early.
+ * Timed in game ticks, the one clock the Watcher and this mod share. Also owns {@link #isFirstSpawns()}: the first wave
+ * settles 40 ticks slower, and that state ends on the {@link #BLOOD_MOVE} line.
  */
 public final class BloodCampMoveTimer {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bloodcamp");
 
-    /** The Watcher's greeting when the blood door opens - verbatim from the {@code BLOOD_START_REGEX}
-     *  (the same list {@code splittimers.SplitTimersFeature} already matches on). */
+    /** The Watcher's greeting when the blood door opens (the {@code BLOOD_START_REGEX} list {@code splittimers.SplitTimersFeature} matches). */
     private static final Pattern BLOOD_OPEN = Pattern.compile(
             "^\\[BOSS] The Watcher: (Congratulations, you made it through the Entrance\\.|Ah, you've finally arrived\\.|"
                     + "Ah, we meet again\\.\\.\\.|Ah, we meet again\\. As I foresaw\\.\\.\\.|So you made it this far\\.\\.\\. interesting\\.|"
@@ -61,9 +37,7 @@ public final class BloodCampMoveTimer {
                     + "I'm starting to get tired of seeing you around here\\.\\.\\.|Oh\\.\\. hello\\?|"
                     + "Things feel a little more roomy now, eh\\?)$");
 
-    /** Any Watcher line. The reference 1.2.9 {@code DungeonListener} takes the FIRST of these in a run as the blood
-     *  opening ({@code watcherMessageRegex}, which posts its new {@code BloodOpenEvent}), so a greeting text this list
-     *  does not know yet - 0.27.2 already changed one - still starts the clock. */
+    /** Any Watcher line: the first in a run counts as the blood opening, so a greeting text not in the list still starts the clock. */
     private static final Pattern WATCHER_ANY = Pattern.compile("^\\[BOSS] The Watcher: .+$");
 
     /** The last wave going out - the {@code BLOOD_MOVE_REGEX}. */
@@ -76,8 +50,7 @@ public final class BloodCampMoveTimer {
     private static final int COUNTDOWN_SHOW_TICKS = 200;
 
     private static long bloodOpenTick = -1L;
-    /** {@code util.PerTickServerClock} at the greeting: every timing below counts server ticks since it, stalls left out
-     *  (2026-11-01, the reference times its move timer in server ticks too). */
+    /** {@code util.PerTickServerClock} at the greeting: every timing below counts server ticks since it, stalls left out. */
     private static long[] bloodOpenMark;
     private static long bloodOpenClock;
     /** Lag-free ticks after the greeting at which the Watcher moves, or -1 with no prediction. */
@@ -90,7 +63,7 @@ public final class BloodCampMoveTimer {
     private static long lastElapsed = -1L;
     private static long lastAtMs;
     /** A same-run rejoin may come ({@link DungeonRun#holding()}): the greeting is kept as these ticks at {@link #heldAtMs},
-     *  and put back on the new world's clocks with the time away added (the server kept ticking), or dropped with the run. */
+     *  put back on the new world's clocks with the time away added, or dropped with the run. */
     private static long heldElapsed = -1L;
     private static long heldAtMs;
 
@@ -98,8 +71,7 @@ public final class BloodCampMoveTimer {
     }
 
     static void register() {
-        // ChatObserver, not Fabric's CHAT/GAME: other implementations cancel and re-add boss lines, which
-        // skips Fabric's events for everyone else (see ChatObserver's class doc).
+        // ChatObserver, not Fabric's CHAT/GAME: other implementations cancel and re-add boss lines (see ChatObserver's class doc).
         ChatObserver.subscribe(BloodCampMoveTimer::onChat);
     }
 
@@ -130,12 +102,8 @@ public final class BloodCampMoveTimer {
 
     /**
      * Server ticks since the greeting, or -1 without one: the LOWER of the per-tick ping clock and the level's game time.
-     * Hypixel sends more pings than ticks in the Blood Room: his 2026-11-04 log has trusted windows of 20-24 pings per 20
-     * ticks, and over whole camps the ping clock ran up to 84 ticks ahead of the game time (00:09 camp: 417 pings to 333
-     * game ticks between the greeting and KILL, wall 16-18 s), so KILL came up to 4 s early in some camps and the "Last
-     * wave out" gap read 2-3 s long in others. The game time is the server's own tick count (set-time packets) and does
-     * not count extra pings; the ping clock stands still through a stall, where the game time runs on until the next
-     * set-time packet. Either one only ever runs AHEAD of the server, so the lower one is the server (bctrig-1104).
+     * Hypixel sends more pings than ticks in the Blood Room, so the ping clock can run ahead of the server; the game time
+     * (set-time packets) does not count extra pings but runs on through a stall. Each only runs ahead, so the lower is the server.
      */
     static long elapsedSinceGreeting() {
         long now = nowTick();
@@ -227,10 +195,7 @@ public final class BloodCampMoveTimer {
             }
             long elapsed = elapsedSinceGreeting();
             double gapSeconds = elapsed / 20.0;
-            // Every Watcher moves at the floor's fixed time now, whatever the gap (bctrig-1104; killer560, 2026-11-04: "some
-            // watchers the kill still comes up way too late"). In 25 camps of his 2026-11-03/04 logs the first skull after
-            // the move left the wall 446-474 game ticks after the greeting with gaps from 13.05 s to 22.35 s, the same for
-            // the gaps the old table took (18 s and up: 24-27 s, KILL 60 ticks late) as for the rest. The gap is logged only.
+            // Every Watcher moves at the floor's fixed time now, whatever the gap; the gap is logged only.
             moveAtElapsed = fastWatcherMoveTicks(com.killer560.hub.secrets.DungeonState.getFloor());
             LOGGER.info("[BloodCamp] Last wave out {} s after the greeting ({} game ticks, {} on the ping clock) on {} -> kill"
                             + " {} server ticks after the greeting ({} ticks away, {} ms of server lag left out).",
@@ -267,21 +232,16 @@ public final class BloodCampMoveTimer {
         }
     }
 
-    /** Kill time for a floor this cannot read, in ticks after the Watcher's first line: the reference 1.2.9
-     *  {@code dungeon/BloodCamp.kt} dropped the gap table (which this class's doc describes) and applies
-     *  its per-floor time to every run. Since bctrig-1104 so does this class: the old table's long-gap buckets put KILL
-     *  60 ticks after the Watcher had moved (see onChat). */
+    /** Kill time for a floor this cannot read, in ticks after the Watcher's first line (the per-floor time applies to every run). */
     static final int FAST_WATCHER_MOVE_TICKS = 400;
 
     /**
-     * The per-floor move times (its BloodCamp.kt {@code moveTimes}, "feat(BloodCamp): Watcher Move Timer",
-     * 2026-10-16, CC0): server ticks after the first Watcher line, indexed by floor number - Entrance 480, F1 600, F2-F4
-     * 500, F5-F6 470, F7 420 (Master Mode by the same number). It replaced the flat 400 ("watcher always moves after 400
-     * server ticks", 2026-10-05) this class had copied. A floor this cannot read keeps 400.
+     * The per-floor move times, in server ticks after the first Watcher line, indexed by floor number: Entrance 480, F1 600,
+     * F2-F4 500, F5-F6 470, F7 420 (Master Mode by the same number). A floor this cannot read keeps 400.
      */
     private static final int[] FLOOR_MOVE_TICKS = {480, 600, 500, 500, 500, 470, 470, 420};
 
-    /** Camp census (simblood-1110): skull trips since the greeting, and how many of them were first-wave. */
+    /** Camp census: skull trips since the greeting, and how many of them were first-wave. */
     private static int censusTrips;
     private static int censusFirst;
 
@@ -290,7 +250,7 @@ public final class BloodCampMoveTimer {
         if (firstWave) censusFirst++;
     }
 
-    /** The floor's Watcher move, in server ticks after the greeting (also the sim's camp, simblood-1110). */
+    /** The floor's Watcher move, in server ticks after the greeting (also the sim's camp). */
     public static int fastWatcherMoveTicks(String floor) {
         if (floor == null || floor.isEmpty()) {
             return FAST_WATCHER_MOVE_TICKS;
@@ -318,16 +278,9 @@ public final class BloodCampMoveTimer {
     }
 
     /**
-     * Whether Auto Blood Camp may attack yet: the kill timer - the moment this popup turns to "KILL" - moved by the
-     * Trigger Offset, has come (killer560, 2026-10-18: "Blood just attacked for triggerbot before the kill timer went
-     * off"). His log of that run: the Trigger Bot clicked at 19:19:53 on a mob's own countdown, in the same second the
-     * popup was armed 100 ticks out. Offset 0 opens on the tick "KILL" shows, -1 (the default) one tick after it, +2 two
-     * ticks before it.
-     * <ul>
-     *   <li>No greeting seen in this level (joined mid-blood, or a greeting another mod rewrote): there is no kill timer
-     *   to wait for, so this never holds anything back.</li>
-     *   <li>Greeting seen, last wave not out yet: the kill timer has not gone off, so nothing is attacked yet.</li>
-     * </ul>
+     * Whether Auto Blood Camp may attack yet: the kill timer (the moment this popup turns to "KILL") moved by the Trigger
+     * Offset has come. With no greeting seen in this level there is no kill timer, so nothing is held back; with the greeting
+     * seen and the last wave not out yet, nothing is attacked.
      */
     static boolean killTimerAllows(int lateTicks) {
         return ticksUntilKillOpen(lateTicks) <= 0;
@@ -354,8 +307,7 @@ public final class BloodCampMoveTimer {
         return moveAtElapsed - BloodCampConfig.getInstance().getKillPopupLeadTicks() + lateTicks - elapsed;
     }
 
-    /** The game tick the popup turns (or turned) to "KILL" (the predicted move less Kill Popup Lead, plus the server
-     *  lag since the greeting), or -1 with no prediction. */
+    /** The game tick the popup turns to "KILL" (the predicted move less Kill Popup Lead, plus the server lag since the greeting), or -1 with no prediction. */
     static long killShownTick() {
         if (moveAtElapsed < 0 || bloodOpenTick < 0) {
             return -1L;
@@ -386,8 +338,7 @@ public final class BloodCampMoveTimer {
         return cfg.isEnabled() && cfg.isKillPopup() && DungeonState.isInDungeon();
     }
 
-    /** "Kill in 3.4s", remembered for the last tick count: the number is a whole tick count, so it changes 20 times a
-     *  second while the popup is drawn every frame (a String.format per frame otherwise). */
+    /** "Kill in 3.4s", remembered for the last tick count: it changes 20 times a second while drawn every frame. */
     private static double lastCountdownTicks = Double.NaN;
     private static String lastCountdownText = "";
 
@@ -399,15 +350,12 @@ public final class BloodCampMoveTimer {
         return lastCountdownText;
     }
 
-    /** killer560, 2026-09-27: "make the kill timer thing larger" - multiplies the old 76x14 footprint the
-     *  centering math in {@link #render} was written for. */
+    /** Multiplies the old 76x14 footprint the centering math in {@link #render} was written for. */
     private static final float SCALE = 2.0f;
     private static final int BASE_W = 76;
     private static final int BASE_H = 14;
 
-    /** The Watcher's dialogue is the same on every floor, so this one is not restricted to F7/M7 the way the
-     *  mob tracking is. Registered into the HUD editor by {@code Killer560ModClient}; drawn in-game by
-     *  {@link BloodCampFeature}'s own Fabric HUD layer. */
+    /** Not restricted to F7/M7 (the Watcher's dialogue is the same on every floor). Registered into the HUD editor; drawn by {@link BloodCampFeature}'s HUD layer. */
     static final HudElement HUD = new HudElement() {
         @Override
         public String id() {
@@ -426,7 +374,6 @@ public final class BloodCampMoveTimer {
 
         @Override
         public int defaultY() {
-            // killer560, 2026-09-27: "in the top middle of the screen" (was 38% down - dead center).
             return 12;
         }
 
@@ -472,10 +419,7 @@ public final class BloodCampMoveTimer {
                 }
             }
             Minecraft client = Minecraft.getInstance();
-            // killer560, 2026-09-27: "with no background overlay" - the semi-transparent fill this used to
-            // draw behind the text is gone. The text itself is drawn scaled up around the box's own center,
-            // in the OLD 76x14 coordinate space (BASE_W/BASE_H), so the same centering math as before just
-            // ends up SCALE times bigger instead of being rewritten for the new footprint.
+            // The text is drawn scaled up around the box's own center in the old 76x14 coordinate space (BASE_W/BASE_H).
             HudSeen.markDrawn(id());
             graphics.pose().pushMatrix();
             graphics.pose().translate(x + width() / 2f, y + height() / 2f);

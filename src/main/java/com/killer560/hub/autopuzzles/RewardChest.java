@@ -17,28 +17,11 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Opens a puzzle's reward chest once the auto has solved it - the step Auto Water Board, Auto Ice Path and Auto Ice Fill
- * never took (killer560, 2026-10-15: "Auto ice path and auto water board do not claim there chest once it finishes.
- * Same with ice fill").
- *
- * <p>Why nothing took it before: Secret Aura skips Ice Path and Ice Fill outright ({@code SKIP_ROOMS}), and in Water
- * Board it waits for the puzzle to read solved on the tab list or the room to read cleared on the map
- * ({@code CHESTS_AFTER_SOLVE_ROOMS}) - so each of these autos ended standing next to a chest nobody would click. Here
- * the auto clicks it itself, whatever Secret Aura is set to: the nearest chest block in the room to where the puzzle
- * puts its reward ({@code anchorRel}), opened from where he stands when it is in reach, else after one etherwarp onto
- * a block that has it in reach. Every block it finds that way is clicked once each (Ice Fill holds two).
- *
- * <p>Nothing here waits on a clock. The chest is looked for every tick until it is there (a reward chest appears on
- * the solve, a tick or two after the last move); a click is retried only when the chest did not open after it. The body
- * is turned onto the chest the tick it becomes clickable (a landing, or in reach) and the click goes the next tick.
- *
- * <p>A click worked when the server's chest WINDOW arrives ({@link com.killer560.hub.util.ChestWindows}), whether or not
- * a screen shows: with Auto Close Chest on the packet is canceled and answered with a close, so no screen opens and the
- * lid is open for a tick at most. Reading only the screen and the lid, Auto Ice Path took his claimed chest for an
- * unopened one, clicked twice more and then waited half a minute for a chest to "appear" (killer560, 2026-10-15, "it
- * gets stuck on ice fill after grabbing the chest"). A click with no answer is retried once the answer is overdue - his
- * measured round trip plus any server stall, and the server's ack of the click in, not a fixed wait - and once a chest
- * has been found, finding no other ends the step at once.
+ * Opens a puzzle's reward chest once the auto has solved it (Auto Water Board, Ice Path, Ice Fill): Secret Aura skips
+ * those rooms, so the auto clicks the nearest chest to {@code anchorRel} itself, from where he stands or after one
+ * etherwarp. Nothing waits on a clock: the chest is looked for every tick, the body turns onto it the tick it is
+ * clickable and the click goes the next. A click worked when the chest WINDOW arrives ({@link com.killer560.hub.util.ChestWindows}),
+ * screen or not; one with no answer is retried once the answer is overdue (round trip, server stall, click ack).
  */
 final class RewardChest {
 
@@ -69,7 +52,7 @@ final class RewardChest {
     private final Set<BlockPos> opened = new HashSet<>();
     private final Set<BlockPos> warpTried = new HashSet<>();
     private boolean clickedAwaitingScreen = false;
-    /** The window of the chest this step opened is on screen: closed next tick, never waited on (rewardchest-screen-stall-1126). */
+    /** The window of the chest this step opened is on screen: closed next tick, never waited on. */
     private int ownWindow = 0;
     /** Ticks a window that arrived but is not on screen yet is waited for (Auto Close Chest off: the screen follows the packet). */
     private static final int OWN_WINDOW_WAIT = 10;
@@ -102,15 +85,10 @@ final class RewardChest {
     }
 
     /**
-     * A chest the server keeps locked until its puzzle is done (Water Board): TRUE it can be opened, FALSE it cannot yet,
-     * null when nothing can say; null for a chest that is never locked. While it reads FALSE nothing is clicked; the body
-     * stays turned onto the chest, so the click goes in the very tick it reads TRUE (waterboard-chest-timed-click-1126,
-     * killer560 2026-11-26: "click the second that the bars in the middle move out of the way ... and then re-click if it
-     * senses that it didn't get it"). After that a click is repeated only on a real answer: Hypixel's "That chest is
-     * locked!" ({@link com.killer560.hub.util.ChestWindows#lockedSince}) or no window once the answer is overdue
-     * ({@link #unanswered}), at most {@link #MAX_UNLOCKED_CLICKS}. While nothing can say, a probe every
-     * {@link #LOCKED_PROBE_EVERY} ticks. Before: a probe every 20 ticks while locked and a click every 4 once the tab
-     * read solved, so his chest opened 4 to 20 ticks after the last gate (logger sessions 11-18 to 11-26).
+     * A chest the server keeps locked until its puzzle is done (Water Board): TRUE it can be opened, FALSE not yet, null when
+     * nothing can say or it is never locked. While FALSE nothing is clicked but the body stays on the chest, so the click goes
+     * the tick it reads TRUE; after that a click repeats only on "That chest is locked!" or an overdue window, at most
+     * {@link #MAX_UNLOCKED_CLICKS}. While nothing can say, a probe every {@link #LOCKED_PROBE_EVERY} ticks.
      */
     private final java.util.function.Supplier<Boolean> unlocked;
     private static final int LOCKED_PROBE_EVERY = 20;
@@ -216,13 +194,12 @@ final class RewardChest {
             return;
         }
         if (ownWindow > 0) {
-            // The chest window this step opened itself (Auto Close Chest off) is not a screen to wait on: close it the way
-            // Escape does and carry on. Only a screen the player opened is respected below.
+            // The chest window this step opened itself is not a screen to wait on: close it as Escape does. Only a player's screen is respected below.
             boolean closed = com.killer560.hub.util.ChestWindows.closeOwn(client);
             if (closed) {
                 LOGGER.info("[AutoPuzzles] {}: closed the chest window it opened", tag);
             }
-            ownWindow = closed || com.killer560.hub.util.ModScreens.blocksAutomation(client) ? 0 : ownWindow - 1; // its window, not a mod screen
+            ownWindow = closed || com.killer560.hub.util.ModScreens.blocksAutomation(client) ? 0 : ownWindow - 1;
             if (ownWindow > 0) {
                 return; // its window has not come up yet
             }
@@ -235,9 +212,7 @@ final class RewardChest {
             }
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-            // Any other screen (the Interactive Map, chat, a menu) is not the chest's window: only a chest window that
-            // arrived after the click (above) or its lid says it opened. acslow3-1115: his map screen ended the step as
-            // "opened" while the chest was still locked.
+            // Any other screen (map, chat, a menu) is not the chest's window: only a window that arrived after the click or its lid says it opened.
             note("a screen is open - waiting");
             return;
         }
@@ -252,8 +227,7 @@ final class RewardChest {
             if (warp.isActive()) {
                 return;
             }
-            // Landed this tick (or the warp ended): the camera stays held while the body turns onto the chest below, so
-            // the click goes the very next tick; it is handed back once the chest is open.
+            // Landed this tick: the camera stays held while the body turns onto the chest; the click goes next tick.
             landed = true;
         }
         int[] cr = fixedTarget ? null : LiveMapFeature.currentRoomClayAndRotation();
@@ -336,7 +310,7 @@ final class RewardChest {
                     LOGGER.debug("[AutoPuzzles] {}: click {} answer not due yet ({} tick(s) since, due after {})", tag,
                             clicks, sinceClick, answerTicks());
                 }
-                return; // a click went out and its answer is not due yet; the window or the lid is what moves this on
+                return;
             }
             if (clicks > 0 && retryLoggedFor != clicks) {
                 retryLoggedFor = clicks;
@@ -394,10 +368,8 @@ final class RewardChest {
     }
 
     /**
-     * Turns the body onto the chest in the tick it becomes clickable - the landing, or the first tick it is in reach -
-     * under this step's free camera; the click goes the next tick, once the movement packet has reported the look and the
-     * landing's sneak is let go (killer560, 2026-10-15: no fixed waits; before, the landing waited 2 ticks for the sneak and
-     * then TurnFirst turned it). True when this tick was spent on it.
+     * Turns the body onto the chest in the tick it becomes clickable (landing or first tick in reach) under this step's free
+     * camera; the click goes the next tick. True when this tick was spent on it.
      */
     private boolean aim(Minecraft client, LocalPlayer player, boolean landed) {
         if (!landed && AutoPuzzleUtil.aimedAt(player, target)) {
@@ -437,7 +409,7 @@ final class RewardChest {
         }
         boolean refused = com.killer560.hub.util.ChestWindows.lockedSince(lockedMark);
         if (!refused && !unanswered()) {
-            return false; // its answer is not in yet; the window or the lid ends the step
+            return false;
         }
         if (unlockedClicks >= MAX_UNLOCKED_CLICKS) {
             LOGGER.info("[AutoPuzzles] {}: the reward chest at {} did not open after {} click(s) since it read unlocked -"
@@ -456,11 +428,8 @@ final class RewardChest {
     }
 
     /**
-     * The last click went unanswered: its round trip is over ({@link #answerTicks}) AND the server has acked it with no
-     * window since. The ack is what keeps a busy server from being clicked twice: a server handles a click and sends its
-     * window before it acks it, so while the ack is not in the server simply has not got to the click yet - a server
-     * stalled past his ping is waited for rather than clicked twice. A server that sends no ack at all is given
-     * {@link #NO_ACK_ROUND_TRIPS} round trips.
+     * The last click went unanswered: its round trip is over ({@link #answerTicks}) AND the server has acked it with no window
+     * since. The ack keeps a busy server from being clicked twice; a server that sends none is given {@link #NO_ACK_ROUND_TRIPS}.
      */
     private boolean unanswered() {
         int due = answerTicks();

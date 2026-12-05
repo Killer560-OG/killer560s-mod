@@ -5,12 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Block Ender Pearls In Boss (killer560, 2026-11-10): his own right click with a pearl in hand does nothing while
- *  {@link DungeonState#isBossPhaseActive()} (F7/M7, the only boss phase the mod detects). Called from
- *  {@code mixin/BossPearlMixin} on {@code Minecraft.startUseItem}, the path of real input only: the mod's own pearls
- *  (Walk With Pearls, Auto Gfs, AP3) call {@code MultiPlayerGameMode.useItem} and never pass here; Auto Routes and Auto
- *  Clear holding the use key do, and are let through. Leaps (Spirit Leap, Infinileap) are pearl items too and are never
- *  blocked (killer560, 2026-11-21): only a plain Ender Pearl is. */
+/** Block Ender Pearls In Boss: his own right click with a pearl in hand does nothing while {@link DungeonState#isBossPhaseActive()}.
+ *  Called from {@code mixin/BossPearlMixin} on {@code Minecraft.startUseItem}, the path of real input only: the mod's own pearls
+ *  (Walk With Pearls, Auto Gfs, AP3) call {@code MultiPlayerGameMode.useItem} and never pass here; Auto Routes and Auto Clear
+ *  holding the use key do, and are let through. Only a plain Ender Pearl is blocked, never a leap item. */
 public final class BossPearlBlock {
 
     private BossPearlBlock() {

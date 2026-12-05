@@ -12,28 +12,10 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Auto Update's installer: a separate tiny Java process, started as the game closes, that waits for the game to exit
- * and then swaps the mod jar in {@code mods/}.
- *
- * <p>STANDALONE ON PURPOSE. {@link AutoUpdateFeature} copies only this one class file out of the jar into the staging
- * folder and runs it from there with the game's own java binary - running it from the mod jar would hold that jar
- * open, and on Windows an open jar cannot be deleted. So it may use the JDK and nothing else: no other mod class, no
- * Minecraft, no Fabric, and no nested, anonymous or inner classes (each would be a second class file). Lambdas are
- * fine. It lives outside every mixin package (a helper class in one crashes the game at boot).
- *
- * <p>Order, chosen so that {@code mods/} never holds two copies of the mod (Fabric refuses to start on a duplicate
- * mod id) and never holds none for longer than one rename:
- * <ol>
- *   <li>wait for the parent PID to exit (30 minutes at most; still alive means do nothing);</li>
- *   <li>copy the staged jar into {@code mods/<name>.part} - Fabric loads only {@code *.jar}, so this is inert;</li>
- *   <li>move the old jar OUT of mods/ to {@code previous.jar.bak} in the staging folder, retrying for 30 s in case
- *       something still holds it (if it never moves: delete the .part and stop, leaving the old jar alone);</li>
- *   <li>rename the .part to its jar name (if that fails, put the old jar back);</li>
- *   <li>rename staged.json to installed.json, which the next launch reads for its "Updated to" popup.</li>
- * </ol>
- *
- * <p>Arguments: {@code <parent pid> <old jar> <staged new jar> <staging dir>}. Log: {@code swap.log} in the staging
- * folder. Exit 0 = swapped, anything else = nothing changed in mods/.
+ * Auto Update's installer: a separate tiny Java process, started as the game closes, that waits for the game to exit and swaps the mod jar in {@code mods/}.
+ * STANDALONE ON PURPOSE: {@link AutoUpdateFeature} runs this one class file from the staging folder (the mod jar would stay open), so JDK only, no nested classes, outside every mixin package.
+ * Order, so mods/ never holds two copies nor none for longer than a rename: wait for the parent PID; copy the staged jar to {@code mods/<name>.part}; move the old jar to {@code previous.jar.bak} (retry 30 s); rename the .part (else restore the old jar); rename staged.json to installed.json.
+ * Args: {@code <parent pid> <old jar> <staged new jar> <staging dir>}; log {@code swap.log}; exit 0 = swapped.
  */
 public final class SwapHelper {
 

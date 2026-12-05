@@ -26,31 +26,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * {@code /ar edit <n>} - one Auto Routes node, every field, editable; AP3's {@code Ap3EditScreen} for routes.
- *
- * <p>killer560 (2026-10-04): "Can you have a /ar edit (node number) command. It should have basically the same
- * concept as the AP3 node editor but also a goto button. If I press that it should etherwarp pathfind to the node,
- * same logic as the interactive map, and once it gets there it should put itself into edit mode." And: "it should
- * have a dropdown section for how many secrets to wait on from 0 to 4 and an option to make it a start node or not".
- *
- * <p>Mirrors {@code Ap3EditScreen}: the same panel, text boxes read back on Save and refused whole if one is not a
- * number (a half-applied form is a node he did not ask for), "Look from me" filling the boxes without applying,
- * Save / Cancel, full-precision numbers with the zeros trimmed. On top of that: the node's type (the five
- * {@code /ar add} types), Start Node, the Await Secrets dropdown, whole-block nudges, the use item, the breaker's
- * blocks, Go To and Delete.
- *
- * <p>Layout (killer560, 2026-10-04: "Remove the position from me from the edit menu and clean up the menu a little
- * bit. Make the goto stand out more."): Go To is the full-width amber button at the top; then Position (X/Y/Z on one
- * row, nudges under it), Aim, Item, Node (type, start, await) and Breaker sections, each under a small heading; then
- * Save / Delete / Cancel in one row.
- *
- * <p>Coordinates and yaw are shown in WORLD terms (what F3 shows) and turned back into the room-relative values
- * the route stores on Save. A box left exactly as it was keeps the stored value bit for bit, so opening and saving
- * a node never moves it; a changed position is snapped to the center of its block, where every placed node sits
- * ({@link RouteNode#snapBlockCentre}), which is what makes two nodes on one tile a stack.
- *
- * <p>Every change goes through {@link AutoRoutesFeature#applyNodeEdit}, which records it in {@link RouteHistory},
- * so {@code /ar undo} reverts a whole Save and {@code /ar redo} re-applies it.
+ * {@code /ar edit <n>}: one Auto Routes node, every field, editable (AP3's {@code Ap3EditScreen} for routes). Coordinates show in WORLD
+ * terms and are turned back to room-relative on Save; an untouched box keeps the stored value bit for bit. Every change goes through
+ * {@link AutoRoutesFeature#applyNodeEdit}, so {@code /ar undo} reverts a whole Save.
  */
 public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
@@ -78,7 +56,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     /** Tooltip scope - {@code SettingTooltipsData} keys these buttons "ar edit/<label>". */
     private static final String TOOLTIP_SCOPE = "ar edit";
 
-    /** The {@code /ar add} types, in killer560's order (the Type button cycles through them). */
+    /** The {@code /ar add} types (the Type button cycles through them). */
     private static final RouteNode.Type[] TYPES = {RouteNode.Type.BOOM, RouteNode.Type.DUNGEON_BREAKER,
             RouteNode.Type.ETHERWARP, RouteNode.Type.USE_ITEM, RouteNode.Type.WALK, RouteNode.Type.PATH,
             RouteNode.Type.CRYPT, RouteNode.Type.BAT, RouteNode.Type.JUMP, RouteNode.Type.ALIGN};
@@ -284,7 +262,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
 
         if (jump) {
-            // killer560, 2026-10-12: the count /ar add jump <n> takes. Left click adds one, right click takes one.
+            // The count /ar add jump <n> takes. Left click adds one, right click takes one.
             y = heading("Jump", y);
             this.addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(jumpsLabel()), (b, dir) -> {
                 jumps = SettingsButtonWidget.step(jumps - RouteNode.MIN_JUMPS, dir,
@@ -295,7 +273,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
 
         if (align) {
-            // killer560, 2026-10-20: the W x L box of /ar add align w2 l2, in blocks (AP3's width and length).
+            // The W x L box of /ar add align w2 l2, in blocks.
             y = heading("Align Box (blocks)", y);
             addField(x, y, half, "Width", 40);
             addField(x + half + GAP, y, w - half - GAP, "Length", 44);
@@ -575,8 +553,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             return;
         }
         if (com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName())) {
-            // A trap room's pair walks (AP3), never warps: Replan drops the saved walk, and the next run plans it with
-            // AP3's walk planner from wherever he starts it.
+            // A trap room's pair walks (AP3), never warps: Replan drops the saved walk and the next run plans it again.
             src.walkSteps.clear();
             src.pathHops.clear();
             RouteStore.getInstance().save();
@@ -666,8 +643,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // The menu theme (screen sweep, 2026-10-13): panel and header bar, title in the cheat red, section headings in
-        // the accent with the menu's separator, the boxes as recessed wells, the hover text as the menu's tooltip.
+        // The menu theme: panel and header bar, title in the cheat red, accent headings, recessed boxes, the menu's tooltip.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         themedBounds = new int[]{panelX, panelY, panelW, panelH};
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);

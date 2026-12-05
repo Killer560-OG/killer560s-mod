@@ -26,7 +26,7 @@ public final class AutoAnvilConfig {
     /** Close the anvil once nothing is left to combine, if anything was combined. */
     private boolean closeWhenDone = false;
 
-    /** How a run begins in an open anvil (killer560, 2026-11-18): a Start button over the menu, or by itself. */
+    /** How a run begins in an open anvil: a Start button over the menu, or by itself. */
     public enum StartMode {
         START_BUTTON("Start Button"), AUTO_START("Auto Start");
 

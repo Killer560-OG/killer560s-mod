@@ -14,12 +14,10 @@ import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 
 /**
- * The floor's way into the boss: once Blood is done, a portal in the middle of the Blood room; stepping into it starts P1
- * (killer560, 2026-11-01: connect the boss from the sim's floor flow, after blood).
+ * The floor's way into the boss: once Blood is done, a portal in the middle of the Blood room; stepping into it starts P1.
  *
- * <p>"Blood is done" is the Watcher's last line, {@code [BOSS] The Watcher: You have proven yourself. You may pass.}, the
- * moment Hypixel opens the way on. The sim's Blood room has no Watcher yet (another branch is adding the blood mobs), so
- * until a Watcher line has been seen on this floor, five seconds standing in the Blood room stands in for it.
+ * <p>"Blood is done" is the Watcher's last line, {@code [BOSS] The Watcher: You have proven yourself. You may pass.}. Until
+ * one has been seen on this floor, five seconds standing in the Blood room stands in for it.
  */
 public final class BossPortal {
 
@@ -65,11 +63,7 @@ public final class BossPortal {
         return p == null ? null : new int[]{p.getX(), p.getY(), p.getZ()};
     }
 
-    /**
-     * Server thread, every sim server tick (from {@link BossSim}): ANY player on the sim's server opens the portal by
-     * standing in Blood and goes in by stepping into it (coopsim-1109; it read his client before, so a guest did
-     * nothing). Its blocks are written here, on the server, as before.
-     */
+    /** Server thread, every sim server tick (from {@link BossSim}): ANY player on the sim's server opens the portal by standing in Blood and goes in by stepping into it. */
     static void serverTick(MinecraftServer server) {
         serverTicks++;
         String code = SimState.mapCode();

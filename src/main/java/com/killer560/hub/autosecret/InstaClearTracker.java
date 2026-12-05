@@ -30,42 +30,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Measures which room entries make Hypixel count a room as cleared without its starred mobs being killed (an
- * "insta clear"), so Auto Secret only tries one it has evidence for.
- *
- * <p>Passive observation only: it reads the player's own position, the entities the client already has, and the
- * dungeon map item the Live Map already samples. It sends nothing to the server. Cheat build only - its one consumer
- * (Auto Secret) is a cheat feature, so a legit jar has nothing to feed and this whole class folds out of it.
- *
- * <p><b>Recording.</b> Every time the player's room changes (by etherwarp, any other teleport, or on foot) an
- * observation opens for the room he entered: room, {@link #entryKeyFor entry key}, how he got there and who was
- * driving, the map state of both rooms, and then - for up to the window (15 s by default) - the room's starred
- * name-tag stands and the room's map state. It closes as one of {@link InstaClearStore.Outcome}: INSTA when the map
- * flips to cleared with starred mobs still standing, KILLED when it flips only after every starred stand seen in it is
- * gone, NO_CLEAR when he stopped in it and it never flips; the rest are recorded but not counted. The Entrance is never
- * recorded (it never insta clears).
- *
- * <p><b>Live F7 runs, 2026-10-06</b> (Interactive Map travel only) changed three rules:
- * <ul>
- *   <li><b>Pass-through.</b> A room he leaves within {@link #STOP_MS} of entering, and that does not flip while he is
- *       in it or within {@link #FLIP_GRACE_MS} of his leaving, closes PASS_THROUGH - not counted. Before, every room a
- *       map path landed in mid-way closed NO_CLEAR, and since "known" needs zero failures one pass blocked an entry for
- *       good. A flip that comes later than that is not his entry's doing and is PASS_THROUGH too.</li>
- *   <li><b>A flip before the mobs are seen.</b> Mid-path, a room can flip ~200 ms after he lands, before its mobs have
- *       loaded or rendered. Hypixel does not remove the mobs of an insta-cleared room, so instead of closing NO_STARS
- *       the observation stays open for up to {@link #verifySeconds} s: starred mobs seen standing in the room later
- *       mean INSTA; standing in the room for {@link #SETTLE_MS} with none in it means NO_STARS; never seeing it means
- *       UNOBSERVED.</li>
- *   <li><b>Who drove.</b> The driver and method are read when the position packet arrives, with the Interactive Map
- *       counted while its executor is busy (to the end of the arrival sync), so a map path's last landing is
- *       "etherwarp by interactivemap", not "teleport by manual".</li>
- * </ul>
- * A starred stand that disappears counts as a kill only while he is inside the room.
- *
- * <p><b>Known rule</b> ({@link #knownToInstaClear}): {@code >= N} INSTA observations and no KILLED/NO_CLEAR at all
- * for that room + entry key, N = 2 by default.
- *
- * <p>Persisted to {@code config/killer560/dungeons/autosecret/insta-clear.json} after every closed observation.
+ * Measures which room entries make Hypixel count a room cleared without its starred mobs being killed ("insta clear"), so Auto Secret only tries one it has evidence for.
+ * Passive (own position, client entities, the Live Map's map item), sends nothing, cheat build only. Known: at least N INSTA observations (default 2) and no failure for that room + entry key.
+ * Persisted to {@code config/killer560/dungeons/autosecret/insta-clear.json}.
  */
 public final class InstaClearTracker {
 
@@ -93,7 +60,6 @@ public final class InstaClearTracker {
     private static boolean loaded;
     private static boolean registered;
 
-    // ---- per-run state, client thread only ----
     private static Object lastLevel;
     private static int lastGeneration = Integer.MIN_VALUE;
     private static String prevRoom;
@@ -137,9 +103,7 @@ public final class InstaClearTracker {
         }
     }
 
-    /** Hooks the recorder up: client tick and the position-packet hook (via {@code LiveMapPacketListenerMixin}). Its
-     *  readout and settings are rows in the Auto Clear tab (they were {@code /autosecret instaclear} until killer560
-     *  removed the command, 2026-11-01). Safe to call more than once. A no-op in the legit build. */
+    /** Hooks up the client tick and the position-packet hook ({@code LiveMapPacketListenerMixin}). Safe to call more than once; a no-op in the legit build. */
     public static void register() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED || registered) {
             return;
@@ -149,10 +113,7 @@ public final class InstaClearTracker {
         LOGGER.info("[InstaClear] recorder registered, evidence at {}", path());
     }
 
-    /**
-     * @return true only when the recorded evidence says entering {@code roomName} by {@code entryKey} clears it:
-     *         at least {@link #minSuccesses()} observed insta clears and not one failure, for that exact room and key.
-     */
+    /** @return true only when the evidence says entering {@code roomName} by {@code entryKey} clears it (at least {@link #minSuccesses()} insta clears, no failure). */
     public static boolean knownToInstaClear(String roomName, String entryKey) {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return false;
@@ -171,20 +132,9 @@ public final class InstaClearTracker {
     }
 
     /**
-     * How an entry is identified, so that the same entry compares equal across runs and room rotations.
-     *
-     * <p>Format: {@code from=<fx>,<fz>;land=<x>,<y>,<z>}, everything in the ENTERED room's own relative frame
-     * ({@link RouteCoords}, the frame Auto Routes and secret waypoints store in):
-     * <ul>
-     *   <li>{@code from} is the room tile he came from - the tile of {@code fromRoomName} nearest to the entered room -
-     *       as a relative 32-block tile index. {@code -1,0} is the tile next to relative tile {@code 0,0} on its -x
-     *       side; {@code -2,0} means one room was skipped. {@code ?} when the from room is unknown.</li>
-     *   <li>{@code land} is {@code landing} as a room-relative block (y without the sim's altitude shift), or
-     *       {@code walk} when {@code landing} is null (he walked in through a door).</li>
-     * </ul>
-     *
-     * @param landing the REAL world block he lands ON - the solid block under his feet after the etherwarp, the same
-     *                block {@code ClearExecutor.etherPath} and Auto Routes target - or null for a walk-in
+     * How an entry is identified, equal across runs and room rotations: {@code from=<fx>,<fz>;land=<x>,<y>,<z>} in the ENTERED room's relative frame ({@link RouteCoords}).
+     * {@code from} is the relative 32-block tile he came from ({@code ?} if unknown); {@code land} the room-relative landing block, or {@code walk} when {@code landing} is null.
+     * @param landing the real world block he lands ON, or null for a walk-in
      * @return the key, or null while {@code roomName} is not on the current map with a known rotation
      */
     public static String entryKeyFor(String roomName, BlockPos landing, String fromRoomName) {
@@ -193,8 +143,7 @@ public final class InstaClearTracker {
                 fromRoomName == null || fromRoomName.equals(roomName) ? -1 : roomIdByName(layout, fromRoomName));
     }
 
-    /** {@link #entryKeyFor(String, BlockPos, String)} with the from room by map id, so a room the map has not named yet
-     *  (several read "Unknown") still gives its tile; -1 for none. */
+    /** {@link #entryKeyFor(String, BlockPos, String)} with the from room by map id, so a room the map has not named yet still gives its tile; -1 for none. */
     public static String entryKeyFor(DungeonLayout layout, String roomName, BlockPos landing, int from) {
         int room = roomIdByName(layout, roomName);
         if (room < 0) {
@@ -223,8 +172,7 @@ public final class InstaClearTracker {
         return "from=" + fromPart + ";land=" + land;
     }
 
-    /** The real world block an entry key lands on in this run's copy of {@code roomName}, or null (walk-in key, room
-     *  not on the map, or not a key this class made). The inverse of the {@code land} half of {@link #entryKeyFor}. */
+    /** The real world block an entry key lands on in this run's copy of {@code roomName}, or null; the inverse of {@link #entryKeyFor}'s {@code land} half. */
     public static BlockPos realLandingFor(String roomName, String entryKey) {
         Matcher m = entryKey == null ? null : KEY.matcher(entryKey);
         if (m == null || !m.matches() || m.group(2).equals("walk")) {
@@ -241,9 +189,7 @@ public final class InstaClearTracker {
                 Integer.parseInt(p[2])));
     }
 
-    /** Optional: Auto Secret (or anything automated) calls this just before it warps, so the next entry is recorded
-     *  with {@code driver=<who>} rather than guessed. Entries without it are "manual" unless Auto Routes or the
-     *  Interactive Map is running. */
+    /** Optional: automation calls this just before it warps so the next entry is recorded with {@code driver=<who>} rather than guessed. */
     public static void noteAutomatedEntry(String who) {
         automatedBy = who == null ? "automated" : who;
         automatedUntilMs = System.currentTimeMillis() + 3000;
@@ -259,8 +205,7 @@ public final class InstaClearTracker {
         return BuildVariant.CHEAT_FEATURES_ENABLED && registered;
     }
 
-    /** {@code LiveMapPacketListenerMixin#handleMovePlayer}, client thread, BEFORE the position is applied - so the
-     *  player is still where the teleport started. */
+    /** {@code LiveMapPacketListenerMixin#handleMovePlayer}, client thread, BEFORE the position is applied. */
     public static void onServerPositionPacket() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED || !registered) {
             return;
@@ -273,9 +218,7 @@ public final class InstaClearTracker {
         teleportFrom = player.position();
         teleportDriver = driver();
         boolean etherItem = ItemIdentity.isEtherwarpItem(player.getMainHandItem());
-        // An Interactive Map path only ever etherwarps (ClearNode.toEther), and its forced sneak is released before
-        // the last hop's landing comes back - so its own landing is not judged by the sneak key (Mage and Hall,
-        // 2026-10-06, read "teleport by manual").
+        // An Interactive Map path only etherwarps and its forced sneak is released before the last landing comes back, so that landing is not judged by the sneak key.
         boolean mapPath = "interactivemap".equals(teleportDriver);
         teleportMethod = etherItem && (player.isShiftKeyDown() || mapPath) ? "etherwarp" : "teleport";
     }
@@ -402,15 +345,14 @@ public final class InstaClearTracker {
                 o.flipMs = now - p.startMs;
                 o.aliveAtFlip = alive;
                 if (pastGrace) {
-                    // Flipped long after he passed through (19:29:45: Flags, Balcony and Pirate, all ~5.3 s later).
+                    // Flipped long after he passed through.
                     o.outcome = InstaClearStore.Outcome.PASS_THROUGH;
                 } else if (alive > 0) {
                     o.outcome = InstaClearStore.Outcome.INSTA;
                 } else if (!p.standsSeen.isEmpty() && p.killed.containsAll(p.standsSeen)) {
                     o.outcome = InstaClearStore.Outcome.KILLED;
                 } else if (p.standsSeen.isEmpty() || !nearRoom(client, layout, roomId, 16)) {
-                    // Nothing to judge by yet: no starred mob seen (Duncan, flip 197 ms mid-path), or he is too far
-                    // to see the ones he did. They stay standing if it insta-cleared, so wait to see them.
+                    // Nothing to judge by yet: no starred mob seen, or he is too far to see them. They stay standing if it insta-cleared, so wait to see them.
                     p.flipAtMs = now;
                     LOGGER.info("[InstaClear] {} flipped {} ms after entry with {} starred mob(s) in sight - waiting up"
                             + " to {} s to see its mobs", p.room, o.flipMs, alive, verifySeconds);
@@ -442,8 +384,7 @@ public final class InstaClearTracker {
     }
 
     /**
-     * A room that flipped before any of its starred mobs could be seen: decide once they can be.
-     *
+     * A room that flipped before any starred mob could be seen: decide once they can be.
      * @return true when the observation is decided (outcome set)
      */
     private static boolean verify(Pending p, long now, int alive, boolean inside) {
@@ -498,11 +439,8 @@ public final class InstaClearTracker {
     }
 
     /**
-     * Updates the room's starred stands and @return how many are standing in it right now.
-     *
-     * @param inside whether he is in the room: a stand that dies or disappears counts as a kill only then. From
-     *               outside, a disappearing stand is as likely to have left his view, or to be a teammate's kill
-     *               (Golden Oasis, 2026-10-06: "kills 5" for a room he passed through in under a second).
+     * Updates the room's starred stands; @return how many are standing in it right now.
+     * @param inside whether he is in the room: a stand that disappears counts as a kill only then (from outside it may have left his view or be a teammate's kill).
      */
     private static int scanRoom(Minecraft client, DungeonLayout layout, Pending p, int roomId, boolean inside) {
         int[] tiles = layout.tiles(roomId);
@@ -692,10 +630,7 @@ public final class InstaClearTracker {
         }
     }
 
-    /**
-     * An older file was just loaded and migrated in memory ({@link InstaClearStore#fromJson}). The original is copied
-     * aside unchanged first - never deleted - and only then is the migrated store written over it.
-     */
+    /** An older file was just migrated in memory: the original is copied aside unchanged first, then the migrated store is written over it. */
     private static void migrateFile(int fromVersion) {
         Path original = path();
         Path aside = original.resolveSibling("insta-clear.v" + fromVersion + "-" + System.currentTimeMillis() + ".json");

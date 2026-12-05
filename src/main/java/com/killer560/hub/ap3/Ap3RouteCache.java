@@ -20,40 +20,21 @@ import java.util.Map;
 /**
  * The best plan a route has ever produced, kept so it does not have to be found again.
  * <p>
- * killer560 (2026-09-22): "it was a different path every time i stepped on it when it should scan and just save
- * one... have it save the most optimal path after you go to run it the first time, that way it will run the exact
- * same every time once it gets the most optimal way."
- * <p>
- * A route is identified by its nodes - where they are, how big they are and what they ask for - so moving or
- * editing any of them gives a different route and a fresh search, while leaving them alone gets the same answer
- * every time. A plan is a schedule of keys from a PARTICULAR starting state, so it is only handed back when he
- * starts from close enough to where it was planned from; step on the node from somewhere quite different and it is
- * planned again, and kept if it turns out shorter. Entries live in the config folder, so the work survives a
- * restart.
+ * A route is identified by its nodes (position, size, what they ask for), so editing one gives a fresh search. A plan
+ * is a key schedule from a particular starting state, so it is only handed back when the player starts close enough
+ * to where it was planned from. Entries live in the config folder and survive a restart.
  */
 final class Ap3RouteCache {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ap3-route");
 
-    /** How far from where a cached plan was planned he may start and still be given it. */
-    /**
-     * Measured against his own misses: the log showed saved plans sitting 1.00, 1.27 and 1.38 blocks from where he
-     * stepped on, all refused at 0.75. A schedule from a meter away is not perfect - the drift check will correct
-     * it within a few ticks - but it is a great deal better than searching from scratch, and with several
-     * approaches kept per route the near ones win anyway.
-     */
+    /** How far from where a cached plan was planned the player may start and still be given it; the drift check corrects the rest. */
     private static final double START_TOLERANCE = 1.25;
-    /** ...and how differently he may be moving. A schedule assumes the speed it was built for. */
+    /** How differently the player may be moving; a schedule assumes the speed it was built for. */
     private static final double SPEED_TOLERANCE = 0.12;
     /** Enough entries for a dungeon's worth of routes without the file growing without end. */
     private static final int MAX_ENTRIES = 64;
-    /**
-     * How many different ways of arriving at one route are remembered.
-     * <p>
-     * Generous on purpose. Every approach that falls off the end is a search he has to sit through again, and he
-     * has been clear that waiting is the thing he minds most: "it still doesnt insta load the route like it
-     * should". A plan is a few hundred bytes; forgetting one to save that is a bad trade.
-     */
+    /** How many different ways of arriving at one route are remembered; generous, a plan is a few hundred bytes. */
     private static final int MAX_PER_ROUTE = 32;
 
     private Ap3RouteCache() {
@@ -103,40 +84,20 @@ final class Ap3RouteCache {
         if (away > START_TOLERANCE) {
             return Double.NaN;
         }
-        // The DIRECTION he is moving matters as much as the speed: a schedule built for someone arriving from the
-        // north is wrong from its first tick for someone arriving from the south at the same pace. Comparing only
-        // the magnitude handed those plans straight back.
+        // Compare the velocity vector, not just its magnitude: the direction of arrival matters.
         if (Math.hypot(start.vx - e.startVx, start.vz - e.startVz) > SPEED_TOLERANCE || start.onGround != e.onGround) {
             return Double.NaN;
         }
-        // Whether the sprint key is down only matters if he is actually moving. Standing on the node it decides
-        // nothing - vanilla drops sprint the moment there is no forward impulse - but comparing it anyway threw
-        // away perfectly good plans. killer560 (2026-09-23): "it still doesnt insta load the route like it should
-        // ... sometimes it does load in the route instantly but most of the time there is delay". His log has the
-        // proof: "1 saved plan(s) for this route but none from here (nearest start 0.00 blocks away, v 0.000)" -
-        // the very same spot at the very same speed, refused, and searched again from scratch.
+        // The sprint key only matters when moving: vanilla drops sprint with no forward impulse.
         boolean moving = start.speed() > 0.05 || e.startSpeed > 0.05;
         return moving && start.sprinting != e.sprinting ? Double.NaN : away;
     }
 
     /**
-     * The saved plan for this route, if it has ever been planned. Not "if one was planned from near enough" - if it
-     * has one at all.
-     * <p>
-     * killer560 (2026-09-22): "There is still an issue with it regenerating every time i step back onto a node.
-     * Make it so after it loads once it keeps that exact pathing no matter what unless I regenerate it. It should
-     * auto load."
-     * <p>
-     * So: run the same route the same way and it is never searched again. An APPROACH - a place and a speed to
-     * arrive from - keeps exactly one plan, and once that plan exists it is never replaced, so the route runs
-     * identically every time. {@code /ap3 regenerate} is the only thing that changes it.
-     * <p>
-     * What it will NOT do is hand back a plan that was built somewhere else. A plan is a fixed schedule of key
-     * presses; replayed from the wrong place it does not go to the node, it repeats the movements that went to the
-     * node from a different start. On 2026-09-22 a version of this handed one back from 30.19 blocks away, and the
-     * route walked sideways off a staircase into lava, drifted, asked again, got the same plan, and looped. So a
-     * saved plan is offered only from where it was planned from ({@link #distance}), and arriving somewhere new
-     * searches once and saves that approach alongside the others.
+     * The saved plan for this route whose start is near enough ({@link #distance}), or null. An approach (a place and
+     * a speed to arrive from) keeps exactly one plan that is never replaced, so the route runs identically every
+     * time; {@code /ap3 regenerate} is the only thing that changes it. A plan is never handed back from a different
+     * start, since replaying a key schedule from the wrong place does not reach the node.
      */
     static Ap3RoutePlanner.Plan lookup(String signature, Ap3RouteMath.RouteState start) {
         load();
@@ -155,9 +116,7 @@ final class Ap3RouteCache {
             }
         }
         if (best == null) {
-            // Say WHICH test refused, per entry. "None from here" on its own sent me chasing the wrong field for
-            // an evening: the position matched to 0.00 and the speed to 0.000, and the thing actually refusing was
-            // a flag. Anything that rejects a saved plan has to name itself.
+            // Name which test refused each entry.
             StringBuilder why = new StringBuilder();
             for (Entry e : list) {
                 double dxyz = Math.sqrt((start.x - e.startX) * (start.x - e.startX)
@@ -196,10 +155,8 @@ final class Ap3RouteCache {
     /**
      * Keep this plan as the answer for the approach it was planned from, if that approach has no answer yet.
      * <p>
-     * Once an approach has a plan it is never replaced, not even by a shorter one: that is what makes the route run
-     * identically every time, which is what he asked for ("after it loads once it keeps that exact pathing no
-     * matter what unless I regenerate it"). New approaches are still added alongside, because a schedule of keys is
-     * only valid from the state it was built for - see {@link #lookup}.
+     * Once an approach has a plan it is never replaced, not even by a shorter one, so the route runs identically
+     * every time. New approaches are added alongside, see {@link #lookup}.
      */
     static void offer(String signature, Ap3RouteMath.RouteState start, Ap3RoutePlanner.Plan plan) {
         if (plan == null || !plan.complete || plan.steps.length == 0 || signature.isEmpty()) {
@@ -237,16 +194,10 @@ final class Ap3RouteCache {
     /**
      * Forget the saved plans for the route whose Path nodes are nearest the player, and return how many went. -1
      * when there is no Path node near enough to mean anything.
-     * <p>
-     * The route is identified the same way it always is - by its nodes - so this finds the Path chain he is
-     * standing in and drops just that one, leaving every other route's work alone.
      */
     /**
-     * Plan the route he is standing in again, straight away. Returns false when there is nothing near enough.
-     * <p>
-     * killer560 (2026-09-23): "if i do /ap3 regenerate does that also insta respark the pathfinding creation."
-     * Forgetting a plan and then waiting for him to step on the node is half an answer - the point of regenerate
-     * is that the old one was wrong, so the new one should be on its way before he gets there.
+     * Plan the route the player is standing in again straight away, so the new plan is ready before he steps on the
+     * node. Returns false when there is nothing near enough.
      */
     static boolean replanNearest() {
         Ap3Chain chain = Ap3Feature.currentChain();
@@ -261,7 +212,6 @@ final class Ap3RouteCache {
                 continue;
             }
             double d = Math.hypot(n.x - mc.player.getX(), n.z - mc.player.getZ());
-            // The route he means is the one he is standing in; its FIRST node is where a plan starts from.
             if (d < nearest) {
                 nearest = d;
             }

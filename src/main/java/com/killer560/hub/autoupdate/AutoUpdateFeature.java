@@ -25,15 +25,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * Auto Update (killer560, 2026-10-11). On launch, off the render thread, {@link AutoUpdater} asks GitHub for the
- * channel's release and stages the jar matching this one's Minecraft version and variant; a chat line says it is
- * ready; when the game closes, {@link SwapHelper} (a separate process) waits for it to exit and swaps the jar; the
- * next launch shows an "Updated to" popup with the release notes.
- *
- * <p>Never runs in a {@code -PtestingBuild} jar, in an instance deploy-to-instances.py manages (its marker file), with
- * the channel Off, in a jar without a build commit, or when the mod is not a jar directly in this game's
- * {@code mods/} folder (a dev run, or the testkit's {@code fabric.addMods}) - there would be nothing safe to replace.
- * The variant and Minecraft version are never changed: the asset is picked from this jar's own.
+ * Auto Update: on launch, off the render thread, {@link AutoUpdater} asks GitHub for the channel's release and stages the jar for this Minecraft version and variant; when the game closes {@link SwapHelper} swaps it, and the next launch shows an "Updated to" popup.
+ * Never runs in a {@code -PtestingBuild} jar, in a managed instance (marker file), with the switch off, without a build commit, or when the mod is not a jar directly in {@code mods/}.
  */
 public final class AutoUpdateFeature {
 

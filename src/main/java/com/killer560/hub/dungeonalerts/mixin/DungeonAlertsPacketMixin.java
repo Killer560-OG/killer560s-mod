@@ -14,10 +14,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Read-only packet observation for the Dungeon Alerts pack. Every target was checked with javap against the
- *  26.1.2 merged jar: each handler starts with {@code PacketUtils.ensureRunningOnSameThread(packet, this,
- *  minecraft.packetProcessor())}, so (same reasoning as BloodCampPacketMixin) hooks sit right AFTER that call
- *  and only ever run on the main thread, before vanilla applies the packet. Never cancels. {@code require = 0}. */
+/** Read-only packet observation for the Dungeon Alerts pack. Each handler starts with {@code PacketUtils.ensureRunningOnSameThread},
+ *  so hooks sit right AFTER that call, run only on the main thread, before vanilla applies the packet. Never cancels.
+ *  {@code require = 0}. */
 @Mixin(ClientPacketListener.class)
 public abstract class DungeonAlertsPacketMixin {
 

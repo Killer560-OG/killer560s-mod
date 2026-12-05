@@ -38,11 +38,11 @@ public final class AccountApplier {
         setFinalField(minecraft, "profileFuture",
                 CompletableFuture.completedFuture(new ProfileResult(new GameProfile(result.uuid(), result.name()))));
 
-        // The chat-signing key pair must be fetched with the NEW account's token. Until 2026-10-08 the new key manager
-        // was built on Minecraft's existing userApiService, which carries the LAUNCH account's access token, so every
-        // swapped-to account was handed the launch account's Mojang certificate: a key Mojang signed for a different
-        // UUID. The relay rejects exactly that ("that public key was not issued by Mojang for that UUID") - killer560's
-        // Mod Chat failing on every account but his main - and Hypixel's secure chat sees the same mismatch.
+        // The chat-signing key pair must be fetched with the new account's token. A key manager built on
+        // Minecraft's existing userApiService carries the LAUNCH account's access token, so every swapped-to account
+        // would get the launch account's Mojang certificate: a key Mojang signed for a different UUID. The relay
+        // rejects exactly that ("that public key was not issued by Mojang for that UUID"), which breaks Mod Chat on
+        // every account but the launch one, and Hypixel's secure chat sees the same mismatch.
         // So: a fresh UserApiService for this token (the same construction Minecraft's own constructor does), and the
         // key manager, the user-properties future and the field itself all follow it.
         try {
@@ -67,8 +67,8 @@ public final class AccountApplier {
         }
         // A relay token issued to the previous account must never be reused for this one.
         com.killer560.hub.relay.RelayClient.forgetToken();
-        // ...nor its supporter status or what was shared for it (songfix-1106: the swap pushed the new account's empty
-        // cosmetics as the old one and cleared his entry).
+        // ...nor its supporter status or what was shared for it (else the swap pushes the new account's empty
+        // cosmetics as the old one and clears its entry).
         com.killer560.hub.supporters.SupportersAutoShare.accountChanged();
         // Run history, best friends, Croesus run memory... are per account in the shared store: follow the switch.
         com.killer560.hub.shared.SharedRecords.accountChanged();

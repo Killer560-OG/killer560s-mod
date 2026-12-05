@@ -37,8 +37,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The Bazaar screen: one layout for browsing and for Hypixel's real menus (killer560, 2026-10-07: "make it your own and
- * a bit better").
+ * The Bazaar screen: one layout for browsing and for Hypixel's real menus.
  * <pre>
  *  ┌ Bazaar  ‹ Back   Farming › Wheat &amp; Seeds › Wheat                    2,201 products · 1m ago [Hypixel menu] ┐
  *  │ [Farming] [Mining] [Combat] [Woods &amp; Fishes] [Oddities]                          [ Search products...   ] │
@@ -82,8 +81,6 @@ public final class BazaarView {
     private static final int GROUP_H = 14;
     private static final int RAIL_ROW_H = 18;
     private static final int MAX_QUERY = 40;
-
-    // ---- session (survives page changes) --------------------------------------------------------------------------
 
     static Mode mode = Mode.BROWSE;
     static String tab = "Farming";
@@ -274,12 +271,10 @@ public final class BazaarView {
         int panelH = height - 2 * m;
         int px = (width - panelW) / 2;
         int py = m;
-        // The scoreboard stays up over the backdrop (bzscore-1104, "dont hide my scoreboard in the /bz menu") and the
-        // panel makes room: it takes the free span beside the board, centered in it. With less than MIN_PANEL_W left
-        // the panel wins (it keeps its usual spot and the board is drawn under it, at the screen edge).
+        // The scoreboard stays up over the backdrop and the panel takes the free span beside it; with less than
+        // MIN_PANEL_W left the panel wins and the board is drawn under it.
         scoreboardBox = null;
-        // The board lives in real GUI pixels; under Auto Scale this canvas is f times larger or smaller, so draw it with
-        // the scale undone and bring its box back into this canvas.
+        // The board lives in real GUI pixels; under Auto Scale draw it with the scale undone and bring its box back.
         float f = Minecraft.getInstance().getWindow().getGuiScaledWidth() / (float) Math.max(1, width);
         g.pose().pushMatrix();
         try {
@@ -403,8 +398,6 @@ public final class BazaarView {
         return mode == Mode.PREVIEW && previewId == null ? Mode.BROWSE : mode;
     }
 
-    // Header -------------------------------------------------------------------------------------------------------
-
     private static void drawHeader(int x, int y, int w, BazaarReskin.State cp, Mode shown) {
         region("header", x, y - 1, w, 13);
         String brand = "§lBazaar";
@@ -506,8 +499,6 @@ public final class BazaarView {
             }
         };
     }
-
-    // Tabs and search ----------------------------------------------------------------------------------------------
 
     private static ItemStack categoryIcon(String cat) {
         return new ItemStack(switch (cat) {
@@ -623,8 +614,6 @@ public final class BazaarView {
         actionHot("search", searchX, searchY, searchW, searchH, "Search", () -> focusSearch(true));
     }
 
-    // Recents rail -------------------------------------------------------------------------------------------------
-
     private static void drawRail(BazaarReskin.State cp, boolean frozen) {
         wellBox(railX, railY, railW, railH, t.railBg());
         region("rail", railX, railY, railW, railH);
@@ -690,17 +679,14 @@ public final class BazaarView {
         }
     }
 
-    // His inventory ---------------------------------------------------------------------------------------------------
-
     /** One of his 36 inventory slots: the stack, and the container slot a click goes to (-1: no menu open). */
     private record InvSlot(int index, ItemStack stack, int containerSlot) {
     }
 
     /**
-     * killer560, 2026-10-07: "it needs a way for me to click on items in my inventory as well so I can list them." His
-     * inventory, main rows then the hotbar. With a Hypixel menu open these are that menu's own player slots and a press is
-     * ONE click on the same slot (Hypixel opens the item's product page); with no menu open a press opens the product as a
-     * product row would. Items that are not Bazaar products are dimmed and do nothing.
+     * His inventory, main rows then the hotbar. With a Hypixel menu open these are that menu's player slots and a press
+     * is one click on the same slot; with none open a press opens the product like a product row. Items that are not
+     * Bazaar products are dimmed and do nothing.
      */
     private static void drawInventory(BazaarReskin.State cp, boolean frozen, int x, int y, int w, int h, int cell) {
         region("inventory", x + 1, y, w - 2, h);
@@ -805,8 +791,6 @@ public final class BazaarView {
         return p == null ? null : p.productId();
     }
 
-    // Bottom bar ---------------------------------------------------------------------------------------------------
-
     private static void drawBottom(int x, int y, int w, int h, BazaarReskin.State cp) {
         region("bottom", x, y, w, h);
         int gap = 4;
@@ -871,8 +855,6 @@ public final class BazaarView {
         say("Opening " + name + "...");
     }
 
-    // Content ------------------------------------------------------------------------------------------------------
-
     private static String drawContent(BazaarReskin.State cp, Mode shown) {
         int x = contentX;
         int y = contentY;
@@ -902,8 +884,6 @@ public final class BazaarView {
             }
         }
     }
-
-    // Browse (API) -------------------------------------------------------------------------------------------------
 
     private record Row(String group, int count, BazaarProduct product) {
     }
@@ -1173,8 +1153,6 @@ public final class BazaarView {
         return lines;
     }
 
-    // Opening a product --------------------------------------------------------------------------------------------
-
     /**
      * His click on a product (list, recents): open it on Hypixel. A product row on the open menu is clicked (one
      * click); with a Booster Cookie (or from the menu-less screen) {@code /bz <name>} is sent and the follow-up armed;
@@ -1272,8 +1250,6 @@ public final class BazaarView {
         }
         return null;
     }
-
-    // Product (preview and Hypixel's product page) -----------------------------------------------------------------
 
     static BazaarPages.Item productItem(BazaarPages.Page page) {
         for (BazaarPages.Item it : page.content()) {
@@ -1418,8 +1394,6 @@ public final class BazaarView {
         }
     }
 
-    // Cards (amount, price and confirm steps, order options...) ----------------------------------------------------
-
     private static void drawCards(BazaarReskin.State cp, List<BazaarPages.Item> cards, int x, int y, int w, int h) {
         int n = cards.size();
         if (n == 0) {
@@ -1527,8 +1501,6 @@ public final class BazaarView {
         }
         slotHot(String.valueOf(it.slot()), x, y, w, h, it, stack);
     }
-
-    // Menu lists: a group's products, search results, Manage Orders -----------------------------------------------
 
     private static void drawMenuList(BazaarReskin.State cp, int x, int y, int w, int h) {
         BazaarPages.Page page = cp.page;

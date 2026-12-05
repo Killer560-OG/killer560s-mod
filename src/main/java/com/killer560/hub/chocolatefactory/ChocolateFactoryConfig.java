@@ -28,16 +28,13 @@ public final class ChocolateFactoryConfig {
     private boolean eggHud = true;
     /** Hoppity egg tracker: counts eggs, rabbits and duplicates per hunt (off by default). */
     private boolean eggTracker = false;
-    /** The duplicate-rabbit chocolate values line on that HUD. Since 2026-10-19 that line is part of Egg Extra Info and
-     *  this has no menu row or effect; it is still read and written so a saved file keeps its value. */
+    /** The duplicate-rabbit values line: part of Egg Extra Info now, no menu row or effect; kept so a saved file keeps its value. */
     private boolean eggDupeValues = true;
-    /** Egg Extra Info (killer560, 2026-10-19): the HUD's lines past the six egg timers - the hunt's progress, next egg,
-     *  Egglocator, tracker, session and duplicate values. Off, so a fresh config shows just the six timers. */
+    /** Egg Extra Info: the HUD's lines past the six egg timers. Off, so a fresh config shows just the six timers. */
     private boolean eggExtraInfo = false;
-    /** Hide Outside Hoppity's Hunt (killer560, 2026-11-01): the egg timers HUD only while the hunt runs. */
+    /** Hide Outside Hoppity's Hunt: the egg timers HUD only while the hunt runs. */
     private boolean hideOutsideHunt = false;
-    /** Hide While Busy (killer560, 2026-11-01): the egg timers HUD hides while busy - for now in dungeons only; other
-     *  events can be added to {@code HoppityEggs.busy()} later. */
+    /** Hide While Busy: the egg timers HUD hides while busy (see {@code HoppityEggs.busy()}). */
     private boolean hideWhileBusy = false;
     /** Egglocator Tracer Line: the green line from the crosshair to the Egglocator's guess. The guess box and label are
      *  drawn either way. */
@@ -83,7 +80,7 @@ public final class ChocolateFactoryConfig {
                 JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 BOOLS.load(cfg, o);
                 cfg.eggDupeValues = ConfigJson.getBool(o, "eggDupeValues", true);
-                // No fallback to eggDupeValues (on in every saved file): he asked for the six timers alone by default.
+                // No fallback to eggDupeValues (on in every saved file): the default is the six timers alone.
                 if (o.has("lastCps") && o.get("lastCps").isJsonPrimitive()) {
                     double v = o.get("lastCps").getAsDouble();
                     cfg.lastCps = Double.isFinite(v) && v > 0 ? v : 0;

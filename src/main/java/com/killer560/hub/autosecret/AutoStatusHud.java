@@ -24,21 +24,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The one Status HUD every auto clear shares (killer560, 2026-10-15: "the auto clear hud should work on all of the auto
- * clear things ... make it the same hud for all the auto clears. Make it far shorter and have one side that says clearing
- * and one for secreting if it is doing both"). It replaces Auto Clear's "Auto Clear Status" and Dungeon Autopilot's
- * "Autopilot Status" lines, whose second line printed the planner's whole reasoning ("score-weighted wait 22598.4, all in
- * 357.6 s; ...") straight across the screen and over the dungeon map. Those numbers stay in the log.
- * <p>
- * Two short columns: <b>Clearing</b> (the room, what it is doing in a word or two, mob rooms left) and <b>Secreting</b>
- * (the room, its secrets found, the next room). Auto Clear on its own shows only Clearing; Auto Secret only Secreting
- * (both when it hands rooms to Auto Clear); Dungeon Autopilot both. The column that is not working right now says
- * "paused" and names its next room. Doors, keys and puzzles belong to the Clearing column when it is shown. Nothing is
- * drawn while nothing runs, apart from a short "Stopped: ..." line for a few seconds after a run ends.
- * <p>
- * Cost: the state is read once a client tick (the parts that read the map every {@link #SLOW_TICKS}) and the text is
- * only rebuilt when something it shows changed; a frame draws the cached lines and allocates nothing of its own. Each
- * column is cut at {@link #MAX_COL} units ("..") so the box stays narrow whatever a room or a reason is called.
+ * The one Status HUD every auto clear shares: a Clearing column and a Secreting column; the idle one reads "paused".
+ * State is read once a client tick and the text is rebuilt only when something shown changed; frames draw cached lines.
  */
 public final class AutoStatusHud {
 
@@ -67,7 +54,6 @@ public final class AutoStatusHud {
     private static String stopReason;
     private static long stopMs;
 
-    /** Auto Secret / Autopilot ended (Auto Clear's own end is read from it). */
     static void stopped(String why) {
         stopReason = why;
         stopMs = System.currentTimeMillis();
@@ -132,7 +118,6 @@ public final class AutoStatusHud {
     /** The column that worked last, kept through the planner's in-between ticks (DECIDE, SETTLE). */
     private static boolean lastClearActive;
 
-    /** One client tick: read every runner's state and rebuild the text if anything shown changed. */
     static void refresh() {
         if (!ELEMENT.isEnabledInSettings()) {
             return;
@@ -167,7 +152,6 @@ public final class AutoStatusHud {
         }
         boolean puzzle = AutoPuzzleActivity.isWorking();
         if (!secretRun) {
-            // Auto Clear on its own.
             s.clear = true;
             s.clearActive = true;
             s.cRoom = AutoClearFeature.hudRoom();
@@ -284,7 +268,7 @@ public final class AutoStatusHud {
         return t;
     }
 
-    /** Auto Clear's action line in a word or two (the full line stays in its log and {@code AutoClearFeature.status()}). */
+    /** Auto Clear's action line in a word or two. */
     static String clearDoing(String a, int failures) {
         if (a == null || a.isEmpty() || a.startsWith("starting")) {
             return "starting";
@@ -325,7 +309,6 @@ public final class AutoStatusHud {
         return a.startsWith("landing") || a.contains("hop") ? "hopping" : "working";
     }
 
-    /** Auto Secret's / Autopilot's step in a word or two. */
     static String secretDoing(AutoSecretFeature.Phase phase, AutoSecretFeature.Trip trip, String status, int failures,
                               boolean lastSecrets) {
         if (lastSecrets) {
@@ -353,7 +336,6 @@ public final class AutoStatusHud {
         };
     }
 
-    /** The text as drawn: built on a change, read by every frame. */
     static final class Layout {
         final String[] left;
         final int[] leftRgb;
@@ -430,7 +412,6 @@ public final class AutoStatusHud {
             footer = fit(font, s.stop, Math.max(textW, MAX_COL));
             textW = Math.max(textW, font.width(footer));
         } else if (s.etaSec >= 0 && (left != null || right != null)) {
-            // killer560, 2026-10-18: "an estimated time till completion that counts down".
             footer = fit(font, "Done in ~" + RunPlan.clock(s.etaSec), Math.max(textW, MAX_COL));
             footerGood = true;
             textW = Math.max(textW, font.width(footer));

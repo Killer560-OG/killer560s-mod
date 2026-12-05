@@ -17,25 +17,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The rooms that still hold the key to a shut door, so no automation insta clears one (killer560, 2026-10-20: "for any
- * auto clear it needs to be very careful about etherwarping into the room before any unopened wither door too early or
- * too fast. Any room before a wither door is insta cleared, then you can no longer get a wither key. Once the wither
- * door is opened, it is no issue at all. It can insta clear any room that isn't leading to a wither key or blood key.").
- *
- * <p><b>Which rooms.</b> For every LOCKED wither door and the locked blood door on the map: the room on its near side -
- * the one of the two rooms it joins that is fewer rooms from the Entrance over the map's door graph (locked doors
- * passable; both on a tie) - while that room is not cleared on the map. The key drops at that room's last starred death
- * (his runs, 2026-10-20 22:04 and 22:09: Diagonal's Wither Key lay a few blocks from its wither door the moment its last
- * mob died), so a room the map shows cleared has already given its key (or lost it), and an open door needs none.
- *
- * <p><b>When it is at risk.</b> The insta-clear tracker's evidence from his runs (insta-clear.json, 2026-10-20): a room
- * etherwarped into while the map showed it UNDISCOVERED insta cleared 13 times of 15, UNOPENED 15 of 74, but once it was
- * DISCOVERED (someone had been in it) 1 of 75 - and no walk-in has a real insta clear on record (the five counted flipped
- * 3.6 to 12.5 s later, a kill's timing, where every real one flipped in 150-900 ms). So a key room is never warped into
- * until it has been entered: {@link #mustNotWarpInto}. "Entered" is the map's own state (discovered, cleared, green or
- * failed on any tile - a teammate's visit counts), or him having stood in it this run ({@link #observe}).
- *
- * <p>Client thread. Read-only: it sends nothing.
+ * The rooms that still hold the key to a shut door, so no automation insta clears one. For every locked wither door
+ * and the locked blood door: the room on its near side (fewer rooms from the Entrance), while not cleared on the map.
+ * A key room is never warped into until entered ({@link #mustNotWarpInto}); "entered" is the map's state or
+ * him having stood in it ({@link #observe}). Client thread, read-only.
  */
 public final class KeyRooms {
 
@@ -82,18 +67,15 @@ public final class KeyRooms {
         }
     }
 
-    // ---- a room that flips to cleared as a wither door into it opens (ac-keyroom-1129) ----
-    // His 11-29 runs: 2 of 46 wither doors Autopilot opened (Criss Cross, Pedestal) took the room behind from UNOPENED
-    // straight to cleared in the map update of the open, its mobs standing and its key never dropped. The other 44 went
-    // unopened -> discovered with the same click timing. The cause is in unmadeBehind, which holds our own clicks; a
-    // teammate's early open still does it, so the flip is recorded the moment it shows, for the log and the no-key decision.
+    // A room can flip to cleared as a wither door into it opens (its mobs standing, its key never dropped); the flip is
+    // recorded the moment it shows, for the log and the no-key decision.
 
     /** A clicked door's room nobody had been in, watched for {@link #DOOR_WATCH_TICKS}. */
     private record DoorWatch(int door, String room, int tick) {
     }
 
     private static final List<DoorWatch> DOOR_WATCH = new ArrayList<>(2);
-    /** The open shows on the map 3-4 ticks after the click (his log); a kill-clear cannot come this soon after it. */
+    /** The open shows on the map 3-4 ticks after the click; a kill-clear cannot come this soon after it. */
     static final int DOOR_WATCH_TICKS = 60;
     private static int observeTick;
     private static volatile String lostAtDoor;
@@ -309,14 +291,9 @@ public final class KeyRooms {
     private static final int MADE_TICKS = 11;
 
     /**
-     * True while the mobs behind {@code door} may not exist yet, so opening it now would clear that room with its key
-     * lost (keyroom-insta-1202). Hypixel looks every 10 server ticks which map TILE each player stands in and makes the
-     * mobs of the rooms next to it then; a wither door opened before that look finds no mob behind it. In the logger's
-     * 1,188 wither doors none with a mob of the room behind seen before the click was lost, and every loss but one
-     * (unexplained) came within 500 ms of entering the tile in front. What the map shows does not matter: it shows the
-     * room once he is anywhere in the room before it. So the click goes the tick a mob is loaded behind, or someone has
-     * stood {@link #MADE_TICKS} in the tile in front (at once when that was earlier this run). The sim's armed rooms
-     * always hold their mobs, so there the sim answers for them.
+     * True while the mobs behind {@code door} may not exist yet, so opening it now would lose the room's key. Hypixel makes
+     * a room's mobs when a player stands in the tile next to it (looked at every 10 server ticks). So the click goes once a
+     * mob is loaded behind, or someone has stood {@link #MADE_TICKS} in the tile in front. The sim's armed rooms always hold mobs.
      */
     public static boolean unmadeBehind(int door) {
         Minecraft client = Minecraft.getInstance();

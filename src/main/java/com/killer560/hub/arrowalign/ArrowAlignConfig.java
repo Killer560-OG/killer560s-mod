@@ -11,25 +11,23 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Arrow Align (F7/M7 P3 third device) settings - see {@link ArrowAlignFeature}. Every feature ships
- *  disabled. Legit getters: {@code raw && SkyblockGate.allows()}; cheat getters additionally require
- *  {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. Tab labels read the {@code ...Raw()} getters so a
- *  toggle never flips from a gated value. */
+/** Persisted Arrow Align (F7/M7 P3 third device) settings, see {@link ArrowAlignFeature}. Legit getters: {@code raw
+ *  && SkyblockGate.allows()}; cheat getters also require {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}.
+ *  Tab labels read the {@code ...Raw()} getters so a toggle never flips from a gated value. */
 public final class ArrowAlignConfig {
 
     public static final float MIN_NUMBER_SCALE = 0.5f;
     public static final float MAX_NUMBER_SCALE = 3.0f;
     public static final double MIN_AURA_RANGE = 2.0;
-    // Capped at the measured entity limit, same reason as Terminal Aura. An item frame is an entity, so it
-    // gets 3.0 rather than a block's 4.5. See CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH.
+    // Capped at the measured entity limit (CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH): an item frame is an entity.
     public static final double MAX_AURA_RANGE =
             com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
 
     /** Box tint for a frame that still needs clicks. Alpha 0x59 is the 0.35 the solver always drew at. */
     public static final int DEFAULT_HIGHLIGHT_COLOR = 0x59FFAA00;
 
-    /** Defaults (sliderunits-1118, killer560 2026-11-18: no more CPS): the Trigger Bot's gap is 59-67 ms (the old 17-15 CPS band)
-     *  and the Aura's cooldown 63 ms (16 CPS); both sliders run {@link RateMs#MIN}..{@link RateMs#MAX} ms. */
+    /** Defaults: the Trigger Bot's gap is 59-67 ms and the Aura's cooldown 63 ms (16 CPS); both sliders run
+     *  {@link RateMs#MIN}..{@link RateMs#MAX} ms. */
     public static final int DEFAULT_TRIGGER_BOT_DELAY_MIN = 59;
     public static final int DEFAULT_TRIGGER_BOT_DELAY_MAX = 67;
     public static final int DEFAULT_AURA_COOLDOWN_MS = 63;
@@ -45,8 +43,7 @@ public final class ArrowAlignConfig {
     private int highlightColor = DEFAULT_HIGHLIGHT_COLOR;
     private float numberScale = 1.0f;
     private boolean preventMisclicksEnabled = false;
-    // Sneak lets a blocked click through (other implementations "sneak to disable"). On by default so Prevent Misclicks
-    // can never fully lock a manual click out - it only matters once Prevent Misclicks itself is switched on.
+    // Sneak lets a blocked click through. On by default so Prevent Misclicks can never fully lock a manual click out.
     private boolean crouchOverride = true;
     private boolean solveTimeEnabled = false;
 
@@ -54,17 +51,17 @@ public final class ArrowAlignConfig {
     private boolean triggerBotEnabled = false;
     private int triggerBotDelayMin = DEFAULT_TRIGGER_BOT_DELAY_MIN;
     private int triggerBotDelayMax = DEFAULT_TRIGGER_BOT_DELAY_MAX;
-    // killer560, 2026-10-18: each automation has its own "Disable While Crouching", ON by default.
+    // Each automation has its own "Disable While Crouching", ON by default.
     private boolean triggerBotDisableWhileCrouching = true;
-    /** Trigger Bot / Aura act only while the F7/M7 boss is in phase 3 (killer560, 2026-11-24); the Solver is not gated. */
+    /** Trigger Bot / Aura act only while the F7/M7 boss is in phase 3; the Solver is not gated. */
     private boolean triggerBotOnlyP3 = false;
     private boolean auraOnlyP3 = false;
     private boolean auraDisableWhileCrouching = true;
-    /** The Aura leaves the lowest, leftmost arrow undone until stage S3 starts (killer560, 2026-10-18). */
+    /** The Aura leaves the lowest, leftmost arrow undone until stage S3 starts. */
     private boolean auraLeaveLastArrow = true;
     private boolean leaveLastArrowDisableWhileCrouching = true;
     private int auraClicksPerTick = 1;
-    /** Turn the body to a frame and click it in the same tick (aafast-1027); off = turn one tick, click the next. */
+    /** Turn the body to a frame and click it in the same tick; off = turn one tick, click the next. */
     private boolean auraSameTickTurn = false;
     private boolean auraEnabled = false;
     private int auraCooldownMs = DEFAULT_AURA_COOLDOWN_MS;
@@ -124,7 +121,7 @@ public final class ArrowAlignConfig {
                 cfg.setTriggerBotDelayRange(ConfigJson.getInt(obj, "triggerBotDelayMin", DEFAULT_TRIGGER_BOT_DELAY_MIN),
                         ConfigJson.getInt(obj, "triggerBotDelayMax", DEFAULT_TRIGGER_BOT_DELAY_MAX));
             } else if (obj.has("triggerBotCpsMin") || obj.has("triggerBotCpsMax")) {
-                // The CPS band of before 2026-11-18: more clicks a second is a shorter gap.
+                // The old CPS band: more clicks a second is a shorter gap.
                 cfg.setTriggerBotDelayRange(RateMs.fromCps(ConfigJson.getInt(obj, "triggerBotCpsMax", 17)),
                         RateMs.fromCps(ConfigJson.getInt(obj, "triggerBotCpsMin", 15)));
             } else if (obj.has("triggerBotDelayMs")) {
@@ -304,11 +301,8 @@ public final class ArrowAlignConfig {
     /** The most Aura Clicks Per Tick: 7 is every click a frame can need (8 rotations), so a frame always goes in one tick. */
     public static final int MAX_AURA_CLICKS_PER_TICK = 7;
 
-    /**
-     * Aura clicks on one frame within a single tick, 1-7 (1 = the normal one interaction per tick). All on ONE frame: GrimAC
-     * MultiInteractA flags a second entity interacted with before the next tick packet (aafast-1027), so it is never
-     * spread over frames. Was 1-4 until aafast-1027.
-     */
+    /** Aura clicks on one frame within a tick, 1-7. All on ONE frame: a second entity interacted with before the next tick
+     *  packet flags MultiInteractA. */
     public int getAuraClicksPerTick() {
         return auraClicksPerTick;
     }
@@ -317,13 +311,8 @@ public final class ArrowAlignConfig {
         this.auraClicksPerTick = Math.max(1, Math.min(MAX_AURA_CLICKS_PER_TICK, n));
     }
 
-    /**
-     * Turn And Click Same Tick (aafast-1027): the body turns to a frame off the look and the click goes out in the same
-     * START_CLIENT_TICK, before that tick's movement packet carries the turn, so a frame costs one tick instead of two.
-     * Clean on GrimAC 2.3.74 (testkit 1027-aafast-same*, 0-300 ms, experimental checks on and off): Grim judges a living
-     * entity's interact at the NEXT tick packet against that packet's look, and an item frame's not at all (javap). Off
-     * (the default): turn one tick, click the next, so a server that judges the look at the click sees it on the frame.
-     */
+    /** Turn And Click Same Tick: turn to a frame off the look and click in the same tick (one tick per frame instead of
+     *  two); clean on GrimAC 2.3.74. Off: turn one tick, click the next. */
     public boolean isAuraSameTickTurn() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && auraSameTickTurn;
     }

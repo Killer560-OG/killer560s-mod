@@ -5,12 +5,10 @@ package com.killer560.hub.ap3;
  * {@link Ap3DiscretePlanner} use for an align) plus the vertical side, so a JUMP can be planned as well as a run.
  * No Minecraft types on purpose - the offline harness runs this exact code.
  * <p>
- * Read from 26.1.2: {@code LivingEntity.jumpFromGround} sets {@code vy = 0.42 * blockJumpFactor} (+0.1 per Jump Boost
- * level) and, WHEN SPRINTING, adds {@code 0.2} of horizontal push along the facing - that boost, plus the fact that
- * the air keeps {@code 0.91} of your speed per tick where the ground keeps only {@code friction * 0.91} (0.546 on
- * stone), is why a sprint jump travels further than a run. In the air the input is worth {@code 0.02} (0.026
- * sprinting) instead of the ground speed. Gravity is {@code vy = (vy - 0.08) * 0.98} after the move, so a jump from
- * flat ground is airborne for 12 ticks and peaks at 1.252 blocks.
+ * Read from 26.1.2: a jump sets {@code vy = 0.42} and, when sprinting, adds 0.2 horizontal push along the facing; the
+ * air keeps 0.91 of your speed per tick where the ground keeps {@code friction * 0.91}, which is why a sprint jump
+ * travels further than a run. Air input is a flat 0.02 (0.026 sprinting). Gravity is {@code vy = (vy - 0.08) * 0.98}
+ * after the move.
  */
 final class Ap3RouteMath {
 
@@ -28,16 +26,6 @@ final class Ap3RouteMath {
     /** {@code LivingEntity.travelInAir}: the horizontal multiplier with no block under you. */
     static final double AIR_DRAG = 0.91;
 
-    // ---- lava bounce (measured, not guessed) -----------------------------------------------------------------
-    // From killer560's own /lavalab runs, 2026-09-22 (two sessions, 30 bounces). Landing in lava launches you with a
-    // single upward impulse, and everything after it is ordinary air flight - the recorded velocities follow
-    // (vy - 0.08) * 0.98 to five decimals. The impulse itself is quantized, not a curve:
-    //     impulse = 2.25 * (looking up ? 1.35 : 1) + (jump held ? 0.04 : 0)      [blocks on the launch tick]
-    //     the velocity left after that tick = impulse * 0.8 - 0.025             [lava drag, then normal air]
-    // which reproduces every measured bounce exactly: 1.775 / 1.807 / 2.405 / 2.437. Peaks: about 18.5 blocks
-    // (flat), 19.2 (jump held), 30.5-31 (looking up). A bounce against a wall gives only 0.30 - killer560: "the ones
-    // where it didn't bounce very high (the really low ones) I ran up against a wall" - so a wall kills it.
-
     /** Endless floor at y = 0: what {@link #topSpeed} and the harness's flat tests stand on. */
     static final Ap3RouteCollide.Shapes FLAT_GROUND = Ap3RouteCollide.flat(0.0);
 
@@ -46,7 +34,7 @@ final class Ap3RouteMath {
         step(s, a, yaw, jump, m, FLAT_GROUND);
     }
 
-    /** As below, sprinting if the keys allow it - what every caller wanted before walking was an option. */
+    /** As below, sprinting if the keys allow it. */
     static void step(RouteState s, Ap3DiscretePlanner.Action a, float yaw, boolean jump, Ap3DiscretePlanner.Model m,
                      Ap3RouteCollide.Shapes world) {
         step(s, a, yaw, jump, true, m, world);
@@ -56,38 +44,21 @@ final class Ap3RouteMath {
      * One tick of the route model, in place: vanilla's {@code aiStep} + {@code travelInAir} + {@code move}, with the
      * move itself handed to {@link Ap3RouteCollide} so the player's box is really swept against the world.
      * <p>
-     * Two things here are easy to get wrong and both were wrong before the collider went in.
-     * <ol>
-     *   <li>The tick's speed and friction come from the onGround flag as it stands BEFORE the move.
-     *       {@code jumpFromGround} does not clear it - only {@code move} does - so a jump tick still accelerates and
-     *       drags at GROUND rates, and only the ticks after it are air ticks.</li>
-     *   <li>Vertical velocity exists on the ground too: a standing tick goes into the move at -0.0784 and has it
-     *       taken away by the floor. That is what makes a step up possible at all, because vanilla only looks for
-     *       one when the move was downward or you were already standing.</li>
-     * </ol>
+     * Speed and friction come from the onGround flag as it stands BEFORE the move (a jump tick still runs at ground
+     * rates), and vertical velocity exists on the ground too (-0.0784 per standing tick), which is what makes a step
+     * up possible.
      */
     static void step(RouteState s, Ap3DiscretePlanner.Action a, float yaw, boolean jump, boolean sprint,
                      Ap3DiscretePlanner.Model m, Ap3RouteCollide.Shapes world) {
-        // aiStep zeroes ANY axis under 0.003 before anything else - the vertical one included.
-        boolean still = Ap3AlignMath.horizontalZeroed(s.vx, s.vz); // players: whole length, not per axis
+        boolean still = Ap3AlignMath.horizontalZeroed(s.vx, s.vz);
         double vx = still ? 0.0 : s.vx;
         double vz = still ? 0.0 : s.vz;
         double vy = Math.abs(s.vy) < Ap3AlignMath.ZERO_VELOCITY ? 0.0 : s.vy;
         boolean onGround = s.onGround;
-        // LocalPlayer.aiStep does the sprint key FIRST and the stop check SECOND, so holding sprint does not save
-        // you: the key re-arms it and shouldStopRunSprinting kills it again on the same tick. That is why
-        // sprintBlocked has to sit outside sprintKeyHeld - the route holds sprint on every forward tick and still
-        // loses it to a riser.
-        // Sprint is a CHOICE now - but only about whether it RESTARTS. killer560 (2026-09-22): "make it so it
-        // knows it doesnt have to sprint. It can walk if it deems that gives it a faster overall time."
-        // The catch, read off LocalPlayer.shouldStopRunSprinting: the sprint KEY is not in the stop condition at
-        // all. Once you are sprinting you keep sprinting until you lose forward impulse, crouch, or hit something.
-        // Letting go of the key does nothing. A first version of this treated a released key as an immediate walk,
-        // which meant the plan walked and the game sprinted - a 30% error every tick, and a route that ran off the
-        // edge it had planned to stop at.
-        // So: a sprint in progress continues on its own terms, and `sprint` decides only whether a new one starts.
-        // To walk, the route has to break the sprint first - a tick without forward, or a sneak tick - and then
-        // not ask for it back. That costs a tick, which is exactly what it costs in the game.
+        // shouldStopRunSprinting does not read the sprint key: a sprint in progress continues until forward input,
+        // crouch or a hard collision ends it, so `sprint` decides only whether a new sprint starts. To walk, the
+        // route breaks the sprint first (a tick without forward, or a sneak tick). sprintBlocked sits outside
+        // sprintKeyHeld because the stop check runs after the key re-arms the sprint on the same tick.
         boolean sprintNow = a.fw() > 0 && !s.sprintBlocked && !a.sneak() && !s.crouching
                 && (s.sprinting || (sprint && m.sprintKeyHeld));
         float rad = yaw * Ap3AlignMath.DEG_TO_RAD;
@@ -95,7 +66,6 @@ final class Ap3RouteMath {
         double sin = m.trig.sin(rad);
 
         if (jump && onGround) {
-            // The jump goes in before the tick's input: upward velocity, and the sprint boost along the facing.
             vy = JUMP_POWER;
             if (sprintNow) {
                 vx += -sin * SPRINT_JUMP_BOOST;
@@ -107,8 +77,7 @@ final class Ap3RouteMath {
         double inZ = 0.0;
         if (!a.none()) {
             double eff = Ap3DiscretePlanner.effectiveLength(a, s.crouching, m.sneakMul);
-            // The air's input is a FLAT 0.02 / 0.026 - it does NOT scale with the movement-speed attribute, which is
-            // why a jump at killer560's Skyblock speed (550 = attribute 0.55) throws speed away: see groundSpeed().
+            // Air input is flat 0.02 / 0.026 and does not scale with the movement-speed attribute.
             double speed = onGround ? groundSpeed(m, sprintNow)
                     : (sprintNow ? Ap3AlignMath.AIR_SPEED_SPRINTING : Ap3AlignMath.AIR_SPEED);
             double norm = Math.sqrt(a.fw() * a.fw() + a.st() * a.st());
@@ -128,7 +97,7 @@ final class Ap3RouteMath {
         s.x += r.dx;
         s.y += r.dy;
         s.z += r.dz;
-        // Entity.move: a collided axis loses its velocity, and a vertical hit hands the fall to the block below.
+        // A collided axis loses its velocity.
         if (r.hitX) {
             vx = 0.0;
         }
@@ -139,7 +108,7 @@ final class Ap3RouteMath {
             vy = 0.0;
         }
 
-        // travelInAir's tail: horizontal friction and gravity, both at the rate the START of the tick asked for.
+        // Friction and gravity use the onGround flag from the start of the tick.
         double drag = onGround ? Ap3AlignMath.frictionMultiplier(m.blockFriction, true) : AIR_DRAG;
         s.vx = vx * drag;
         s.vz = vz * drag;
@@ -147,11 +116,7 @@ final class Ap3RouteMath {
 
         s.onGround = r.onGround;
         s.airTicks = r.onGround ? 0 : s.airTicks + 1;
-        // LocalPlayer.shouldStopRunSprinting: a horizontal collision that is not MINOR drops the sprint, and aiStep
-        // reads the flag the move set LAST tick, so the loss lands on the tick after the bump. This is most of what
-        // a staircase does to you - every riser deflects the move well off the keys you are holding, so the push
-        // after it is worth 1/1.3 of what it was. Without it the plan expects a sprint it has not got and the route
-        // drifts within three ticks of touching the stairs (killer560's log, 2026-09-22).
+        // A horizontal collision that is not minor drops the sprint; aiStep reads the flag next tick.
         s.sprintBlocked = (r.hitX || r.hitZ) && !isCollisionMinor(inX, inZ, r.dx, r.dz);
         s.sprinting = sprintNow;
         s.crouching = a.sneak();
@@ -159,9 +124,8 @@ final class Ap3RouteMath {
     }
 
     /**
-     * {@code LocalPlayer.isHorizontalCollisionMinor}: a collision counts as minor - and so keeps the sprint - only
-     * when what you actually moved is within 8 degrees of the direction your keys asked for. Sliding along a wall
-     * you are pressing into at a shallow angle is minor; being turned by a stair riser is not.
+     * {@code LocalPlayer.isHorizontalCollisionMinor}: minor (the sprint is kept) only when the actual move is within
+     * 8 degrees of the direction the keys asked for.
      */
     static boolean isCollisionMinor(double inX, double inZ, double movedX, double movedZ) {
         double i2 = inX * inX + inZ * inZ;
@@ -173,7 +137,7 @@ final class Ap3RouteMath {
         return Math.acos(Math.max(-1.0, Math.min(1.0, dot / Math.sqrt(i2 * m2)))) < MINOR_COLLISION_ANGLE;
     }
 
-    /** The 8 degrees {@code LocalPlayer} allows, in radians, exactly as the class constant reads. */
+    /** 8 degrees in radians, as the {@code LocalPlayer} constant reads. */
     static final double MINOR_COLLISION_ANGLE = 0.13962633907794952;
 
     /** Ground speed for these keys at the model's attribute, independent of the model's own onGround flag. */
@@ -223,7 +187,6 @@ final class Ap3RouteMath {
         if (!allowJump) {
             return ground;
         }
-        // One 12-tick sprint-jump cycle from the ground top speed: measure it rather than guess.
         RouteState s = new RouteState();
         s.sprinting = true;
         s.vz = ground;

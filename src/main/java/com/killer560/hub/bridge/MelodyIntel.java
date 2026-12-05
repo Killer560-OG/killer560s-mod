@@ -8,22 +8,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Melody terminal progress, keyed by player name, from every source this mod knows: Odin users (spec 3.4,
- * slot meanings resolved in {@link BridgeTables}), our own relay's users
- * ({@code PartyDataFeature}'s {@code dg.v1.melody}), our own local player's reading of their own open terminal
- * ({@code MelodyTrackerFeature}), and (2026-11-01) party-chat progress lines ("Melody 1/3 - 33%", "Melody 67%") from
- * teammates on no shared socket at all. Client thread only.
- * <p>
- * A relay or Odin source carries the board itself (target column, moving column, button row), so the Team Melody HUD
- * draws that player's board; a chat-only source carries just a percent, drawn as a bar.
- * <p>
- * <b>Lifetime (killer560, 2026-11-01: "once someone finishes melody it stays there for forever it never goes to 100%.
- * Also make a timeout phase so if a section ends then it removes it or at max it is there for 15s without an
- * update").</b> A finished Melody reads 100% ({@link #markDone}: our relay's done message, or the player's own
- * "activated a terminal!" line while their Melody entry is live). An entry with no update for {@link #STALE_MS} is
- * dropped ({@link #expire}), every entry is dropped when the P3 section changes ({@link #clear}, from
- * {@code MelodyTrackerFeature}), and an Odin "forget" without a completion line is dropped after
- * {@link #CLOSED_GRACE_MS}.
+ * Melody terminal progress by player name, from Odin users, our relay, the local terminal reading and party-chat
+ * progress lines. Client thread only. A finished Melody reads 100%; an entry with no update for {@link #STALE_MS}
+ * is dropped, and {@link #clear} drops all on a P3 section change.
  */
 public final class MelodyIntel {
 
@@ -41,7 +28,7 @@ public final class MelodyIntel {
      *  @param closedAtMs  when an Odin "forget" arrived without a completion, or 0 */
     public record Progress(String player, int clayRow, int target, int current, long atMs, boolean done, int chatPercent,
                            long closedAtMs) {
-        /** 100 when done; else from the button row (Odin's clayProgress, scaled to the row count); else the chat percent. */
+        /** 100 when done; else from the button row; else the chat percent. */
         public int percent() {
             if (done) {
                 return 100;
@@ -50,7 +37,7 @@ public final class MelodyIntel {
             return fromRow >= 0 ? fromRow : chatPercent;
         }
 
-        /** True when this source showed the board itself (a teammate on this mod or Odin), not just a chat percent. */
+        /** True when the source carries the board itself, not just a chat percent. */
         public boolean hasBoard() {
             return target >= 0 || current >= 0;
         }
@@ -62,9 +49,7 @@ public final class MelodyIntel {
     private MelodyIntel() {
     }
 
-    /** Public (2026-09-21, was package-private) so {@code com.killer560.hub.partydata} (relay-received
-     *  teammate progress) and {@code com.killer560.hub.melody} (our own local reading) can feed the same
-     *  store {@code BridgeFeature.applyOdin} already does - one place, three sources, never re-derived. */
+    /** Public so the relay (partydata) and local reading (melody) feed the same store as the Odin path. */
     public static void offer(String player, int type, int slot) {
         String key = player.toLowerCase(Locale.ROOT);
         long now = System.currentTimeMillis();
@@ -129,12 +114,11 @@ public final class MelodyIntel {
     public static void onTerminalCompleted(String player) {
         Progress held = get(player);
         if (held != null && !held.done() && System.currentTimeMillis() - held.atMs() <= STALE_MS) {
-            markDone(held.player(), false); // the terminal line already used this Melody up: no new evidence
+            markDone(held.player(), false); // the terminal line already used this Melody up
         }
     }
 
-    /** Melody-this-section evidence for Time Lost To Melody: who, in which P3 stage, and how we know. Kept for the
-     *  whole section (unlike the 15 s entries) and dropped with {@link #clear()}. A stronger source is never replaced. */
+    /** Melody evidence for Time Lost To Melody, kept for the whole section; a stronger source is never replaced. */
     public record Had(int stage, int rank, String source) { }
 
     private static final Map<String, Had> HAD = new LinkedHashMap<>();
@@ -212,8 +196,7 @@ public final class MelodyIntel {
         return new ArrayList<>(BY_PLAYER.values());
     }
 
-    /** @return the known progress for this exact player name (case-insensitive), or null if none yet. Used
-     *  by the Team Melody HUD to look up each of {@code PartyTracker.teammates()} in turn. */
+    /** The known progress for this player name (case-insensitive), or null. */
     public static Progress get(String player) {
         return player == null ? null : BY_PLAYER.get(player.toLowerCase(Locale.ROOT));
     }

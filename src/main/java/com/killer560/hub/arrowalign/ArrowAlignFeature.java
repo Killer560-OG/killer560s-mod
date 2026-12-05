@@ -28,24 +28,10 @@ import java.util.concurrent.ThreadLocalRandom;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Arrow Align - the F7/M7 P3 third device: a 5x5 wall of item frames holding arrows at x=-2, y 120-124, z 75-79
- * (Goldor arena, player side is +X, device stand at 0,120,77). Each right-click rotates a frame by one of its 8
- * steps; the device completes once every arrow points along the path.
- * <p>
- * Solution data: the 9 known layouts, identical across the reference ({@code features/impl/boss/ArrowAlign.kt}), the reference
- * ({@code features/impl/floor7/devices/ArrowAlign.kt}), the reference ({@code module/impl/floor7/ArrowAlign.kt}, same 9 in a
- * different order) and the reference ({@code ArrowAlignSolver.kt}, same 9 re-indexed as {@code (dy shl 3) or dz}). Index
- * is {@code dy + dz * 5}; {@code -1} = no arrow frame there. A layout matches when arrow-frame presence matches its
- * non-{@code -1} cells exactly; the value is the target rotation, and clicks needed = {@code (target - current) & 7}.
- * <p>
- * Rotation tracking (the other implementations idea, made explicit): the client never predicts an item-frame rotation
- * ({@code ItemFrame#interact} returns SUCCESS client-side without touching it - checked in the 26.1.2 jar), so the
- * real value only changes when the server's entity-data update arrives, which lags on Hypixel. Every click that goes
- * out (real, via {@code ArrowAlignInteractMixin}, or this feature's own) books a pending click on that frame; the
- * frame's "effective" rotation is {@code observed + pending}. When the observed rotation moves by d, d pending clicks
- * are confirmed. Pending clicks nobody confirms within {@link #PENDING_TIMEOUT_MS} are dropped (resync to the
- * server). Everything that decides whether to click (Prevent Misclicks, Trigger Bot, Aura) uses the effective value,
- * so spam or fast automation can't overshoot while updates are in flight.
+ * Arrow Align, the F7/M7 P3 device: a 5x5 wall of item frames (x=-2, y 120-124, z 75-79), 9 known layouts, index
+ * {@code dy + dz * 5}, {@code -1} = no frame; clicks needed = {@code (target - current) & 7}. The server's rotation
+ * update lags, so each click sent books a pending click and decisions use {@code observed + pending}; unconfirmed
+ * ones drop after {@link #PENDING_TIMEOUT_MS}.
  */
 public final class ArrowAlignFeature {
 
@@ -55,10 +41,10 @@ public final class ArrowAlignFeature {
     private static final int GRID_Y = 120;
     private static final int GRID_Z = 75;
     private static final Vec3 DEVICE_STAND = Vec3.atCenterOf(new BlockPos(0, 120, 77));
-    // Other implementations use distSqr 200 around the device; a bit wider so the solver is already up when walking in.
+    // A bit wider than distSqr 200 around the device so the solver is already up when walking in.
     private static final double ACTIVE_RANGE_SQ = 15.0 * 15.0;
     private static final AABB SCAN_BOX = new AABB(GRID_X - 1, GRID_Y - 1, GRID_Z - 1, GRID_X + 2, GRID_Y + 6, GRID_Z + 6);
-    // Same 1000ms "recent click" window other implementations hold their local rotation guess for.
+    // 1000 ms "recent click" window the local rotation guess is held for.
     private static final long PENDING_TIMEOUT_MS = 1000L;
 
     private static final int COLOR_GREEN = 0xFF55FF55;
@@ -102,7 +88,7 @@ public final class ArrowAlignFeature {
     private static boolean solvedAnnounced = false;
 
     private static boolean syntheticClickInProgress = false;
-    // Client ticks (ActionGate.currentTick), not ms: the clicks go out at the start of a tick.
+    // Client ticks (ActionGate.currentTick), not ms: clicks go out at the start of a tick.
     private static int triggerAimIndex = -1;
     /** Fractional tick the Trigger Bot may next click: one rolled gap after the aim landed, then after each click. */
     private static double nextTriggerClickDueTick = 0.0;
@@ -162,14 +148,11 @@ public final class ArrowAlignFeature {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("ArrowAlignFeature.tick", ArrowAlignFeature::tick));
-        // A Blink Charge shot's ticks run the aura too, as real ticks would: a release that carried him past the device
-        // left it unsolved (blink-release-path-1201, sim S3 blink4). Its delays read BlinkCharge.nowMs() for the same reason.
+        // A Blink Charge shot's ticks run the aura too, as real ticks would; its delays read BlinkCharge.nowMs() for the same reason.
         com.killer560.hub.blink.BlinkCharge.addShotTickHook(ArrowAlignFeature::tick);
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
                 com.killer560.hub.util.FeatureBits.register("Arrow Align render", () -> ArrowAlignConfig.getInstance().isSolverEnabledRaw()), ArrowAlignFeature::onWorldRender));
-        // Trigger Bot and Aura click only from tick() (START_CLIENT_TICK). They also ran from the world-render hook for
-        // millisecond delays until 2026-10-11, and a click sent from a frame follows the tick's movement packet: GrimAC
-        // Post on every one (testkit 788). Delays are whole ticks now - see tickTriggerBot / tickAura.
+        // Trigger Bot and Aura click only from tick(): a click sent from a frame follows the tick's movement packet (GrimAC Post).
     }
 
     // Tick: scan frames, confirm pending clicks, match layout
@@ -379,13 +362,9 @@ public final class ArrowAlignFeature {
         clicksThisSolve++;
     }
 
-    /**
-     * For {@code ArrowAlignInteractMixin} - every {@code MultiPlayerGameMode#interact} attempt. Blocks (returns true)
-     * a real click on a tracked arrow frame that is already at its target counting in-flight clicks (i.e. the click
-     * would overshoot), unless Crouch To Override is on and the player is sneaking. Any click that goes through is
-     * booked as pending. This feature's own clicks book themselves in {@link #sendClick} and are ignored here, so
-     * Trigger Bot/Aura stay overshoot-safe even if the mixin failed to apply.
-     */
+    /** For {@code ArrowAlignInteractMixin}: blocks (true) a real click on a tracked frame already at its target counting
+     *  in-flight clicks, unless Crouch To Override and sneaking; other clicks are booked as pending. Own clicks book
+     *  themselves in {@link #sendClick}. */
     public static boolean onInteractAttempt(Entity entity, boolean shiftDown) {
         if (syntheticClickInProgress || !active || solution == null) {
             return false;
@@ -406,16 +385,14 @@ public final class ArrowAlignFeature {
         return false;
     }
 
-    /** Real interact on a frame through the same path a vanilla right-click takes
-     *  ({@code gameMode.interact(player, entity, hitResult, hand)} - sends the interact packet with the hit location
-     *  relative to the entity). Callers must already be behind a cheat-gated config getter. */
+    /** Real interact on a frame through the path a vanilla right-click takes. Callers must already be behind a
+     *  cheat-gated config getter. */
     private static boolean sendClick(Minecraft client, int index, long now) {
         return sendClick(client, index, now, true, false);
     }
 
-    /** {@code claimGate} false is the Aura's extra clicks in the same tick (Clicks Per Tick above 1): the first click of
-     *  the tick already took the ActionGate claim. {@code sameTickTurn}: a frame off the look is turned to AND clicked
-     *  this tick (the Aura's Turn And Click Same Tick), instead of turned now and clicked next tick. */
+    /** {@code claimGate} false is the Aura's extra clicks in the same tick (the first already took the ActionGate claim).
+     *  {@code sameTickTurn}: a frame off the look is turned to AND clicked this tick instead of next tick. */
     private static boolean sendClick(Minecraft client, int index, long now, boolean claimGate, boolean sameTickTurn) {
         sendClickTurned = false;
         ItemFrame frame = frames[index];
@@ -423,12 +400,9 @@ public final class ArrowAlignFeature {
             return false;
         }
         AABB box = frame.getBoundingBox();
-        // The reach check belongs HERE, at the one place the interact packet leaves, not in each caller. Aura
-        // checked its own range and Trigger Bot did not - it was safe only because it reads client.hitResult,
-        // which is a coincidence of how it picks a target rather than a guarantee about what gets sent. This is
-        // the server's hard entity limit, not the user's aura range: a tighter aura range is a preference, this
-        // is the line that draws a Reach flag. It sits BEFORE the ActionGate claim so an out-of-range frame
-        // does not burn this tick's one interaction on a packet that is never sent.
+        // The reach check lives here, at the one place the interact packet leaves, not in each caller. This is the server's
+        // hard entity limit (the line that draws a Reach flag), not the user's aura range. It sits BEFORE the ActionGate
+        // claim so an out-of-range frame does not burn the tick's one interaction on a packet never sent.
         double reach = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
         if (com.killer560.hub.util.BlockHits.boxDistanceSq(client.player.getEyePosition(), box) > reach * reach) {
             logHeld("reach" + index, "frame " + index + " out of reach: distToBox="
@@ -437,32 +411,23 @@ public final class ArrowAlignFeature {
                     + " max=" + String.format(Locale.ROOT, "%.2f", reach));
             return false;
         }
-        // Mod-wide one-interaction-per-tick gate (killer560, 2026-09-20: "make sure every type of aura has some
-        // sort of coordination"). Trigger Bot and Aura are both allowed to run on the same tick above, so this is
-        // also what stops THIS feature putting two interact packets in one tick. A denial must leave the caller's
-        // delay/target bookkeeping untouched so the same frame is simply clicked a tick later.
+        // Mod-wide one-interaction-per-tick gate: also stops THIS feature putting two interact packets in one tick. A denial
+        // leaves the caller's delay/target bookkeeping untouched, so the frame is clicked a tick later.
         if (claimGate && !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.ARROW_ALIGN)) {
             logHeld("gate", "ActionGate refused ARROW_ALIGN for frame " + index);
             return false;
         }
-        // Where the line from the eye meets the frame's box - the point a real click reports. (It was the center of
-        // the east face, right only for a player standing east of the frames.) Falls back to that face's center.
+        // Where the line from the eye meets the frame's box: the point a real click reports. Falls back to the face center.
         Vec3 eye = client.player.getEyePosition();
         Vec3 hit = box.clip(eye, box.getCenter())
                 .orElse(new Vec3(box.maxX, (box.minY + box.maxY) / 2.0, (box.minZ + box.maxZ) / 2.0));
-        // Aura picks frames by range in any direction: one the reported look does not reach gets the BODY turned to it
-        // this tick and is clicked on the next (or this one, Turn And Click Same Tick), the camera held (util/TurnFirst),
-        // so the movement packets always show him looking at the frame he clicks. GrimAC 2.3.74 itself never judges the
-        // look on an item frame (Reach returns NONE for a non-living entity, javap aafast-1027; the Hitboxes flags of
-        // testkit 415/418 were armor stands); the turn is for a server that does. False is the callers' "retry".
-        // While an AP3 route runs there is no turn at all (ap3auralook-1116, killer560: "i really need a way for auras to get
-        // things without rotating"): a turn moves the body the route walks by, and GrimAC never looks at a frame click.
+        // Aura picks frames in any direction: one the look does not reach gets the BODY turned (util/TurnFirst, camera held)
+        // and is clicked next tick, or this one with Turn And Click Same Tick. No turn while an AP3 route runs. False = retry.
         double turnReach = eye.distanceTo(hit) + 1.0;
         if (!noLook() && !TURN.readyBox(client.player, box, hit, turnReach)
-                // Turn And Click Same Tick (aafast-1027): the turn just written goes out in THIS tick's movement packet,
-                // right after this interact. GrimAC 2.3.74 judges a (living) entity interact at the next tick packet against
-                // that packet's look (Reach.tickBetterReachCheckWithAngle, javap), and an item frame not at all; testkit
-                // 1027-aafast-same* are clean. Asking again clears TurnFirst's pending wait (the look hits now).
+                // Same-tick turn: the turn just written goes out in THIS tick's movement packet, right after this interact. GrimAC
+                // judges a living entity's interact at the next tick packet and an item frame not at all. Asking again clears
+                // TurnFirst's pending wait (the look hits now).
                 && !(sameTickTurn && TURN.isTurned() && TURN.readyBox(client.player, box, hit, turnReach))) {
             sendClickTurned = true;
             LOGGER.info("[ArrowAlign] turning body to frame {} first (reported look does not reach it) tick={}", index,
@@ -528,8 +493,7 @@ public final class ArrowAlignFeature {
             triggerAimIndex = -1;
             return;
         }
-        // killer560, 2026-10-18: the Trigger Bot does nothing while the crouch key is held. Dropping the aim too means
-        // the first click after the release waits a fresh gap, like a click on a newly aimed frame.
+        // No Trigger Bot while crouching; dropping the aim too makes the first click after the release wait a fresh gap.
         boolean crouchHeld = cfg.isTriggerBotDisableWhileCrouching() && client.player.isShiftKeyDown();
         if (crouchHeld != lastTriggerCrouchLogged) {
             lastTriggerCrouchLogged = crouchHeld;
@@ -553,8 +517,7 @@ public final class ArrowAlignFeature {
         if (!sendClick(client, index, now)) {
             return; // gate held this tick back - nothing sent, so the due tick stays where it is
         }
-        // From the due tick, not from now, so the band's average survives tick rounding; a click the gate held back
-        // carries at most a tick of backlog.
+        // From the due tick, not from now, so the band's average survives tick rounding.
         nextTriggerClickDueTick = Math.max(nextTriggerClickDueTick, tick - 1) + rollTriggerGapTicks(cfg);
     }
 
@@ -565,7 +528,6 @@ public final class ArrowAlignFeature {
 
     private static void tickAura(Minecraft client, ArrowAlignConfig cfg, long now) {
         long tick = com.killer560.hub.util.ActionGate.currentTick();
-        // killer560, 2026-10-18: Disable While Crouching (per feature, on by default).
         boolean crouchHeld = cfg.isAuraDisableWhileCrouching() && client.player.isShiftKeyDown();
         if (crouchHeld != lastAuraCrouchLogged) {
             lastAuraCrouchLogged = crouchHeld;
@@ -602,8 +564,8 @@ public final class ArrowAlignFeature {
             return;
         }
         if (!sendClick(client, target, now, true, cfg.isAuraSameTickTurn())) {
-            // Gate held this tick back - the rolled delay must not be re-rolled for a click never sent. A tick spent
-            // turning the body to the frame is remembered: the click is scheduled from it, below.
+            // Gate held this tick back: do not re-roll the delay for a click never sent. A tick spent turning the body is
+            // remembered, the click is scheduled from it below.
             if (sendClickTurned && auraTurnStartTick < 0) {
                 auraTurnStartTick = tick;
             }
@@ -615,27 +577,17 @@ public final class ArrowAlignFeature {
                 break;
             }
         }
-        // A click that needed a turn first counts from the turn's tick, not the tick after: otherwise every turn tick was
-        // added to the gap (Lever Aura's identical schedule measured 7.89 at 10 CPS, testkit 846; the sweep here, 832).
+        // A click that needed a turn first counts from the turn's tick, or every turn tick would be added to the gap.
         long base = auraTurnStartTick >= 0 ? auraTurnStartTick : tick;
         auraTurnStartTick = -1L;
-        // Aura cooldown: each gap is the set ms with +-10% jitter so no two gaps are alike (never a metronome), and is
-        // scheduled from the due tick, not this one, so the average is the cooldown set even where the gap is a fraction of a
-        // tick (63 ms = 1.25 ticks: gaps of 1 and 2). One click a tick at most, so 50 ms is the floor. A click the gate
-        // held back carries at most a tick of backlog.
+        // Each gap is the set ms with +-10% jitter, scheduled from the due tick, not this one, so the average is the
+        // cooldown set even where the gap is a fraction of a tick. One click a tick at most, so 50 ms is the floor.
         double gapMs = cfg.getAuraCooldownMs() * (0.9 + ThreadLocalRandom.current().nextDouble() * 0.2);
         nextAuraClickDueTick = Math.max(nextAuraClickDueTick, base - 1) + gapMs / 50.0;
     }
 
-    /**
-     * Which frame the Aura clicks next (killer560, 2026-10-11, option A: "clicks frames already on the reported look
-     * first, so it turns less often"). A frame the movement packets' look already passes through is clicked with no turn
-     * at all, and a turn costs a tick (turn, then click once a movement packet has carried it - GrimAC Hitboxes
-     * otherwise). So, in order: the frame it is on, if the look still reaches it (a frame needing several clicks); any
-     * frame on the look, nearest along the ray (the body is given back to his view the tick after a click, so whatever
-     * he is looking at is free); then the clickable frame the smallest turn away from the look, so each turn is short
-     * and the next frame is beside the last.
-     */
+    /** Which frame the Aura clicks next: the one it is on if the look still reaches it; else any frame on the look,
+     *  nearest along the ray; else the frame the smallest turn away (a turn costs a tick). */
     private static int pickAuraTarget(net.minecraft.client.player.LocalPlayer player, Vec3 eye, double rangeSq) {
         if (noLook()) {
             // No turn: the frame it is on until done, else the nearest (the look is irrelevant).
@@ -687,13 +639,8 @@ public final class ArrowAlignFeature {
         return onLook >= 0 ? onLook : nearest;
     }
 
-    /**
-     * The frame the Aura must leave undone (killer560, 2026-10-18: "before S3 starts, during the PD phase, the aura
-     * should always leave the lowest, leftmost arrow not done, so the last arrow is only completed once S3 starts"), or
-     * -1 when nothing is held: the setting is off, Disable While Crouching applies, or S3 (or later) has started.
-     * Chosen once per solution from the frames that need clicks: lowest row first, then the leftmost as the player sees
-     * the wall (the frames face east, the player looks west, so left is the larger z).
-     */
+    /** The frame the Aura must leave undone, or -1: setting off, Disable While Crouching, or S3 started. Chosen once per
+     *  solution: lowest row, then leftmost as the player sees the wall (larger z). */
     private static int heldIndexNow() {
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
         if (!cfg.isAuraLeaveLastArrow() || !beforeS3()) {
@@ -734,18 +681,13 @@ public final class ArrowAlignFeature {
 
     private static boolean isAuraClickable(int index, Vec3 eye, double rangeSq) {
         ItemFrame frame = frames[index];
-        // To the frame's BOX, not its center. A frame is about 0.75 wide and 1/16 deep, so the center reads up
-        // to ~0.53 further and the effective aura range was nearer 2.5 than the 3.0 the config clamps to -
-        // frames the server would have accepted looked out of range.
+        // To the frame's BOX, not its center: a frame is about 0.75 wide, so the center reads up to ~0.53 too far.
         return frame != null && !frame.isRemoved() && auraClicksLeft(index) > 0
                 && com.killer560.hub.util.BlockHits.boxDistanceSq(eye, frame.getBoundingBox()) <= rangeSq;
     }
 
-    /**
-     * Clicks the Aura may still send to a frame: all it needs, except the Leave Last Arrow frame, which is taken to ONE
-     * click from done and left there (killer560, 2026-10-19: "leave the last arrow one click from being done"), so the
-     * device completes on a single click once S3 starts. Until 2026-10-19 that frame got no clicks at all.
-     */
+    /** Clicks the Aura may still send to a frame: all it needs, except the Leave Last Arrow frame, left ONE click from done
+     *  so the device completes on one click once S3 starts. */
     private static int auraClicksLeft(int index) {
         int needed = clicksNeeded(index);
         return index == heldIndexNow() ? Math.max(0, needed - 1) : needed;
@@ -767,11 +709,8 @@ public final class ArrowAlignFeature {
             }
             int needed = clicksNeeded(i);
             AABB box = frame.getBoundingBox();
-            // killer560, 2026-09-21: "have the highlight frames only highlight ones that aren't complete and make
-            // that color of highlight customizable." A finished frame draws nothing at all now (it used to keep a
-            // faint green box), so what is left to click is the only thing lit up. "Complete" counts clicks already
-            // in flight, the same value the number uses, so box and number disappear on the same click rather than
-            // the box lingering until the server's entity-data update lands.
+            // A finished frame draws nothing. "Complete" counts clicks already in flight, so box and number disappear on the
+            // same click instead of lingering until the server's entity-data update lands.
             if (highlight && needed > 0) {
                 WorldRenderUtils.renderFilledBox(context, box.inflate(0.01),
                         highlightRgba[0], highlightRgba[1], highlightRgba[2], highlightRgba[3]);
@@ -783,14 +722,13 @@ public final class ArrowAlignFeature {
         }
     }
 
-    /** Other implementations dynamic colors: under 3 green, under 5 gold, else red. */
+    /** Under 3 clicks green, under 5 gold, else red. */
     private static int colorFor(int clicks) {
         return clicks < 3 ? COLOR_GREEN : clicks < 5 ? COLOR_GOLD : COLOR_RED;
     }
 
-    /** Flat text on the frame face, facing +X (out of the wall toward the device stand). Same transform as
-     *  SimonSaysFeature.renderNumber, mirrored: the camera orientation for a player looking due west (yaw 90) is
-     *  rotationYXZ(PI - PI/2, 0, 0), then (+s, -s, +s) - see that method for why not (-s, -s, s). */
+    /** Flat text on the frame face, facing +X. Same transform as SimonSaysFeature.renderNumber, mirrored for a player
+     *  looking due west. */
     private static void renderNumber(LevelRenderContext context, double worldX, double worldY, double worldZ,
                                      int number, int argb, float scaleMultiplier) {
         Minecraft client = Minecraft.getInstance();

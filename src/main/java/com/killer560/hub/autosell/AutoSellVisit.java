@@ -8,18 +8,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * One Auto Sell visit to a sell screen: which stack to click next, whether the server has answered every click, and
- * why each stack left in the inventory was not sold. No Minecraft types, so it can be checked without a game.
- * <p>
- * <b>Clicks are tracked per SLOT, not per identity</b> (2026-10-20). The first version marked an identity handled
- * after one click, on the theory that one shift-click sells every item of that kind. The log disproves it: with
- * three Dreadlord Swords in the inventory, one visit sold "Epic Dreadlord Sword x1", the next "Sharp Dreadlord Sword
- * x1" and the third "Odd Dreadlord Sword x1"; Training Weights went "x2" then "x1". Hypixel sells the clicked stack
- * only, so every stack gets its own click. A slot counts as done while it still holds the identity clicked there.
- * <p>
- * The guard the identity set stood for (a false-positive screen where a shift-click MOVES a stack instead of selling
- * it, so it would be found and clicked again in its new slot) is kept by a per-identity cap: an identity is never
- * clicked more times than the most stacks of it ever seen in one scan.
+ * One Auto Sell visit to a sell screen: which stack to click next, whether the server has answered every click, and why each stack left was not sold. No Minecraft types.
+ * Clicks are tracked per SLOT, not per identity (Hypixel sells the clicked stack only). A per-identity cap keeps a shift-click that MOVES a stack from being clicked again:
+ * an identity is never clicked more times than the most stacks of it ever seen in one scan.
  */
 final class AutoSellVisit {
 
@@ -106,11 +97,8 @@ final class AutoSellVisit {
     }
 
     /**
-     * Ghost sells (killer560, 2026-11-01: "itll click to sell an item but it gets a ghost sell where it goes into the menu
-     * quickly then back into the inventory, but it never resells it"). Call with every scan. A clicked slot that was seen
-     * empty (or holding something else) and then holds the clicked identity again is a stack that came BACK; one that the
-     * server answered but that never left its slot for {@link #REFUSED_RETRY_TICKS} was refused. Either is forgotten as
-     * clicked, so {@link #next} offers it again - at most {@link #MAX_RETRIES} times per slot.
+     * Ghost sells: call with every scan. A clicked slot seen empty (or holding something else) and then holding the clicked identity again came BACK; one the server answered that never left for {@link #REFUSED_RETRY_TICKS} was refused.
+     * Either is forgotten as clicked, so {@link #next} offers it again, at most {@link #MAX_RETRIES} times per slot.
      */
     void track(List<Stack> stacks, int tick) {
         Map<Integer, Stack> bySlot = new HashMap<>();
@@ -171,9 +159,8 @@ final class AutoSellVisit {
     }
 
     /**
-     * True once every click has been answered (or has waited {@link #ANSWER_TIMEOUT_TICKS}) and the menu has been
-     * quiet for {@link #QUIET_TICKS}: one server update can arrive for an earlier click after a later one went out,
-     * so the stacks are judged only once updates have stopped coming. No click is sent while this is awaited.
+     * True once every click has been answered (or has waited {@link #ANSWER_TIMEOUT_TICKS}) and the menu has been quiet for {@link #QUIET_TICKS}:
+     * one update can arrive for an earlier click after a later one went out. No click is sent while this is awaited.
      */
     boolean settled(int tick) {
         boolean timedOut = false;
@@ -190,9 +177,7 @@ final class AutoSellVisit {
     }
 
     /**
-     * One line per stack left in the inventory that the visit did not sell, with the reason; also counts what sold.
-     * Stacks of an identity on neither list are folded into one "not on the sell list" line, so the log names them
-     * without a line each for every unrelated item.
+     * One line per stack left that the visit did not sell, with the reason; also counts what sold. Stacks of an identity on neither list fold into one "not on the sell list" line.
      */
     List<String> report(List<Stack> stacks, Lists lists, int tick) {
         List<String> lines = new ArrayList<>();

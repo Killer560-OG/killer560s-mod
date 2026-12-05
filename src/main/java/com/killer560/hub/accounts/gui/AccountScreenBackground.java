@@ -8,8 +8,8 @@ import net.minecraft.client.gui.screens.Screen;
 
 /**
  * Shared background for the Swap Accounts flow (AccountSwitcherScreen, DirectSessionLoginScreen,
- * AccountProxyConfigScreen, ProxyConfigScreen) - 2026-09-15, killer560: "make this menu have the same moving
- * background" as the title screen. Uses the full {@link MainMenuTheme#drawBackground} (glows + embers,
+ * AccountProxyConfigScreen, ProxyConfigScreen): the same moving
+ * background as the title screen. Uses the full {@link MainMenuTheme#drawBackground} (glows + embers,
  * respecting the particles setting), NOT the toned-down MenuChrome variant other menus get.
  * <p>
  * Each screen overrides {@code Screen.extractBackground} and calls {@link #draw} first. When it returns true the

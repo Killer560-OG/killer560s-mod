@@ -11,17 +11,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * "In the bazaar menu have it hide all other HUDs" (killer560, 2026-10-07). One gate: every HUD layer added through
- * Fabric's {@code HudElementRegistry} (addFirst, addLast, attachElementBefore/After - every bar, the scoreboard, the
- * map, timers, overlays, this mod's and any other mod's) is wrapped at registration by
- * {@code bazaar/mixin/HudLayerGateMixin}, and the wrapper skips the layer while {@link #hidesHud()} - the Bazaar screen
- * or a reskinned Bazaar menu is open and Hide HUDs in Bazaar is on. Vanilla's own elements (hotbar, chat) are left to
- * vanilla; the Bazaar's backdrop covers them.
- * <p>
- * Also the frame log the testkit reads to prove a page switch never shows a frame of Hypixel's chest or an empty
- * panel: while recording, every Bazaar frame ({@link BazaarView}), every frame a chest is drawn as Hypixel's
- * ({@code BazaarReskinBackgroundMixin}) and every frame with no screen or another one (a layer of our own, exempt from
- * the gate) adds a line.
+ * Hide HUDs in Bazaar: every HUD layer added through Fabric's {@code HudElementRegistry} is wrapped at registration by {@code bazaar/mixin/HudLayerGateMixin}, and the wrapper skips the layer while {@link #hidesHud()}. Vanilla's own elements are left alone.
+ * Also the frame log the testkit reads to prove a page switch never shows a frame of Hypixel's chest or an empty panel.
  */
 public final class BazaarHud {
 
@@ -47,9 +38,7 @@ public final class BazaarHud {
 
     /** True while HUD layers must not draw: the Bazaar is on screen and Hide HUDs in Bazaar is on. */
     public static boolean hidesHud() {
-        // Asked by the gate around every HUD layer every frame (about 25 a frame): the screen check is two field reads,
-        // the config's getInstance and getter are both synchronized, so the screen goes first (mixin FPS pass,
-        // 2026-10-15). Both are plain reads, so the answer is the same either way round.
+        // Asked by the gate around every HUD layer every frame: the screen check is two field reads while the config getter is synchronized, so the screen goes first.
         return bazaarOnScreen() && BazaarConfig.getInstance().isHideHuds();
     }
 
@@ -67,10 +56,7 @@ public final class BazaarHud {
         // Debug-only (perfprobe/PerfProbe): time the layer itself, not this shared gate, which the probe also wraps.
         HudElement element = com.killer560.hub.perfprobe.PerfProbe.wrapListener(HudElement.class, layer);
         if (layer.getClass().getName().startsWith("com.killer560.")) {
-            // This mod's own layers draw their String lines through HudTextCache (fps-1104): only HudInGameRenderer's
-            // layers opened its scope, so every other layer (Hoppity Eggs, Inventory HUD, Thorn, Rag Axe, the alerts...)
-            // ran ICU Bidi over each line every frame (Hoppity Eggs' HUD alone: 32 KB and ~45 us a frame). The cached
-            // sequence is the one vanilla computes; other mods' layers are left alone.
+            // This mod's own layers draw their String lines through HudTextCache; only HudInGameRenderer's layers opened its scope, so every other layer ran ICU Bidi over each line every frame. Other mods' layers are left alone.
             return (graphics, delta) -> {
                 if (hidesHud()) {
                     skipped++;

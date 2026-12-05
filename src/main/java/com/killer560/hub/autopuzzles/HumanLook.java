@@ -7,22 +7,10 @@ import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * A human-looking turn toward a target rotation, one tick at a time, for Auto Boulder.
- *
- * <p>killer560 (2026-10-06): the Boulder walk "needs to look legit if the aura isnt on", and "it needs to have the
- * player actually looking at the button and still be fast with realistic rotations". A mouse turn has marks a set
- * rotation does not, and this reproduces them, in the spirit of {@code autoroutes/RouteRotation}'s humanized approach:
- * <ul>
- *   <li>it EASES - a fraction of what is left each tick, fast at first and slowing as the crosshair closes in - with a
- *       fresh fraction (0.45-0.65) rolled for every new target, so no two approaches have the same profile;</li>
- *   <li>one approach in five carries a small overshoot that decays (x0.35 a tick), so the crosshair goes a hair past
- *       and settles back, as a flick does;</li>
- *   <li>every step is capped (28 yaw / 14 pitch degrees a tick) and is a whole number of mouse counts - vanilla turns
- *       by {@code counts * (s*0.6+0.2)^3 * 8 * 0.15} degrees at sensitivity {@code s} (MouseHandler/Entity.turn), so a
- *       real client's rotation deltas sit on that grid - with a count of jitter on longer turns.</li>
- * </ul>
- * The yaw returned is his running yaw plus a wrapped delta - never wrapped or clamped itself (this mod's rule). Pitch
- * stays within -90..90.
+ * A human-looking turn toward a target rotation for Auto Boulder, one tick at a time: it eases (a random 0.45-0.65 of
+ * what is left per target), one approach in five overshoots slightly, and every step is capped and a whole number of
+ * mouse counts at his sensitivity, like a real client's deltas. Yaw is his running yaw plus a wrapped delta (never
+ * wrapped itself); pitch stays within -90..90.
  */
 final class HumanLook {
 

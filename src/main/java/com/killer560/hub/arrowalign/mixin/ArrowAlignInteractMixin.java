@@ -12,17 +12,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Arrow Align's Prevent Misclicks + real-click tracking. In 26.1.2 {@code MultiPlayerGameMode#interact(Player, Entity,
- * EntityHitResult, InteractionHand)} is the single entity right-click path (the old interactAt was merged into it; it
- * sends the interact packet then runs {@code Player#interactOn}) - the entity counterpart of the {@code useItemOn}
- * hook {@code SimonSaysMisclickMixin} uses. Bails immediately for anything that isn't a tracked arrow frame.
- * <p>
- * A blocked click returns {@code SUCCESS_SERVER} rather than FAIL: {@code Minecraft#startUseItem} only returns on a
- * {@code Success} (and only swings for SwingSource.CLIENT), whereas FAIL/PASS fall through to {@code useItem} with
- * the held item - so this cancels the whole right-click with no packet, no swing and no item use, the same effect
- * as other implementations canceling their interact event.
- */
+/** Prevent Misclicks + real-click tracking on {@code MultiPlayerGameMode#interact}; bails for anything but a tracked
+ *  arrow frame. A blocked click returns {@code SUCCESS_SERVER}, not FAIL (FAIL/PASS fall through to {@code useItem}):
+ *  no packet, swing or item use. */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class ArrowAlignInteractMixin {
 

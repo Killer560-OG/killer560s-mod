@@ -8,21 +8,9 @@ import org.slf4j.Logger;
 import java.util.Locale;
 
 /**
- * One short line per route event, all under the tag {@code [AutoRoutes] trace}, so a run's node-by-node story can be
- * grepped out of his log in one pass (killer560, 2026-10-18: "Auto routes seems to be having issues on main getting secrets
- * but not teleporting or teleporting to the wrong blocks"). Only logs: nothing here changes what the route does.
- * <ul>
- * <li>{@code start} - a node began: where he stood, the block it aims at (its landing block, else the node's own block),
- * eye-to-box distance to that block, and what its await waits for.</li>
- * <li>{@code sent} - a warp or a click went out: from where, at which block, how far, along which look.</li>
- * <li>{@code landed} - the server put him somewhere: before and after, whether that is the planned block, whether the
- * server's position packet came (a real teleport) and how many ticks it took.</li>
- * <li>{@code correction} - a server position packet the route did not ask for.</li>
- * <li>{@code await met} / {@code await waiting} - the secret count the node waited on.</li>
- * <li>{@code idle} - nothing fired for a while because he stands in no next node's ring (where it is, how far).</li>
- * <li>WARN {@code timeout} - a step gave up, naming the condition that never came.</li>
- * </ul>
- * Through {@link ModLog}, so a release jar drops these (only ERROR is forwarded there) and a dev or cheat build logs them.
+ * One short line per route event, all tagged {@code [AutoRoutes] trace}: {@code start}, {@code sent}, {@code landed},
+ * {@code correction}, {@code await met} / {@code await waiting}, {@code idle} and WARN {@code timeout}. Only logs;
+ * through {@link ModLog}, so a release jar drops them.
  */
 final class RouteTrace {
 

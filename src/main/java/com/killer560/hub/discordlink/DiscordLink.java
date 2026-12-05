@@ -8,15 +8,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Discord Link (killer560, 2026-11-05: "for them to link their discord account so it lets me know their discord as well ...
- * may be useful for other things in the future too"): a verified link between this Minecraft account and the player's
- * Discord, held by the relay (killer560s-mod-relay src/discordlink.ts), never in a file here.
- * <p>
- * {@link #start} asks the relay for a one-time code (10 minutes); the player types {@code /link code:<code>} in killer560's
- * Discord. While a code is live the relay is asked every {@value #POLL_S} s whether it was used, so the card and the tour turn
- * to "Linked" by themselves. {@link #refresh} and {@link #unlink} are button presses. Every call runs on {@link RelayCalls}'
- * pool, never the render thread; state changes reach the one screen that watches through {@link #watch}, on the client
- * thread. Service key {@code discordlink-relay} (read on every call) points it at a fake.
+ * Discord Link: a verified link between this Minecraft account and the player's Discord, held by the relay (killer560s-mod-relay
+ * src/discordlink.ts), never in a file here. {@link #start} asks for a one-time code (10 minutes) the player types as
+ * {@code /link code:<code>}; while it is live the relay is polled every {@value #POLL_S} s. Calls run on {@link RelayCalls}'
+ * pool, never the render thread; changes reach the watching screen through {@link #watch} on the client thread.
+ * Service key {@code discordlink-relay} (read on every call) points it at a fake.
  */
 public final class DiscordLink {
 

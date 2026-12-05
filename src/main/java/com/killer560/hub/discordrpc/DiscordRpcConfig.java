@@ -12,13 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Discord Rich Presence settings (2026-09-15). Default OFF and with an EMPTY application id:
- * Rich Presence shows the NAME OF A DISCORD APPLICATION after "Playing", so it only works with an app the
- * user created themselves at discord.com/developers - there is deliberately no id baked into the mod.
- * <p>
- * Everything the presence can reveal (island/area, dungeon floor/phase, elapsed time) is individually
- * toggleable, plus a single {@link #isHideDetails() Hide Details} switch that collapses the presence down
- * to just the application name - this broadcasts to the user's Discord friends list, so it stays opt-in.
+ * Persisted Discord Rich Presence settings. Default OFF with an EMPTY application id: Rich Presence shows the NAME OF A DISCORD
+ * APPLICATION after "Playing", so it needs an app the user created at discord.com/developers. Everything the presence can
+ * reveal is individually toggleable, plus a {@link #isHideDetails() Hide Details} switch that shows just the application name.
  */
 public final class DiscordRpcConfig {
 
@@ -32,9 +28,8 @@ public final class DiscordRpcConfig {
     private static DiscordRpcConfig instance;
 
     private boolean enabled = false;
-    /** killer560's own Discord application ("Killer560's Mod", created 2026-09-15) so the feature works out of
-     *  the box. Application IDs are public - they are visible in the presence itself - not a secret. Anyone else
-     *  can replace it with their own app's ID to have their own name shown after "Playing". */
+    /** The mod's own Discord application so the feature works out of the box. Application IDs are public, not a secret;
+     *  anyone can replace it with their own app's ID. */
     private String applicationId = "1549644031917559850";
     private boolean showArea = true;
     private boolean showDungeonInfo = true;

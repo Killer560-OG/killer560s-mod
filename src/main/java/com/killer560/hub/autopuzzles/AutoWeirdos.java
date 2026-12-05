@@ -29,18 +29,9 @@ import java.util.Set;
 
 /**
  * Auto Three Weirdos: talks to each weirdo's "CLICK" stand (with Talk To NPCs on), then opens the chest the solver names.
- *
- * <p>the auto clicked every stand within 5.48 blocks feet to feet, which from the room's middle reaches all three.
- * Talking to an NPC is an ENTITY interaction, and the measured limit for one is 3.0 blocks eye to the stand's box
- * (docs/SIM.md), so from where a trip into the room stands him one weirdo is usually out of reach: killer560, 2026-10-15,
- * "on sim it cannot reach the right person for auto three weirdos" - two talked to, the third 3.26 off, and "waiting - no
- * un-talked CLICK stand within entity reach" every tick until he walked over himself (Autopilot: 28.9 s against 7.9).
- * Since then, when no weirdo left to talk to is in reach, the auto moves itself onto the standing spot that has as many of
- * them in reach as it can (all three in every room the sim builds), preferring one that reaches their chests too: one
- * etherwarp of its own ({@link AutoReposition}, next-tick mode - sneak and look this tick, the use the next) with Etherwarp
- * Reposition on and an AOTV in the hotbar, else a walk ({@link MazeWalk}, the forward key only) with auto-puzzle pathing
- * on. Talks go one a tick, the body turned onto the next weirdo in the same tick as each talk, so none needs a turn tick
- * of its own; and the chest likewise when the room's answer is out of block reach.
+ * Talking is an ENTITY interaction (3.0 blocks eye to box), so when no un-talked weirdo is in reach the auto moves onto
+ * the spot that reaches the most of them (and their chests): an etherwarp ({@link AutoReposition}) or a walk
+ * ({@link MazeWalk}). Talks go one a tick, the body turning onto the next target in the same tick as each talk.
  */
 final class AutoWeirdos {
 
@@ -49,13 +40,11 @@ final class AutoWeirdos {
 
     /** Measured ENTITY reach (3.0), eye to the stand's box: the anticheat names the distance past it. */
     static final double NPC_REACH = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
-    /** A standing spot must have a weirdo this close, a little inside {@link #NPC_REACH}, so a walk's overshoot or a
-     *  landing's hover still leaves it in reach. */
+    /** A standing spot must have a weirdo this close, a little inside {@link #NPC_REACH}, so overshoot still leaves it in reach. */
     static final double SPOT_NPC_REACH = 2.8;
     /** Standing eye to a chest's box from a spot, a little inside the 4.5 the server enforces. */
     static final double SPOT_CHEST_REACH = 4.3;
-    /** How far (eye to box) a CLICK stand may be and still be one of this room's weirdos when the live map has no
-     *  bounds for the room; with bounds, anywhere inside them counts (from the doorway the weirdos are ~21 blocks off). */
+    /** How far (eye to box) a CLICK stand may be and still count as this room's when the live map has no bounds. */
     private static final double NPC_SCAN = 16.0;
     private static final double NPC_SCAN_IN_ROOM = 48.0;
     /** Moves tried for one set of weirdos (or the chest) before the auto gives up and says so. */
@@ -108,7 +97,7 @@ final class AutoWeirdos {
 
     /** Every tick, whatever the toggles, so the solver's empty state is seen (the predates-this-world guard). */
     static void observeSolver() {
-        // A latch: once set it stays set until the next world, so the solver is only asked while it is not (fps-auto-1015).
+        // A latch: once set it stays set until the next world, so the solver is only asked while it is not.
         if (!solverClearedThisLevel && WeirdosSolverFeature.getCorrectChestPos() == null
                 && WeirdosSolverFeature.getWrongChestCount() == 0) {
             LOGGER.info("[AutoPuzzles] Weirdos: solver seen empty in this world - its answers are safe to act on, tick={}",
@@ -149,8 +138,7 @@ final class AutoWeirdos {
         }
         com.killer560.hub.roomdatabase.RoomEntry room = LiveMapFeature.currentRoomEntry();
         if (room != lastRoom) {
-            // The weirdos talked to belong to ONE room: entity ids are not reused across rooms, and a set kept from the
-            // first Three Weirdos of a run left the second with nobody to talk to.
+            // The weirdos talked to belong to ONE room: entity ids are not reused across rooms.
             LOGGER.info("[AutoPuzzles] Weirdos: room changed to {} - talked set ({}) cleared, tick={}",
                     room == null ? "none" : room.name, talked.size(), nowTick());
             roomStartTick = nowTick();
@@ -166,8 +154,7 @@ final class AutoWeirdos {
         BlockPos chest = WeirdosSolverFeature.getCorrectChestPos();
         boolean solverEmpty = chest == null && WeirdosSolverFeature.getWrongChestCount() == 0;
         if (solverEmpty && solverHadAnswer) {
-            // The solver forgot this room's answer: a new round (the sim deals one after a wrong chest, or a rebuilt
-            // room). The weirdos speak again, so they are talked to again.
+            // The solver forgot this room's answer: a new round, so the weirdos are talked to again.
             LOGGER.info("[AutoPuzzles] Weirdos: the solver forgot its answer - new round, talking to all three again"
                     + " ({} were talked to) elapsedTicks={}", talked.size(), nowTick() - roomStartTick);
             roomStartTick = nowTick();
@@ -177,8 +164,7 @@ final class AutoWeirdos {
             moves = 0;
         }
         solverHadAnswer = !solverEmpty;
-        // A weirdo that is no longer in the world (the room was rebuilt, or he walked out of its range) is not one
-        // talked to: the stands there now are new ones.
+        // A weirdo no longer in the world (room rebuilt, out of range) is not one talked to.
         if (LOGGER.isInfoEnabled()) {
             int before = talked.size();
             for (int id : talked) {
@@ -201,8 +187,7 @@ final class AutoWeirdos {
         if (refusalCount > seenRefusals) {
             seenRefusals = refusalCount;
             if (actedPos != null) {
-                // Hypixel answered the click with "Talk to all of us first!": nothing opened. Talk to all three again
-                // (one whose line we never got is the one missing; a repeat is harmless) and open it after that.
+                // Hypixel answered "Talk to all of us first!": nothing opened. Talk to all three again, then open it.
                 retries++;
                 LOGGER.info("[AutoPuzzles] Weirdos: chest {} refused - not every weirdo has spoken ({} of 3 heard, {} of 3"
                         + " talked to); talking to all three again (retry {}/{})", AutoPuzzleUtil.fmt(actedPos),
@@ -232,19 +217,12 @@ final class AutoWeirdos {
                 AutoPuzzleActivity.note(TAG);
                 return;
             }
-            // Landed this tick: only get ready for what comes next (the sneak is let go in this tick) - the body turns
-            // onto the next weirdo or the chest now, so the talk or click goes the very next tick with no turn tick.
+            // Landed this tick: only get ready for what comes next; the body turns onto it now so its use goes next tick.
             readyBody(client, player, chest);
             return;
         }
-        // A correct chest IS the answer: it comes from a solution line (or from two wrong ones ruling the rest out). This
-        // also used to want two wrong chests on top, so a run where one weirdo's line went unread sat at "all three
-        // talked to" with the answer highlighted in front of him (killer560, 2026-10-19: "it just sits there").
-        //
-        // But the answer is not the go-ahead: Hypixel opens no chest until all three weirdos have spoken. The earlier
-        // version opened the right chest as soon as the second weirdo's solution line arrived, with two of three talked
-        // to, and Hypixel answered "Talk to all of us first!" (Mod Only Test log, 2026-10-19 16:13:52); the auto had
-        // marked the room done and never clicked again. So it keeps talking until all three have spoken.
+        // A correct chest IS the answer (from a solution line, or two wrong ones ruling the rest out), but it is not the
+        // go-ahead: Hypixel opens no chest until all three weirdos have spoken, so keep talking until they have.
         boolean solved = chest != null && allSpoken();
         {
             String answer = "chest=" + AutoPuzzleUtil.fmt(chest) + " wrong=" + WeirdosSolverFeature.getWrongChestCount()
@@ -326,10 +304,9 @@ final class AutoWeirdos {
             }
             Entity best = nearest(eye, inReach);
             if (!AutoPuzzleUtil.gateWorldClick(client, best)) {
-                return; // gate held this tick back (or the body was turned to it) - the weirdo stays un-talked
+                return;
             }
-            // A point ON the stand's box, not the stand's own position: the server measures the reported hit, and the
-            // entity's origin is a point at its feet half a block below the box a real click meets.
+            // A point ON the stand's box: the server measures the reported hit, and the entity origin is below that box.
             AABB box = best.getBoundingBox();
             Vec3 aim = box.clip(eye, box.getCenter()).orElse(box.getCenter());
             client.gameMode.interact(player, best, new EntityHitResult(best, aim), InteractionHand.MAIN_HAND);
@@ -343,8 +320,7 @@ final class AutoWeirdos {
                             Math.sqrt(BlockHits.boxDistanceSq(eye, box))), NPC_REACH, inReach.size(), left.size(),
                     String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", aim.x, aim.y, aim.z),
                     nowTick() - roomStartTick, nowTick());
-            // No gap: in this same tick the body turns onto the next weirdo in reach (its talk goes next tick with no
-            // turn of its own), or the move toward the ones out of reach starts (sneak and look now, the use next tick).
+            // No gap: this same tick the body turns onto the next weirdo in reach, or the move toward those out of reach starts.
             inReach.remove(best);
             left.remove(best);
             if (!inReach.isEmpty()) {
@@ -438,8 +414,7 @@ final class AutoWeirdos {
         move(client, player, key.toString(), found, what, left.size(), chests.size());
     }
 
-    /** The chests standing next to these weirdos (one block over, any side, at the stand's height or one either way):
-     *  the solver's answer is one of them, so a spot that reaches them too saves a second move for the chest. */
+    /** The chests next to these weirdos (the solver's answer is one of them): a spot reaching them saves a second move. */
     private static List<BlockPos> chestsBeside(Minecraft client, List<Entity> stands) {
         List<BlockPos> out = new ArrayList<>();
         for (Entity e : stands) {
@@ -464,9 +439,8 @@ final class AutoWeirdos {
     }
 
     /**
-     * Blocks to stand on that have at least one of {@code boxes} within {@code reach} of the standing eye, best first: the
-     * most of {@code boxes}, then the most of {@code chests} within {@link #SPOT_CHEST_REACH}, then the nearest to him;
-     * inside the live map's room, never inside a weirdo. Read off the world, so the same answer on Hypixel and in the sim.
+     * Blocks to stand on with at least one of {@code boxes} within {@code reach} of the standing eye, best first (most boxes,
+     * then most {@code chests}, then nearest); inside the room, never inside a weirdo. Read off the world.
      */
     private static List<Spot> spots(Minecraft client, LocalPlayer player, List<AABB> boxes, List<BlockPos> chests,
                                     double reach) {
@@ -535,10 +509,8 @@ final class AutoWeirdos {
     }
 
     /**
-     * Starts the move onto the best of {@code found}: an etherwarp of the auto's own when Etherwarp Reposition is on, an
-     * AOTV is in the hotbar and a warp can land on a spot as good as the best (as many targets, as many chests); else a
-     * walk to the best when auto-puzzle pathing is on. At most {@link #MAX_MOVES} for one problem ({@code key}).
-     * {@code targets}/{@code chestCount}: how many there are, for the log line.
+     * Starts the move onto the best of {@code found}: an own etherwarp (Etherwarp Reposition on, AOTV in the hotbar, a
+     * warp spot as good as the best), else a walk when auto-puzzle pathing is on. At most {@link #MAX_MOVES} per {@code key}.
      */
     private static void move(Minecraft client, LocalPlayer player, String key, List<Spot> found, String what,
                              int targets, int chestCount) {
@@ -562,8 +534,7 @@ final class AutoWeirdos {
         AutoPuzzlesConfig cfg = AutoPuzzlesConfig.getInstance();
         boolean canWarp = cfg.isEtherwarpReposition() && hasAotv(player);
         if (canWarp) {
-            // The best spot a warp can land on: one as good as the best of all, else the best that can be warped onto
-            // at all (it reaches fewer - the next look from there finds the rest, a step closer).
+            // The best spot a warp can land on: as good as the best of all, else the best that can be warped onto.
             Spot target = null;
             Spot fallback = null;
             for (Spot s : found) {
@@ -588,8 +559,7 @@ final class AutoWeirdos {
                         AutoPuzzleUtil.fmt(target.floor), reaches(target, targets, chestCount), moves, MAX_MOVES);
                 return;
             }
-            // No line onto any of them from here (from the doorway a pillar or the room's own step can be in the way):
-            // a first warp onto a block from which one can be aimed at (AutoPuzzleUtil.hopToward, as Tic Tac Toe does).
+            // No line onto any of them from here: a first warp onto a block from which one can be aimed at (AutoPuzzleUtil.hopToward).
             List<BlockPos> goals = new ArrayList<>();
             for (Spot s : found) {
                 if (goals.size() >= 6) {
@@ -612,8 +582,7 @@ final class AutoWeirdos {
                     + ") and auto-puzzle pathing is off");
             return;
         }
-        // A walk: straight to the best spot when the floor between is one level, else the nearest spot BY WALKING whose
-        // standing eye has as many in reach (MazeWalk.planToSpot), else the Interactive Map, asked for the best spot.
+        // A walk: straight to the best spot on one level, else the nearest spot by walking (MazeWalk.planToSpot), else the Interactive Map.
         BlockPos planned = null;
         if (WALK.plan(client.level, player.position(), spot.floor.above())) {
             planned = spot.floor;
@@ -772,7 +741,7 @@ final class AutoWeirdos {
             return;
         }
         if (!AutoPuzzleUtil.gateWorldClick(client, chest)) {
-            return; // gate held this tick back (or the body was turned to it) - not marked acted, opened later
+            return;
         }
         actedPos = chest;
         if (!AutoPuzzleUtil.interactBlock(client, chest)) {

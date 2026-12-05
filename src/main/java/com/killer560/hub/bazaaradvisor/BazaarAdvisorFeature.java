@@ -19,19 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Bazaar Advisor (killer560, 2026-10-19: "use all the info they give to recommend the right item ... make sure to account
- * for things like amount sold ... Make this highly advanced"). Works from the answers {@code /bzflip} stored in
- * {@link BazaarAdvisorConfig} and prints one recommendation in chat every time a Bazaar menu opens.
- * <p>
- * For each product: <b>buy</b> is the cheapest sell offer (Insta Buy) or the best buy order plus 0.1 (Buy Order, a bid that
- * outbids the current best). <b>sell</b> is the NPC price, or on the Bazaar the best buy order less the 1.25% tax (Insta Sell)
- * or the cheapest sell offer less 0.1 and the same tax (Sell Offer). <b>How many</b>: an Insta Buy is capped by the free
- * inventory room, a Buy Order only by the purse (as high as possible); both are capped by the purse, and NPC sales by the
- * daily NPC limit. <b>How much sells</b>: the Bazaar's weekly volume on the side you sell into, divided by seven, is what
- * sells in a day, so the expected profit counts only the units that can be sold within one day - a big stack of a product
- * nobody buys ranks low. A Buy Order also counts only what FILLS in a day (the instant-sell volume at its share, see
- * {@link FlipPricing}). The ranking is that expected profit (Total profit per inventory) or the profit percentage (Best
- * profit percentage; for a Buy Order the day's profit over the coins it ties up).
+ * Bazaar Advisor: from the answers in {@link BazaarAdvisorConfig}, prints one recommendation in chat each time a Bazaar
+ * menu opens. Prices, quantities and the one-day sellable volume are worked out by {@link FlipPricing}.
  */
 public final class BazaarAdvisorFeature {
 
@@ -55,8 +44,7 @@ public final class BazaarAdvisorFeature {
             if (screen == advisedScreen) {
                 return;
             }
-            // Marked before the title read and the advice, so a screen is looked at once: a non-Bazaar chest costs one
-            // title read, not one per tick, and a read that throws cannot repeat (and spam chat) every tick.
+            // Marked first so a screen is looked at once, even when the read throws.
             advisedScreen = screen;
             if (!BazaarFlipMenus.titleOf(screen).startsWith("Bazaar")) {
                 return;
@@ -91,12 +79,9 @@ public final class BazaarAdvisorFeature {
     }
 
     /**
-     * The best product for these answers, or null when nothing is profitable under them. Pure apart from the inventory room
-     * read from {@code menu}, so the setup summary and the menu hook share it.
+     * The best product for these answers, or null when nothing is profitable under them.
      */
     public static Recommendation recommend(List<BazaarProduct> products, BazaarAdvisorConfig cfg, AbstractContainerMenu menu, Double purse) {
-        // The model itself is FlipPricing (pure, shared with the Bazaar Flipper's autopilot); this only supplies the
-        // Minecraft-side lookups.
         FlipPricing.Pick p = FlipPricing.best(products, answers(cfg), lookups(menu), purse, null);
         if (p == null) {
             return null;
@@ -125,8 +110,7 @@ public final class BazaarAdvisorFeature {
 
             @Override
             public int stackSize(String productId) {
-                // Hypixel's own stacking, not the vanilla material's (killer560, 2026-11-01: Kaleidoscopic Mineral is PAPER
-                // and stacks to 1): BazaarStackSizes.
+                // Hypixel's own stacking, not the vanilla material's: BazaarStackSizes.
                 return com.killer560.hub.bazaarflip.BazaarStackSizes.of(productId);
             }
 

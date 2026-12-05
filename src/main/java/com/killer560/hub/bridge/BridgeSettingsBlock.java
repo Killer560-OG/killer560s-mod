@@ -13,11 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * The Cross-Mod Bridge's settings, drawn as a small block inside the Party Interop tab (which already lives in
- * the New tab): a master toggle, one toggle per mod, and a live status line per mod. Kept here, in the bridge's
- * own package, so the Interop tab only needs a one-line call.
- */
+/** The Cross-Mod Bridge settings block for the Party Interop tab: master toggle, one toggle per mod, live status lines. */
 public final class BridgeSettingsBlock {
 
     private static final int LINE_HEIGHT = 11;

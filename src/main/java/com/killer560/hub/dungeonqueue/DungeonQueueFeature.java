@@ -14,16 +14,9 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Auto Requeue - a port of auto-requeue (
- * uses the same trigger and command):
- * <ul>
- * <li>Trigger: the "{@code > EXTRA STATS <}" line of the end-of-run summary.
- * <li>After Requeue Delay seconds, sends {@code /instancerequeue} - unless requeueing was disabled in the meantime.
- * <li>Disable on leave/kick: any party leave / kick / disband message (the {@code PartyUtils} patterns that post
- * {@code PartyEvent.Leave}) skips the next requeue. Cleared on world change.
- * </ul>
- * Safety on top of at most one requeue per world (i.e. per run), and a pending requeue is dropped on disconnect
- * or when the feature is turned off.
+ * Auto Requeue: after Requeue Delay seconds from the "{@code > EXTRA STATS <}" end-of-run line, sends {@code /instancerequeue}
+ * unless requeueing was disabled meanwhile. A party leave / kick / disband message skips the next requeue (cleared on world
+ * change). At most one requeue per world, dropped on disconnect or when the feature is turned off.
  */
 public final class DungeonQueueFeature {
 
@@ -33,7 +26,7 @@ public final class DungeonQueueFeature {
     private static final Pattern EXTRA_STATS = Pattern.compile("(?m)^\\s*> EXTRA STATS <\\s*$");
 
     private static final String NAME = "(?:\\[[^]]*?] ?)?\\w{1,16}";
-    /** The reference {@code PartyUtils}: removeMember + disband patterns (both post {@code PartyEvent.Leave}). */
+    /** Party removeMember + disband patterns (both post {@code PartyEvent.Leave}). */
     private static final List<Pattern> PARTY_LEAVE = List.of(
             Pattern.compile("^" + NAME + " has left the party\\.$"),
             Pattern.compile("^" + NAME + " has been removed from the party\\.$"),
@@ -108,10 +101,7 @@ public final class DungeonQueueFeature {
         }
     }
 
-    /** Called by Party Commands' "!dt" ({@code partycommands.PartyCommandsFeature}) - the "!dt" also
-     *  disables the pending auto-requeue for that run (2026-09-21 gap review 0.3.1), since asking for
-     *  downtime and then getting auto-requeued into the next run a few seconds later defeats the point of
-     *  asking. Safe to call at any time, including while this feature is off or nothing is pending. */
+    /** Called by Party Commands' "!dt": it also disables the pending auto-requeue for that run. Safe to call at any time. */
     public static void skipRequeueForThisRun() {
         disableRequeue = true;
         if (pendingTicks >= 0) {

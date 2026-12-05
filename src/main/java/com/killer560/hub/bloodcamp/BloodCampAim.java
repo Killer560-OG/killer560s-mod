@@ -11,10 +11,7 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Blood Camp Aura's turn: a human mouse movement toward a point, applied every render frame and every tick.
  * <p>
- * killer560, 2026-10-15: "The aura feels very snappy I want you to make it feel very human." It used to set 15% of the
- * remaining angle once a tick, from the first tick a mob was due within 30 ticks: the fastest part of the turn on its
- * very first tick with no reaction time, and a 20 Hz staircase on screen. A hand moves differently, and this copies
- * what is measured of one:
+ * It copies what is measured of a hand:
  * <ul>
  *   <li><b>Reaction</b> - nothing moves for 3-6 ticks after a new mob is picked (1-3 when going straight on from
  *   another one).</li>
@@ -63,17 +60,11 @@ public final class BloodCampAim {
 
     public void setSlowness(double v) { slowness = Math.max(0.3, Math.min(4.0, v)); }
 
-    // ---- Blood Camp's walking camps (killer560, 2026-11-29, bloodcamp-move-1129; off for Auto M5) --------------------
-    // "sometimes it locks dead on it while rotating looking like kill aura", "the 180 flicks look kind of off", "before
-    // the kill timer it doesnt need to exactly follow them". Measured in his 11-29 camps: the planned error was relative
-    // to the target's angle from his CURRENT eye, so his own walking was cancelled exactly (zero lag), a mob passing a
-    // block away was followed 110 degrees in one tick, and turns over 100 degrees took 10-19 ticks at a 12-18 degree
-    // plateau. With {@link #human} on:
+    // Walking-camp model, with {@link #human} on (off for Auto M5):
     //  - the angle is taken from an eye that trails his by EYE_LAG_TAU ticks, and a resting aim wanders by a share of the
-    //    mob's width while he or the mob moves (never dead on for long while walking);
-    //  - no tick turns more than the cap, and no tick more than YAW_ACCEL / PITCH_ACCEL faster than the one before;
-    //  - a turn of FLICK_DEGREES or more is a flick: quick rise, long tail, 9-14 ticks for 180 degrees, mostly short of
-    //    the target by 3-9%, a 1-3 tick pause, then the correction; its sideways arc is up to 6 degrees of pitch;
+    //    mob's width while he or the mob moves;
+    //  - no tick turns more than the cap, nor more than YAW_ACCEL / PITCH_ACCEL faster than the tick before;
+    //  - a turn of FLICK_DEGREES or more is a flick: quick rise, long tail, mostly 3-9% short, a pause, then the correction;
     //  - a LOOSE target (nothing to click yet) is followed slowly with a wander of a few degrees.
     static final float FLICK_DEGREES = 90f;
     static final float FLICK_YAW_CAP = 40f;
@@ -523,11 +514,8 @@ public final class BloodCampAim {
             followPoint = point;
             followT = t;
         }
-        // killer560, 2026-11-01: "for aura sometimes it is a bit too snappy", "this snap thing if a mob was spawned with a
-        // new one being spawned close to it". The planned movement is an error relative to the target point, so when the
-        // point itself jumped (the empty landing spot becoming the mob's chest, the landing refining, a second mob beside
-        // it) the body jumped with it, up to the per-tick cap in one frame. The point is now followed, not jumped to: it
-        // moves toward the real one with a time constant of FOLLOW_TAU_TICKS, the way a hand chases a target that moved.
+        // The planned movement is relative to the target point, so a jumping point would jump the body: follow it with
+        // a time constant of FOLLOW_TAU_TICKS instead.
         Vec3 aim = follow(point, t);
         float before = player.getYRot();
         write(player, client, aim, t);

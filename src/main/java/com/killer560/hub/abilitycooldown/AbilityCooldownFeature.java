@@ -26,8 +26,7 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
  * Automatic item/ability cooldown HUD - gap-analysis item 1.9 ("Automatic item / ability cooldown HUD").
  *
  * <p>It detects which ability you actually used (sound / action bar / chat, see {@link AbilityCooldownState}) and
- * counts down a real, ported cooldown from {@link ItemAbility}. (The manual, keybind-started Ability Timers were
- * removed on 2026-10-11 at killer560's request: "Remove the ability timers setting that is unneeded.")
+ * counts down a real, ported cooldown from {@link ItemAbility}.
  *
  * <p>Not duplicated here: Ragnarock Axe ({@code com.killer560.hub.ragaxe}) and the Spirit/Bonzo/Phoenix
  * death-save procs ({@code com.killer560.hub.maskinvincibility}) - see {@link ItemAbility}'s class doc.
@@ -84,7 +83,7 @@ public final class AbilityCooldownFeature {
 
         @Override
         public int width() {
-            // Swatch (unless Text Only) + the widest drawn line (2026-10-07 box audit: it was a fixed 150); 150 with
+            // Swatch (unless Text Only) + the widest drawn line; 150 with
             // nothing on cooldown, so the HUD editor still has something to grab.
             List<Line> lines = lines();
             if (lines.isEmpty()) {
@@ -160,7 +159,7 @@ public final class AbilityCooldownFeature {
         }
 
         // One row per ability, kept while its shown tenth and color are the same: the text was a String.format per
-        // running ability per frame, and again for width()/height() (2026-10-15). "%.1f" rounds the exact decimal
+        // running ability per frame, and again for width()/height(). "%.1f" rounds the exact decimal
         // ms/1000 half up, so every ms in ((t - 0.05) s, (t + 0.05) s] shows t: the tenth key (ms + 50) / 100 is that t.
         private static final Line[] ROW = new Line[ItemAbility.values().length];
         private static final long[] ROW_KEY = new long[ItemAbility.values().length];

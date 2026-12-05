@@ -14,13 +14,10 @@ import java.util.regex.Pattern;
  * Reads Hypixel's Chocolate Factory menu - one reader for both the legit helper and the cheat Auto Chocolate Factory,
  * so the two can never disagree about which slot is what.
  * <p>
- * The layout is the public {@code constants/HoppityEggLocations.json} table (commit ca80e4eb, read 2026-10-11 from
- * killer560's own copy of the repo): employees 28-34 (+1..+7 raw chocolate per second), prestige 27, barn 35,
- * hand-baked chocolate 37, <b>Time Tower 38, Rabbit Shrine 39, Coach Jackrabbit 41</b>, production 45, the chocolate
- * itself 13, and "destructive" slots 42, 43, 47-51, 53 (menus, leaderboard, close). The auto clicker was written for
- * the older layout (Time Tower 39, Coach 42), which is why it clicked the chocolate and nothing else worked
- * (killer560, 2026-10-11): its Time Tower read the Shrine and its Coach upgrade pointed at a menu button. Items are
- * also found by NAME where Hypixel names them, so a further shuffle of the menu moves the reader with it.
+ * Layout: employees 28-34 (+1..+7 raw chocolate per second), prestige 27, barn 35, hand-baked chocolate 37,
+ * <b>Time Tower 38, Rabbit Shrine 39, Coach Jackrabbit 41</b>, production 45, the chocolate itself 13, and "destructive"
+ * slots 42, 43, 47-51, 53 (menus, leaderboard, close). Items are also found by NAME where Hypixel names them, so a
+ * further shuffle of the menu moves the reader with it.
  */
 public final class ChocolateFactoryMenu {
 
@@ -76,8 +73,7 @@ public final class ChocolateFactoryMenu {
         List<String> prodLore = lore(slots, prodSlot);
         Double mult = firstMatch(prodLore, TOTAL_MULT);
         if (mult == null && firstMatch(prodLore, CPS) != null) {
-            // Hypixel leaves the "Total Multiplier" line off while the factory is at 1x (the 22:49:02 open of
-            // 2026-10-18: production says "1 Chocolate per second" and no multiplier). No line means 1x, not
+            // Hypixel leaves the "Total Multiplier" line off while the factory is at 1x: no line means 1x, not
             // "unreadable", or every upgrade is dropped and nothing is highlighted.
             mult = 1.0;
         }

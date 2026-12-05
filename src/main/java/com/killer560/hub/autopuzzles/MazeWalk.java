@@ -15,21 +15,11 @@ import java.util.List;
 import java.util.PriorityQueue;
 
 /**
- * A walk across one floor level that goes round what is in the way - for Auto Teleport Maze, which used to turn to
- * the pad and hold forward. killer560 (2026-10-04): "In some of the tp maze rooms it needs to pathfind around fences
- * blocking a tp pad." The capture shows why: every chamber has a cobblestone wall in the middle of two of its sides
- * (relative x 4 and 10 at z 9 in the first chamber, and the same in all seven), exactly between the two pads on that
- * side, so a straight walk from one pad to the pad beside it ran into the wall and stood there until the 3 s timeout
- * ("no teleport after 3000ms of walking" in his log).
- *
- * <p>The mod's own walking pathfinder ({@code pathfinding.GraphPathfinder}) runs on recorded island graphs loaded
- * from JSON - there is no graph for a dungeon room, and a chamber is a few dozen blocks - so this is a small grid
- * search over the blocks themselves: Dijkstra on the 8-neighbor grid at the target's feet level (no corner cutting,
- * steps up of at most 0.6 like a player's own step height, a block you cannot stand in or a wall/fence/bars at head
- * height is solid), then the cells thinned to the farthest one in a clear straight line.
- *
- * <p>Movement stays what it was: the camera turned toward the next point and the forward key held - one discrete
- * key, no strafing, no fractional input, nothing written to position or velocity.
+ * A walk across one floor level that goes round what is in the way (Auto Teleport Maze has walls between pads).
+ * No graph exists for a dungeon room, so this is a small Dijkstra over the blocks at the target's feet level (8
+ * neighbors, no corner cutting, steps up of 0.6, walls/fences/bars solid at head height), thinned to the farthest
+ * cell in a clear straight line. Movement: camera turned to the next point, the forward key held, nothing written to
+ * position or velocity.
  */
 final class MazeWalk {
 
@@ -99,8 +89,7 @@ final class MazeWalk {
                 break;
             }
         }
-        // Thin to the farthest cell reachable in a clear straight line, so the walk is a few straight legs rather
-        // than a staircase of cell centers.
+        // Thin to the farthest cell reachable in a clear straight line, so the walk is a few straight legs.
         int i = 0;
         while (i < cells.size() - 1) {
             int j = cells.size() - 1;

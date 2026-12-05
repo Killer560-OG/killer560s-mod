@@ -22,11 +22,11 @@ public final class BloodRushConfig {
     public static final int DEFAULT_UNSEEN_COLOR = 0xFFAA00AA;
     public static final int MIN_FILL = 0;
     public static final int MAX_FILL = 60;
-    /** The default box face opacity (12 until bloodrush2-1104: too faint to see in a lit room). */
+    /** The default box face opacity. */
     public static final int DEFAULT_FILL = 25;
     public static final int MIN_OUTLINE = 1;
     public static final int MAX_OUTLINE = 10;
-    /** The default outline width (2 until bloodrush2-1104). */
+    /** The default outline width. */
     public static final int DEFAULT_OUTLINE = 4;
 
     private static BloodRushConfig instance;

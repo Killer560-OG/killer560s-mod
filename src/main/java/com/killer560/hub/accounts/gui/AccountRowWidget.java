@@ -15,9 +15,8 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * One account on the Swap Accounts screen (killer560, 2026-10-15: "please redo how this looks"): a card across the
- * list's whole width with the account's skin head, its name, a solid accent "ACTIVE" pill on the account the game is signed
- * in as (whose whole card takes the accent since 2026-10-16),
+ * One account on the Swap Accounts screen: a card across the list's whole width with the account's skin head, its
+ * name, a solid accent "ACTIVE" pill on the account the game is signed in as (whose whole card takes the accent),
  * the proxy it connects through (none / its own / the Universal one) under the name, and its Hypixel ban status on the
  * right. A press anywhere on the card signs in as the account; its Copy ID and proxy buttons are separate widgets the
  * screen lays over the card's right end ({@link #textRight} is where they begin).
@@ -120,9 +119,8 @@ final class AccountRowWidget extends net.minecraft.client.gui.components.Abstrac
         int top = MenuStyle.ease(MenuStyle.CARD_TOP, MenuStyle.CARD_HOVER_TOP, hv);
         int bottom = MenuStyle.ease(MenuStyle.CARD_BOTTOM, MenuStyle.CARD_HOVER_BOTTOM, hv);
         if (signedIn) {
-            // The signed-in account stands out (killer560, 2026-10-16: "Make Active a bit more noticeable"): the card
-            // itself takes the theme's accent, a two-pixel accent frame, a full-height accent bar, the name in the
-            // accent and a solid ACTIVE pill - where it had a thin outline and a small green tag.
+            // The signed-in account stands out: the card itself takes the theme's accent, a two-pixel accent frame, a
+            // full-height accent bar, the name in the accent and a solid ACTIVE pill.
             top = MenuStyle.mix(MenuStyle.CARD_TOP, MenuStyle.OR, 0.30f + 0.06f * hv);
             bottom = MenuStyle.mix(MenuStyle.CARD_BOTTOM, MenuStyle.OR, 0.18f + 0.06f * hv);
         }

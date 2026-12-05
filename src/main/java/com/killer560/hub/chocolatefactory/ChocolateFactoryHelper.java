@@ -24,14 +24,14 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Chocolate Factory helper - the LEGIT one (killer560, 2026-10-11). It never clicks anything;
+ * Chocolate Factory helper - the LEGIT one. It never clicks anything;
  * while the Chocolate Factory menu is open it:
  * <ul>
  * <li>outlines the best-value upgrade green (cheapest chocolate per extra chocolate-per-second, the same valuation the
  * cheat auto buys by) once you can afford it, and keeps that outline on an upgrade you have picked up until the pick-up
  * ends (see updateHeldBest below);</li>
  * <li>outlines stray rabbits gold, and plays a ping with a chat line the moment one appears;</li>
- * <li>outlines the Time Tower aqua while it has a charge and is not running, with one reminder line in the log per menu open (not in chat: killer560 2026-11-04 "dont send this message");</li>
+ * <li>outlines the Time Tower aqua while it has a charge and is not running, with one reminder line in the log per menu open;</li>
  * <li>prints one line above the menu: chocolate per second, the best upgrade, its cost and how long until you can
  * afford it.</li>
  * </ul>
@@ -52,7 +52,7 @@ public final class ChocolateFactoryHelper {
     private static boolean refsValid;
     private static final Set<Integer> strayAlerted = new HashSet<>();
     private static boolean towerReminded;
-    /** The best upgrade as the reader had it on the last tick, so a pick-up has a slot to hold (killer560, 2026-10-18). */
+    /** The best upgrade as the reader had it on the last tick, so a pick-up has a slot to hold. */
     private static ChocolateFactoryMenu.Upgrade lastBest;
     /** The upgrade the cursor picked up, held as the best until the pick-up ends; null when nothing is held. */
     private static ChocolateFactoryMenu.Upgrade heldBest;
@@ -66,7 +66,7 @@ public final class ChocolateFactoryHelper {
     private ChocolateFactoryHelper() {
     }
 
-    /** The info line's place in Edit HUD (2026-10-12): drawn over the factory menu, moved and scaled like any element. */
+    /** The info line's place in Edit HUD: drawn over the factory menu, moved and scaled like any element. */
     public static final String INFO_LINE_ELEMENT_ID = "chocolate_info_line";
     private static com.killer560.hub.hud.ContainerOverlayElement infoLineElement;
     private static ChocolateFactoryMenu.State lineState;
@@ -102,8 +102,7 @@ public final class ChocolateFactoryHelper {
         return towerReminders;
     }
 
-    /** Writes every occupied slot of a freshly opened factory to the log: slot number, item name and lore. Once per open,
-     *  so a changed Hypixel layout can be read straight from the log (killer560, 2026-10-18: "make a logger ... you can see it all"). */
+    /** Writes every occupied slot of a freshly opened factory to the log (slot, item name, lore), once per open. */
     private static void dumpMenu(List<ItemStack> top) {
         LOGGER.info("[ChocolateFactory] menu opened, dumping {} slots", top.size());
         for (int i = 0; i < top.size(); i++) {
@@ -184,12 +183,10 @@ public final class ChocolateFactoryHelper {
 
     /**
      * Keeps the best outline on the upgrade the cursor picked up. Picking an upgrade up empties its slot in the container,
-     * so the reader's next read re-picks the best from what is left and the outline jumps to another slot for no reason
-     * (killer560, 2026-10-18). The hold starts on the first tick the cursor holds an item while the last read had a best,
-     * and ends when the slot reads again with a different cost (bought, or changed, so the reader's own valuation is
-     * fresh), when it reads again while the cursor is empty (put back unchanged), after {@link #HOLD_TICKS} blank ticks,
-     * or when the menu changes or closes. A purchase that changes the cost therefore releases the hold on the tick the
-     * new lore arrives. Read with {@link AbstractContainerMenu#getCarried()}, so no mouse hook is needed.
+     * so the reader's next read re-picks the best from what is left and the outline would jump. The hold starts on the
+     * first tick the cursor holds an item while the last read had a best, and ends when the slot reads again with a
+     * different cost or while the cursor is empty, after {@link #HOLD_TICKS} blank ticks, or when the menu changes or
+     * closes. Read with {@link AbstractContainerMenu#getCarried()}, so no mouse hook is needed.
      */
     private static void updateHeldBest(AbstractContainerMenu menu, ChocolateFactoryMenu.State st) {
         boolean holding = !menu.getCarried().isEmpty();
@@ -251,7 +248,7 @@ public final class ChocolateFactoryHelper {
         AbstractContainerMenu menu = screen.getMenu();
         graphics.nextStratum();
         if (cfg.isHighlightBestUpgrade()) {
-            // Only the single best upgrade is outlined, and only once you can afford it (killer560, 2026-10-18).
+            // Only the single best upgrade is outlined, and only once you can afford it.
             ChocolateFactoryMenu.Upgrade shown = shownBest(st);
             if (shown != null && st.chocolate() >= shown.cost()) {
                 outline(graphics, menu, shown.slot(), left, top, GREEN);
@@ -266,7 +263,7 @@ public final class ChocolateFactoryHelper {
             outline(graphics, menu, st.timeTowerSlot(), left, top, AQUA);
         }
         if (cfg.isInfoLine()) {
-            // Two lines above the menu: chocolate per second, then the best upgrade on the line below it (killer560, 2026-10-18).
+            // Two lines above the menu: chocolate per second, then the best upgrade on the line below it.
             // Built once per reading (the menu updates about once a second), not every frame.
             ChocolateFactoryMenu.Upgrade shownNow = shownBest(st);
             if (st != lineState || shownNow != lineBest) {
@@ -293,9 +290,7 @@ public final class ChocolateFactoryHelper {
     }
 
     /**
-     * The first of the two extra-stat lines: chocolate per second, the chocolate you hold, and the multiplier (killer560,
-     * 2026-10-19: "rename upgrade info line to extra stat counter"). Lifetime chocolate and time to prestige are not read
-     * yet: the menu's lore for them has not been sampled.
+     * The first of the two extra-stat lines: chocolate per second, the chocolate you hold, and the multiplier.
      */
     public static String cpsLine(ChocolateFactoryMenu.State st) {
         StringBuilder b = new StringBuilder();

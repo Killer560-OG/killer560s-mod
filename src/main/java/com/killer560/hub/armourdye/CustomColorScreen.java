@@ -19,11 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Customize Custom Color page (2026-10-18; rows redone 2026-11-01). Left: the selected item in a large preview - an
- * armor piece is worn by an armor stand, so a trim pattern shows (an inventory icon draws only the trim's color, which is
- * why "this only ever shows one trim pattern no matter which one I select"). Right, one row per change, top to bottom,
- * each with its clear on the right (killer560, 2026-11-01: "make the things I can change on that menu run vertically and on
- * the right side they have a clear ___ option"):
+ * The Customize Custom Color page. Left: the selected item in a large preview - an armor piece is worn by an armor
+ * stand, so a trim pattern shows (an inventory icon draws only the trim's color). Right, one row per change, top to
+ * bottom, each with its clear on the right:
  * <ul>
  *   <li>Applies To - this item or every copy.</li>
  *   <li>Color | Reset Color. The color picker carries a Hypixel Dyes button (the dye list moved under Color).</li>
@@ -183,7 +181,7 @@ public final class CustomColorScreen extends Screen implements MenuThemedScreen 
                 try {
                     // The entity is drawn as a picture-in-picture at screen coordinates, past the pose: this screen is
                     // drawn through Auto Scale's pose scale, so the well's corners (and the mouse) go through the pose
-                    // first, or the stand lands beside the well at the wrong size (seen in testkit 1101, 2026-11-01).
+                    // first, or the stand lands beside the well at the wrong size.
                     org.joml.Matrix3x2f m = new org.joml.Matrix3x2f(graphics.pose());
                     org.joml.Vector2f a = m.transformPosition(new org.joml.Vector2f(panelX + 13, panelY + 41));
                     org.joml.Vector2f b = m.transformPosition(new org.joml.Vector2f(panelX + 135, panelY + 163));

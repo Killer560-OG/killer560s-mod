@@ -18,8 +18,7 @@ import java.util.regex.Pattern;
 /**
  * Real dungeon class ability keybinds (the keybind half
  * only - the "Auto Use Ultimate", which fires automatically on specific real boss chat lines
- * with no key press at all, is deliberately not ported here per killer560's "keep skipping automation
- * things" instruction).
+ * with no key press at all, is deliberately not ported here).
  * <p>
  * Real mechanic: Hypixel repurposes the real vanilla "drop item" (Q) and "drop stack" (Ctrl+Q) actions
  * as the real dungeon class Ability/Ultimate triggers - pressing either sends the exact same real
@@ -36,7 +35,7 @@ public final class AbilityKeybindsFeature {
     private static boolean abilityKeyWasDown = false;
     private static boolean ultimateKeyWasDown = false;
 
-    /** How long a shared ability/player-list key is held before the list shows anyway (killer560, 2026-11-06). */
+    /** How long a shared ability/player-list key is held before the list shows anyway. */
     static final long LIST_HOLD_MS = 300;
     private static final Pattern ON_COOLDOWN = Pattern.compile("^This [A-Za-z]+ is on cooldown");
     private static long listHoldSince;
@@ -77,7 +76,7 @@ public final class AbilityKeybindsFeature {
 
     /**
      * True while the vanilla player list must stay hidden: its key is also the Ability/Ultimate bind and the press is a
-     * quick tap that casts (killer560, 2026-11-06). The list shows again once the key is held {@link #LIST_HOLD_MS}, or
+     * quick tap that casts. The list shows again once the key is held {@link #LIST_HOLD_MS}, or
      * at once when Hypixel says the ability is on cooldown (nothing was cast); outside a dungeon nothing casts, so it
      * never hides. Asked once a frame by {@code tabtop/TabOnTop}, and only does work while the list key is down.
      */
@@ -117,8 +116,7 @@ public final class AbilityKeybindsFeature {
     }
 
     /**
-     * killer560 (2026-09-20): "the ultimate keybind does the ability and the ability does the ultimate."
-     * The two real vanilla actions were the wrong way round: Hypixel reads the plain Drop action (Q) as the
+     * Hypixel reads the plain Drop action (Q) as the
      * ULTIMATE - which is exactly what this mod's own {@code AutoUltFeature} already sends - and the
      * drop-stack action (Ctrl+Q) as the class ABILITY. Existing saved binds are swapped once on load (see
      * {@code AbilityKeybindsConfig}) so no physical key silently changes what it does.
@@ -130,8 +128,7 @@ public final class AbilityKeybindsFeature {
         client.player.connection.send(new ServerboundPlayerActionPacket(action, BlockPos.ZERO, Direction.DOWN));
     }
 
-    /** Polls a keyboard code through {@code KeyUtil} or a mouse code through {@code glfwGetMouseButton}
-     *  (killer560: "make all of the keybind things compatible with mouse buttons and middle mouse buttons"). */
+    /** Polls a keyboard code through {@code KeyUtil} or a mouse code through {@code glfwGetMouseButton} */
     private static boolean isBindDown(Minecraft client, int code) {
         if (code == -1 || client.getWindow() == null) {
             return false;

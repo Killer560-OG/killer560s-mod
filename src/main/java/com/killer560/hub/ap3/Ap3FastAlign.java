@@ -1,22 +1,15 @@
 package com.killer560.hub.ap3;
 
 /**
- * Fast Align's planner - killer560 (2026-09-22): "one more attempt at making a faster align node. I want it as close
- * to .001 of precision or more as possible but the sole focus is making it as fast as possible to align without doing
- * the lag stuff. Really work hard on this, take new approaches."
+ * Fast Align's planner. The objective is the fewest ticks until the player is AT REST on the point, so the last
+ * presses brake: it searches the shortest schedule of presses (any real key combination, sneak included, at any yaw)
+ * followed by as few coast ticks as possible, such that the horizontal speed ends under vanilla's 0.003 zeroing line
+ * and the feet are within the tolerance.
  * <p>
- * <b>The idea.</b> The regular planner lands with one or two taps and then COASTS until friction brings the speed under
- * vanilla's 0.003 zeroing line - from 0.1 blocks/tick that alone is ~6 ticks. Here the objective is the total number
- * of ticks until you are AT REST on the point, so the last presses brake: the search looks for the shortest schedule
- * of up to three presses (each any real key combination, sneak included, at ANY yaw - the real yaw snaps freely, one
- * delta per tick) followed by as few coast ticks as possible, such that after it the horizontal speed is under the
- * zeroing line (the next tick does not move you at all) and the feet are within the tolerance.
- * <p>
- * For a total of T ticks it tries k = 1..3 presses and T-k coast ticks; for each combination of k actions it solves the
- * k yaws with Levenberg-Marquardt on the exact vanilla step ({@link Ap3DiscretePlanner#step}): residuals are the
- * position error after T ticks and the part of the final speed above the zeroing line. The first T with a solution is
- * the plan; its first press and yaw go out this tick and the whole thing is re-solved next tick from the measured
- * state (closed loop). Discrete keys only; nothing fractional; no position or velocity writes.
+ * For a total of T ticks it tries k presses and T-k coast ticks; for each combination of k actions it solves the k
+ * yaws with Levenberg-Marquardt on the exact vanilla step ({@link Ap3DiscretePlanner#step}). The first T with a
+ * solution is the plan; its first press and yaw go out this tick and everything is re-solved next tick from the
+ * measured state (closed loop). Discrete keys only; no position or velocity writes.
  */
 final class Ap3FastAlign {
 
@@ -24,20 +17,11 @@ final class Ap3FastAlign {
     }
 
     /**
-     * Actions tried per press. The yaw decides the world DIRECTION, so what distinguishes two entries here is only
-     * the SIZE of the push and what each leaves behind for the next tick (sprint, crouch) - a key that merely points
-     * somewhere else is the same action at a different yaw, and searching it again is pure cost.
-     *
-     * <p>Measured 2026-09-28 by driving all eighteen real key combinations through the step: they produce just five
-     * distinct push sizes - 0, 0.13377 (a non-sprinting straight key), 0.13650 (a non-sprinting diagonal), 0.17390
-     * (W) and 0.17745 (W+A). W and W+A are two per cent apart, which is a duplicate rather than a choice: dropping
-     * W left the landing rate identical (88.2%) and the mean tick count within 0.06, and cut the search - which is
-     * |ACTS| to the power of the press count - to a QUARTER of the time. The 0.13650 back-diagonal was then tried
-     * as the one genuinely missing size and bought nothing worth 5.5x the cost.
-     *
-     * <p>So: nothing, the biggest push (W+A), a non-sprinting straight key (A), each of those sneaking, and sneak
-     * alone. Sneak with no movement key pushes nothing, but sneak lands with a one-tick lag, so it is the only way
-     * to get a 0.3x braking tap that is NOT preceded by a full-size push (and it drops sprint as well).
+     * Actions tried per press. The yaw decides the world direction, so entries differ only in push size and in what
+     * they leave for the next tick (sprint, crouch). The real key combinations give five distinct push sizes, and W
+     * and W+A are a duplicate, so the list is: nothing, W+A, a non-sprinting straight key (A), each of those
+     * sneaking, and sneak alone. Sneak alone pushes nothing but lands a tick late, the only way to get a braking tap
+     * not preceded by a full-size push.
      */
     private static final Ap3DiscretePlanner.Action[] ACTS = {
             Ap3DiscretePlanner.NONE,
@@ -49,13 +33,11 @@ final class Ap3FastAlign {
     };
     private static final Ap3DiscretePlanner.Action[] NO_ACTS = {};
     private static final float[] NO_YAWS = {};
-    /** Up to four presses: three cannot brake the hardest entries inside four ticks (and four ticks is the floor
-     *  for those - a dense grid over every 3-press schedule misses them by 0.01-0.18 blocks). */
+    /** Up to four presses: three cannot brake the hardest entries inside four ticks. */
     static final int MAX_PRESSES = 4;
     /**
-     * Longest schedule the search will consider. Nine abandoned two cases in five, and an abandoned case does not
-     * cost a little - it falls through to the regular planner, which lands with a tap and then COASTS to rest.
-     * Twelve lands 88% (measured 2026-09-28); sixteen was tried and lands no more, so this is the knee, not a guess.
+     * Longest schedule the search will consider. A case it abandons falls through to the regular planner, which
+     * coasts to rest; longer than this lands no more cases.
      */
     static final int MAX_TICKS = 12;
     /** The final speed must be this far under the zeroing line (margin for float rounding in the real game). */
@@ -91,7 +73,7 @@ final class Ap3FastAlign {
 
     /**
      * Runs a few hundred throwaway solves on a background thread at startup so the JIT has compiled the planner before
-     * the first real Fast Align (cold, interpreted, the first plan was many times slower). Touches no shared state.
+     * the first real Fast Align. Touches no shared state.
      */
     static void warmUpAsync() {
         if (warmed) {
@@ -135,17 +117,9 @@ final class Ap3FastAlign {
 
     /**
      * How short a warm-started plan has to be before it is followed without asking whether a better one exists.
-     * <p>
-     * Almost every align is three ticks, so a warm plan of three or fewer is already as good as it gets and
-     * re-solving it would be pure cost. A LONGER one is a different matter: it means the solve that produced it
-     * could not see a short answer from where he was then, and the usual reason is MAX_PRESSES - a five-tick
-     * answer needs five presses, the search can only place four, so it skips past five, six, seven and returns
-     * nine. One press later a fresh solve finds four. Following the stale plan instead spent three more ticks
-     * marching down it before its own error check finally failed.
-     * <p>
-     * That is the whole of the 7/8-tick tail: over 3000 simulated aligns, 706 finished in 8 ticks with the warm
-     * plan always preferred and NONE did when every tick re-solved. This threshold keeps the cheap case cheap and
-     * re-solves exactly the ones that were costing the outliers.
+     * Almost every align is three ticks, so a warm plan of three or fewer is as good as it gets. A longer one means
+     * the earlier solve could not see a short answer (the search places at most MAX_PRESSES presses), so it is
+     * re-solved from the new state.
      */
     private static final int WARM_TRUST = 3;
 
@@ -156,8 +130,7 @@ final class Ap3FastAlign {
         }
         Result r = fullSolve(s, m, tol);
         if (r == null || (warm != null && warm.ticks <= r.ticks)) {
-            // The fresh solve is no better - keep following the one already in hand, and put its schedule back
-            // where warmStart left it so the next tick can carry on from it.
+            // The fresh solve is no better: keep the warm plan and restore its schedule for the next tick.
             if (warm != null) {
                 return warm;
             }
@@ -254,14 +227,10 @@ final class Ap3FastAlign {
         return null;
     }
 
-    // ---- the closed-form model -------------------------------------------------------------------------------------
-    // Between the zeroing checks the vanilla step is LINEAR in each push: a press at tick t of length mag (fixed by the
-    // keys, sprint and sneak - never by the yaw) in world direction u moves you mag * (1 - f^(T-t)) / (1 - f) * u by
-    // tick T and leaves mag * f^(T-t) * u of velocity. So for a given key schedule the end state is
-    //     error    = D - sum a_i u_i        velocity = V0 + sum b_i u_i
-    // with D, V0, a_i, b_i computed from the state in a few steps, and only the directions u_i unknown. Two presses
-    // are then a circle intersection, three a short scan of one angle with the other two exact - microseconds instead
-    // of thousands of simulated schedules. Every answer is still checked on the exact step (evaluate) before use.
+    // Closed-form model: between the zeroing checks the vanilla step is linear in each push (length mag, fixed by the
+    // keys, sprint and sneak), so for a key schedule  error = D - sum a_i u_i  and  velocity = V0 + sum b_i u_i  with
+    // only the directions u_i unknown. Two presses are a circle intersection, three a short scan of one angle.
+    // Every answer is still checked on the exact step (evaluate) before use.
 
     /** Target speed at the end in the closed form - a margin under the check in {@link #evaluate}. */
     private static final double LIN_REST = REST_SPEED * 0.98;
@@ -598,10 +567,7 @@ final class Ap3FastAlign {
             float[] fy = toFloat(y);
             evaluate(s, m, acts, fy, total, r);
             double cost = dot(r, r);
-            // Cost is the sum of SQUARED residuals, so a 1e-14 floor stopped the search at about 1e-7 of
-            // position error - an order of magnitude short of the .00000003 being aimed at, and it would have
-            // stopped there however tight the tolerance asked for (2026-09-28). The iteration cap is what
-            // bounds the work, not this, so the floor goes down to where it stops being the limit.
+            // Cost is the sum of squared residuals, so the floor is kept very low; the iteration cap bounds the work.
             for (int it = 0; it < 14 && cost > 1e-20; it++) {
                 // numeric Jacobian (4 x k)
                 double[][] jac = new double[4][k];

@@ -11,21 +11,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Chat Hider settings (killer560, 2026-10-08: "Combine hide chat and tidy chat into one setting called Chat
- * Hider"). One master switch over every rule: Chat Tidy's Stack Duplicate Messages and Hide Damage Messages (see
- * {@link ChatTidy}), and the six chat hides that were Object Hider's "Chat Replacements" (the "Hide Chat Messages" tab;
- * matched in {@code objecthider/ObjectHiderFeature}). Hide Damage Messages alone hides both ability-damage and
- * incoming-hit lines; the two family switches are gone.
+ * Persisted Chat Hider settings: one master switch over Chat Tidy's two rules (see {@link ChatTidy}) and the six hides
+ * matched in {@code objecthider/ObjectHiderFeature}. The file keeps Chat Tidy's name ({@code killer560smod-chattidy.json}).
  * <p>
- * The file keeps Chat Tidy's name ({@code killer560smod-chattidy.json}). A file without the {@code enabled} key was
- * written before Chat Hider existed, and is migrated once (see {@link #load()}): the master is ON if either old feature
- * had anything on, Chat Tidy's two settings carry over from this file, and the six hides are read from Object Hider's
- * file, which no longer writes them. The result is saved at once, so the next Object Hider save cannot lose them.
+ * A file without {@code enabled} predates Chat Hider and is migrated once (see {@link #load()}) and saved at once: the
+ * master is ON if either old feature had anything on, and the six hides come from Object Hider's file.
  */
 public final class ChatTidyConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-chattidy.json");
-    /** Where Hide Chat Messages' six switches lived until 2026-10-08. */
+    /** Where Hide Chat Messages' six switches lived before the migration. */
     private static final Path OBJECT_HIDER_PATH = ModPaths.config("killer560smod-objecthider.json");
     static final String[] HIDE_CHAT_KEYS = {"hideUselessMessages", "hideDiscordWarnings", "hideMicrosoftWarnings",
             "hideEmptyChatMessages", "hideActionbar", "hideNonRankInvites"};
@@ -42,11 +37,11 @@ public final class ChatTidyConfig {
     private boolean hideActionbar = false;
     private boolean hideNonRankInvites = false;
     private boolean hideBanAnnouncements = false;
-    // Mining pack (chattidy-1104): default ON, still under the Chat Hider master switch.
+    // Mining pack: default ON, still under the Chat Hider master switch.
     private boolean hideMiningReminders = true;
     private boolean hideSackMessages = true;
     private boolean hideAlreadyLooted = true;
-    // Dungeon pack (2026-10-25): each hides one family of dungeon chat, only while in a dungeon (ChatTidy).
+    // Dungeon pack: each hides one family of dungeon chat, only while in a dungeon (ChatTidy).
     private boolean hideBossDialogue = false;
     private boolean hideMort = false;
     private boolean hideBlessings = false;
@@ -55,7 +50,7 @@ public final class ChatTidyConfig {
     private boolean hideDungeonBreaker = false;
     private boolean hideMelodyProgress = false;
     private boolean muteMelody = false;
-    /** Custom hide list (gaps-sounds-hud-1124): words or lines separated by '|', typed in the tab. */
+    /** Custom hide list: words or lines separated by '|', typed in the tab. */
     private String hideCustom = "";
     private String[] hideCustomLower = new String[0];
 
@@ -222,7 +217,7 @@ public final class ChatTidyConfig {
         return on(stackDuplicates);
     }
 
-    /** Hide Damage Messages: ability-damage AND incoming-hit lines (one switch since 2026-10-08). */
+    /** Hide Damage Messages: ability-damage AND incoming-hit lines (one switch). */
     public boolean isHideDamageMessages() {
         return on(hideDamageMessages);
     }
@@ -287,7 +282,7 @@ public final class ChatTidyConfig {
         return on(hideNonRankInvites);
     }
 
-    /** Hide Ban Announcements (killer560, 2026-10-18): Watchdog's "has banned N players" / staff's "banned an additional N". */
+    /** Hide Ban Announcements: Watchdog's "has banned N players" / staff's "banned an additional N". */
     public boolean isHideBanAnnouncements() {
         return on(hideBanAnnouncements);
     }

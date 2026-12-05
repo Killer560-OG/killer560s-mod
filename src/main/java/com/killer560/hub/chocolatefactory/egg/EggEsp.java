@@ -32,14 +32,12 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Egg ESP - CHEAT BUILD ONLY (killer560, 2026-10-19: "an egg ESP option for the cheat variant"). Boxes the hidden
- * Hoppity's Hunt Chocolate Eggs through walls, colored by meal (Breakfast gold, Lunch blue, Dinner green).
+ * Egg ESP - CHEAT BUILD ONLY. Boxes the hidden Hoppity's Hunt Chocolate Eggs through walls, colored by meal (Breakfast
+ * gold, Lunch blue, Dinner green).
  * <p>
- * What counts as an egg is the shape the EggFinder (LGPL-3.0, read for behavior only, no code taken) keys
- * on: an invisible, unnamed armor stand wearing a player head whose skin is one of the three egg skins. We match the
- * skin by its texture id inside the decoded {@code textures} property rather than the whole base64 value, so a
- * re-signed profile with a new timestamp still matches. The three ids were EggType values
- * (2026-10-19); Brunch, Dejeuner and Supper wear the same three heads.
+ * An egg is an invisible, unnamed armor stand wearing a player head whose skin is one of the three egg skins, matched by
+ * its texture id inside the decoded {@code textures} property so a re-signed profile still matches. Brunch, Dejeuner and
+ * Supper wear the same three heads.
  * <p>
  * Purely visual: nothing is clicked or sent. In a legit build {@link #register} returns at once and javac folds every
  * branch on {@link BuildVariant#CHEAT_FEATURES_ENABLED} away.
@@ -162,10 +160,7 @@ public final class EggEsp {
             return;
         }
         boolean hideFound = ChocolateFactoryConfig.getInstance().isEggEspHideFound();
-        // Into two reusable batches, then one pass per render type, never interleaved - the same rule StorageSearchEsp
-        // and SecretWaypointsRenderer follow ("Not building!" otherwise). Per frame this used to build a list, two
-        // lambdas, and per egg two AABBs, a float[24] and seven float arrays; BoxBatch emits the same corners in the
-        // same order (filledBox's six faces, lineBox's twelve edges), the same colors, the same 2.5 line width.
+        // Into two reusable batches, then one pass per render type, never interleaved ("Not building!" otherwise).
         FILLS.clear();
         LINES.clear();
         for (Egg egg : snap) {

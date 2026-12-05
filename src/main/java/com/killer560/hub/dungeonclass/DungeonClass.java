@@ -1,9 +1,7 @@
 package com.killer560.hub.dungeonclass;
 
-/** The 5 Hypixel Skyblock dungeon classes, shared across every feature that needs to color-code or
- *  label a party member by class (Leap Menu, future teammate ESP/map dot recoloring). One place for
- *  the class -&gt; color mapping so every feature stays visually consistent - per killer560's "each class
- *  has its own unique color... use these to help distinguish things as well." */
+/** The 5 Hypixel Skyblock dungeon classes, with one class -&gt; color mapping so every feature that color-codes or labels a
+ *  party member by class stays consistent. */
 public enum DungeonClass {
     MAGE("Mage", 0xFF3B82F6),
     TANK("Tank", 0xFF22C55E),

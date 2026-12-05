@@ -25,35 +25,16 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * killer560's item 8.1, part 4: "when he is on Hypixel's own 'Create BIN Auction' menu, show the current
- * lowest BIN for that item and a button that copies lowest-minus-one-coin to the clipboard... Plus an
- * estimated value."
- * <p>
- * <b>Honesty note (per the brief)</b>: another agent verified live (2026-09-21) that Hypixel's public item
- * resource now carries real crafting-recipe data for only 1 of 5,655 items (see
- * {@link com.killer560.hub.itembrowser.SkyblockItemRepository}'s own class doc) - a real "raw craft cost"
- * tree is NOT available from Hypixel's API any more. This never pretends otherwise: "Estimated Value"
- * below is always the lowest BIN among similar CURRENT listings (from {@link AuctionHouseApi}'s own
- * already-scanned cache), never a fabricated craft cost.
- * <p>
- * <b>Similarity %</b>, stated plainly: 100% requires the same real {@code ExtraAttributes.id}; on top of
- * that, -20% if the reforge ({@code ExtraAttributes.modifier}) differs, -15% if the dungeon star count
- * ({@code ExtraAttributes.dungeon_item_level}) differs, -10% if the enchant count
- * ({@code ExtraAttributes.enchantments}' key count) differs. These three extra NBT keys are well-
- * established, stable real Hypixel fields (the same ones other mods have used for years);
- * this session could not verify them against a live sample (no game launch allowed - see the boot-test
- * rule), so treat the exact percentages as a documented, honest heuristic rather than a Hypixel-published
- * formula. Only listings that share the id are compared at all - a similarity score is never shown for a
- * different item.
- * <p>
- * Never types into or clicks Hypixel's own menu - this only reads the container's item and draws its own
- * separate panel + button beside it, exactly like {@code ChestProfitFeature}'s reward-chest overlay.
+ * On the "Create BIN Auction" menu: shows the lowest BIN for the item, a button copying lowest-minus-one-coin, and an
+ * estimated value (the lowest BIN of similar CURRENT listings). Similarity: 100% needs the same {@code
+ * ExtraAttributes.id}; -20% reforge differs, -15% dungeon stars differ, -10% enchant count differs (unverified
+ * heuristic). Never clicks Hypixel's menu; draws its own panel beside it.
  */
 public final class ListingHelperFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-listinghelper");
 
-    /** Exact real Hypixel container title, as given by killer560's own report. */
+    /** The container title of the Create BIN Auction menu. */
     private static final String SCREEN_TITLE = "Create BIN Auction";
 
     private static final int PANEL_BG = 0xD0141008;
@@ -118,12 +99,9 @@ public final class ListingHelperFeature {
                 ModChat.text(" coins to your clipboard."));
     }
 
-    /** The real Skyblock item being listed almost always carries {@code ExtraAttributes} - unlike every
-     *  filler/button item Hypixel's own menu chrome uses (glass panes, plain vanilla control icons) -
-     *  so that's used to find it instead of a hand-guessed fixed slot number, which would silently break
-     *  the moment Hypixel rearranges that menu's layout. Falls back to the first non-empty item in the
-     *  container half of the inventory (excluding the player's own 36 slots) if nothing has
-     *  ExtraAttributes, so a plain-vanilla-material Skyblock item still gets picked up. */
+    /** The item being listed: the one carrying {@code ExtraAttributes}, unlike the filler/button items, so no fixed slot
+     *  number breaks when Hypixel rearranges the menu. Falls back to the first non-empty item in the container half
+     *  (not the player's 36 slots). */
     private static ItemStack findListedItem(AbstractContainerScreen<?> screen) {
         List<ItemStack> topSlots = new ArrayList<>();
         int size = Math.max(0, screen.getMenu().slots.size() - 36);
@@ -182,16 +160,12 @@ public final class ListingHelperFeature {
             if (!id.equals(l.skyblockId())) {
                 continue;
             }
-            // killer560, 2026-09-27: AuctionHouseApi now also scans normal bid auctions (see
-            // AuctionListing's class doc) for the Auctions/BINs toggle - this feature's own doc promises
-            // "lowest BIN among similar CURRENT listings", so a bid auction's starting_bid (which is NOT a
-            // buy-it-now price) must never be counted here.
+            // Bid auctions are scanned too: a starting_bid is not a buy-it-now price, so never count one here.
             if (!l.bin()) {
                 continue;
             }
             int score = 100;
-            // "No reforge" on both sides still counts as a match (both empty strings compare equal) -
-            // only an actual difference costs points.
+            // "No reforge" on both sides is a match (both empty); only an actual difference costs points.
             String otherReforge = extraAttribute(l.icon(), "modifier");
             if (!reforge.equals(otherReforge)) {
                 score -= 20;
@@ -259,8 +233,7 @@ public final class ListingHelperFeature {
 
         int leftPos = ((AbstractContainerScreenAccessor) screen).killer560smod$getLeftPos();
         int topPos = ((AbstractContainerScreenAccessor) screen).killer560smod$getTopPos();
-        // leftPos = (width - imageWidth) / 2, so the container's right edge mirrors its left edge - same
-        // trick ChestProfitFeature uses, avoiding needing imageWidth directly.
+        // leftPos = (width - imageWidth) / 2, so the container's right edge mirrors its left edge (as ChestProfitFeature does).
         int rightEdge = screen.width - leftPos;
         int x = rightEdge + 6;
         int panelW = 0;

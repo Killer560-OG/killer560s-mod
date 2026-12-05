@@ -7,24 +7,14 @@ import java.util.List;
  * Vanilla's collision, transcribed rather than approximated: the player's box is swept against the real block
  * shapes one axis at a time, and a blocked move is retried at every step height the geometry offers.
  * <p>
- * The route optimizer used to resolve the ground by sampling floor heights along a tick's travel. That reads a
- * staircase correctly but it is not what the game does, and on stairs the two came apart: the plan expected 1.35
- * blocks of climb where the game managed 0.94, and the route stalled halfway up (killer560's logs, 2026-09-22).
- * This class removes the guess. No Minecraft types on purpose - the offline harness runs this exact code.
- *
- * <h2>Where this comes from</h2>
- * Read off 26.1.2's own bytecode ({@code Entity.collide}, {@code Entity.collideWithShapes},
- * {@code Entity.collectCandidateStepUpHeights}, {@code Shapes.collide}, {@code VoxelShape.collideX},
- * {@code Direction.axisStepOrder}), not from memory of an older version - 26.1.2 does NOT use the old
- * "raise by maxUpStep, sweep, drop back down" retry that earlier releases had. It collects the Y planes of the
- * blocks in the way, keeps the ones in {@code (0, maxUpStep]}, and takes the LOWEST one that buys more horizontal
- * travel than the blocked move did. There is no drop back down: you are left standing at that height and gravity
- * does the rest next tick.
- *
- * <h2>What is deliberately not modeled</h2>
- * {@code Player.maybeBackOffFromEdge} (a sneaking player refusing to walk off a ledge) and
- * {@code Entity.getBlockSpeedFactor} (soul sand / honey). Neither is on a dungeon floor, and both are additions to
- * this, not corrections of it.
+ * No Minecraft types on purpose, so the offline harness runs this exact code. Read off 26.1.2's bytecode
+ * ({@code Entity.collide}, {@code collideWithShapes}, {@code collectCandidateStepUpHeights}, {@code Shapes.collide}):
+ * it does not use the old "raise by maxUpStep, sweep, drop back down" retry. It collects the Y planes of the blocks
+ * in the way, keeps those in {@code (0, maxUpStep]}, and takes the lowest one that buys more horizontal travel; you
+ * are left standing at that height and gravity settles it next tick.
+ * <p>
+ * Not modeled: {@code Player.maybeBackOffFromEdge} and {@code Entity.getBlockSpeedFactor}, neither is on a dungeon
+ * floor.
  */
 public final class Ap3RouteCollide {
 
@@ -39,7 +29,7 @@ public final class Ap3RouteCollide {
     static final double MAX_UP_STEP = 0.6;
     /** {@code Shapes.collide} / {@code VoxelShape.collideX}: below this a move is treated as zero. */
     private static final double EPSILON = 1.0E-7;
-    /** {@code Mth.equal}: how far two doubles may differ and still count as the same - what decides a wall hit. */
+    /** {@code Mth.equal}: how far two doubles may differ and still count as the same; decides a wall hit. */
     private static final double MTH_EPSILON = 1.0E-5;
     /** {@code Entity.collide}: the sliver the step-up search box is grown downward by when you did not just land. */
     private static final double STEP_SEARCH_SLIVER = 9.999999747378752E-6;
@@ -122,10 +112,8 @@ public final class Ap3RouteCollide {
      */
     static final class BoxWorld implements Shapes {
         /**
-         * Boxes by block column. This is the route search's hottest structure by a wide margin - one plan sweeps the
-         * player box a few million times - so it is a flat array addressed by arithmetic rather than a HashMap: no
-         * hashing, no Long boxing, no allocation per query. Columns outside the built region hold nothing, which is
-         * correct for a snapshot taken around the route in the first place.
+         * Boxes by block column. The route search's hottest structure, so a flat array addressed by arithmetic rather
+         * than a HashMap (no hashing, boxing or allocation per query). Columns outside the built region hold nothing.
          */
         private volatile Box[][] columns;
         private int originX, originZ, width, depth;
@@ -149,9 +137,8 @@ public final class Ap3RouteCollide {
         }
 
         /**
-         * Index the boxes now rather than on the first query. Call it on the thread that built the world, before
-         * any other thread can reach it: two threads racing into a lazy build could publish the outer array before
-         * the columns inside it, and a reader that saw a null column would decide there was nothing there.
+         * Index the boxes now rather than on the first query. Call it on the building thread before any other can
+         * reach it: a racing lazy build could publish the outer array before its columns.
          */
         synchronized void freeze() {
             build();
@@ -219,11 +206,7 @@ public final class Ap3RouteCollide {
                     }
                 }
             }
-            // Sorted by the bottom of the box, so a query can stop as soon as the column climbs past it. A column
-            // in a real dungeon holds every block in the Y band - twenty-odd boxes - while a query is only the
-            // player's 1.8 blocks plus a tick of travel. Scanning all of them made one collide cost microseconds
-            // and a search layer 280 ms on killer560's world, which is why a route his two legs could each be
-            // planned for separately could not be planned end to end.
+            // Sorted by the bottom of the box, so a query can stop once the column climbs past it.
             for (Box[] col : cols) {
                 if (col != null && col.length > 1) {
                     java.util.Arrays.sort(col, (a, b) -> Double.compare(a.minY, b.minY));
@@ -275,10 +258,9 @@ public final class Ap3RouteCollide {
                                 || b.maxZ <= minZ || b.minZ >= maxZ) {
                             continue;
                         }
-                        // A box wider than one block is filed under every column it covers, so take it only from
-                        // the first of those columns this query visits. That deduplicates in constant time and
-                        // WITHOUT writing to the box: the snapshot is read by the planning worker and the renderer
-                        // at the same time, so a mark stored on the box would race between them.
+                        // A box wider than one block is filed under every column it covers, so take it only from the
+                        // first of those this query visits. No mark is written to the box: the planner and the
+                        // renderer read the snapshot at the same time.
                         if (cx > minCx && cx > colMinX(b)) {
                             continue;
                         }
@@ -294,8 +276,7 @@ public final class Ap3RouteCollide {
 
     /**
      * {@code VoxelShape.collideX} for a cuboid: how far the box may travel along X before {@code b} stops it. The
-     * 1.0E-7 margins are vanilla's own - they are what stops a box that is exactly flush with a wall from being
-     * counted as overlapping it.
+     * 1.0E-7 margins are vanilla's own; they keep a box flush with a wall from counting as overlapping it.
      */
     private static double clipX(Box b, Box e, double d) {
         if (e.maxY - EPSILON <= b.minY || e.minY + EPSILON >= b.maxY || e.maxZ - EPSILON <= b.minZ || e.minZ + EPSILON >= b.maxZ) {
@@ -339,9 +320,8 @@ public final class Ap3RouteCollide {
     }
 
     /**
-     * {@code Entity.collideWithShapes}: Y first, then the SMALLER of X and Z, then the other. The order matters -
-     * resolving the larger axis first lets a box slip round a corner it should have hit.
-     * Writes the resolved move into {@code out}.
+     * {@code Entity.collideWithShapes}: Y first, then the smaller of X and Z, then the other (the larger axis first
+     * lets a box slip round a corner it should have hit). Writes the resolved move into {@code out}.
      */
     private static void collideWithShapes(double dx, double dy, double dz, Box box, List<Box> shapes,
                                           Box scratch, double[] out) {
@@ -377,16 +357,14 @@ public final class Ap3RouteCollide {
 
     /**
      * {@code Entity.collectCandidateStepUpHeights}: every Y plane of the blocks in the way, measured from the feet,
-     * that is above 0, at most {@code maxUpStep} and not the height the plain move already reached. Vanilla keeps
-     * these as floats and sorts them ascending, and the first one that helps is the one taken - so a stair is
-     * climbed by exactly its tread height and you end up flush with it.
+     * that is above 0, at most {@code maxUpStep} and not the height the plain move already reached. Sorted ascending;
+     * the first one that helps is taken.
      */
     private static int candidateStepHeights(Box base, List<Box> shapes, float collidedY, Scratch sc) {
         float[] heights = sc.heights;
         int n = 0;
         for (int i = 0; i < shapes.size(); i++) {
             Box b = shapes.get(i);
-            // A cuboid's Y planes, in the ascending order VoxelShape.getCoords(Y) hands them out.
             for (int side = 0; side < 2; side++) {
                 float h = (float) ((side == 0 ? b.minY : b.maxY) - base.minY);
                 if (h < 0.0F) {
@@ -419,8 +397,7 @@ public final class Ap3RouteCollide {
     }
 
     /**
-     * Reusable working room for one thread's collide calls. The beam search runs this hundreds of thousands of
-     * times per plan, so the sweep allocates nothing.
+     * Reusable working room for one thread's collide calls, so the sweep allocates nothing.
      */
     public static final class Scratch {
         final List<Box> shapes = new ArrayList<>(16);
@@ -453,8 +430,8 @@ public final class Ap3RouteCollide {
     }
 
     /**
-     * {@code Entity.collide} followed by the part of {@code Entity.move} that decides the flags. Feed it the move
-     * the tick wants and the box it starts in; it returns the move that really happens.
+     * {@code Entity.collide} followed by the part of {@code Entity.move} that decides the flags: takes the move the
+     * tick wants and returns the move that really happens.
      */
     public static Result collide(double x, double y, double z, double height,
                           double dx, double dy, double dz, boolean wasOnGround, Shapes world, Scratch sc) {
@@ -470,8 +447,7 @@ public final class Ap3RouteCollide {
         shapes.clear();
         Box scratch = sc.axis;
         double[] moved = sc.moved;
-        // One gather, sized to cover the step-up probe too: it reaches MAX_UP_STEP higher and a sliver lower than
-        // the plain move, and a superset can only be narrowed by clips that do not overlap, so it is free to share.
+        // One gather, sized to also cover the step-up probe (MAX_UP_STEP higher, a sliver lower).
         gather(world, box, dx, dy, dz, STEP_SEARCH_SLIVER, MAX_UP_STEP, shapes);
         if (dx == 0.0 && dy == 0.0 && dz == 0.0) {
             moved[0] = 0.0;
@@ -525,12 +501,8 @@ public final class Ap3RouteCollide {
 
     /**
      * {@code collectColliders} over {@code box.expandTowards(move)}, grown downward by a sliver and upward by
-     * {@code extraUp} so ONE gather serves both the plain move and the step-up probe.
-     * <p>
-     * {@code extraUp} must be added to the move's own reach, not substituted for it: folding it in as
-     * {@code max(dy, extraUp)} threw away the downward extent whenever dy was negative, and a falling player then
-     * queried no boxes below himself and dropped straight through the floor. The harness caught it immediately -
-     * every jump test ended 36 blocks down inside a block.
+     * {@code extraUp} so ONE gather serves both the plain move and the step-up probe. {@code extraUp} is added to
+     * the move's own reach, never substituted for it, or a falling move would query no boxes below.
      */
     private static void gather(Shapes world, Box box, double dx, double dy, double dz, double down, double extraUp,
                                List<Box> out) {
@@ -544,8 +516,8 @@ public final class Ap3RouteCollide {
     }
 
     /**
-     * Does the player's box at these feet overlap anything in {@code world}? Allocation-free: this is called once
-     * per candidate tick by the route search's hazard test.
+     * Does the player's box at these feet overlap anything in {@code world}? Allocation-free; the route search's
+     * hazard test calls it per candidate tick.
      */
     static boolean overlaps(double x, double y, double z, double height, Shapes world) {
         Scratch sc = scratch();

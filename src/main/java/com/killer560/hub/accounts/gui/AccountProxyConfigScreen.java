@@ -18,8 +18,7 @@ import com.killer560.hub.compat.McCompat;
  * Per-account proxy assignment, opened from a "Proxy" button on {@link AccountSwitcherScreen}'s own
  * account rows. Visually mirrors {@code ProxyConfigScreen} (same theme/layout), but saves into
  * {@link AccountProxyStore} keyed by this one account's uuid instead of the single global
- * {@code ProxyConfig} - per killer560's "add a button to set a proxy by account... whenever i swap to
- * that account it should auto swap to that proxy" request (2026-09-10). The actual auto-swap itself
+ * {@code ProxyConfig}. The actual auto-swap itself
  * happens in {@link AccountSwitcherScreen#onAccountSelected}, which reads whatever this screen saves
  * here right after every account swap.
  */

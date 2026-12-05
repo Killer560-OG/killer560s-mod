@@ -3,12 +3,9 @@ package com.killer560.hub.autoroutes;
 import java.util.List;
 
 /**
- * The rooms an automation run is going to do, in order, as its planner decided them (killer560, 2026-10-15: "If using
- * auto clear have a list of the rooms it is going to do in order with a total percent at the top"). Auto Clear,
- * Auto Secret and Dungeon Autopilot each publish the queue THEY work from, at the moment they pick (so this is the
- * planner's own ordering, never a second guess at it), and withdraw it when the run ends. {@link AutoRoutesProgressHud}
- * draws the highest-priority one that is live: Autopilot, then Auto Secret, then Auto Clear (Auto Secret and Autopilot
- * hand rooms to Auto Clear one at a time, and their queue is the bigger picture).
+ * The rooms an automation run is going to do, in order, as its planner decided them. Auto Clear, Auto Secret and
+ * Dungeon Autopilot each publish their own queue when they pick and withdraw it when the run ends.
+ * {@link AutoRoutesProgressHud} draws the highest-priority live one: Autopilot, Auto Secret, then Auto Clear.
  * <p>
  * Client thread only.
  */
@@ -41,10 +38,8 @@ public final class RunPlan {
         }
 
         /**
-         * Seconds until the whole plan is done, counting down from the planner's estimate at the moment it picked
-         * (killer560, 2026-10-18: "an estimated time till completion that counts down and estimates how long itll take
-         * it to finish the clear based off the auto routes it has left and the pathfinding and puzzles"). Never below 0;
-         * NaN when the planner gave no estimate. The next pick replaces it with a fresh estimate.
+         * Seconds until the whole plan is done, counting down from the planner's estimate at its last pick. Never
+         * below 0; NaN when there is no estimate.
          */
         public double secondsLeft(long nowMs) {
             return Double.isNaN(etaSeconds) ? Double.NaN : Math.max(0.0, etaSeconds - Math.max(0L, nowMs - atMs) / 1000.0);
@@ -101,9 +96,8 @@ public final class RunPlan {
     }
 
     /**
-     * An etherwarp trip's seconds as Auto Clear and Dungeon Autopilot estimate it: the Interactive Map runner's fixed
-     * 14 ticks, 2 a warp, the straight distance a quarter longer for the way round walls over the hop range, and 4 ticks
-     * a room step for the search. Zero for no distance.
+     * An etherwarp trip's seconds as Auto Clear and Autopilot estimate it: 14 fixed ticks, the warps (distance a
+     * quarter longer for the way round walls), and 4 ticks a room step. Zero for no distance.
      */
     public static double tripSeconds(double blocks, double hopRange, int roomSteps) {
         if (blocks <= 0.0) {
@@ -114,11 +108,8 @@ public final class RunPlan {
     }
 
     /**
-     * The seconds the shut wither doors on the way to the rooms left add to a plan (killer560, 2026-10-20: "if there is a
-     * wither door blocking off a section it doesn't include that other section into the clear timer. Make that
-     * all-inclusive"): {@code perDoorSeconds} for each door (the caller's stop at it and its clicks), and for each door
-     * beyond the {@code keysHeld} a key pickup - the cheapest of {@code lyingKeySeconds} (keys on the ground, priced as the
-     * trip to each) first, then {@code unseenKeySeconds} for a key that has not dropped yet. Zero for no doors.
+     * The seconds the shut wither doors on the way add to a plan: {@code perDoorSeconds} each, and for each door beyond
+     * {@code keysHeld} a key pickup, the cheapest {@code lyingKeySeconds} first, then {@code unseenKeySeconds}.
      */
     public static double witherDoorSeconds(int doors, int keysHeld, double[] lyingKeySeconds, double perDoorSeconds,
                                            double unseenKeySeconds) {

@@ -21,36 +21,10 @@ import java.util.Locale;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Personal secret/etherwarp-spot bookmarks - killer560's "secret waypoints" request, using
- * {@code /ew waypoint add [name]} to mark whatever block you're currently
- * standing on.
- * <p>
- * Deliberately NOT built on top of {@link com.killer560.hub.posmsg.PosmsgFeature}'s wire format even
- * though the two look similar (name + coords) - Posmsg's {@code addAndSend} immediately broadcasts to your
- * real Party Chat, which is exactly right for sharing a callout with teammates but would be a surprising,
- * unwanted message sent on your behalf every time you privately bookmark a secret spot for yourself. So
- * this stays a separate, local-only list.
- * <p>
- * <b>Room-relative storage (2026-09-27 rewrite).</b> killer560: "Make sure they dont save based off of
- * location but off of location in a room... Treat them essentially as secret waypoints with how that
- * works." Every waypoint used to be a bare world (x, y, z) and this class doc used to explain why that
- * meant they could never be saved to disk: "dungeon room layouts differ every run, so yesterday's
- * coordinates would just be garbage today." That is no longer true. Each {@link EtherwarpWaypoint} now
- * stores the room TEMPLATE it belongs to plus a position relative to that room's own frame - the exact
- * scheme {@code RoomDatabase}/{@code RoomEntry.Pos} already use for every preloaded secret - so the SAME
- * spot in the SAME room template resolves to the right real-world block however that room happens to be
- * rotated or placed this run. That is also what makes it safe to persist them in
- * {@link EtherwarpWaypointsStore} across restarts instead of clearing the list every time a new dungeon run
- * starts (the old behavior, kept only because absolute coordinates really were garbage next run).
- * <p>
- * Follows from there: a waypoint only means anything while you are standing in an instance of the room it
- * belongs to (see {@link #onWorldRender}, {@link #currentRoomContext}) - "you cannot see them outside of
- * that room" - and clearing only ever touches the room you're currently in (see
- * {@link #clearCurrentRoom}), never the whole saved list.
- * <p>
- * Does not automate the actual Etherwarp teleport itself - that's a real ability-use action, out of
- * scope here the same way this mod never auto-clicks anything outside its already-disclosed cheat-build
- * gate. This only remembers WHERE to aim it.
+ * Personal secret/etherwarp-spot bookmarks: {@code /ew waypoint add [name]} marks the block you stand on. A local-only list, not
+ * {@link com.killer560.hub.posmsg.PosmsgFeature}'s wire format (its {@code addAndSend} broadcasts to Party Chat). Storage is
+ * room-relative (room TEMPLATE plus a position in its own frame, as {@code RoomEntry.Pos}), so a spot resolves to the right block
+ * however the room is rotated or placed; shown and cleared only for the room you are in. It never performs the Etherwarp.
  */
 public final class EtherwarpFeature {
 
@@ -66,11 +40,9 @@ public final class EtherwarpFeature {
                 com.killer560.hub.util.FeatureBits.register("Etherwarp Waypoints render", () -> EtherwarpWaypointsConfig.getInstance().isHighlightBlocksRaw()), EtherwarpFeature::onWorldRender));
     }
 
-    /** Where "here" is for every room-relative operation this class does: the room template you are
-     *  currently standing in, plus the clay position/rotation THIS run placed it at (needed to translate a
-     *  saved relative position into a real block, or a real block back into a relative one). Null the
-     *  moment either half isn't known yet - not in a dungeon, in boss, or this room hasn't been identified
-     *  and rotated yet - same gate {@code SecretWaypointsFeature} applies before it will draw anything. */
+    /** Where "here" is for every room-relative operation: the room template you stand in plus the clay position/rotation THIS run
+     *  placed it at (to translate a saved relative position into a block and back). Null while either half is unknown (not in a
+     *  dungeon, in boss, or the room is not identified and rotated yet). */
     public record RoomContext(RoomEntry room, int clayX, int clayZ, int rotation) {
         /** The clay position and rotation as {@code PuzzleCoords} takes them. */
         public int[] frame() {
@@ -87,27 +59,18 @@ public final class EtherwarpFeature {
         return new RoomContext(room, clayRot[0], clayRot[1], clayRot[2]);
     }
 
-    /**
-     * Draws a numbered box on every waypoint saved for the room you're currently standing in.
-     * <p>
-     * killer560, 2026-09-20: "it shows a little hud on the left with distance, instead it should highlight
-     * the block I was looking at." A distance readout makes you convert a number into a place; a box on the
-     * block just tells you. 2026-09-27: "make it so by default they are numbered in order of the room" adds
-     * the number floating above each box, the same way {@code SecretWaypointsFeature.drawNames} labels its
-     * own waypoints.
-     */
+    /** Draws a numbered box on every waypoint saved for the room you're currently standing in. */
     private static void onWorldRender(LevelRenderContext context) {
         EtherwarpWaypointsConfig cfg = EtherwarpWaypointsConfig.getInstance();
         if (!cfg.isHighlightBlocks()) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
-        // Highlight Blocks is this feature's own switch and ships ON, so with no waypoint saved anywhere it still
-        // looked the room up and allocated every frame of every dungeon (95-perf-features, 2026-10-15).
+        // Highlight Blocks is this feature's own switch and ships ON, so with no waypoint saved anywhere skip the room lookup.
         if (client.player == null || EtherwarpWaypointsStore.all().isEmpty() || !DungeonState.isInDungeon()) {
             return;
         }
-        // "Make it so they only appear in that room and you cannot see them outside of that room."
+        // Waypoints only appear in their own room.
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {
             return;
@@ -119,10 +82,8 @@ public final class EtherwarpFeature {
         Vec3 eye = client.player.getEyePosition();
         double maxSq = cfg.getHighlightDistance() * cfg.getHighlightDistance();
 
-        // Only the distance test is per frame: the room's boxes, their entries and their numbers are built once per
-        // room / saved-list change / color (FPS pass, 2026-10-15: forRoom's scan and sort, a coordinate transform, an
-        // AABB, an entry and a label String per waypoint per frame before). The entry list is fresh each frame: the
-        // renderer's callback may read it later in the frame on 26.2.
+        // Only the distance test is per frame: the room's boxes, entries and numbers are built once per room / saved-list change /
+        // color. The entry list is fresh each frame: the renderer's callback may read it later in the frame on 26.2.
         List<EtherwarpWaypointsRenderer.Entry> entries = new ArrayList<>(room.boxes.length);
         int[] visible = room.visible;
         int n = 0;
@@ -201,9 +162,8 @@ public final class EtherwarpFeature {
         return c;
     }
 
-    /** The waypoint's placement-order number, floating just above its box - see the class doc's "numbered in
-     *  order of the room" note. Same camera-relative billboard text {@code SecretWaypointsFeature.drawNames}
-     *  uses, kept a separate pass from the boxes above since text always goes through the font's own buffer. */
+    /** The waypoint's placement-order number, floating just above its box ({@code SecretWaypointsFeature.drawNames}'s billboard
+     *  text), a separate pass from the boxes since text goes through the font's own buffer. */
     private static void drawNumbers(LevelRenderContext ctx, RoomCache room, int count) {
         var poseStack = ctx.poseStack();
         if (poseStack == null || count == 0) {
@@ -244,9 +204,7 @@ public final class EtherwarpFeature {
     }
 
     /**
-     * {@code /ew waypoint add [name]} - killer560 (2026-09-21): "instead of being on the block the player is
-     * looking at instead it is the one they are standing on currently, centered on the block if they are
-     * off-centered". The block under your feet. @return a status line.
+     * {@code /ew waypoint add [name]}: the block under your feet, centered. @return a status line.
      */
     public static String addAtFeet(String name) {
         Minecraft client = Minecraft.getInstance();
@@ -277,18 +235,14 @@ public final class EtherwarpFeature {
     }
 
     /** Shared by {@link #addAtFeet} and {@link #addAtLookTarget}: converts the real block you picked into a
-     *  room-relative position for the room you're currently standing in, and saves it - killer560, 2026-09-27:
-     *  "Make sure they dont save based off of location but off of location in a room." */
+     *  room-relative position for the room you're currently standing in, and saves it. */
     private static String addAt(String name, BlockPos real) {
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {
             return "§c[Etherwarp] Stand in an identified dungeon room before adding a waypoint.";
         }
-        // THROUGH PuzzleCoords, both ways. A waypoint is stored room-relative on purpose (killer560: "Make
-        // sure they dont save based off of location but off of location in a room"), and toRelativeCoord passes
-        // y straight through - so in the dungeon sim, where the whole floor is shifted vertically, a waypoint
-        // saved there stored a SHIFTED height as though it were relative. That is wrong on Hypixel and wrong in
-        // the sim's own next build too, because the shift is chosen per floor. Same fault RouteCoords had.
+        // Through PuzzleCoords both ways: toRelativeCoord passes y straight through, so in the sim (floor shifted vertically) a
+        // waypoint would store a SHIFTED height as though it were relative.
         BlockPos rel3 = com.killer560.hub.puzzlesolvers.PuzzleCoords.relative(real,
                 new int[]{ctx.clayX(), ctx.clayZ(), ctx.rotation()});
         RoomEntry.Pos relative = new RoomEntry.Pos();
@@ -301,16 +255,11 @@ public final class EtherwarpFeature {
         EtherwarpWaypointsStore.save();
         LOGGER.info("[Etherwarp] Added waypoint \"{}\" at {} (room={}, rel={},{},{}, #{})",
                 n, real, ctx.room().name, relative.x, relative.y, relative.z, order);
-        // killer560, 2026-09-27: "Do not pop up the hud when they are added." Callers used to wrap this
-        // return value in ModOverlayMessage.show(...); they no longer do - see Killer560ModClient's command
-        // registrations. The status string is kept (rather than returning void) so a failed add - wrong
-        // room, feature off - still has somewhere to report to if a future caller wants it.
+        // No HUD pop-up on add; the status string is returned so a failed add (wrong room, feature off) can report.
         return String.format(Locale.US, "[Etherwarp] Added \"%s\" in %s (#%d)", n, ctx.room().name, order);
     }
 
-    /** {@code /ew waypoint remove} - the waypoint closest to you, among the ones saved for the room you're
-     *  currently in (a saved waypoint from some other room template isn't "closest" to anything real right
-     *  now - there's no world position for it until you're standing in that room). */
+    /** {@code /ew waypoint remove} - the waypoint closest to you among the ones saved for the room you're in. */
     public static String removeClosest() {
         Minecraft client = Minecraft.getInstance();
         RoomContext ctx = currentRoomContext();
@@ -348,7 +297,7 @@ public final class EtherwarpFeature {
     }
 
     /**
-     * {@code /ew undo} (killer560, 2026-10-19): reverts the most recent add, delete or clear, whichever room it was
+     * {@code /ew undo}: reverts the most recent add, delete or clear, whichever room it was
      * in ({@link EtherwarpWaypointsStore#undo}). With nothing left to undo it does what {@code /ew waypoint undo}
      * always did, as {@code /ap3 undo} does: deletes the last waypoint of the room you stand in (redo puts it back).
      */
@@ -468,10 +417,7 @@ public final class EtherwarpFeature {
         return true;
     }
 
-    /** Prefers whatever block/entity is actually under your crosshair right now (vanilla's own real-time
-     *  hit result, the same thing the debug screen's "Looking at" line reads); falls back to a point a
-     *  few blocks in front of you if nothing is in range, so the command still does something sensible
-     *  rather than silently failing while free-looking at open air. */
+    /** Prefers the block/entity under your crosshair (vanilla's hit result); falls back to a point a few blocks in front of you. */
     private static Vec3 resolveLookTarget(Minecraft client) {
         HitResult hit = client.hitResult;
         if (hit != null && hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit) {
@@ -489,9 +435,7 @@ public final class EtherwarpFeature {
         return null;
     }
 
-    /** For the GUI tab: every waypoint saved for the room you're currently standing in, in placement order -
-     *  empty (not every waypoint ever saved) while you aren't in an identified room, since that's also all
-     *  that will ever render right now. */
+    /** For the GUI tab: every waypoint saved for the room you're in, in placement order; empty while you aren't in an identified room. */
     public static List<EtherwarpWaypoint> waypointsHere() {
         RoomContext ctx = currentRoomContext();
         return ctx == null ? List.of() : EtherwarpWaypointsStore.forRoom(ctx.room().name);
@@ -503,8 +447,7 @@ public final class EtherwarpFeature {
         LOGGER.info("[Etherwarp] Removed waypoint id={}", id);
     }
 
-    /** {@code /ew clear} - killer560, 2026-09-27: "If i do clear it should only clear the ones in the room I am in."
-     *  Says in chat how many went; {@code /ew undo} puts them all back. */
+    /** {@code /ew clear}: clears only the waypoints of the room you are in. Says in chat how many went; {@code /ew undo} puts them all back. */
     public static boolean clearCurrentRoom() {
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {

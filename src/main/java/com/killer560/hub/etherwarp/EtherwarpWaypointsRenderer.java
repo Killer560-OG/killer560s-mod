@@ -12,19 +12,10 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Box drawing for Etherwarp Waypoints - killer560, 2026-09-27: "Treat them essentially as secret waypoints
- * with how that works," so this is a deliberately small copy of
- * {@code com.killer560.hub.secretwaypoints.SecretWaypointsRenderer}: same no-depth "through walls" pipeline
- * construction (its own pipeline ids so they can't collide with that package's, or with P3 Nav's/Dungeon
- * ESP's), same fill/outline vertex layout, and the same "one getBuffer + one full pass PER render type,
- * never interleaved per box" rule that renderer's crash note explains (a level {@code BufferSource} only has
- * a few fixed buffers - the fill and outline types here are not among them, so both share its one SHARED
- * buffer, and alternating types mid-loop ends one builder out from under the other).
- * <p>
- * Left out on purpose: that renderer's scratch-array distance-cull batching. It exists there because a
- * dungeon floor's secret waypoints can be well over a hundred boxes a frame; an etherwarp waypoint list is
- * whatever killer560 personally placed in the one room he's standing in - a handful at most - so a plain
- * per-box loop costs nothing worth optimizing away.
+ * Box drawing for Etherwarp Waypoints: a small copy of {@code com.killer560.hub.secretwaypoints.SecretWaypointsRenderer}
+ * (same no-depth pipeline with its own ids, same fill/outline layout, and its rule of one getBuffer + one full pass PER
+ * render type, never interleaved per box: both types share the level BufferSource's one SHARED buffer). No distance-cull
+ * batching: the list is a handful of boxes in one room.
  */
 public final class EtherwarpWaypointsRenderer {
 

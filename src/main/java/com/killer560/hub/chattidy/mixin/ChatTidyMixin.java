@@ -21,15 +21,9 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Chat Tidy's display-time hook (see {@link ChatTidy}). {@code ChatComponent.addMessage(Component, MessageSignature,
- * GuiMessageSource, GuiMessageTag)} has the same descriptor and body shape on 26.1.2 and 26.2 (javap 2026-10-07; only
- * the gui-ticks getter it calls first moved, Gui -> Hud), so one copy serves both.
- * <p>
- * It injects at the method's one {@code Predicate.test} call (the visible-message filter), which is AFTER
- * {@code clicktranslate/mixin/ChatComponentMixin}'s HEAD hook has handed the line to {@code ChatObserver} and after the
- * {@code GuiMessage} is built. The {@code message} argument here is read from its local slot at this point, so it is
- * the line after every rewriter. Hiding or stacking still writes the ORIGINAL line to the log through
- * {@code logChatMessage}, exactly as vanilla would have.
+ * Chat Tidy's display-time hook (see {@link ChatTidy}). Injects at {@code addMessage}'s one {@code Predicate.test} call, after
+ * {@code ChatComponentMixin}'s HEAD hook and the {@code GuiMessage} build, so {@code message} is the line after every
+ * rewriter. Hiding or stacking still logs the ORIGINAL line, as vanilla would.
  */
 @Mixin(ChatComponent.class)
 public abstract class ChatTidyMixin {
@@ -57,9 +51,8 @@ public abstract class ChatTidyMixin {
     @Shadow
     protected abstract void addMessageToQueue(GuiMessage message);
 
-    /** Takes {@code gone}'s wrapped lines out of the display: trimmedMessages is newest first and index i is i rows above
-     *  the bottom, so a removed line below the scrolled view (i < chatScrollbarPos) shifts the view by one; one inside or
-     *  above it does not. */
+    /** Takes {@code gone}'s wrapped lines out of the display; trimmedMessages is newest first, so a removed line below
+     *  the scrolled view (i < chatScrollbarPos) shifts the view by one. */
     @Unique
     private void killer560smod$drop(GuiMessage gone) {
         int belowView = 0;

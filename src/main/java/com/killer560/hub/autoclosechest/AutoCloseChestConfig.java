@@ -41,7 +41,7 @@ public final class AutoCloseChestConfig {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             AutoCloseChestConfig cfg = new AutoCloseChestConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-            // Files from before 2026-11-09 carry "mode": AUTO or CLICK; both keep Close On Any Key, AUTO is the cheat Auto.
+            // Old files carry "mode": AUTO or CLICK; both keep Close On Any Key, AUTO is the cheat Auto.
             boolean oldAuto = obj.has("mode") && "AUTO".equals(obj.get("mode").getAsString());
             cfg.anyKey = ConfigJson.getBool(obj, "anyKey", true);
             cfg.auto = ConfigJson.getBool(obj, "auto", oldAuto && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
@@ -64,7 +64,7 @@ public final class AutoCloseChestConfig {
         return enabled && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    /** Cheat Auto: closes the chest before it opens. Folds to false in a legit jar (killer560, 2026-10-07). */
+    /** Cheat Auto: closes the chest before it opens. Folds to false in a legit jar. */
     public boolean isAuto() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && auto;
     }

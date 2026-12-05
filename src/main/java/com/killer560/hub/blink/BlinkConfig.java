@@ -11,11 +11,8 @@ import java.nio.file.Path;
  * Persisted Blink settings - see {@link BlinkFeature} (Hold) and {@link BlinkCharge} (Charge). Off and both keys unbound
  * by default, like every new feature.
  *
- * <p>Since 2026-10-25 (killer560's rework): Charge and Hold are two sections with a key and a tick slider each, instead
- * of one key with a Style. Both sliders run 1-20: past 20 ticks Hypixel sets the blink back (his test, and his log:
- * 21 and 22 tick holds were set back part way). Gone at his request: Style, Shoot When You Move, Blink Again After Shot,
- * Menu Clicks Go Through (always on now), At Max Ticks, Release On Hit/Dig/Bow-Eat (a blink is released only when he
- * releases it) and Keep Holding Through Teleports (always on now). An old file is migrated on load.
+ * <p>Charge and Hold each have a key and a tick slider running 1-20: past 20 ticks Hypixel sets the blink back. An old
+ * one-key file is migrated on load.
  */
 public final class BlinkConfig {
 
@@ -33,7 +30,7 @@ public final class BlinkConfig {
         }
     }
 
-    /** What the HUD shows: a bar, the "Charge 12/20" text, or both (killer560, 2026-10-27: "a growing bar"). */
+    /** What the HUD shows: a bar, the "Charge 12/20" text, or both. */
     public enum HudStyle {
         BAR("Bar"),
         TEXT("Text"),
@@ -92,7 +89,7 @@ public final class BlinkConfig {
                 cfg.setChargeTicks(ConfigJson.getInt(obj, "chargeTicks", cfg.chargeTicks));
                 cfg.setHoldTicks(ConfigJson.getInt(obj, "holdTicks", cfg.holdTicks));
             } else {
-                // The one-key file from before the rework: its key goes to the section its Style was.
+                // Old one-key file: its key goes to the section its Style was.
                 int key = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "keyCode", KeyUtil.NONE));
                 boolean charge = "CHARGE".equals(ConfigJson.getString(obj, "style", "HOLD_PACKETS"));
                 int ticks = ConfigJson.getInt(obj, "maxTicks", DEFAULT_TICKS);

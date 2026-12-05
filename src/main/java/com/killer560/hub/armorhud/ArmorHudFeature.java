@@ -33,13 +33,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Armor HUD (killer560, 2026-11-03: "make an armor hud thing that shows my helmet cp legs and boots with an option for
- * equipment as well"). A movable HUD element with the four worn armor pieces, read from the player's real armor slots,
+ * Armor HUD: a movable HUD element with the four worn armor pieces, read from the player's real armor slots,
  * and with Show Equipment the four Skyblock equipment pieces (necklace, cloak, belt, gloves/bracelet).
  * <p>
  * Equipment is not in the vanilla inventory: it is read while Hypixel's equipment menu is open and cached to
  * {@code killer560smod-armorhud-equipment.json} (a cache, kept out of profiles). The menu's title and slots are from
- * hypixelskyblock.minecraft.wiki's Equipment_Menu/UI page (checked 2026-11-03): title "Your Equipment and Stats", six
+ * hypixelskyblock.minecraft.wiki's Equipment_Menu/UI page: title "Your Equipment and Stats", six
  * rows; necklace, cloak, belt and gloves/bracelet in column 2 of rows 2-5 (container slots 10, 19, 28, 37), armor in
  * column 3 beside them. A slot holding no Skyblock item (Hypixel's empty-slot placeholder) is cached as seen-empty; a
  * slot never seen draws nothing.
@@ -93,8 +92,7 @@ public final class ArmorHudFeature {
         capture(screen);
     }
 
-    /** Any menu whose title mentions Equipment or Stats (/equipment, /stats, the SkyBlock Menu's page): killer560,
-     *  2026-11-03, "it should also pull it from /stats" - the exact wiki title never matched his game. */
+    /** Any menu whose title mentions Equipment or Stats (/equipment, /stats, the SkyBlock Menu's page); the exact wiki title does not match the live game. */
     static boolean isEquipmentMenu(AbstractContainerScreen<?> screen) {
         String t = ChatFormatting.stripFormatting(screen.getTitle().getString());
         if (t == null) {
@@ -250,7 +248,7 @@ public final class ArmorHudFeature {
         }
     }
 
-    // ---- per loadout (killer560, 2026-11-03: "it also needs to update when i swap loadouts") ------------------------------
+    // ---- per loadout ----------------------------------------------------------------------------------------------------
     /** Equipment blobs last seen with each loadout on (Hypixel's "You equipped Loadout N!"); saved with the cache. */
     private static final java.util.Map<Integer, String[]> BY_LOADOUT = new java.util.HashMap<>();
     private static int loadoutSeen = 0;
@@ -279,7 +277,7 @@ public final class ArmorHudFeature {
             decodePending();
         } else {
             // A loadout (or a renamed one) no menu has shown yet: the old one's equipment is wrong, so show none until
-            // the next /equipment or /stats read (invfix-1108, "doesnt update equipment if i change my loadout").
+            // the next /equipment or /stats read.
             pendingBlobs = null;
             java.util.Arrays.fill(equipment, null);
         }

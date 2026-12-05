@@ -19,30 +19,14 @@ import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Tic Tac Toe - port of 's {@code auto}: whenever the solver has a best move and
- * it is within reach (eye distance squared &lt;= 30), interact that board cell. The reference re-clicks every 500ms until the
- * board changes; this caps it at 3 attempts per move (safety addition) and never clicks while sneaking or with a screen
- * open. Since 2026-10-15 only a RETRY of the same square waits those 500 ms: a new move goes the tick it is read.
+ * Auto Tic Tac Toe: whenever the solver has a best move within reach (eye distance squared &lt;= 30) it interacts that
+ * board cell, at most 3 attempts per move, never while sneaking or with a screen open. Only a retry of the same square
+ * waits 500 ms. It etherwarps onto the block in front of the board ({@link #boardSpot}) and ends when the game is over
+ * ({@link TicTacToeSolverFeature#isGameOver}).
  * <p>
- * killer560, 2026-09-27: "have it pathfind to the room, have it aura the first click for the puzzle, then walk
- * toward that chest and get close enough to aura it as an option as well. Same secret concept. Then have it walk
- * back over and do the tictactoe again."
- * <ul>
- *   <li>"Pathfind to the room": on a fresh visit, walks (Interactive-Map-gated) to {@code AutoClearUtils}'s own
- *   "Tic Tac Toe" room spot (relative 11,68,16 - the same spot "Interactive Map" already uses to walk a player
- *   INTO this room), same one-shot pattern as Auto Water Board's "start area" walk.</li>
- *   <li>"Aura the first click" is just the existing per-move click logic below, unchanged - it already no-rotate
- *   interacts every move, first included.</li>
- *   <li>"Walk towards that chest and get close enough to aura it as an option" ({@link AutoPuzzlesConfig#isTicTacToeAuraChestEnabled()},
- *   default off): after the FIRST successful placement of a fresh room visit, walks to the nearest secret this
- *   room's real database entry ({@link RoomEntry#secretCoords}) knows about, auras it if it's a chest (its own
- *   deliberate interact - never {@code SecretAuraFeature}), then walks back to the room spot above so clicking can
- *   resume ("walk back over and do the tictactoe again" - nothing further needed for that: the click logic below
- *   simply keeps going once the trip is over, for as many rounds as the room actually needs).</li>
- * </ul>
- * <p>2026-10-15 (killer560): it etherwarps onto the block right in front of the board ({@link #boardSpot}) rather than
- * walking, the chest trip is "Grab Secret" - one etherwarp next to the secret, Secret Aura's click, one etherwarp back -
- * and it ends when the game is over ({@link TicTacToeSolverFeature#isGameOver}); nothing walks him out.
+ * Optional "Grab Secret" ({@link AutoPuzzlesConfig#isTicTacToeAuraChestEnabled()}, default off): after the first
+ * placement of a visit, one etherwarp next to the room's nearest secret ({@link RoomEntry#secretCoords}), Secret Aura's
+ * click on a chest, one etherwarp back; clicking then resumes.
  */
 public final class AutoTicTacToe {
 
@@ -62,15 +46,13 @@ public final class AutoTicTacToe {
     private static final AutoGuard GUARD = new AutoGuard("Auto Tic Tac Toe", "Tic Tac Toe Solver");
     /** Held while one of this auto's own warps turns him (see {@link FreeCam}). */
     private static final FreeCam CAMERA = new FreeCam("TicTacToe");
-    /** This auto's own etherwarps: onto the board spot, next to the secret, and back (killer560, 2026-10-15). */
+    /** This auto's own etherwarps: onto the board spot, next to the secret, and back. */
     private static final AutoReposition WARP = new AutoReposition("TicTacToe", CAMERA);
     /** Every board square within this of his standing eye's box distance - a little inside the 4.5 limit. */
     private static final double BOARD_REACH = 4.2;
     /**
-     * From where Secret Aura takes the secret chest: ITS rule exactly - his standing eye to the chest's box within his
-     * Aura Range (capped at the measured 4.5), with no line-of-sight test (SecretAuraFeature picks by box distance and
-     * clicks through walls, as the server allows) - less a hair for where the landing settles. killer560 (2026-10-15):
-     * "it should aura the secret".
+     * From where Secret Aura takes the secret chest: its rule exactly (standing eye to the chest's box within his Aura
+     * Range, capped at 4.5, no line-of-sight test), less a hair for where the landing settles.
      */
     private static double chestSpotReach() {
         return Math.min(com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().getAuraRange(),
@@ -148,10 +130,9 @@ public final class AutoTicTacToe {
                 AutoPuzzleActivity.note("Tic Tac Toe");
                 return;
             }
-            // Landed this tick. Onto the board spot with a move to make: the body turns onto it now, under the camera, and
-            // the click goes next tick (the landing's sneak is let go in this one) - no turn tick of the click's own, no
-            // 2-tick landing wait. Anywhere else (by the secret, where Secret Aura clicks with its own turn) the camera
-            // goes back now, as before: a hold of ours would read to the aura's turn as somebody else turning him.
+            // Landed this tick. Onto the board spot with a move to make: the body turns onto it now and the click goes next tick.
+            // Anywhere else (by the secret, where Secret Aura turns on its own) the camera goes back now, so a hold of ours is not
+            // read as somebody else turning him.
             boolean onBoard = chestStage == ChestStage.NONE || chestStage == ChestStage.DONE
                     || chestStage == ChestStage.WALK_BACK;
             if (onBoard && best != null && com.killer560.hub.util.BlockHits.boxDistanceSq(new Vec3(client.player.getX(),
@@ -168,10 +149,8 @@ public final class AutoTicTacToe {
             }
         }
         if (!roomSpotAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client) && !ClearExecutor.isBusy()) {
-            // RIGHT IN FRONT OF THE BOARD (killer560, 2026-10-15: "It should just etherwarp right infront of the board
-            // by default"): the standable block, nearest the Interactive Map's spot for this room, from which every
-            // square is in reach - one etherwarp of the auto's own when there is a line onto it, else the Interactive
-            // Map, asked for that exact block. Tried once per visit, whatever the solver says.
+            // Right in front of the board: the standable block nearest the Interactive Map's spot from which every square is in
+            // reach: one etherwarp of the auto's own when there is a line onto it, else the Interactive Map. Once per visit.
             if (allSquaresInReach(client.player.getEyePosition(), cr)) {
                 roomSpotAttempted = true;
                 LOGGER.info("[AutoPuzzles] TicTacToe: board spot not needed - every square already within {} of {}",
@@ -281,9 +260,8 @@ public final class AutoTicTacToe {
                     now - lastClickMs, CLICK_GAP_MS);
             return;
         }
-        // Attempts reset on a new ROUND as well as a new cell: the move changing at all (above, through "no move" while
-        // the computer replies) is the signal that this is a different problem, not a retry of the old one. It used to
-        // compare totalPlaced, which every click moves, so a retry always looked new and MAX_ATTEMPTS never applied.
+        // Attempts reset on a new round as well as a new cell: the move changing at all (through "no move" while the computer
+        // replies) means a different problem, not a retry. Comparing totalPlaced never worked, since every click moves it.
         if (attempts >= MAX_ATTEMPTS) {
             waitFor("used all " + MAX_ATTEMPTS + " clicks on " + AutoPuzzleUtil.fmt(best) + " and the board did not change");
             return;
@@ -323,16 +301,9 @@ public final class AutoTicTacToe {
     }
 
     /**
-     * Walking closer to a move that is out of reach.
-     *
-     * <p>The Interactive Map's spot for this room (relative 11,68,16) is where a walk INTO the room ends, not a
-     * spot from which the whole board is in reach: on the 93-solve run of 2026-10-04 the last move was ~5.5 blocks
-     * from there and the auto only ever said "out of reach" (Tic Tac Toe flaky, 1 of 4). So when the next move is
-     * out of reach this picks the nearest spot on his own floor whose eye is within {@link #APPROACH_EYE} of the
-     * button's box, plans a walk round anything in the way ({@link MazeWalk}) and walks it with the camera and
-     * the forward key only - one discrete key, nothing written to position or velocity. Etherwarp is not used:
-     * the board is a few steps away and an AOTV right-click on the board would press a button. Identical on
-     * Hypixel, where the room and the Interactive Map spot are the same.
+     * Walking closer to a move that is out of reach: the Interactive Map's spot (relative 11,68,16) does not reach the
+     * whole board. Picks the nearest spot on his floor whose eye is within {@link #APPROACH_EYE} of the button's box and
+     * walks it ({@link MazeWalk}) with camera and forward key only; no etherwarp, since an AOTV click would press a button.
      */
     private static final MazeWalk APPROACH = new MazeWalk();
     /** A little inside the 4.5 the server enforces, so the spot is still in reach after the walk's overshoot. */
@@ -448,10 +419,8 @@ public final class AutoTicTacToe {
     }
 
     /**
-     * The block in front of the board to stand on: standable, etherwarpable, every square within
-     * {@link #BOARD_REACH} of both his standing and sneaking eye, nearest the Interactive Map's own spot for the room
-     * (relative 11, 68, 16 - on Hypixel that spot itself qualifies). One he can warp onto from here first. Null when no
-     * block qualifies.
+     * The block in front of the board to stand on: standable, etherwarpable, every square within {@link #BOARD_REACH} of
+     * both his standing and sneaking eye, nearest the Interactive Map's spot. One he can warp onto from here first; else null.
      */
     private static BlockPos boardSpot(Minecraft client, int[] cr) {
         List<BlockPos> squares = new java.util.ArrayList<>(9);
@@ -469,14 +438,9 @@ public final class AutoTicTacToe {
         return spots.isEmpty() ? null : spots.get(0);
     }
 
-    // ------------------------------------------------------------------ grab the secret (chest side trip)
-    //
-    // killer560 (2026-10-15): "a grab secret option where it etherwarps as close to the secret as it can for secret aura
-    // to grab it. It should do this right after the first click on the tictactoe board if the option is on." The old trip
-    // asked the Interactive Map for the CHEST block itself, which is no block to land on - his log of 2026-10-14 17:26:00
-    // has "is not etherwarpable ... Nothing searched" three times, then "no chest in reach", and the trip ended without
-    // the secret. Now: one etherwarp onto the nearest block that has the chest in reach and in sight, Secret Aura's
-    // click (or this auto's own when the aura will not take it), and one etherwarp back in front of the board.
+    // ---- grab the secret (chest side trip)
+    // One etherwarp onto the nearest block with the chest in reach and in sight, Secret Aura's click (or this auto's own
+    // when the aura will not take it), and one etherwarp back in front of the board. The chest block itself is not landable.
 
     private static int auraTicks = 0;
     /** Walking the last blocks to the secret (no warp line in reach of it). */
@@ -814,10 +778,8 @@ public final class AutoTicTacToe {
     }
 
     /**
-     * Ticks since his last square while the computer's reply is still due and nothing of the auto's own is under way (no
-     * chest trip, warp or walk), else -1: the wait Dungeons Autopilot's Tic Tac Toe Gaps may spend elsewhere. Hypixel keeps
-     * the game while he is out of the room and the computer moves meanwhile (his 10-20 10:11:55 log: left with 6 marks,
-     * back 4 s later to 7 and his turn), and nothing times his own move.
+     * Ticks since his last square while the computer's reply is still due and nothing of the auto's own is under way, else
+     * -1: the wait Dungeons Autopilot's Tic Tac Toe Gaps may spend elsewhere. Nothing times his own move.
      */
     public static long replyWaitTicks() {
         if (!wasInRoom || lastClickTick < 0 || approaching || WARP.isActive()

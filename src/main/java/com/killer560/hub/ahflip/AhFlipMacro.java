@@ -22,13 +22,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The AH Flipper's Main mode (cheat build only, off by default): buys each flip itself (killer560, 2026-11-01: "Make one that
- * is a macro"; owner decision the same day: the macro is cheat-only and off by default).
+ * The AH Flipper's Main mode (cheat build only, off by default): buys each flip itself.
  *
  * <p>One flip at a time, only while no screen is open and outside a dungeon, so it never takes a menu out from under him:
  * {@code /viewauction <id>}, then "Buy Item Right Now" on Hypixel's "BIN Auction View", then "Confirm" on "Confirm Purchase"
  * (names matches them; the slots are found by name, never by number), and it waits for Hypixel's
- * "You purchased NAME for N coins!" (his Dungeons logs, 2026-10). A page it does not know, a missing button or a timeout
+ * "You purchased NAME for N coins!". A page it does not know, a missing button or a timeout
  * closes the menu and drops that flip. Every command and click goes through {@link ActionGate} on START_CLIENT_TICK, with a
  * random 250-500 ms between steps. It stops buying after Max Buys Per Session, after three failed buys in a row, and when
  * Main mode or the flipper is turned off.
@@ -47,7 +46,7 @@ public final class AhFlipMacro {
     public static final String CONFIRM_TITLE = "Confirm Purchase";
     public static final String BUY_BUTTON = "Buy Item Right Now";
     public static final String CONFIRM_BUTTON = "Confirm";
-    /** "You purchased Travel Scroll to the Dwarven Forge for 450,000 coins!" - his Dungeons logs. Anchored; bounded. */
+    /** "You purchased Travel Scroll to the Dwarven Forge for 450,000 coins!". Anchored; bounded. */
     public static final Pattern PURCHASED_LINE = Pattern.compile("^You purchased (.{1,80}) for ([\\d,]{1,15}) coins!$");
     static final long STEP_TIMEOUT_MS = 5_000L;
     static final long SETTLE_MS = 250L;

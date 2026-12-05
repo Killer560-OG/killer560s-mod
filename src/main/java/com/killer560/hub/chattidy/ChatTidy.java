@@ -19,35 +19,23 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * Chat Hider (killer560, 2026-10-08: "Combine hide chat and tidy chat into one setting called Chat Hider") - the
- * display-time half: Stack Duplicate Messages and Hide Damage Messages, both under Chat Hider's master switch
- * ({@link ChatTidyConfig}). The other six hides (Hide Useless Messages ... Hide Non-Rank Invites) are matched in
- * {@code objecthider/ObjectHiderFeature} at receive time, as before. Chat Tidy first shipped 2026-10-07 ("make a setting
- * so getting 2x chat messages stack them and make a hider for things like `Your Implosion hit 2 enemies for
- * 14,736,463.2 damage.` or `A Crypt Wither Skull exploded, hitting you for 23,760`").
+ * Chat Hider's display-time half: Stack Duplicate Messages and Hide Damage Messages, under Chat Hider's master switch
+ * ({@link ChatTidyConfig}). The other six hides are matched in {@code objecthider/ObjectHiderFeature} at receive time.
  * <p>
- * Both act at DISPLAY time, from {@code chattidy/mixin/ChatTidyMixin} inside {@code ChatComponent.addMessage}, after
- * Fabric's receive events and after {@link ChatObserver} has dispatched the line (its hook sits at that method's HEAD,
- * this one later, at the visible-filter call). So every listener in the mod still sees a hidden line and every copy of
- * a stacked one, and vanilla still writes each original to the log as {@code [CHAT]}. Nothing here runs on a raw
- * packet listener; the mixin catches anything thrown and lets vanilla add the line as normal.
+ * Both act at DISPLAY time, from {@code ChatTidyMixin} inside {@code ChatComponent.addMessage}, after {@link ChatObserver}
+ * has dispatched the line, so every listener still sees a hidden line and every copy of a stacked one, and vanilla still
+ * logs each original. The mixin catches anything thrown and lets vanilla add the line as normal.
  * <p>
- * <b>Stack Duplicate Messages</b>: a line identical to one of the last {@value #STACK_WINDOW_MESSAGES} messages in chat
- * that arrived at most {@value #STACK_WINDOW_SECONDS} s ago (same text, same colors and formatting, same click events;
- * hover is ignored) takes that copy's place: the earlier copy is removed and one line ending in a gray {@code (x2)},
- * {@code (x3)} ... is added at the bottom, where the newest chat is read (killer560, 2026-10-08: "if a message comes in
- * between something that would stack then they should still stack"; until then only consecutive repeats stacked). The
- * window is bounded both ways so an old line is never pulled down from far up the history, and the search is at most
- * 50 identity look-ups per line. Never stacked: blank lines and lines with no letter or digit (Hypixel's {@code -----}
- * / {@code ▬▬▬} separators, so back-to-back boxes keep their spacing), signed player chat (vanilla deletes those by
- * signature), a line from a different source or tag, and a copy the chat's visible filter hides.
+ * <b>Stack Duplicate Messages</b>: a line identical (text, colors, formatting, click events; hover ignored) to one of the
+ * last {@value #STACK_WINDOW_MESSAGES} messages that arrived at most {@value #STACK_WINDOW_SECONDS} s ago takes that copy's
+ * place: the earlier copy is removed and one line ending in a gray {@code (x2)}, {@code (x3)} ... is added at the bottom.
+ * The window is bounded both ways and the search is at most 50 identity look-ups per line. Never stacked: blank lines and
+ * lines with no letter or digit (separators), signed player chat (vanilla deletes those by signature), a line from a
+ * different source or tag, and a copy the chat's visible filter hides.
  * <p>
- * <b>Hide Damage Messages</b>: Hypixel's combat spam, two families (ability damage and incoming hits, one switch since
- * 2026-10-08: "Hide damage messages should hide ability and incoming hit lines no matter what"), from his own Dungeons
- * log (2026-09 to 2026-10-07, every shape listed in docs/FEATURES.md), the reference 7.48.0 {@code DungeonChatFilter} and
- * The reference 6.9.1's Implosion / Spirit Sceptre / Molten Wave filters. Server lines only ({@code SYSTEM_SERVER}), and
- * every pattern is anchored on the whole line with a name class that cannot hold {@code :} or {@code [}, so a player
- * typing the same text in any channel ({@code Party > [MVP+] Eve: Your Implosion hit ...}) is never hidden.
+ * <b>Hide Damage Messages</b>: Hypixel's combat spam (ability damage and incoming hits, one switch). Server lines only
+ * ({@code SYSTEM_SERVER}), every pattern anchored on the whole line with a name class that cannot hold {@code :} or
+ * {@code [}, so a player typing the same text in any channel is never hidden.
  */
 public final class ChatTidy {
 
@@ -70,7 +58,7 @@ public final class ChatTidy {
             // Maxor's Frenzy hit you for N damage. / The Arrow Trap hit you for N damage! / Storm's Giga Lightning
             // hit you for N true damage.
             Pattern.compile("^" + NAME + " hit you for " + NUM + " (?:true )?damage[.!]$"),
-            // The "<x> hit you with <y> for N damage!" (not in his logs).
+            // The "<x> hit you with <y> for N damage!"
             Pattern.compile("^" + NAME + " hit you with " + NAME + " for " + NUM + " damage!$"),
             // The Stormy Fels struck you for N damage! / The Spirit Chicken's lightning struck you for N damage.
             Pattern.compile("^" + NAME + " struck you for " + NUM + " damage[.!]$"),
@@ -178,8 +166,7 @@ public final class ChatTidy {
             return true;
         }
         if (useless && BLOCKS_IN_THE_WAY.equals(plain.trim())) {
-            // Hidden here, not in ObjectHiderFeature's ALLOW_GAME: Auto Creeper Beams reads it (an Instant Transmission
-            // refused or cut short), and dropping it there starved that reader (his run 2026-11-18, every line unseen).
+            // Hidden here, not in ObjectHiderFeature's ALLOW_GAME: Auto Creeper Beams reads this line.
             hidden++;
             return true;
         }
@@ -214,13 +201,13 @@ public final class ChatTidy {
             "^Speak to Fragilis by the entrance to the Crystal Hollows to learn more!$");
     static final Pattern UNSPENT_TOKENS = Pattern.compile(
             "^You have unspent Tokens of the Mountain! Use /hotm to assign them!$");
-    /** "[Sacks] +136 items. (Last 7s.)", "-N items" and the combined "+N items, -N items" form (his logs, 2026-11). */
+    /** "[Sacks] +136 items. (Last 7s.)", "-N items" and the combined "+N items, -N items" form. */
     static final Pattern SACKS = Pattern.compile(
             "^\\[Sacks\\] (?:\\+[\\d,]{1,12} items?(?:, -[\\d,]{1,12} items?)?|-[\\d,]{1,12} items?)\\. \\(Last \\d{1,5}s\\.\\)$");
     static final Pattern LOOTED = Pattern.compile("^This chest has already been looted\\.$");
     static final Pattern UNCOVERED = Pattern.compile("^You uncovered a treasure chest!$");
 
-    /** Mining-pack lines (chattidy-1104); every pattern is the whole server line, so player chat never matches. */
+    /** Mining-pack lines; every pattern is the whole server line, so player chat never matches. */
     static boolean isMiningNoise(String plain, boolean mining, boolean sacks, boolean uncovered, boolean looted) {
         if (plain == null || plain.isEmpty() || plain.length() > 200) {
             return false;
@@ -395,7 +382,7 @@ public final class ChatTidy {
         LOGGER.error("[ChatTidy] chat add hook threw; the line was added as normal", e);
     }
 
-    // Test hooks (testkit, by reflection)
+    // Test hooks
 
     /** The newest {@code max} messages in the chat window, newest first, as plain text. Render thread only. */
     public static List<String> testChatLines(int max) {

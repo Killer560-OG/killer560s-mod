@@ -9,14 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Reads the Egglocator's particle trail from the level-particles packet, at the point the MixinClientPacketListener
- * reads it: just after {@code PacketUtils.ensureRunningOnSameThread}. At HEAD (as this was until 2026-10-19) the handler runs
- * twice per packet - first on the Netty thread, where ensureRunningOnSameThread re-queues the packet and throws, then again
- * on the render thread - so every trail point arrived twice, half of them on a thread racing the render thread's list.
- * <p>
- * Checked with javap on 26.1.2 and 26.2: {@code handleParticleEvent(ClientboundLevelParticlesPacket)V} calls
- * {@code PacketUtils.ensureRunningOnSameThread(Packet, PacketListener, PacketProcessor)V} once, at offset 9, on both; the
- * packet getters {@code getParticle, getMaxSpeed, getCount, getX, getY, getZ} have the same descriptors on both.
+ * Reads the Egglocator's particle trail from the level-particles packet just after
+ * {@code PacketUtils.ensureRunningOnSameThread}. At HEAD the handler runs twice per packet (first on the Netty thread,
+ * where the packet is re-queued and the call throws), so every point arrived twice, half of them racing the render thread.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class LocatorTrailMixin {

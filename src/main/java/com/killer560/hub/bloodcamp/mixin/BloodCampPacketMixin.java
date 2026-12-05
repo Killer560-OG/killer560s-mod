@@ -15,27 +15,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Read-only observation of three real incoming packets - see {@link BloodCampFeature}'s own class doc
- *  for the real mechanic these feed. Injected right AFTER the thread hand-off call, but before vanilla's
- *  own handler updates anything, so entity position reads inside {@link BloodCampFeature} still see the
- *  OLD (pre-packet) state own real reference (which reads the entity's current position
- *  and adds the packet's own delta on top, rather than reading an already-updated position). Never
- *  cancels anything.
- *  <p>
- *  Real bug found and fixed (2026-09-14): these were injected at HEAD. In the 26.1.2 bytecode every one of
- *  these three handlers starts with {@code PacketUtils.ensureRunningOnSameThread(packet, this,
- *  minecraft.packetProcessor())}, which on the Netty thread schedules the packet onto the main thread and
- *  throws RunningOnDifferentThreadException - so a HEAD hook ran TWICE per packet: once on the network
- *  thread and again on the main thread, mutating BloodCampFeature's plain HashMap from two threads (and
- *  double-counting every move delta). Shifting to AFTER that call means the hook only ever runs on the
- *  main thread (the network-thread pass throws before reaching it).
- *  <p>
- *  Real bug found and fixed (2026-09-20): an exception thrown out of any of these hooks does not merely get
- *  logged - {@code ClientCommonPacketListenerImpl.onPacketError} disconnects the client outright with
- *  {@code disconnect.packetError} ("Network Protocol Error"). One NPE in
- *  {@link BloodCampFeature#onSetEquipment} was kicking killer560 off p3sim within seconds of joining. Each
- *  call is now guarded the same way {@code WitherDragonsPackets}/{@code DungeonAlertsPackets} already are, so
- *  a feature bug can never take the connection down with it. */
+/** Read-only observation of three incoming packets (see {@link BloodCampFeature}). Injected right AFTER the thread
+ *  hand-off call (ensureRunningOnSameThread) but before vanilla's handler, so entity positions still read the old state;
+ *  at HEAD the hook ran twice per packet. Each call is guarded like {@code WitherDragonsPackets}: an exception out of a
+ *  hook disconnects the client (disconnect.packetError). Never cancels anything. */
 @Mixin(ClientPacketListener.class)
 public abstract class BloodCampPacketMixin {
 
@@ -60,9 +43,7 @@ public abstract class BloodCampPacketMixin {
         }
     }
 
-    /** A blood mob's skull stand moved by an absolute position (doc-blood-1101: a trip whose first movement came this way
-     *  was never tracked). Same hook point as the move packet: after the thread hand-off, before vanilla moves it. Target
-     *  javap-checked on 26.3 and 26.2: both handlers start with ensureRunningOnSameThread. */
+    /** A blood mob's skull stand moved by an absolute position. Same hook point as the move packet; targets checked on 26.3 and 26.2. */
     @Inject(method = "handleEntityPositionSync", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER))
     private void killer560smod$onPositionSync(ClientboundEntityPositionSyncPacket packet, CallbackInfo ci) {
         try {
@@ -99,9 +80,7 @@ public abstract class BloodCampPacketMixin {
         }
     }
 
-    /** A death event (id 3) for a blood mob: a player-model NPC stays alive on the client after it (vanilla sets health 0
-     *  only for a non-Player), see {@code BloodCampFeature.DEAD_IDS}. Same hook point as the others; javap-checked on 26.3
-     *  and 26.2: handleEntityEvent starts with ensureRunningOnSameThread. */
+    /** A death event (id 3) for a blood mob: a player-model NPC stays alive on the client after it (see {@code BloodCampFeature.DEAD_IDS}). Same hook point as the others. */
     @Inject(method = "handleEntityEvent", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER))
     private void killer560smod$onEntityEvent(net.minecraft.network.protocol.game.ClientboundEntityEventPacket packet, CallbackInfo ci) {
         try {

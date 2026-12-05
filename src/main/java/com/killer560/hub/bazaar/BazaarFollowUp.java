@@ -9,21 +9,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The one container click the Bazaar screen may make that is not itself a press of his: the direct follow-up to one.
- * <p>
- * When he clicks a product (or a bottom-bar button) and no open menu holds it, the screen sends Hypixel's
- * {@code /bz <name>} (or bare {@code /bz}) - the command he would have typed - and ARMS this. When Hypixel's answer
- * arrives and has settled, {@link #decide} names the one slot to click, only if exactly ONE item on the page is that
- * product (or that button); the reskin then sends that one click through the same guarded path as his own presses, and
- * this disarms. It never clicks twice, never on any other page, never without his click just before:
- * <ul>
- *   <li>armed only from his press ({@link BazaarView}), and only with Bazaar Follow-up Click on (default on);</li>
- *   <li>disarmed after its one click, after {@link #TIMEOUT_MS}, on any other press or key of his in the Bazaar screen,
- *       when the screen closes, and when a page arrives that is not the one it waits for (zero or several matches, a
- *       different menu);</li>
- *   <li>the same in the legit and cheat builds (killer560, 2026-10-07: "it's not automation, just a different way of
- *       making the menu").</li>
- * </ul>
+ * The one container click the Bazaar screen may make that is not itself a press of his: the direct follow-up to one. When he clicks a product (or bottom-bar button) and no open menu holds it, the screen sends {@code /bz <name>} and ARMS this;
+ * when the answer settles, {@link #decide} names the one slot to click, only if exactly ONE item on the page matches, and this disarms. Armed only from his press with Bazaar Follow-up Click on;
+ * disarmed after its click, {@link #TIMEOUT_MS}, any other press or key of his, the screen closing, or a page that is not the one awaited. Same in legit and cheat builds.
  */
 public final class BazaarFollowUp {
 
@@ -92,9 +80,7 @@ public final class BazaarFollowUp {
     }
 
     /**
-     * A Bazaar page has arrived and settled. Returns the one slot to click for the armed follow-up, or -1; whatever it
-     * returns, the follow-up is spent unless this page is not yet the one it is waiting for and could still lead there
-     * (it never is: every other answer disarms).
+     * A Bazaar page has arrived and settled. Returns the one slot to click for the armed follow-up, or -1; the follow-up is spent whatever it returns.
      */
     static int decide(BazaarPages.Page page) {
         Armed a = armed();

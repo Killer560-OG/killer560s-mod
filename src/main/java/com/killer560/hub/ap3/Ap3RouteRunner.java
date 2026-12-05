@@ -18,23 +18,22 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Runs an optimized route through the chain's Path nodes - killer560 (2026-09-22): "a movement optimizer/pathfinder...
- * set the first node, a second node, a third node... find the most optimal movement to hit each node from the first to
- * the last without skipping one".
+ * Runs an optimized route through the chain's Path nodes: the fastest movement that hits each node from the first to
+ * the last without skipping one.
  * <p>
  * The search itself is {@link Ap3RoutePlanner} (no Minecraft types, so it can be tested offline and run off the client
  * thread). This class is the part that touches the game:
  * <ol>
  * <li><b>Reads the world once</b> into a {@link Snap} - which block columns you can stand in and which are walls -
  *     because the planner runs on a worker thread and cannot touch the level. Blocks Breaker Aura is going to break
- *     are recorded as air (killer560: "If a block is selected for breaker aura treat that block as not being there").</li>
+ *     are recorded as air.</li>
  * <li><b>Plans on a worker thread</b> so a 1-2 second search never freezes the game, then</li>
  * <li><b>drives the schedule</b> one tick at a time through the same {@code writeDiscrete} every other AP3 node uses -
  *     real key combinations at a real yaw, nothing written to the position or the velocity - re-planning when the game
  *     drifts from the plan, and stopping dead the moment the server corrects you.</li>
  * </ol>
  * A Path node marked {@code term} ends its leg standing still, waits for the terminal GUI to open and close, and the
- * next leg is planned from rest (killer560: "it will have to wait for a term to close and thus lose its speed").
+ * next leg is planned from rest (the wait loses the speed).
  */
 final class Ap3RouteRunner {
 
@@ -52,8 +51,7 @@ final class Ap3RouteRunner {
     }
     /**
      * Off the plan by more than this and a fresh plan is started - but the current one keeps driving while it is
-     * computed, re-anchored to the measured position. Dropping it instead made the route stall every few ticks
-     * (killer560, 2026-09-22: "it tried to go somewhere then stops then goes again like once every 4ish ticks").
+     * computed, re-anchored to the measured position. Dropping it instead made the route stall every few ticks.
      */
     private static final double DRIFT_LIMIT = 0.35;
     /** Off by THIS much and the schedule is meaningless - hold still until the new one lands. */
@@ -87,9 +85,8 @@ final class Ap3RouteRunner {
      * a route may legitimately fall to or climb from, and the flood already knows it cannot climb back out. A
      * surface far above is a ceiling, and calling that the column's floor severs the field.
      * <p>
-     * It was a symmetric band for about an hour on 2026-09-23 and that broke his storm route, whose own profile
-     * runs from -3 to +3 around two anchors at different heights: real ground six blocks from the nearest anchor
-     * was being deleted, and holes appeared in terrain he runs across every day.
+     * A symmetric band broke a route whose profile runs from -3 to +3 around two anchors at different heights:
+     * real ground six blocks from the nearest anchor was deleted and holes appeared in the terrain.
      */
     private static final double SURFACE_BAND = 4.0;
     /** How close to the first Path node the pre-plan starts, so the route does not stall on arrival. */
@@ -123,7 +120,7 @@ final class Ap3RouteRunner {
      * Every request gets a number and a worker only publishes its answer if it is still the newest one. Without this
      * a pre-plan made while he stood next to the route (they run once a second) could land AFTER the route started
      * and be adopted - a schedule for standing still, spliced into a run - which is what made the route twitch
-     * forward and stop (killer560, 2026-09-22: "a tiny bit of movement in a random direction then it stops").
+     * forward and stop.
      */
     private static final java.util.concurrent.atomic.AtomicInteger planSeq = new java.util.concurrent.atomic.AtomicInteger();
     private static volatile int pendingSeq = -1;
@@ -157,11 +154,9 @@ final class Ap3RouteRunner {
     }
 
     static void stop() {
-        // A search that is not driving anything survives this. killer560 (2026-09-23): "make sure it keeps
-        // generating the path even if i press escape or open a menu or something." Opening a screen stops the
-        // ROUTE, which is right - nothing should be moving him while he is in a menu - but it used to interrupt
-        // the worker and throw the answer away too, so a first plan he had been waiting thirty seconds for died
-        // because he tabbed out. Only a search whose plan is actually being driven is abandoned here.
+        // A search that is not driving anything survives this: opening a screen stops the ROUTE (nothing should move
+        // the player in a menu) but must not throw away a first plan that took thirty seconds. Only a search whose
+        // plan is actually being driven is abandoned here.
         boolean wasDriving = plan != null;
         route.clear();
         announced = false;
@@ -245,11 +240,10 @@ final class Ap3RouteRunner {
         }
         // Still waiting on a first search, and he is no longer where it was asked from? Ask again from here.
         //
-        // Measured from his log, 2026-09-23. The route began at (74.30, 60.41) while he was still sprinting past,
-        // eleven blocks from its start node - a state nothing was saved for, so a ten-second search began. A
-        // second later he aligned and stepped on the node properly, where a saved plan sat waiting from exactly
-        // that spot, and he got none of it: the route had already begun, so nothing asked the cache again. He
-        // waited four seconds for an answer to a question about somewhere he had left. Afterward, the very next
+        // Example: the route began at (74.30, 60.41) while the player was still sprinting past, eleven blocks from its
+        // start node - a state nothing was saved for, so a ten-second search began. A second later he aligned and
+        // stepped on the node properly, where a saved plan sat waiting, but the route had already begun so nothing
+        // asked the cache again: a four-second wait for an answer to a question about somewhere he had left. Afterward, the very next
         // request hit the cache "0.00 blocks from where it was planned".
         //
         // Only while nothing is being driven yet - once a plan is running, the drift check owns re-planning, and
@@ -281,10 +275,10 @@ final class Ap3RouteRunner {
         if (fresh != null && (plan == null || stepIndex >= pendingAt)) {
             // A re-plan is given at most 300 ms, which IS PLAN_LATENCY ticks, and it is only picked up on the
             // following client tick - so it routinely lands one tick after the step it was built for. Adopting it
-            // as if it started now anchored `predicted` to a position killer560 had already left, and at 1.08
+            // as if it started now anchored `predicted` to a position the player had already left, and at 1.08
             // blocks a tick that is an instant drift bigger than DRIFT_LIMIT. Every re-plan after it was late the
             // same way, so the route spiraled: a schedule meant for one place, driven from another, until it
-            // turned round and ran off the staircase (2026-09-22, three runs in a row).
+            // turned round and ran off the staircase.
             // So: start the plan at the step that belongs to THIS tick, and measure drift from where he really is.
             int late = plan == null ? 0 : Math.max(0, stepIndex - pendingAt);
             if (late >= fresh.steps.length) {
@@ -306,10 +300,10 @@ final class Ap3RouteRunner {
         }
         if (plan == null) {
             // Nothing to drive. If nobody is working on one either, ask again - a pre-plan still in flight when he
-            // stepped on the node used to leave the route here for good.
+            // stepped on the node would leave the route here for good.
             // But not EVERY tick: startPlanning reads the whole world first, which is tens of milliseconds on the
-            // client thread, and when a search fails immediately (as it did when a No Go box sat on his feet) that
-            // became a fresh world scan every single tick and the game locked up. Once every RETRY_EVERY ticks is
+            // client thread, and when a search fails immediately (for instance a No Go box on the player's feet) that
+            // would become a fresh world scan every single tick and lock the game up. Once every RETRY_EVERY ticks is
             // plenty - the answer is not going to change in the meantime.
             if (!planning && --retryIn <= 0) {
                 retryIn = RETRY_EVERY;
@@ -433,9 +427,8 @@ final class Ap3RouteRunner {
     /**
      * Plan the route NOW, from where he is standing, without waiting for him to get near its first node.
      * <p>
-     * killer560 (2026-09-23): "have it such that the second a line is complete, even if i am not standing on it,
-     * then it starts calculating. that would help alot if the node is inside of a wall that I plan on using my
-     * breaker aura on but is hard to stand in cause the blocks keep coming back."
+     * Starts as soon as a line is complete, even when the player is not standing on it: that helps when the node
+     * is inside a wall Breaker Aura clears but is hard to stand in because the blocks keep coming back.
      * <p>
      * An align finishing is the moment this is worth doing: he is stationary, he is exactly where the route will
      * start from, and the search has however long it takes him to move. The ordinary pre-plan waits until he is
@@ -476,8 +469,7 @@ final class Ap3RouteRunner {
      * Plan a route the moment it is finished being built, from ITS OWN first node rather than from wherever he is
      * standing, and tell him in chat when the answer arrives.
      * <p>
-     * killer560 (2026-09-23): "The second I build that end node it should start generating a route and then notify
-     * me in chat once it finishes."
+     * Starts the moment the end node is built.
      * <p>
      * From the route's own start, at rest, because that is the state he will actually run it in - he aligns onto
      * the first node and goes. A plan is a schedule of keys from one particular state, so planning it from where
@@ -546,9 +538,8 @@ final class Ap3RouteRunner {
      * waits for a terminal.
      * <p>
      * Where it STOPS is whichever comes first: a node marked {@code end}, a step that waits for a terminal, or the
-     * last Path node in the chain. killer560 (2026-09-22): "That way it knows which ones I want the line between
-     * incase I have multiple in one section." A chain with no {@code end} marked anywhere runs to the end of the
-     * chain exactly as it always did, so nothing he has already built changes.
+     * last Path node in the chain, so a section can hold several lines. A chain with no {@code end} marked anywhere
+     * runs to the end of the chain.
      */
     private static void collectRoute(Ap3Node first) {
         Ap3Chain chain = Ap3Feature.currentChain();
@@ -605,15 +596,12 @@ final class Ap3RouteRunner {
         }
         // The gate for the node he STEPPED ON is not something to plan for. Entering it is what started the
         // route; it is solved by definition, and asking the search to solve it again costs the whole route.
-        // Measured on the real s3 dump with the terrain grid the game itself wrote, same beam and budget: with
-        // that gate, INCOMPLETE 5 ticks in 8.3 s; without it, COMPLETE 24 ticks in 3.5 s, replayed to
-        // (3.38, 121.000, 83.96) standing on the node.
+        // Measured on a real s3 dump with the same beam and budget: with that gate, INCOMPLETE 5 ticks in 8.3 s;
+        // without it, COMPLETE 24 ticks in 3.5 s.
         //
-        // Identified by WHICH NODE it is, never by measuring where he is now. Measuring was the first attempt and
-        // it failed the same evening: he stepped on that node standing at (1.50, 94.50) - a meter from its center,
-        // just outside a 1x1 box - so the gate was kept, and his log went straight back to "INCOMPLETE 5 ticks,
-        // g1 1 blocks round". Where he is standing inside the node he triggered is not the question; that he
-        // triggered it is.
+        // Identified by WHICH NODE it is, never by measuring where he is now: a player who stepped on the node at
+        // (1.50, 94.50) - a meter from its center, just outside a 1x1 box - kept the gate and got "INCOMPLETE 5
+        // ticks" again.
         //
         // Kept when there is still something to ask of it: a speed or heading is a real requirement even underfoot,
         // an exact node is a placement he wants hit, and the last gate is where the route ENDS, never free.
@@ -642,7 +630,7 @@ final class Ap3RouteRunner {
         }
         snapshot = snap;
         // A route he has run before, from about where he is standing now, is answered from what it learned then -
-        // no search at all. killer560, 2026-09-22: "it should scan and just save one."
+        // no search at all.
         // The world still has to be read first: every tick of the run is checked against `predicted`, which is
         // simulated through `snapshot`. Handing back a saved plan before taking the snapshot left that simulation
         // running against FLAT_GROUND - an endless floor at y = 0 - so the prediction free-fell, drift passed
@@ -650,8 +638,8 @@ final class Ap3RouteRunner {
         // is what the cache is really saving.
         // Only a route's FIRST plan may come out of the cache. What is saved is the schedule for the whole route
         // from its start; a re-plan happens mid-run from wherever he has drifted to, and needs a plan for what is
-        // LEFT. Letting re-plans ask as well is how a plan from 30 blocks away got replayed on 2026-09-22 - it
-        // drifted, asked again, got the same plan, restarted it, and looped off a staircase into lava.
+        // LEFT. Letting re-plans ask as well replays a plan from 30 blocks away: it
+        // drifts, asks again, gets the same plan, restarts it, and loops off a staircase.
         boolean firstPlan = plan == null;
         Ap3RoutePlanner.Plan saved = firstPlan ? Ap3RouteCache.lookup(signature, start) : null;
         if (saved != null) {
@@ -669,15 +657,12 @@ final class Ap3RouteRunner {
         Ap3Config cfg = Ap3Config.getInstance();
         options.allowJump = cfg.isRouteAllowJumps();
         options.scanPad = cfg.getRouteScanPad();
-        // killer560 (2026-09-22): "i do the vast majority of the configging myself... but for really annoying
-        // movement areas I want the path to help as a sort of brute forcer." So the FIRST plan of a route is
-        // allowed to think hard - a wide beam and seconds rather than a fraction of one - because the search runs
+        // The FIRST plan of a route is allowed to think hard - a wide beam and seconds rather than a fraction of one - because the search runs
         // on a worker, nothing in the game waits on it, and Ap3RouteCache keeps the answer so the price is paid
         // once and never again. A re-plan mid-run gets the old small budget: there, every millisecond it spends is
         // a tick the route is coasting.
         options.beam = firstPlan ? Math.min(4000, cfg.getRouteBeam() * 3) : cfg.getRouteBeam();
-        // A long route is a bigger problem and needs proportionally more of everything. killer560 (2026-09-22):
-        // "if it is trying to generate a really long route then it runs out of time due to the time budget."
+        // A long route is a bigger problem and needs proportionally more of everything.
         // Both the time AND the tick ceiling scale with how far there is to go - 160 ticks is only eight seconds of
         // running, which a long chain passes without reaching the end, and no amount of budget helps once the
         // search is not allowed to look far enough ahead.
@@ -691,12 +676,10 @@ final class Ap3RouteRunner {
         }
         double top = Math.max(0.2, Ap3RouteMath.topSpeed(model, options.allowJump));
         options.maxTicks = (int) Math.max(160, Math.min(900, span / top * 3.0 + 60));
-        // Up to EIGHT times the base for a long route, and reached sooner - not four. His storm route is 124 blocks and about 130
-        // ticks of movement; measured 2026-09-23 it needs somewhere between 11 and 90 seconds depending on how
-        // the beam falls, and four times 4 s was never going to be enough. A first plan is the one that gets
-        // remembered, so this is paid once for the life of the route - and he has been clear he would rather wait
-        // once than not have the route: "I don't care if it takes me a little bit longer to have to wait for the
-        // first run."
+        // Up to EIGHT times the base for a long route, and reached sooner - not four. A 124-block route of about 130
+        // ticks of movement needs somewhere between 11 and 90 seconds depending on how the beam falls, and four
+        // times 4 s was never enough. A first plan is the one that gets remembered, so this is paid once for the
+        // life of the route.
         long scaled = (long) (BRUTE_FORCE_MS * Math.max(1.0, Math.min(8.0, span / 15.0)));
         options.budgetMs = firstPlan ? Math.max(cfg.getRouteBudgetMs(), scaled)
                 : Math.min(cfg.getRouteBudgetMs(), 300);
@@ -712,7 +695,7 @@ final class Ap3RouteRunner {
         final long askedAt = System.currentTimeMillis();
         // Captured per REQUEST, not read from the field when the answer lands. These were statics, and a search
         // that took 42 seconds came back to find a newer request had since set them: the chat line then named one
-        // route and gave the other's coordinates (2026-09-23). A request's own announcement belongs to it.
+        // route and gave the other's coordinates. A request's own announcement belongs to it.
         final boolean tellHim = announceWhenDone;
         final int tellIndex = announceIndex;
         announceWhenDone = false;
@@ -723,7 +706,7 @@ final class Ap3RouteRunner {
                     // Keeping out of the chain's other nodes is a preference, not a rule. If it makes the route
                     // impossible - a node sitting in the only doorway, say - having no route at all is worse than
                     // running over something, so try again without them. This is the safety net for a change that
-                    // took his whole config out on 2026-09-22 by fencing off the align he was stood on.
+                    // once fenced off the align the player was standing on.
                     Ap3RoutePlanner.Plan relaxed =
                             Ap3RoutePlanner.plan(start, gates, blockedHard, snap, model, options);
                     if (relaxed.complete) {
@@ -732,16 +715,13 @@ final class Ap3RouteRunner {
                         p = relaxed;
                     }
                 }
-                // Ran out of clock rather than out of places to go? Then give it more clock. killer560,
-                // 2026-09-23: "it is stopping because it ran out of time", and separately: "I don't care if it
-                // takes me a little bit longer to have to wait for the first run". A first plan is the one that
+                // Ran out of clock rather than out of places to go? Then give it more clock. A first plan is the one that
                 // gets remembered, so this is paid once for the life of the route; every run after it is a cache
                 // hit. Only on the FIRST plan - a re-plan that overran is a route already moving, and making it
                 // wait longer mid-run is worse than the imperfect line it already has.
                 // ...but not when a gate is simply not connected to him. The flood field covers the whole
                 // snapshot, so a gate it never reached is one no amount of clock will find a way to, and the
-                // retry is then 4x the budget spent re-proving it. Measured on his own run, 2026-09-23: 4 s,
-                // then 16 s, then "could not plan the route" either way.
+                // retry is then 4x the budget spent re-proving it (4 s, then 16 s, then "could not plan the route" either way).
                 if (firstPlan && !p.complete && p.note.contains("time budget") && !p.unreachable) {
                     Ap3RoutePlanner.Options more = options.copy();
                     more.budgetMs = options.budgetMs * 4;
@@ -787,7 +767,7 @@ final class Ap3RouteRunner {
                 if (tellHim) {
                     long took = System.currentTimeMillis() - askedAt;
                     // Name the route it planned. Announcing a bare "ready" once planned the wrong route of three
-                    // and read as a promise about the one he was about to step on (2026-09-23).
+                    // and read as a promise about the one he was about to step on.
                     String which = String.format(Locale.US, "Path %d at %.1f, %.1f, %.1f",
                             tellIndex, start.x, start.y, start.z);
                     if (p.complete) {
@@ -814,8 +794,8 @@ final class Ap3RouteRunner {
                     // Why it could not finish, in terms that separate "nothing connects these two places" from
                     // "the search ran out of room". Without this the two look identical from outside.
                     LOGGER.info("[AP3 route] why: {}", p.diagnosis);
-                    // ...and keep the whole problem - his world, his nodes, his state - so it can be replayed
-                    // offline without him having to catch it by hand.
+                    // ...and keep the whole problem - world, nodes, state - so it can be replayed
+                    // offline.
                     Ap3RouteDump.writeFailure(start, gates, blocked, snap, model, p.note + " | " + p.diagnosis);
                 }
             } catch (Throwable t) {
@@ -951,8 +931,7 @@ final class Ap3RouteRunner {
         Ap3RoutePlanner.Gate last = gates.isEmpty() ? null : gates.get(gates.size() - 1);
         boolean onIt = last != null && r.onGround && Math.abs(r.y - last.y) < 0.05
                 && Math.abs(r.x - last.x) <= last.halfW + 0.02 && Math.abs(r.z - last.z) <= last.halfL + 0.02;
-        // A clip is the route bumping into the world - killer560, 2026-09-23: "it is still bumping". Counting them
-        // here is what makes "it bumped" a number instead of an impression.
+        // A clip is the route bumping into the world; counting them makes "it bumped" a number.
         LOGGER.info("[AP3 route] the plan: {} ticks | {} jump(s) {} walking {} coasting {} sneaking | {} clip(s){}"
                         + " | lowest y {} | replay ends ({}, {}, {}) onGround {} {}",
                 p.ticks, jumps, walks, coasts, sneaks, clips,
@@ -1026,8 +1005,6 @@ final class Ap3RouteRunner {
      * Boxes the route may not enter: every No Go node, and every node of the chain that running back over would
      * disturb.
      * <p>
-     * killer560 (2026-09-22): "it needs to recognize if it is trying to run back over another node and if that is
-     * goign to mess with it. Some things are fine like block nodes but others like aligns will cause problems."
      * An align, an axis align, a leap or a terminal is a place the config expects him to ARRIVE at in its own turn;
      * a route that happens to cross one on the way somewhere else can set it off or leave him standing in it at the
      * wrong moment. A Block node, a stopwatch, a look - those do not care, so the route is free to run over them.
@@ -1076,8 +1053,8 @@ final class Ap3RouteRunner {
                 b.maxY = n.y + BODY_HEIGHT;
                 // ...but never one he is already standing in. A route very often starts ON the align that
                 // handed over to it, and fencing off the square he is stood on rejects every move he could
-                // make: the search died in one layer having gone nowhere, every plan came back "no route
-                // found", and he lost jumping and everything else with it (2026-09-22). A box he is inside
+                // make: the search died in one layer having gone nowhere and every plan came back "no route
+                // found". A box he is inside
                 // cannot be avoided, only escaped.
                 if (hereX >= b.minX - HALF_WIDTH && hereX <= b.maxX + HALF_WIDTH
                         && hereZ >= b.minZ - HALF_WIDTH && hereZ <= b.maxZ + HALF_WIDTH
@@ -1151,8 +1128,7 @@ final class Ap3RouteRunner {
     /**
      * A node sitting on this route's end, to carry on with instead of standing still.
      * <p>
-     * killer560 (2026-09-23): "if i have a run node or something on a path end node then it will instead of
-     * stopping on the path it will just keep doing whatever that secondary node is." A Path end marks where the
+     * A Path end marks where the
      * ROUTE stops having an opinion, not where he stops moving - so if he has put a Run (or an align, a leap,
      * anything) on the same spot, that node is what happens next.
      * <p>
@@ -1210,7 +1186,7 @@ final class Ap3RouteRunner {
         /**
          * Half-block cells, not whole ones. A stair's bounding box is a full block tall because its back half is, so
          * reading a column as {@code bounds().maxY} made every staircase a 1.0 rise - over the 0.6 a player steps up -
-         * and the route refused to climb it (killer560, 2026-09-22: "it still doesn't keep running up stairs"). At
+         * and the route refused to climb it. At
          * half-block resolution the front of a stair reads 0.5 and the back 1.0, which is what you actually walk up.
          */
         private static final double CELL = 0.5;
@@ -1229,7 +1205,7 @@ final class Ap3RouteRunner {
         /**
          * Cells that are solid rather than simply empty. Both read as "nowhere to stand", but a hole can be crossed
          * in the air and a wall cannot - and treating a wall as a hole is what walked a route into one at the top of
-         * his stairs (drift 0.000 for 22 ticks, then 0.409 and the speed collapsing from 0.71 to 0.05).
+         * a staircase (drift 0.000 for 22 ticks, then 0.409 and the speed collapsing from 0.71 to 0.05).
          */
         private final boolean[] wall;
         /**
@@ -1266,9 +1242,8 @@ final class Ap3RouteRunner {
             int w = (int) Math.ceil((Math.ceil(hix) + snapPad() - minX) / CELL) + 1;
             int h = (int) Math.ceil((Math.ceil(hiz) + snapPad() - minZ) / CELL) + 1;
             Snap snap = new Snap(minX, minZ, w, h);
-            // The band has to cover the NODES as well as his feet. It used to sit 6 up and 8 down from wherever he
-            // was standing, so a node five or seven blocks above him - killer560's course has both - was simply not
-            // in the snapshot, and a route to it could not be planned through geometry nobody had read.
+            // The band has to cover the NODES as well as his feet. A band fixed at 6 up and 8 down from the player's
+            // feet leaves a node five or seven blocks above him out of the snapshot, and a route to it could not be planned through geometry nobody had read.
             double loY = start.y;
             double hiY = start.y;
             for (Ap3RoutePlanner.Gate g : gates) {
@@ -1284,9 +1259,8 @@ final class Ap3RouteRunner {
             // previous rules chose against the player's feet AT THE MOMENT OF PLANNING - "nearest his feet", then
             // "the highest within a jump of his feet" - and both are wrong in the same way: one transient height
             // decides the surface for every column on the map, thirty blocks away and nine blocks up included.
-            // Measured on killer560's world, 2026-09-23: a grid built while he stood in a pit at y 112 resolved the
-            // column he starts that route from - where he stands at y 119 - to y 106, and the planner then had no
-            // idea where the ground under his own feet was. The snapshot is also kept and reused, so the height it
+            // Example: a grid built while he stood in a pit at y 112 resolved the column he starts from (y 119) to
+            // y 106, and the planner then had no idea where the ground under his own feet was. The snapshot is also kept and reused, so the height it
             // was judged against need not even be the one he has now.
             //
             // The route knows better than he does. Its start and its nodes are places whose heights are known
@@ -1344,10 +1318,9 @@ final class Ap3RouteRunner {
          * {@code w * h} floor heights in {@code i * h + j} order, NaN where there is nowhere to stand.
          * <p>
          * Dumped with a failure so the offline harness can replay the terrain the GAME used rather than rebuilding
-         * its own from the collision boxes. Those two are not the same thing, and on 2026-09-23 the difference hid
-         * a real bug for a day: the harness solved a route in 24 ticks that the game could not solve at all,
-         * because the harness had never run this code and so never saw that the node's own column was being
-         * reported four blocks below the node.
+         * its own from the collision boxes. Those two are not the same thing: the harness once solved a route in
+         * 24 ticks that the game could not solve at all, because it never saw the node's own column being reported
+         * four blocks below the node.
          */
         double[] surfaceGrid() {
             double[] out = new double[5 + floorY.length];
@@ -1366,8 +1339,7 @@ final class Ap3RouteRunner {
          * A node is somewhere he has already stood, so there is ground there by definition - but the coarse read
          * above has one surface per column and can easily pick a different one, and when it does the route is
          * being asked to reach a place its own terrain model says does not exist. The heuristic then leads it
-         * somewhere else entirely and `mustLand` can never be satisfied. Measured on killer560's world,
-         * 2026-09-23: his node at y 121 had its column reported at y 117, and the route arrived underneath it
+         * somewhere else entirely and `mustLand` can never be satisfied. Example: a node at y 121 had its column reported at y 117, and the route arrived underneath it
          * every time, "still 0.0 blocks out" horizontally and two blocks low.
          * <p>
          * The node's y IS the answer - it is where his feet were when he placed it - so it is simply written in,
@@ -1555,16 +1527,11 @@ final class Ap3RouteRunner {
                 // ground he is standing on, and Field.at then charges him the whole UNDER_PENALTY for being on
                 // his own floor.
                 //
-                // This was briefly "the highest one within a jump of his feet" (2026-09-22). That was wrong in a
-                // way that took a day to see: `feetY` is where he happens to be standing at the moment of
-                // planning, and the rule applied it to EVERY column in the snapshot. So no surface more than 1.2
-                // blocks above him was usable anywhere on the map, and his two-blocks-up node reported the floor
-                // of the pit beneath it instead. His log, 2026-09-23, with the node at y 121 and his feet at 119:
-                //   ground ... (relative heights): 0.0 0.0 0.0 0.0 0.0 X X X X X X X X X 1.0 1.0 1.0 -7.0 -7.0
-                //   -7.0 -2.0 -2.0 -2.0 -2.0
-                // The node's own column reads -2.0, four blocks below the node, so the search was being asked to
-                // land on ground its terrain said was not there: "reached 1/2 gates, best was 11 ticks in and
-                // still 0.0 blocks out" - horizontally on target, never on it. See gateFloors() for what makes a
+                // "The highest one within a jump of the feet" is wrong: `feetY` is where he happens to be standing at
+                // the moment of planning, and the rule would apply it to EVERY column in the snapshot, so no surface
+                // more than 1.2 blocks above him is usable anywhere on the map and a two-blocks-up node reports the
+                // floor of the pit beneath it instead. The search is then asked to land on ground its terrain says
+                // is not there: horizontally on target, never on it. See gateFloors() for what makes a
                 // node's own column tell the truth.
                 if (!Double.isNaN(floorY[cell]) && Math.abs(floorY[cell] - feetY) <= Math.abs(top - feetY)) {
                     continue;
@@ -1574,7 +1541,7 @@ final class Ap3RouteRunner {
                 // A surface far outside the route's own height band is not this route's ground - it is a ceiling,
                 // or a balcony three floors up - and calling it THE surface of this column is worse than calling
                 // the column empty. An empty column is a hole the field can fly over; a phantom floor severs it.
-                // Measured on his neo, 2026-09-23: the column three blocks past his ledge reported y 128, eight
+                // Example: the column three blocks past a ledge reported y 128, eight
                 // above the route, which is not a hole, so the flood stopped there and the whole approach read as
                 // unreachable. The search then got straight-line distance and ran off the edge every time.
                 if (floorY[cell] - feetY > SURFACE_BAND) {
@@ -1615,19 +1582,15 @@ final class Ap3RouteRunner {
 
         /**
          * A Block node puts a block down in front of itself, so the route may run over that spot even though there is
-         * nothing there now - killer560 (2026-09-22): "It should just be able to recognize that... a block is going to
-         * appear at that area. Then it should know that it will be able to run on that block for two ticks". Assumed
+         * nothing there now, for a couple of ticks. Assumed
          * to be a bottom slab at most, and never placed by the route itself: the Block node does that.
          */
         /**
          * No Go nodes, as GHOST BLOCKS: solid to the route planner, absent from the world.
          * <p>
-         * killer560 (2026-09-23): "change nogo to me creating ghost blocks that do nothing except tell the ap3 hey
-         * there is a block here even if we cannot see it. That way i can make it hit neos on something even if it
-         * could do it normally."
+         * A ghost block lets a route hit a neo on something that is not really there.
          * <p>
-         * It used to be the opposite - a box the route was forbidden to enter - and the difference matters: a
-         * forbidden box is somewhere the search routes AROUND, while a ghost block is something it can stand on,
+         * It is not a box the route is forbidden to enter - the difference matters: a forbidden box is somewhere the search routes AROUND, while a ghost block is something it can stand on,
          * step up, be stopped by and jump off. A full block on the node's own level, not the half slab a Block
          * node places, because he is building geometry to move on rather than a ledge to cross.
          * <p>
@@ -1654,10 +1617,9 @@ final class Ap3RouteRunner {
                         double cz = minZ + j * CELL;
                         // CLIPPED to the node's own box. The cells are half a block and the loop bounds are
                         // inclusive, so the last one starts at the node's edge and runs half a block past it - on
-                        // +x and on +z both. Measured 2026-09-23 on his own capture: a No Go of x 1.5..4.5,
+                        // +x and on +z both. Example: a No Go of x 1.5..4.5,
                         // z 70.5..72.5 was laid into the world as x 1.5..5.5, z 70.5..73.0. That overhang sealed
-                        // the gap at x > 4.5 that his neo flies through, so the planner was refusing a jump he
-                        // makes every run - it was solving a world with half a block of phantom wall in it.
+                        // a gap at x > 4.5 that the neo flies through, so the planner refused a real jump.
                         double x0 = Math.max(cx, n.x - halfW);
                         double x1 = Math.min(cx + CELL, n.x + halfW);
                         double z0 = Math.max(cz, n.z - halfL);
@@ -1669,14 +1631,11 @@ final class Ap3RouteRunner {
                         int cell = i * h + j;
                         // NOT somewhere to stand. A ghost block is solid to the SEARCH and absent from the
                         // world, so a plan that rests on one cannot be executed - there is nothing under his
-                        // feet to hold him up. This used to raise floorY to the ghost's top, and the planner
-                        // duly walked out along it: 2026-09-23, with his No Go at y 121, the search reported
-                        // "floor under start 122.00" and laid a route across thin air. He fell through on the
-                        // first tick and the plan came apart, drift 0.42 -> 0.98 -> 1.50 -> 1.96 "lost".
+                        // feet to hold him up. Raising floorY to the ghost's top made the planner
+                        // walk out along it: with a No Go at y 121 the search reported "floor under start 122.00" and
+                        // laid a route across thin air, and the plan came apart on the first tick.
                         //
-                        // What he wanted it for is the opposite of a platform: "tell the ap3 hey there is a
-                        // block here even if we cannot see it. That way i can make it hit neos on something
-                        // even if it could do it normally." The ghost is there to be IN THE WAY, so the route
+                        // A ghost is the opposite of a platform: it is there to be IN THE WAY, so the route
                         // is forced around it. So the column becomes one the route cannot be in - the same
                         // shape the scan gives a column of nothing but fluid - and the solid box added above
                         // is what makes the search go round it.
@@ -1806,8 +1765,7 @@ final class Ap3RouteRunner {
     }
 
     /**
-     * The last world scan, kept so running the same route again costs nothing. killer560 (2026-09-22): "It should
-     * load in instantly after it has been generated there should be 0 downtime."
+     * The last world scan, kept so running the same route again costs nothing.
      * <p>
      * Reading the world is 40-50 ms on the client thread and it happens on EVERY plan - so even when the search
      * itself is answered from a saved plan, that scan was still being paid, and it is most of what he feels as the

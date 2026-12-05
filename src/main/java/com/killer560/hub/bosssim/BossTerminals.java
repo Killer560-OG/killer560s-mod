@@ -31,15 +31,12 @@ import java.util.Random;
 
 /**
  * F7's six terminals, served by the sim's server the way Hypixel serves them, so the mod's Terminal Solver, Auto Terminal,
- * Terminal Aura and Hover Terminal treat them as the real thing: the same titles (TerminalType's regexes), the same window
- * sizes and slot layouts (measurements of Hypixel's: Click in order 4 rows, slots 11-15 and 20-24, ten numbers since
- * Hypixel's 2026-10-06 update; Panes 5 rows, 11-15/20-24/29-33; Rubix 5 rows, the middle 3x3; Starts With 5 rows,
- * 10-16/19-25/28-34; Select 6 rows, 10-16 to 37-43; Melody 5 rows, three lanes since the update, Lock buttons in column 7),
- * a nameless black pane as filler, and a correct Starts With / Select pick glinting. A click never moves an item: it is
- * judged, the menu re-sent, and the finishing click closes the window on the next tick.
+ * Terminal Aura and Hover Terminal treat them as real: the same titles, window sizes and slot layouts (Click in order 4
+ * rows, slots 11-15 and 20-24, ten numbers; Panes 5 rows; Rubix 5 rows, the middle 3x3; Starts With 5 rows; Select 6 rows;
+ * Melody 5 rows, three lanes, Lock buttons in column 7), a nameless black pane as filler, and a correct Starts With / Select
+ * pick glinting. A click never moves an item: it is judged, the menu re-sent, and the finishing click closes the window next tick.
  *
- * <p>Rules ported from the testkit's server terminals ({@code hx/menu/HxTerminals}, built from the mod's own practice
- * screen and solver); layouts from measurements (facts, not code).
+ * <p>Rules ported from the testkit's server terminals ({@code hx/menu/HxTerminals}); layouts from measurements.
  */
 public final class BossTerminals {
 
@@ -164,19 +161,16 @@ public final class BossTerminals {
             // (broadcastChanges), and nothing for the rest, as Hypixel answers a click.
         }
 
-        /** The click handler's resync when the click carried an old state id (clicks sent before the last answer arrived).
-         *  Hypixel never answers with a whole-window contents packet, only with slot packets for what changed: other mods'
-         *  solvers read slot packets and take one as "this slot changed" (Odin's Starts With drops a slot from its solution
-         *  for good on any packet for it, so re-sending unchanged slots after every click hid unclicked ones, zeeks-simterm-1120). */
+        /** The click handler's resync when the click carried an old state id. Hypixel only answers with slot packets for what
+         *  changed, never a whole-window contents packet, and other mods' solvers read a slot packet as "this slot changed",
+         *  so unchanged slots are not re-sent. */
         @Override
         public void broadcastFullState() {
             broadcastChanges();
         }
 
-        /** Hypixel describes a terminal one slot packet at a time, never with a whole-window contents packet, and other
-         *  mods' terminal solvers read only those (Odin's solves from AbstractContainerMenu.setItem, which a contents
-         *  packet never calls, and then cancels every click outside its empty solution: a friend's Auto Terminals never
-         *  clicked in the sim, friendterms2-1119). So after the open every window slot follows as its own. */
+        /** Hypixel describes a terminal one slot packet at a time, never with a whole-window contents packet, and other mods'
+         *  terminal solvers read only those. So after the open every window slot follows as its own. */
         void sendSlots() {
             for (int i = 0; i < items.getContainerSize(); i++) {
                 owner.connection.send(new ClientboundContainerSetSlotPacket(containerId, getStateId(), i, items.getItem(i).copy()));
@@ -239,9 +233,7 @@ public final class BossTerminals {
 
     /** A right-click on a terminal's stand: a fresh puzzle of a random type, as every open on Hypixel is. */
     static void open(ServerPlayer player, BossStations.Station station) {
-        // One player per terminal (coopsim-1109). Hypixel's rule for a terminal someone else has open is on record
-        // nowhere here; the sim refuses the second opener rather than deal two puzzles on one terminal. The line is
-        // ours, in Hypixel's red refusal style, not a captured Hypixel line.
+        // One player per terminal: the sim refuses a second opener rather than deal two puzzles on one terminal (the line is ours).
         ServerPlayer user = userOf(player.level().getServer(), station);
         if (user != null && user != player) {
             player.sendSystemMessage(BossChat.legacy("§cThis Terminal is being used by someone else!"));
@@ -404,8 +396,8 @@ public final class BossTerminals {
         m.broadcastChanges();
     }
 
-    /** A Melody row's target column (1-5). Any column, the last row's included: Hypixel repeats targets (his 11-28 board was
-     *  the first column three times). The harness property {@code killer560.bosssim.melodyTargets} ("1,1,1") sets them. */
+    /** A Melody row's target column (1-5). Any column, the last row's included: Hypixel repeats targets. The harness property
+     *  {@code killer560.bosssim.melodyTargets} ("1,1,1") sets them. */
     private static int melodyTargetFor(int row) {
         String forced = System.getProperty("killer560.bosssim.melodyTargets");
         if (forced != null) {
@@ -429,9 +421,8 @@ public final class BossTerminals {
         return "strict".equals(System.getProperty("killer560.bosssim.melodyModel"));
     }
 
-    /** Every open Melody steps its green pane every 10 ticks, bouncing between columns 1 and 5, and the board is drawn
-     *  HERE: a next row always shows with the pane one column on (his Hypixel logs 11-23..28: every next row showed at
-     *  the pane's step, 307-572 ms after the click, never sooner). */
+    /** Every open Melody steps its green pane every 10 ticks, bouncing between columns 1 and 5, and the board is drawn HERE:
+     *  a next row always shows with the pane one column on, never sooner than the pane's step. */
     static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             if (p.containerMenu instanceof Menu m && m.term.type == Type.MELODY) {

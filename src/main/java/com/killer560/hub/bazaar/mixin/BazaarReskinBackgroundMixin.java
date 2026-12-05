@@ -8,9 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Skips the chest texture (and inventory panel) behind a reskinned Bazaar menu - the same hook as
- *  {@code SpiritLeapBackgroundMixin}; {@code ContainerScreen.extractBackground(GuiGraphicsExtractor, int, int, float)}
- *  checked with javap on 26.1.2 and 26.2. */
+/** Skips the chest texture (and inventory panel) behind a reskinned Bazaar menu. */
 @Mixin(ContainerScreen.class)
 public abstract class BazaarReskinBackgroundMixin {
 

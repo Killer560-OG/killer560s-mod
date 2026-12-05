@@ -34,8 +34,8 @@ public final class AutoClearTargets {
     }
 
     /**
-     * Cleared as Auto Clear reads it: on the map, or by killer560's chest rule ({@link ChestClearRule}: its secret chest
-     * grabbed a few seconds ago, under Auto Clear or Auto Secret, and not yet 30 s without the map agreeing).
+     * Cleared as Auto Clear reads it: on the map, or by the chest rule ({@link ChestClearRule}: its secret chest grabbed a
+     * few seconds ago, under Auto Clear or Auto Secret, and not yet 30 s without the map agreeing).
      */
     static boolean isCleared(DungeonLayout layout, int room) {
         return isClearedOnMap(layout, room) || ChestClearRule.clearedInItsEyes(layout, room);
@@ -78,10 +78,8 @@ public final class AutoClearTargets {
     }
 
     /**
-     * The blood rush (Blood Rush Split mode): every room on the shortest room-graph path from the Entrance (or where he
-     * stands, when the Entrance is not on the map) to the room in front of the Blood door, locked doors counted as
-     * passable because a blood rush opens them. Null when the Blood door is not on the map yet. Same resolution of
-     * "the room in front of the Blood door" as Auto Blood Rush's {@code nextDoor}.
+     * The rooms on the shortest path from the Entrance (or where he stands) to the room in front of the Blood door, locked
+     * doors passable. Null when the Blood door is not on the map yet.
      */
     static List<Integer> bloodRushRooms(DungeonLayout layout) {
         int blood = layout.bloodDoor();
@@ -116,11 +114,8 @@ public final class AutoClearTargets {
     }
 
     /**
-     * The rooms the Blood Rush Split may take, or null for every room. With the Blood door on the map: the path to it. Before
-     * that (acmodes-1202, killer560 12-02: "it should have waited for everything to finish"): the rooms on the way to the
-     * nearest shut wither door, and the room holding that door's key while the team has none; a way already cleared with a
-     * key in hand gives an empty pool, so the run ends and the doors are opened, never a side room. With no shut wither
-     * door on the map either, null: the mob rooms nearest to him may show the way.
+     * The rooms the Blood Rush Split may take, or null for every room: the path to the Blood door when mapped, else the
+     * way to the nearest shut wither door and its key room.
      */
     static List<Integer> rushPool(DungeonLayout layout, AutoClearConfig.Mode mode) {
         if (mode != AutoClearConfig.Mode.BLOOD_RUSH_SPLIT) {
@@ -167,9 +162,8 @@ public final class AutoClearTargets {
     /** Uncleared mob rooms the mode allows, minus the ones given up on this run (by name). */
     static List<Integer> candidates(DungeonLayout layout, AutoClearConfig.Mode mode, Set<String> skipped) {
         List<Integer> pool = new ArrayList<>();
-        // killer560, 2026-10-19: "it will complain it cannot see blood sometimes, yet it can still see wither doors ... clear
-        // the room prior to wither doors with mobs and it will load blood as time goes on." Until the Blood door is on the
-        // map, the split clears the mob rooms like Full Clear instead of stopping; once it is, the rush order takes over.
+        // Until the Blood door is on the map, the split clears the mob rooms like Full Clear instead of stopping; once it is,
+        // the rush order takes over.
         List<Integer> rush = rushPool(layout, mode);
         if (rush != null) {
             pool.addAll(rush);
@@ -201,16 +195,9 @@ public final class AutoClearTargets {
     }
 
     /**
-     * killer560's order (2026-10-06): "prioritize moving away from blood rush and taking whatever the longest split is for
-     * the normal rooms; then, once it eventually needs to go down the blood split, ... open wither doors to continue."
-     * <ol>
-     *   <li>Rooms OFF the blood-rush path first, grouped by the branch ("split") they hang off the path by - the branch
-     *       with the most rooms first; inside a branch, fewest rooms away from him first.</li>
-     *   <li>Then the rooms ON the path, from the Entrance toward the Blood door.</li>
-     * </ol>
-     * Branches come from a breadth-first tree over the map from the Entrance (locked doors passable); a room's branch is
-     * the first room off the path on its way back to the Entrance. With no Blood door on the map yet every room is one
-     * branch (nearest first). Blood Rush Split mode passes only the path rooms in.
+     * The order: rooms off the blood-rush path first, grouped by the branch they hang off it (largest branch first, nearest
+     * rooms first), then the path rooms from the Entrance toward the Blood door. Branches come from a breadth-first tree
+     * from the Entrance with locked doors passable.
      */
     static List<Integer> ordered(DungeonLayout layout, List<Integer> candidates) {
         List<Integer> rush = bloodRushRooms(layout);
@@ -255,8 +242,8 @@ public final class AutoClearTargets {
         }
         List<Integer> out = new ArrayList<>(off);
         out.addAll(path);
-        // Blood Rush Split keeps its rush order (its rooms are all on the path); Full Clear tours every room he can reach
-        // in the fewest tiles, with no room forced first (killer560 2026-11-22: "it should be able to clear whatever is fastest").
+        // Blood Rush Split keeps its rush order (its rooms are all on the path); Full Clear tours every room he can reach in
+        // the fewest tiles, with no room forced first.
         boolean split = AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT;
         return toured(layout, candidates, out, split ? off : out, split ? off : List.of());
     }
@@ -268,12 +255,8 @@ public final class AutoClearTargets {
     private static List<Integer> memoOrder;
 
     /**
-     * {@code order} with the rooms of {@code group} he can reach through open doors taken first, in the order with the
-     * fewest map tiles walked, every room of {@code first} before any other (acroomorder-1122, killer560 2026-11-22:
-     * "also which rooms it goes to and what order it does them in"); every other room keeps its place behind them, so
-     * the wither-door fallback of {@link #choose} reads the same. Rooms-away counted a 1x4 room as one step and sent him
-     * across the floor past nearer rooms (f1 Lots Of Floors, 22 ticks after Crypt). Worked out once per pick (the same
-     * layout, rooms and tile answer the next callers).
+     * {@code order} with the rooms of {@code group} reachable through open doors taken first (fewest map tiles walked),
+     * every other room keeping its place so the wither-door fallback of {@link #choose} reads the same. Worked out once per pick.
      */
     private static List<Integer> toured(DungeonLayout layout, List<Integer> candidates, List<Integer> order,
                                         List<Integer> group, List<Integer> first) {
@@ -342,8 +325,8 @@ public final class AutoClearTargets {
 
     /**
      * The first room in {@link #ordered} order he can reach through open doors; or, when none can be, the first locked
-     * WITHER door on the way to the first of them (killer560: open a wither door only when it is the only thing left
-     * before it can progress). Null when only rooms no wither door opens the way to are left.
+     * WITHER door on the way to the first of them (a wither door is opened only when it is the only thing left before it
+     * can progress). Null when only rooms no wither door opens the way to are left.
      */
     static Choice choose(DungeonLayout layout, List<Integer> candidates) {
         List<Integer> order = ordered(layout, candidates);

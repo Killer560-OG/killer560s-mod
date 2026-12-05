@@ -10,27 +10,13 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Odin's Melody socket ({@code wss://ws.odtheking.com/<server code>}, spec section 3).
- * <p>
- * <b>When:</b> exactly Odin's own window - from Goldor's P3 line to "The Core entrance is opening!" (spec 3.3),
- * in an F7/M7 run, while the sidebar shows a server code. Odin itself never retries a dropped socket inside that
- * window; we do, but never sooner than the shared 30 s minimum backoff, so in practice at most once or twice.
- * <p>
- * <b>Outbound (2026-09-21, was a documented gap):</b> {@code com.killer560.hub.melody.MelodyTrackerFeature} now
- * carries an always-on, legit, read-only SELF Melody signal (it reads the terminal's own contents each tick,
- * never clicks) - see its class doc. {@link #produceOutbound} polls {@link MelodyTrackerFeature#selfSnapshot()}
- * (never re-derives it) and sends whichever of the three fields changed since the last send, in exactly Odin's
- * own wire format ({@link OdinCodec#update}), each de-duplicated against its own last-sent value so a steady
- * board doesn't resend. Odin's protocol has no authentication at all - its {@code "user"} field is whatever the
- * sender claims (spec 3.2) - so only our own real, verified IGN ({@code ctx.selfName()}) is ever sent, never a
- * teammate's. Inbound progress is likewise only accepted for players the party list says are in OUR party,
- * never for arbitrary names.
+ * Odin's Melody socket: connected from Goldor's P3 line to "The Core entrance is opening!" in an F7/M7 run with a
+ * server code on the sidebar. Odin has no authentication, so only our own verified name is ever sent, and inbound
+ * progress is accepted only for players in our party.
  */
 final class OdinAdapter extends SocketAdapter {
 
-    /** Client thread only (see {@link #produceOutbound}/{@link #resetOutbound}): the last value of each field
-     *  actually sent to Odin, so a steady board is not resent every tick. -1 = nothing sent yet (also reset on
-     *  reconnect via {@link #resetOutbound}, matching every other adapter's own dedupe map). */
+    /** Client thread only: the last value of each field sent, so a steady board is not resent; -1 = nothing sent. */
     private int sentClayRow = -1;
     private int sentTarget = -1;
     private int sentCurrent = -1;
@@ -70,13 +56,12 @@ final class OdinAdapter extends SocketAdapter {
         if (uri == null) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("not a server code"));
         }
-        // spec 3.1: no headers, no subprotocol, no auth
         return ModNet.webSocket(HTTP.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(15)), uri, listener);
     }
 
     @Override
     protected String closeReason() {
-        return "Client shutdown"; // spec 3.3: Odin's own shutdown() close frame
+        return "Client shutdown";
     }
 
     @Override
@@ -97,11 +82,11 @@ final class OdinAdapter extends SocketAdapter {
     @Override
     protected void produceOutbound(BridgeContext ctx) {
         if (ctx.selfName() == null) {
-            return; // spec 3.2/3.7: never send anything but our own verified name
+            return;
         }
         MelodyTrackerFeature.SelfMelody self = MelodyTrackerFeature.selfSnapshot();
         if (self == null) {
-            return; // our own terminal isn't open right now - nothing new to say
+            return;
         }
         if (self.clayRow() != sentClayRow && self.clayRow() >= BridgeTables.MELODY_MIN_CLAY_ROW
                 && self.clayRow() <= BridgeTables.MELODY_MAX_CLAY_ROW) {

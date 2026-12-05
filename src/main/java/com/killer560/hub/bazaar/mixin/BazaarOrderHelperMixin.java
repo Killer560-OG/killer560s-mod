@@ -15,10 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.List;
 
 /**
- * Bazaar Order Helper ({@link BazaarOrderHelper}) in Hypixel's Manage Orders chest: the slot color at the one
- * {@code Slot.isFake()} call in {@code extractSlot} (behind the item and under the tooltip, the point the Croesus
- * highlight and Inventory Search use), and its tooltip lines on the RETURN of {@code getTooltipFromContainerItem} (the
- * funnel the Price Tooltip uses).
+ * Bazaar Order Helper slot color (at {@code Slot.isFake()} in {@code extractSlot}) and tooltip lines (on the RETURN of
+ * {@code getTooltipFromContainerItem}).
  */
 @Mixin(AbstractContainerScreen.class)
 public abstract class BazaarOrderHelperMixin {

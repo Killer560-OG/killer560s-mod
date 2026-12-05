@@ -22,24 +22,21 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * P3's four devices, at the coordinates the mod's own device features read them from, with Hypixel's rules as
- * measured them (Devices.kt, after the 2026-10-05/06 boss update):
+ * P3's four devices, at the coordinates the mod's own device features read, with Hypixel's measured rules:
  * <ul>
  * <li><b>Simon Says</b> (S1): sea lanterns on the obsidian wall x 111, stone buttons x 110, y 120-123, z 92-95, start button
- * (110, 121, 91). Four rounds of four distinct cells; the first round shows 4 ticks after the start press, lamp j lights at
- * 8j for 8 ticks, the buttons come back 10 ticks after the last lamp, the next round shows 6 ticks after the round's last
- * correct press. The start button toggles: a press while it runs resets it, but a round already queued still shows (the
- * skip). A wrong press stops it (back to round 0; the buttons go 3 ticks later) and a round 2 show of a new pattern follows.</li>
- * <li><b>Lights</b> (S2): twenty levers at z 142 (x 58-62, y 133-136), a redstone lamp behind each at z 143. A lamp is lit
- * while its own lever or one of its four neighbours is on; every lamp lit is the device. The device starts with the four corners
- * and the middle two on (killer560, 2026-11-09); the first pull of any lever completes it. A pull is answered here ({@link #pullLight}) with no redstone updates, so vanilla never
- * lights or dims a lamp by its own rule.</li>
- * <li><b>Arrows</b> (S3): a 5x5 wall of item frames at x -2, y 120-124, z 75-79, each arrow turned at random off one of
- * Hypixel's layouts (the mod's own Arrow Align table); every frame on its layout's rotation is the device. The frames
- * hang from the fight's start, as Hypixel's do (a capture holds blocks, not entities).</li>
- * <li><b>Target</b> (S4): nine targets at x 64/66/68, y 126/128/130, z 50, blue terracotta; while someone stands on the
- * plate one at a time is lit emerald (on a 10-tick grid, in a random order per attempt), an arrow in it turns it back
- * blue; nine hits is the device. Off the plate, the lit one goes blue at the next grid tick and the attempt starts over.</li>
+ * (110, 121, 91). Four rounds of four distinct cells; round 1 shows 4 ticks after the start press, lamp j lights at 8j for 8
+ * ticks, the buttons return 10 ticks after the last lamp, the next round shows 6 ticks after the last correct press. A start
+ * press while it runs resets it, but a round already queued still shows (the skip). A wrong press goes back to round 0
+ * (buttons gone 3 ticks later) and a round 2 show of a new pattern follows.</li>
+ * <li><b>Lights</b> (S2): twenty levers at z 142 (x 58-62, y 133-136), a lamp behind each at z 143, lit while its own lever
+ * or one of its four neighbours is on; all lit is the device. It starts with the four corners and the middle two on; the
+ * first pull of any lever completes it. A pull ({@link #pullLight}) is answered with no redstone updates.</li>
+ * <li><b>Arrows</b> (S3): a 5x5 wall of item frames at x -2, y 120-124, z 75-79, each arrow turned off one of Hypixel's
+ * layouts (the Arrow Align table); every frame on its layout's rotation is the device. The frames hang from the fight's start.</li>
+ * <li><b>Target</b> (S4): nine targets at x 64/66/68, y 126/128/130, z 50; while someone stands on the plate one at a time
+ * is lit emerald (10-tick grid, random order), an arrow in it turns it blue; nine hits is the device. Off the plate the
+ * attempt starts over.</li>
  * </ul>
  */
 public final class BossDevices {
@@ -80,9 +77,8 @@ public final class BossDevices {
     private static int[] solution;
     private static boolean arrowsDone;
     /**
-     * The wall behind the frames (x -3): the arena capture froze its sea lanterns wherever they were lit when it was
-     * taken, so the sim owns those 25 blocks and lights one only behind an arrow on its solution (killer560, 2026-11-11:
-     * "lights should only go behind completed arrows not randomly"). {@code wallBase} is the wall's own block, read once.
+     * The wall behind the frames (x -3): the capture froze its sea lanterns where they were lit, so the sim owns those 25
+     * blocks and lights one only behind an arrow on its solution. {@code wallBase} is the wall's own block, read once.
      */
     private static BlockState wallBase;
     private static final BlockState WALL_LIT = BossBlocks.of("minecraft:sea_lantern");
@@ -166,8 +162,7 @@ public final class BossDevices {
         java.util.Arrays.fill(ssLit, false);
         java.util.Arrays.fill(ssUp, false);
         java.util.Arrays.fill(ssWasPowered, false);
-        // Lights (killer560, 2026-11-09): the four corners and the middle two start on, every other lever off; the first
-        // pull of any lever completes the device.
+        // Lights: the four corners and the middle two start on, every other lever off; the first pull completes the device.
         lightsDone = fromSection > 2;
         lightsCreditAt = -1;
         lightsPulled = false;
@@ -209,9 +204,8 @@ public final class BossDevices {
                 hang(level, i, Items.ARROW, arrowsDone ? solution[i] : RNG.nextInt(8));
             }
         }
-        // Hypixel marks the path with wool in two more frames: lime where it starts, red where it ends (killer560,
-        // 2026-11-05: "wherever it starts is the green where it ends should be red"). The ends are the empty cells an
-        // arrow points into; a start is the empty cell behind an arrow no other arrow points into (else a free neighbor).
+        // Hypixel marks the path with wool in two more frames: lime where it starts, red where it ends. The ends are the empty
+        // cells an arrow points into; a start is the empty cell behind an arrow no other arrow points into (else a free neighbor).
         for (int i = 0; i < 25; i++) {
             if (solution[i] < 0) {
                 continue;
@@ -407,10 +401,7 @@ public final class BossDevices {
         BossStations.complete(level, BossStations.device(section), by);
     }
 
-    /**
-     * Who last worked each device (1 Simon Says, 2 Lights, 3 Arrows, 4 Target), so its completion line names the player
-     * who finished it, not the host (coopsim-1109). A UUID, not the entity: a player who left is no one's credit.
-     */
+    /** Who last worked each device (1 Simon Says, 2 Lights, 3 Arrows, 4 Target), so its completion line names that player. A UUID, not the entity. */
     private static final java.util.UUID[] lastBy = new java.util.UUID[5];
 
     /** Testkit: who last worked device {@code section} (1-4), or null. */
@@ -514,10 +505,8 @@ public final class BossDevices {
     }
 
     /**
-     * Simon Says as Hypixel runs it (the measured device, facts only). The start button toggles: a press while stopped
-     * draws a pattern and queues a round task 4 ticks on; a press while started resets it (round 0, lamps off, buttons
-     * gone) but never cancels a round task already queued nor a show already running. That is the skip: start, reset 3
-     * ticks later, start 3 ticks after that, and the first start's task shows round 1 while the second's adds round 2.
+     * Simon Says as Hypixel runs it. The start button toggles: a press while stopped draws a pattern and queues a round task
+     * 4 ticks on; a press while started resets it but never cancels a round task already queued nor a show already running.
      */
     private static void tickSimonSays(ServerLevel level) {
         if (!ssOn) {
@@ -647,9 +636,8 @@ public final class BossDevices {
             ssAfter(6, () -> ssNextRound(level));
             return;
         }
-        // Wrong: back to round 0 and stopped, the buttons gone 3 ticks later; a new show of round 2 follows on its own 26
-        // ticks after that, or a stray round 1 a few ticks before a round 2 at 34. The old buttons come back 1-4 ticks
-        // into each show (stale: they press, nothing counts).
+        // Wrong: back to round 0 and stopped, buttons gone 3 ticks later; a new show of round 2 follows 26 ticks after that, or a
+        // stray round 1 a few ticks before a round 2 at 34. The old buttons come back 1-4 ticks into each show (stale: nothing counts).
         BossPractice.ssClick(false);
         LOGGER.info("[BossSim] Simon Says broken in round {}", ssRound);
         ssAccepting = ssStarted = false;
@@ -738,8 +726,7 @@ public final class BossDevices {
         // A hit on the current target counts even before it shows (but not before the attempt's first emerald).
         BlockPos cur = targetCell(order.get(targetHits));
         AABB box = new AABB(cur.getX() - 0.3, cur.getY() - 0.3, cur.getZ() - 0.6, cur.getX() + 1.3, cur.getY() + 1.3, cur.getZ() + 0.3);
-        // An arrow counts only if it struck the block itself: its center inside the block's x span (the box test alone
-        // took the arrow's own 0.5 box too, so an arrow stuck in the wall up to 0.55 beside the target counted).
+        // An arrow counts only if it struck the block itself: its center inside the block's x span.
         List<AbstractArrow> hits = level.getEntitiesOfClass(AbstractArrow.class, box,
                 a -> !a.isRemoved() && a.getX() >= cur.getX() - 0.05 && a.getX() <= cur.getX() + 1.05);
         if (hits.isEmpty()) {

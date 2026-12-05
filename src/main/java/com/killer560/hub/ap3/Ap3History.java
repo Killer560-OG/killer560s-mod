@@ -7,11 +7,8 @@ import java.util.Deque;
  * {@code /ap3 undo} and {@code /ap3 redo}'s history: every add, delete, move, edit and clear, newest first, whichever
  * area it was in. Session-only, like the single "last added node" it replaces.
  * <p>
- * killer560, 2026-10-04: "for auto routes and ap3 add a /ap3 or /ar redo where it is the opposite of undo and will
- * restore things I just deleted or undid." AP3's undo used to remember exactly one node - the last one ADDED - so
- * a delete, an editor change or a clear could not be taken back at all. This is Auto Routes' {@code RouteHistory}
- * for chains: each entry knows how to apply itself once and hands back its own inverse, which goes on the other
- * stack, so undo feeds redo and redo feeds undo. A NEW change empties the redo stack.
+ * Like Auto Routes' {@code RouteHistory} for chains: each entry applies itself once and hands back its own inverse,
+ * which goes on the other stack, so undo feeds redo and redo feeds undo. A new change empties the redo stack.
  * <p>
  * Entries hold the live {@link Ap3Chain} and {@link Ap3Node} objects, so an undone delete puts back the very node,
  * every modifier on it intact. A chain emptied by its last delete leaves the store ({@link Ap3Feature#deleteNode}
@@ -85,9 +82,9 @@ final class Ap3History {
     }
 
     /**
-     * {@code /ap3 redo} with nothing undone (killer560, 2026-11-12: "if i use the delete command and then a redo it
-     * should redo that delete"): puts back the newest deleted or cleared thing still in the undo list, looking past
-     * earlier restores of this kind. Its inverse goes on the undo stack, so {@code /ap3 undo} deletes it again.
+     * {@code /ap3 redo} with nothing undone: puts back the newest deleted or cleared thing still in the undo list,
+     * looking past earlier restores of this kind. Its inverse goes on the undo stack, so {@code /ap3 undo} deletes
+     * it again.
      */
     static Step restoreNewestRemoval() {
         for (Entry e : new java.util.ArrayList<>(undo)) {

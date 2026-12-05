@@ -22,13 +22,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Spring Boots Overlay - (the
- * {@code features/impl/visual/SpringBoots.kt} uses the identical pitch/height tables). While sneaking with
- * SPRING_BOOTS on, Hypixel plays {@code NOTE_BLOCK_PLING} charge notes: pitch 0.6984127 counts as a "low"
- * (max 2), any of the 7 high pitches adds a "high"; height = {@code HEIGHTS[lows + highs]}. A
- * {@code FIREWORK_ROCKET_LAUNCH} at pitch 0.0952381 or 1.6984127 resets. Each tick, not crouching or no Spring
- * Boots resets. HUD: "Height: " + value colored §c &lt;= 13.5, §e &lt;= 22.5, §6 &lt;= 33, §a &lt;= 43.5, else §b.
- * Optional red wireframe box at the player's position + height (the render).
+ * Spring Boots Overlay. While sneaking in SPRING_BOOTS, Hypixel plays {@code NOTE_BLOCK_PLING} charge notes: pitch 0.6984127 is
+ * a "low" (max 2), any of the 7 high pitches adds a "high"; height = {@code HEIGHTS[lows + highs]}. A
+ * {@code FIREWORK_ROCKET_LAUNCH} at pitch 0.0952381 or 1.6984127, not crouching, or no Spring Boots resets. HUD "Height: "
+ * colored by value, plus an optional red wireframe box at the player's position + height.
  */
 public final class SpringBootsOverlay {
 
@@ -69,10 +66,8 @@ public final class SpringBootsOverlay {
     private SpringBootsOverlay() {
     }
 
-    /**
-     * While an AP3 Crystal node charges (killer560, 2026-11-01), the charge is counted whether or not the HUD is on: the
-     * node lets go of the crouch on this count. Set and cleared by {@code ap3.Ap3Executor}.
-     */
+    /** While an AP3 Crystal node charges, the charge is counted even with the HUD off: the node lets go of the crouch on this
+     *  count. Set and cleared by {@code ap3.Ap3Executor}. */
     private static volatile boolean countForAp3;
     /** Charge notes counted since launch (the HUD's or AP3's) - read by the testkit. */
     private static int notesCounted;
@@ -187,7 +182,7 @@ public final class SpringBootsOverlay {
 
         @Override
         public int width() {
-            // The drawn line, one unit in (it was a fixed 80).
+            // The drawn line, one unit in.
             var font = Minecraft.getInstance().font;
             boolean example = DungeonAlertsFeature.isEditorOpen() || blockAmount == 0f;
             return 1 + font.width("Height: ") + font.width(colored(example ? 33.0f : blockAmount));

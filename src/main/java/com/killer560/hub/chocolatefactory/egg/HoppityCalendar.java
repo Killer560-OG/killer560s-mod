@@ -2,8 +2,7 @@ package com.killer560.hub.chocolatefactory.egg;
 
 /**
  * Hoppity's Hunt calendar math, pure (no Minecraft): when each meal's Chocolate Egg last spawned, when the next one
- * spawns, and whether the hunt is on. Our own code; the facts it encodes are from the Skyblock wiki's Hoppity's Hunt
- * page (hypixelskyblock.minecraft.wiki, read 2026-10-19) and the EggFinder (LGPL-3.0, read for facts only):
+ * spawns, and whether the hunt is on (facts from the Skyblock wiki's Hoppity's Hunt page):
  * <ul>
  * <li>A Skyblock day is 20 real minutes, an hour 50 s, a month 31 days, a year 12 months. The calendar's day 0 began at
  * {@link #EPOCH_MS} (the same constant {@code scoreboard/ScoreboardExtraData} uses, the SkyBlockTime).</li>

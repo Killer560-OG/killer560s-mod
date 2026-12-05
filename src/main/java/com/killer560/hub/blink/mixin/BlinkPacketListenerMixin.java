@@ -18,11 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * The server packets that end or interrupt a Blink hold, each right after {@code PacketUtils.ensureRunningOnSameThread}
- * (render thread, before vanilla acts on the packet - so whatever vanilla sends in reply goes out after what was held):
- * {@code handleMovePlayer} (a teleport: release, honor it), {@code handleLogin} / {@code handleRespawn} (a new world: the
- * held moves are dropped), {@code handleConfigurationStart} (release everything). All four begin with that call on 26.1.2
- * and 26.2 (javap, 2026-10-25), the point {@code smoothtp/mixin/SmoothTpPositionMixin} uses. Nothing is changed or
- * canceled, and a throw is swallowed: an exception out of a packet handler disconnects the client.
+ * (so vanilla's reply goes out after what was held): {@code handleMovePlayer} (release, honor the teleport),
+ * {@code handleLogin} / {@code handleRespawn} (held moves dropped), {@code handleConfigurationStart} (release all).
+ * Nothing is canceled and a throw is swallowed: an exception out of a packet handler disconnects the client.
  */
 @Mixin(ClientPacketListener.class)
 public abstract class BlinkPacketListenerMixin {
@@ -76,7 +74,7 @@ public abstract class BlinkPacketListenerMixin {
         }
     }
 
-    /** An explosion that pushes him (javap 26.1.2 and 26.2: same head; {@code playerKnockback()} is an Optional). */
+    /** An explosion that pushes him ({@code playerKnockback()} is an Optional). */
     @Inject(method = "handleExplosion", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER))
     private void killer560smod$blinkExplosion(net.minecraft.network.protocol.game.ClientboundExplodePacket packet,
             CallbackInfo ci) {
@@ -90,15 +88,14 @@ public abstract class BlinkPacketListenerMixin {
         }
     }
 
-    /** A velocity for the local player (record accessors {@code id()}, as PathMotionPacketMixin reads them). */
+    /** A velocity for the local player. */
     @Inject(method = "handleSetEntityMotion", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD,
             shift = At.Shift.AFTER))
     private void killer560smod$blinkMotion(net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket packet,
             CallbackInfo ci) {
         try {
             LocalPlayer player = Minecraft.getInstance().player;
-            // A velocity under 0.1 blocks a tick (the server sends one after a teleport; gravity is 0.08) moves him no more than his own physics; releasing the answers for it only
-            // cost the bank its cover (testkit 1027-blink-c-keep-delay on 26.2, ts1).
+            // Under 0.1 blocks a tick (sent after a teleport; gravity is 0.08) is no more than his own physics: not a push.
             if (player != null && packet != null && packet.id() == player.getId()
                     && packet.movement().lengthSqr() > 0.01) {
                 com.killer560.hub.blink.BlinkCharge.onServerPush("velocity " + packet.movement());
@@ -111,8 +108,7 @@ public abstract class BlinkPacketListenerMixin {
     /**
      * A block near him changed in a way he could bump into: GrimAC moves its world only when the ping sent before the update
      * is answered, which Charge holds a second, so the change waits for that answer (BlinkCharge.deferBlockUpdate). His own
-     * break instead sends every held answer at once and is applied now (BlinkCharge.catchUpForOwnBreak). Both versions: both
-     * handlers begin with ensureRunningOnSameThread (javap 26.1.2 / 26.2); this runs before vanilla applies the change.
+     * break instead sends every held answer at once and is applied now (BlinkCharge.catchUpForOwnBreak).
      */
     @Inject(method = "handleBlockUpdate", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER),
             cancellable = true)

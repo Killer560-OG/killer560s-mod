@@ -9,21 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted settings for the Secrets HUD - see {@link DungeonInfoFeature}. Everything ships
- *  off by default, per killer560's standing instruction for new features.
- *  <p>
- *  Reorg 2026-09-21 (killer560's "secret hud / score hud / time hud" three-way split): the mimic/prince/bat
- *  KILL alerts and the manual 270/300 "Send Now" messages that used to live here moved to
- *  {@code ScoreCalculatorConfig} - killer560's own wording ("a score hud that has all the send messages and
- *  the score display") puts every bonus-score-related chat message under Score, not here.
- *  <p>
- *  Removed 2026-09-27 (killer560: "remove the time hud those are things that should be in the splits
- *  section") - the run/no-lag timer and its "show current split" mirror are gone; that belongs to
- *  {@code SplitTimersFeature}'s own HUD now. This class only backs the Secrets HUD.
- *  <p>
- *  Reworked 2026-09-27 (killer560: "the secret hud should only be in room secrets collected / total
- *  secrets in the room") - the run-total "Secrets: N (X%)" line is gone and per-room secrets is no longer
- *  optional (it's the only thing the HUD shows now), so {@code showPerRoomSecrets} is gone with it. */
+/** Persisted settings for the Secrets HUD (see {@link DungeonInfoFeature}), which shows only the room's secrets collected / total.
+ *  Everything ships off by default. */
 public final class DungeonInfoConfig {
 
     private static final Path CONFIG_PATH =
@@ -32,7 +19,7 @@ public final class DungeonInfoConfig {
     private static DungeonInfoConfig instance;
 
     private boolean secretsHudEnabled = false;
-    /** The HUD line's color (killer560, 2026-10-15: "make it so you can edit the text color of your secret hud"). */
+    /** The HUD line's color. */
     public static final int DEFAULT_TEXT_COLOR = 0xFFFFFFFF;
     private int textColor = DEFAULT_TEXT_COLOR;
 

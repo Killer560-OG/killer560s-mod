@@ -18,9 +18,8 @@ public final class AutoCorrectConfig {
     private static AutoCorrectConfig instance;
 
     private boolean enabled = false;
-    /** Fix typos in typed command NAMES ("/wardorbe" -> "/wardrobe") - see
-     *  {@link AutoCorrectFeature#correctOutgoingCommand}. Independent of {@link #enabled} (chat text),
-     *  off by default (2026-09-15 roadmap). */
+    /** Fix typos in typed command NAMES ("/wardorbe" -> "/wardrobe"), see {@link AutoCorrectFeature#correctOutgoingCommand}.
+     *  Independent of {@link #enabled} (chat text), off by default. */
     private boolean correctCommands = false;
 
     private AutoCorrectConfig() {

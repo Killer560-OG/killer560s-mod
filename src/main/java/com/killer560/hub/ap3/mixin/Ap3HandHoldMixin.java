@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /**
  * A use of his that reaches {@code public InteractionResult useItem(Player, InteractionHand)} outside
  * {@code Minecraft.startUseItem} (held off there by {@code LeftClickEtherwarpMinecraftMixin}) waits too while AP3's
- * held-back act has this tick ({@code Ap3Executor.holdsHisHand}, ap3holddig-1110): his use_item ahead of the act's hotbar
+ * held-back act has this tick ({@code Ap3Executor.holdsHisHand}): his use_item ahead of the act's hotbar
  * change in one server tick is GrimAC PacketOrderE, and the act would wait for good under a use every tick.
  */
 @Mixin(MultiPlayerGameMode.class)

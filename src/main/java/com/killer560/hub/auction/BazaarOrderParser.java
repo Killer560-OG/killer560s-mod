@@ -6,26 +6,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reads one of the player's Bazaar orders from the item Hypixel shows for it in the Manage Orders menu. Pure string
- * work on the item's color-stripped name and lore, so it can be tested without a client; never throws.
- * <p>
- * The formats come from two mods that parse this same menu, since Hypixel publishes none:
- * <ul>
- *   <li> (beta branch, read 2026-10-07): the name
- *       {@code §a§lBUY §fWheat} / {@code §6§lSELL ...}; lore {@code Order amount: 2,000x} / {@code Offer amount: 50x},
- *       {@code Filled: 26/50 (52%)} or {@code Filled: 1.9k/1.9k 100%!} (absent until something trades; large numbers
- *       are abbreviated), {@code You have 6 items to claim!}, {@code Price per unit: 2,082.3 coins} and, on a co-op,
- *       {@code By: [MVP+] hannibal2}. Menu titles {@code Your Bazaar Orders} / {@code Co-op Bazaar Orders}
- *       ({@code BazaarApi.kt}).</li>
- *   <li> and {@code BazaarOrderTracker.java} (main, read
- *       2026-10-07): the same amount and price lines, {@code Filled: \S+ \(?(\d+)%\)?!?}, a last line
- *       {@code Click to claim!} when there is something to claim, and the lines {@code Expired!} /
- *       {@code Expires in ...}.</li>
- * </ul>
- * A sell offer's claim line ("You have N coins to claim!") is NOT in either source; it is accepted here because a sell
- * offer pays out coins, but that wording is unverified.
- * <p>
- * Every pattern is anchored and every quantifier bounded (CLAUDE.md: other players' text can reach item lore too).
+ * Reads one of the player's Bazaar orders from its item in the Manage Orders menu (color-stripped name and lore, pure
+ * string work, never throws). Hypixel publishes no format: patterns follow other mods ("BUY Wheat" / "SELL ...", "Order
+ * amount: 2,000x", "Filled: 26/50 (52%)", "Click to claim!"). Every pattern is anchored and every quantifier bounded.
  */
 public final class BazaarOrderParser {
 

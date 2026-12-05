@@ -14,17 +14,8 @@ import com.killer560.hub.compat.McCompat;
 
 /**
  * Dungeon Blessings tracker - the run's Power/Time/Wisdom/Stone/Life levels on a movable HUD. Default OFF
- * ({@link BlessingsConfig}). Used to also have an optional client-chat announcement and an optional
- * once-per-blessing party message; removed 2026-09-27 (killer560: "remove the announcments tab in blessings").
- * <ul>
- * <li>Parsing: {@link BlessingTracker} - the existing tab-list packet hook, no new mixin, same footer strings
- * The reference ({@code DungeonListener.kt} / {@code enums/Blessing.kt}) and the reference
- * ({@code features/dungeons/BlessingsDisplay.kt}) use.</li>
- * <li>HUD layout: one line per enabled blessing, "Power: 12" (or "Power XII" with Roman Numerals on) - the
- * two formats, drawn in its order (Power, Time, Wisdom, Stone, Life) in its colors.</li>
- * <li>LEVELS ONLY: no source gives a level -> stat table, so no derived stat is ever shown.</li>
- * <li>Reset on world change, like both sources.</li>
- * </ul>
+ * ({@link BlessingsConfig}). Parsing is {@link BlessingTracker}; one HUD line per enabled blessing, levels only; reset
+ * on world change.
  */
 public final class BlessingsFeature {
 
@@ -71,7 +62,7 @@ public final class BlessingsFeature {
 
         @Override
         public int width() {
-            // The drawn lines (it was a fixed 80 by every blessing's row, shown or not).
+            // The drawn lines only.
             int w = 1;
             for (Row line : lines()) {
                 w = Math.max(w, Minecraft.getInstance().font.width(line.text()));

@@ -26,9 +26,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * AH Flipper (killer560, 2026-11-01, to-do Doc "AH FLIPPER": "scan the full ah and find the selling price of stuff then
- * snipe flips and relist them ... Make one that is a macro and the other sends a chat message about the flip and you click
- * on it to go to that ah page and buy it manually. The buy manually one shouldnt be a cheat").
+ * AH Flipper: scans the full AH, finds flips and either buys them with a macro (Main mode, cheat build) or sends a chat
+ * message with a click to open the listing and buy it manually (not a cheat).
  *
  * <p>How it finds flips: the full Auction House scan ({@code AuctionHouseApi}, Hypixel's keyless
  * {@code /v2/skyblock/auctions}, every five minutes) gives each item's cheapest BINs ({@link AhMarketIndex}); between scans

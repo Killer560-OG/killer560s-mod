@@ -8,17 +8,11 @@ import net.minecraft.world.entity.player.Player;
 import java.util.List;
 
 /**
- * Mobs that stand in the Blood Room but are never the Watcher's: Primal Fears (killer560, 2026-11-01: "I had a primal fear
- * spawn in the room as blood camp was happening and trigger bot would hit it as well. And the mob esp would highlight it").
+ * Mobs in the Blood Room that are never the Watcher's: Primal Fears (the Great Spook's mob, which any kill can summon). A
+ * mob counts as a Fear by any of its names (player-model NPC name, custom name, or the name-tag stand over it), checked as
+ * "contains" on the stripped text.
  * <p>
- * A Primal Fear is the Great Spook's mob: any kill can summon one beside the player, Blood Room included. Names from
- * hypixelskyblock.minecraft.wiki's "Primal Fear" page (read 2026-11-01): the Primal Fear itself and the six manifestations
- * one turns into when it dies. The wiki does not say what model they use, so a mob counts as a Fear by any of its names:
- * a player-model NPC's own name, the mob's custom name, or a name-tag stand over it (how Hypixel names every mob), each
- * checked as "contains" on the stripped text, so a level prefix or a health suffix does not hide it.
- * <p>
- * Remembered per entity id for {@link #REFRESH_TICKS}: the Trigger Bot asks about every mob near its look several times a
- * tick, and each answer is an entity search.
+ * Remembered per entity id for {@link #REFRESH_TICKS}: the Trigger Bot asks about every mob near its look several times a tick.
  */
 final class BloodExclusions {
 
@@ -39,17 +33,14 @@ final class BloodExclusions {
         return fearsSeen;
     }
 
-    /** The Watcher's two Watchful Eyes (hypixelskyblock.minecraft.wiki "The Watcher"; owner's 2026-10-18 screenshots read
-     *  "Watchful Eye" in their name tags). Named here so a name tag over one never makes it a blood mob. */
+    /** The Watcher's two Watchful Eyes, named here so a name tag over one never makes it a blood mob. */
     static final List<String> WATCHFUL_EYE_NAMES = List.of("Watchful Eye");
     /** id -> (game tick << 1) | isEye, as {@link #MEMO}. */
     private static final it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap EYE_MEMO = new it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap();
 
     /**
-     * Whether {@code e} is named "Watchful Eye": its custom name, or the name-tag stand one id above it (BloodCampFeature).
-     * Never a player-model mob, and never by a name tag merely standing near it: the Eyes circle the Watcher with their
-     * tags among the blood mobs, and the owner's camp 2026-11-02 run 3 logged "Watchful Eye, never a blood mob: player
-     * #481662 (by name)" - a real blood mob, the first one the Trigger Bot killed - from an Eye's tag inside its box.
+     * Whether {@code e} is named "Watchful Eye": its custom name, or the name-tag stand one id above it. Never a
+     * player-model mob, and never by a tag merely standing near it (the Eyes circle the Watcher among the blood mobs).
      */
     static boolean isWatchfulEye(Minecraft client, Entity e) {
         if (client.level == null || e instanceof ArmorStand || e instanceof Player) {

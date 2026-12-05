@@ -30,21 +30,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every Spirit Sceptre bat's life, one log line per event (killer560, 2026-10-20: "many loggers" for each bat), logger
- * {@code killer560smod-bats}, every line starting {@code [Bat] #N} so one shot greps out whole:
- * <ul>
- *   <li>{@code [Bat] #N use} - the use packet as it leaves: the client tick, his feet and eye, the look the packet carried,
- *       the camera's view, and the target (entity id, type, name tag, distance, velocity a tick, health) with how far the
- *       look is off it in degrees (total, yaw and pitch).</li>
- *   <li>{@code [Bat] #N seen} - the bat entity that showed up for that use (id, ticks after the use, where).</li>
- *   <li>{@code [Bat] #N fly} - its position every tick: the step, its distance off the launch look and off the look the
- *       server has now, and its distance to the target.</li>
- *   <li>{@code [Bat] #N hit} - the tick it went (removed, or no bat at all), where, flight ticks and blocks, speed.</li>
- *   <li>{@code [Bat] #N result} - {@link #AFTER_TICKS} later: the target's health and name tag before and after (the
- *       damage), whether it died, and whether the bat flew along the look or bent toward the target.</li>
- * </ul>
- * Passive: it reads the use packets ({@code RightClickSendMixin}) and the client's entities, and sends nothing. The target
- * is the one a caller named ({@link #expectTarget}: Auto Clear's mob), else the living mob nearest the look.
+ * Every Spirit Sceptre bat's life, one log line per event ({@code use}, {@code seen}, {@code fly}, {@code hit},
+ * {@code result}), logger {@code killer560smod-bats}, each starting {@code [Bat] #N}. Passive: it sends nothing.
  */
 public final class BatLog {
 
@@ -156,10 +143,8 @@ public final class BatLog {
         }
 
         /**
-         * Blocks a tick while the client saw it fly, without the round trip: a least-squares line through each position
-         * update the server sent (distance along the flight's line against the tick it arrived). A server sends an
-         * entity's position every few ticks, not every tick, so summing tick-to-tick steps reads the bursts, not the
-         * speed. -1 with fewer than two updates.
+         * Blocks a tick while the client saw it fly: a least-squares line through the server's position updates, since the
+         * server does not send every tick. -1 with fewer than two updates.
          */
         public double trackedSpeed() {
             if (samples.size() < 2) {
@@ -395,7 +380,7 @@ public final class BatLog {
     /**
      * Whether a newer shot still without a bat was used before {@code spawned}: the bat is that shot's, not this older
      * one's. Without it one dropped cast left a shot whose growing search radius took every later cast's bat, so each new
-     * cast read "no bat seen" and Auto Clear warped between two blocks shooting again for minutes (acplan-mw-1203).
+     * cast read "no bat seen" and Auto Clear warped between two blocks shooting again for minutes.
      */
     private static boolean newerShotBefore(Shot s, long spawned) {
         for (Shot t : LIVE) {
@@ -495,11 +480,8 @@ public final class BatLog {
     }
 
     /**
-     * How the bat flew, from its seen positions: the line from the first to the last ({@link Shot#flightOffDeg} off the
-     * launch look) and how far the flight bowed off that line (the most any seen position lies off it). A flight within
-     * {@link #STRAIGHT_BLOCKS} of its line is straight - along the look when the line is within {@link #ALONG_DEG} of it;
-     * otherwise it curved, toward the target when it passed the target's center nearer than a straight bat along the look
-     * would have.
+     * How the bat flew: straight along the look when within {@link #STRAIGHT_BLOCKS} of its line and {@link #ALONG_DEG}
+     * of the look, else curved, toward the target when it passed nearer than a straight bat would have.
      */
     private static String curve(Shot s) {
         if (s.batId < 0) {

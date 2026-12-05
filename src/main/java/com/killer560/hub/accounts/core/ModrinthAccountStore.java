@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * Reads the Microsoft accounts the Modrinth App has signed in, from the {@code minecraft_users} table of its
  * {@code app.db} (columns uuid, active, username, access_token, refresh_token, expires; checked against a copy of a real
- * app.db on 2026-11-01). Strictly read-only ({@link SqliteReader}): nothing is ever written back to the app's files.
+ * app.db). Strictly read-only ({@link SqliteReader}): nothing is ever written back to the app's files.
  * <p>
  * The app refreshes every signed-in account's Minecraft token when it starts (all five rows of that copy carried expiry
  * times within two minutes of each other, 24 hours after the app's launch), so while it is running the tokens are

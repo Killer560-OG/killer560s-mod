@@ -22,14 +22,11 @@ import java.util.regex.Pattern;
 
 /**
  * The price you last listed each item at, for the AH Price Buttons' "Copy My Last Price" and the cheat build's Auto Relist
- * (killer560, 2026-11-01, to-do Doc: "if i just sold an item then click on another item it should copy the price of the
- * item i just put up over the lbin price").
  *
- * <p>This used to be the AH Price Copier, which copied a price the moment an item landed in Create BIN Auction; on
- * 2026-11-03 he asked for buttons instead ({@link AhPriceButtons}), so nothing here writes the clipboard any more. It only
+ * <p>Nothing here writes the clipboard ({@link AhPriceButtons} does that). It only
  * reads: your own price comes from the amount sign you filled after opening Create BIN Auction (or a "Buy it now"/"Item
  * price" line on the menu), kept for the item (same {@link AhItemKey}) when Hypixel says "BIN Auction started for NAME!"
- * (his Dungeons logs, 2026-10), and is fresh for {@link #OWN_PRICE_MS}. The AH Flipper's macro also leaves its relist price
+ *, and is fresh for {@link #OWN_PRICE_MS}. The AH Flipper's macro also leaves its relist price
  * here. {@link #relistPrice} is Auto Relist's price.
  */
 public final class AhPriceCopier {
@@ -41,7 +38,7 @@ public final class AhPriceCopier {
     /** How long a price you listed at is preferred over the lowest BIN. */
     public static final long OWN_PRICE_MS = 6 * 60 * 60_000L;
 
-    /** "BIN Auction started for Wither Boots!" - his Dungeons logs, 2026-10. Anchored; a player's line has "name: " first. */
+    /** "BIN Auction started for Wither Boots!". Anchored; a player's line has "name: " first. */
     public static final Pattern STARTED_LINE = Pattern.compile("^BIN Auction started for (.{1,80})!$");
     /** A menu lore line naming the price (the tested shapes: "Buy it now: 1,000,000,000 coins"). */
     static final Pattern PRICE_LORE = Pattern.compile("^(?:Buy it now|Item price|Price): ([\\d,]{1,15}) coins?$");

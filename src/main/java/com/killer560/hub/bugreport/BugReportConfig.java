@@ -9,11 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Bug Report settings - see {@link BugReportFeature}. Follows the exact
- *  getInstance/load/save shape of {@code autojoinskyblock.AutoJoinSkyblockConfig} (every setting must
- *  survive a restart per the project's standing rule). Only one setting exists so far: whether
- *  {@code latest.log} goes into the zip at all - a stranger reporting a bug they can reproduce without a
- *  log (e.g. "the GUI button is in the wrong place") shouldn't be forced to hand over a log every time. */
+/** Persisted Bug Report settings; the one setting is whether {@code latest.log} goes into the zip. */
 public final class BugReportConfig {
 
     private static final Path CONFIG_PATH =

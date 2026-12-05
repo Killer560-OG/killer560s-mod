@@ -18,15 +18,8 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 /**
- * Auto Secret's wither door click (killer560, 2026-10-06: when opening a wither door is the only thing left, "Auto
- * Secret opens the wither door itself"). One right click on the door's lock block, sent the way the mod's other
- * world clicks are sent: from START_CLIENT_TICK (docs/AP3.md - an END click is GrimAC Post), the BODY turned to the
- * click's surface point a tick before with the camera held ({@link BodyAim} - a click from another facing is
- * RotationPlace), at a point on the block's real surface ({@link BlockHits#surface}), within the measured reach, and
- * through {@link ActionGate}. A hotbar Wither Key item (only the dungeon sim has one; Hypixel's key is not an item) is
- * selected first through the game mode's own carried-item send, so the slot reaches the server once, before the use.
- * With a team key (or the blood door) it is a LEFT click instead, which opens a door with any item (acwaits-1121): no slot
- * change, and on the tick it is asked for when the look the server already heard strikes the door.
+ * Auto Secret's wither door click: one right click on the door's lock block sent the way the mod's other world clicks are (START_CLIENT_TICK, body turned a tick before with the camera held, a real surface point within reach, through {@link ActionGate}).
+ * A hotbar Wither Key item (only the sim has one) is selected first. With a team key (or the blood door) it is a LEFT click instead, which opens a door with any item: no slot change.
  */
 final class WitherDoorOpener {
 
@@ -40,7 +33,7 @@ final class WitherDoorOpener {
     private static BlockPos lock;
     /** The door is the blood door: no wither key item is selected for it (the blood key is the team's, not an item). */
     private static boolean blood;
-    /** This click is a LEFT click (a dig START): a door opens on one with any item held (killer560, 2026-11-21). */
+    /** This click is a LEFT click (a dig START): a door opens on one with any item held. */
     private static boolean left;
     private static String lastResult;
     /** When the world border began refusing the pending click (ms), or -1. */
@@ -159,16 +152,13 @@ final class WitherDoorOpener {
             return;
         }
         if (step == Step.AIM) {
-            // A left click opens the door with whatever is in hand (killer560, 2026-11-21), so it needs no slot change and,
-            // when the look the server already heard strikes the door (util/DigAim, GrimAC RotationBreak), no turn tick:
-            // it goes now. Not with a Dungeonbreaker in hand (its left click digs) or with only the sim's key item.
+            // A left click opens the door with whatever is in hand, so it needs no slot change and, when the look the server already heard strikes the door (util/DigAim, GrimAC RotationBreak),
+             // no turn tick: it goes now. Not with a Dungeonbreaker in hand or with only the sim's key item.
             left = (blood || com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0)
                     && !"DUNGEONBREAKER".equals(ItemIdentity.skyblockId(player.getMainHandItem()));
             if (!left || !com.killer560.hub.util.DigAim.heardLookStrikes(player, lock)) {
                 // Tick t: the slot (right click only) and the body's facing; this tick's movement packet reports it.
-                // The key item when there is one (the sim's); otherwise a hand that does nothing on a right click: a
-                // held Aspect of the Void turned the sim's blood-door click into Instant Transmission (141-sim-autopilot,
-                // 2026-10-06), and Hypixel's abilities fire on a block click the same way.
+                // The key item when there is one (the sim's); otherwise a hand that does nothing on a right click (an Aspect of the Void would teleport; Hypixel's abilities fire on a block click too).
                 int slot = left ? -1 : blood ? -1 : keySlot(player);
                 if (!left && slot < 0) {
                     slot = quietSlot(player);
@@ -187,9 +177,7 @@ final class WitherDoorOpener {
         }
         // Tick t+1 (t for a left click on the heard look): at the START, before this tick's movement packet; the body
         // still faces the point.
-        // A Shadow Assassin's leap puts the door outside the client's world border and vanilla drops the click unsent
-        // (util/ShadowAssassinLeap); it used to count as one of Auto Secret's tries, so a leap could spend them all.
-        // Held (still busy) until the border lifts, up to HOLD_MAX_MS.
+        // A Shadow Assassin's leap puts the door outside the client's world border and vanilla drops the click unsent (util/ShadowAssassinLeap): held (still busy) until the border lifts, up to HOLD_MAX_MS.
         long nowMs = System.currentTimeMillis();
         if (com.killer560.hub.util.ShadowAssassinLeap.refuses(client, lock)) {
             if (borderHeldSinceMs < 0) {

@@ -9,14 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Etherwarp Waypoints settings ({@code killer560smod-etherwarp.json}). The waypoints themselves
- *  live in {@link EtherwarpWaypointsStore}'s own file - see that class's doc, and {@link EtherwarpFeature}'s,
- *  for why they are no longer "never written to disk" the way this used to be documented. */
+/** Persisted Etherwarp Waypoints settings ({@code killer560smod-etherwarp.json}). The waypoints live in
+ *  {@link EtherwarpWaypointsStore}'s own file. */
 public final class EtherwarpWaypointsConfig {
 
-    /** killer560, 2026-09-27: "Make an option to have it filled, outline, or fill and outline." Same three
-     *  choices Secret Waypoints / the Etherwarp Overlay already offer, spelled out the way he asked for them
-     *  this time rather than reusing either package's own enum (each feature's color picker names its own). */
+    /** Filled, outline, or fill and outline: the same three choices as Secret Waypoints / the Etherwarp Overlay, each with its own enum. */
     public enum Style {
         FILLED("Filled"), OUTLINE("Outline"), FILL_AND_OUTLINE("Filled+Outline");
 
@@ -37,7 +34,7 @@ public final class EtherwarpWaypointsConfig {
         }
     }
 
-    /** killer560, 2026-09-27: "Make them purple." */
+    /** Default highlight color: purple. */
     public static final int DEFAULT_COLOR = 0xFFAA00FF;
 
     private static final Path CONFIG_PATH =
@@ -46,14 +43,11 @@ public final class EtherwarpWaypointsConfig {
     private static EtherwarpWaypointsConfig instance;
 
     private boolean enabled = false;
-    // killer560, 2026-09-20: "instead it should highlight the block I was looking at". The box is the
-    // point of the feature now, so it ships ON while the HUD list stays opt-in.
+    // The box is the point of the feature, so it ships ON while the HUD list stays opt-in.
     private boolean highlightBlocks = false;
     private Style style = Style.FILL_AND_OUTLINE;
     private int color = DEFAULT_COLOR;
-    /** killer560, 2026-09-27: "Make an option to have them show through walls." Off by default - unlike Secret
-     *  Waypoints' preloaded boxes, these are boxes on a spot you're already standing next to when you place
-     *  them, so the old depth-tested look is kept unless asked for. */
+    /** Draw through walls. Off by default: these boxes mark a spot you are already standing next to, so the depth-tested look is kept. */
     private boolean throughWalls = false;
     private double highlightDistance = 64.0;
     private float lineWidth = 2f;
@@ -112,8 +106,7 @@ public final class EtherwarpWaypointsConfig {
         highlightDistance = Math.max(8.0, Math.min(128.0, v));
     }
 
-    /** The highlight color as r/g/b floats for the world renderer (alpha is handled separately per style,
-     *  same convention {@code SecretWaypointsRenderer} uses). */
+    /** The highlight color as r/g/b floats for the world renderer (alpha is handled per style, as {@code SecretWaypointsRenderer} does). */
     public float[] highlightRgb() {
         return new float[] {((color >> 16) & 0xFF) / 255f, ((color >> 8) & 0xFF) / 255f, (color & 0xFF) / 255f};
     }
@@ -148,9 +141,8 @@ public final class EtherwarpWaypointsConfig {
             if (obj.has("color")) {
                 cfg.color = ConfigJson.getInt(obj, "color", cfg.color);
             } else {
-                // 2026-09-27 migration: older files stored the color as a bare "RRGGBB"/"AARRGGBB" hex string
-                // ("highlightColorHex") with no picker behind it. Read it once so nobody's saved cyan gets
-                // silently swapped for the new purple default; the picker only ever writes the new "color" key.
+                // Older files stored the color as a bare "RRGGBB"/"AARRGGBB" hex string ("highlightColorHex"): read it once so a
+                // saved color is not swapped for the new default; the picker only writes the new "color" key.
                 String legacy = ConfigJson.getString(obj, "highlightColorHex", null);
                 if (legacy != null) {
                     try {

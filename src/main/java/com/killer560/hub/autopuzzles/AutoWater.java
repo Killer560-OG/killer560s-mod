@@ -14,38 +14,16 @@ import com.killer560.hub.util.ModLog;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Auto Water Board - port of 's {@code auto} on top of {@link WaterSolverFeature}'s
- * lever timings. Standing on the lever floor (y == 59), the soonest remaining click (the reference {@code solutionList} order:
- * all 0s clicks first by lever, then by time) is flipped with a no-rotate interact as soon as it is due: the water
- * lever when the water hasn't been opened yet (or its time is up), any other lever when
- * {@code openedWaterTick + time*20 - tick <= 0}. The click is counted by the solver's own {@code useItemOn} hook, which
- * advances to the next one.
- * <p>
- * Positioning: with "Etherwarp Reposition" on it warps to the lever spot (relative 15,58,z with z = lever z for
- * z 20/15, 9 for z 10/5) before each click and to the chest spot (15,58,22) when done; with it off it clicks from
- * wherever you stand as long as the lever is within reach (distance squared &lt;= 30). Safety additions: a timed (non-zero)
- * click never fires before the water lever was opened, and if a click isn't counted by the solver the auto stops for
- * this room rather than re-flipping the lever.
- * <p>
- * No fixed waits (killer560, 2026-10-15: "it flicks the levers very late from when my solver says they should be
- * flicked"). The body is turned onto the next lever as soon as he stands where it is in reach, so the click goes on the
- * tick the solver's countdown reaches it; in the tick of a click the body turns to what comes next (the next lever, or
- * the warp toward it with the sneak), so the warp's use goes the very next tick ({@link AutoReposition} next-tick mode).
- * Before, the click waited on TurnFirst, which read this auto's own free camera as someone else turning him and waited
- * 10 ticks (11 late on Hypixel), and each warp went 7 ticks after its click (200 ms, a 2-tick sneak wait, a turn tick).
- * <p>
- * killer560, 2026-09-27: "if i enter the room then it will auto etherwarp pathfind to the start area." On a fresh
- * room visit (once, before any lever logic) this walks you to {@code AutoClearUtils}'s own "Water Board" room
- * spot (relative 15,58,9 - the same doorway-side spot "Interactive Map" itself already uses to walk a player
- * INTO this room), via {@link AutoPuzzleUtil#pathIfMapOn} - so it only runs while Interactive Map is on, the same
- * engine every other auto-walk in this mod already depends on. This is separate from "Etherwarp Reposition"
- * above (a short in-room blink onto one lever), so it works even with that toggle off.
+ * Auto Water Board: on the lever floor it flips the soonest due lever (from {@link WaterSolverFeature}'s timings) with a
+ * no-rotate interact, turning the body to the next lever early so the click goes on the tick the countdown reaches it.
+ * With "Etherwarp Reposition" on it warps to a spot that reaches each lever, then to the chest spot; on a fresh room
+ * visit it first walks to the room's start spot via {@link AutoPuzzleUtil#pathIfMapOn} (needs Interactive Map on).
  */
 final class AutoWater {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autopuzzles");
     private static final String ROOM = "Water Board";
-    /** Measured block reach, squared - was 30.0 (5.48 blocks) to the center. */
+    /** Measured block reach, squared. */
     private static final double REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
     /** AutoClearUtils' own "Water Board" room override - the doorway-side spot, not a guess. */
     private static final int[] START_SPOT_RELATIVE = com.killer560.hub.livemap.autoclear.AutoClearUtils.roomOverride(ROOM);
@@ -54,19 +32,16 @@ final class AutoWater {
     /** Held from the first reposition warp until the chest spot (see {@link FreeCam}). */
     private static final FreeCam CAMERA = new FreeCam("Water");
     private static final AutoReposition REPOSITION = new AutoReposition("Water", CAMERA, true);
-    /** The reward chest at relative (15, 56, 22), under the chest spot (see {@link RewardChest}). Hypixel keeps it
-     *  locked until the last gate on the walkway is out of the way ({@link WaterGates}); it is clicked in the tick that
-     *  happens and again only when the server answers "locked" or not at all. */
+    /** The reward chest at relative (15, 56, 22). Hypixel keeps it locked until the last gate ({@link WaterGates}) is
+     *  out of the way; it is clicked that tick and again only when the server answers "locked" or not at all. */
     private static final RewardChest CHEST = new RewardChest("Water Board", new int[]{15, 56, 22},
             new int[]{0, 50, 0, 30, 64, 30}, 1, AutoWater::chestUnlocked);
     /** testkit: forces the unlock signal (null = the real one). */
     private static Boolean unlockForTest;
 
     /**
-     * The chest is unlocked the tick the last gate is out of the way ({@link WaterGates}, measured on his sessions), or
-     * once Hypixel calls the puzzle done: the tab list's Water Board line reads ✔ (or ✖), or the dungeon map shows the
-     * room cleared - the rule Secret Aura waits on for this room. Null when nothing can say (the gate cells not loaded,
-     * the tab read only for Score Calculator or the map's Extra Info, the map only once calibrated).
+     * True once the last gate is out of the way ({@link WaterGates}) or Hypixel calls the puzzle done (tab list check or
+     * cleared map room). Null when nothing can say yet.
      */
     private static Boolean chestUnlocked() {
         if (unlockForTest != null) {
@@ -97,12 +72,11 @@ final class AutoWater {
     }
 
     public static void chestTickForTest() {
-        AutoPuzzleUtil.turnTick(Minecraft.getInstance()); // as the puzzle dispatcher does first each tick
+        AutoPuzzleUtil.turnTick(Minecraft.getInstance());
         CHEST.tick(Minecraft.getInstance());
     }
 
-    /** testkit (a Grim session, no room): one lever click as the lever step and the reset clicks send it (ActionGate's gate,
-     *  then the use) on {@code pos}; ticked like {@link #chestTickForTest}. */
+    /** testkit (a Grim session, no room): one lever click as the lever step sends it, on {@code pos}. */
     public static boolean leverClickForTest(net.minecraft.core.BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
         AutoPuzzleUtil.turnTick(client);
@@ -136,8 +110,7 @@ final class AutoWater {
     }
 
     static void tick(Minecraft client, String roomName) {
-        // nextClick() walks every lever's times and looks the room up: only while the guard can still learn from it or
-        // the auto runs (fps-auto-1015). It has no side effects, so reading it after the gate gives the same answer.
+        // nextClick() walks every lever's times: only run it while the guard can learn from it or the auto runs.
         boolean observing = GUARD.observing();
         WaterSolverFeature.NextClick next = observing ? WaterSolverFeature.nextClick() : null;
         if (observing) {
@@ -168,8 +141,7 @@ final class AutoWater {
         CAMERA.keep(client.player);
         int[] cr = LiveMapFeature.currentRoomClayAndRotation();
         if (!startAreaAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
-            // Pure navigation, no solver data involved - tried once per room visit regardless of the solver/GUARD
-            // state below, same as walking OUT of Boulder/Teleport Maze doesn't wait on their solvers either.
+            // Pure navigation, tried once per room visit regardless of the solver state below.
             BlockPos start = START_SPOT_RELATIVE == null ? null
                     : PuzzleCoords.real(START_SPOT_RELATIVE[0], START_SPOT_RELATIVE[1], START_SPOT_RELATIVE[2], cr);
             if (start == null) {
@@ -177,8 +149,7 @@ final class AutoWater {
                 startAreaAttempted = true; // no known spot for this room name - nothing to walk to, don't retry forever
             } else if (AutoPuzzleUtil.at(client.player, start) || client.player.onGround() && client.player.getY()
                     == 59.0 + com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
-                // Already on the lever floor (a map press now lands beside the spot, which is a stair and no landing):
-                // the lever logic warps him wherever each lever needs him from here.
+                // Already on the lever floor: the lever logic warps him wherever each lever needs him.
                 LOGGER.info("[AutoPuzzles] Water: start-area walk not needed - already on the lever floor at {}",
                         client.player.blockPosition().toShortString());
                 startAreaAttempted = true;
@@ -187,8 +158,6 @@ final class AutoWater {
                         client.player.blockPosition().toShortString(), nowTick());
                 startAreaAttempted = true;
             }
-            // else: Interactive Map is off, or another path is already running - leave startAreaAttempted false
-            // and just try again next tick; cheap to check.
         }
         if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
             waitFor("the Interactive Map is moving him (start-area walk or another)");
@@ -204,14 +173,9 @@ final class AutoWater {
             return;
         }
         LocalPlayer player = client.player;
-        // 59 IS A ROOM-RELATIVE HEIGHT, and in the sim the whole floor moves. Water Board's lever floor is
-        // relative y 58 (AutoClearUtils' own override for this room is {15, 58, 9}), so standing on it is 59 -
-        // on Hypixel, where relative and absolute y are the same number. The sim shifts every room by one
-        // offset, so the literal 59 could never be true in there and Auto Water declined every click without
-        // saying anything. Same fault, same shape, as Auto Creeper Beams' "y == 75".
+        // 59 is room-relative (lever floor y 58 + 1); the sim shifts every room, so it is not an absolute height.
         if (atChest) {
-            // Secret Aura waits in this room until the tab list or the map says the puzzle is over, so on Hypixel
-            // nothing ever opened the chest the auto had just stood over (killer560, 2026-10-15). It opens it itself.
+            // Secret Aura waits here for the tab list or map to say the puzzle is over, so the auto opens the chest itself.
             if (!WaterGates.armed() && cr != null) {
                 WaterGates.arm(cr);
             }
@@ -244,8 +208,7 @@ final class AutoWater {
                 // The reference chest: all clicks done - warp to the chest spot and let go of sneak.
                 BlockPos chestSpot = PuzzleCoords.real(15, 58, 22, cr);
                 REPOSITION.keepSneak = false; // the chest click is a plain unsneaked one
-                // A warp onto the chest spot that cannot start (no line onto it) used to return here every tick for
-                // good - the auto sat on the lever floor saying nothing. The chest step gets him into reach itself.
+                // A warp onto the chest spot that cannot start is skipped; the chest step gets him into reach itself.
                 if (reposition && !AutoPuzzleUtil.at(player, chestSpot)
                         && REPOSITION.start(client, chestSpot, false, false, false)) {
                     LOGGER.info("[AutoPuzzles] Water: all {} clicks counted - warping to the chest spot {} tick={}",
@@ -282,10 +245,7 @@ final class AutoWater {
                     : "opened at solver tick " + opened));
             return; // standing on its spot with the body already on the lever (prepare): it goes the tick it is due
         }
-        // To the BOX, not the center. The limit is 4.5 to the box; measuring to the center reads up to half
-        // a block further, so pairing the two made this stricter than the server is and the auto
-        // refused reachable blocks. Caught 2026-09-29 on Auto Water Board, which opened the water and
-        // then stalled on every other lever at a measured 5.08-5.2 to center.
+        // To the BOX, not the center: the server's 4.5 limit is measured to the box.
         double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(), next.pos());
         String blocker = player.isShiftKeyDown() && !REPOSITION.keepSneak ? "sneaking"
                 : distSq > REACH_SQ ? String.format(java.util.Locale.US, "out of reach (%.2f blocks)", Math.sqrt(distSq)) : null;
@@ -295,15 +255,9 @@ final class AutoWater {
         }
         if (!aimedAt(player, next.pos())
                 || !AutoPuzzleUtil.heardLookMeets(player, AutoPuzzleUtil.settledEye(player), next.pos())) {
-            // Normally done ahead of time by prepare(); only a lever due by the tick he lands gets here. Turning
-            // here ourselves rather than leaving it to gateWorldClick's TurnFirst matters: that one sees this auto's own
-            // free camera as "somebody else turning him" and waits up to 10 ticks for it - the 11 ticks late of
-            // killer560's 2026-10-15 run.
-            // The click waits for the turn to be HEARD, not just made: prepare() turns the body earlier in this same
-            // tick when the lever is already due as he lands, and the click used to go straight after it, before the
-            // movement packet that reports the turn. His Hypixel run 2026-10-18 19:25:17 and 19:25:19 clicked the levers
-            // at relative (10, 61, 15) and (10, 61, 20) that way, with the server still holding the warp's look (0.00 and
-            // -180.00 yaw, 14.57 down, three blocks off the lever), and the reward chest stayed locked.
+            // Normally done ahead of time by prepare(). Turn here ourselves: gateWorldClick's TurnFirst would read this auto's
+            // free camera as another turn and wait 10 ticks. The click waits for the turn to be HEARD (the movement packet
+            // that reports it), or the server still holds the warp's look and rejects the click.
             aimBody(player, next.pos()); // a no-op when the body already looks at it
             waitFor("turning to " + AutoPuzzleUtil.fmt(next.pos()) + " (the click goes next tick, once the turn is heard)");
             return;
@@ -333,9 +287,8 @@ final class AutoWater {
                     ModChat.text(" - auto stopped for this room."));
             return;
         }
-        // No gap: in this same tick the body turns to whatever comes next - the next lever if it is in reach, or the
-        // warp toward it (sneak down with the turn), so the use goes the very next tick. The movement packet that
-        // reports the turn leaves after the click, like a player who clicks and then looks away.
+        // No gap: this same tick the body turns to what comes next (next lever or the warp toward it), so the use
+        // goes the very next tick; the movement packet reporting the turn leaves after the click.
         WaterSolverFeature.NextClick after = WaterSolverFeature.nextClick();
         if (after != null) {
             LOGGER.info("[AutoPuzzles] Water: next after the click: lever {} at {} s ({} in reach from here)",
@@ -357,10 +310,8 @@ final class AutoWater {
     }
 
     /**
-     * Gets him ready for {@code next}: when it is out of reach (and Etherwarp Reposition is on), starts the warp onto a
-     * spot that reaches it - at once, whatever its time, so the landing is as early as the server allows - and returns
-     * true. Otherwise turns the body onto the lever unless the reported look already meets it (the click then goes on the
-     * tick it is due, with no turn in between) and returns false.
+     * Gets him ready for {@code next}: when out of reach (and Etherwarp Reposition is on) starts a warp onto a spot that
+     * reaches it and returns true; otherwise turns the body onto the lever unless the reported look already meets it.
      */
     private static boolean prepare(Minecraft client, LocalPlayer player, int[] cr, WaterSolverFeature.NextClick next,
                                    boolean reposition) {
@@ -370,10 +321,8 @@ final class AutoWater {
             return true;
         }
         if (reposition && !inReach(player.getEyePosition(), next.pos())) {
-            // Only warp when the lever is NOT already in reach from where he stands - and then onto a spot from
-            // which it IS. The spot (15,58,z) is the board's center line, five blocks from every side lever:
-            // eye-to-box 4.52-4.54, past the 4.5 measured on Hypixel (2026-10-04 93-solve: "4.516 vs 4.5", the
-            // lever at z 10 never clicked and nothing was logged). See leverSpot.
+            // Warp only when the lever is NOT already in reach, and onto a spot from which it is: the center line (15,58,z)
+            // is 4.52-4.54 from the side levers, past the 4.5 limit. See leverSpot.
             BlockPos follow = soonAfter(next);
             BlockPos spot = leverSpot(client, cr, next.pos(), z, follow);
             if (spot == null) {
@@ -411,9 +360,8 @@ final class AutoWater {
     }
 
     /**
-     * The click after {@code next}, when it is due too soon after it for a warp in between: the use a tick after the
-     * click, the server's round trip (the last warp's measured landing, or 4 ticks before one was measured) and any stall
-     * in progress, and a tick to let go of sneak. A spot that reaches both saves that warp. Null when there is time.
+     * The click after {@code next}, when it is due too soon for a warp in between: the use a tick after the click, the
+     * server's round trip and any stall, and a tick to let go of sneak. A spot reaching both saves that warp. Null when there is time.
      */
     private static BlockPos soonAfter(WaterSolverFeature.NextClick next) {
         java.util.List<WaterSolverFeature.NextClick> upcoming = WaterSolverFeature.upcomingClicks();
@@ -448,9 +396,8 @@ final class AutoWater {
     }
 
     /**
-     * Where to stand for a lever: the standable block on the lever floor (relative y 58, standing on it) nearest
-     * The spot {@code (15, 58, quoiZ)} whose STANDING eye is within {@link #SPOT_REACH} of the lever's box
-     * and onto which an etherwarp can aim. Read off the world, so it is the same answer on Hypixel and in the sim.
+     * The spot {@code (15, 58, quoiZ)} whose STANDING eye is within {@link #SPOT_REACH} of the lever's box and onto which
+     * an etherwarp can aim; read off the world, so it is the same on Hypixel and in the sim.
      */
     private static BlockPos leverSpot(Minecraft client, int[] cr, BlockPos lever, int quoiZ, BlockPos follow) {
         java.util.List<Object[]> found = new java.util.ArrayList<>();
@@ -493,15 +440,14 @@ final class AutoWater {
         }
     }
 
-    /** Resets of a failed board this visit before the auto gives up on it (killer560 11-29: "make backups if it does fail"). */
+    /** Resets of a failed board this visit before the auto gives up on it. */
     static final int MAX_RECOVERIES = 2;
     private static int recoverySeen;
     private static int recoveryTries;
 
     /**
-     * The solver found the board failed ({@link WaterSolverFeature#recoverySerial} moved): leave the chest and click its reset
-     * levers, up to {@link #MAX_RECOVERIES} times a visit, then stop for this room so Autopilot moves on. True while the water
-     * drains after a reset (nothing to click), and on the tick it gives up.
+     * The solver found the board failed ({@link WaterSolverFeature#recoverySerial} moved): leave the chest and click its
+     * reset levers up to {@link #MAX_RECOVERIES} times a visit, then stop for this room. True while the water drains.
      */
     private static boolean recovery(Minecraft client) {
         int serial = WaterSolverFeature.recoverySerial();
@@ -535,9 +481,8 @@ final class AutoWater {
 
 
     /**
-     * The lever click, with a sneak the last warp left down: an unshift packet before it and the sneak again right after,
-     * all in this tick, so the server takes the click unsneaked (a sneaking click with an item is an item use) yet its
-     * eye stays crouched and the next warp can go the tick after, aimed from the crouched eye.
+     * The lever click with a sneak the last warp left down: unshift before it and sneak again right after, in this tick,
+     * so the server takes it unsneaked yet the next warp can go the tick after.
      */
     private static boolean clickBetweenSneaks(Minecraft client, LocalPlayer player, BlockPos pos) {
         var in = player.getLastSentInput();
@@ -559,7 +504,7 @@ final class AutoWater {
         }
         com.killer560.hub.zpew.ZeroPingEtherwarp.keepSneakAge(() -> conn.send(
                 new net.minecraft.network.protocol.game.ServerboundPlayerInputPacket(in)));
-        REPOSITION.useNotBefore(com.killer560.hub.util.ActionGate.currentTick() + 1); // see useNotBefore
+        REPOSITION.useNotBefore(com.killer560.hub.util.ActionGate.currentTick() + 1);
         LOGGER.info("[AutoPuzzles] Water: lever click sent between an unshift and a reshift packet tick={}", nowTick());
         return ok;
     }

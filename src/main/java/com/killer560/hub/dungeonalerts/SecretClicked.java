@@ -15,20 +15,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Secret Clicked and the chest/lever sound mutes (2026-10-25).
- * <ul>
- * <li><b>Secret Clicked</b>: a box for {@link #BOX_MS} on
- * every secret you collect - the same detections Secret Sound uses (chest, lever, essence, key skull, bat, item) - and
- * the box turns red, with an anvil sound, when Hypixel answers the chest click with "That chest is locked!". The
- * locked line is matched whole (a player's message always carries a prefix, so it cannot be forged).</li>
- * <li>Since 2026-11-02 the gold box on a secret that was simply taken is behind <b>Box On Every Secret</b> (off).
- *     killer560 took a Wither Essence and saw "it still shows it is there" for seconds: Secret Waypoints had dropped
- *     the essence's (black) waypoint on the click tick, and the box still on the spot was this one, a full-block gold
- *     box that reads as a waypoint left behind. With the option off, a box is drawn only once it turns red.</li>
- * <li><b>Mute Chest Sounds / Mute Lever Sounds</b>: in a dungeon, the server's
- * chest open/close and lever click sounds are dropped before they play. Nothing is sent; only those sound packets are
- * cancelled ({@code DungeonAlertsPacketMixin}).</li>
- * </ul>
+ * Secret Clicked and the chest/lever sound mutes. Secret Clicked boxes every secret you collect for {@link #BOX_MS} (the
+ * detections Secret Sound uses) and turns the box red, with an anvil sound, on Hypixel's whole "That chest is locked!" line
+ * (a prefixed player message cannot forge it). Box On Every Secret (off) draws the gold box on a plain pickup too. Mute
+ * Chest / Lever Sounds cancel those server sound packets in a dungeon ({@code DungeonAlertsPacketMixin}).
  */
 public final class SecretClicked {
 
@@ -98,8 +88,7 @@ public final class SecretClicked {
         if (now - lastSecretMs > LOCKED_WINDOW_MS) {
             return;
         }
-        // Every locked line is one more click on a locked chest: the sound plays each time (killer560, 2026-11-18),
-        // the box turns red once.
+        // Every locked line is one more click on a locked chest: the sound plays each time, the box turns red once.
         Box last = boxes.get(boxes.size() - 1);
         if (!last.locked) {
             last.locked = true;
@@ -160,9 +149,8 @@ public final class SecretClicked {
         boolean chest = id.equals(SoundEvents.CHEST_OPEN.location()) || id.equals(SoundEvents.CHEST_CLOSE.location());
         boolean lever = id.equals(SoundEvents.LEVER_CLICK.location());
         if ((chest && cfg.isMuteChestSounds()) || (lever && cfg.isMuteLeverSounds())) {
-            // Only the sound OF a chest or lever: Hypixel's 1.8 "random.click" arrives as block.lever.click and is also
-            // the dungeon start countdown's tick ("Starting in 4 seconds."), played at the player, not at a lever.
-            // killer560 2026-11-04: "the sounds to the 5 4 3 2 1 for a run about to start dont come through".
+            // Only the sound OF a chest or lever: Hypixel's "random.click" arrives as block.lever.click and is also the dungeon
+            // start countdown's tick, played at the player, not at a lever.
             if (!blockAtSoundIs(packet, chest)) {
                 soundsPassed++;
                 return false;

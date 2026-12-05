@@ -26,9 +26,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Hoppity's Hunt egg calculator - the legit half of the egg request (killer560, 2026-10-19: "make the chocolate factory
- * also do egg calculations"). Read-only: it never clicks, never sends anything. It works out, the way the
- * Hoppity egg timers and the egg finder do (both read for behavior only, see {@link HoppityCalendar}):
+ * Hoppity's Hunt egg calculator - the legit half. Read-only: it never clicks or sends anything. It works out:
  * <ul>
  * <li>for each meal (Breakfast/Brunch, Lunch/Dejeuner, Dinner/Supper) whether its live egg is still to find, found,
  * or unknown (you logged in after it spawned and no chat line has said), and when the next one spawns;</li>
@@ -66,8 +64,8 @@ public final class HoppityEggs {
     private static final Status[] status = new Status[3];
     /** The spawn (ms) each status refers to; 0 before the first tick. */
     private static final long[] statusSpawn = new long[3];
-    /** The same, per named egg (killer560, 2026-10-19: the HUD shows all six): index {@link #eggIndex}, Breakfast, Lunch,
-     *  Dinner, then Brunch, Déjeuner, Supper. Each named egg stays until its own next spawn, so each has its own state. */
+    /** The same, per named egg (the HUD shows all six): index {@link #eggIndex}, Breakfast, Lunch, Dinner, then Brunch,
+     *  Déjeuner, Supper. Each stays until its own next spawn, so each has its own state. */
     private static final Status[] eggStatus = new Status[6];
     private static final long[] eggStatusSpawn = new long[6];
     private static boolean initialised;
@@ -106,8 +104,7 @@ public final class HoppityEggs {
             }
         });
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(HoppityEggs::tickLocator);
-        // The use itself ItemClickEvent: a tap shorter than a tick is down and up again between two client
-        // ticks, so the key-state edge in tickLocator alone missed it, and the trail that followed was ignored.
+        // The use callback catches a tap shorter than a tick, which the key-state edge in tickLocator alone misses.
         net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register((player, level, hand) -> {
             if (level.isClientSide() && player == Minecraft.getInstance().player) {
                 locatorClicked(player.getItemInHand(hand));
@@ -140,7 +137,7 @@ public final class HoppityEggs {
         return status[meal.ordinal()];
     }
 
-    /** The helper's master switch: with it off nothing here reads, draws or tracks (it used to run regardless). */
+    /** The helper's master switch: with it off nothing here reads, draws or tracks. */
     private static boolean on() {
         return ChocolateFactoryConfig.getInstance().isEnabled();
     }
@@ -218,7 +215,7 @@ public final class HoppityEggs {
             return;
         }
         if (NONE_NEARBY.matcher(plain).matches()) {
-            // The Egglocator's "none left" answer: the reference reads it as every live egg collected, and so do we.
+            // The Egglocator's "none left" answer means every live egg is collected.
             java.util.Arrays.fill(status, Status.FOUND);
             java.util.Arrays.fill(eggStatus, Status.FOUND);
             LocatorTrail.clearGuess("none nearby");
@@ -312,8 +309,7 @@ public final class HoppityEggs {
     }
 
     /**
-     * The HUD's lines. By default only the six egg timers (killer560, 2026-10-19: "by default should show the breakfast
-     * lunch and dinner and then the brunch ones all 6 egg things with the timer"): Breakfast, Lunch, Dinner, then Brunch,
+     * The HUD's lines. By default only the six egg timers: Breakfast, Lunch, Dinner, then Brunch,
      * Déjeuner, Supper, each with its state and when it next spawns. Everything else - the hunt's progress or countdown,
      * the next egg, eggs to find, the Egglocator, the tracker, the session and the duplicate values - is Egg Extra Info.
      */
@@ -375,7 +371,7 @@ public final class HoppityEggs {
             out.add("§7Session: §f" + eggs + " §7eggs, §a" + (preview ? 2 : sessionNew) + " §7new, §e" + dupes
                     + " §7dupes §6+" + ChocolateFactoryMenu.compact(choc));
         }
-        // Duplicate Rabbit Values had its own switch until 2026-10-19; it is part of Egg Extra Info now.
+        // Duplicate Rabbit Values is part of Egg Extra Info.
         double cps = preview && cfg.getLastCps() <= 0 ? 5000 : cfg.getLastCps();
         if (cps > 0) {
             StringBuilder b = new StringBuilder("§7Dupe:");
@@ -398,7 +394,7 @@ public final class HoppityEggs {
         return !hiddenNow(cfg, System.currentTimeMillis());
     }
 
-    /** Hide Outside Hoppity's Hunt and Hide While Busy (killer560, 2026-11-01). Public for the testkit. */
+    /** Hide Outside Hoppity's Hunt and Hide While Busy. Public for the testkit. */
     public static boolean hiddenNow(ChocolateFactoryConfig cfg, long now) {
         return cfg.isHideOutsideHunt() && !HoppityCalendar.huntActive(now) || cfg.isHideWhileBusy() && busy();
     }
@@ -429,8 +425,7 @@ public final class HoppityEggs {
 
 
 
-        // The lines change by the second at most, but width(), height() and render() each asked for them every frame:
-        // build them (and measure) at most every 100 ms, and at once when the preview flips.
+        // The lines change by the second at most: build them (and measure) at most every 100 ms, and at once when the preview flips.
         private long builtMs;
         private boolean builtPreview;
         private List<String> built = List.of();

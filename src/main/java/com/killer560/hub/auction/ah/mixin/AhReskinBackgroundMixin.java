@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Skips the chest texture behind a reskinned Auction House menu - the Bazaar reskin's hook,
- *  {@code ContainerScreen.extractBackground(GuiGraphicsExtractor, int, int, float)} (javap, 26.1.2 and 26.2). */
+/** Skips the chest texture behind a reskinned Auction House menu ({@code ContainerScreen.extractBackground}), the
+ *  Bazaar reskin's hook. */
 @Mixin(ContainerScreen.class)
 public abstract class AhReskinBackgroundMixin {
 

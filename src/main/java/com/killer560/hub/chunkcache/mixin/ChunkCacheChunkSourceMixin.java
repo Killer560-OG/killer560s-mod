@@ -10,15 +10,10 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
- * Keeps "is this chunk loaded?" a vanilla question. javap on 26.1.2 shows
- * {@code ChunkSource.hasChunk(x, z)} is {@code getChunk(x, z, FULL, false) != null} (and {@code ClientChunkCache}
- * does not override it), which {@code Level.isLoaded(BlockPos)} funnels straight into - so without this redirect the
- * Chunk Cache would silently answer "loaded" for every chunk this client has ever seen, changing vanilla decisions
- * (block updates, entity bookkeeping, anything gated on {@code isLoaded}) far from the player.
- * <p>
- * The mod's own features never lost anything by this: the handful that deliberately want "loaded, or cached" ask
- * {@link ChunkCacheManager#isLoadedOrCached} instead. Block reads ({@code getBlockState}, {@code getBlockEntity},
- * heightmaps) still see cached chunks - only the loaded-ness answer is vanilla again.
+ * Keeps "is this chunk loaded?" a vanilla question: {@code ChunkSource.hasChunk} is {@code getChunk(...) != null} and
+ * {@code Level.isLoaded} funnels into it, so without this redirect the cache would answer "loaded" for every chunk ever
+ * seen. Features that want "loaded, or cached" ask {@link ChunkCacheManager#isLoadedOrCached}; block reads still see
+ * cached chunks.
  */
 @Mixin(ChunkSource.class)
 public abstract class ChunkCacheChunkSourceMixin {

@@ -13,35 +13,27 @@ import java.util.Locale;
 import java.util.function.Consumer;
 
 /**
- * An Auto Routes PATH pair walked by AP3 inside a trap room (killer560, 2026-10-19: in a trap room "a path node walks
- * from its first node to its second node, with no etherwarp", using AP3's path logic). No ability works in a trap room,
- * so the pair cannot fly its saved etherwarps; this walks it instead.
+ * An Auto Routes PATH pair walked by AP3 inside a trap room, where no ability works and the pair cannot fly its saved
+ * etherwarps.
  * <p>
- * Nothing here is a new walker. It is AP3's Path node ({@link Ap3RouteRunner}) with one gate: the same world snapshot
- * ({@link Ap3RouteRunner.Snap}), the same planner ({@link Ap3RoutePlanner}, on a worker thread, first plan with the big
- * budget and the 4x retry when it only ran out of clock), the same movement model ({@link Ap3Executor#routeModel}), and
- * the same drift handling while it drives: off the plan by {@link #DRIFT_LIMIT} it re-plans from the state the plan
- * predicts {@link #PLAN_LATENCY} ticks on, by {@link #LOST_LIMIT} it holds still until the re-plan lands, and it re-syncs
- * every {@link #REPLAN_EVERY} ticks when the game is not following to a few hundredths. Each tick it hands back one
- * planned step - a real key combination at a yaw, plus jump and sprint - which Auto Routes installs through its own input
- * mixin; nothing writes a position or a velocity.
+ * It is AP3's Path node ({@link Ap3RouteRunner}) with one gate: the same world snapshot ({@link Ap3RouteRunner.Snap}),
+ * planner ({@link Ap3RoutePlanner}, on a worker thread, first plan with the big budget and a 4x retry when it only ran
+ * out of clock), movement model ({@link Ap3Executor#routeModel}) and drift handling (re-plan from the predicted state
+ * at {@link #DRIFT_LIMIT}, hold still until the re-plan lands at {@link #LOST_LIMIT}, re-sync every
+ * {@link #REPLAN_EVERY} ticks). Each tick it hands back one planned step (a real key combination at a yaw, plus jump
+ * and sprint) which Auto Routes installs through its own input mixin; nothing writes a position or a velocity.
  * <p>
- * Saved like a path's warps (killer560, 2026-10-20): a first plan that completes is handed to the caller
- * ({@link SavedWalk}) to keep on the route's node, and a later run that starts where that plan started, at about the same
- * speed, plays it without searching (AP3's own rule for reusing a plan: within 0.5 blocks and 0.15 blocks/tick). Re-plans
- * mid-walk are never saved, as in AP3. A pair with no saved walk is planned AHEAD on room entry ({@link #prePlan}), and a
- * start near a saved walk's start that does not fit it aligns onto that start first, then plays it
- * (ar-trapplan-eaten-1126: a route never stands on its node while AP3 searches).
+ * A first plan that completes is handed to the caller ({@link SavedWalk}) to keep on the route's node; a later run
+ * that starts where it started, at about the same speed (within 0.5 blocks and 0.15 blocks/tick, AP3's reuse rule),
+ * plays it without searching. Re-plans mid-walk are never saved. A pair with no saved walk is planned ahead on room
+ * entry ({@link #prePlan}), and a start near a saved walk's start that does not fit it aligns onto that start first.
  * <p>
- * The finish is an AP3 ALIGN's (killer560, 2026-10-20: stop the way an align stops): once the plan has carried him into
- * the second node, the regular camera-method align ({@link Ap3DiscretePlanner#plan}, the yaw turned at most
- * {@link Ap3Executor#ALIGN_YAW_STEP_FOR_WALK} a tick, sprint off) brings him to rest on the node's point - within the
- * Align Tolerance and under vanilla's 0.003 zeroing line, held {@link Ap3Executor#ALIGN_SETTLE_TICKS} - so he neither
- * overshoots nor keeps drifting.
+ * The finish is an AP3 align: once the plan has carried the player into the second node, the camera-method align
+ * ({@link Ap3DiscretePlanner#plan}, yaw turned at most {@link Ap3Executor#ALIGN_YAW_STEP_FOR_WALK} a tick, sprint off)
+ * brings him to rest on the node's point within the Align Tolerance, held {@link Ap3Executor#ALIGN_SETTLE_TICKS}.
  * <p>
- * Refused, never guessed: a destination with no ground AP3 can stand on, or a plan the search cannot complete (a wall,
- * a gap, lava between the two nodes), ends in {@link Phase#REFUSED} with the reason, and Auto Routes stops the route
- * with it in chat.
+ * Refused, never guessed: a destination with no ground AP3 can stand on, or a plan the search cannot complete, ends in
+ * {@link Phase#REFUSED} with the reason, and Auto Routes stops the route with it in chat.
  */
 public final class Ap3TrapWalk {
 
@@ -178,10 +170,8 @@ public final class Ap3TrapWalk {
             double off = Math.hypot(from.x - saved.x(), from.z - saved.z());
             if (off <= ALIGN_REACH && Math.abs(from.y - saved.y()) < 0.6
                     && Math.hypot(saved.vx(), saved.vz()) <= SAVED_MAX_SPEED_OFF) { // a walk planned from rest
-                // ar-trapplan-eaten-1126: he stands near the saved walk's start, or is still moving (11-26 New Trap #1:
-                // 0.88 off at speed 0.31). A fresh full search stood him there 50+ ticks and a 300 ms one finds only a
-                // tick or two of a 20-block walk, so the walk aligns onto the saved start (AP3's camera-method align, at
-                // rest, about 10 ticks) and then plays the saved walk - no search at all.
+                // He stands near the saved walk's start or is still moving: a fresh search would stand him there for
+                // 50+ ticks, so align onto the saved start (about 10 ticks) and then play the saved walk.
                 lead = saved;
                 walkGate = gate;
                 gate = gateAt(new Vec3(saved.x(), saved.y(), saved.z()), SAVED_MAX_OFF / 2, SAVED_MAX_OFF / 2);
@@ -198,11 +188,10 @@ public final class Ap3TrapWalk {
     }
 
     /**
-     * Starts an AP3 align with no walk before it: the Auto Routes ALIGN node (killer560, 2026-10-20: "an align node that
-     * I can do W2 L2 on"). The same finish as a walk's ({@link #tickAlign}, which is Ap3Executor's camera-method ALIGN):
-     * onto {@code to} (feet, real coordinates) within the Align Tolerance, at rest, held the settle ticks. {@code halfX} /
-     * {@code halfZ} are the node's W x L box in real axes, which is where an align that times out at rest still counts as
-     * arrived, as in a walk. Refused at once - as AP3 fails an align - when he stands further than
+     * Starts an AP3 align with no walk before it (the Auto Routes ALIGN node), with the same finish as a walk's
+     * ({@link #tickAlign}): onto {@code to} (feet, real coordinates) within the Align Tolerance, at rest, held the
+     * settle ticks. {@code halfX} / {@code halfZ} are the node's W x L box in real axes; an align that times out at
+     * rest inside it still counts as arrived. Refused at once when he stands further than
      * {@code ALIGN_REACH + W/2 + L/2} from the point. A correction is honored and the align carries on
      * ({@link #onCorrection}).
      */
@@ -212,9 +201,8 @@ public final class Ap3TrapWalk {
 
     /**
      * {@link #beginAlign} for the align that ends a route's own walk onto a node ({@code rewalk}): the align steers a
-     * straight line and knows no blocks, so one that a block holds (New Trap #6 in its pocket beside the chest,
-     * killer560 2026-11-28 and twice on 11-29: off its point for the whole 101 ticks, then refused) is planned as a walk
-     * from there, as a walk's own align is.
+     * straight line and knows no blocks, so one that a block holds is planned as a walk from there, as a walk's own
+     * align is.
      */
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
                                   boolean rewalk) {
@@ -436,9 +424,8 @@ public final class Ap3TrapWalk {
                 stalls++;
             }
             if (fresh != null && plan == null && !wasFirst && from != null && movedSince(player, from)) {
-                // trap-runs-1130 (his New Trap 11-30 07:13): a re-plan asked with no plan running starts at step 0 from
-                // where he stood when it was asked, but he coasted on while it ran (9-13 ticks) - played from here its
-                // keys overshot 3 blocks each way. Ask again from where he is now; at rest the next one fits.
+                // A re-plan asked with no plan running starts at step 0 from where he stood when asked, but he coasts
+                // on while it runs and its keys would overshoot. Ask again from where he is now; at rest the next fits.
                 LOGGER.info("[TrapWalk] {}: the re-plan was made from ({}, {}) - he has moved {} since; asking again from here",
                         label, f(from.x), f(from.z), f(Math.hypot(player.getX() - from.x, player.getZ() - from.z)));
                 fresh = null;
@@ -504,8 +491,8 @@ public final class Ap3TrapWalk {
                         lost ? " (lost - holding still)" : "");
             }
         }
-        // trap-runs-1130: pinned on a wall or stair edge (no ground gained for PIN_TICKS while keys push): the saved or
-        // planned walk does not fit this world; drop it and plan from where he stands this very tick, no delay.
+        // Pinned on a wall or stair edge (no ground gained for PIN_TICKS while keys push): the walk does not fit this
+        // world; drop it and plan from where he stands this tick.
         Ap3RoutePlanner.Step next = plan.steps[stepIndex];
         boolean pushing = next.keys().fw() != 0 || next.keys().st() != 0;
         if (pushing && player.horizontalCollision && Math.hypot(player.getX() - player.xo, player.getZ() - player.zo) < 0.02) {
@@ -583,9 +570,8 @@ public final class Ap3TrapWalk {
             alignBestAt = alignTicks;
         } else if (lead == null && rewalks < MAX_REWALKS && player.horizontalCollision
                 && alignTicks - alignBestAt >= STUCK_TICKS) {
-            // The align steers a straight line and knows no blocks: a walk that ended off its line under a loaded PC (its
-            // re-plans out of time) left him pressed on a block face 0.8 off for the whole timeout, and the route stopped
-            // (traproutes-oldtrap-r90-flake-1126). The walk planner sees the blocks: plan the rest from here.
+            // The align steers a straight line and knows no blocks, so a walk that ended off its line can leave him
+            // pressed on a block face. The walk planner sees the blocks: plan the rest from here.
             rewalks++;
             LOGGER.info("[TrapWalk] {}: the align is held by a block at ({}, {}), {} off for {} tick(s) - walking it again"
                     + " ({} of {})", label, f(player.getX()), f(player.getZ()), String.format(Locale.US, "%.4f", err),
@@ -762,9 +748,9 @@ public final class Ap3TrapWalk {
     }
 
     /**
-     * Plans a trap walk AHEAD, off the client thread (ar-trapplan-eaten-1126): the full first search from the pair's
-     * first node {@code from} (feet, real coordinates), standing still on it, to {@code to}, so the run that reaches the
-     * node replays it at once instead of standing there while it searches. The world is read here, on the client
+     * Plans a trap walk ahead, off the client thread: the full first search from the pair's first node {@code from}
+     * (feet, real coordinates), standing still on it, to {@code to}, so the run that reaches the node replays it at
+     * once instead of standing there while it searches. The world is read here, on the client
      * thread; {@code done} gets the walk on the client thread, only when the search completed. Low priority, one at a
      * time ({@link #prePlanning}); bounded by the first plan's budget. @return false when nothing was started (no
      * world, or no ground to stand on at either node).

@@ -5,9 +5,8 @@ import com.killer560.hub.auction.BazaarProduct;
 import java.util.List;
 
 /**
- * The Bazaar Advisor's pricing model, pure (no Minecraft types), so the advisor's chat line and the Bazaar Flipper's
- * autopilot rank products the same way and a simulator can run it without a client. {@code BazaarAdvisorFeature.recommend}
- * delegates here; there is no second pricing model.
+ * The Bazaar Advisor's pricing model, pure (no Minecraft types), shared by the advisor's chat line and the Bazaar
+ * Flipper's autopilot.
  * <p>
  * For each product: <b>buy</b> is the cheapest sell offer (Insta Buy) or the best buy order plus {@link #TICK} (Buy
  * Order). <b>sell</b> is the NPC price, or on the Bazaar the best buy order less the {@link #SELL_TAX} (Insta Sell) or the
@@ -15,12 +14,9 @@ import java.util.List;
  * inventory room, a Buy Order only by the purse; both by the purse, NPC sales by the daily NPC limit. <b>How much sells</b>:
  * the weekly volume on the side sold into, over seven, is a day's sales; only what sells within {@link #HORIZON_DAYS} counts.
  * <p>
- * <b>A buy order is also limited by what FILLS</b> (killer560, 2026-10-20: a high margin on an item that instant-sells
- * once a day never fills, so it must not win). A buy order only fills when someone Insta Sells into it, so the units it
- * can realistically fill in a day are {@code sellMovingWeek / 7} (Hypixel's 7-day instant-sell volume) times the share a
- * top order gets with {@code sellOrders} competing buy orders ({@link #fillShare}). The expected profit of a buy order is
- * the margin times the smallest of that, the order size and (on the Bazaar) the day's sales on the side it sells into.
- * A product whose instant-sell volume is 0 or missing in the API counts as filling nothing, so it can never win on margin.
+ * <b>A buy order is also limited by what FILLS</b>: only Insta Sells fill it, so a day's fill is {@code sellMovingWeek / 7}
+ * times the top order's share ({@link #fillShare}). Its expected profit is the margin times the smallest of that, the
+ * order size and the day's sales on the side it sells into; missing or zero volume fills nothing.
  */
 public final class FlipPricing {
 
@@ -53,8 +49,7 @@ public final class FlipPricing {
         /** Coins the NPCs will still pay today. */
         double npcRemaining();
 
-        /** Most units one Bazaar order may hold (wiki, Bazaar: 71,680, or 256 for an item that does not stack). An Insta
-         *  Buy is limited by {@link #room} instead. */
+        /** Most units one Bazaar order may hold (71,680, or 256 if unstackable). An Insta Buy is limited by {@link #room}. */
         default long orderLimit(String productId) {
             return stackSize(productId) <= 1 ? 256L : 71_680L;
         }
@@ -79,9 +74,8 @@ public final class FlipPricing {
         }
 
         /**
-         * A buy order's day of profit as a percentage of the coins the order ties up: what the percentage goal ranks buy
-         * orders by, so a big margin that fills a handful a day does not beat a smaller one that fills the whole order.
-         * An Insta Buy's is its margin (everything bought is in hand at once).
+         * A buy order's day of profit as a percentage of the coins it ties up (what the percentage goal ranks by); an
+         * Insta Buy's is its margin.
          */
         public double dayReturnPercent() {
             if (!buyOrder()) {

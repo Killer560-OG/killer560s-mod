@@ -9,18 +9,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Keeps a cached chunk's block entities alive. 26.1.2's {@code ClientLevel.unload(LevelChunk)} (called from
- * {@code ClientChunkCache$Storage.replace} and {@code .drop}, both of which take the chunk out of vanilla's storage
- * array <em>before</em> calling this) starts with {@code chunk.clearAllBlockEntities()}, which marks every block
- * entity removed and empties the chunk's map - so without this, a cached chunk would still have its blocks but would
- * answer null for every chest/skull/sign in it.
+ * Keeps a cached chunk's block entities alive: {@code ClientLevel.unload(LevelChunk)} starts with
+ * {@code clearAllBlockEntities()}, which would leave a cached chunk answering null for every chest/skull/sign.
  * <p>
- * HEAD marks the chunk as "the one being evicted into the cache", which is what makes
- * {@link ChunkCacheLevelChunkMixin} skip the block-entity half of {@code clearAllBlockEntities} - the map is then
- * never mutated at all, so nothing can race with the worker threads that read cached chunks. RETURN un-registers
- * those block entities from the level's off-screen render set, and restores the map by hand only in the fallback
- * case where that redirect did not apply. Both halves run on the client thread (packet handling), which is the only
- * place vanilla unloads chunks from.
+ * HEAD marks the chunk as "the one being evicted into the cache", so {@link ChunkCacheLevelChunkMixin} skips the
+ * block-entity half and the map is never mutated. RETURN un-registers those block entities from the level's off-screen
+ * render set and restores the map by hand only if that redirect did not apply. Both run on the client thread.
  */
 @Mixin(ClientLevel.class)
 public abstract class ChunkCacheClientLevelMixin {

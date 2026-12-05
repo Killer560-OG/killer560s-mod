@@ -10,15 +10,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Auto Door Opener settings (cheat build only;). Ships OFF. The effective
- * {@code is...Enabled()} getters are gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and
- * {@link com.killer560.hub.util.SkyblockGate}; the tab reads the {@code ...Raw()} getters.
- * <p>
- * killer560, 2026-09-27: "Remove look at doors as a setting from door helpers. can you make it so triggerbot and
- * aura only click the door the second the key is grabbed for door helpers. And rename it to auto door opener." -
- * Look At Door (its own camera-turn feature) is gone entirely, along with its 4 settings below; the whole
- * former "Door Helpers" tab is just Auto Door Opener now. See {@link AutoDoorOpenerFeature} for the new
- * fire-on-key-pickup behavior.
+ * Persisted Auto Door Opener settings (cheat build only). Ships OFF. The effective {@code is...Enabled()} getters are gated on
+ * {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} and {@link com.killer560.hub.util.SkyblockGate}; the tab reads
+ * the {@code ...Raw()} getters. See {@link AutoDoorOpenerFeature}.
  */
 public final class DoorHelpersConfig {
 
@@ -26,11 +20,7 @@ public final class DoorHelpersConfig {
 
     public static final double RANGE_MIN = 2.0;
     /**
-     * Measured block reach.
-     *
-     * <p>Was 6.0, inherited from the reference. Only the DEFAULT had been moved to the measurement, so a config saved
-     * at the old 5.0 - or anything up to 6.0 - loaded through this clamp untouched and kept reaching a block
-     * and a half past what the server allows.
+     * Measured block reach. A config saved at an old 5.0, or anything up to 6.0, must not load through this clamp untouched.
      */
     public static final double RANGE_MAX = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
     public static final int RETRY_MIN_MS = 100;
@@ -41,14 +31,13 @@ public final class DoorHelpersConfig {
 
     private static DoorHelpersConfig instance;
 
-    // Auto Door Opener - the reference defaults: Triggerbot, Range 5.0, Retry delay 500ms, Swing off, In menus off.
+    // Auto Door Opener - defaults: Triggerbot, Range 5.0, Retry delay 500ms, Swing off, In menus off.
     private boolean autoDoorEnabled = false;
     private OpenerMode autoDoorMode = OpenerMode.TRIGGERBOT;
     // Capped at the reach measured to be accepted and unflagged - see CheatUtilsConfig.MEASURED_MAX_REACH.
     private double autoDoorRange = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
     private int autoDoorRetryDelayMs = 500;
-    /** Triggerbot mode: how long the crosshair must stay on the door before it is clicked. 0 = at once (the behavior
-     *  before this setting, 2026-10-11). */
+    /** Triggerbot mode: how long the crosshair must stay on the door before it is clicked. 0 = at once. */
     private int autoDoorTriggerDelayMs = 0;
     public static final int TRIGGER_DELAY_MAX_MS = 1000;
     private boolean autoDoorSwing = false;

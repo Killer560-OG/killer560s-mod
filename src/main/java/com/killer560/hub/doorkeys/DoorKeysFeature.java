@@ -19,23 +19,11 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Real Hypixel dungeon Wither/Blood Key ESP, ported from the original {@code DoorKeys}. Real dropped
- * door keys are real {@code ArmorStand}s with a fixed real display name ("Wither Key"/"Blood Key") -
- * this polls real rendered entities each tick (the same real technique Weirdos/Blaze/Livid Solver
- * already use tonight) rather than porting another mod's own entity-metadata-packet hook, since polling needs
- * no new mixin at all for a check this cheap. Marks the real key with a circle at the key's own height of the radius it
- * is picked up from (or a shaded sphere of it), and an optional tracer line from your eyes to it - never picks anything up.
- * <p>
- * The circle (killer560, 2026-10-09: "instead of the hitbox have it show a circle that is where you can pick it up
- * from; make sure it matches the new update"): Hypixel SkyBlock 0.27.2 (2026-10-06, hypixelskyblock.minecraft.wiki
- * Changelog/2026/October 6, "Folf Shard &amp; Dungeon Improvements") "Increased the pickup range of Wither Keys and
- * Blood Keys in the Catacombs by 5 blocks". Its radius is {@link DungeonKeys#pickupRange} of the Key Base Range setting
- * (Auto Clear tab, 1 block by default, which nothing published states) - the same number Auto Clear walks to, so the
- * two can never disagree.
- * <p>
- * killer560, 2026-10-15: "Radius is just a circle drawn at its height." The circle is centered on the key's stand at the
- * stand's own height - the point every pickup check measures his feet to, and the sphere's equator - where until then it
- * lay on the first solid block under the key.
+ * Wither/Blood Key ESP: dropped keys are {@code ArmorStand}s named "Wither Key"/"Blood Key", polled each tick (no mixin needed
+ * for a check this cheap). Marks the key with a circle at the key's own height of the radius it is picked up from (or a shaded
+ * sphere of it), and an optional tracer line from your eyes; never picks anything up. The radius is {@link DungeonKeys#pickupRange}
+ * of the Key Base Range setting, the same number Auto Clear walks to, and the circle is centered on the stand, the point every
+ * pickup check measures the feet to.
  */
 public final class DoorKeysFeature {
 
@@ -45,7 +33,7 @@ public final class DoorKeysFeature {
     /** The circle's center (the key's stand, at its height) and radius: {x, y, z, r}, or null. */
     private static volatile double[] ring = null;
     private static final int RING_SEGMENTS = 64;
-    /** The Auto color's alpha, for the circle, the sphere and the tracer alike (killer560, 2026-11-01: 50%). */
+    /** The Auto color's alpha, for the circle, the sphere and the tracer alike (50%). */
     static final float AUTO_ALPHA = 0.5f;
 
     private DoorKeysFeature() {
@@ -63,10 +51,9 @@ public final class DoorKeysFeature {
         }
     }
 
-    /** Copy of vanilla's line pipeline with the depth/stencil state removed, so the key's box and tracer draw
-     *  through walls (cheat build only). Same technique the {@code lines_through_walls} and this
-     *  mod's own {@code mobesp.EspRenderer} use; its copy is package-private there, hence this one. Holder
-     *  idiom: built on the first touch, which {@link #register()} does at client init. */
+    /** Copy of vanilla's line pipeline with the depth/stencil state removed, so the key's box and tracer draw through walls
+     *  (cheat build only); {@code mobesp.EspRenderer}'s copy is package-private. Holder idiom: built on first touch, which
+     *  {@link #register()} does at client init. */
     private static final class ThroughWalls {
         static final RenderType LINES = com.killer560.hub.util.EspTypes.LINES_THRU;
     }
@@ -83,7 +70,7 @@ public final class DoorKeysFeature {
             ring = null;
             return;
         }
-        // A key whose Wither/Blood switch has since been turned off is let go (it used to stay drawn until it was picked up).
+        // A key whose Wither/Blood switch has since been turned off is let go, not drawn until picked up.
         if (currentKey != null && !currentKey.isRemoved()
                 && (currentBlood ? cfg.isHighlightBlood() : cfg.isHighlightWither())) {
             ring = ringFor(client, currentKey);
@@ -148,8 +135,7 @@ public final class DoorKeysFeature {
     }
 
     /**
-     * The height the Radius circle is drawn at: the middle of the key stand's box plus the Circle Height setting (killer560,
-     * 2026-10-18: "The key's outline for the circle is too low" - it lay at the stand's feet). The Sphere style keeps its
+     * The height the Radius circle is drawn at: the middle of the key stand's box plus the Circle Height setting. The Sphere style keeps its
      * equator at the stand's own position, the point every pickup check measures from, so it ignores this.
      */
     public static double circleY(double standY, double standBoxHeight, float lift) {
@@ -158,7 +144,7 @@ public final class DoorKeysFeature {
 
     /**
      * Where the tracer ends: the center of the block the key rests in (x and z), at the circle's own height with the Radius
-     * style so the line meets the ring (killer560, 2026-10-18: "have the tracer point to the same height as the circle").
+     * style so the line meets the ring.
      * The Sphere style's circle is its equator at the stand's position, and its tracer keeps the block center's height.
      */
     public static Vec3 tracerTarget(Vec3 keyPos, double standBoxHeight, float lift, boolean sphere) {
@@ -217,9 +203,8 @@ public final class DoorKeysFeature {
         if (circle == null) {
             return;
         }
-        // Built on the ring's change, not every frame (65 Vec3 and a list per frame before; FPS pass).
-        // One color for the circle and the sphere (killer560, 2026-11-01: "Make it all the same color"), and an Auto
-        // tracer is that same color ("the radial line should match the color of the sphere").
+        // Built on the ring's change, not every frame (65 Vec3 and a list per frame otherwise).
+        // One color for the circle and the sphere, and an Auto tracer is that same color.
         float[] circleRgba = resolveColor(cfg.getCircleColor(), currentColor, AUTO_ALPHA);
         float[] tracerRgba = cfg.getTracerColor() == DoorKeysConfig.COLOR_AUTO ? circleRgba
                 : WorldRenderUtils.argbToFloats(cfg.getTracerColor());
@@ -227,24 +212,18 @@ public final class DoorKeysFeature {
         Vec3[] points = ringPoints(circle, sphere ? circle[1]
                 : circleY(circle[1], currentKey.getBbHeight(), cfg.getCircleLift()));
         float circleWidth = cfg.getCircleThickness();
-        // killer560, 2026-09-27: "Door keys tracer line is still jacked up" - it was starting from
-        // client.player.getEyePosition(), which only moves once per game tick and lagged behind the
-        // smoothly-interpolated camera, reading as attached to the player's head instead of the crosshair.
+        // Not client.player.getEyePosition(): it moves once per game tick and lags behind the interpolated camera.
         // WorldRenderUtils.tracerOrigin(context) is the camera's own position, nudged forward so the line doesn't
         // collapse to a dot when looking straight down it - see that method's doc.
         Vec3 tracerStart = WorldRenderUtils.tracerOrigin(context);
-        // killer560, 2026-09-20: "make it so the wither key tracer goes to some fixed midpoint that is
-        // unmoving. Right now it really bugs out." It was aimed at the dropped item's live position, and a
-        // dropped item bobs up and down and spins forever - so the far end of the line jittered every frame.
-        // Anchor it to the center of the block the key is resting in instead: it stops moving the moment the
-        // key settles, and still follows if the key is actually thrown somewhere else.
+        // Anchored to the center of the block the key rests in, not the dropped item's live position (it bobs and
+        // spins, so the far end would jitter every frame); it still follows if the key is thrown elsewhere.
         Vec3 keyPos = currentKey.position();
         Vec3 target = tracerTarget(keyPos, currentKey.getBbHeight(), cfg.getCircleLift(), sphere);
         float thickness = cfg.getTracerThickness();
         lastColors = new float[][]{circleRgba.clone(), tracerRgba.clone()};
         if (sphere) {
-            // A see-through ball of the radius around the stand, in the one Circle Color and nothing else: the thick
-            // equator line it used to carry (black over a light gray fill) is gone (killer560, 2026-11-01).
+            // A see-through ball of the radius around the stand, in the one Circle Color and nothing else.
             WorldRenderUtils.renderFilledSphere(context, keyPos, circle[3], 12, 24,
                     circleRgba[0], circleRgba[1], circleRgba[2], circleRgba[3]);
             lastDrawn = "sphere";

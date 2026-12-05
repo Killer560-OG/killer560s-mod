@@ -1,11 +1,10 @@
 package com.killer560.hub.armourdye;
 
 /**
- * One item's client-side look override in Custom Items (Armor Recolor until 2026-10-08).
+ * One item's client-side look override in Custom Items.
  * <p>
- * Keyed one of two ways (killer560, 2026-10-08: "select an item in your inventory and you can then apply a skin to it
- * or recolor"): the Skyblock item id, so every copy of the item looks the same (his original Armor Recolor ask, and
- * how every migrated entry stays), or {@code UUID:<uuid>} for that one physical item. {@link ArmourDye#entryFor}
+ * Keyed one of two ways: the Skyblock item id, so every copy of the item looks the same (how every migrated entry
+ * stays), or {@code UUID:<uuid>} for that one physical item. {@link ArmourDye#entryFor}
  * tries the UUID key first. Every field is a pure render override; nothing here is ever written back to an
  * {@code ItemStack}, so nothing can reach the server.
  */

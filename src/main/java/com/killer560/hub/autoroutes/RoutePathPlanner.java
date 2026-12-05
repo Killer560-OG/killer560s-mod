@@ -16,19 +16,11 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Plans a PATH pair's etherwarps ONCE and saves them on the pair's first node (killer560, 2026-10-05: "It only needs
- * to generate the movement once and then save it not generate it every time").
+ * Plans a PATH pair's etherwarps ONCE and saves them on the pair's first node, with the Interactive Map's own
+ * planner and config. Hops are stored room-relative; {@link RouteExecutor} flies them with its etherwarp step.
  *
- * <p>The plan is the Interactive Map's own: {@link EtherwarpPathfinder#findDungeonPath} with the map's
- * {@link ClearExecutor#pathConfig()} and {@link ClearExecutor#hopRange()}, from the first node's spot to the block
- * under the second - the call {@code ClearExecutor} makes for a map press. Each hop is stored room-relative (where it
- * is warped from, the look, the block it lands on, and the landing), so it replays the same in any rotation and on
- * Hypixel, and {@link RouteExecutor} flies it with its own etherwarp step - the one ew nodes use, with the same sneak,
- * landing proof and missing-block wait.
- *
- * <p>A saved plan is valid while both nodes still stand where they did when it was made ({@link RouteNode#planFromX}
- * and {@link RouteNode#planToX}): moving, deleting or undoing either one makes it stale, and the next look at it
- * (after the edit, or the route firing it) plans it again.
+ * <p>A saved plan is valid while both nodes still stand where they did ({@link RouteNode#planFromX} and
+ * {@link RouteNode#planToX}); otherwise it is stale and planned again.
  */
 public final class RoutePathPlanner {
 
@@ -58,20 +50,15 @@ public final class RoutePathPlanner {
     }
 
     /**
-     * Every saved warp is within THIS player's etherwarp range. Warps are planned with the range of the etherwarp item of
-     * whoever planned them (57 + Transmission Tuners), and a routes file shared with a friend who has fewer tuners kept
-     * hops his item cannot reach: the warp did nothing and the route stopped "not at path #19 - 9.0 blocks away"
-     * (killer560's friend, 2026-10-26). With Replan For My Range on, a hop longer than the current range makes the pair
-     * stale, so it is planned again with his range. Distances are taken in the route's own frame, which a rotation or move of the room does not change.
+     * Every saved warp is within THIS player's etherwarp range (a shared routes file may hold hops a friend's item
+     * cannot reach). With Replan For My Range on, a longer hop makes the pair stale. Distances use the route's own frame.
      */
     static boolean withinReach(RouteNode src) {
         if (!AutoRoutesConfig.getInstance().isReplanForRange()) {
-            // Off by default (killer560, 2026-10-26): routes are planned with Transmission Tuners, which everyone has.
             return true;
         }
         if (com.killer560.hub.pathfinding.EtherwarpHopper.range() <= 0) {
-            // No etherwarp item in the hotbar: his range is unknown, and judging by the 56-block default would replan
-            // (and save over) every longer hop of his own routes. Only a known, shorter range makes a pair stale.
+            // No etherwarp item in the hotbar: range unknown, so only a known shorter range makes a pair stale.
             return true;
         }
         double range = ClearExecutor.hopRange() + 0.5;
@@ -112,7 +99,7 @@ public final class RoutePathPlanner {
         }
         String room = route.roomName();
         if (com.killer560.hub.autotrap.AutoTrap.isTrapRoom(room)) {
-            // A trap room's path pairs are walked by AP3 (RouteExecutor.tickTrapWalk), never flown: no warps to plan.
+            // A trap room's path pairs are walked by AP3, never flown.
             LOGGER.info("[RoutePlan] stale-plan refresh skipped: {} is a trap room - its path pairs walk", room);
             return;
         }
@@ -132,11 +119,8 @@ public final class RoutePathPlanner {
     }
 
     /**
-     * Throws away EVERY saved path plan in every room's route (killer560, 2026-10-09: "Later on I am going to have you
-     * regenerate every one of my path nodes"), so each pair is planned again with the exact planner: this room's at
-     * once ({@code /ar replan} calls {@link #refreshStale} next), every other room's the next time its route fires the
-     * pair or the route is edited (RouteExecutor plans a pair with no saved warps before flying it). Nothing else of a
-     * node changes. Saves the routes file.
+     * Throws away EVERY saved path plan in every room's route, so each pair is planned again (this room's next via
+     * {@link #refreshStale}, others when their route fires). Saves the routes file.
      *
      * @return {pairs cleared, rooms they were in}
      */
@@ -147,8 +131,7 @@ public final class RoutePathPlanner {
             int before = pairs;
             boolean trap = com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName());
             for (RouteNode n : route.nodes()) {
-                // In a trap room the pair's plan is its saved AP3 walk: dropping it makes the next run plan the walk
-                // afresh with AP3's walk planner (RouteExecutor -> Ap3TrapWalk), never with etherwarps.
+                // In a trap room the pair's plan is its saved AP3 walk.
                 boolean had = !n.pathHops.isEmpty() || (trap && !n.walkSteps.isEmpty());
                 if (n.type == RouteNode.Type.PATH && had) {
                     n.pathHops.clear();
@@ -167,13 +150,11 @@ public final class RoutePathPlanner {
         return new int[]{pairs, rooms};
     }
 
-    /**
-     * Plans {@code src}'s pair now (async) and saves the warps on it. {@code done} runs on the client thread with null
-     * on success or the reason it failed (also said in chat).
-     */
     /** {@link #plan}'s answer for a pair whose two nodes share one block (no warps to save). */
     public static final String SAME_BLOCK = "the two path nodes are on the same block";
 
+    /** Plans {@code src}'s pair now (async) and saves the warps; {@code done} runs on the client thread with null on
+     *  success or the reason it failed. */
     public static void plan(Route route, RouteCoords.Frame frame, RouteNode src, Consumer<String> done) {
         Minecraft client = Minecraft.getInstance();
         RouteNode dest = route == null ? null : route.pathDestination(src);
@@ -187,9 +168,7 @@ public final class RoutePathPlanner {
         int b = route.indexOf(dest) + 1;
         if (com.killer560.hub.autotrap.AutoTrap.isTrapRoom(route.roomName())
                 || com.killer560.hub.autotrap.AutoTrap.isTrapRoom(frame.roomName())) {
-            // killer560, 2026-10-20: a trap room's pair re-plans with the planner AP3 walks with (Ap3TrapWalk ->
-            // Ap3RoutePlanner), never with etherwarps - no ability works there. Every caller (the edit screen's Replan,
-            // /ar replan, a stale refresh, RouteExecutor) lands here, so this is the one place that refuses it.
+            // A trap room's pair walks (AP3's planner): no ability works there. Every caller lands here.
             LOGGER.info("[RoutePlan] path #{} -> #{} not planned with warps: {} is a trap room - the pair walks (AP3)", a,
                     b, route.roomName());
             done.accept("a trap room's path pair walks with AP3, it has no etherwarps to plan");
@@ -209,23 +188,18 @@ public final class RoutePathPlanner {
         DungeonLayout layout = DungeonLayout.capture();
         EtherwarpPathfinder.PathConfig cfg = ClearExecutor.pathConfig();
         double range = ClearExecutor.hopRange();
-        // The source/destination as they stand NOW: a stamp taken after the search could describe a node moved
-        // while it ran.
+        // Source/destination as they stand NOW (a node may move while the search runs).
         double fx = src.x, fy = src.y, fz = src.z;
         double tx = dest.x, ty = dest.y, tz = dest.z;
-        // Breaker Aura's picks are planned as gone (killer560, 2026-10-11: "treat those as not existing when it plans
-        // its route as they should be broken whenever it goes by"). Read here, on the client thread, through the aura's
-        // own rule: only while the aura is on, and only blocks it would actually break. If one is still standing when
-        // the warp goes, the warp lands short and is handled as any failed landing is.
+        // Breaker node blocks are planned as gone (read here, on the client thread); one still standing makes the
+        // warp land short, handled as any failed landing.
         java.util.Set<Long> air = breakerAir(route, frame, src);
         planning = true;
         plansStarted++;
         LOGGER.info("[AutoRoutes] Path #{} -> #{}: planning with the Interactive Map's floor planner, {} to {}{}", a, b,
                 fmt(from), goal.toShortString(), air.isEmpty() ? "" : " (" + air.size()
                         + " breaker node block(s) planned as broken)");
-        // On the Interactive Map's planner thread, never one of our own: the floor graph is shared with the map's
-        // warm-up and is not thread-safe. A search here racing the warm-up pushed the graph's node count past its
-        // arrays, after which nothing planned for the rest of the floor (2026-10-06).
+        // On the Interactive Map's planner thread: the floor graph is shared with the map's warm-up, not thread-safe.
         ClearExecutor.onPlanner(() -> {
             long t0 = System.currentTimeMillis();
             List<EtherwarpPathfinder.Node> path = null;
@@ -247,8 +221,7 @@ public final class RoutePathPlanner {
                         + " - warps only land next to it; place the node on a block a warp can reach"
                         : save(route, frame, src, result, range, fx, fy, fz, tx, ty, tz, goal, !air.isEmpty());
                 if (prover != null) {
-                    // Not proved on the planner thread in its turn: what was found is saved (if anything) and the proof
-                    // carries on, unbounded, on its own thread. The pair does not fly until it is proved.
+                    // Unproved: what was found is saved and the proof carries on in its own thread; the pair waits for it.
                     prove(route, frame, src, prover, range, fx, fy, fz, tx, ty, tz, goal, !air.isEmpty(), a, b);
                     if (why != null && result == null) {
                         why = null;   // nothing yet, but the proof is still looking
@@ -271,7 +244,7 @@ public final class RoutePathPlanner {
                 } else {
                     LOGGER.info("[AutoRoutes] Path #{} -> #{} not planned: {}", a, b, why);
                     if (!SAME_BLOCK.equals(why)) {
-                        // A one-block pair is no failure: a running route flies it from where he stands (RouteExecutor).
+                        // A one-block pair is no failure.
                         AutoRoutesFeature.chatBad("Path #" + a + " -> #" + b + ": " + why + ".");
                     }
                 }
@@ -285,20 +258,16 @@ public final class RoutePathPlanner {
         return BlockPos.containing(d.x, d.y - 0.5, d.z);
     }
 
-    /** The block a pair's warps end on: the one he placed {@code dest} on even when it is a bottom slab (his choice,
-     *  killer560 2026-10-09); anything picked for him instead (nearestEtherwarpable) is never one. */
+    /** The block a pair's warps end on: the one {@code dest} was placed on, else the nearest etherwarpable. */
     private static BlockPos goalFor(RouteCoords.Frame frame, RouteNode dest) {
         BlockPos below = blockUnder(frame, dest);
         return TeleportUtils.etherwarpable(below) ? below : TeleportUtils.nearestEtherwarpable(below);
     }
 
     /**
-     * The rest of {@code src}'s pair planned again from {@code from} (where he stands), for one flight only: a saved hop
-     * that cannot go from its spot any more (a block now in its line, its landing block gone) is flown round instead of
-     * held (acslow-1115). Nothing is saved and no proof is handed over: the saved pair stays as he planned it. Same
-     * search, config, range and breaker blocks as {@link #plan}; the floor graph's plan flies at once, unproved, and the
-     * exact search runs only when the graph has none ({@link EtherwarpPathfinder#HOLD_EXACT_NANOS}). {@code done} runs on
-     * the client thread with the hops, or null when there is no way from here.
+     * The rest of {@code src}'s pair planned again from {@code from}, for one flight only (a saved hop that can no
+     * longer go is flown round). Nothing is saved. The graph's plan flies at once, unproved; the exact search runs only
+     * without one ({@link EtherwarpPathfinder#HOLD_EXACT_NANOS}). {@code done} gets the hops, or null for no way.
      */
     public static void planFrom(Route route, RouteCoords.Frame frame, RouteNode src, Vec3 from, boolean standingSolid,
                                 Consumer<List<RouteNode.PathHop>> done) {
@@ -314,7 +283,7 @@ public final class RoutePathPlanner {
         double range = ClearExecutor.hopRange();
         java.util.Set<Long> air = new java.util.HashSet<>();
         for (BlockPos p : breakerBlocksBefore(route, frame, src)) {
-            // standingSolid: a pick the breaker has not broken is planned round, not through (acrev-trap-1122).
+            // standingSolid: a pick not yet broken is planned round, not through.
             if (!standingSolid || client.level.getBlockState(p).isAir()) {
                 air.add(com.killer560.hub.livemap.autoclear.EtherSearch.pack(p.getX(), p.getY(), p.getZ()));
             }
@@ -352,8 +321,8 @@ public final class RoutePathPlanner {
     }
 
     /**
-     * Runs the rest of a proof on the path-proof thread (one at a time, never the map's planner thread) and, when it is
-     * in, saves the shorter route if there is one - as long as both nodes still stand where they did. Client thread.
+     * Runs the rest of a proof on the path-proof thread (one at a time) and saves the shorter route if both nodes
+     * still stand where they did. Client thread.
      */
     private static void prove(Route route, RouteCoords.Frame frame, RouteNode src, EtherwarpPathfinder.Prover prover,
                               double range, double fx, double fy, double fz, double tx, double ty, double tz,
@@ -437,11 +406,8 @@ public final class RoutePathPlanner {
     }
 
     /**
-     * The blocks the route's own Dungeon Breaker nodes break before {@code src}'s pair flies, in world coordinates:
-     * every block of every DUNGEON_BREAKER node numbered before {@code src}, or stacked on its tile (a breaker fires
-     * before the etherwarp slot). killer560 (2026-10-12): "the path node isn't planning like there aren't any blocks
-     * blocking it for dungeon breaker stuff" - and "During clear the only way to auto break blocks is through the
-     * breaker node", so Breaker Aura's list (boss only) is not read here at all. Client thread.
+     * The world blocks the route's Dungeon Breaker nodes break before {@code src}'s pair flies: every DUNGEON_BREAKER
+     * node numbered before {@code src}, or stacked on its tile. Breaker Aura's list is not read. Client thread.
      */
     public static List<BlockPos> breakerBlocksBefore(Route route, RouteCoords.Frame frame, RouteNode src) {
         List<BlockPos> out = new ArrayList<>();
@@ -471,8 +437,7 @@ public final class RoutePathPlanner {
         return Math.floor(n.x) == Math.floor(o.x) && Math.floor(n.z) == Math.floor(o.z) && Math.abs(n.y - o.y) < 1.0;
     }
 
-    /** A breaker stacked on the pair's destination tile fires after the path arrives (evestalls-1202: Golden Oasis's
-     *  last path ends on the block its own breaker node breaks, which planned as "not etherwarpable"). */
+    /** A breaker stacked on the pair's destination tile fires after the path arrives. */
     private static boolean onArrivalTile(RouteNode n, RouteNode dest) {
         return dest != null && sameTile(n, dest);
     }

@@ -5,9 +5,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 
 /**
- * {@code /bzflip} - sets the Bazaar Advisor's four answers (killer560, 2026-10-19). Chat-based for now: each answer is one
- * argument, so {@code /bzflip npc}, {@code /bzflip total}, {@code /bzflip insta} and {@code /bzflip instasell} answer the
- * four questions in order. Bare {@code /bzflip} lists them with the current answers.
+ * {@code /bzflip} - sets the Bazaar Advisor's four answers, one argument each; bare {@code /bzflip} lists them.
  */
 public final class BazaarAdvisorCommands {
 

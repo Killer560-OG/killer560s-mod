@@ -24,42 +24,28 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The connection state machine every Cross-Mod Bridge adapter shares: connect only while the adapter says the
- * grouping applies, polite reconnects, give up on repeated sign-in failures, a strict outbound rate cap, and
- * nothing sent until the connection counts as signed in.
+ * The connection state machine every Cross-Mod Bridge adapter shares: connect only while the grouping applies,
+ * polite reconnects, give up on repeated sign-in failures, a strict outbound rate cap, nothing sent before sign-in.
  * <p>
- * <b>Threading.</b> Three kinds of thread, never mixed:
- * <ul>
- * <li>The client thread calls {@link #clientTick} (4 Hz, from {@link BridgeFeature}) with an immutable
- * {@link BridgeContext}. Subclasses decide what they want ({@link #decide}) and queue outbound text
- * ({@link #produceOutbound} -> {@link #offer}) there - cheap, no network, no locks beyond a concurrent queue.</li>
- * <li>One daemon worker thread per adapter owns the socket and every piece of state below marked "worker":
- * connecting, closing, flushing the outbox, backoff, keepalive. It never blocks on the network: every call is a
- * {@code CompletableFuture} continuation.</li>
- * <li>{@link #HTTP}'s own default executor runs the socket callbacks, which do nothing but hand the event to
- * the worker. Two bugs earlier today came from giving an {@code HttpClient} an executor whose threads then
- * blocked in {@code send()} (every request timed out) - so this client keeps the JDK's default executor and
- * only ever uses {@code sendAsync}/{@code buildAsync}. Mojang's blocking {@code joinServer} runs on
- * {@link #AUTH_POOL}, a separate pool that is never handed to an {@code HttpClient}.</li>
- * </ul>
- * Inbound messages are decoded on the worker, and whatever survives validation is applied to game-side state
- * on the client thread via {@code Minecraft.execute} (see {@link BridgeFeature}).
+ * Threading: the client thread calls {@link #clientTick} (4 Hz) and queues outbound text; one daemon worker per
+ * adapter owns the socket and all state marked "worker", never blocking (only CompletableFuture continuations).
+ * {@link #HTTP} keeps the JDK default executor and only uses async calls, because an executor blocked in send()
+ * timed out every request; Mojang's blocking joinServer runs on {@link #AUTH_POOL}. Inbound messages are decoded
+ * on the worker and applied on the client thread via {@code Minecraft.execute}.
  */
 abstract class SocketAdapter {
 
-    /** Spec-independent politeness limits (the real mods retry every 30-60 s with no backoff at all). */
+    /** Politeness limits; the real mods retry every 30-60 s with no backoff. */
     static final long BACKOFF_MIN_MS = 30_000L;
     static final long BACKOFF_MAX_MS = 10 * 60_000L;
     /** Consecutive sign-in failures before giving up for the session. */
     static final int MAX_AUTH_FAILURES = 3;
-    /** Outbound cap: 2 messages/s steady, burst of 8. The real clients have no cap at all - some send
-     *  one message per scanned map tile, i.e. up to ~100 in a single burst when the map loads. */
+    /** Outbound cap: 2 messages/s steady, burst of 8. */
     static final double BURST = 8.0;
     static final double REFILL_PER_SEC = 2.0;
     static final int MAX_OUTBOX = 128;
     static final int MAX_FRAME_CHARS = 16_384;
-    /** When the grouping stops applying (a tab-list flicker, a party list briefly unknown) keep an established
-     *  connection this long before closing, rather than churning a fresh sign-in. */
+    /** Keep an established connection this long after the grouping stops applying, to avoid churning sign-ins. */
     static final long LINGER_MS = 20_000L;
     private static final long PUMP_MS = 250L;
 
@@ -68,8 +54,7 @@ abstract class SocketAdapter {
             .build();
     static final ExecutorService AUTH_POOL = Executors.newCachedThreadPool(daemon("killer560smod-bridge-auth"));
 
-    /** What the client thread last asked for. {@code target} identifies WHICH group (party hash, server code);
-     *  a change while connected goes to {@link #onTargetChanged}. */
+    /** What the client thread last asked for; a {@code target} change while connected goes to {@link #onTargetChanged}. */
     record Desire(boolean connect, String target, BridgeStatus idleStatus, String idleDetail, boolean runOver) {
         static Desire off(BridgeStatus status, String detail) {
             return new Desire(false, null, status, detail, false);
@@ -84,8 +69,7 @@ abstract class SocketAdapter {
         }
     }
 
-    /** Thrown (possibly wrapped) by {@link #openSocket} for a sign-in failure, as opposed to a network one.
-     *  {@code fatal} = no point retrying this session (e.g. Minecraft never issued a chat key). */
+    /** A sign-in failure from {@link #openSocket}; {@code fatal} = no point retrying this session. */
     static final class BridgeAuthException extends RuntimeException {
         final boolean fatal;
 
@@ -110,8 +94,7 @@ abstract class SocketAdapter {
     private volatile BridgeStatus status = BridgeStatus.OFF;
     private volatile String detail = "";
     private volatile long nextAttemptAtMs;
-    /** Bumps every time a connection becomes ready or is told to start over - the client thread compares it
-     *  to reset its own "already sent" bookkeeping, so a reconnect re-sends the current run's facts. */
+    /** Bumps when a connection becomes ready or restarts, so the client thread resets its "already sent" bookkeeping. */
     private volatile int outboundEpoch;
 
     private WebSocket socket;
@@ -164,9 +147,7 @@ abstract class SocketAdapter {
     /** Worker: sign in if the protocol needs it and open the socket. Must not block. */
     protected abstract CompletableFuture<WebSocket> openSocket(String target, WebSocket.Listener listener);
 
-    /** Worker: the socket opened. Send any sign-in frame via {@link #sendNow}. @return how long to wait before
-     *  treating the connection as signed in (0 = right away). A close inside that window counts as a sign-in
-     *  failure. */
+    /** Worker: the socket opened; send any sign-in frame via {@link #sendNow}. Returns the wait before it counts as signed in (a close inside it is a sign-in failure). */
     protected long onOpened(String target) {
         return 0L;
     }
@@ -240,8 +221,7 @@ abstract class SocketAdapter {
         }
     }
 
-    /** Client thread: queue one outbound frame. @return false if it was not queued (null, or the outbox is
-     *  full) - callers only mark a fact "sent" on true. */
+    /** Client thread: queue one outbound frame; false if not queued, and callers mark a fact "sent" only on true. */
     protected final boolean offer(String frame) {
         if (frame == null || !isReady() || outboxSize.get() >= MAX_OUTBOX) {
             return false;
@@ -292,7 +272,7 @@ abstract class SocketAdapter {
         Desire d = desire;
         if (!d.connect()) {
             if (d.idleStatus() == BridgeStatus.OFF) {
-                // Switched off: a later switch-on is a deliberate retry, so forget the session give-up too.
+                // Switched off: a later switch-on is a deliberate retry.
                 gaveUp = false;
                 authFailures = 0;
             }
@@ -302,7 +282,7 @@ abstract class SocketAdapter {
             boolean linger = ready && socket != null && d.idleStatus() == BridgeStatus.WAITING && !d.runOver()
                     && now - desireOffSinceMs < LINGER_MS;
             if (linger) {
-                flush(now); // only what was already queued while the grouping still applied
+                flush(now);
                 return;
             }
             if (socket != null || connecting) {
@@ -330,7 +310,7 @@ abstract class SocketAdapter {
                     outboundEpoch++;
                 } else {
                     closeGracefully(d);
-                    return; // next pump reconnects to the new target (no backoff: it was not a failure)
+                    return; // next pump reconnects; not a failure, so no backoff
                 }
             }
             onPump(now);
@@ -338,7 +318,7 @@ abstract class SocketAdapter {
             return;
         }
         if (socket != null || connecting) {
-            return; // opening, or inside the sign-in verification window
+            return;
         }
         if (now < nextAttemptAtMs) {
             setStatus(BridgeStatus.RETRYING, detail);
@@ -373,7 +353,7 @@ abstract class SocketAdapter {
     private void onOpenResult(long gen, String target, WebSocket ws, Throwable err) {
         if (gen != generation) {
             if (ws != null) {
-                ws.abort(); // superseded (switched off or retargeted while opening)
+                ws.abort(); // superseded while opening
             }
             return;
         }
@@ -424,8 +404,7 @@ abstract class SocketAdapter {
         ready = false;
         connecting = false;
         connectedTarget = null;
-        // A close before the connection counted as signed in is the only "you are not who you say" signal a
-        // server with no explicit ack can give (Devonian, spec 1.2 step 7).
+        // A close before sign-in counts is the only rejection signal a server with no ack can give.
         fail(why, duringVerify, false);
     }
 
@@ -458,7 +437,7 @@ abstract class SocketAdapter {
     private void closeGracefully(Desire why) {
         WebSocket ws = socket;
         boolean wasReady = ready;
-        ++generation; // every callback from this socket is now ignored
+        ++generation; // callbacks from this socket are now ignored
         socket = null;
         ready = false;
         connecting = false;
@@ -481,8 +460,7 @@ abstract class SocketAdapter {
         log.info("[Bridge] {} disconnected", displayName);
     }
 
-    /** Worker: send a frame now, outside the rate bucket - only for protocol control frames (sign-in, party
-     *  announce, goodbye), never for data. Serialized: the JDK forbids overlapping sendText calls. */
+    /** Worker: send a control frame outside the rate bucket, never data. Serialized: the JDK forbids overlapping sendText. */
     protected final void sendNow(String frame) {
         WebSocket ws = socket;
         if (ws != null && frame != null) {
@@ -593,7 +571,7 @@ abstract class SocketAdapter {
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             if (!overflow) {
                 if (buffer.length() + data.length() > MAX_FRAME_CHARS) {
-                    overflow = true; // oversized message: dropped whole, never partially parsed
+                    overflow = true; // oversized: dropped whole
                     buffer.setLength(0);
                 } else {
                     buffer.append(data);
@@ -621,7 +599,7 @@ abstract class SocketAdapter {
 
         @Override
         public CompletionStage<?> onBinary(WebSocket webSocket, ByteBuffer data, boolean last) {
-            webSocket.request(1); // neither protocol uses binary frames
+            webSocket.request(1);
             return null;
         }
 

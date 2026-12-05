@@ -10,26 +10,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Blood Camp settings - see {@link BloodCampFeature}'s class doc for the real
- *  mechanic this is built on. Ships disabled by default, same as every other new feature in this mod.
+/** Persisted Blood Camp settings (see {@link BloodCampFeature}). Ships disabled.
  *  <p>
- *  Legit getters are {@code raw && SkyblockGate.allows()}; cheat getters additionally require
- *  {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. Tab labels read the {@code ...Raw()}
- *  getters so a toggle never flips from a gated value (2026-09-21: {@code BloodCampTab} read the gated
- *  getters, so outside Skyblock every row read OFF and clicking it could only ever write true).
- *  <p>
- *  Scope note (2026-09-14): real per-color customization (box/line/timer colors, decimal places) that
- *  the real reference exposes is deliberately NOT included here yet, to keep this first version
- *  manageable - fixed real defaults (green=ready, red=already broken own real choices)
- *  are used instead. Can be added later if killer560 wants it. */
+ *  Legit getters are {@code raw && SkyblockGate.allows()}; cheat getters also require
+ *  {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. Tab labels read the {@code ...Raw()} getters so a
+ *  toggle never flips from a gated value. */
 public final class BloodCampConfig {
 
-    /** Ticks before the Watcher's predicted move that the kill popup flips to "KILL" (the lead
-     *  is 150 ms = 3 ticks). */
+    /** Ticks before the Watcher's predicted move that the kill popup flips to "KILL" (150 ms = 3 ticks). */
     public static final int DEFAULT_KILL_POPUP_LEAD_TICKS = 3;
     public static final int MAX_KILL_POPUP_LEAD_TICKS = 20;
-    /** killer560: "the timer on each box should be bigger". Multiplies a 0.025 base; the default 2.0 is
-     *  the label scale (2 x 0.025), which his 2026-10-07 "like another mod's" request matches. */
+    /** Multiplies a 0.025 base; the default 2.0 is the label scale. */
     public static final float DEFAULT_TIMER_TEXT_SCALE = 2.0f;
     public static final float MIN_TIMER_TEXT_SCALE = 1.0f;
     public static final float MAX_TIMER_TEXT_SCALE = 4.0f;
@@ -50,19 +41,15 @@ public final class BloodCampConfig {
     private boolean triggerBotEnabled = false;
     private boolean auraEnabled = false;
     private boolean autoDetectLag = true;
-    /** Trigger Bot: ticks from the kill timer (the moment the box turns green and the Kill Sound plays) to the click -
-     *  positive clicks that many ticks LATE, negative that many ticks EARLY. killer560, 2026-11-01: "make the slider for
-     *  trigger offset be such that if i slide it left it is early and right it is late" - the sign was flipped from the
-     *  2026-10-15 slider (positive early); a file without {@code triggerOffsetVersion} 2 is negated on load, so his
-     *  saved click moment is unchanged. Default 1 (one tick late), the old -1. */
+    /** Trigger Bot: ticks from the kill timer (box turns green, Kill Sound plays) to the click; positive is LATE,
+     *  negative EARLY. A file without {@code triggerOffsetVersion} 2 is negated on load. Default 1. */
     private int triggerOffsetTicks = DEFAULT_TRIGGER_OFFSET_TICKS;
     public static final int DEFAULT_TRIGGER_OFFSET_TICKS = 1;
     /** {@code triggerOffsetVersion}: 2 = positive is late. */
     private static final int TRIGGER_OFFSET_VERSION = 2;
     public static final int MIN_TRIGGER_OFFSET_TICKS = -10;
     public static final int MAX_TRIGGER_OFFSET_TICKS = 10;
-    /** Aura: turn the body only, the camera stays where his mouse puts it (killer560, 2026-10-15: "have an option for
-     *  aura to put you into freecam mode"). */
+    /** Aura: turn the body only, the camera stays where his mouse puts it. */
     private boolean auraFreecam = false;
     private boolean auraRotate = true;
     private boolean moveAround;
@@ -75,41 +62,32 @@ public final class BloodCampConfig {
     public static final int MAX_LOOK_SPEED = 10;
     public static final int DEFAULT_LOOK_SPEED = 5;
     private int auraLookSpeed = DEFAULT_LOOK_SPEED;
-    /** Miss Percent (killer560, 2026-11-29), 0-100, 0 = off: the share of kills that get one early click on purpose
-     *  before the real one (Aura, and the Trigger Bot with the Aura off). See BloodCampFeature, "Miss Percent". */
+    /** Miss Percent, 0-100, 0 = off: the share of kills that get one early click on purpose before the real one. */
     private int missPercent;
-    /** Never Miss (killer560, 2026-10-15: "attacks the tick it detects the mob is actually there not just when it thinks
-     *  it will spawn"): the first click waits for a living mob on the spot, in reach and in sight, not the timer. */
+    /** Never Miss: the first click waits for a living mob on the spot, in reach and in sight, not the timer. */
     private boolean neverMiss = false;
     private boolean killPopup = false;
     private int killPopupLeadTicks = DEFAULT_KILL_POPUP_LEAD_TICKS;
     private float timerTextScale = DEFAULT_TIMER_TEXT_SCALE;
-    /** Color of the countdown text on each blood mob's box (killer560, 2026-10-18: a text color option). Default
-     *  white, the color it always had (the timerColor default). */
+    /** Color of the countdown text on each blood mob's box. */
     private int timerTextColor = DEFAULT_TIMER_TEXT_COLOR;
     public static final int DEFAULT_TIMER_TEXT_COLOR = 0xFFFFFFFF;
-    /** killer560: "it is from the wall spot to where it is going to spawn." Default ON - Blood Camp itself
-     *  (and its overlay) is already the opt-in step; this is a sub-option of an overlay he has to turn on
-     *  first, not a standalone new feature. */
+    /** Default ON: a sub-option of the overlay, which is already opt-in. */
     private boolean spawnLine = true;
     private float spawnLineWidth = DEFAULT_SPAWN_LINE_WIDTH;
-    /** killer560, 2026-10-07: "make the kill timer for blood mobs also make a sound once it starts counting down
-     *  and as you need to kill". Both sounds default ON: he asked for them by name, and they only ever play once
-     *  Blood Camp itself is switched on, which is the opt-in step (same reasoning as Spawn Line above). */
+    /** Both sounds default ON; they only play once Blood Camp itself is switched on. */
     private boolean countdownStartSound = true;
     private boolean killSound = true;
-    /** Two different sounds by default so the ear can tell "a mob is on its way" from "hit it now". */
+    /** Two different default sounds: "a mob is on its way" versus "hit it now". */
     private String countdownStartSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING.name();
     private String killSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.ARROW_HIT.name();
     private float soundVolume = DEFAULT_SOUND_VOLUME;
-    /** Auto Blood Camp acts only while his dungeon class is Mage (killer560, 2026-11-01: "Have an option to only toggle
-     *  as mage"). Cheat. */
+    /** Auto Blood Camp acts only while his dungeon class is Mage. Cheat. */
     private boolean mageOnly = false;
     /** Cheat: Trigger Bot and Aura also run while he stands up to {@link #OUTSIDE_MARGIN} blocks outside the room's bounds. */
     private boolean workOutside = false;
     public static final int OUTSIDE_MARGIN = 6;
-    /** Blood Camp Stats HUD lines (killer560, 2026-11-01): mobs left, mob ticks alive (the ticks lost to slow kills) and
-     *  the server lag during the camp. Legit. */
+    /** Blood Camp Stats HUD lines: mobs left, mob ticks alive (ticks lost to slow kills) and server lag. Legit. */
     private boolean hudMobsLeft = false;
     private boolean hudMobTicks = false;
     private boolean hudCampLag = false;
@@ -180,8 +158,7 @@ public final class BloodCampConfig {
             if (cfg.auraEnabled) {
                 cfg.triggerBotEnabled = false; // both saved ON: Aura wins
             }
-            // The old hitLeadTicks / manualTickOffset keys are ignored on purpose: they counted from the server-side
-            // due moment, this counts from the kill timer he sees, so the old number would not mean the same click.
+            // The old hitLeadTicks / manualTickOffset keys counted from another moment and are ignored.
             int offset = ConfigJson.getInt(obj, "triggerOffsetTicks", DEFAULT_TRIGGER_OFFSET_TICKS);
             if (obj.has("triggerOffsetTicks") && ConfigJson.getInt(obj, "triggerOffsetVersion", 1) < TRIGGER_OFFSET_VERSION) {
                 offset = -offset; // saved as "positive early": the same click moment on the new slider
@@ -240,8 +217,7 @@ public final class BloodCampConfig {
         this.showOverlay = showOverlay; com.killer560.hub.util.FeatureBits.changed();
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - a real click-assist
-     *  macro, same pattern as Simon Says' Trigger Bot. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. */
     public boolean isTriggerBotEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && triggerBotEnabled && com.killer560.hub.util.SkyblockGate.allows();
     }
@@ -250,7 +226,7 @@ public final class BloodCampConfig {
         return triggerBotEnabled;
     }
 
-    /** Trigger Bot and Aura are exclusive (killer560, 2026-11-18): turning one on turns the other off. */
+    /** Trigger Bot and Aura are exclusive: turning one on turns the other off. */
     public void setTriggerBotEnabled(boolean triggerBotEnabled) {
         this.triggerBotEnabled = triggerBotEnabled;
         if (triggerBotEnabled) {
@@ -258,8 +234,7 @@ public final class BloodCampConfig {
         }
     }
 
-    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - real simulated camera
-     *  rotation, a real macro. */
+    /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}. */
     public boolean isAuraEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && auraEnabled && com.killer560.hub.util.SkyblockGate.allows();
     }
@@ -275,8 +250,8 @@ public final class BloodCampConfig {
         }
     }
 
-    /** Aura Rotation (killer560, 2026-11-18): true = Rotate, the humanized turn (the default, what the Aura always did);
-     *  false = No Rotate, Auto Simon Says' mechanism: the body is turned to the mob for one tick (camera held), then the click. */
+    /** Aura Rotation: true = Rotate, the humanized turn (default); false = No Rotate: the body is turned to the mob
+     *  for one tick (camera held), then the click. */
     public int getAuraLookSpeed() {
         return auraLookSpeed;
     }
@@ -352,9 +327,7 @@ public final class BloodCampConfig {
     }
 
     /**
-     * "Kill Popup" (killer560, 2026-09-21: "make it so it gives a hud popup saying kill as an option for time
-     * to kill to skip dialogue") - the movable HUD element in {@link BloodCampMoveTimer}. Legit: it only reads
-     * chat and draws text, so it ships in both jars.
+     * "Kill Popup": the movable HUD element in {@link BloodCampMoveTimer}. Legit: it only reads chat and draws text.
      */
     public boolean isKillPopup() {
         return killPopup && com.killer560.hub.util.SkyblockGate.allows();
@@ -416,8 +389,7 @@ public final class BloodCampConfig {
         this.auraFreecam = auraFreecam;
     }
 
-    /** Text scale for the world-space countdown drawn on each blood mob's box (killer560: "the timer on
-     *  each box should be bigger"). Multiplies the base 0.02f every world-space label in this mod uses. */
+    /** Text scale for the countdown on each blood mob's box; multiplies the base 0.02f of every world-space label. */
     public float getTimerTextScale() {
         return timerTextScale;
     }
@@ -437,10 +409,8 @@ public final class BloodCampConfig {
     }
 
     /**
-     * killer560: "it is from the wall spot to where it is going to spawn." Draws a line from the mob's
-     * first-seen wall spot ({@code BloodMobState#startVec}) to its predicted landing spot
-     * ({@code BloodMobState#endVector}) while it is still in flight. Legit: reads packets already parsed
-     * for the box/countdown, draws nothing new server-side.
+     * Draws a line from the mob's first-seen wall spot ({@code BloodMobState#startVec}) to its predicted landing spot
+     * ({@code BloodMobState#endVector}) while it is in flight. Legit: reads packets already parsed.
      */
     public boolean isSpawnLine() {
         return spawnLine;
@@ -461,8 +431,6 @@ public final class BloodCampConfig {
     public void setSpawnLineWidth(float spawnLineWidth) {
         this.spawnLineWidth = Math.max(MIN_SPAWN_LINE_WIDTH, Math.min(MAX_SPAWN_LINE_WIDTH, spawnLineWidth));
     }
-
-    // ---- Blood mob countdown sounds (legit, both builds) ----
 
     /** A sound when a blood mob's countdown starts (its landing box first appears). */
     public boolean isCountdownStartSound() {
@@ -506,8 +474,6 @@ public final class BloodCampConfig {
     public void setSoundVolume(float soundVolume) {
         this.soundVolume = Float.isNaN(soundVolume) ? DEFAULT_SOUND_VOLUME : Math.max(0f, Math.min(1f, soundVolume));
     }
-
-    // ---- 2026-11-01 (doc-blood-1101) ----
 
     /** Cheat: Trigger Bot and Aura act only while his class is Mage. */
     public boolean isMageOnly() {

@@ -50,8 +50,7 @@ public final class Ap3Chain {
 
     /**
      * The 1-BASED number of {@code node} - the ONE number every player-visible surface shows for it: the world
-     * label, {@code /ap3 list}, {@code /ap3 delete <n>}, the tab rows and the edit page. killer560: "the very
-     * first node is 1 the second is 2 and so on". 0 when the node is not in this chain. Everything that prints a
+     * label, {@code /ap3 list}, {@code /ap3 delete <n>}, the tab rows and the edit page. 0 when the node is not in this chain. Everything that prints a
      * node number goes through here or {@code index + 1} on this list, never a recomputed offset - this feature
      * has already had one 0/1-based mismatch found in review.
      */

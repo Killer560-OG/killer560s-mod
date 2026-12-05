@@ -16,30 +16,9 @@ import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Node markers for the current room's route (the reference Box / Filled box / Cylinder styles, per-type or uniform colors,
- * thickness + height sliders, the active node in its own color), the chain line between consecutive nodes, each
- * node's 1-based number (AP3's numbering, behind Show Node Numbers), and in edit mode: the recorded path as a faint line, and a faint highlight on every block any dungeon
- * breaker node will break (air = red outline, present = white fill - the DB editor). Nothing is drawn while the
- * Interactive Map is open (the feature decides that; see {@link AutoRoutesFeature#isRenderHidden}).
- * <p>
- * Everything is depth-tested against the world like Secret Waypoints, and drawn through {@link WorldRenderUtils}'s
- * vertex layout only. Any exception is caught by the feature's render hook, which disables the feature instead of
- * taking the frame down.
- * <p>
- * <b>Cached geometry (ar-render-1016).</b> Until then every frame rebuilt every node from scratch: a sorted copy of
- * the node list, a Vec3, an AABB and a float[] per node, a 41-point Vec3 list per cylinder ring, the label string and
- * its tile stack (a list, sorted), and one camera-space call (a pose push and a lambda) per shape - 1-2 MB a second for
- * a 30-node room standing still. Now the vertices are built ONCE into flat arrays ({@link Mesh}) and replayed every
- * frame, in the same order and with the same float arithmetic, in one camera-space call per render type. The mesh is
- * rebuilt when its {@link Mesh#matches key} changes: the route, every node's drawn fields (identity, position, radius,
- * type, start/await modifiers, path index, color) compared field by field each frame, the room transform and the sim's
- * height shift, and the draw settings. A field-by-field check rather than a version counter bumped by writers: nodes
- * are edited in place through public fields from some forty places (recorder, editor, undo, planner, commands, the
- * testkit), and one missed bump would leave a stale drawing on screen, where a compare of ~30 x 12 fields cannot miss
- * and costs about a microsecond. Colors live in a small {@link Mesh#palette}, rebuilt when the active node or the
- * active color changes, so playback's highlight moves on the very frame the active node does. Nodes whose whole
- * drawing lies outside the camera's culling frustum (inflated by a margin wider than the thickest line) are skipped;
- * the chain and the recorded path are never culled, since a segment between two off-screen nodes can cross the view.
+ * Node markers for the current room's route, the chain line, node numbers, and in edit mode the recorded path and breaker block highlights.
+ * Vertices are built ONCE into flat arrays ({@link Mesh}) and replayed per frame; the mesh rebuilds when its {@link Mesh#matches key}
+ * changes (a field-by-field compare, since nodes are edited in place from ~40 places). Nodes outside the frustum are skipped.
  */
 public final class AutoRoutesRenderer {
 
@@ -49,11 +28,7 @@ public final class AutoRoutesRenderer {
     private static final float PATH_ALPHA = 0.35f;
     /** AP3's label stacking: each later node of a tile's stack ({@link RouteNode#sameTile}) lifts its label this much. */
     private static final double STACK_STEP = 0.3;
-    /**
-     * How far a node's drawing is grown before the frustum test, in blocks. A line is drawn {@code thickness} pixels
-     * wide (at most {@link AutoRoutesConfig#MAX_THICKNESS}, 8), so up to 4 px of it can sit outside the shape's own
-     * box; one block is more than 4 px out to ~130 blocks even at 1080p, and the room's nodes are within ~90.
-     */
+    /** How far a node's drawing is grown before the frustum test, in blocks: more than the 4 px a thickest line sticks out, at any room distance. */
     private static final double CULL_MARGIN = 1.0;
     /** The largest label scale {@link #renderLabel} uses (0.025 x 8), for the label's cull box. */
     private static final double MAX_LABEL_SCALE = 0.2;
@@ -127,7 +102,7 @@ public final class AutoRoutesRenderer {
                 McRender.inCameraSpace(ctx, com.killer560.hub.util.EspTypes.LINES, LINES);
             }
         } else {
-            // 26.1.2: one camera-space pass per render type, in the order the per-shape calls used to fill each buffer.
+            // 26.3: one camera-space pass per render type, in the order the per-shape calls fill each buffer.
             if (m.lineSegCount() > 0 || path != null) {
                 LINES.mesh = m;
                 LINES.nodes = true;
@@ -141,7 +116,7 @@ public final class AutoRoutesRenderer {
             }
         }
 
-        // ---- labels, after the shapes as before (a different buffer source, so the order between them is moot) ----
+        // ---- labels, after the shapes ----
         int labels = 0;
         if (editMode || numbers) {
             Vec3 playerPos = client.player.position();
@@ -215,11 +190,9 @@ public final class AutoRoutesRenderer {
     private static final int S_START70 = 4;
 
     /**
-     * Everything the node markers draw for one route in one room under one set of draw settings: line segments
-     * {@code [sx, sy, sz, ex, ey, ez]} with a palette slot and a width each, and fill vertices {@code [x, y, z]} with a
-     * slot each, per node in path order, then the chain. Immutable once built except {@link #palette}/{@link #argb}
-     * (replaced, never written in place, so a 26.2 callback that runs later in the frame reads a whole palette) and
-     * {@link #visible} (rewritten each frame before that frame's draw).
+     * Everything the node markers draw for one route in one room under one set of draw settings: line segments and fill vertices
+     * with a palette slot each, per node in path order, then the chain. Immutable once built except {@link #palette}/{@link #argb}
+     * (replaced, never written in place, as a 26.2 callback reads them later) and {@link #visible} (rewritten each frame).
      */
     private static final class Mesh {
         Route route;
@@ -442,9 +415,7 @@ public final class AutoRoutesRenderer {
                 m.fillStart[i] = fillSlot.size;
                 switch (style) {
                     case FILLED -> {
-                        // killer560, 2026-10-04: "shift all node waypoints down by one so they are actually inside of the
-                        // block that I placed it on top of ... only for the filled setting". Drawn only - the trigger box
-                        // (node.contains) and everything else about the node stay where they were.
+                        // Drawn only: the trigger box (node.contains) and everything else about the node stay where they were.
                         box = filledDisplayBox(box);
                         filledBox(fill, fillSlot, box, base + S_FILL);
                         outlineBox(seg, segSlot, segWidth, box, base + S_FULL, thickness);
@@ -464,12 +435,9 @@ public final class AutoRoutesRenderer {
                 }
                 m.fillMid[i] = fillSlot.size;
                 if (node.start) {
-                    // killer560, 2026-10-04: "if something is a start node the outline is filled in so I know it is
-                    // special". Filled in every style; in Filled style, where every node already is, it is filled
-                    // twice as solid so it still stands out.
+                    // A start node is filled in every style; in Filled style it is filled twice as solid so it still stands out.
                     if (style == AutoRoutesConfig.RenderStyle.CYLINDER && !node.hasBox()) {
-                        // The cylinder's own shape, between its two rings. A box fill put its corners outside the circle
-                        // (killer560: "make sure the fill is only inside the cylinder").
+                        // The cylinder's own shape between its two rings (a box fill put its corners outside the circle).
                         filledCylinder(fill, fillSlot, real, ringRadius, real.y + GROUND_OFFSET,
                                 real.y + Math.max(GROUND_OFFSET, height), RING_SEGMENTS, base + S_START45);
                     } else {
@@ -482,11 +450,8 @@ public final class AutoRoutesRenderer {
                 m.bounds[i] = bounds(seg, m.lineStart[i], m.lineEnd[i], fill, m.fillStart[i], m.fillEnd[i], real)
                         .inflate(CULL_MARGIN);
 
-                // AP3's numbering (killer560, 2026-10-04: "the same node numbering system per room"): 1-based
-                // position in the room's own list, the same number /ar list prints and /ar delete|remove take, so
-                // deleting #2 makes the old #3 read #2. Shown always while Show Node Numbers is on, as AP3's are;
-                // edit mode shows the label even with it off. node.modifierTag() appends " [start]" /
-                // " [await ...]" - the same tag /ar list shows.
+                // AP3's numbering: 1-based position in the room's own list (what /ar list prints and /ar delete takes). Shown while Show Node
+                // Numbers is on, or in edit mode; node.modifierTag() appends the same tag /ar list shows.
                 String text = (numbers ? "#" + (i + 1) + " " : "") + node.type.label() + node.modifierTag()
                         + (route.pathMissingPartner(node) ? " [missing a path]" : "");
                 m.labels[i] = text;
@@ -523,8 +488,7 @@ public final class AutoRoutesRenderer {
                     m.postFill[i] = new RangeReplay(m, false, m.fillMid[i], m.fillEnd[i]);
                 }
             }
-            // 26.3: a label not measured yet was estimated inside the render pass (McRender.textWidth); build again
-            // next frame, once it has been measured, so its cull box is exact. Never true on 26.2.
+            // 26.3: a label not measured yet was estimated inside the render pass; build again next frame so its cull box is exact.
             m.provisional = McRender.textWidthEstimates() != estimatesBefore;
             return m;
         }
@@ -675,12 +639,8 @@ public final class AutoRoutesRenderer {
     }
 
     /**
-     * Each 4-float color as the ARGB int whose {@code BufferBuilder.setColor(int)} writes the same four bytes as
-     * {@code setColor(r, g, b, a)}: VertexConsumer's {@code setColor(float x4)} is {@code setColor((int) (r * 255f), ...)}
-     * and BufferBuilder writes those as bytes R, G, B, A (four {@code memPutByte}, each an FFM segment on Java 25 -
-     * the largest allocation left under the replay, JFR 2026-10-16); {@code setColor(int)} is {@code memPutInt} of
-     * {@code toABGR(argb)}, the same bytes in the same order on a little-endian or a big-endian machine (javap, both
-     * versions).
+     * Each 4-float color as the ARGB int whose {@code BufferBuilder.setColor(int)} writes the same four bytes as {@code setColor(r, g, b, a)},
+     * without the four per-byte FFM puts.
      */
     static int[] pack(float[] rgba) {
         int[] out = new int[rgba.length / 4];
@@ -695,11 +655,8 @@ public final class AutoRoutesRenderer {
     }
 
     /**
-     * Render-thread scratch for the replays. {@code VertexConsumer.addVertex(Matrix4fc, x, y, z)} is
-     * {@code addVertex(matrix.transformPosition(x, y, z, new Vector3f()))} and {@code setNormal(Pose, x, y, z)} is
-     * {@code setNormal(pose.transformNormal(x, y, z, new Vector3f()))} (javap, 26.1.2 and 26.2 alike): a Vector3f per
-     * vertex and another per normal, 48 bytes a line vertex. {@code BufferBuilder} overrides neither, so for a plain
-     * BufferBuilder the replay makes the same two JOML calls into these and hands over the same floats.
+     * Render-thread scratch for the replays: for a plain BufferBuilder the replay does the same two JOML calls as
+     * {@code addVertex(Matrix4fc, ...)} / {@code setNormal(Pose, ...)} into these instead of allocating a Vector3f per vertex.
      */
     private static final org.joml.Vector3f POS = new org.joml.Vector3f();
     private static final org.joml.Vector3f NORMAL = new org.joml.Vector3f();
@@ -710,13 +667,9 @@ public final class AutoRoutesRenderer {
     }
 
     /**
-     * True where shapes must keep their own submissions (26.2). 26.1.2's mod batch ({@code McRender}) keeps one buffer
-     * per render type for the whole event, so one pass per type fills each buffer exactly as the per-shape calls did.
-     * 26.2's custom-geometry renderer merges only CONSECUTIVE submissions of one type into a draw, and sorts each
-     * translucent fill draw on its own (javap, {@code RenderTypeFeatureRenderer$Group.getVertexBuilder}): one pass per
-     * type there blended overlapping fills in a different order (95-perf-ar-render shots, 18,151 px on Filled), so 26.2
-     * keeps the old sequence - per node its fill, its lines, its start fill - replaying cached ranges.
-     * {@code CALLBACK_RUNS_LATER} is exactly the 26.2 side of that difference.
+     * True where shapes must keep their own submissions (26.2): its custom-geometry renderer merges only CONSECUTIVE submissions of one
+     * type and sorts each translucent fill draw on its own, so one pass per type blends overlapping fills differently. 26.3 keeps one
+     * buffer per render type for the whole event. {@code CALLBACK_RUNS_LATER} is the 26.2 side of that difference.
      */
     private static final boolean PER_SHAPE = McRender.CALLBACK_RUNS_LATER;
 
@@ -792,8 +745,7 @@ public final class AutoRoutesRenderer {
                 float ex = seg[o + 3], ey = seg[o + 4], ez = seg[o + 5];
                 float dx = ex - sx, dy = ey - sy, dz = ez - sz;
                 if (fast) {
-                    // VertexConsumer.addVertex(Pose, ...) / setColor(float x4) / setNormal(Pose, ...) exactly, minus
-                    // their new Vector3f and the per-byte color puts.
+                    // VertexConsumer.addVertex(Pose, ...) / setColor(float x4) / setNormal(Pose, ...) exactly, minus the new Vector3f and per-byte color puts.
                     int col = packed[c >> 2];
                     pose.transformNormal(dx, dy, dz, nv);
                     mat.transformPosition(sx, sy, sz, v);
@@ -843,20 +795,15 @@ public final class AutoRoutesRenderer {
         }
     }
 
-    /** Lifts a face this far off any block face it lies on, so the fill draws in front of the block instead of
-     *  z-fighting with it. */
+    /** Lifts a face this far off any block face it lies on, so the fill does not z-fight. */
     private static final double FACE_EPSILON = 0.002;
 
-    /** Filled style's drawn box: the whole block the node was placed on top of (full height, the node's width),
-     *  pushed out by {@link #FACE_EPSILON} on every side. Moving the node's own box down a block left a 0.1-high
-     *  slab buried at the bottom of that block at the default height - invisible on a normal floor. */
+    /** Filled style's drawn box: the whole block the node was placed on top of, pushed out by {@link #FACE_EPSILON} on every side. */
     private static AABB filledDisplayBox(AABB box) {
         return new AABB(box.minX, box.minY - 1.0, box.minZ, box.maxX, box.minY, box.maxZ).inflate(FACE_EPSILON);
     }
 
-    /** This node's place in its tile's stack - AP3's {@code Ap3Renderer.stackIndex} lift, but counted in FIRING
-     *  order ({@link Route#stackOf}, the same tile test playback uses), so the labels read bottom-up in the order
-     *  the stack goes off. A lone node is 0. */
+    /** This node's place in its tile's stack, counted in FIRING order ({@link Route#stackOf}), so the labels read bottom-up in that order. A lone node is 0. */
     private static int stackIndex(Route route, RouteNode me) {
         return Math.max(0, route.stackOf(me).indexOf(me));
     }
@@ -953,11 +900,8 @@ public final class AutoRoutesRenderer {
     private static float[] breakerScratchRgba = new float[0];
 
     /**
-     * killer560: "blocks that will be broken by any node get a faint highlight while in edit mode". Air (already broken)
-     * is red, a standing block white - the DB editor. How they are drawn is the Auto Routes tab's Breaker Block
-     * Display and Breaker Block Style (2026-10-06), through Breaker Aura's own draw ({@code BreakerAuraFeature
-     * .drawPickBoxes}): Highlight is depth-tested, Waypoint draws through walls and is culled to the render distance
-     * (horizontal, from the camera) before any world lookup, as Breaker Aura's is.
+     * Edit mode highlights every block a breaker node will break (air = red, standing = white), through Breaker Aura's own draw
+     * ({@code BreakerAuraFeature.drawPickBoxes}): Highlight is depth-tested, Waypoint draws through walls culled to the render distance.
      */
     private static void renderBreakerBlocks(LevelRenderContext ctx, Minecraft client, Route route, RouteCoords.Frame frame,
                                             int shift) {
@@ -979,7 +923,7 @@ public final class AutoRoutesRenderer {
         AABB[] boxes;
         float[] rgba;
         if (McRender.CALLBACK_RUNS_LATER) {
-            // On 26.2 the draw callbacks run later in the frame (WorldRenderUtils.renderOutlineBoxes): fresh arrays.
+            // On 26.2 the draw callbacks run later in the frame: fresh arrays.
             boxes = new AABB[total];
             rgba = new float[total * 4];
         } else {

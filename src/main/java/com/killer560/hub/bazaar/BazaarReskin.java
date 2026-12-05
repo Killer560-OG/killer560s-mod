@@ -25,31 +25,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hypixel's real Bazaar menus drawn as the Bazaar screen ({@link BazaarView}), the same screen /killer560bz opens.
- * <p>
- * It stays a real interaction with the real container. {@link BazaarPages} decides which menu is open from its title
- * and items; the chest is hidden ({@code bazaar/mixin}) and the view draws the menu's items as rows, cards and buttons
- * that remember their slot. A press on one sends exactly ONE {@code handleContainerInput} for that slot (the button
- * pressed, QUICK_MOVE with shift) - the packet the same press on Hypixel's chest sends - and only through
- * {@link #sendClick}, which refuses when the menu changed since it was read or the slot no longer holds what was drawn.
- * The one click that is not a press of his is {@link BazaarFollowUp}'s, the direct follow-up to one.
- * <p>
- * <b>No flash between pages</b> (killer560, 2026-10-07: "Swapping pages in it does this reloading thing"). Each page
- * Hypixel sends is a new container screen whose items arrive a moment later. While the new one is not yet read, the
- * view keeps drawing the page that was on screen - the same frame, inert to clicks - and swaps to the new page the frame
- * it is classified, with the header, tabs, recents and bottom bar never moving. Hypixel's chest is never shown in
- * between, and neither is an empty panel. A menu that turns out to be one the reskin does not know goes to Hypixel's GUI
- * after a short grace.
- * <p>
- * Falls back to Hypixel's own GUI, untouched, for any menu {@link BazaarPages} cannot map, while the Hypixel Menu key
- * (Left Alt by default) is held, after the "Hypixel menu" button in the header, and with the Bazaar off (one switch for
- * the browser and this reskin since 2026-10-11). Input listeners register in a phase BEFORE Fabric's default and drawing
- * AFTER it (see docs/LESSONS-GUI.md).
- * <p>
- * <b>The cheat build's Bazaar flipper</b> (killer560, 2026-10-11: "have reskin work at the same time"): the reskin keeps
- * drawing while it runs. The flipper reads and clicks the real menu underneath ({@code handleContainerInput}, never
- * through this view), so nothing here is in its way; the view only shows each page it reaches. A press or key on the
- * view while it runs does not act on the page - it no longer stops the flipper (only Escape and the Emergency Cancel Key do, 2026-11-01); Escape still closes.
+ * Hypixel's real Bazaar menus drawn as the Bazaar screen ({@link BazaarView}). The container stays real: {@link BazaarPages} decides which menu is open, the chest is hidden ({@code bazaar/mixin}), and a press sends exactly ONE {@code handleContainerInput} for its slot,
+ * only through {@link #sendClick} (refused when the menu changed or the slot no longer holds what was drawn); the one other click is {@link BazaarFollowUp}'s. A new page keeps the previous one drawn (inert to clicks) until it is classified, so there is no flash between pages.
+ * An unmappable menu goes to Hypixel's GUI after a short grace, as with the Hypixel Menu key held, the header button or the Bazaar off. Input listeners register BEFORE Fabric's default phase, drawing AFTER it (docs/LESSONS-GUI.md). The cheat build's flipper clicks the real menu underneath; a press or key on the view does not act.
  */
 public final class BazaarReskin {
 
@@ -358,8 +336,7 @@ public final class BazaarReskin {
             return true;
         }
         if (com.killer560.hub.bazaarflip.BazaarFlipFeature.isRunning()) {
-            // A press while the flipper drives this menu is never a click on its page (and no longer stops it: only Escape
-            // and the Emergency Cancel Key do, macrostop/MacroStop).
+            // A press while the flipper drives this menu is never a click on its page.
             return false;
         }
         if (st.frozen) {
@@ -370,9 +347,7 @@ public final class BazaarReskin {
     }
 
     /**
-     * The only place the Bazaar talks to the server through a menu: one container click on {@code slot}. Refused
-     * (nothing sent, false) when the menu changed since it was read, the screen is not the one drawn, or the slot no
-     * longer holds {@code expected}.
+     * The only place the Bazaar talks to the server through a menu: one container click on {@code slot}. Refused (nothing sent, false) when the menu changed since it was read, the screen is not the one drawn, or the slot no longer holds {@code expected}.
      */
     static boolean sendClick(State st, int slot, ItemStack expected, int button, boolean shift, String label) {
         Minecraft mc = Minecraft.getInstance();

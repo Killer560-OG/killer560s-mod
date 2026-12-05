@@ -15,13 +15,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Auto Routes' await: our own right click on a block. {@code public InteractionResult useItemOn(LocalPlayer,
- * InteractionHand, BlockHitResult)} (javap-verified on the 26.1.2 and 26.2 merged jars) is where vanilla's right click
- * and every block click in this mod go. Read-only, at RETURN: a FAIL there is a click refused client-side (edit mode's
- * breaker picking, a block outside the world border) and sent no packet, so it is not counted.
- * <p>
- * Also {@code useItem(Player, InteractionHand)} and {@code attack(Player, Entity)} (same jars): a use or hit of ours,
- * which is what a crypt or prince kill is attributed to.
+ * Auto Routes' await: our own right click on a block ({@code useItemOn}, where vanilla's and every block click in
+ * this mod go). Read-only, at RETURN: a FAIL is a click refused client-side that sent no packet, so it is not counted.
+ * Also {@code useItem} and {@code attack}: a use or hit of ours, which a crypt or prince kill is attributed to.
  */
 @Mixin(MultiPlayerGameMode.class)
 public abstract class AwaitEventsGameModeMixin {

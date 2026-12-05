@@ -10,22 +10,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * What HE does when he breaks blocks by hand, counted the same way Breaker Aura counts itself.
- * <p>
- * killer560 (2026-09-24): "Can you add in somethign to see how it looks when I break them normally. I swear me
- * holding break breaks faster than the auto breaker."
- * <p>
- * He is probably right, and this is the only way to settle it - three explanations for the aura's speed have
- * already died tonight (the action gate was not starving it, there were no wasted ticks, and its reach already
- * beats the), every one of them killed by a measurement rather than by an argument. So rather than reason
- * about what vanilla does when the attack key is held, this counts it.
- * <p>
- * It measures, it does not act: nothing here sends a packet or changes what the game does. Vanilla's own
- * {@code startDestroyBlock} is the hook, so what is counted is exactly what his hand produced.
- * <p>
- * The tally is deliberately in the same shape and the same units as the aura's, so the two lines can be read
- * against each other: ticks held, blocks broken, blocks a second, and the ceiling of 20 a second that one break
- * per client tick allows.
+ * What HE does when he breaks blocks by hand, counted the same way Breaker Aura counts itself (ticks held, blocks broken,
+ * blocks a second, the 20 a second ceiling), so the two lines can be read against each other. Measures only: nothing here
+ * sends a packet. Vanilla's own {@code startDestroyBlock} is the hook, so it counts exactly what his hand produced.
  */
 public final class ManualBreakMonitor {
 

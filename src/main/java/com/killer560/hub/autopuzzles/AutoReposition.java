@@ -7,16 +7,10 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * Java port of: etherwarp onto a standing spot. Sequence:
- * swap to Aspect of the Void/End, hold sneak (+2 tick delay if it wasn't held), optionally wait until standing still,
- * use the item aimed at the spot's visible face ({@link AutoPuzzleUtil#etherwarpDirection}), wait until
- * {@code player.at(spot)}, then either swap to the shortbow (bow puzzles - sneak stays held) or release
- * sneak and wait 2 ticks. Additions for safety: gated on the "Etherwarp Reposition" toggle by callers, a 40-tick
- * arrival timeout, and the held item is re-checked to be the AOTV right before use.
- * <p>
- * Since 2026-10-15 every auto runs it with no fixed waits ({@link #nextTick}, killer560: automation acts the very next
- * tick and matches a human's packets): the 2-tick sneak wait, the 2 ticks after a landing and the gate's 6-tick
- * teleport settle are gone, and only what a server must have heard first is waited for - one tick.
+ * Etherwarp onto a standing spot: swap to Aspect of the Void/End, sneak, use the item aimed at the spot's visible face
+ * ({@link AutoPuzzleUtil#etherwarpDirection}), wait for arrival, then swap to the shortbow (bow puzzles) or release
+ * sneak. Callers gate it on "Etherwarp Reposition"; a 40-tick arrival timeout and a held-item recheck are added.
+ * Every auto runs it with no fixed waits ({@link #nextTick}): only what a server must hear first is waited for.
  */
 final class AutoReposition {
 
@@ -46,12 +40,9 @@ final class AutoReposition {
     private String lastRefusal;
 
     /**
-     * No fixed waits (Auto Water, killer560 2026-10-15: "it flicks the levers very late"): the tick a warp is started the
-     * sneak goes down AND the body turns to the warp's look, so that tick's own input and movement packets tell the server
-     * both, and the use goes the very next tick - the least a server needs to hear a sneak before a use, and the look
-     * before a use that follows a block click ({@code util/RightClick}). Arrival lets go of sneak and ends the warp in the
-     * same tick; the caller's own "not while sneaking" check covers the one tick the release takes to be heard.
-     * The default (the sequence) is +2 ticks after the sneak, a turn-first tick, and 2 ticks after the landing.
+     * No fixed waits: the tick a warp starts, the sneak goes down and the body turns to the warp's look, so both reach the
+     * server with that tick's packets and the use goes the next tick. Arrival lets go of sneak and ends the warp in the same
+     * tick. The default sequence is +2 ticks after the sneak, a turn-first tick, and 2 ticks after the landing.
      */
     private final boolean nextTick;
     /** Aim taken at {@link #start} in {@link #nextTick} mode, from {@link #aimFrom}: used for the use if he has not moved. */
@@ -75,9 +66,8 @@ final class AutoReposition {
     private long useNotBefore = Long.MIN_VALUE;
 
     /**
-     * Holds the next use until this ActionGate tick. Auto Water's lever click goes between an unshift and a reshift, and
-     * a warp used the very next tick was dropped by Hypixel 83-87% of the time on killer560's 2026-11-30 runs (each one
-     * resent 6-10 ticks later); two ticks after the click every one landed (puzzle-audit-1130).
+     * Holds the next use until this ActionGate tick. Auto Water's lever click goes between an unshift and a reshift, and a
+     * warp used the very next tick was usually dropped by Hypixel; two ticks after the click every one landed.
      */
     void useNotBefore(long tick) {
         useNotBefore = tick;
@@ -85,8 +75,7 @@ final class AutoReposition {
 
     /**
      * No landing can have come yet: the server has sent no position since the use, and he is where he used it or straight
-     * below it (falling). His Hypixel run 2026-11-18 17:25:05 (Creeper Beams melee): a warp used in the air after a hit got
-     * no landing, and the old "has not moved at all" rule never resent it while he fell, so it waited the 40-tick timeout.
+     * below it (falling). A "has not moved at all" rule never resent a warp used in the air while he fell.
      */
     private boolean onlyFell(LocalPlayer player) {
         net.minecraft.world.phys.Vec3 p = player.position();
@@ -152,9 +141,8 @@ final class AutoReposition {
     }
 
     /**
-     * The same with the look given by the caller ({@code aim} = {yaw, pitch}), used for the use as long as he has not
-     * moved since this call; null computes it as above. Auto Ice Fill passes a look that lands on its tile from every eye
-     * height Hypixel's etherwarp was seen casting from (icefillbugs-1118).
+     * The same with the look given by the caller ({@code aim} = {yaw, pitch}), used as long as he has not moved since this
+     * call; null computes it as above. Auto Ice Fill passes a look that lands on its tile from every eye height.
      */
     boolean start(Minecraft client, BlockPos target, boolean bowAfter, boolean stand, boolean awaitStandStill, float[] aim) {
         LocalPlayer player = client.player;
@@ -345,13 +333,8 @@ final class AutoReposition {
                 } else if (nextTick && !resent && usePos != null && onlyFell(player)
                         && com.killer560.hub.util.ActionGate.currentTick() - useTick
                         >= resendTicks() + com.killer560.hub.util.ServerLag.ticksSince(warpLag)) {
-                    // No landing by the time one is due (the measured round trip, doubled, and any server stall since):
-                    // the use was dropped, so it goes again now rather than after the 40-tick timeout and a fresh start.
-                    // His Hypixel run 2026-10-18 19:25:14 and 19:25:17: two warps a tick after a lever click got no
-                    // landing, each was resent 42 ticks later with the same look and landed 2 ticks after, and the levers
-                    // they were for went 22 and 43 ticks late - the water's timing was gone. Once only per warp; still
-                    // nothing after that and the full timeout applies. No server position came (onlyFell), so a late
-                    // landing of the first use cannot have happened yet; the second is aimed from where he is now.
+                    // No landing by the time one is due (the measured round trip, doubled, plus any server stall): the use was dropped, so
+                    // it goes again now, once per warp, aimed from where he is now. After that the full timeout applies.
                     resent = true;
                     resends++;
                     LOGGER.info("[AutoPuzzles] {}: no landing on {} {} tick(s) after the use (landings take {}) - sending "

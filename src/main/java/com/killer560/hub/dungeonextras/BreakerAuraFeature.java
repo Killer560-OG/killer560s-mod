@@ -31,30 +31,17 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Breaker Aura (cheat build) - while holding a DUNGEONBREAKER with charges, breaks the blocks he has PICKED (pick
- * key) once they are within Reach of his eyes - ahead, to the side, or under his feet. Nothing unpicked is ever
- * broken: the automatic path sweep, Side Reach and the "Only Picked Blocks" switch were removed 2026-10-05
- * (killer560: "the aura shouldn't randomly grab blocks, only ones I have selected").
- * <p>
- * Sources: auto-db tick loop (charges cap per cycle, eye-to-center reach, skip
- * recently-attempted positions) and {@code AuraManager.breakBlock(immediate = true)} (one
- * {@code START_DESTROY_BLOCK} sent through {@code MultiPlayerGameMode#startPrediction} + main-hand swing, 6-tick
- * cooldown); the reference {@code VecUtils.getHitResult} for the face; target validity = the reference
- * {@code Dungeon.isProtectedBlock} (any block entity, or {@code blacklistedDBBlocks}) plus the reference
- * {@code BreakerHelper.kt} (player heads, obsidian excluded from zero-ping). Charges are read from lore exactly like
- * {@code DungeonBreakerFeature} ("Charges: N/M"), with locally-spent charges subtracted until the lore changes.
+ * Breaker Aura (cheat build): while holding a DUNGEONBREAKER with charges, breaks the blocks the player has PICKED (pick key)
+ * once they are within Reach of the eyes. Nothing unpicked is ever broken. Each dig is one {@code START_DESTROY_BLOCK} through
+ * {@code MultiPlayerGameMode#startPrediction} plus a main-hand swing. Charges are read from lore ("Charges: N/M"), with locally
+ * spent charges subtracted until the lore changes.
  */
 public final class BreakerAuraFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeonextras");
     /**
-     * How long a block that was just attempted is left alone. FOUR ticks, not thirty.
-     * <p>
-     * It was 1500 ms. A break that did not take - the server disagreed, or the packet landed a tick early - then
-     * sat out thirty ticks before being tried again, while he stood in front of a block that was plainly still
-     * there. Neither vanilla nor the reference has anything like it: the reference simply re-targets the nearest block that is not
-     * air, every tick, so a failed break is retried immediately. This only exists to stop the same block being
-     * hammered while the server is still answering, and four ticks is enough for that.
+     * How long a block that was just attempted is left alone: four ticks, enough to stop it being hammered while the
+     * server is still answering, short enough that a break that did not take is retried at once.
      */
     private static final long RETRY_MS = 200L;
 
@@ -65,8 +52,7 @@ public final class BreakerAuraFeature {
             Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.END_PORTAL_FRAME, Blocks.END_PORTAL,
             Blocks.PISTON, Blocks.PISTON_HEAD, Blocks.STICKY_PISTON, Blocks.MOVING_PISTON,
             Blocks.LEVER, Blocks.STONE_BUTTON, Blocks.PLAYER_HEAD, Blocks.PLAYER_WALL_HEAD);
-    // Obsidian left this list 2026-10-05 (killer560: "breaker aura should be able to add obsidian as well"). Since
-    // 2026-10-19 it is dug over time and never zero-pinged - see OBSIDIAN below.
+    // Obsidian is not here: it is dug over time and never zero-pinged (see OBSIDIAN below).
 
     private static final Map<BlockPos, Long> RECENT = new HashMap<>();
     /** The block-prediction sequence of each RECENT dig: it is dug again only once the server has acked that sequence
@@ -75,9 +61,8 @@ public final class BreakerAuraFeature {
     /** A retry with no ack (a server that never sends one) still goes, this long after the dig. */
     private static final long RETRY_FALLBACK_MS = 1500L;
     /**
-     * The obsidian block being dug, if any. Obsidian is not broken by one START like every other block (killer560,
-     * 2026-10-19: it takes time): it is held as a hand holds it until the server's block update says it is gone, and no
-     * other dig goes out meanwhile - a START for another block would end it on the server. See ObsidianDig.
+     * The obsidian block being dug, if any. Obsidian takes time: it is held until the server's block update says it is
+     * gone, and no other dig goes out meanwhile (a START for another block would end it). See ObsidianDig.
      */
     private static final com.killer560.hub.dungeonbreaker.ObsidianDig OBSIDIAN =
             new com.killer560.hub.dungeonbreaker.ObsidianDig(LOGGER, "[DungeonExtras] Breaker Aura");
@@ -85,12 +70,9 @@ public final class BreakerAuraFeature {
     private static boolean selectKeyWasDown;
     private static int cooldownTicks = 0;
     /**
-     * How much further than the break reach a picked block may be and still arm the hand swap (blocks).
-     * <p>
-     * Sized so the settling window is spent before he arrives rather than after: at a sprint he covers a little
-     * under a block a tick, so a block and a half is a tick or two of warning at the swap delays this allows
-     * (1-20 ticks, his own is 1). It only ever brings the swap FORWARD - nothing outside the real reach is ever
-     * broken, and with Auto Swap off it does nothing at all.
+     * How much further than the break reach a picked block may be and still arm the hand swap (blocks), so the
+     * settling window is spent before arrival: a sprint covers a little under a block a tick. It only brings the swap
+     * forward; nothing outside the real reach is broken, and with Auto Swap off it does nothing.
      */
     private static final double PRE_SWAP_REACH_MARGIN = 1.5;
     private static int lastLoreCharges = -1;
@@ -98,7 +80,7 @@ public final class BreakerAuraFeature {
     private static boolean wasActive = false;
     private static ClientLevel editLevel;
 
-    // ---- logging only (2026-10-19 logging pass): nothing below changes what the aura does --------------------------
+    // Logging only: nothing below changes what the aura does.
     /** Blocks sent this run, watched for the server's answer: pos -> {session tick sent, zero ping 1/0}. */
     private static final Map<BlockPos, long[]> SENT_WATCH = new HashMap<>();
     /** How long a sent block is watched before its outcome is logged as "no change". */
@@ -220,10 +202,8 @@ public final class BreakerAuraFeature {
         }
     }
 
-    // ---- Auto Swap (killer560, 2026-09-20: "an option to make it swap to the breaker or not swap to the breaker
-    // automatically ... If it swaps automatically it should whenever the blocks are in range swap to the breaker and
-    // then break them"). A slot change and a block break on the same tick is not a thing a hand does, so the swap
-    // arms a configurable delay and the first break only goes out once that delay has run down.
+    // Auto Swap: a slot change and a break never share a tick, so the swap arms a configurable delay and the first
+    // break only goes out once it has run down.
     private static int swappedFromSlot = -1;
     /** The slot Auto Swap put the breaker in; a hand moved off it by anything else is not swapped back. */
     private static int swappedToSlot = -1;
@@ -253,11 +233,8 @@ public final class BreakerAuraFeature {
     }
 
     //
-    // killer560 chose to keep one break a tick and get the speed back from the ticks that are being wasted
-    // (2026-09-23), so the first thing needed is to know which ticks those are. The ceiling is 20 a second (the
-    // action gate allows one automated interaction per client tick); his last run managed 6-10. This counts every
-    // tick the aura was live and had something it wanted to break, and says where each one went, once every five
-    // seconds and only while it is actually working.
+    // Census of wasted ticks: the ceiling is 20 breaks a second (one automated interaction per client tick). Counts
+    // every tick the aura was live with something to break and says where each went, every five seconds, only while working.
     private static long censusFrom;
     private static int cTicks, cSent, cGate, cAim, cWindow, cNoFace, cCooldown, cSwapWait, cOutOfReach, cObsidian;
 
@@ -353,13 +330,9 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * The pick key: look at a block and press it to mark it for breaking; press it again on a marked block to
-     * unmark it. killer560 (2026-09-23): "I should have a keybind to select blocks. If a block is selected it will
-     * be broken... if i press the keybind on a selected block then it unbinds it."
+     * The pick key: look at a block and press it to mark it for breaking; press it again on a marked block to unmark it.
      * <p>
-     * Does nothing while the aura is switched off (killer560, 2026-11-11: "you cannot add breaker aura blocks if the
-     * setting is off"), so a stray press cannot add blocks; unbound by default like every other key in this mod.
-     * It does nothing while a screen is open, so typing cannot mark blocks.
+     * Does nothing while the aura is switched off or a screen is open, so a stray press or typing cannot mark blocks.
      */
     private static void tickSelectKey(Minecraft client) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
@@ -419,28 +392,16 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * Draw the picked blocks, so choosing them is something he can see rather than something he has to remember.
-     * Orange, like the rest of this mod's world markers. Outlined by default so he can still see the block he picked;
-     * Fill / Filled Outline and the through-walls Waypoint display are settings (2026-10-06). Only in a dungeon, and only while Breaker Aura is switched on or the list is being
-     * edited - there is no point drawing a wall he marked three floors ago.
-     *
-     * <p>This used to say "while the pick key is bound", which is what the code below no longer does and
-     * must not go back to doing: the key defaults to semicolon, so that read as "always".
+     * Draw the picked blocks. Outlined by default; Fill / Filled Outline and the through-walls Waypoint display are
+     * settings. Only in a dungeon, and only while Breaker Aura is switched on or the list is being edited.
      */
     static void onWorldRender(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        // The select key DEFAULTS to semicolon, so "enabled, or a select key is bound" was true out of the
-        // box and this render callback ran in every world - the lobby, the hub, a skyblock island - walking
-        // up to MAX_PICKED (4000) blocks per frame for a dungeon feature. Being in a dungeon is the real
-        // condition; the picker is no use anywhere else.
+        // Being in a dungeon is the real condition: elsewhere this would walk up to MAX_PICKED (4000) blocks a frame for nothing.
         if (!com.killer560.hub.secrets.DungeonState.isInDungeon()) {
             return;
         }
-        // Drawn only when the feature is ON, or when he is editing the list.
-        //
-        // killer560 (2026-09-29): "I shouldnt be able to see breaker blocks while the setting is off." The old
-        // condition was "enabled, OR a select key is bound" - and the select key defaults to semicolon, so a
-        // bound key was the normal state and the boxes were drawn with the feature switched off.
+        // Drawn only when the feature is ON, or when the list is being edited.
         if (!cfg.isBreakerAuraEnabled() && !cfg.isBreakerAuraEditMode()) {
             return;
         }
@@ -450,9 +411,8 @@ public final class BreakerAuraFeature {
         }
         double reachSq = cfg.getBreakerAuraReach() * cfg.getBreakerAuraReach();
         Vec3 eye = client.player.getEyePosition();
-        // Display (2026-10-06): HIGHLIGHT is the original look - depth-tested, every loaded pick. WAYPOINT draws
-        // through walls, and is culled to the render distance (horizontal, from the camera) BEFORE any world
-        // lookup, so a 4000-pick config far away costs arithmetic only.
+        // HIGHLIGHT is depth-tested, every loaded pick. WAYPOINT draws through walls and is culled to the render
+        // distance (horizontal, from the camera) BEFORE any world lookup, so a far 4000-pick config costs arithmetic only.
         boolean waypoint = cfg.getBreakerAuraDisplay() == DungeonExtrasConfig.BreakerDisplay.WAYPOINT;
         DungeonExtrasConfig.BreakerStyle style = cfg.getBreakerAuraStyle();
         List<BlockPos> picks = selectedBlocks();
@@ -543,20 +503,11 @@ public final class BreakerAuraFeature {
         }
     }
 
-    // onWorldRender calls selectedBlocks() every frame and the planner calls it every tick, but the picked-block
-    // Set only changes on a pick, an unpick, a clear or a config switch - so re-parsing every "x,y,z" string every
-    // frame was pure waste (found in the 2026-09-27 FPS pass).
-    //
-    // Invalidated on BreakerAuraStore's own VERSION counter (2026-09-27: picks moved into BreakerAuraStore so
-    // Breaker Aura configs can be swapped "just like the auto routes can swap" - killer560). That counter is
-    // bumped on every load/select/pick/unpick/clear, including a config switch, which never swaps the Set's
-    // identity (the active file is reloaded INTO the same store slot) - so identity alone would have kept this
-    // cache pointed at the OLD config's blocks after switching, exactly the bug a plain identity+size check
-    // already had for an unpick-then-pick within one config (see the 2026-09-27 FPS pass note this replaces).
+    // The picked set only changes on a pick, unpick, clear or config switch, so the parsed result is cached, invalidated on
+    // BreakerAuraStore's VERSION counter (identity alone is not enough: a config switch reloads INTO the same store slot).
     private static int selectedBlocksCacheVersion = -1;
     private static List<BlockPos> selectedBlocksCache = List.of();
-    /** The drawn box of each pick, same order as {@link #selectedBlocksCache}, built with it - the renderer used to
-     *  allocate two AABBs per pick per frame. Immutable once published, so a draw callback may hold them. */
+    /** The drawn box of each pick, same order as {@link #selectedBlocksCache}, built with it. Immutable once published, so a draw callback may hold them. */
     private static AABB[] selectedBoxesCache = new AABB[0];
 
     /** Every picked block IN THE ACTIVE CONFIG, for the renderer and the planner. */
@@ -591,10 +542,9 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * Put the breaker in his hand and start the settling window. A slot change cannot be followed by a break on
-     * the same tick - the server has to see the held item change first - so THIS tick is the first tick of the
-     * wait, hence the minus one: a delay of 1 used to mean swap, wait, break, which is two ticks for a setting
-     * of one (the same off-by-one already fixed on the cooldown).
+     * Put the breaker in his hand and start the settling window. A slot change cannot be followed by a break on the
+     * same tick (the server has to see the held item change first), so THIS tick is the first tick of the wait,
+     * hence the minus one.
      */
     private static void armSwap(LocalPlayer player, DungeonExtrasConfig cfg, int selected, int breakerSlot) {
         if (swappedFromSlot < 0) {
@@ -613,17 +563,8 @@ public final class BreakerAuraFeature {
 
     /**
      * Squared distance from the eye to the NEAREST POINT OF THE BLOCK, which is what the server measures a break
-     * against - not the distance to the block's center, which is what this used to ask for.
-     * <p>
-     * killer560 (2026-09-23): "It is still struggling to break blocks as i run into them. I shouldnt be outmoving
-     * them but I dont know." He was not outmoving them; they were being called out of range while the server would
-     * have allowed them. A center is up to half a block further away on each axis, so the error grows with every
-     * axis he is offset on - and a wall he runs at is offset on all three, because he is beside it, below it and
-     * approaching it at once.
-     * <p>
-     * Measured on his own picks (the ten-block wall at x 53-56, y 132-133, z 142) walking in along -z at x 54.5
-     * with his feet at y 131: standing four blocks out, the center test finds 2 of the 10 in reach and this one
-     * finds all 10. That is the whole wall available on the tick he arrives instead of two blocks of it.
+     * against, not to its center (up to half a block further on each axis, so a wall approached from the side and
+     * below would be called out of range while the server allows it).
      */
     private static double eyeToBlockSq(Vec3 eye, BlockPos pos) {
         double cx = Math.max(pos.getX(), Math.min(eye.x, pos.getX() + 1.0));
@@ -641,8 +582,8 @@ public final class BreakerAuraFeature {
 
     static void onClientTick(Minecraft client) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        // Edit Mode ends by itself when he leaves the world he turned it on in (killer560, 2026-11-11: "Yes, auto off"),
-        // so a forgotten Edit Mode never leaves the picks drawn while the aura is off.
+        // Edit Mode ends by itself when he leaves the world it was turned on in, so a forgotten Edit Mode never leaves
+        // the picks drawn while the aura is off.
         if (cfg.isBreakerAuraEditMode()) {
             if (editLevel == null) {
                 editLevel = client.level;
@@ -662,12 +603,8 @@ public final class BreakerAuraFeature {
         if (!cfg.isBreakerAuraRespectEditMode() || !isRouteEditModeActive()) {
             tickSelectKey(client);
         }
-        // EDIT MODE breaks nothing.
-        //
-        // killer560 (2026-09-29): "There should be a button to toggle edit mode that makes it not break them
-        // for me to add or remove them." Picking above still runs - that is the point of the mode - but the
-        // aura itself stands down, so he can add and remove blocks in a wall without it disappearing as he
-        // works.
+        // EDIT MODE breaks nothing: picking above still runs, but the aura stands down so blocks can be added and
+        // removed from a wall without it disappearing.
         boolean active = cfg.isBreakerAuraEnabled() && !cfg.isBreakerAuraEditMode()
                 && client.player != null && client.level != null
                 && client.gameMode != null && DungeonState.isInDungeon() && inBoss();
@@ -698,9 +635,8 @@ public final class BreakerAuraFeature {
         }
         lastInactiveWhy = null;
         watchSent(client.level);
-        // killer560 (2026-09-20): "It needs an edit mode where when I am in the edit mode, the breaker aura will not
-        // work." Placing route nodes means right-clicking blocks you are standing next to, which is exactly what the
-        // aura wants to chew through. Auto Routes owns the only real edit mode in the mod; AP3 has none (see notes).
+        // Placing route nodes means right-clicking blocks next to you, which the aura would chew through. Auto Routes
+        // owns the only real edit mode in the mod; AP3 has none.
         if (cfg.isBreakerAuraRespectEditMode() && isRouteEditModeActive()) {
             OBSIDIAN.abandon(client, "Auto Routes edit mode");
             restoreSlot(client, "edit mode");
@@ -726,7 +662,7 @@ public final class BreakerAuraFeature {
         if (OBSIDIAN.active()) {
             double r = cfg.getBreakerAuraReach();
             // A STOP or restarted START is judged on the look (RotationBreak): a server teleport turns the body off the
-            // block mid-dig, so it waits while the look is turned back (fhb-1117, tp every 30 ticks on experimental Grim).
+            // block mid-dig, so it waits while the look is turned back.
             BlockPos dug = OBSIDIAN.target();
             com.killer560.hub.dungeonbreaker.ObsidianDig.Result res = OBSIDIAN.tick(client, player, r * r,
                     () -> {
@@ -784,11 +720,9 @@ public final class BreakerAuraFeature {
         }
 
         long now = System.currentTimeMillis();
-        // A dig is sent again only once the server has answered it (multibreak-1102). On a fixed 200 ms a busy server's
-        // answer was still on its way: the same block was dug twice more after the server had broken it, and GrimAC
-        // flagged AirLiquidBreak on each (1102-breaker-aura-multibreak-off, 26.2, the server's update 700 ms late). The
-        // server acks a dig's sequence once it has handled it, so a block still standing
-        // once its dig is acked was really refused.
+        // A dig is sent again only once the server has answered it: on a fixed timer a busy server's answer was still
+        // on its way and the block was dug again after it broke, which GrimAC flags as AirLiquidBreak. The server acks a
+        // dig's sequence once handled, so a block still standing after the ack was really refused.
         RECENT.entrySet().removeIf(e -> {
             long age = now - e.getValue();
             if (age <= RETRY_MS) {
@@ -803,35 +737,16 @@ public final class BreakerAuraFeature {
             return due;
         });
 
-        // PICKED BLOCKS ONLY, always. killer560 (2026-10-05): "the aura shouldn't randomly grab blocks, only ones
-        // I have selected." The automatic path sweep (and its Side Reach and "Only Picked Blocks" settings) is
-        // gone; what breaks is exactly what he picked, inside the normal Reach - to his side, ahead, or the block
-        // he is standing on ("If it is selected for breaker aura it should break").
+        // PICKED BLOCKS ONLY: what breaks is exactly what was picked, inside the normal Reach (to the side, ahead, or
+        // the block being stood on).
         double reach = cfg.getBreakerAuraReach();
         List<BlockPos> targets = collectPickedTargets(player, level, reach, now);
         // Blink Charge groups his breaks that come back close together into one catch-up (BlinkCharge.catchUpForOwnBreak).
         com.killer560.hub.blink.BlinkCharge.ownDigsComing(!targets.isEmpty());
 
-        // ARMED ON APPROACH, not on arrival. killer560 (2026-09-23): "The breaker aura seems to not be breaking a
-        // block on the very first tick it is in range. It almost waits a little bit."
-        //
-        // The hand swap used to be considered only once a block was already in reach, and a swap cannot be
-        // followed by a break on the same tick - the server has to see the held item change first. So the first
-        // block of every wall cost the swap tick plus the whole settling window before anything was sent, which
-        // is exactly the hesitation he is describing. Deciding the swap against a slightly longer radius spends
-        // that window while he is still walking in, so the hand is already holding the breaker on the tick the
-        // block actually comes into reach and the break goes out on that tick.
-        //
-        // Only ever WIDENS what arms the hand. What gets broken is still whatever is inside the real reach.
-        // The widened radius decides ONE thing: whether to arm the hand early. It does NOT keep the feature
-        // awake, and it does not count as "something in reach".
-        //
-        // It did both in the first version of this (2026-09-23) and the cost showed up immediately in his log:
-        // 1242 ticks sat in "waiting for a picked block to come into reach", in runs of 380, 357 and 198 ticks -
-        // ten to nineteen seconds at a stretch. His picks are scattered across three parts of the floor and stay
-        // saved between runs, so merely walking within six blocks of any of them held the breaker in his hand and
-        // pulled his hotbar slot back off whatever he had selected. Idle is judged on the real reach, exactly as
-        // it was before, so Swap Back still fires on its own timer.
+        // ARMED ON APPROACH, not on arrival: a swap cannot be followed by a break on the same tick, so the widened radius spends
+        // the settling window while walking in. It decides ONE thing, whether to arm the hand early; idle is judged on the real
+        // reach, so Swap Back still fires on its own timer.
         List<BlockPos> approaching = targets.isEmpty() && autoSwap && selected != breakerSlot
                 ? collectPickedTargets(player, level, reach + PRE_SWAP_REACH_MARGIN, now)
                 : targets;
@@ -848,8 +763,7 @@ public final class BreakerAuraFeature {
             }
             skip(idleWhy);
             // The cooldown is the gap between two breaks, and a tick with nothing to break is part of that gap.
-            // It used to be decremented only past this point, so it FROZE while idle: at a cooldown of 2 or more,
-            // walking up to a fresh wall meant sitting out the remains of a gap that had already elapsed.
+            // It is decremented before the idle return so it cannot freeze while idle.
             if (cooldownTicks > 0) {
                 cooldownTicks--;
             }
@@ -892,45 +806,14 @@ public final class BreakerAuraFeature {
             return;
         }
 
-        // How many go out this cycle, and in what order.
-        //
-        // killer560 (2026-09-23): "Look at how another mod parses multiple blocks and follow it exactly. I trust them."
-        // So this follows other implementations does NOT break several on one tick. Its DungeonBreaker holds a whole set
-        // of blocks and every tick takes `activeBreakerBlocks.minByOrNull { it.distToCenterSqr(playerPos) }` - the
-        // single nearest one - line-of-sight checks it, sends one START_DESTROY_BLOCK and swings once. Its
-        // AuraManager is built the same way: a queue, `queuedBlocks.firstOrNull()` per tick, and a cooldown after
-        // every packet it sends. Several blocks are how you DESCRIBE the job to it, not how many it does at once.
-        //
-        // Which is also the rule he gave here first, for levers and chests: "have it only pick one and then the
-        // other on the next tick". The setting stays for when he wants otherwise, but it defaults to one, and one
-        // is what exactly means.
-        //
-        // WHAT IS IN HIS WAY first, then the nearest-first for everything else.
-        //
-        // This is the one honest way left to make it feel faster, and it sends not one extra packet: the rate is
-        // still one block a tick. killer560 (2026-09-23): "it can still break if i run into it. Is there some way
-        // to break it either faster or do more of them at once?" Measured on his own log, a ten-block wall takes
-        // about ten ticks at one a tick, and he covers three blocks in that time - so whether he gets through
-        // without slowing is not about how MANY break, it is about whether the two or three blocking his body
-        // are among the first. Nearest-first does not care about that: on his wall it worked along x from 56 to
-        // 53, so the blocks he was walking into came fifth and sixth.
-        //
-        // The corridor is his own width plus half a block: anything further off his line he would walk past
-        // anyway. Ordered by how far AHEAD they are, so the hole opens at his feet and grows away from him.
-        //
-        // A departure from "look at how another mod parses multiple blocks and follow it exactly" - deliberately, and
-        // only in the order. Which blocks are eligible, and one a tick, are still the. When he is not moving
-        // there is no way to be in, and this falls back to the rule exactly.
-        // ONE a tick, whatever Multi Break says. Until 2026-11-02 Multi Break sent everything in reach on one tick; GrimAC
-        // 2.3.74's experimental MultiBreak flags a second dig on another block (or face) before the server's next tick
-        // packet, and a vanilla client sends exactly one of those per client tick (util/DigWindow has the source lines),
-        // so one a tick is the fastest clean pace. Multi Break now means BACK TO BACK: every block in reach goes on
-        // consecutive ticks with no cooldown between them; OFF waits the cooldown after each (multibreak-1102).
+        // ONE dig a tick, whatever Multi Break says (GrimAC's experimental MultiBreak flags a second dig before the server's
+        // next tick packet). Multi Break means consecutive ticks with no cooldown; OFF waits the cooldown after each. Blocks in
+        // his way go first, ordered by how far AHEAD they are (the hole opens at his feet), then nearest-first; standing still
+        // it is plain nearest-first.
         boolean multiBreak = cfg.isBreakerAuraMultiBreak();
-        // Burst Multi Break (owner exception, 2026-11-02; its own row since breaker3-1110, killer560 2026-11-10: "that burst
-        // should be the old one that was perfect"): the pre-d2da5856 Multi Break exactly - everything in reach this tick,
-        // charges the only limit, no aim, no DigWindow hold, the cooldown after each burst. GrimAC's experimental MultiBreak
-        // (and RotationBreak on an unaimed pick) flags it; the setting's label says so.
+        // Burst Multi Break (owner exception, flags GrimAC's experimental MultiBreak, and RotationBreak on an unaimed
+        // pick; its label says so): everything in reach this tick, charges the only limit, no aim, no DigWindow hold,
+        // the cooldown after each burst.
         boolean burst = cfg.isBreakerAuraBurstMultiBreak();
         int allowed = burst ? available : 1;
         Vec3 feet = player.position();
@@ -962,15 +845,12 @@ public final class BreakerAuraFeature {
         });
         int sent = 0;
         boolean gateRefused = false;
-        // ONE claim for the whole tick, not one per block.
-        //
-        // The gate is still asked - Breaker Aura still takes its turn among the other actors, and still stands
-        // down for a screen, a teleport, a world swap or a higher-priority actor. Having won the tick it sends one
-        // break (Multi Break, several on one tick, was removed 2026-11-02 for GrimAC MultiBreak).
+        // ONE claim for the whole tick. The gate still makes the aura take its turn among the other actors and stand
+        // down for a screen, a teleport, a world swap or a higher-priority actor; having won the tick it sends one break.
         if (!burst && !order.isEmpty() && (!com.killer560.hub.util.DigWindow.open()
                 || com.killer560.hub.util.DigWindow.handDigsThisTick(client))) {
             // Something already dug (or queued a dig for) this server tick - a route's breaker or boom - or his held left
-            // click digs in this tick's handleKeybinds, after us (grimgapB-1105). A second block now is GrimAC MultiBreak;
+            // click digs in this tick's handleKeybinds, after us. A second block now is GrimAC MultiBreak;
             // it goes next tick (util/DigWindow).
             com.killer560.hub.util.DigWindow.mayDigOrHold(order.get(0));
             logRated("window", "[BreakerAura] held: a dig already went this server tick (GrimAC MultiBreak), {} target(s)"
@@ -997,12 +877,12 @@ public final class BreakerAuraFeature {
             LOGGER.debug("[BreakerAura] plan: {} target(s) allowed={} available={} moving={} speed={} first={}",
                     order.size(), allowed, available, !Double.isNaN(dirX), speed, order.get(0).toShortString());
         }
-        // AIMED, every dig (ba-rotation-1102, GrimAC RotationBreak): only a pick the look the server already has strikes
+        // AIMED, every dig (GrimAC RotationBreak): only a pick the look the server already has strikes
         // is dug - first in the order above that is - and the look for the next one is set in the same tick (BreakerAim).
         // With none struck, this tick aims (pitch only, or a yaw turn while he is not walking) and digs nothing.
         List<BlockPos> inReach = order;
-        // balatefix-1109: a pick he will walk into (or one he presses against, or one waiting 10 ticks) is struck with a
-        // look off his walk when no walk-keeping look reaches it - live 2026-11-09 he ran into the S2 wall while it waited.
+        // A pick he will walk into (or one he presses against, or one waiting 10 ticks) is struck with a look off his
+        // walk when no walk-keeping look reaches it.
         // Burst digs every pick in reach on whatever look he has, as before d2da5856.
         boolean urgent = !burst && urgent(order, feet, dirX, dirZ);
         if (!burst && !order.isEmpty()) {
@@ -1049,9 +929,9 @@ public final class BreakerAuraFeature {
                 continue;
             }
             if (com.killer560.hub.dungeonbreaker.ObsidianDig.isObsidian(level.getBlockState(pos))) {
-                // Obsidian takes time (killer560, 2026-10-19): it is dug ALONE, held until the server breaks it, and
-                // never zero-pinged - a client-side hole over obsidian the server still has is a ghost hole. Other
-                // blocks already sent this tick go first; it starts on a later tick.
+                // Obsidian takes time: it is dug ALONE, held until the server breaks it, and never zero-pinged (a
+                // client-side hole over obsidian the server still has is a ghost hole). Blocks already sent this tick go
+                // first; it starts on a later tick.
                 if (sent > 0) {
                     LOGGER.info("[BreakerAura] obsidian deferred: pos={} - {} other block(s) already sent this tick,"
                             + " its dig starts alone on a later tick", pos.toShortString(), sent);
@@ -1075,24 +955,17 @@ public final class BreakerAuraFeature {
             }
             String blockName = level.getBlockState(pos).getBlock().getName().getString(); // before any prediction
             boolean stands = standsOn(player, pos);
-            // Inside a Blink Charge shot the break is predicted at once: the shot's next ticks move him into that spot before
-            // the server's answer can arrive, and a block still there stopped him at the wall it had just mined (testkit
-            // 1025-blink-shot-breaker, 2026-10-25).
-            // A break a vanilla client would make instantly is predicted as vanilla's startDestroyBlock predicts it, and
-            // as GrimAC does (CheckManagerListener.handleDigging: getBlockDamage >= 1 sets the block to air at once). Kept
-            // standing until the server's update, the block stopped him where GrimAC had him walking on: Simulation x18 in
-            // 51-breaker-aura-multi once the aura dug one a tick right in front of him (ba-rotation-1102).
+            // Inside a Blink Charge shot the break is predicted at once (the shot's next ticks move him into that spot). A break
+            // vanilla would make instantly is predicted as vanilla and GrimAC do; left standing it would stop him where GrimAC
+            // has him walking on (Simulation flags).
             boolean vanillaInstant = level.getBlockState(pos).getDestroyProgress(player, level, pos) >= 1.0f;
             boolean predict = cfg.isBreakerAuraZeroPing() || stands || vanillaInstant
                     || com.killer560.hub.blink.BlinkCharge.inShot();
             if (predict && com.killer560.hub.blink.BlinkCharge.isActive()
                     && level.getBlockState(pos).getDestroyProgress(player, level, pos) < 1.0f) {
-                // While Blink Charge holds the ping answers, never predict a break GrimAC does not predict: it sets the block
-                // to air at once only for an instant break by vanilla rules (CheckManagerListener.handleDigging, 2.3.74), and
-                // otherwise when the ping after the server's update is answered. A Dungeon Breaker on stone bricks is
-                // Hypixel's instant break, not vanilla's, so the client walked through a wall GrimAC still had - Simulation
-                // .001-.7 in the owner's p3sim log (16:54:51, 16:55:05). Blink's shot pauses at the wall instead
-                // (BlinkCharge.addShotPause below) and goes on once the server's update is in and answered.
+                // While Blink Charge holds the ping answers, never predict a break GrimAC does not predict: only an instant break by
+                // vanilla rules is set to air at once; a Dungeon Breaker on stone bricks is Hypixel's instant break, not vanilla's,
+                // so predicting it walks through a wall GrimAC still has (Simulation flags). Blink's shot pauses at the wall instead.
                 predict = false;
                 pend(pos.immutable());
             }
@@ -1113,9 +986,8 @@ public final class BreakerAuraFeature {
             sent++;
         }
         if (sent == 0) {
-            // Two very different reasons, and calling them both the same thing sent the last investigation down
-            // the wrong road: the gate handing this tick to a higher-priority actor is throughput, a block with
-            // no reachable face is geometry.
+            // Two different reasons, kept apart: the gate handing this tick to a higher-priority actor is throughput,
+            // a block with no reachable face is geometry.
             skip(gateRefused ? "the action gate gave this tick to something else"
                     : "no reachable face on any block in reach");
             census(gateRefused ? "gate" : "face");
@@ -1138,10 +1010,8 @@ public final class BreakerAuraFeature {
         }
         // One swing however many went out: a hand swings once a tick whatever it is doing.
         com.killer560.hub.compat.McCompat.swingAttack(player);
-        // MINUS ONE, because the wait is checked on a later tick and that check costs a tick of its own: with the
-        // old arithmetic a cooldown of 1 meant break, skip, break - half the rate the setting says, and half
-        // The, which has no cooldown in its break loop at all and simply sends one every tick. killer560
-        // (2026-09-23): "right now the breaker aura is just way to slow. It isnt how the other clients feel."
+        // MINUS ONE, because the wait is checked on a later tick and that check costs a tick of its own (a cooldown of
+        // 1 would otherwise mean break, skip, break).
         // Multi Break: no cooldown while blocks of this run are still in reach - the next goes next tick; the cooldown
         // applies once the run is over (nothing else in reach this tick).
         boolean moreInRun = multiBreak && inReach.size() > sent;
@@ -1173,7 +1043,7 @@ public final class BreakerAuraFeature {
         }
         int held = player.getInventory().getSelectedSlot();
         // Something else moved the hand off the breaker (Fast Leap to the leap item, his own key): leave it there
-        // (ap3-s2s3-1201: the swap back undid AP3's leap swap on the tick S3 finished, "leap item no longer held").
+        // (a swap back would undo e.g. AP3's leap swap).
         if (held == back || held != swappedToSlot) {
             return;
         }
@@ -1188,16 +1058,9 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * Is this block holding him up - the box he stands in, lowered a hair, touches it from above?
-     * <p>
-     * Such a block is always predicted gone on the tick its dig is sent, Zero Ping or not. A vanilla client removes a
-     * block it breaks instantly the moment it sends the dig (MultiPlayerGameMode.startDestroyBlock -> destroyBlock,
-     * inside the same prediction), and a predicting anticheat models exactly that: GrimAC sets the block to air when it
-     * reads an instant START_DESTROY_BLOCK (CheckManagerListener.handleDigging, 2.3.74). With Zero Ping off the client
-     * kept standing on it until the server's update came back, and any movement packet sent in that gap claimed ground
-     * over air - GrimAC GroundSpoof "claimed true" plus a 0.0784 (one tick of gravity) Simulation offset
-     * (breaker-floor, 2026-10-06). If the server refuses the break, the prediction's own sequence ack puts the block
-     * back, exactly as for a hand.
+     * Is this block holding him up (the box he stands in, lowered a hair, touches it from above)? Such a block is always
+     * predicted gone on the tick its dig is sent, as vanilla and GrimAC do for an instant break; left standing, a movement packet
+     * in that gap would claim ground over air (GroundSpoof / Simulation). A refused break is put back by the sequence ack.
      */
     private static boolean standsOn(LocalPlayer player, BlockPos pos) {
         return pos.getY() < player.getY() && new AABB(pos).intersects(player.getBoundingBox().move(0.0, -0.05, 0.0));
@@ -1208,11 +1071,9 @@ public final class BreakerAuraFeature {
     private static final long PENDING_MAX_MS = 3000L;
 
     /**
-     * The chunk mesher (any thread) draws a {@link #PENDING} wall as air (burstmax-1108, killer560 2026-11-08 in the boss
-     * sim: "it looks like i break them it plays a sound but they stick around awhile"). Blink Charge holds the server's
-     * block change until its ping's answer goes, about a second, so GrimAC and the client agree on the wall's collision;
-     * the sound is not held, so the block stood a second after its break sound (his 11-08 log: "gone 22 tick(s) after the
-     * START" on every dig under Charge). Only its look changes: the world keeps the block until the held change applies.
+     * The chunk mesher (any thread) draws a {@link #PENDING} wall as air. Blink Charge holds the server's block change
+     * until its ping's answer goes, about a second, but not the break sound, so the block would stand a second after
+     * it. Only its look changes: the world keeps the block until the held change applies.
      */
     public static boolean drawnAsAir(int x, int y, int z) {
         return !PENDING.isEmpty() && PENDING.containsKey(new BlockPos(x, y, z));
@@ -1253,8 +1114,7 @@ public final class BreakerAuraFeature {
 
     /**
      * A wall he asked the server to break, still there on the client and in the box his next two ticks sweep: a Blink
-     * shot waits. Only blocks his move would strike count (blinkbreaker-1110): a 1.6-block box round him paused the shot
-     * for walls beside his path, and each pause costs ~1 s of held answers while the rest of the wall waits undug.
+     * shot waits. Only blocks his move would strike count, since each pause costs ~1 s of held answers.
      */
     private static String pendingWallAhead(net.minecraft.client.Minecraft mc) {
         if (PENDING.isEmpty() || mc.player == null || mc.level == null) {
@@ -1290,11 +1150,9 @@ public final class BreakerAuraFeature {
         lastSentPredicted = false;
         invoker.killer560smod$invokeStartPrediction(level, sequence -> {
             lastSentSeq = sequence;
-            // Obsidian never reaches here: it is dug over time by ObsidianDig and never zero-pinged (killer560,
-            // 2026-10-19: obsidian takes time on the breaker; the 2026-10-05 "treat it as any other block" made a
-            // ghost hole of it). The BreakerHelper exempts it from zero ping for the same reason.
-            // Never for barrier or bedrock or anything unbreakable: the server never breaks them, so air here is a
-            // ghost hole (killer560, 2026-10-06, seen in the sim with Zero Ping on).
+            // Obsidian never reaches here: it is dug over time by ObsidianDig and never zero-pinged (predicting it
+            // makes a ghost hole). Never for barrier, bedrock or anything unbreakable either: the server never breaks
+            // them, so air here is a ghost hole.
             var state = level.getBlockState(pos);
             com.killer560.hub.dungeonbreaker.BreakerCharges.noteDig(pos, state);
             boolean unbreakable = state.is(Blocks.BARRIER) || state.is(Blocks.BEDROCK)
@@ -1308,13 +1166,8 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * The blocks he has PICKED that are in reach and still there - the whole target list. A pick that has already
-     * been broken simply stops matching; one out of reach waits until he is closer, which is the point of picking a
-     * wall before you get to it.
-     * <p>
-     * No floor guard, on purpose: a picked block he is standing on breaks like any other (killer560, 2026-10-05:
-     * "If it is selected for breaker aura it should break"). The floor clearance that used to live here belonged to
-     * the automatic path sweep, which could otherwise take an UNPICKED block from under him; that sweep is gone.
+     * The blocks he has PICKED that are in reach and still there, the whole target list. A broken pick stops matching; one out
+     * of reach waits. No floor guard, on purpose: a picked block he is standing on breaks like any other.
      */
     private static List<BlockPos> collectPickedTargets(LocalPlayer player, ClientLevel level, double reach,
                                                        long now) {
@@ -1328,7 +1181,7 @@ public final class BreakerAuraFeature {
                 continue;
             }
             // Dug already, its block change held until GrimAC applies it (Blink Charge): digging it again is a dig on
-            // what GrimAC already has as air - AirLiquidBreak x108 (testkit 1027-blink-breaker-leap at 150 ms, ts8).
+            // what GrimAC already has as air (AirLiquidBreak).
             Long dugAt = PENDING.get(pos);
             if (dugAt != null) {
                 if (System.currentTimeMillis() - dugAt > PENDING_MAX_MS || level.getBlockState(pos).isAir()) {
@@ -1343,7 +1196,7 @@ public final class BreakerAuraFeature {
                 // route he runs every time and the blocks outlive the run that cleared them.
                 continue;
             }
-            // A pick the running AP3 route slides along stays: breaking it moves him off the walk (ap3-s2s3-1201, S3 shaft).
+            // A pick the running AP3 route slides along stays: breaking it moves him off the walk.
             if (com.killer560.hub.ap3.Ap3RouteLean.keeps(level, pos)) {
                 continue;
             }
@@ -1356,9 +1209,8 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * Whether a route planner should treat this block as air - killer560 (2026-09-22): "If a block is selected for
-     * breaker aura treat that block as not being there when you go to run through it". True only while Breaker Aura
-     * is actually on and the block is one it would break.
+     * Whether a route planner should treat this block as air: true only while Breaker Aura is actually on and the
+     * block is one it would break.
      */
     public static boolean plannerTreatsAsAir(ClientLevel level, BlockPos pos) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
@@ -1372,11 +1224,9 @@ public final class BreakerAuraFeature {
     }
 
     /**
-     * Breaker Aura acts only in a boss fight (killer560, 2026-10-12: "breaker aura should only work in boss phase.
-     * During clear it should not do anything. During clear the only way to auto break blocks is through the breaker
-     * node."). Boss is the F7/M7 boss phase ({@link DungeonState#isBossPhaseActive}, which /killer560 sim forces on) or
-     * any floor's boss room ({@link com.killer560.hub.livemap.LiveMapFeature#isInBoss}, latched once he is in it). A sim
-     * clear is not a boss.
+     * Breaker Aura acts only in a boss fight (during a clear, only the breaker node breaks blocks). Boss is the F7/M7 boss phase
+     * ({@link DungeonState#isBossPhaseActive}, which /killer560 sim forces on) or any floor's boss room
+     * ({@link com.killer560.hub.livemap.LiveMapFeature#isInBoss}, latched once he is in it). A sim clear is not a boss.
      */
     public static boolean inBoss() {
         return DungeonState.isBossPhaseActive() || com.killer560.hub.livemap.LiveMapFeature.isInBoss();

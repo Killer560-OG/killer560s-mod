@@ -40,54 +40,32 @@ import com.killer560.hub.compat.McCompat;
  * Bazaar-to-NPC Flipper (CHEAT BUILD ONLY - {@link BazaarFlipConfig#isEnabled()} is hard-gated on
  * {@code BuildVariant.CHEAT_FEATURES_ENABLED}, so the whole thing folds out of the legit jar).
  *
- * <p>killer560, 2026-09-29: "a bazaar flipper... a setting that needs a keybind to start it and any key stops
- * it. the bot will look at the whole bazaar cost at insta buy price compared to npc sell price, and find the
- * item with the highest margin. Then it will get the item on the bazaar, buy as many as possible or a full
- * inventory, then open an npc by doing /trades and sell all the items. I need a slider for speed parts of
- * this." Plus, later: "only have the rescan go while the bot is running, so before it starts it would scan in
- * the bazaar then every minute during it"; "let me set stuff like target purse so if it hits that purse then
- * it stops flipping"; "make failsafes for stuff like if i dont have the money for the best thing then it buys
- * the best thing i can afford if nothing is profitable have it not work"; and 2026-10-16 "just remove the min profit
- * slider. I want it to always choose the best" - the best candidate by Rank By whose net profit is above 0.
- *
  * <h2>Scanning only while running</h2>
- * One scan on start, then one every {@link #RESCAN_INTERVAL_MS} <b>while running only</b>. Nothing scans while
- * idle, and this path never calls {@code BazaarApi.ensureAutoStarted()}, whose five-minute background loop is
- * the always-on behavior that made the Auction House scan a performance complaint in the first place.
+ * One scan on start, then one every {@link #RESCAN_INTERVAL_MS} while running only; this path never calls
+ * {@code BazaarApi.ensureAutoStarted()}'s always-on loop.
  *
  * <h2>Starting and stopping</h2>
- * The configured bind starts it. Escape, the mod-wide Emergency Cancel Key or a fresh press of the bind stop it, and
- * the stop message names which (killer560, 2026-11-01: a macro stops on "escape or the emergency cancel key not other
- * keys"; from 2026-10-16 to then any key or mouse button did). The Escape and Emergency Cancel Key watch is the shared
- * raw hook at the head of Minecraft's key and mouse handlers ({@code macrostop/MacroStop}), ahead of the Bazaar menus,
- * the reskin and the sign editor alike; while it runs, every other press in a Bazaar menu or the amount sign is still
- * swallowed ({@link #swallowPress}), because a stray number key there is a real hotbar-swap packet. The bind's own press
- * that started a session happened while it was idle (and {@link #START_GRACE_MS} plus {@link #startBindStillHeld} cover
- * the bind still being held), and the amount the flipper types into the sign goes straight to the screen, never through
- * the key handler - so neither can stop it.
+ * The configured bind starts it. Escape, the mod-wide Emergency Cancel Key or a fresh press of the bind stop it.
+ * That watch is the shared raw hook {@code macrostop/MacroStop}, ahead of the Bazaar menus and the sign editor; every
+ * other press in a Bazaar menu or the amount sign is swallowed ({@link #swallowPress}), because a stray number key is
+ * a real hotbar-swap packet. The start press is covered by {@link #START_GRACE_MS} and {@link #startBindStillHeld};
+ * the typed amount goes straight to the screen, so neither can stop it.
  *
- * <h2>The cycle (2026-10-11: "make the bazaar flipper work"; Custom Amount 2026-10-16)</h2>
- * Scan, {@code /bz <name>}, then every Bazaar page is read through {@link BazaarPages} (the reskin's classifier) and
- * driven by name - the product in the search results, Buy Instantly on the product page, then on the Instant Buy page
- * the exact amount the scan sized: a preset (Buy only one! / Buy a stack! / Fill my inventory!) when its amount is
- * exactly that, otherwise Custom Amount, whose sign gets the number typed on line 1 and Done pressed ({@link #buyStep},
- * {@link #fillSign}). Hypixel then either delivers or shows a Confirm Instant Buy page, which is clicked only when its
- * one item states exactly that amount at a price under the NPC's ({@link #confirmStep}). Each buy is confirmed by the
- * items arriving (or "[Bazaar] You cannot afford this!"); then the Bazaar is closed, {@code /trades} opened, and every
- * unit shift-clicked to the NPC, each confirmed by the stack leaving. Then it scans again. The Bazaar reskin keeps
- * drawing while this runs and shows each page it reaches; the reads and clicks here go to the real menu underneath.
- * Start refuses without a Booster Cookie: both the remote {@code /bz} and selling from {@code /trades} need one.
+ * <h2>The cycle</h2>
+ * Scan, {@code /bz <name>}, then every Bazaar page is read through {@link BazaarPages} and driven by name: the product,
+ * Buy Instantly, then the exact amount the scan sized, as a preset when it matches exactly, else Custom Amount (sign
+ * line 1, Done; {@link #buyStep}, {@link #fillSign}). A Confirm Instant Buy page is clicked only when its one item
+ * states exactly that amount at a price under the NPC's ({@link #confirmStep}). Each buy is confirmed by the items
+ * arriving; then {@code /trades} is opened and every unit shift-clicked to the NPC, each confirmed by the stack
+ * leaving, and it scans again. Start refuses without a Booster Cookie (remote {@code /bz} and {@code /trades} need one).
  *
  * <h2>Money</h2>
- * The purse caps every buy, as does the daily NPC sell limit ({@link BazaarFlipNpcLimit}: nothing is bought that the
- * NPCs will not take today). Each finished cycle goes to the profit tracker ({@link BazaarFlipProfitLog}) from the coins
- * Hypixel's own chat reported.
+ * The purse and the daily NPC sell limit ({@link BazaarFlipNpcLimit}) cap every buy. Each finished cycle goes to
+ * {@link BazaarFlipProfitLog} from the coins Hypixel's chat reported.
  *
  * <h2>Safety rules this obeys</h2>
- * Ticks on {@code START_CLIENT_TICK}, never END: END runs after the player's own movement packet and GrimAC
- * flags every interaction that follows it as {@code Post}. Goes through {@link ActionGate}. Never writes
- * position or velocity, never sends fractional movement input, never presses a movement key at all - it does
- * not move the player.
+ * Ticks on {@code START_CLIENT_TICK}, never END (GrimAC flags interactions after the movement packet as {@code Post}),
+ * through {@link ActionGate}. Never writes position or velocity and never presses a movement key.
  */
 public final class BazaarFlipFeature {
 
@@ -104,23 +82,20 @@ public final class BazaarFlipFeature {
     /** The Trades menu; the exact title is not documented, so anything naming Trades. */
     static final Pattern TRADES_TITLE =Pattern.compile("(?i)^.{0,24}\\btrades?\\b.{0,24}$");
     private static final Pattern CANNOT_AFFORD = Pattern.compile("^\\[Bazaar\\] You cannot afford this!$");
-    /** "[Bazaar] Bought 16x Ender Pearl for 112.0 coins!" (his 2026-10-08 dump and 62 lines in his logs). */
+    /** "[Bazaar] Bought 16x Ender Pearl for 112.0 coins!" */
     static final Pattern BOUGHT_LINE =
             Pattern.compile("^\\[Bazaar\\] Bought ([\\d,]{1,9})x (.{1,64}) for ([\\d,]{1,15}(?:\\.\\d{1,2})?) coins?!$");
-    /** Hypixel's title for the step some instant buys get after the amount (the repo patterns list it). */
+    /** Hypixel's title for the step some instant buys get after the amount. */
     static final String CONFIRM_INSTANT_BUY = "Confirm Instant Buy";
-    /** Custom Amount's lore: "Buy up to 71,680x." (his screenshot, 2026-10-16). */
+    /** Custom Amount's lore: "Buy up to 71,680x.". */
     static final Pattern BUY_UP_TO = Pattern.compile("^Buy up to ([\\d,]{1,12})x\\.?$");
     /** The sign Custom Amount opens: line 2 is a row of carets under the input line, line 3 "Enter amount". */
     private static final Pattern SIGN_CARETS = Pattern.compile("^\\^{3,40}$");
 
-    /** killer560: "then every minute during it". */
     private static final long RESCAN_INTERVAL_MS = 60_000L;
-    /** How long a menu is waited for before the session gives up. A safety limit, NOT paced by the speed
-     *  slider - a timeout that shrinks with speed turns a laggy moment into a spurious stop. */
+    /** How long a menu is waited for before the session gives up; not paced by the speed slider. */
     private static final long MENU_TIMEOUT_MS = 6_000L;
-    /** After the last unit leaves for the NPC, how long its "You sold" line may take before the cycle is logged
-     *  with what arrived. A bound, not a wait: the cycle is logged the moment every line is in. */
+    /** After the last unit leaves for the NPC, how long its "You sold" line may take before the cycle is logged. */
     private static final long SOLD_LINES_TIMEOUT_MS = 2_000L;
     /** Keys are ignored for this long after a start so the bind that started it cannot stop it. */
     private static final long START_GRACE_MS = 600L;
@@ -166,22 +141,19 @@ public final class BazaarFlipFeature {
     private static long lastScanAtMs = 0L;
     private static boolean scanPending = false;
     /**
-     * Bumped by every {@link #beginScan}. A scan that completes after a newer one was already kicked off (a
-     * stop-and-restart while the HTTP request was still out) must not clear {@link #scanPending}, or the tick
-     * would consume the OLD scan's ranking - priced against the OLD purse - as if it were the new one.
+     * Bumped by every {@link #beginScan}: a scan finishing after a newer one started must not clear
+     * {@link #scanPending} or have its ranking used.
      */
     private static int scanGeneration = 0;
     private static boolean keyWasDown = false;
-    /** When a screen last closed, and whether one was open on the previous tick - the start key waits
-     *  {@link #MENU_CLOSE_DELAY_MS} after a menu closes (killer560, 2026-10-18). */
+    /** When a screen last closed, and whether one was open on the previous tick; the start key waits
+     *  {@link #MENU_CLOSE_DELAY_MS} after a menu closes. */
     private static boolean screenWasOpen = false;
     private static long menuClosedAtMs = 0L;
     static final long MENU_CLOSE_DELAY_MS = 250L;
     /**
      * True from a start until the start bind is seen UP again. Without it, holding the start key for longer
-     * than {@link #START_GRACE_MS} makes the session stop itself on the very key that began it, which is
-     * exactly the "I turn it on and it auto turns off" failure CLAUDE.md warns about - the grace window alone
-     * only covers a quick tap.
+     * than {@link #START_GRACE_MS} would stop the session on the key that began it.
      */
     private static boolean startBindStillHeld = false;
     private static int clicks = 0;
@@ -217,8 +189,7 @@ public final class BazaarFlipFeature {
     private static final java.util.Map<String, Double> rejected = new java.util.HashMap<>();
     /** A Custom Amount purchase landed with no menu open: when that started (0 = not waiting for the page). */
     private static long awaitingReopenSinceMs = 0L;
-    /** How long the Bazaar page may take to come back after a Custom Amount purchase. A bound, not a wait: buying
-     *  resumes the tick the page is up. */
+    /** How long the Bazaar page may take to come back after a Custom Amount purchase. */
     private static final long REOPEN_TIMEOUT_MS = 2_000L;
     // What Hypixel reported this cycle (BazaarFlipProfitLog).
     private static double cycleSpent = 0;
@@ -394,8 +365,6 @@ public final class BazaarFlipFeature {
                 + " 00:00 UTC, in %s", BazaarFlipNpcLimit.DAILY_LIMIT, BazaarFlipNpcLimit.resetsIn());
     }
 
-    // ---- the stop (Escape, the Emergency Cancel Key, the bind) ----------------------------------------
-
     /**
      * {@code MacroStop}'s word on a press while a session runs. The press that stopped it: Escape still closes a Bazaar
      * menu (but never the amount sign, where Escape would send whatever the sign holds); the Emergency Cancel Key lands
@@ -458,8 +427,7 @@ public final class BazaarFlipFeature {
             finish(String.format(Locale.US, "target purse reached (%,.0f of %,d)", purse, cfg.getTargetPurse()));
             return;
         }
-        // killer560: "then every minute during it" - while running only, in any state, so the book the NEXT
-        // decision is made from is never a minute stale.
+        // While running only, in any state, so the next decision never rests on a stale book.
         if (!scanPending && purse != null && System.currentTimeMillis() - lastScanAtMs >= RESCAN_INTERVAL_MS) {
             beginScan(purse, "rescan");
         }
@@ -477,8 +445,7 @@ public final class BazaarFlipFeature {
     }
 
     private static void pollStartKey(Minecraft client, BazaarFlipConfig cfg) {
-        // Remember when the last screen closed (killer560, 2026-10-18: the button only works a quarter of a second after
-        // a menu closes) - the key that closed the menu must not also start the flip.
+        // Remember when the last screen closed: the key that closed the menu must not also start the flip.
         boolean screenOpen = McCompat.screen(client) != null;
         if (screenWasOpen && !screenOpen) {
             menuClosedAtMs = System.currentTimeMillis();
@@ -566,8 +533,7 @@ public final class BazaarFlipFeature {
         }
         BazaarFlipCandidate best = pick(result.ranked());
         if (best == null) {
-            // killer560: "if nothing is profitable have it not work". The purse was already passed into the
-            // sizing, so "nothing profitable" already accounts for what he can afford.
+            // The purse was already passed into the sizing, so "nothing profitable" accounts for what he can afford.
             stop(rejected.isEmpty()
                     ? String.format(Locale.US, "nothing is profitable after fees right now (%d products with an NPC"
                     + " price checked against your purse and today's NPC sell limit)", result.productsWithNpcPrice())
@@ -597,16 +563,12 @@ public final class BazaarFlipFeature {
         LOGGER.info("[BazaarFlip] Target {} - {} units, spend {}, profit {} ({}%)", best.productId(),
                 best.units(), Math.round(best.spend()), Math.round(best.profit()),
                 String.format(Locale.US, "%.2f", best.marginPercent()));
-        // Hypixel's own /bz takes the item's display name. ServerCommands.toServer sends BELOW this mod's own
-        // client dispatcher, which matters because "bz" is itself a client command this mod registers (see
-        // bazaar.BazaarFeature) - sendCommand would recurse straight back into our own handler.
+        // toServer sends below this mod's own client dispatcher; "bz" is also a client command here, so sendCommand would recurse.
         if (!sendCommand("bz " + best.displayName())) {
             return;
         }
         setState(State.WAIT_BAZAAR_MENU);
     }
-
-    // ---- the Bazaar: search -> product -> Instant Buy -> buy ---------------------------------------------
 
     /**
      * True once the open menu's items have sat unchanged for {@link #SETTLE_MS}. Hypixel sends a page's items a
@@ -675,11 +637,8 @@ public final class BazaarFlipFeature {
                 boolean wasCustom = custom == Custom.AFTER_SIGN;
                 custom = Custom.NONE;
                 if (wasCustom && (!(open instanceof AbstractContainerScreen<?>) || isConfirmPage(open))) {
-                    // The items can land before the page the sign came from is shown again (testkit 2764 on the
-                    // merged jar: 40 of 100 arrived with no menu up, and buying ended there). Wait for the page,
-                    // bounded; only if no menu comes back is this cycle's buying over. A Confirm Instant Buy page left
-                    // up after the buy is not a Bazaar page: it is closed here, and the same bounded wait applies
-                    // (killer560, 2026-10-18: "Unexpected Bazaar page: Confirm Instant Buy" stopped a live run).
+                    // The items can land before the sign's page is shown again: wait for it, bounded; buying is over only if
+                    // no menu comes back. A Confirm Instant Buy page left up after the buy is closed here, same wait.
                     if (isConfirmPage(open) && client.player != null) {
                         client.player.closeContainer();
                     }
@@ -773,8 +732,7 @@ public final class BazaarFlipFeature {
     }
 
     /**
-     * One purchase on the "&lt;item&gt; ➜ Instant Buy" page (killer560, 2026-10-16: "it needs to click custom amount then
-     * paste in the amount").
+     * One purchase on the "&lt;item&gt; ➜ Instant Buy" page.
      *
      * <p>The amount is what is still wanted this cycle: the scan's profitable size, less what already arrived, capped
      * by free inventory space, by what the NPCs will still pay for today ({@link BazaarFlipNpcLimit}), and by Custom
@@ -804,8 +762,7 @@ public final class BazaarFlipFeature {
         long sellable = (long) Math.floor(BazaarFlipNpcLimit.remaining() / target.npcSellPrice()) - bought;
         int remaining = target.units() + topUpUnits - bought;
         if (remaining <= 0 && room > 0 && sellable > 0) {
-            // The planned units are in, but the purse and the free room may still take more of this product (killer560,
-            // 2026-10-19: "it still doesnt buy every last item it could"). Top up by what they cover, then keep buying.
+            // The planned units are in, but the purse and free room may take more: top up by what they cover.
             long extra = topUpExtra(room, sellable, readPurse());
             if (extra >= 1) {
                 topUpUnits += (int) extra;
@@ -922,7 +879,7 @@ public final class BazaarFlipFeature {
     /**
      * The live Instant Buy page refused the scan's pick before anything was bought: remember the product at the price
      * the scan had (a later scan only brings it back if it prices it LOWER), leave the Bazaar, rescan, and take the next
-     * best (killer560, 2026-10-17: "It keeps going back to Enchanted Pufferfish").
+     * best.
      */
     private static void fallThrough(String why) {
         Minecraft client = Minecraft.getInstance();
@@ -1164,7 +1121,7 @@ public final class BazaarFlipFeature {
     private static void doneBuying(String why) {
         Minecraft client = Minecraft.getInstance();
         int bought = target != null && carriedAtStart >= 0 ? carried(client) - carriedAtStart : 0;
-        // Diagnostic (2026-10-18: flips ended with purse and inventory room left): the three limits at the moment buying stops.
+        // The three limits at the moment buying stops.
         if (target != null && client.player != null) {
             LOGGER.info("[BazaarFlip] Buying ends ({}): bought {} of {}, purse {}, free room {}, NPC sell room {} coins",
                     why, bought, target.units(), readPurse(),
@@ -1193,8 +1150,6 @@ public final class BazaarFlipFeature {
             setState(State.WAIT_TRADES_MENU);
         }
     }
-
-    // ---- /trades: sell every unit back to the NPC ---------------------------------------------------------
 
     private static void tickSell(Minecraft client, BazaarFlipConfig cfg) {
         if (!(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)) {
@@ -1240,7 +1195,7 @@ public final class BazaarFlipFeature {
                 sellPendingSlot = slot.index;
                 sellPendingCount = count;
                 sellPendingAtMs = now;
-                // Selling runs on its own pace: the sell slider, not the menu one (killer560, 2026-10-19).
+                // Selling runs on its own pace: the sell slider, not the menu one.
                 nextActionAtMs = now + randomSellDelay(cfg);
             }
             return;
@@ -1401,8 +1356,7 @@ public final class BazaarFlipFeature {
     }
 
     /** The Bazaar did not reopen after a Custom Amount buy. If the purse and free room still cover more of this cycle's
-     *  product, sends {@code /bz <item>} again and keeps the cycle going (killer560, 2026-10-19: the cycle used to end
-     *  here with 2m in the purse). Returns false when there is nothing more to buy or the command could not be sent. */
+     *  product, sends {@code /bz <item>} again and keeps the cycle going. Returns false when there is nothing more to buy or the command could not be sent. */
     private static boolean reopenForTopUp(Minecraft client) {
         if (target == null || carriedAtStart < 0 || client.player == null || McCompat.screen(client) != null) {
             return false;
@@ -1454,8 +1408,6 @@ public final class BazaarFlipFeature {
         lastStopReason = reason;
         reset();
     }
-
-    // ---- the autopilot's way in (BazaarFlipAutopilot shares this class's pacing, gate, click cap and stop) ----------
 
     /** Whether the pacing since the last automated action has passed. */
     static boolean paced() {

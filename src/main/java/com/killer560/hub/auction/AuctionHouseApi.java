@@ -45,59 +45,20 @@ import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * Real Hypixel Auction House BIN scanner - killer560's item 8.1 ("Custom AH search/sell menu... prices
- * come from a background cached scan PLUS a manual refresh button").
- * <p>
- * <b>Endpoint</b>: {@code https://api.hypixel.net/skyblock/auctions} (paginated, keyless - no API key
- * needed or sent). NOT {@code /v2/skyblock/auctions} - this repo already has a real, working AH scanner
- * ({@link com.killer560.hub.rngmeter.HypixelMarketPrices}) using this exact same un-versioned path;
- * reused here rather than re-guessing the shape. Each page returns {@code success}, {@code page},
- * {@code totalPages}, {@code totalAuctions}, {@code lastUpdated}, and an {@code auctions} array; each
- * auction has (real fields actually used below) {@code uuid}, {@code auctioneer} (both 32-char hex,
- * WITHOUT dashes), {@code item_name}, {@code tier}, {@code category}, {@code starting_bid}, {@code end}
- * (epoch millis), {@code bin} (true = buy-it-now, false = a normal bid auction - killer560, 2026-09-27:
- * "toggle between auctions and bins", so both are now kept, see {@link AuctionListing}), {@code bids}
- * (array of placed bids, each with a real {@code amount} - used only for {@link AuctionListing#highestBid}
- * on a bid auction), {@code claimed}, and {@code item_bytes} (base64 gzip-compressed real Minecraft item
- * NBT).
- * <p>
- * <b>Pacing</b>: per the brief, this pages through the (dozens of pages, tens of thousands of listings)
- * scan slowly and sequentially on one dedicated background thread - never concurrently and never on the
- * render/client-tick thread - with a real {@link #PAGE_DELAY_MS} pause between each page fetch, unlike
- * {@code HypixelMarketPrices}'s own concurrent-batch approach. A full scan is slow (well under the
- * {@link #AUTO_RESCAN_MINUTES}-minute schedule) but never blocks anything else. killer560, 2026-09-27:
- * "make sure it auto rescans the ah and bazaar fairly often by default" - {@link #AUTO_RESCAN_MINUTES} (5)
- * was already the schedule this class used; what was missing was starting the loop at all before he ever
- * opened the browser. {@link AuctionHouseFeature#tick} now calls {@link #ensureAutoScanStarted()} every
- * tick once the feature is on and he's in a world, same as {@code BazaarApi}/{@code BazaarFeature}, so the
- * first scan is already warm the first time he opens the panel rather than starting cold. 5 minutes was
- * picked over the RNG Meter feed's own default (10 minutes, user-configurable down to 1 - see
- * {@code RngMeterConfig}) as a middle ground: frequent enough that prices don't go stale for long, without
- * re-paging the entire multi-thousand-listing AH more often than that on every client that has this on by
- * default.
- * <p>
- * <b>Icons</b>: a listing scanned live decodes its own real {@code item_bytes} via
- * {@link LegacyItems#decodeBase64} - the exact real item (skin, reforge, stars, enchants). A listing that
- * only came from the on-disk cache (before this session's first live scan finishes) instead resolves its
- * icon from {@link SkyblockItemRepository}/{@link SkyblockItemStackFactory} by its cached
- * {@code skyblockId} - a catalog-accurate approximation, not the exact real item, exactly per the brief's
- * "reuse SkyblockItemRepository and SkyblockItemStackFactory for item names, icons and tiers" instruction
- * for anything that isn't a fresh live decode. A live decode also falls back to that same catalog icon
- * (see {@link #iconForCachedId}) when {@link DetectedMods#isPackDisablerActive()} is true: the real decoded
- * item can carry Hypixel's own {@code item_model} tag, which (like the catalog path's own tagging - see
- * {@link SkyblockItemStackFactory}) only renders correctly while Hypixel's server resource pack is
- * actually loaded.
+ * Hypixel Auction House scanner: pages {@code /skyblock/auctions} sequentially on one background thread (never
+ * render/tick), {@link #PAGE_DELAY_MS} apart, every {@link #AUTO_RESCAN_MINUTES} minutes; BIN and bid auctions are
+ * kept. Icons: a live scan decodes {@code item_bytes}; a cache-only listing, and a live one while
+ * {@link DetectedMods#isPackDisablerActive()} (its {@code item_model} needs Hypixel's pack), use the catalog icon.
  */
 public final class AuctionHouseApi {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-auctionhouse");
 
-    /** The documented v2 path (keyless). Checked 2026-10-07 with curl: success, page, totalPages 45, totalAuctions 44,227,
-     *  lastUpdated and 1,000 auctions a page, each with highest_bid_amount, bids[], categories[] and item_bytes. */
+    /** The documented v2 path (keyless). */
     private static final String AUCTIONS_URL = ModNet.url("hypixel", "https://api.hypixel.net/v2/skyblock/auctions");
     private static final Path CACHE_PATH = ModPaths.config("killer560smod-auction-cache.json");
     private static final long AUTO_RESCAN_MINUTES = 5;
-    /** Pause between each page fetch during a scan - "page through it slowly and never block". */
+    /** Pause between page fetches during a scan. */
     private static final long PAGE_DELAY_MS = 250;
     /** Hard safety cap so a Hypixel response reporting a bogus totalPages can't scan forever. */
     private static final int MAX_PAGES = 400;
@@ -106,10 +67,7 @@ public final class AuctionHouseApi {
     private static final ScheduledExecutorService SCHEDULER = Executors.newSingleThreadScheduledExecutor(daemon("killer560smod-auction-schedule"));
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(daemon("killer560smod-auction-scan"));
 
-    /** Known Ultimate enchant display names (Hypixel's own real in-game text), longest first so e.g.
-     *  "Ultimate Wise" isn't cut short by a shorter prefix match. Not exhaustive of every possible future
-     *  Ultimate enchant, but every one live on Hypixel as of this scan's design - a real one this list
-     *  misses would simply not be recognized as an Ultimate enchant rather than mis-tagged as one. */
+    /** Known Ultimate enchant display names, longest first so "Ultimate Wise" is not cut short by a shorter prefix. */
     private static final List<String> ULTIMATE_ENCHANT_NAMES = List.of(
             "Ultimate Wise", "Ultimate Chimera", "Ultimate No Pain No Gain", "Ultimate One For All",
             "Ultimate Rend", "Ultimate Soul Eater", "Ultimate Last Stand", "Ultimate Legion",
@@ -145,8 +103,8 @@ public final class AuctionHouseApi {
         };
     }
 
-    /** Current cached listings - never blocks, may be stale or (on a totally fresh install before the
-     *  first scan lands) empty. Starts the auto-scan/disk-cache-load on first real use. */
+    /** Current cached listings; never blocks, empty until the first scan lands on a fresh install. Starts the
+     *  auto-scan on first use. */
     public static List<AuctionListing> getListings() {
         ensureAutoScanStarted();
         return listings;
@@ -185,12 +143,11 @@ public final class AuctionHouseApi {
     }
 
     private static void runAutoScanCycle() {
-        // No world (title screen, after leaving a server) or the Skyblock Only gate shut: nothing can use the listings,
-        // so skip this cycle instead of paging ~44 pages and decoding up to ~43,000 items for nobody.
+        // No world or Skyblock gate shut: nothing can use the listings, so skip this cycle instead of paging for nobody.
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null || !com.killer560.hub.util.SkyblockGate.allows()
                 || !com.killer560.hub.util.JoinDefer.settled()) {
-            // Look again soon, not in a full rescan period: the first scan should follow him into Skyblock.
+            // Look again soon, not in a full period, so the first scan follows him into Skyblock.
             SCHEDULER.schedule(AuctionHouseApi::runAutoScanCycle, 30, TimeUnit.SECONDS);
             return;
         }
@@ -198,8 +155,7 @@ public final class AuctionHouseApi {
                 SCHEDULER.schedule(AuctionHouseApi::runAutoScanCycle, AUTO_RESCAN_MINUTES, TimeUnit.MINUTES));
     }
 
-    /** Manual refresh (the settings tab's "Refresh" button) and the auto-scan both funnel through here;
-     *  {@link #scanning} guards against two scans running at once. */
+    /** Manual refresh and the auto-scan both go through here; {@link #scanning} stops two scans at once. */
     public static CompletableFuture<Void> refreshAsync() {
         if (!scanning.compareAndSet(false, true)) {
             return CompletableFuture.completedFuture(null);
@@ -223,8 +179,7 @@ public final class AuctionHouseApi {
         return done;
     }
 
-    /** Runs entirely on {@link #WORKER} - real HTTP + real NBT decode of every BIN listing, sequential
-     *  page-by-page with {@link #PAGE_DELAY_MS} between requests. Never touches the render/tick thread. */
+    /** Runs on {@link #WORKER}: HTTP + NBT decode of every listing, page by page. Never the render/tick thread. */
     private static void scanAllPagesBlocking() throws IOException, InterruptedException {
         JsonObject first = getJson(pageUrl(0));
         if (first == null || !first.has("success") || !first.get("success").getAsBoolean()) {
@@ -286,9 +241,7 @@ public final class AuctionHouseApi {
     }
 
     private static AuctionListing decode(JsonObject a, long now, java.util.Map<UUID, AuctionListing> previous) {
-        // killer560, 2026-09-27: "toggle between auctions and bins" - non-BIN (pure-bid) auctions used to
-        // be dropped here entirely; both kinds are kept now, with AuctionHouseScreen's mode toggle filtering
-        // which half it shows (see AuctionListing's class doc).
+        // Non-BIN auctions are kept too; AuctionHouseScreen's mode toggle filters which half it shows.
         boolean bin = a.has("bin") && a.get("bin").getAsBoolean();
         if (a.has("claimed") && a.get("claimed").getAsBoolean()) {
             return null;
@@ -348,9 +301,7 @@ public final class AuctionHouseApi {
             }
         }
         if (!icon.isEmpty() && !skyblockId.isEmpty() && DetectedMods.isPackDisablerActive()) {
-            // See the class doc's "Icons" section - the real decoded item's own item_model tag only
-            // renders correctly with Hypixel's pack loaded, so swap to the same pack-safe catalog icon the
-            // disk-cache path already uses rather than showing a broken model.
+            // The decoded item's own item_model tag only renders with Hypixel's pack loaded: use the pack-safe catalog icon.
             icon = iconForCachedId(skyblockId);
         }
         if (icon.is(Items.PAPER) && !skyblockId.isEmpty()) {
@@ -368,8 +319,7 @@ public final class AuctionHouseApi {
             }
         }
         if (icon.isEmpty()) {
-            // Decode failure never drops the listing - it just shows without a real icon/lore/enchant
-            // info until (if ever) a later scan of the same auction succeeds.
+            // A failed decode never drops the listing; it shows without icon/lore info until a later scan succeeds.
             icon = new ItemStack(Items.PAPER);
         }
         int petLevel = parsePetLevel(itemName);
@@ -390,11 +340,8 @@ public final class AuctionHouseApi {
         return m.find() ? Integer.parseInt(m.group(1)) : -1;
     }
 
-    /** Scans the real decoded item's own lore text for one of {@link #ULTIMATE_ENCHANT_NAMES} followed by
-     *  a roman-numeral tier (Hypixel only ever lets one Ultimate enchant sit in an item's single Ultimate
-     *  slot at a time, so the first match is the only one there is). Lore text, not a guessed NBT
-     *  enchant-id table, is the source of truth here - it's exactly what Hypixel itself displays, so
-     *  there's nothing to get wrong about which internal id maps to which real enchant. */
+    /** Finds one of {@link #ULTIMATE_ENCHANT_NAMES} plus a roman-numeral tier in the decoded item's lore. An item holds
+     *  one Ultimate enchant, so the first match is it; lore text is the source of truth, not an id table. */
     static String findUltimateEnchant(List<String> plainLoreLines, int[] tierOut) {
         for (String line : plainLoreLines) {
             String trimmed = line.trim();
@@ -417,8 +364,7 @@ public final class AuctionHouseApi {
         return obj.has(key) && obj.get(key).isJsonPrimitive() ? obj.get(key).getAsString() : "";
     }
 
-    /** Hypixel's real {@code uuid}/{@code auctioneer} fields are 32-char hex WITHOUT dashes; accepts a
-     *  dashed one too just in case. */
+    /** uuid/auctioneer are 32-char hex without dashes; a dashed one is accepted too. */
     private static UUID parseFlexibleUuid(String s) {
         if (s == null) {
             return null;
@@ -452,13 +398,9 @@ public final class AuctionHouseApi {
         }
     }
 
-    // ---------------------------------------------------------------- disk cache (summarized, no lore/full item)
 
-    /** Runs on {@link #WORKER} only. Rebuilds each cached listing's icon from the real item catalog by
-     *  its saved {@code skyblockId} (see the class doc) rather than caching the full item NBT, keeping the
-     *  cache file small - accurate enough to populate the panel instantly on launch, replaced by the real
-     *  decoded item the moment the first live scan of the session reaches that listing (or it falls out
-     *  of the list if it sold/expired since). */
+    /** Runs on {@link #WORKER}. Rebuilds each cached listing's icon from the item catalog by its saved {@code
+     *  skyblockId}, keeping the cache file small; the first live scan replaces it with the real decoded item. */
     private static void loadFromDisk() {
         if (!Files.exists(CACHE_PATH)) {
             return;
@@ -480,8 +422,7 @@ public final class AuctionHouseApi {
                 UUID auctioneer = parseFlexibleUuid(getStr(o, "auctioneer"));
                 String skyblockId = getStr(o, "skyblockId");
                 ItemStack icon = iconForCachedId(skyblockId);
-                // "bin" defaults true for a cache file written before the Auctions/BINs toggle existed -
-                // every listing that old cache ever held was BIN-only anyway (see decode()'s history).
+                // "bin" defaults true: a cache file from before bid auctions were kept held only BINs.
                 cached.add(new AuctionListing(uuid, auctioneer, getStr(o, "itemName"), skyblockId,
                         o.has("tier") ? o.get("tier").getAsString() : null,
                         o.has("category") ? o.get("category").getAsString() : null,
@@ -578,7 +519,7 @@ public final class AuctionHouseApi {
 
     /**
      * Installs listings parsed from API page bodies exactly as a scan does (same decode, same market index), without
-     * the network: the testkit feeds trimmed real {@code /v2/skyblock/auctions} pages through here. Returns the count.
+     * the network. Returns the count. The testkit feeds trimmed real pages through here.
      */
     public static int applyPagesForTest(List<String> bodies) {
         List<AuctionListing> collected = new ArrayList<>();

@@ -55,14 +55,11 @@ import java.util.concurrent.Executors;
 /**
  * The title screen's Swap Accounts page.
  *
- * <p>Redone 2026-10-15 (killer560: "please redo how this looks. Also change set instance proxy to be called set universal
- * proxy"): one menu-theme panel filling the window, a toolbar (a search box once there are {@value #SEARCH_MIN} or more
+ * <p>One menu-theme panel filling the window: a toolbar (a search box once there are {@value #SEARCH_MIN} or more
  * accounts, and a "Playing as" chip), the accounts as full-width cards ({@link AccountRowWidget}: skin head, name, an
- * Active pill on the signed-in account, its proxy - none, its own, or the Universal one - and its ban status, with Copy ID
- * and the proxy button at the right end) in a smoothly scrolling list, a status line while there is a status, and a
- * footer with Back, Direct Session Login, Set Universal Proxy and the Universal switch. What each control does is
- * unchanged. Since 2026-10-16 the signed-in account's card takes the accent and an ACTIVE pill, and the standing
- * "Click an account to switch to it." hint is gone, its row given to the list.
+ * Active pill and accent on the signed-in account, its proxy - none, its own, or the Universal one - and its ban status,
+ * with Copy ID and the proxy button at the right end) in a smoothly scrolling list, a status line while there is a
+ * status, and a footer with Back, Direct Session Login, Set Universal Proxy and the Universal switch.
  */
 public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
 
@@ -114,8 +111,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     /** Hover tweens by account, kept across a row rebuild (a search, a status change). */
     private final Map<String, MenuAnim.Tween> hoverState = new HashMap<>();
 
-    /** Pixels the list is scrolled to (killer560, 2026-09-21: "make the swap accounts page scrollable"), and the
-     *  shown value easing toward it. */
+    /** Pixels the list is scrolled to, and the shown value easing toward it. */
     private int scroll;
     private final MenuAnim.Tween scrollAnim = new MenuAnim.Tween(MenuAnim.SCROLL_MS, true);
     private final DragScrollbar bar = new DragScrollbar(SCROLLBAR_W);
@@ -270,9 +266,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         this.listX = contentX;
         this.listY = this.toolbar ? this.toolbarY + this.toolbarH + 6 : this.panelY + ScreenChrome.HEADER_H + 9;
         this.listW = contentW;
-        // No standing "Click an account to switch to it." hint any more (killer560, 2026-10-16: "remove the 'Click an
-        // account to switch to it' line"): the status row is only there while there is a status to show (signing in,
-        // copied, an error - each of which lays the screen out again), and otherwise the list runs down to the footer.
+        // The status row is only there while there is a status to show (signing in, copied, an error; each lays the
+        // screen out again); otherwise the list runs down to the footer.
         int listBottom = this.statusMessage != null ? this.statusY - 5 : this.footerTop - 8;
         this.listH = Math.max(STRIDE + 6, listBottom - this.listY);
 
@@ -300,10 +295,9 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                         + "accounts. The token IS saved, in plain text, in killer560smod-session-login.json so it "
                         + "survives a restart; anyone who can read that file can use it until it expires.")));
         this.addRenderableWidget(direct);
-        // Proxy controls (2026-09-15: moved here from the multiplayer screen). "Set Universal Proxy" (called Set Instance
-        // Proxy until 2026-10-15) opens this instance's proxy editor - the proxy the Universal switch publishes to every
-        // instance; an account's saved proxy also lands here on a swap. "Universal" is a plain ON/OFF switch (killer560:
-        // "should just be a toggle on or off not open any menu").
+        // Proxy controls. "Set Universal Proxy" opens this instance's proxy editor, the proxy the Universal switch
+        // publishes to every instance; an account's saved proxy also lands here on a swap. "Universal" is a plain
+        // ON/OFF switch that opens no menu.
         SettingsButtonWidget setUniversal = SettingsButtonWidget.builder(Component.literal("Set Universal Proxy"), btn ->
                         McCompat.setScreen(Minecraft.getInstance(), new com.killer560.hub.proxy.gui.ProxyConfigScreen(this)))
                 .bounds(at[2][0], at[2][1], fw, FOOTER_H).build();
@@ -592,8 +586,7 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     private void fillBanStatus(AccountRowWidget row) {
         StoredBanStatus info = this.banStatuses.get(AccountActivity.key(row.account.uuid()));
         long now = HypixelBanStatus.clock.getAsLong();
-        // Per killer560's "remove the not checked yet portion" (2026-09-09): an account with no recorded status at all
-        // shows nothing, instead of a "Not checked yet" placeholder.
+        // An account with no recorded status at all shows nothing, not a "Not checked yet" placeholder.
         if (info == null) {
             return;
         }
@@ -843,9 +836,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** Title-screen animated background (2026-09-15, killer560: "make this menu have the same moving background")
-     *  when the main-menu theme is on and no world is loaded - see {@link AccountScreenBackground}. Otherwise
-     *  vanilla's background path runs as before. */
+    /** Title-screen animated background when the main-menu theme is on and no world is loaded, see
+     *  {@link AccountScreenBackground}; otherwise vanilla's background path runs. */
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         if (!AccountScreenBackground.draw(graphics, this)) {
@@ -1008,10 +1000,8 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
                 return;
             }
             AccountApplier.apply(result);
-            // Per killer560's "add a button to set a proxy by account... whenever i swap to that
-            // account it should auto swap to that proxy" request (2026-09-10) - applies (or, per his
-            // explicit choice, explicitly clears) the active proxy to match this account's own saved
-            // assignment every time, right after the swap actually completes.
+            // Applies (or clears) the active proxy to match this account's own saved assignment every time, right
+            // after the swap completes.
             ProxyConfig.getInstance().applyAccountProfile(AccountProxyStore.get(account.uuid()));
             McCompat.setScreen(Minecraft.getInstance(), this.parent);
         }, this.screenExecutor);
@@ -1046,10 +1036,9 @@ public class AccountSwitcherScreen extends Screen implements MenuThemedScreen {
     }
 
     /**
-     * Copy ID's Shift-click: fetches a fresh Minecraft access token for {@code account} (the same refresh chain
-     * signing in as it uses) and copies it to the clipboard, WITHOUT swapping the running client's own identity - so
-     * it can be pasted into Direct Session Login later. The token is a full login for about a day, which is why a plain
-     * click copies only the UUID.
+     * Copy ID's Shift-click: fetches a fresh Minecraft access token for {@code account} and copies it to the
+     * clipboard without swapping the running client's identity, to be pasted into Direct Session Login later. The
+     * token is a full login for about a day, which is why a plain click copies only the UUID.
      */
     private void onCopySessionId(PrismAccount account) {
         if (this.busy) {

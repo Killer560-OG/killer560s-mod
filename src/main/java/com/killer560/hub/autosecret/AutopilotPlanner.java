@@ -7,22 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Dungeon Autopilot's choice - pure, no Minecraft state (the testkit's logic test drives it with made-up candidates).
- * {@link Autopilot} turns the floor into {@link Candidate}s, each with the score it should buy
- * ({@link AutopilotScore}) and the seconds it should take (travel plus the work); this picks one.
- *
- * <ul>
- *   <li><b>Solo</b>: the best score per second, over everything. Rooms must all be cleared for 300 anyway, so in effect
- *       this orders the floor by travel - the room next door wins - while secrets drop out the moment the S+ need is
- *       met (their gain goes to zero).</li>
- *   <li><b>Party</b>: secrets (and picking up a dropped key - it opens the way for the whole party) first, best per
- *       second among them. Only when no
- *       secret is left anywhere it can reach: puzzles, clears and unexplored rooms, never one a teammate stands in
- *       ("nobody else will").</li>
- *   <li><b>Blood First</b> (either mode, until the blood door is open): only clears on the Blood Rush Split path, in
- *       path order from the Entrance - pushing toward blood, never sideways.</li>
- * </ul>
- * Ties go to the shorter action, then the room name, so a choice is reproducible.
+ * Dungeon Autopilot's choice: pure, no Minecraft state. {@link Autopilot} builds {@link Candidate}s with a score and seconds; this picks one.
+ * Solo: best score per second. Party: secrets and dropped keys first. Blood First: only the Blood Rush Split path. Ties go to the shorter action, then the room name.
  */
 public final class AutopilotPlanner {
 
@@ -53,10 +39,7 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * A go-back weighed like any other secret room (goback-weigh-1127, killer560 11-27: "others will be a 9 secret room and
-     * itll miss a secret and redo the whole room wasting a bunch of time"): it costs the trip there and only the nodes that
-     * missed (priced as a fresh route's nodes are), and is worth only the secrets still missing ({@code gain}). So an
-     * expensive one for a single secret loses to cheaper score elsewhere, and a cheap one is taken in its turn.
+     * A go-back priced like any secret room: the trip there plus only the missed nodes, worth only the secrets still missing ({@code gain}).
      */
     public static Candidate goBack(String room, double gain, double travel, double work, boolean teammateInside,
                                    int rushIndex) {
@@ -122,11 +105,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * {@link #choose}'s pools and tiers, but within the tier the whole order counts, not the next action alone
-     * ({@link TourPlanner}: every candidate's score, by the second it is in, over the trips between them) - killer560,
-     * 2026-10-15: "spending 20 ticks etherwarping across a map for 2 secrets is less optimal than doing 2 1 secret rooms
-     * taking 5 ticks each". A key on the ground that is the best by rate is still taken first (it opens doors for the
-     * whole party). Each candidate's work is its seconds less its trip from here.
+     * {@link #choose}'s pools and tiers, but the whole order within a tier counts ({@link TourPlanner}), not the next action alone.
+     * A key on the ground that is best by rate is still taken first.
      */
     public static Choice chooseTour(boolean party, List<Candidate> all, Travel travel, long budgetNanos) {
         Choice byRate = choose(party, all);
@@ -180,15 +160,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Fastest to 300 (acplan-1121, killer560 2026-11-21: "plan clear vs secrets per room to reach score 300 fastest", not a
-     * tour of the map clearing and a second one for secrets). Solo: every clear, puzzle and unexplored room is needed (300
-     * needs every room), plus the cheapest secrets that cover what S+ still needs ({@code secretScoreNeeded}): a secret in
-     * a room already being visited costs only its route, any other also the detour there and back. Each room is then ONE
-     * visit (clear, puzzle, then its route) and the visits go in the order with the least travel, because the work is the
-     * same in any order, so least travel is soonest 300. Party (secrets first): the secret rooms covering the need, in
-     * least-travel order, then the rest of its secrets the same way; clears stay the team's ({@link #choose}'s tiers).
-     * A dropped key that is best by rate is still taken first. Exact up to {@link #EXACT_SITES} rooms, else the best order
-     * the least-travel search finds within {@code budgetNanos}.
+     * Fastest to 300. Solo: every clear, puzzle and unexplored room plus the cheapest secrets covering what S+ needs, one visit per room, least travel first.
+     * Party: the secret rooms covering the need first, then the rest. Exact up to {@link #EXACT_SITES} rooms, else the best order found within {@code budgetNanos}.
      */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos) {
@@ -202,11 +175,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * {@link #chooseFastest} where some SECRET candidates also carry a room 300 needs (runorder-audit-1129: a trap room is
-     * a SECRET for Auto Trap, worth its room until cleared): {@code roomPart} maps such a candidate's room to the room
-     * score in its gain. Solo always visits it like a clear (it was left out of every tour while other routes covered the
-     * secret need, then done last: 38 of 119 tours with a trap on 11-29), and only the rest of its gain counts toward
-     * the secret need.
+     * {@link #chooseFastest} where some SECRET candidates also carry a room 300 needs (a trap room): {@code roomPart} maps their room to the room score in their gain.
+     * Solo visits them like a clear.
      */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape,
@@ -216,11 +186,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * {@link #chooseFastest} with the frontier (ap-roompick-1130, his 11-30 runs: the tour priced the rooms behind shut
-     * wither doors at nothing, so its "all in" ran 20-36 s short, it left them for last and walked away from a door it had
-     * just opened): Solo also plans {@code later}, the work behind shut wither doors, each priced by its trip past the
-     * doors ({@code travel} knows them). Such a room can come first in the tour: the caller then opens the way to it, or
-     * with no key takes the first room it can reach ({@link #isLater}). Party keeps its tiers as before.
+     * {@link #chooseFastest} with the frontier: Solo also plans {@code later}, the work behind shut wither doors, priced by the trip past the doors.
+     * Such a room can come first; the caller then opens the way, or takes the first reachable room ({@link #isLater}).
      */
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape,
@@ -318,9 +285,7 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * The room a wither door was just opened for goes next (ap-roompick-1130, his 11-30 R2: door 39 opened for Creeper
-     * Beams, then the tour went back to Hallway and left Beams for last): its clear or puzzle first, else its route;
-     * {@code c} when it is no candidate.
+     * The room a wither door was just opened for goes next: its clear or puzzle first, else its route; {@code c} when it is no candidate.
      */
     public static Choice roomFirst(Choice c, List<Candidate> all, String room, String why) {
         if (c == null || room == null || c.pick().room().equals(room)) {
@@ -337,10 +302,7 @@ public final class AutopilotPlanner {
                 fronted(c.tour(), best));
     }
 
-    /**
-     * A mob clear is still worth something and no teammate stands in it (Clear First: mob clears only; puzzles keep their
-     * own switches, killer560 2026-11-21).
-     */
+    /** A mob clear still worth something with no teammate in it (Clear First: mob clears only; puzzles keep their own switches). */
     public static boolean clearsLeft(List<Candidate> all) {
         for (Candidate c : all) {
             if (c.gain() > 0 && c.kind() == Kind.CLEAR && !c.teammateInside()) {
@@ -351,10 +313,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * A fixed order for the Run Mode switch (killer560 2026-11-21, one Dungeons Autopilot with Clear Then Secret and Secret
-     * Then Clear beside Solo 300): {@code clearsFirst} takes every clear, puzzle and unexplored room before any secret,
-     * else every secret first; each phase is one visit per room in the least-travel order. A dropped key best by rate is
-     * still taken first. Clears in a room a teammate is in stay out, as in {@link #choose}.
+     * A fixed order for the Run Mode switch: {@code clearsFirst} takes every clear, puzzle and unexplored room before any secret, else every secret first.
+     * Each phase is one visit per room in least-travel order; clears in a teammate's room stay out, as in {@link #choose}.
      */
     public static Choice chooseOrdered(boolean clearsFirst, List<Candidate> all, Travel travel, boolean clearBeforeSecret,
                                        long budgetNanos) {
@@ -399,9 +359,7 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Clear Room Before Secreting (killer560 2026-11-21: "add an option to clear room before secreting it"): the clears of
-     * the rooms {@code secrets} visits, so each is cleared in the same visit before its route. A room a teammate is in is
-     * left to him.
+     * Clear Room Before Secreting: the clears of the rooms {@code secrets} visits, so each is cleared in the same visit before its route; a teammate's room is left to him.
      */
     static List<Candidate> clearsOf(List<Candidate> secrets, List<Candidate> ranked) {
         java.util.Set<String> rooms = new java.util.HashSet<>();
@@ -423,11 +381,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Room Order and Allow Insta Clearing for {@link #visits} (autopilot-menu-1126). {@code order}: the Room Order setting;
-     * {@code size}: each room's tiles (a room missing counts 1); {@code neighbours}: the rooms each room has a door to;
-     * {@code root}: the Entrance's key (Edges In's middle); {@code instaSaving}: the seconds a room's clear saves when its
-     * first entry is an etherwarp while the map has not shown it (only rooms where that is allowed; a room is shown once he
-     * stands in a room next door, so the saving holds only while no neighbour of it is visited first).
+     * Room Order and Allow Insta Clearing for {@link #visits}. {@code order}: the Room Order setting; {@code size}: each room's tiles (missing counts 1); {@code neighbours}: rooms each has a door to;
+     * {@code root}: the Entrance's key; {@code instaSaving}: seconds a room's clear saves when its first entry is an etherwarp while the map has not shown it.
      */
     public record Shape(AutoSecretConfig.SecretOrder order, Map<String, Integer> size, Map<String, List<String>> neighbours,
                         String root, Map<String, Double> instaSaving, java.util.Set<String> skipPlan) {
@@ -436,12 +391,9 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Skip Unnecessary Secrets' floor plan (killer560, 2026-11-26: "plan that from the second you can see the full map for
-     * which secrets you want to skip"): the secret rooms to take, the cheapest set by real seconds over the WHOLE floor
-     * whose gain covers {@code need}. A room's price is its route's work, plus - when no clear or puzzle visit goes there
-     * anyway - twice the trip from the nearest room that is visited anyway (never from where he stands now, so the plan
-     * does not drift as he moves). Cheapest seconds per score first. Pure, for the testkit.
-     * @return the room keys to take secrets in (the rest are skipped), in the order chosen
+     * Skip Unnecessary Secrets' floor plan: the cheapest set of secret rooms (by real seconds over the whole floor) whose gain covers {@code need}.
+     * A room's price is its route, plus twice the trip from the nearest room visited anyway when no clear or puzzle goes there. Pure, for the testkit.
+     * @return the room keys to take secrets in, in the order chosen
      */
     public static List<String> skipPlan(List<Candidate> all, Travel travel, double need) {
         return skipPlan(all, travel, need, Map.of());
@@ -492,13 +444,8 @@ public final class AutopilotPlanner {
     private static final int COVER_MAX_STEPS = 1000;
 
     /**
-     * The cheapest set of {@code pool} (each a WHOLE room's route or go-back) whose gains reach {@code need}, by
-     * {@code price} seconds (acplan-mw-1203, killer560 12-03: "skipping rooms in their entirety most of the time is just
-     * going to be faster than doing partial secrets"). Taking rooms cheapest-per-point until the need is met overshot it:
-     * the last room taken was more than the need asked, its route was cut the moment the S+ needed no more (a room left
-     * part done), and a set of other whole rooms that just covered the need cost less. Exact (0/1 cover over gain in
-     * {@link #COVER_STEP} steps, gains rounded down so the set really covers); a tie keeps the fewer rooms. With the pool
-     * short of the need, all of it. In {@code pool}'s order. Pure, for the testkit.
+     * The cheapest set of {@code pool} (each a whole room's route or go-back) whose gains reach {@code need}, by {@code price} seconds.
+     * Exact 0/1 cover over gain in {@link #COVER_STEP} steps (gains rounded down); a tie keeps fewer rooms; short of the need, all of it. Pure, for the testkit.
      */
     public static List<Candidate> cheapestCover(List<Candidate> pool, java.util.function.ToDoubleFunction<Candidate> price,
                                                 double need) {
@@ -582,11 +529,8 @@ public final class AutopilotPlanner {
     private static final int TTT_GAP_ROOMS = 2;
 
     /**
-     * Tic Tac Toe Gaps (acmodes-1202, his 12-02 run: "it should have gone into tic-tac-toe, started it, then done dragon,
-     * came back ... instead it saved tic-tac-toe for last"): the board's replies are time the other rooms' work can run in.
-     * The board is tried at every place of {@code order}; at each the next {@value #TTT_GAP_ROOMS} rooms are gap visits, out and
-     * back to the board, and each gives the most of its own time that fits the waits back. The cheapest whole tour wins,
-     * the least-travel place on a tie.
+     * Tic Tac Toe Gaps: the board's replies are time other rooms' work can run in. The board is tried at every place of {@code order};
+     * the next {@value #TTT_GAP_ROOMS} rooms are gap visits out and back, and the cheapest whole tour wins (least travel on a tie).
      */
     static int[] tttGapOrder(int[] order, List<String> keys, double[] fromHere, double[][] between,
                              java.util.Map<String, List<Candidate>> rooms) {
@@ -735,9 +679,7 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Edges In (killer560, 2026-11-26: "it just goes to the end of splits and clears back towards the middle"): the rooms
-     * in post-order of the breadth-first tree from {@code root} over the doors, the deepest branch first, so each branch
-     * is taken from its far end back toward the Entrance before the next one starts (never far corner to far corner).
+     * Edges In: rooms in post-order of the breadth-first tree from {@code root} over the doors, deepest branch first, so each branch is taken from its far end toward the Entrance.
      * Rooms the tree does not reach follow by name. Pure, for the testkit.
      */
     public static List<String> edgesIn(Map<String, List<String>> neighbours, String root) {
@@ -818,8 +760,7 @@ public final class AutopilotPlanner {
         double bestCost = instaCost(best, keys, fromHere, between, saving, neighbours);
         List<String> byGain = new ArrayList<>(saving.keySet());
         byGain.sort(Comparator.comparingDouble((String k) -> -saving.get(k)).thenComparing(k -> k));
-        // autopilot-instaclear-roomcost-1126: every slot before its first neighbour is tried (not only the one right
-        // before it), and the passes repeat while one helps, since moving one room can free another.
+        // Every slot before its first neighbour is tried, and passes repeat while one helps, since moving one room can free another.
         for (int pass = 0; pass < 4; pass++) {
             boolean moved = false;
             for (String k : byGain) {
@@ -896,11 +837,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Seconds everything this choice still wants takes (killer560, 2026-10-18: an estimated time till completion "based
-     * off the auto routes it has left and the pathfinding and puzzles"): the tour in its order - the trip from here to
-     * the first, each candidate's own work, the trips between them - and then every other ranked candidate worth score
-     * at its own estimate (its trip from here plus its work; a dropped key is not counted, it is not work left). Each
-     * candidate's seconds already price its route by nodes, a clear and a puzzle by their learned or guessed time.
+     * Seconds everything this choice still wants takes: the tour in order (trip here, each candidate's work, trips between), then every other ranked candidate worth score.
+     * A dropped key is not counted.
      */
     public static double estimateSeconds(Choice c, Travel travel) {
         if (c == null) {
@@ -926,30 +864,15 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Clear before secrets in the same room (killer560, 2026-10-20: "if something goes to a room for the first time during
-     * auto pilot it tends to secret it then clear it, try to clear it first as secreting it first leads to mobs going
-     * everywhere"). A SECRET pick in a room whose CLEAR is also a candidate becomes that CLEAR; the room it cleared first
-     * this way ({@code clearedFirst}, a candidate key) has its SECRET taken next, while it is still worth score, ahead of
-     * whatever else was picked. A dropped-key pick is left alone. A room with no CLEAR candidate (no mobs, already cleared,
-     * counted cleared by the chest rule) or with a teammate in it is not touched. {@link Autopilot} applies it in Solo only.
-     * @return the choice to take (the same one when nothing applies)
-     */
-    /**
-     * Allow Insta Clearing at the step (autopilot-menu-1126, his 11-26 F7: Melon and Atlas were counted as insta clears, then
-     * a visit next door showed them on the map first and both were killed by hand): when the pick's room is next door to
-     * a room still credited an insta clear ({@code sh.instaSaving}), that room's clear goes first, while the map has not
-     * shown it, if the detour costs less than the clear it saves. Otherwise {@code c} unchanged.
+     * Allow Insta Clearing at the step: when the pick's room is next door to a room credited an insta clear, that room's clear goes first (while the map has not shown it) if the detour costs less than it saves.
      */
     public static Choice instaNextDoor(Choice c, List<Candidate> all, Travel t, Shape sh) {
         return instaNextDoor(c, all, t, sh, null);
     }
 
     /**
-     * {@link #instaNextDoor} on the whole way there (autopilot-instaclear-roomcost-1126, killer560 2026-11-26: "I don't want
-     * it to jump through the room before quiz if that room is something that it should insta-clear"): the rooms on the
-     * door path from {@code from} (the room he stands in; null: only the pick's own neighbours) to the pick are entered on
-     * the way, each showing its neighbours, so a credited room among them or next to them goes first when its saving beats
-     * the detour; of several, the biggest net saving.
+     * {@link #instaNextDoor} on the whole way there: rooms on the door path from {@code from} to the pick are entered on the way and show their neighbours;
+     * of several credited rooms, the biggest net saving goes first.
      */
     public static Choice instaNextDoor(Choice c, List<Candidate> all, Travel t, Shape sh, String from) {
         if (c == null || c.pick().kind() == Kind.KEY) {
@@ -967,19 +890,16 @@ public final class AutopilotPlanner {
                 best.room(), c.pick().room(), net), c.ranked(), fronted(c.tour(), best));
     }
 
-    /** The credited insta room the trip from {@code from} to {@code at} would show (on the door path or next to it) whose
-     *  saving beats the detour most, or null. Pure, for the testkit. The way to that room shows rooms too: a credited
-     *  room it goes through that the trip to {@code at} would not show (or {@code at} itself) loses its saving, off the
-     *  net (instaclear-pick-1127, his 11-27 F7s: Slime's 4.3 s insta clear was swapped for Dome's and Default's, whose
-     *  trips went through Slime, and Slime was then killed by hand in 4.8 s). Standing in the swap room shows the rooms next
-     *  to it, so a credited room behind it goes first, past the swap room, when that saves more (instapick-1202, his 12-02
-     *  floor 4: Overgrown Chains went first for 1.1 s and showed Mines, about 6 s by hand). */
+    /**
+     * The credited insta room whose saving beats the detour most on the trip from {@code from} to {@code at}, or null.
+     * A credited room the way passes through that the trip to {@code at} would not show loses its saving. Pure, for the testkit.
+     */
     public static Candidate instaBefore(String at, List<Candidate> all, Travel t, Shape sh, String from) {
         if (sh.instaSaving().isEmpty() || at == null) {
             return null;
         }
         java.util.Set<String> shown = shownOnTheWay(sh.neighbours(), from, at);
-        // Standing in a room shows its neighbours already (autopilot-insta-swap-standing-1127): no swap can save those.
+        // Standing in a room shows its neighbours already: no swap can save those.
         java.util.List<String> here = from == null ? java.util.List.of() : sh.neighbours().getOrDefault(from, java.util.List.of());
         Candidate best = null;
         double bestNet = 0;
@@ -1011,11 +931,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Intentionally Insta Clear Bad Rooms (acbadrooms-1202): the bad room ({@code bad}: candidate keys) to insta clear next,
-     * or null when none is worth going to. Each credited bad room is scored by its saving less the savings of the other
-     * bad rooms the trip there would show on the map ({@link #shownOnTheWay}: path, neighbours), so the order loses the
-     * fewest (one it must show another for goes after it, and is dropped once shown). The best score first, nearest on a tie.
-     * Pure, for the testkit.
+     * Intentionally Insta Clear Bad Rooms: the bad room to insta clear next, or null when none is worth going to. Each is scored by its saving less
+     * the savings of the other bad rooms the trip would show ({@link #shownOnTheWay}); best score first, nearest on a tie. Pure, for the testkit.
      */
     public static Candidate badRoomFirst(List<Candidate> all, java.util.Set<String> bad, Travel t, Shape sh, String from) {
         Candidate best = null;
@@ -1042,12 +959,10 @@ public final class AutopilotPlanner {
         return best;
     }
 
-    /** {@code k}'s saving less the detour and less the savings of the credited rooms its own way goes through that the
-     *  way to {@code at} would not show, and {@code at}'s own when that way goes through it or {@code k} is next to it.
-     *  Only rooms passed through, not their neighbours: a warp past a room's door rarely stands there long enough to show
-     *  it, and counting them gave up swaps that held more insta clears (instapick-fix-1127: on 1126-sim-instacost-all
-     *  Gravel stayed behind Flags, was shown, and the run insta cleared 3-4 of 8 armed rooms where origin did 6).
-     *  {@code shown}: {@link #shownOnTheWay} to {@code at}. */
+    /**
+     * {@code k}'s saving less the detour and less the savings of credited rooms its way passes through that the way to {@code at} would not show.
+     * Only rooms passed through count, not their neighbours. {@code shown}: {@link #shownOnTheWay} to {@code at}.
+     */
     private static double instaNet(Candidate k, String at, List<Candidate> all, Travel t, Shape sh, String from,
                                    java.util.Set<String> shown) {
         double net = sh.instaSaving().get(k.room()) - detour(t, k.room(), at);
@@ -1065,15 +980,11 @@ public final class AutopilotPlanner {
         return net;
     }
 
-    /** Chance that warping past a room leaves its hidden neighbour hidden. A small sample: on his 2026-12-02 floors
-     *  13 of 14 neighbours still hidden on arrival stayed so (10 passes with one, stays of 40-205 ms). */
+    /** Chance that warping past a room leaves its hidden neighbour hidden; measured on a small sample. */
     static final double PASS_KEEPS = 0.9;
 
     /**
-     * instaroute-1202 (killer560 2026-12-02: "if it goes into a room expecting to insta-clear it, then it should probably
-     * start that room with auto routes instead of instantly starting to clear the already insta-cleared room"): a CLEAR pick
-     * credited an insta clear ({@code credited}) whose secrets this run takes ({@code wanted}) becomes its SECRET, so the trip
-     * lands on the route's start and the wait for the flip goes into secrets. {@code c} when nothing applies.
+     * A CLEAR pick credited an insta clear ({@code credited}) whose secrets this run takes ({@code wanted}) becomes its SECRET, so the trip lands on the route's start. {@code c} when nothing applies.
      */
     public static Choice instaRoute(Choice c, java.util.Set<String> credited, java.util.function.Predicate<String> wanted) {
         if (c == null || c.pick().kind() != Kind.CLEAR || !credited.contains(c.pick().room())
@@ -1116,9 +1027,8 @@ public final class AutopilotPlanner {
         return shown;
     }
 
-    /** What going through {@code via} first adds: the leg from it on to {@code at} beyond the straight trip. The trip into
-     *  {@code via} itself is not counted, since its clear needs a visit anyway (now as an insta clear instead of later as a
-     *  kill clear): killer560 2026-11-26, "insta-clearing is going to 100% of the time be faster than clearing a room". */
+    /** What going through {@code via} first adds: the leg from it on to {@code at} beyond the straight trip.
+     *  The trip into {@code via} itself is not counted, since its clear needs a visit anyway. */
     private static double detour(Travel t, String via, String at) {
         return Math.max(0, Math.max(0, t.between(via, at)) - Math.max(0, t.fromHere(at)));
     }
@@ -1151,9 +1061,7 @@ public final class AutopilotPlanner {
         return out;
     }
 
-    /** Rooms that can be insta cleared at all (killer560 2026-11-26: "it is impossible to insta-clear trap or any puzzles.
-     *  You can insta-clear normal rooms and yellow room"): the database's NORMAL, RARE and CHAMPION (the yellow miniboss
-     *  room) types; never PUZZLE, TRAP, FAIRY, BLOOD or ENTRANCE. */
+    /** Rooms that can be insta cleared at all: the database's NORMAL, RARE and CHAMPION types; never PUZZLE, TRAP, FAIRY, BLOOD or ENTRANCE. */
     public static boolean instaType(String type) {
         return type != null && switch (type.toUpperCase(Locale.ROOT)) {
             case "NORMAL", "RARE", "CHAMPION" -> true;
@@ -1205,9 +1113,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * {@code room}'s stops moved to right after the last stop of {@code after} (the tour's end without one): a room the
-     * executor holds until another one is begun - Ice Fill for the Quiz - is planned where it can really go (acplan-mw-1203:
-     * his 12-03 tour read "Gold > Ice Fill > ... > Quiz" while Ice Fill waited for the Quiz). The pick is the new first.
+     * {@code room}'s stops moved to right after the last stop of {@code after} (the tour's end without one): a room the executor holds until another one is begun is planned where it can really go.
+     * The pick is the new first.
      */
     public static Choice after(Choice c, String room, String after) {
         if (c == null || c.tour().isEmpty()) {
@@ -1230,9 +1137,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Solo 300's blood door (solo300-blood-best-1203, killer560 12-03: "open at the best time to still get 300 score"): of
-     * the places before 300 ({@code detour[0..places-1]}, seconds the door's visit adds there, NaN where it cannot go) the
-     * one that costs least, the earliest of equals, or -1 when even that one costs more than {@code allowance}.
+     * Solo 300's blood door: of the places before 300 ({@code detour[0..places-1]}, seconds the door's visit adds, NaN where it cannot go) the cheapest, earliest of equals,
+     * or -1 when even that costs more than {@code allowance}.
      */
     public static int bloodOnTheWay(double[] detour, int places, double allowance) {
         int best = -1;
@@ -1260,10 +1166,8 @@ public final class AutopilotPlanner {
     }
 
     /**
-     * Blood any time (autopilot-pauses-1130, killer560 11-30: "it does not have to open blood room last it can do it at any
-     * point during the clear whatever is most optimal"). The Watcher sends mobs for about {@code watcher} seconds after the
-     * blood door opens, and blood camp waits for the last of them: opened at the end, all of it is waited out; opened
-     * before tour step i, it runs beside the min(watcher, seconds of tour left) after it and costs that place's trip.
+     * Blood any time: the Watcher sends mobs for about {@code watcher} seconds after the blood door opens, and blood camp waits for the last.
+     * Opened before tour step i, it runs beside the min(watcher, seconds of tour left) after it and costs that place's trip.
      * @param steps  seconds of each tour step, in order
      * @param detour seconds the door's visit costs before step i (0 = now .. steps.length = after the last step, the old
      *               place), NaN where it cannot go

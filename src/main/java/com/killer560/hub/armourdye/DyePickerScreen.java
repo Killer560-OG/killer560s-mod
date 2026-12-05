@@ -11,13 +11,8 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 import java.util.function.IntConsumer;
 
-/**
- * The Dye list of the Custom Color page (killer560, 2026-10-19: "a dye option to custom color that pulls all of the
- * hypixel dyes"). The dyes and their colors are {@link HypixelDyes}: Hypixel's public item list has no dye items, so
- * the table is the hex each dye's own lore prints (see that class for the exact source). Every dye colors every armor
- * piece, so the whole list shows for whatever item is selected. Left click hands the dye's color (opaque ARGB) to
- * {@code onPick}; on an animated dye, which has two colors, right click picks the second one.
- */
+/** The Dye list of the Custom Color page ({@link HypixelDyes}). Left click hands the dye's ARGB color to {@code
+ *  onPick}; on an animated dye right click picks the second color. */
 public final class DyePickerScreen extends ListScreenBase {
 
     private static final int PANEL_MAX_W = 260;
@@ -25,7 +20,7 @@ public final class DyePickerScreen extends ListScreenBase {
     private static final int ROW_H = 18;
 
     private final IntConsumer onPick;
-    /** Clear Dye (killer560, 2026-11-01: "Make the dye option for this have a clear option as well"), or null. */
+    /** Clear Dye, or null. */
     private final Runnable onClear;
     private final List<HypixelDyes.Dye> dyes = HypixelDyes.all();
     private int listY;

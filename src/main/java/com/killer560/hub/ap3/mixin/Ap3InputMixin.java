@@ -22,8 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * The physical keys are never touched, so the {@code keyPresses} read at the top are the player's own - that is how
  * "the player pressed WASD/space, stop immediately" is detected. The one exception is an align that owns the input
  * ({@link Ap3Executor#isInputOverridden()}): his held keys are then REPLACED by AP3's record (all-off while the
- * align settles) instead of stopping it - killer560 (2026-09-21): "it should make me stop holding my key and align
- * me". Without this mixin (config not registered) the executor falls back to holding the key mappings, 8-way only,
+ * align settles) instead of stopping it. Without this mixin (config not registered) the executor falls back to holding the key mappings, 8-way only,
  * and cannot override held keys.
  * <p>
  * <b>Why a second mixin on the same method is safe:</b> {@code autoroutes/mixin/AutoRoutesInputMixin} injects here
@@ -41,8 +40,7 @@ public abstract class Ap3InputMixin extends ClientInput {
     private void killer560smod$ap3Input(CallbackInfo ci) {
         Ap3Executor.onMixinApplied();
         if (Ap3FreezeState.isFrozen()) {
-            // Frozen, this only runs on a predicted forward step. His own keys never count (killer560, 2026-09-21:
-            // "if I change my angle or my held movement keys it doesn't affect it, only the last AP3 node"): the
+            // Frozen, this only runs on a predicted forward step. His own keys never count: the
             // record is AP3's when it is driving, otherwise nothing is pressed.
             boolean ap3 = Ap3Executor.isSessionActive() && (Ap3Executor.isInputOverridden() || Ap3Executor.isDriving());
             if (ap3) {

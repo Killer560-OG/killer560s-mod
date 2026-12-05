@@ -1,9 +1,8 @@
 package com.killer560.hub.bazaarflip.autopilot;
 
 /**
- * The one next thing the Bazaar Flipper's autopilot wants done ({@link FlipAutopilot#decide}). Each is executed by the
- * menu driver ({@code BazaarFlipAutopilotDriver}) through the Bazaar GUI, or by the simulator in {@code tools/bazaarflip-sim}.
- * Every action carries a short {@code why} for the log and the chat line.
+ * The one next thing the Bazaar Flipper's autopilot wants done ({@link FlipAutopilot#decide}), with a short {@code why}
+ * for the log and chat.
  */
 public sealed interface FlipAction {
 

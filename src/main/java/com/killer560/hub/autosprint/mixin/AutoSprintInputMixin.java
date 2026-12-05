@@ -9,9 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Auto Sprint: the sprint key reads as held while he walks forward himself (see {@link AutoSprintFeature}). Stands down
- *  on any tick the mod's own movers own the keys, so whichever order the TAIL hooks run in, theirs is what counts.
- *  Target checked with javap on 26.3 and 26.2: {@code KeyboardInput.tick()V}, {@code ClientInput.keyPresses}. */
+/** Auto Sprint: the sprint key reads as held while he walks forward himself ({@link AutoSprintFeature}); stands down on any tick the mod's own movers own the keys.
+ *  Targets {@code KeyboardInput.tick()V} (checked on 26.3 and 26.2). */
 @Mixin(KeyboardInput.class)
 public abstract class AutoSprintInputMixin extends ClientInput {
 

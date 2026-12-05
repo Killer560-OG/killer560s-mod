@@ -3,145 +3,65 @@ package com.killer560.hub.abilitycooldown;
 import java.util.Locale;
 
 /**
- * The Skyblock item-ability -> cooldown table.
- *
- * <p><b>Every number here is ported, not invented</b> (fetched 2026-09-16).
- * The enum constant names are kept identical to the original table so the two can be diffed line for line
- * the next time it is updated; only the human-readable labels and the {@link #isDungeon} flag are
- * this mod's own additions.
- *
- * <p>Cross-checked against a second implementation:
- * <ul>
- *   <li>{@code features/misc/WitherShieldTimer.kt} uses {@code cooldown = if (scrolls.size == 3) 100 else 200}
- *       server ticks, i.e. 5 s with all three scrolls (Wither Impact) - exactly the
- *       {@code WITHER_IMPACT(5)}.</li>
- *   <li>{@code features/misc/TacticalInsertionTimer.kt} shows a 60-tick (3 s) phase off the
- *       {@code item.flintandsteel.use} sound at pitch {@code 0.74603176} - the same sound, pitch and 3 s
- *       first phase the reference uses for {@code TACTICAL_INSERTION}.</li>
- *   <li>Ragnarock Axe's 20 s matches this mod's own {@code ragaxe/RagAxeState} (the reference + the Hypixel wiki).</li>
- * </ul>
- *
- * <p><b>Deliberately NOT in this table</b> (they are already timed elsewhere in this mod, and two timers for
- * one ability would just disagree with each other):
- * <ul>
- *   <li><b>Ragnarock Axe</b> - {@code com.killer560.hub.ragaxe} owns it (3 s channel, 10 s strength buff,
- *       configurable 20 s cooldown, plus the "rag now" prompts). The value for it is
- *       {@code RAGNAROCK_AXE(20)}, the same 20 s {@code RagAxeConfig} already defaults to.</li>
- *   <li><b>Spirit Mask / Bonzo's Mask / Phoenix Pet</b> - {@code com.killer560.hub.maskinvincibility} owns
- *       them (30 s / 180 s / 60 s). They are death-save procs, not used abilities, and the ability
- *       table does not contain them either.</li>
- * </ul>
- *
- * <p><b>Not added because no reference mod has a real number for them:</b> Bonzo's Staff, Jerry-chine Gun
- * and Spirit Sceptre have no cooldown in the table (they are mana-cost-only abilities). Nothing here
- * guesses one.
- *
- * <p><b>Removed 2026-09-21</b> (killer560: "remove shadow warp, wither shield and implosion from that
- * list"): {@code WITHER_SHIELD_SCROLL}, {@code SHADOW_WARP_SCROLL} and {@code IMPLOSION_SCROLL} used to be
- * separate toggleable entries here ({@code WITHER_SHIELD_SCROLL(10, ignoreMageCooldownReduction =
- * true)}, {@code SHADOW_WARP_SCROLL(10)}, {@code IMPLOSION_SCROLL(10)}). {@link #WITHER_IMPACT} - the combo
- * of all three scrolls on one item - is the only ability of the three still timed; see
- * {@code AbilityCooldownState#hasAllWitherComboScrolls}. A saved per-ability toggle for one of the three
- * removed ids just stops being read (see {@code AbilityCooldownConfig#load}) - it never throws.
+ * The Skyblock item-ability to cooldown table. Constant names match the source table so the two can be diffed
+ * when it is updated. Ragnarock Axe ({@code ragaxe}) and the death-save masks and pet ({@code maskinvincibility})
+ * are timed by their own packages, so two timers never disagree. Wither Impact is the only scroll ability
+ * timed here, see {@code AbilityCooldownState#hasAllWitherComboScrolls}.
  */
 public enum ItemAbility {
 
-    // --- ability scrolls / Hyperion-class (dungeon) -------------------------------------------------
-    /** All three scrolls on one item. {@code WITHER_IMPACT(5, ignoreMageCooldownReduction = true)}. */
     WITHER_IMPACT("Wither Impact", 5, true, true),
 
-    // --- other dungeon-relevant items ---------------------------------------------------------------
-    /** {@code GYROKINETIC_WAND_LEFT(30, "GYROKINETIC_WAND")}. */
     GYROKINETIC_WAND_LEFT("Gyrokinetic Wand (Left)", 30, true, false, "GYROKINETIC_WAND"),
-    /** {@code GYROKINETIC_WAND_RIGHT(10, "GYROKINETIC_WAND")}. */
     GYROKINETIC_WAND_RIGHT("Gyrokinetic Wand (Right)", 10, true, false, "GYROKINETIC_WAND"),
-    /** {@code GIANTS_SWORD(30)}. */
     GIANTS_SWORD("Giants Sword", 30, true, false),
-    /** {@code ICE_SPRAY_WAND(5, "STARRED_ICE_SPRAY_WAND")}. */
     ICE_SPRAY_WAND("Ice Spray Wand", 5, true, false, "STARRED_ICE_SPRAY_WAND"),
-    /** {@code WAND_OF_ATONEMENT(7, "WAND_OF_HEALING", "WAND_OF_MENDING", "WAND_OF_RESTORATION")}.
-     *  the reference also hard-excludes this one from the mage multiplier in {@code getCooldown}. */
     WAND_OF_ATONEMENT("Wand of Atonement", 7, true, true,
             "WAND_OF_HEALING", "WAND_OF_MENDING", "WAND_OF_RESTORATION"),
-    /** {@code SHADOW_FURY(15, "STARRED_SHADOW_FURY")}. */
     SHADOW_FURY("Shadow Fury", 15, true, false, "STARRED_SHADOW_FURY"),
-    /** {@code FIRE_FREEZE_STAFF(10)}. */
     FIRE_FREEZE_STAFF("Fire Freeze Staff", 10, true, false),
-    /** {@code WITHER_CLOAK(10)}. */
     WITHER_CLOAK("Wither Cloak", 10, true, false),
-    /** {@code TACTICAL_INSERTION(20)} - a 3 s placed phase then a 17 s cooldown, see
-     *  {@link AbilityCooldownState}. */
+    /** A 3 s placed phase then a 17 s cooldown, see {@link AbilityCooldownState}. */
     TACTICAL_INSERTION("Tactical Insertion", 20, true, false),
-    /** {@code WEIRD_TUBA(20)}. */
     WEIRD_TUBA("Weird Tuba", 20, true, false),
-    /** {@code WEIRDER_TUBA(30)}. */
     WEIRDER_TUBA("Weirder Tuba", 30, true, false),
-    /** {@code SOUL_ESOWARD(20)}. */
     SOUL_ESOWARD("Soul Esoward", 20, true, false),
-    /** {@code SWORD_OF_BAD_HEALTH(5)}. */
     SWORD_OF_BAD_HEALTH("Sword of Bad Health", 5, true, false),
-    /** {@code STARLIGHT_WAND(2)}. */
     STARLIGHT_WAND("Starlight Wand", 2, true, false),
-    /** {@code HOLY_ICE(4)}. */
     HOLY_ICE("Holy Ice", 4, true, false),
 
-    // --- non-dungeon items ---------------------------------------------------------------------------
-    /** {@code SOS_FLARE(10)}. */
     SOS_FLARE("SOS Flare", 10, false, false),
-    /** {@code ALERT_FLARE(20, "WARNING_FLARE")}. */
     ALERT_FLARE("Alert Flare", 20, false, false, "WARNING_FLARE"),
-    /** {@code GOLEM_SWORD(3)}. */
     GOLEM_SWORD("Golem Sword", 3, false, false),
-    /** {@code END_STONE_SWORD(5)}. */
     END_STONE_SWORD("End Stone Sword", 5, false, false),
-    /** {@code PIGMAN_SWORD(5)}. */
     PIGMAN_SWORD("Pigman Sword", 5, false, false),
-    /** {@code EMBER_ROD(30)}. */
     EMBER_ROD("Ember Rod", 30, false, false),
-    /** {@code STAFF_OF_THE_VOLCANO(30)}. */
     STAFF_OF_THE_VOLCANO("Staff of the Volcano", 30, false, false),
-    /** {@code VOODOO_DOLL(5)}. */
     VOODOO_DOLL("Voodoo Doll", 5, false, false),
-    /** {@code VOODOO_DOLL_WILTED(3)}. */
     VOODOO_DOLL_WILTED("Wilted Voodoo Doll", 3, false, false),
-    /** {@code FIRE_FURY_STAFF(20)}. */
     FIRE_FURY_STAFF("Fire Fury Staff", 20, false, false),
-    /** {@code ROYAL_PIGEON(5)}. */
     ROYAL_PIGEON("Royal Pigeon", 5, false, false),
-    /** {@code WAND_OF_STRENGTH(10)}. */
     WAND_OF_STRENGTH("Wand of Strength", 10, false, false),
-    /** {@code TOTEM_OF_CORRUPTION(20)}. */
     TOTEM_OF_CORRUPTION("Totem of Corruption", 20, false, false),
-    /** {@code ENRAGER(20)}. */
     ENRAGER("Enrager", 20, false, false),
 
-    // --- action-bar-detected only (the original table's comment: "doesn't have a sound") --------------------
-    /** {@code ENDER_BOW("Ender Warp", 5, "Ender Bow")}. */
+    // Abilities with no sound: detected from the action bar's "-N Mana (Name)" line.
     ENDER_BOW("Ender Bow", 5, true, false, "Ender Warp", true),
-    /** {@code LIVID_DAGGER("Throw", 5, "Livid Dagger")}. */
     LIVID_DAGGER("Livid Dagger", 5, true, false, "Throw", true),
-    /** {@code FIRE_VEIL("Fire Veil", 5, "Fire Veil Wand")}. */
     FIRE_VEIL("Fire Veil Wand", 5, true, false, "Fire Veil", true),
-    /** {@code INK_WAND("Ink Bomb", 30, "Ink Wand")}. */
     INK_WAND("Ink Wand", 30, false, false, "Ink Bomb", true),
-    /** {@code ROGUE_SWORD("Speed Boost", 30, "Rogue Sword", ignoreMageCooldownReduction = true)}. */
     ROGUE_SWORD("Rogue Sword", 30, false, true, "Speed Boost", true),
-    /** {@code TALBOTS_THEODOLITE("Track", 10, "Talbot's Theodolite")}. */
     TALBOTS_THEODOLITE("Talbots Theodolite", 10, false, false, "Track", true),
-    /** {@code ATOMSPLIT_KATANA("Soulcry", 4, "Atomsplit Katana", "Vorpal Katana",
-     *  "Voidedge Katana", ignoreMageCooldownReduction = true)}. */
     ATOMSPLIT_KATANA("Atomsplit Katana", 4, true, true, "Soulcry", true),
-    /** {@code ECHO("Echo", 3, "Ancestral Spade")} - "doesn't have a consistent sound". */
     ECHO("Ancestral Spade", 3, false, false, "Echo", true);
 
     private final String label;
     private final int cooldownSeconds;
     private final boolean dungeon;
     private final boolean ignoreMageReduction;
-    /** Extra Skyblock item ids that also count as this ability.
-     *  The constant's own name is always treated as an id too. */
+    /** Extra Skyblock item ids that also count as this ability; the constant's own name always does. */
     private final String[] extraItemIds;
-    /** The name Hypixel puts in the action bar's "-N Mana (Name)" line, or null if this one is sound-detected. */
+    /** The name in the action bar's "-N Mana (Name)" line, or null if this one is sound-detected. */
     private final String actionBarName;
 
     ItemAbility(String label, int cooldownSeconds, boolean dungeon, boolean ignoreMageReduction,
@@ -177,12 +97,11 @@ public enum ItemAbility {
         return cooldownSeconds * 1000L;
     }
 
-    /** Whether this one is worth showing to an F7/M7 player (drives the "Dungeon Abilities Only" filter). */
+    /** Drives the "Dungeon Abilities Only" filter. */
     public boolean isDungeon() {
         return dungeon;
     }
 
-    /** The {@code ignoreMageCooldownReduction}. */
     public boolean ignoresMageReduction() {
         return ignoreMageReduction;
     }
@@ -191,7 +110,6 @@ public enum ItemAbility {
         return actionBarName;
     }
 
-    /** @return true if {@code skyblockId} names this ability's item. */
     public boolean matchesItem(String skyblockId) {
         if (skyblockId == null) {
             return false;

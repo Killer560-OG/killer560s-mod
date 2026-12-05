@@ -14,17 +14,14 @@ import org.joml.Vector3fc;
 
 /**
  * Draws the Egglocator's guess on both builds drawGuessLocations does: a filled waypoint on the egg's block,
- * seen through blocks, a "Guess" label, and a green line from the crosshair to the block's center (killer560, 2026-10-19:
- * "tracer lines should be drawn to my crosshair always").
+ * seen through blocks, a "Guess" label, and a green line from the crosshair to the block's center.
  * <p>
  * The crosshair point is the camera plus 2 blocks along its forward vector, the exactPlayerCrosshairLocation; the
  * camera is this frame's interpolated one, so the line does not judder between ticks the way the player's tick look did.
  * <p>
- * Far eggs (killer560: "should even if the egg is out of render distance"): the line shader applies fog
- * (26.1.2's rendertype_lines.fsh calls apply_fog with the render-distance fog), so a line end or an
- * outline past the fog turns the fog's color and vanishes, and anything past the far plane (4 x render distance, javap
- * Camera.update) is clipped. So when the egg is further than {@link #FOG_SAFE} of the render distance the marker is drawn at
- * that distance along the true direction, larger, and the line ends there; it points exactly at the egg either way.
+ * Far eggs: the line shader applies the render-distance fog, so a line end past the fog vanishes, and anything past the
+ * far plane (4 x render distance) is clipped. So when the egg is further than {@link #FOG_SAFE} of the render distance the
+ * marker is drawn at that distance along the true direction, larger, and the line ends there.
  */
 final class LocatorGuessRenderer {
 
@@ -72,8 +69,7 @@ final class LocatorGuessRenderer {
 
         McRender.inCameraSpace(context, Types.FILLED, (pose, buffer) ->
                 com.killer560.hub.util.BoxVerts.filledBox(pose.pose(), buffer, box, 1f, 0.85f, 0.2f, 0.35f));
-        // Egglocator Tracer Line (killer560, 2026-10-19: "make a specific setting for toggling the line to hoppity eggs"):
-        // only the line from the crosshair; the box and label still mark the guess.
+        // Egglocator Tracer Line: only the line from the crosshair; the box and label still mark the guess.
         boolean tracer = com.killer560.hub.chocolatefactory.ChocolateFactoryConfig.getInstance().isEggLocatorLine();
         McRender.inCameraSpace(context, Types.LINES, (pose, buffer) -> {
             com.killer560.hub.util.BoxVerts.lineBox(pose, buffer, box, 1f, 0.85f, 0.2f, 1f, 2.5f);

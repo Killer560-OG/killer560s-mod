@@ -8,23 +8,16 @@ import com.killer560.hub.util.SkyblockGate;
 import net.minecraft.client.Minecraft;
 
 /**
- * Turns what the mod already knows about the session into the two Discord presence lines. Everything here
- * reads cached statics the mod updates each tick ({@link IslandDetector}, {@link DungeonState},
- * {@link Floor7Tracker}) so it is cheap, but it still MUST be called from the client thread - the worker
- * thread only ever sees the finished {@link Key}.
- * <p>
- * Skyblock wording is gated on {@link SkyblockGate#isOnSkyblock()}: off Hypixel (singleplayer, another
- * server) the presence says nothing about islands, areas or dungeons.
+ * Turns what the mod already knows about the session into the two Discord presence lines, from cached statics
+ * ({@link IslandDetector}, {@link DungeonState}, {@link Floor7Tracker}). Client thread only: the worker thread only sees the
+ * finished {@link Key}. Skyblock wording is gated on {@link SkyblockGate#isOnSkyblock()}.
  */
 public final class DiscordRpcPresence {
 
     private DiscordRpcPresence() {
     }
 
-    /**
-     * Everything that decides what Discord displays. Compared as a value so an update is only sent when
-     * the DISPLAYED TEXT actually changed - Discord rate-limits SET_ACTIVITY hard.
-     */
+    /** Everything that decides what Discord displays, compared as a value so an update is sent only when the DISPLAYED TEXT changed. */
     public record Key(String details, String state, String largeImage, String largeText,
                       String smallImage, String smallText, boolean elapsed) {
     }

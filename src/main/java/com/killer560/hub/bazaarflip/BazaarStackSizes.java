@@ -8,24 +8,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * How many of a Bazaar product fit in one inventory slot, and how many one order may hold (killer560, 2026-11-01: "it just
- * tried to buy a crap ton of kaleidoscopic minerals. I can only buy 256 at once. And they only single stack ... Try to
- * figure that out for all items").
- *
- * <p>The Bazaar Flipper sized purchases by the item's vanilla material, and Hypixel stacks by its own rules: Kaleidoscopic
- * Mineral ({@code SALMON_OPAL}) is PAPER, which stacks to 64 in vanilla, so it planned 254 for an inventory that holds one
- * per free slot (his Dungeons log, 2026-10-30 11:02, "Insta Buy 254 Kaleidoscopic Mineral" and "typed 254"). Sources, in
- * order:
+ * How many of a Bazaar product fit in one inventory slot, and how many one order may hold. Hypixel stacks by its own
+ * rules, not the vanilla material's. Sources, in order:
  * <ol>
- *   <li>what a live Instant Buy page showed ({@link #learn}: "Fill my inventory!" is Hypixel's own count of the room);</li>
- *   <li>enchanted books ({@code ENCHANTMENT_*}) and reforge stones (category {@code REFORGE_STONE}, 107 Bazaar products on
- *       2026-11-01, Kaleidoscopic Mineral among them) never stack;</li>
- *   <li>Hypixel's item catalog: {@code unstackable} or {@code has_uuid} ({@link SkyblockItemRepository#isUnstackable});</li>
- *   <li>the material's vanilla stack size (16 for Ender Pearls), 64 when the item is not in the catalog.</li>
+ *   <li>what a live Instant Buy page showed ({@link #learn});</li>
+ *   <li>enchanted books and reforge stones never stack;</li>
+ *   <li>Hypixel's item catalog ({@link SkyblockItemRepository#isUnstackable});</li>
+ *   <li>the material's vanilla stack size, 64 when the item is not in the catalog.</li>
  * </ol>
- * The order limit is the wiki's (Bazaar, read 2026-11-01): "up to 71,680 of that item in a single offer, or 256 for
- * unstackable items"; an Instant Buy is limited by the inventory ("A player cannot instant buy more items than their
- * inventory can hold").
+ * An order holds up to 71,680 items, or 256 for unstackable ones; an Instant Buy is limited by the inventory.
  */
 public final class BazaarStackSizes {
 

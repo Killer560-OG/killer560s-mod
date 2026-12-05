@@ -18,22 +18,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * What each Auto Clear weapon really reaches, and where to stand / aim so it hits a mob - including a mob inside a wall
- * or a block, since both abilities are EXPLOSIONS measured from where they go off, not from a line of sight to the mob.
- *
- * <h2>The numbers (hypixelskyblock.minecraft.wiki, fetched 2026-10-06)</h2>
- * <ul>
- *   <li><b>Hyperion, Wither Impact</b>: "Teleports 10 blocks ahead of you dealing 10,000 Damage damage to nearby
- *       enemies within a 6 block radius." (page "Wither Impact"; the Implosion scroll line reads "-4 Wither Impact
- *       implosion radius (from 10 to 6)"). So: a 10-block dash along the look that stops at what is in the way, then a
- *       6-block blast where he LANDED. Aimed straight down the dash goes nowhere and the blast is where he stands.</li>
- *   <li><b>Spirit Sceptre, Guided Bat</b>: "Upon hitting a mob or block, the bat creates an explosion with a radius of
- *       6 blocks". The wiki gives NO range or speed for the bat; the only number in this repo is the sim's
- *       {@code SimSpiritSceptre} (1.02 blocks/tick for 29 ticks, ~29.6 blocks), tuned by killer560's feel, not
- *       measured on Hypixel - so planning stays well inside it ({@link #SCEPTRE_PLAN_RANGE}).</li>
- * </ul>
- * Distances are measured from the blast center to the mob's BOX (its nearest point), the way the sim's blasts measure
- * them, and every plan keeps {@link #MARGIN} inside the radius.
+ * What each Auto Clear weapon reaches, and where to stand or aim so it hits a mob, including one inside a wall: both
+ * abilities are explosions measured from where they go off. Hyperion: a 10-block dash that stops at what is in the
+ * way, then a 6-block blast where he landed. Spirit Sceptre: a 6-block blast where the bat hits; the bat's range is
+ * not measured on Hypixel, so plans stay inside {@link #SCEPTRE_PLAN_RANGE}. Distances run from the blast center to
+ * the mob's box and keep {@link #MARGIN} inside the radius.
  */
 public final class WeaponReach {
 
@@ -74,25 +63,21 @@ public final class WeaponReach {
     }
 
     /**
-     * One Hyperion hop toward the mob: candidate looks around the direction to it, each landing predicted by the same
-     * dash model the sim's server uses ({@code SimAbilities.dashTarget}, measured against 52 Hypixel teleports), and the
-     * one landing closest to the mob kept. Null when no candidate gets him at least 2 blocks closer, or into the blast.
-     * A landing in the blast always counts (acwalk-vs-hype-1126: a mob under 2 blocks outside it had every landing that
-     * reached it refused, so it was walked to or etherwarped to); steeper looks down give the short dashes a mob just
-     * out of range needs when the flat ones run past it or into a wall.
+     * One Hyperion hop toward the mob: candidate looks around the direction to it, each landing predicted by the sim's dash
+     * model, the one landing closest kept. Null when none gets him at least 2 blocks closer or into the blast.
      */
     public static Aim hyperionHop(Level level, Player player, Vec3 feet, AABB mob) {
         // The standing eye, not the pose's: on the tick a kill is seen he may still crouch from the sneak held for a warp
-        // (AutoClearFeature.primeWarpAfterCast) and stands the next, and the crouched eye's look was ~1.3 degrees off the
-        // standing one, so the hop turned twice and went a tick late (acoptimal-next4-1125). The hop goes standing.
+        // (AutoClearFeature.primeWarpAfterCast) and the crouched eye's look is ~1.3 degrees off, so the hop would turn twice
+        // and go a tick late. The hop goes standing.
         Vec3 eye = feet.add(0, STANDING_EYE, 0);
         Vec3 centre = mob.getCenter();
         TeleportUtils.Rotation direct = TeleportUtils.getDirection(eye, centre);
         double now = hyperionShortfall(feet, mob);
         Aim best = null;
         double bestShort = now - 2.0;
-        // Pass 1, the old rule unchanged: the deepest landing 2+ blocks closer (it also reaches the plan's other mobs
-        // more often - a shallow "just in range" landing there cost Steps a trip in 1122-sim-ac-killplan).
+        // Pass 1: the deepest landing 2+ blocks closer (it also reaches the plan's other mobs more often than a shallow "just
+        // in range" one).
         Aim fallback = null;
         double fallShort = 1.0e-9;
         for (float dy : HOP_YAWS) {
@@ -154,9 +139,9 @@ public final class WeaponReach {
     }
 
     /**
-     * Ticks a player whose feet are at {@code at} falls (vanilla gravity, v = (v - 0.08) * 0.98) before standing again:
-     * a dash that ends in the air holds the next cast until he lands (new5 2026-11-17: a link ending 3 blocks up waited
-     * 6-8 ticks). The highest ground under his box corners within 24 blocks; 99 with none.
+     * Ticks a player whose feet are at {@code at} falls (vanilla gravity, v = (v - 0.08) * 0.98) before standing again: a
+     * dash that ends in the air holds the next cast until he lands. The highest ground under his box corners within 24
+     * blocks; 99 with none.
      */
     static int fallTicks(Level level, Player player, Vec3 at) {
         double top = groundUnder(level, player, at);
@@ -209,10 +194,8 @@ public final class WeaponReach {
     }
 
     /**
-     * The one Wither Impact (owner, 2026-11-17: "it only hyped straight down never across to other boxes to get multiple
-     * at once") whose landing blast reaches mob {@code must} and the most other mobs, then the most known spawn spots not
-     * yet holding a seen mob: looks fanned all round ({@value #FAN_YAWS} yaws x {@code FAN_PITCHES}), each landing
-     * predicted by the sim's dash model. Null when no look reaches {@code must}. Called once per plan key, never per tick.
+     * The one Wither Impact whose landing blast reaches mob {@code must} and the most other mobs, then the most known spawn
+     * spots not yet holding a seen mob. Null when no look reaches {@code must}. Called once per plan key, never per tick.
      */
     public static Cast hyperionBest(Level level, Player player, Vec3 feet, List<AABB> mobs, int must, List<Vec3> spots) {
         Cast best = null;
@@ -248,12 +231,8 @@ public final class WeaponReach {
     }
 
     /**
-     * {hops, fall ticks} of that chain. A hop that ends in the air short of the mob is followed by a fall: the next hop
-     * waits for the ground (his 11-27 run: a hop "toward it" in Dragon ended 6 blocks up and stood 13 ticks falling, one
-     * in Pipes ended over the pit and fell 30, each priced "2 hop(s) ~6 ticks" against a 5-tick trip). So the next hop
-     * is taken from where the fall leaves him standing and the fall's ticks are part of the chain's price; with no
-     * ground in 24 blocks under such a landing there is no chain (-1). The last hop's blast goes off where it lands,
-     * so a fall after it is not counted.
+     * {hops, fall ticks} of that chain. A hop ending in the air is followed by a fall whose ticks are part of the price;
+     * with no ground in 24 blocks there is no chain (-1). A fall after the last hop is not counted.
      */
     public static Chain hyperionHopChain(Level level, Player player, Vec3 feet, AABB mob, int maxHops) {
         Vec3 at = feet;
@@ -293,9 +272,8 @@ public final class WeaponReach {
 
     /**
      * {@link #batImpact}, but null when the bat would meet nothing within {@link #SCEPTRE_PLAN_RANGE}. Where a bat that
-     * meets nothing goes off is not known (the wiki gives no range; the sim's flies ~29.6, past the plan's 24), so an aim
-     * whose blast is only "in the air at 24" is no aim (autoclear-speed-1020: a fan aim 5 degrees off a zombie 21.8
-     * blocks away, its predicted air burst 2.2 past it, sent bat after bat that went off 8 past it in the sim).
+     * meets nothing goes off is not known (the sim's flies ~29.6, past the plan's 24), so an aim whose blast is only "in
+     * the air at 24" is no aim.
      */
     public static Vec3 batImpactOrAir(Level level, Player player, Vec3 eye, Vec3 dir) {
         Vec3 end = eye.add(dir.scale(SCEPTRE_PLAN_RANGE));
@@ -317,9 +295,8 @@ public final class WeaponReach {
     }
 
     /**
-     * Blocks a Guided Bat flies a tick, for Auto Clear's trip costs (killer560, 2026-10-19: a bat kill has a travel
-     * time). UNMEASURED on Hypixel - the wiki gives the bat no speed - so this is the sim's {@code SimSpiritSceptre.SPEED},
-     * set by killer560's feel on 2026-10-04 ("a hair slower" than 1.2). A Hypixel measurement replaces it.
+     * Blocks a Guided Bat flies a tick, for Auto Clear's trip costs. UNMEASURED on Hypixel: this is the sim's
+     * {@code SimSpiritSceptre.SPEED}. A Hypixel measurement replaces it.
      */
     public static final double BAT_BLOCKS_PER_TICK = 1.02;
     /** Ticks from the decision to the bat leaving the hand: the body turns on one tick and the use goes out the next,
@@ -337,7 +314,7 @@ public final class WeaponReach {
         return BAT_LAUNCH_TICKS + (int) Math.ceil(player.getEyeHeight() / BAT_BLOCKS_PER_TICK);
     }
 
-    // ---- leading a moving mob (killer560, 2026-10-20: "lead the bat at a moving mob the way a human would") ----
+    // ---- leading a moving mob ----
 
     /** Slower than this (blocks a tick, over the last ticks) a mob is aimed at where it stands. */
     public static final double LEAD_MIN_SPEED = 0.03;
@@ -346,10 +323,7 @@ public final class WeaponReach {
 
     /**
      * How far a mob moving at {@code velocity} (blocks a tick) goes before a bat fired now from {@code eye} reaches it:
-     * the flight time T solves |target + velocity*T - eye| = {@link #BAT_BLOCKS_PER_TICK} * (T - {@link #BAT_LAUNCH_TICKS}),
-     * by fixed-point steps (they converge, a mob being far slower than the bat), capped at {@link #LEAD_MAX_TICKS}.
-     * Zero for a mob slower than {@link #LEAD_MIN_SPEED}. No mod in this repo led a moving target before (the Blood Camp
-     * prediction is of a stand's landing spot, the Auto Routes bat node aims at the bat as it is), so this is the one.
+     * fixed-point steps on the flight time, capped at {@link #LEAD_MAX_TICKS}. Zero below {@link #LEAD_MIN_SPEED}.
      */
     public static Vec3 leadOffset(Vec3 eye, Vec3 target, Vec3 velocity) {
         if (velocity == null || velocity.horizontalDistance() < LEAD_MIN_SPEED) {
@@ -366,10 +340,10 @@ public final class WeaponReach {
         return new Vec3(velocity.x * t, 0.0, velocity.z * t);
     }
 
-    // ---- one bat, one kill (killer560, 2026-10-20) ----
+    // ---- one bat, one kill ----
 
-    /** Guided Bat's damage, hypixelskyblock.minecraft.wiki "Spirit Sceptre" (fetched 2026-10-20): "Shoots a guided spirit
-     *  bat, following your aim and exploding for 2,000 damage", Intelligence Scaling 0.2. */
+    /** Guided Bat's damage, hypixelskyblock.minecraft.wiki "Spirit Sceptre": "Shoots a guided spirit bat, following your
+     *  aim and exploding for 2,000 damage", Intelligence Scaling 0.2. */
     public static final double BAT_BASE_DAMAGE = 2000.0;
     public static final double BAT_INT_SCALING = 0.2;
 
@@ -421,11 +395,9 @@ public final class WeaponReach {
     static final double STANDING_EYE = 1.62;
 
     /**
-     * Whether a sceptre bat fired by him standing with his feet at {@code feet} reaches the mob, for the room's plan of
-     * stand blocks (autoclear-speed-1020): fired straight down (the blast at his feet, the old rule), or a straight shot at
-     * the mob's center or top within {@link #SCEPTRE_PLAN_RANGE} whose first block on the way (collision shapes; mobs and
-     * stands are not looked at) is within the planned blast radius of it. A cut of {@link #sceptreAim}, which also tries
-     * a fan of looks round the mob: whatever this says reaches, the aim from there finds.
+     * Whether a sceptre bat fired from {@code feet} reaches the mob for the room's stand blocks: fired straight down, or a
+     * straight shot within {@link #SCEPTRE_PLAN_RANGE} whose first block on the way is within the planned blast radius.
+     * A cut of {@link #sceptreAim}: whatever this says reaches, the aim finds.
      */
     public static boolean sceptreReachesFrom(Level level, Vec3 feet, AABB mob) {
         return sceptreReachesFrom(level, feet, mob, SCEPTRE_PLAN_RANGE);
@@ -460,10 +432,9 @@ public final class WeaponReach {
         return false;
     }
 
-    // ---- a far bat's aim must hold for the bat's spread (autoclear-speed-1020: the sim's bats leave the look by up to
-    // SimSpiritSceptre.SPREAD, 0.06 an axis - a few degrees - so a straight shot at a zombie 20 blocks off passes it by a
-    // block or two and flies on to whatever is behind it; "Guided Bat at the mob" aims at 20-26 blocks missed again and
-    // again. Hypixel's spread is unmeasured: the wiki's bat "follows your aim") ----
+    // ---- a far bat's aim must hold for the bat's spread: the sim's bats leave the look by up to SimSpiritSceptre.SPREAD
+    // (0.06 an axis, a few degrees), so a straight shot at a zombie 20 blocks off can pass it by a block or two.
+    // Hypixel's spread is unmeasured. ----
 
     /** Each aim farther than {@link #HOLD_FROM} is also cast this many degrees off in yaw and in pitch, and every one of
      *  those must still go off within the planned radius of the mob. */
@@ -549,10 +520,8 @@ public final class WeaponReach {
             }
         }
         if (best == null) {
-            // Straight down at his own feet: what the room's plan and standSpot count on ("a bat fired straight down at
-            // his own feet"). The fan above stops 45 degrees off the line to the mob, so on a planned block whose mob sat
-            // behind a wall nothing here matched the plan, and the mob was skipped as out of reach while he stood on the
-            // very block chosen to reach it (Balcony, 2026-10-19 22:14:39: 46 ticks idle, then two roams).
+            // Straight down at his own feet, what the room's plan and standSpot count on. The fan above stops 45 degrees off the
+            // line to the mob, so on a planned block whose mob sat behind a wall nothing here matched the plan.
             float yaw = player.getYRot();
             Vec3 impact = batImpactOrAir(level, player, eye, TeleportUtils.getLook(yaw, 90f));
             if (impact != null && sceptreHits(impact, mob)) {

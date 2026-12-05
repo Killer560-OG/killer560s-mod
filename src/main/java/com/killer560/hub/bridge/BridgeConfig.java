@@ -10,9 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Cross-Mod Bridge settings - see {@link BridgeFeature}. Everything defaults OFF, master and per-mod,
- * like every new feature until killer560 confirms it live. Same load/save shape as {@code InteropConfig};
- * registered in {@code ProfileManager.reloadAllConfigs} (see the staging notes' patch list).
+ * Persisted Cross-Mod Bridge settings, see {@link BridgeFeature}. Everything defaults OFF, master and per-mod.
  */
 public final class BridgeConfig {
 
@@ -46,7 +44,7 @@ public final class BridgeConfig {
             BridgeConfig cfg = new BridgeConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", true);
             cfg.devonian = ConfigJson.getBool(obj, "devonian", true);
-            // "noammAddons" (the NoammAddons socket toggle) is no longer read: that socket was removed on 2026-11-01.
+            // "noammAddons" is no longer read: that socket was removed.
             cfg.odin = ConfigJson.getBool(obj, "odin", true);
             instance = cfg;
         } catch (Exception e) {

@@ -26,20 +26,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
 /**
- * Real Hypixel Skyblock Etherwarp landing-prediction overlay
- * - specifically just its real "Show Guess" box (the client-side-predicted-execution half of the
- * feature, which forcibly overrides the player's real position the instant Etherwarp is used, is
- * deliberately NOT ported here: getting a real voxel raycast even slightly wrong there could put the
- * player inside a wall or off a ledge, a real safety risk this pure-rendering version can't have since
- * it never touches the player's actual position - the real server-side Etherwarp still runs completely
- * unmodified).
- * <p>
- * Real mechanic: while holding a real Etherwarp-granting item (the Aspect of the Void / Etherwarp
- * Conduit, or any item with the real "ethermerge" NBT flag) and either holding shift or holding the
- * Conduit specifically, this raycasts a real voxel traversal along your exact look direction up to a
- * real max distance (57 blocks, extended by the real "tuned_transmission" reforge/enchant stat) using
- * the same real per-block-type passability rules the confirmed, shipped mod uses, and highlights
- * where you'd land - green if it's a real safe landing spot, red if it isn't.
+ * Etherwarp landing-prediction overlay: a "Show Guess" box only, pure rendering that never touches the player's position. While
+ * holding an Etherwarp item (or the Conduit) and sneaking, it raycasts a voxel traversal along the exact look direction up to the
+ * max distance (57 blocks, extended by "tuned_transmission") and highlights the landing: green if safe, red if not.
  */
 public final class EtherwarpOverlayFeature {
 
@@ -62,10 +51,8 @@ public final class EtherwarpOverlayFeature {
     }
 
     public static void register() {
-        // COLLECT_SUBMITS, while the frame is still gathering what to draw. It was AFTER_TRANSLUCENT_FEATURES, which on
-        // 26.2 runs after that frame's submitted geometry has been drawn, so the box was dropped on some frames and drawn
-        // a frame late on others, from the previous frame's camera - behind the block while he walked into it
-        // (killer560, 2026-10-13, 26.2). Testkit 1322 lost it on 4 of 27 walking frames there and on none after the move.
+        // COLLECT_SUBMITS, while the frame is still gathering what to draw: AFTER_TRANSLUCENT_FEATURES runs after the
+        // frame's submitted geometry on 26.2, so the box was dropped or drawn a frame late from the previous camera.
         LevelRenderEvents.COLLECT_SUBMITS.register(EtherwarpOverlayFeature::onWorldRender);
     }
 
@@ -91,12 +78,9 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * killer560 (2026-11-01): "If i am on p3sim and holding etherwarp make it adjust my crosshair to the spot that the
-     * server recognizes as well as the box like it does." p3sim casts the warp from 1.8.9's sneaking eye (1.54) while the
-     * camera sits at the modern 1.27, so the box (cast from the server's eye) sits above where the plain crosshair points.
-     * The GUI offset, in GUI pixels (+y down), that puts the crosshair on {@link #serverAim} as the camera sees it - zero
-     * on Hypixel, where both eyes agree. Null when there is nothing to move it for (no aim, the setting off, a detached
-     * camera, the aim behind the camera).
+     * p3sim casts the warp from 1.8.9's sneaking eye (1.54) while the camera sits at 1.27, so the box sits above where the plain
+     * crosshair points. The GUI offset (pixels, +y down) that puts the crosshair on {@link #serverAim}; zero on Hypixel, null when
+     * there is nothing to move it for.
      */
     public static float[] crosshairOffset(int guiWidth, int guiHeight) {
         Vec3 aim = serverAim;
@@ -169,9 +153,7 @@ public final class EtherwarpOverlayFeature {
 
         double distance = 57.0 + etherData.getIntOr("tuned_transmission", 0);
         // While Zero Ping Etherwarp has a warp pending, cast from where it will land (chained warps aim from there).
-        // Both builds: ZPEW moved to the legit build on 2026-10-26 and this gate was left behind, so Overlay From
-        // Prediction did nothing in a legit jar (zpew campaign 1027, testkit 1027-zpewc-overlay).
-        // ZPEW is cheat-only since 2026-11-02: a legit jar folds the prediction out and casts from the player.
+        // ZPEW is cheat-only: a legit jar folds the prediction out and casts from the player.
         Vec3 zpewFeet = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? com.killer560.hub.zpew.ZeroPingEtherwarp.predictedFeet() : null;
         Vec3 castFeet = zpewFeet != null ? zpewFeet : client.player.position();
         EtherPos etherPos = getEtherPos(client.level, castFeet, client.player, distance);
@@ -193,18 +175,15 @@ public final class EtherwarpOverlayFeature {
         lastOutcome = "drawn " + etherPos.pos().toShortString() + (etherPos.succeeded() ? " ok" : " failed");
 
         List<AABB> shapeBoxes = cfg.isFullBlock() ? List.of(new AABB(etherPos.pos())) : realBoxesFor(client.level, etherPos.pos());
-        // Pulled 1% of the way toward the camera, so lines drawn exactly on the block's own faces never tie with them
-        // for depth. Scaling about the eye moves every point along its own sight line: the box lands on exactly the same
-        // pixels and only its depth changes (growing the box instead pushed the lines visibly outside the face up close).
+        // Pulled 1% toward the camera so lines on the block's own faces never tie with them for depth. Scaling about the eye
+        // keeps the same pixels; only depth changes.
         Vec3 cam = McRender.cameraPos(context);
         final List<AABB> boxes = new ArrayList<>(shapeBoxes.size());
         for (AABB box : shapeBoxes) {
             boxes.add(towardsCamera(box, cam));
         }
-        // Color + style are user-picked since 2026-09-16 (killer560's testing feedback); the defaults are the
-        // exact green/red outline this always drew. Style semantics copied from Simon Says so "Filled" and
-        // "Filled+Outline" look the same across the mod: a plain fill uses the color's own alpha, the combo
-        // halves the fill so the outline still reads. Never let a render exception escape into the frame.
+        // Color + style are user-picked (defaults: green/red outline). Style semantics match Simon Says. Never let a render
+        // exception escape into the frame.
         try {
             float[] c = WorldRenderUtils.argbToFloats(etherPos.succeeded() ? cfg.getSafeColor() : cfg.getFailedColor());
             final boolean thru = cfg.isShowThroughBlocks();
@@ -217,11 +196,7 @@ public final class EtherwarpOverlayFeature {
                     submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
                             (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f)));
                 }
-                // The box's own edges at every distance (an edge off screen is simply not seen), but only those of the
-                // faces turned toward him. killer560 (2026-10-13): "I want the full outline and if you can't see an Edge
-                // then don't draw that part of it" - replacing a red tint, then a smaller outline shrunk onto the face he
-                // was pressed against. The back edges showed through a stair's open corner and made the box look as if it
-                // sat behind the block (his screenshots of a stone brick stair, both versions).
+                // The box's own edges, but only those of the faces turned toward him: back edges would show through a stair's open corner.
                 default -> submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
                         (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f)));
             }
@@ -231,16 +206,9 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * Hands the box to the frame's submit collector, in camera space, rather than to the level's immediate buffer source
-     * ({@code McRender.inCameraSpace} on 26.1.2). killer560 (2026-10-15): "etherwarp on chest corners does not really show
-     * up". On 26.1.2 the immediate source's lines and fills from this event are drawn as soon as the solid features ask
-     * for their first buffer, and a chest, ender chest or trapped chest is a block ENTITY drawn in those solid features,
-     * after them: neither render type writes depth, so the chest model painted over the whole box except the half of each
-     * line that stuck out past its silhouette (testkit 1324: Filled 0 of 50 samples on a chest, full blocks and slabs
-     * untouched). Custom geometry submitted to the collector is drawn by {@code CustomFeatureRenderer} after the model
-     * parts of the same pass (javap, 26.1.2), so it lands on top of the chest like it lands on terrain. 26.2's
-     * {@code McRender.inCameraSpace} already submits this way (the call is identical on both versions), which is why the
-     * box always showed on chests there.
+     * Hands the box to the frame's submit collector, in camera space, rather than the level's immediate buffer source: neither render
+     * type writes depth, so a chest (a block ENTITY drawn after) would paint over the box. Collector geometry is drawn by
+     * {@code CustomFeatureRenderer} after the model parts of the same pass, so it lands on top.
      */
     private static void submit(LevelRenderContext context, Vec3 cam, RenderType type, McRender.Geometry geometry) {
         PoseStack poseStack = context.poseStack();
@@ -284,13 +252,8 @@ public final class EtherwarpOverlayFeature {
         return out;
     }
 
-    /**
-     * Reads whatever is in the main hand every frame, so {@code CustomData#copyTag}'s full NBT deep copy here
-     * was a real per-frame cost for EVERY held item with a CUSTOM_DATA component (i.e. almost every Skyblock
-     * item), not just Etherwarp ones. Reads the live backing tag instead via the same read-only
-     * {@link CustomDataTagAccessor} mixin Armor Recolor already uses for the identical reason - see that
-     * mixin's own doc comment. Never mutates the returned tag.
-     */
+    /** Runs on the main hand every frame, so it reads the live backing tag through the read-only {@link CustomDataTagAccessor}
+     *  instead of {@code CustomData#copyTag}'s deep copy. Never mutates the returned tag. */
     private static CompoundTag getEtherwarpData(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         if (data == null) {
@@ -301,35 +264,23 @@ public final class EtherwarpOverlayFeature {
             return null;
         }
         String id = tag.contains("id") ? tag.getStringOr("id", null) : null;
-        // killer560 (2026-09-29): "the etehrwarp overlay isnt working with my etherwwarp still."
-        //
-        // Acceptance was ethermerge==1 or the bare conduit's id, and nothing else. That is the tag Hypixel
-        // sets when a conduit is merged INTO an item - but it is not the only way to be holding an etherwarp,
-        // and an item that has one and no ethermerge tag was silently ignored with no way to tell from the
-        // outside. The third test below is the item's own words: a Skyblock item that can etherwarp says
-        // "Ability: Etherwarp" in its lore, so an Aspect of the Void or Aspect of the End that has the ability
-        // is recognized whatever its tags look like.
+        // ethermerge==1 and the bare conduit's id are not the only ways to hold an etherwarp: the third test is the item's own
+        // lore ("Ability: Etherwarp"), whatever its tags look like.
         boolean isEtherItem = tag.getIntOr("ethermerge", 0) == 1
                 || ETHERWARP_CONDUIT_ID.equals(id)
                 || loreMentionsEtherwarp(stack);
         return isEtherItem ? tag : null;
     }
 
-    /**
-     * Whether the item's own tooltip says it has Etherwarp.
-     *
-     * <p>Read from the LORE rather than from a list of ids, because the list of items that can etherwarp is
-     * Hypixel's to change and a hard-coded one is wrong the day it does. Lore is short - a dozen lines - and
-     * this only runs for an item that already has CUSTOM_DATA and is in the main hand.
-     */
+    /** Whether the item's own tooltip says it has Etherwarp: read from the LORE rather than a list of ids, since Hypixel changes
+     *  which items can etherwarp. */
     private static boolean loreMentionsEtherwarp(ItemStack stack) {
         var lore = stack.get(DataComponents.LORE);
         if (lore == null) {
             return false;
         }
-        // Asked every frame while he sneaks with any Skyblock item in hand. ItemLore is an immutable record that the
-        // server REPLACES (never edits) with the stack, so the answer for the same lore object (and Language, which
-        // getString reads through) cannot change: flatten its lines once, not every frame (fps pass 2026-10-19).
+        // Asked every frame while he sneaks with any Skyblock item in hand. ItemLore is an immutable record the server REPLACES, so
+        // the answer for the same lore object cannot change: flatten its lines once, not every frame.
         net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
         if (lore == lastLore && language == lastLoreLanguage) {
             return lastLoreEtherwarp;
@@ -353,17 +304,8 @@ public final class EtherwarpOverlayFeature {
     private static boolean lastLoreEtherwarp;
 
     /**
-     * The block an etherwarp from here would actually land on, or null if there is nowhere legal.
-     *
-     * <p>Exists so the dungeon sim can teleport to the SAME place this overlay draws. killer560 (2026-09-28):
-     * "make sure etherwarp cannot put me into blocks it shoudl function the same as on main. Make sure
-     * etherwarp overlay works as well." Those are one request, not two: the sim had its own simpler idea of a
-     * legal target - a raycast plus two air blocks - which disagrees with this one on slabs, stairs and
-     * anything whose collision box is not a full cube, and a sim that lands somewhere the overlay did not
-     * highlight teaches the opposite of what it is for.
-     *
-     * <p>Returns the block to stand ON. The caller decides where that puts the feet, because the clearance
-     * this traversal computes already accounts for a partial block's real height.
+     * The block an etherwarp from here would actually land on, or null if there is nowhere legal; the dungeon sim teleports to the
+     * SAME place this overlay draws. Returns the block to stand ON; the caller decides the feet position.
      */
     public static BlockPos resolveTarget(Level level, Vec3 position,
                                          net.minecraft.world.entity.player.Player player, double distance) {
@@ -372,13 +314,9 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * {@link #resolveTarget} along a given look and stance instead of the body's own: the warp as the SERVER resolves it.
-     * Hypixel's 1.8 server traces an etherwarp along the look and sneak it last heard in a movement packet, from where
-     * that packet put him - a modern use's own rotation does not count (docs/LESSONS-AUTOMATION.md, right clicks on 1.8).
-     * A right click made while the camera turns therefore lands along LAST tick's look: his Ice Fill run 2026-11-02 17:06:08
-     * and 17:06:14 landed both times where {@code util/RightClick}'s heard look met the ice, a tile off the one his
-     * crosshair (and this overlay) pointed at - "Don't move diagonally! Bad!" (icefill-1102). Same view vector as
-     * {@code getLookAngle} ({@code Vec3.directionFromRotation}, Mth's tables).
+     * {@link #resolveTarget} along a given look and stance instead of the body's own: the warp as the SERVER resolves it. Hypixel's
+     * 1.8 server traces along the look and sneak it last heard in a movement packet, so a right click made while the camera turns
+     * lands along LAST tick's look (docs/LESSONS-AUTOMATION.md, right clicks on 1.8).
      */
     public static BlockPos resolveTargetAlong(Level level, Vec3 feet, net.minecraft.world.entity.player.Player player,
                                               double distance, float yaw, float pitch, boolean sneaking) {
@@ -391,9 +329,8 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * How far a right click by {@code player} right now would etherwarp (57 plus Tuned Transmission), or -1 when it would
-     * not etherwarp at all: no etherwarp item in the main hand, or not sneaking with anything but the bare conduit. The
-     * same item test the overlay draws by (Ice Fill's Etherwarp Protection asks it, 2026-11-01).
+     * How far a right click by {@code player} right now would etherwarp (57 plus Tuned Transmission), or -1 when it would not: no
+     * etherwarp item in the main hand, or not sneaking with anything but the bare conduit.
      */
     public static double etherwarpDistance(net.minecraft.world.entity.player.Player player) {
         if (player == null) {
@@ -421,9 +358,8 @@ public final class EtherwarpOverlayFeature {
     }
 
     /**
-     * Where the etherwarp ray starts: the feet plus the eye height Hypixel casts from - 1.62 standing, 0.4 swimming, and
-     * sneaking the modern 1.27, except on p3sim.net, which casts from 1.8.9's 1.54
-     * ({@link com.killer560.hub.livemap.autoclear.TeleportUtils#sneakEye}).
+     * Where the etherwarp ray starts: the feet plus the eye height Hypixel casts from (1.62 standing, 0.4 swimming, the modern
+     * 1.27 sneaking, except p3sim.net's 1.8.9 1.54: {@link com.killer560.hub.livemap.autoclear.TeleportUtils#sneakEye}).
      */
     public static Vec3 castStart(Vec3 position, net.minecraft.world.entity.player.Player player) {
         double eyeHeight = player.getPose() == Pose.SWIMMING ? 0.4

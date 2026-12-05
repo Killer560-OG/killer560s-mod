@@ -14,11 +14,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Dialogue (cheat build) - port of (also used verbatim by the
- * {@code ChatFeatures.kt}, origin/26.1.2): when a chat line's plain text starts with {@code "Select an option: "}
- * and does not contain {@code "[BARBARIANS] [MAGES]"}, run the {@link ClickEvent.RunCommand} of its first sibling
- * (the first option). Extra safety on top of the reference: a configurable delay, every NPC (the NPC-name allow-list was removed 2026-11-09), a purchase/trade keyword block-list
- * checked against the option line, the command and the preceding NPC line, and a 3s same-command guard.
+ * Auto Dialogue (cheat build): when a chat line's plain text starts with {@code "Select an option: "} and does not contain
+ * {@code "[BARBARIANS] [MAGES]"}, runs the {@link ClickEvent.RunCommand} of its first option. Safety: a configurable delay, a
+ * purchase/trade keyword block-list checked against the option line, the command and the preceding NPC line, and a 3s
+ * same-command guard.
  */
 public final class AutoDialogueFeature {
 
@@ -38,10 +37,10 @@ public final class AutoDialogueFeature {
             "reforge", "auction", "bank", "deposit", "withdraw", "give", "giving", "donate", "exchange", "swap",
             "sacrifice", "salvage", "recombobulate", "bid", "offer", "motes", "mote", "copper", "essence",
             "tokens", "token", "pelts", "gold", "fee", "rent", "reset", "delete", "remove", "destroy");
-    // Review fix (2026-09-15): one precompiled pattern instead of compiling 18+ regexes per chat line.
+    // One precompiled pattern instead of compiling 18+ regexes per chat line.
     private static final Pattern UNSAFE_PATTERN = Pattern.compile(
             "\\b(" + String.join("|", UNSAFE_KEYWORDS.stream().map(Pattern::quote).toList()) + ")\\b");
-    // Review fix (2026-09-15): costs are often only numbers ("for 5k", "1,250", "x64", "64x") with no keyword.
+    // Costs are often only numbers ("for 5k", "1,250", "x64", "64x") with no keyword.
     private static final Pattern COST_NUMBER = Pattern.compile(
             "\\b\\d+(?:\\.\\d+)?[kmb]\\b|\\b\\d{1,3}(?:,\\d{3})+\\b|\\bx\\d+\\b|\\b\\d+x\\b");
 
@@ -106,7 +105,7 @@ public final class AutoDialogueFeature {
         }
         String npcName = recentNpc ? lastNpcName : null;
         String npcText = String.join(" ", recentNpcTexts);
-        // Review fix (2026-09-15): the cost of an option is frequently only in its hover tooltip.
+        // The cost of an option is frequently only in its hover tooltip.
         StringBuilder hover = new StringBuilder();
         collectHover(message, hover);
 
@@ -120,10 +119,9 @@ public final class AutoDialogueFeature {
     }
 
     /**
-     * Allow rule from the real lines: "Select an option:" answers with /selectnpcoption; a "Click an option:" question
-     * (the Trapper's "Accept the trapper's task..." YES/NO) answers with /chatprompt only right after an [NPC] line and
-     * when its first line is a bare question (a player's or party line carries "Name: " or a bracket). Custom click
-     * events (the [GIVE ITEM] button) and every other command are never run.
+     * Allow rule: "Select an option:" answers with /selectnpcoption; a "Click an option:" question (the Trapper's YES/NO)
+     * answers with /chatprompt only right after an [NPC] line and when its first line is a bare question. Custom click events
+     * (the [GIVE ITEM] button) and every other command are never run.
      */
     static boolean isDialogueCommand(String command, boolean select, boolean recentNpc, String plain) {
         if (select) {

@@ -22,12 +22,10 @@ import net.minecraft.world.phys.AABB;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Iced Mob Boxes (icedmobs-1118, killer560 2026-11-18: "if he does [have the ice on his head] thats the only time it should
- *  show the blue outline"). A mob frozen by an Ice Spray Wand, anyone's, shows an ice block on its head; this outlines a mob
- *  exactly while the server shows that ice: an ice block in the mob's own head slot, or an armor stand wearing one at the
- *  mob's head. Read only when the server changes an entity's equipment (DungeonQolEquipmentMixin, client thread), never
- *  scanned per frame or tick; a thaw (the old helmet put back) or the stand losing its ice ends the box at once. Nothing is
- *  guessed from wand clicks any more. Cleared on every world change. */
+/** Iced Mob Boxes: a mob frozen by an Ice Spray Wand (anyone's) shows an ice block on its head; this outlines a mob exactly
+ *  while the server shows that ice (in its own head slot, or an armor stand wearing one at its head). Read only when the server
+ *  changes an entity's equipment (DungeonQolEquipmentMixin, client thread), never scanned; a thaw ends the box at once. Cleared
+ *  on every world change. */
 public final class IcedMobsFeature {
 
     private static final int MAX = 128;

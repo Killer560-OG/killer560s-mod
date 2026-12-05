@@ -31,35 +31,9 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Auto Trap - CHEAT BUILD ONLY, off by default (killer560, 2026-10-06: "make an auto trap tab. I will make an auto route
- * for both traps that you will put in it. Then it will use auto trap to do trap rooms").
- *
- * <p>Each trap room ({@link #TRAPS}, the room database's two TRAP rooms) has two route slots, {@link Mode#FULL} ("Full
- * Trap": the whole trap) and {@link Mode#CLEARED} ("Just Cleared": only what gets the room cleared), and a selected
- * mode. When on, Auto Trap hands the trap route to Auto Routes for a trap room he has no Auto Routes route of his own for
- * ({@link RouteStore#setOverlay}), so Auto Routes plays it like his own:
- * <ul>
- *   <li>its START node is the entry - "I will add a start node of some sort, whether it is walk or pearl ... The pathfinder
- *       will be able to etherwarp to that node to start the room": the Interactive Map's one etherwarp, from outside, onto
- *       the start node, is the only warp into the room;</li>
- *   <li>no etherwarp inside - a route with an ETHERWARP node is refused, captured or bundled (no ability works in a trap
- *       room, docs/SIM.md; the Interactive Map also never paths or hops from inside one). A PATH pair is kept: in a trap
- *       room Auto Routes WALKS it from its first node to its second with AP3's path planner ({@code ap3/Ap3TrapWalk},
- *       killer560 2026-10-19), and refuses at the pair, with the reason, when AP3 finds no walk;</li>
- *   <li>his route takes him out ("I will have mine pathfind out of the room once it finishes"), and THE MOMENT he is no
- *       longer in the trap room every bit of trap programming ends ({@link #tick}): a trap route still playing is stopped,
- *       the run's mode choice is forgotten, and Auto Routes' latches are cleared so whatever plans next starts clean.</li>
- * </ul>
- *
- * <p>Where the routes come from, first wins: his captures ({@code config/killer560/dungeons/autotrap/killer560smod-autotrap.json};
- * the tab's Capture copies his Auto Routes route for that room into the selected mode's slot), then the BUNDLED defaults in
- * the jar at {@value #BUNDLED} ({@code src/main/resources/assets/killer560smod/autotrap/routes.json}, shaped
- * {@code {"routes": {"Old Trap": {"CLEARED": <route>}}}} with each route in the routes file's own format, room-relative):
- * his own New Trap and Old Trap routes as of 2026-11-21 (newtrap-1121).
- *
- * <p>Just Cleared is the default and the only mode a player has out of the box (killer560, 2026-11-21): nothing Full Trap
- * is bundled (a bundled FULL is ignored), Full Trap exists for a room only once he captured his own, and a selected or
- * saved FULL without his own capture reads as CLEARED.
+ * Auto Trap (cheat build only, off by default): each trap room ({@link #TRAPS}) has route slots {@link Mode#FULL} and {@link Mode#CLEARED} and a selected mode; it hands the route to Auto Routes ({@link RouteStore#setOverlay}) for a trap room he has no own route for.
+ * The START node is the entry (one Interactive Map etherwarp from outside); a route with an ETHERWARP node is refused (no ability works in a trap room), a PATH pair is walked with AP3's planner ({@code ap3/Ap3TrapWalk}); the moment he leaves the room all trap programming ends ({@link #tick}).
+ * Routes come from his captures, else the bundled defaults at {@value #BUNDLED}; Just Cleared is the default, a bundled FULL is ignored, and a FULL without his own capture reads as CLEARED.
  */
 public final class AutoTrap {
 
@@ -71,20 +45,12 @@ public final class AutoTrap {
     /** The room database's TRAP rooms. */
     public static final List<String> TRAPS = List.of("New Trap", "Old Trap");
 
-    /**
-     * Is {@code room} one of the two TRAP rooms, where no ability works and a path pair walks (AP3) instead of flying its
-     * etherwarps? By name, exactly: "Arrow Trap" is a NORMAL room in the room database, where warps work, and the old
-     * {@code contains("Trap")} rule made its path pairs walk too.
-     */
+    /** Is {@code room} one of the two TRAP rooms (where no ability works and a path pair walks via AP3)? By exact name: "Arrow Trap" is a NORMAL room. */
     public static boolean isTrapRoom(String room) {
         return room != null && (TRAPS.contains(room) || room.equals(testTrapRoom));
     }
 
-    /**
-     * Test hook (testkit 62-argrim-1101-trap*): one more room name that counts as a trap room, so the trap-room rules of
-     * Auto Routes (walk nodes turning first, box sizes on any node) can be run in the testkit's pasted room on GrimAC.
-     * Null (always, outside the testkit).
-     */
+    /** Test hook: one more room name that counts as a trap room. Null outside the testkit. */
     public static volatile String testTrapRoom;
 
     public enum Mode {
@@ -200,9 +166,7 @@ public final class AutoTrap {
     }
 
     /**
-     * What Auto Trap hands Auto Routes for this room: his capture, else the bundled route only while he has no Auto Routes
-     * route of his own there. A bundled route that won over his own hid every node he added (they were saved to his route
-     * and never drawn or played, killer560 2026-11-23, newtrap-pathnodes-1123).
+     * What Auto Trap hands Auto Routes for this room: his capture, else the bundled route only while he has no Auto Routes route of his own there.
      */
     static Route overlayFor(String room) {
         Entry e = entry(room, modeNow(room));
@@ -222,9 +186,7 @@ public final class AutoTrap {
     }
 
     /**
-     * Every tick: the moment he is no longer in the trap room he was in, all trap programming ends - a trap route of
-     * Auto Trap's still playing is stopped, the run's mode choice is dropped, and Auto Routes' "just finished" / "you
-     * stopped it" latches are cleared, so the next thing (Dungeon Autopilot's next decision) plans from where he is.
+     * Every tick: the moment he is no longer in the trap room, a trap route of Auto Trap's still playing is stopped, the run's mode choice is dropped and Auto Routes' latches are cleared.
      */
     private static void tick(Minecraft client) {
         if (client.player == null || client.level == null) {
@@ -233,10 +195,7 @@ public final class AutoTrap {
         }
         if (inTrap == null && (!com.killer560.hub.secrets.DungeonState.isInDungeon()
                 || (!isEnabled() && runChoice.isEmpty()))) {
-            // Nothing to leave, and either no trap room to be in or nothing that leaving one would end (no Auto Trap
-            // route, no run choice to forget): skip the layout snapshot, which this handler used to take every tick in
-            // every world - the hub included - whether or not Auto Trap was on (FPS sweep). Only the "left X" log line
-            // of a walk through a trap with the feature off is lost.
+            // Nothing to leave and nothing leaving would end: skip the layout snapshot (taken every tick in every world otherwise).
             return;
         }
         DungeonLayout layout = DungeonLayout.current();
@@ -262,8 +221,7 @@ public final class AutoTrap {
             standWalks = 0;
         } else if (isEnabled() && client.player.onGround() && RouteExecutor.awaitingWalk()
                 && now.equals(RouteExecutor.runningRoom())) {
-            // The trap route stands short of its next node (a pearl the server's throw spread carried beside it): nothing
-            // warps in here, so the route walks itself onto the node (ac-trap-1129).
+            // The trap route stands short of its next node (a pearl's spread carried it beside): nothing warps in here, so the route walks itself onto the node.
             if (++standTicks >= STAND_TICKS && standWalks < STAND_WALKS && RouteExecutor.walkGapInTrapRoom()) {
                 standWalks++;
                 standTicks = 0;
@@ -280,12 +238,7 @@ public final class AutoTrap {
     private static final int STAND_TICKS = 6; // under Dungeon Autopilot's 10-tick walk-wait guard
     private static final int STAND_WALKS = 3;
 
-    /**
-     * Blocks past a trap room's edge he must be before he has left it. The map's room edge and the server's are not the
-     * same line: 142-sim-autopilot2 (2026-10-15) had the route stopped as "left" a block and a half out, Auto Secret's next
-     * warp go out the next moment, and the sim's server refuse it as an ability in the trap ("No abilities in a trap room")
-     * and put him back inside - the run then stopped there. A trap route's walk carries him the extra blocks.
-     */
+    /** Blocks past a trap room's edge he must be before he has left it: the map's room edge and the server's are not the same line. A trap route's walk carries him the extra blocks. */
     static final double LEAVE_MARGIN = 2.5;
 
     /** The trap room at {@code x, z}, or within {@code margin} blocks of it along either axis, or null. */
@@ -339,10 +292,7 @@ public final class AutoTrap {
         return had ? "Cleared " + room + " " + mode.label() : "Nothing captured for " + room + " " + mode.label();
     }
 
-    /**
-     * The first node that would warp inside the room (ETHERWARP), described, or null. A PATH node is not one: in a trap
-     * room its pair is walked by AP3 instead of flown (RouteExecutor.tickTrapWalk, killer560 2026-10-19).
-     */
+    /** The first node that would warp inside the room (ETHERWARP), described, or null. A PATH node is not one: its pair is walked by AP3. */
     static String warpNode(Route route) {
         List<RouteNode> nodes = route.nodes();
         for (int i = 0; i < nodes.size(); i++) {
@@ -355,9 +305,8 @@ public final class AutoTrap {
     }
 
     /**
-     * Auto Routes changed {@code route} at run time (a trap walk AP3 planned, saved on its path node, 2026-10-20): when it
-     * is one of his captures, the captures file is written so the next run has it. A bundled route lives in the jar, so
-     * its change is kept for this session only. @return true when it was one of Auto Trap's routes.
+     * Auto Routes changed {@code route} at run time (a trap walk AP3 planned): when it is one of his captures, the captures file is written. A bundled route's change is kept for this session only.
+     * @return true when it was one of Auto Trap's routes.
      */
     public static boolean saveIfOurs(Route route) {
         if (route == null) {

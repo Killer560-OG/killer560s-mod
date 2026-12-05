@@ -14,13 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** One persisted settings file for the whole Dungeon Alerts pack (Shadow Assassin Alert, Secret Sound,
- *  Terracotta Timer, Spring Boots Overlay, Class Colors, Room Alerts). Every feature ships OFF.
- *  <p>Ragnarock moved out of this file in the Rag Axe batch - it now lives in
- *  {@code com.killer560.hub.ragaxe.RagAxeConfig} ({@code killer560smod-ragaxe.json}), which migrates the old
- *  {@code rag*} keys out of this file once. They are deliberately left in place here (unread) so the migration
- *  still works if the new config is ever deleted.
- *  Every setter is followed by {@link #save()} at the GUI call site (killer560's settings-persistence rule). */
+/** One persisted settings file for the whole Dungeon Alerts pack (Shadow Assassin Alert, Secret Sound, Terracotta Timer, Spring
+ *  Boots Overlay, Class Colors, Room Alerts). Every feature ships OFF. The old {@code rag*} keys stay in place, unread, because
+ *  {@code com.killer560.hub.ragaxe.RagAxeConfig} migrates them out once. Every setter is followed by {@link #save()} at the call site. */
 public final class DungeonAlertsConfig {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeonalerts");
@@ -45,7 +41,7 @@ public final class DungeonAlertsConfig {
     // Spring Boots Overlay
     public boolean springBootsEnabled = false;
     public boolean springBootsBox = true;
-    /** Height box color (ARGB) and style (killer560, 2026-10-11). The default is the red, outline only. */
+    /** Height box color (ARGB) and style. The default is the red, outline only. */
     public int springBootsColor = DEFAULT_SPRING_BOOTS_COLOR;
     public BoxStyle springBootsBoxStyle = BoxStyle.OUTLINE;
 
@@ -74,37 +70,35 @@ public final class DungeonAlertsConfig {
     public boolean classColorsTab = true;
     public boolean classColorsNametags = true;
 
-    // Room Alerts - killer560 (2026-09-27): "Make room alerts only have cleared room alert and secrets in
-    // a room done alert" - replaces the old "enter a named/puzzle room" trigger entirely. See RoomAlerts.
+    // Room Alerts: a cleared-room alert and a secrets-done alert only. See RoomAlerts.
     public boolean roomAlertsEnabled = false;
     public boolean roomAlertsRoomCleared = true;
     public boolean roomAlertsSecretsDone = true;
     public float roomAlertsDisplaySeconds = 2.0f;
-    /** The alerts' on-screen colors (killer560, 2026-10-18: "an option for room alerts colors ... let me change the color
-     *  of the shadow assassin one and by default make it more of a purple"), RGB. */
+    /** The alerts' on-screen colors, RGB. */
     public int roomAlertsClearedColor = DEFAULT_ROOM_ALERT_COLOR;
     public int roomAlertsSecretsColor = DEFAULT_ROOM_ALERT_COLOR;
     public int shadowAssassinColor = DEFAULT_SHADOW_ASSASSIN_COLOR;
     public static final int DEFAULT_ROOM_ALERT_COLOR = com.killer560.hub.util.ModChat.LIGHT_ORANGE;
     public static final int DEFAULT_SHADOW_ASSASSIN_COLOR = 0xAA44FF;
 
-    // Teammate Low Health Alert (2026-10-25, the reference LowHealthAlert): OFF; Healer-only and the sound default ON.
+    // Teammate Low Health Alert: OFF; Healer-only and the sound default ON.
     private boolean lowHealthEnabled = false;
     private boolean lowHealthOnlyHealer = true;
     private boolean lowHealthSound = true;
     private boolean lowHealthYellow = true;
     private boolean lowHealthSelf = true;
-    // Secret Clicked and the sound mutes (2026-10-25), all OFF; the locked-chest sound defaults ON.
+    // Secret Clicked and the sound mutes, all OFF; the locked-chest sound defaults ON.
     private boolean secretClickedEnabled = false;
     private boolean secretClickedLockedSound = true;
-    // Box On Every Secret (killer560, 2026-11-02: a taken secret must show nothing once taken): OFF, so Secret Clicked
+    // Box On Every Secret (a taken secret must show nothing once taken): OFF, so Secret Clicked
     // draws only a locked chest's red box; ON brings back the 7-second gold box on every secret collected.
     private boolean secretClickedTakenBox = false;
     private boolean muteChestSounds = false;
     private boolean muteLeverSounds = false;
-    // Key Spawn Alert (2026-10-25, the reference DoorHighlight's "Wither Key spawned!"): OFF.
+    // Key Spawn Alert ("Wither Key spawned!"): OFF.
     private boolean keySpawnAlert = false;
-    // Breaker Charges HUD (2026-10-25): OFF.
+    // Breaker Charges HUD: OFF.
     private boolean breakerChargesHud = false;
 
     // featB-1108 alerts (all OFF; the party message is its own switch, also OFF).
@@ -114,7 +108,7 @@ public final class DungeonAlertsConfig {
     public boolean duplicateClassParty = false;
     public boolean witherKingStatueBox = false;
     public boolean dimensionalSlashAlert = false;
-    // Alert sound switches (gaps-sounds-hud-1124): each alert's pling, ON as before.
+    // Alert sound switches: each alert's pling, ON by default.
     public boolean rareRoomSound = true;
     public boolean rareDropSound = true;
     public boolean duplicateClassSound = true;
@@ -170,7 +164,7 @@ public final class DungeonAlertsConfig {
                 cfg.roomAlertsEnabled = bool(o, "roomAlertsEnabled", cfg.roomAlertsEnabled);
                 cfg.roomAlertsRoomCleared = bool(o, "roomAlertsRoomCleared", cfg.roomAlertsRoomCleared);
                 cfg.roomAlertsSecretsDone = bool(o, "roomAlertsSecretsDone", cfg.roomAlertsSecretsDone);
-                // "roomAlertsTitle" (On-screen Text) is gone (2026-10-18): the on-screen text is the alert. The key is ignored.
+                // The old "roomAlertsTitle" (On-screen Text) key is ignored: the on-screen text is the alert.
                 cfg.roomAlertsClearedColor = ConfigJson.getInt(o, "roomAlertsClearedColor", cfg.roomAlertsClearedColor) & 0xFFFFFF;
                 cfg.roomAlertsSecretsColor = ConfigJson.getInt(o, "roomAlertsSecretsColor", cfg.roomAlertsSecretsColor) & 0xFFFFFF;
                 cfg.shadowAssassinColor = ConfigJson.getInt(o, "shadowAssassinColor", cfg.shadowAssassinColor) & 0xFFFFFF;
@@ -189,8 +183,7 @@ public final class DungeonAlertsConfig {
                 BOOLS.load(cfg, o);
                 cfg.terracottaScale = clamp(flt(o, "terracottaScale", cfg.terracottaScale), 1f, 4f);
                 cfg.roomAlertsDisplaySeconds = clamp(flt(o, "roomAlertsDisplaySeconds", cfg.roomAlertsDisplaySeconds), 0.5f, 3.0f);
-                // A "Dungeon Alerts as a whole" switch (2026-10-13) sat over both alerts and is gone (2026-10-15): they
-                // are independent. A file saved with it OFF had both standing down, so they load OFF; saved ON (or
+                // The old "Dungeon Alerts as a whole" switch is gone: the alerts are independent. A file saved with it OFF had both standing down, so they load OFF; saved ON (or
                 // without it) they keep their own switches. The key is not written back.
                 if (o.has("dungeonAlertsEnabled") && !bool(o, "dungeonAlertsEnabled", true)) {
                     cfg.shadowAssassinEnabled = false;

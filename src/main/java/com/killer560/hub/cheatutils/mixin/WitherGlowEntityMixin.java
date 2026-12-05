@@ -7,9 +7,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Dungeon Mob Highlight Glow style: per-target outline color (name kept from the old Wither ESP so the mixin config is unchanged).
- *  Target javap-verified 26.1.2: {@code public int Entity#getTeamColor()} (not overridden by LivingEntity/Mob/Monster/
- *  WitherBoss) - same injection the MixinEntity uses. */
+/** Dungeon Mob Highlight Glow style: per-target outline color via {@code Entity#getTeamColor()} (name kept from the old Wither ESP). */
 @Mixin(Entity.class)
 public abstract class WitherGlowEntityMixin {
 

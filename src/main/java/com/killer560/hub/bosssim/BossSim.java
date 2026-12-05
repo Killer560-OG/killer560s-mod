@@ -34,12 +34,10 @@ import java.util.Locale;
  * The F7 boss in the dungeon sim: where it starts, and the server hooks it answers on.
  *
  * <p>Three ways in: the sim menu's F7 Boss entry ({@link BossStartScreen}), {@code /simboss [phase] [floor7|master]}, and
- * the floor's own way - once Blood is done, a portal in the Blood room ({@link BossPortal}) takes him into P1, as
- * Hypixel's does.
+ * the floor's own portal in the Blood room ({@link BossPortal}), as Hypixel's.
  *
- * <p>Everything here acts only inside the sim (the one gate the sim has: {@link SimState#canAct}, or a world the sim is
- * opening), and the server hooks answer only the integrated server's own player. On Hypixel none of it exists: the
- * command is not even in the tree outside the sim world, and nothing ticks.
+ * <p>Everything here acts only inside the sim ({@link SimState#canAct}, or a world the sim is opening), and the server hooks
+ * answer only the integrated server's own player. On Hypixel none of it exists.
  */
 public final class BossSim {
 
@@ -49,7 +47,7 @@ public final class BossSim {
     private static BossFight.Start pendingStart;
     private static boolean pendingMaster;
     private static boolean building;
-    /** The pending start came from /simboss inside a running fight: reset everything, move nobody (simstartstay-1112). */
+    /** The pending start came from /simboss inside a running fight: reset everything, move nobody. */
     private static boolean pendingStay;
     /** A device practice to start instead of the fight's phase: {@link BossPractice#SS}, {@link BossPractice#I4} or 0. */
     private static int pendingPractice;
@@ -98,8 +96,7 @@ public final class BossSim {
             }
             BossStations.Station term = BossStations.terminalOf(entity);
             if (term == null && entity instanceof net.minecraft.world.entity.decoration.ArmorStand) {
-                // A sim stand (a terminal's name, a label) never takes the held item: vanilla's armor stand click swapped
-                // his Dungeonbreaker onto the invisible stand over a terminal (killer560, 2026-11-11).
+                // A sim stand (a terminal's name, a label) never takes the held item: vanilla's armor stand click would swap his Dungeonbreaker onto it.
                 LOGGER.info("[BossSim] a stand that is no terminal's was clicked at {}", entity.position());
                 return InteractionResult.FAIL;
             }
@@ -118,7 +115,7 @@ public final class BossSim {
             }
             BossStations.Station hit0 = BossStations.terminalOf(entity);
             if (hit0 != null) {
-                // A left click opens a terminal like a right click (killer560, 2026-11-14); never an attack.
+                // A left click opens a terminal like a right click; never an attack.
                 clickTerminal(sp, hit0, hand);
                 return InteractionResult.FAIL;
             }
@@ -161,7 +158,7 @@ public final class BossSim {
             return InteractionResult.PASS;
         });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
-            // /start is the short name he types (simstart-1116); same tree, same handler.
+            // /start is the short name; same tree, same handler.
             for (String name : new String[]{"simboss", "start"}) {
                 dispatcher.register(ClientCommands.literal(name)
                         .requires(src -> {
@@ -285,9 +282,7 @@ public final class BossSim {
         pendingStart = null;
         building = true;
         server.execute(() -> {
-            // A phase change keeps his inventory and hotbar exactly as he left them (killer560, 2026-11-05: "i set up a
-            // hotbar in p1 but then in p3 it was a different one"); the loadout is only for a start from outside a fight.
-            // Every player's, by UUID (coopsim-1109): a guest's hotbar is his own too.
+            // A phase change keeps every player's inventory and hotbar (by UUID) as left; the loadout is only for a start from outside a fight.
             boolean running = BossFight.phase() != BossFight.Phase.IDLE;
             BossFight.stop("rebuild");
             java.util.Map<java.util.UUID, net.minecraft.world.item.ItemStack[]> kept = new java.util.HashMap<>();
@@ -297,8 +292,7 @@ public final class BossSim {
                 kept.put(sp.getUUID(), inv);
             }
             long t0 = System.currentTimeMillis();
-            // Out of the arena while it goes up (simspawn-1104): from a fresh world he stood at spawn, inside the box
-            // being built, and from the floor every write was sent to his client as it landed.
+            // Out of the arena while it goes up: inside the box being built every write would be sent to his client as it landed.
             if (!stay) {
                 com.killer560.hub.roomsim.SimBuilder.holdPlayer(client, server.overworld());
             }
@@ -348,11 +342,7 @@ public final class BossSim {
         }
     }
 
-    /**
-     * Server thread: the fight ends once EVERY player has been outside the boss room for two seconds (back on the floor,
-     * a new map); then the boss phase the clear features sit out for is over too. Read from the server's players, not
-     * his client, so a guest still fighting keeps it going and a lone host leaving ends it as before (coopsim-1109).
-     */
+    /** Server thread: the fight ends once EVERY player has been outside the boss room for two seconds; then the boss phase the clear features sit out for is over too. */
     private static void leaveCheck(MinecraftServer server) {
         var players = server.getPlayerList().getPlayers();
         if (!BossFight.running() || players.isEmpty()) {

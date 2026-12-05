@@ -7,14 +7,12 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Settings of the AH Flipper and the AH Price Buttons (killer560, 2026-11-01, to-do Doc "AH FLIPPER": "It should have two
- * options. Background running or main running ... I should set a profit percent a percent undercut a min sell price and
- * stuff like that ... The buy manually one shouldnt be a cheat. Also make an ah price copier"; 2026-11-03: the copier
- * became buttons, "Instead have it as buttons in the menu").
+ * Settings of the AH Flipper (Background or Main running, profit percent, undercut, minimum sell price) and the AH Price
+ * Buttons.
  *
  * <p>The flipper ships OFF; the AH Price Buttons ship ON (they only copy when clicked). The old copier's
- * {@code copierEnabled} key is no longer read or written: it was OFF by default and copied unasked, so it says nothing about
- * whether buttons are wanted. {@code copierUndercut} and {@code copierOwnPrice} keep their keys. The flipper's Main mode (the buying macro) is cheat-only: {@link #getRunMode()} reads Background in a
+ * {@code copierEnabled} key is no longer read or written: it said nothing about whether buttons are wanted.
+ * {@code copierUndercut} and {@code copierOwnPrice} keep their keys. The flipper's Main mode (the buying macro) is cheat-only: {@link #getRunMode()} reads Background in a
  * legit build whatever the file says, and {@link #isMacroActive()} is folded away there. Every field is loaded, saved and
  * has a getter and a setter.
  */

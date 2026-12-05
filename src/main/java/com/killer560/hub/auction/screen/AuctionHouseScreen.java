@@ -33,19 +33,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The unified Auction House's browser: every live auction from Hypixel's public API ({@link AuctionHouseApi}, scanned off
- * the render thread), drawn by the mod in the same frame as Hypixel's real AH menus are reskinned in ({@link AhReskin},
- * shared look {@link AhUi}). Redone 2026-10-07 (killer560: "redo the auction house in a similar manner ... to make it
- * look really nice").
- * <p>
- * Category tabs on top (Hypixel's own: Weapons, Armor, Accessories, Consumables, Blocks, Tools &amp; Misc), a search
- * field and the filters (sort, rarity, BIN only, price range) beside it, recent searches and recently viewed items on
- * the left, and a grid of listing cards (real icons, rarity, price, BIN or bids, time left, the lowest-BIN marker) that
- * scrolls - only the visible cards are touched each frame. Clicking a card sends exactly Hypixel's own
- * {@code /viewauction <uuid>} (his click, one command), and Hypixel's Auction View then opens in the same frame through
- * the reskin, where Bid / Buy Item Right Now / Confirm are Hypixel's real buttons. This screen never buys or bids.
- * <p>
- * Every text, region and hotspot of a frame is recorded ({@link #layoutReport}) for the testkit's overlap checks.
+ * The unified Auction House's browser: every live auction from Hypixel's public API, drawn in the frame of {@link AhUi}.
+ * A card click sends only {@code /viewauction <uuid>}; this screen never buys or bids.
  */
 public final class AuctionHouseScreen extends Screen {
 

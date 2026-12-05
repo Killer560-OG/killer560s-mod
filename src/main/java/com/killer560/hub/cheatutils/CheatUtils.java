@@ -34,12 +34,8 @@ public final class CheatUtils {
     }
 
     public static void register() {
-        // The three that send interactions go at the START of the tick, for the reason in ActionGate's
-        // class doc: an interaction sent after this tick's own movement packet is an order no vanilla client
-        // produces. Measured 2026-09-27 - Secret Aura drew Post violations from here. These were missed by the
-        // first sweep because it looked for the interaction calls and the registration in the SAME file, and
-        // these three are ticked from this lambda while the sends live in their own classes.
-        // A Blink Charge shot's ticks click the secrets he passes, as real ticks would (2026-10-25).
+        // The three that send interactions go at the START of the tick (ActionGate's class doc): after the tick's
+        // own movement packet it is an order no vanilla client produces. A Blink Charge shot's ticks click too.
         com.killer560.hub.blink.BlinkCharge.addShotTickHook(SecretAuraFeature::tick);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("CheatUtils", client -> {
             SecretAuraFeature.tick(client);
@@ -51,10 +47,8 @@ public final class CheatUtils {
             WitherEspFeature.tick(client);
             AutoGfsFeature.tick(client);
         }));
-        // ChatObserver, not Fabric CHAT/GAME: other implementations can cancel a server line via
-        // ALLOW_GAME and re-add their own copy straight to ChatComponent, which Fabric listeners never see.
-        // Triggers here are exact/anchored server-format lines, so this mod's own client-side messages (which
-        // ChatObserver also delivers) can't match. Overlay (action bar) lines are not delivered - none needed.
+        // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line via ALLOW_GAME and re-add their own
+        // copy to ChatComponent, which Fabric listeners never see. Triggers are anchored server-format lines.
         ChatObserver.subscribe(CheatUtils::onChat);
         LOGGER.debug("[CheatUtils] Registered (cheatBuild={})", com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
     }
@@ -69,8 +63,7 @@ public final class CheatUtils {
         AutoUltFeature.onChat(plain);
     }
 
-    /** Connected to p3sim.net (the boss-practice server). Shared by features that hide on it, e.g. the dungeon map
-     *  and the Score HUD (killer560, 2026-09-21). */
+    /** Connected to p3sim.net (the boss-practice server). Shared by features that hide on it. */
     public static boolean isOnP3Sim() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
         return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("p3sim");
@@ -83,12 +76,10 @@ public final class CheatUtils {
         }
         ServerData server = client.getCurrentServer();
         if (server == null || server.ip == null) {
-            // The mod's own dungeon sim (singleplayer, no address) is a dungeon server: its boss and floor answer as
-            // Hypixel's do, and every feature behind this gate must run there (killer560, 2026-11-05, simgates-1105).
+            // The mod's own dungeon sim (singleplayer, no address) is a dungeon server.
             return com.killer560.hub.roomsim.SimState.canAct(client);
         }
-        // A pure function of the address string, asked by twenty callers - some per slot per frame (Inventory Theme) -
-        // so the answer is kept for the address object it was worked out from (FPS sweep, 2026-10-07).
+        // A pure function of the address string, asked per slot per frame: cached for the address object it came from.
         // A guest in another player's sim over LAN (read-only; the host's server does every write).
         if (com.killer560.hub.roomsim.SimState.isGuest(client)) {
             return true;
@@ -109,17 +100,8 @@ public final class CheatUtils {
     private static volatile IpVerdict lastIpVerdict;
 
     /**
-     * Whether a LOCAL server should be treated as a dungeon server.
-     *
-     * <p>killer560 (2026-09-28) wants to join the GrimAC test server himself and exercise dungeon features
-     * against a real anticheat, the way the automated harness already does. Everything dungeon-shaped in this mod
-     * gates on the address containing hypixel.net or p3sim.net, and there was no override anywhere - so on
-     * localhost every solver, timer and automation silently switched itself off, which reads exactly like the
-     * features being broken.
-     *
-     * <p>Only ever localhost, and only in a DEV build. It is deliberately not a setting: nothing a normal user
-     * runs should be able to convince this mod that an arbitrary server is Hypixel, and the gametest harness
-     * already has its own way of labeling the address it dials.
+     * Whether a LOCAL server should be treated as a dungeon server: only localhost, only in a DEV build, and deliberately
+     * not a setting, so nothing a normal user runs can convince the mod that an arbitrary server is Hypixel.
      */
     private static boolean localTestServerOverride(String ip) {
         if (!com.killer560.hub.BuildVariant.DEV_TOOLS) {

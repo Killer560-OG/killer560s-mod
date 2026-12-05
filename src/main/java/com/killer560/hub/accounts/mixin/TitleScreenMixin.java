@@ -24,7 +24,7 @@ public abstract class TitleScreenMixin extends Screen {
     private void killer560smod$addSwapAccountsButton(CallbackInfo ci) {
         TitleScreen self = (TitleScreen) (Object) this;
 
-        // Themed main menu (2026-09-15): a plain vanilla Button (themed by MainMenuButtonMixin like the other
+        // Themed main menu: a plain vanilla Button (themed by MainMenuButtonMixin like the other
         // column buttons). MainMenuTitleLayout moves it into the main column, shortens the label to "Swap
         // Accounts" and shows "Playing as <name>" under the Options/Quit row, from a ScreenEvents.AFTER_INIT
         // listener that runs after this TAIL and after ModMenu. It starts at the old top-left bounds/label.

@@ -20,38 +20,23 @@ import java.util.Locale;
 public final class RouteNode {
 
     /**
-     * Node kinds. Aliases in {@link #parse} are the {@code /ar add <type>} spellings killer560 asked for.
-     * <p>
-     * {@link #START} and {@link #AWAIT} are LEGACY ONLY (killer560, 2026-09-2x: "start should not be a node...
-     * i should do something like /ar add etherwarp start, and that is the start node. same with await."). Nothing
-     * creates a node of either type any more - {@code /ar add} now takes {@code start} and {@code await:<n>} as
-     * modifiers on any real node ({@link #start} / {@link #awaitEnabled} below). The two constants stay in the
-     * enum only so {@link RouteStore} can still recognize {@code "type": "START"} / {@code "AWAIT"} in an old
-     * routes file and fold it onto the modifier fields on load ({@code RouteStore#migrateLegacyMarkers}) instead
-     * of silently dropping someone's saved route.
+     * Node kinds. {@link #START} and {@link #AWAIT} are LEGACY ONLY: nothing creates them (start and await are
+     * modifiers on any node); they stay so {@link RouteStore} can fold an old routes file's markers on load.
      */
     public enum Type {
         START, WALK, ETHERWARP, USE_ITEM, DUNGEON_BREAKER, BOOM, AWAIT, ROTATE, UNSNEAK, COMMAND,
-        /** killer560, 2026-10-05: "put two nodes call them path ... it will pathfind from the first to the last via
-         *  the etherwarping style our interactive map uses". Path nodes pair up in number order (1st with 2nd, 3rd
-         *  with 4th): the first of a pair warps along its saved {@link #pathHops} to the second; the second is the
-         *  arrival and does nothing itself. See {@link RoutePathPlanner}. */
+        /** Path nodes pair up in number order: the first warps along its saved {@link #pathHops} to the second.
+         *  See {@link RoutePathPlanner}. */
         PATH,
-        /** killer560, 2026-10-05: "add a crypt node ... it will do the same attacking thing till either a prince or
-         *  crypt are killed". Aimed where he looked when placing it (the crypt), it uses the Crypt Weapon setting's
-         *  Hyperion or Spirit Sceptre until one crypt undead or prince of HIS is killed - or {@code await:N} of them. */
+        /** Attacks aimed where he looked when placing it, with the Crypt Weapon setting, until one crypt undead or
+         *  prince of HIS dies (or {@code await:N} of them). */
         CRYPT,
-        /** killer560, 2026-10-13: "add a bat node. This functions just like crypts ... but is for bats". A crypt node for
-         *  secret bats: the Bat Weapon setting's Hyperion or Spirit Sceptre, straight down, until one secret bat dies
-         *  near him after a use of his - or {@code await:N} of them. */
+        /** Like {@link #CRYPT} but for secret bats: Bat Weapon setting, straight down. */
         BAT,
-        /** killer560, 2026-10-09: "Add a jump node to auto routes"; 2026-10-12: "you have to type in jump _. That number
-         *  is how many times it will jump". {@link #jumpCount} presses of the jump key, one tick each, each from the
-         *  ground, then done. */
+        /** {@link #jumpCount} presses of the jump key, one tick each, each from the ground. */
         JUMP,
-        /** killer560, 2026-10-20: "for auto routes I need an align node that I can do W2 L2 on". AP3's ALIGN: its
-         *  trigger is a {@link #alignWidth} x {@link #alignLength} box ({@code w2 l2}, as {@code /ap3 add align w2 l2}),
-         *  and when it fires AP3's camera-method align brings him to rest on the node's point (the block center). */
+        /** AP3's ALIGN: the trigger is a {@link #alignWidth} x {@link #alignLength} box; firing aligns him on the
+         *  node's point (the block center). */
         ALIGN;
 
         public static Type parse(String s) {
@@ -126,18 +111,11 @@ public final class RouteNode {
     /** Optional per-node ARGB color, or null to use the type / uniform color from the settings. */
     public Integer colour;
 
-    // ---- modifiers (killer560, 2026-09-2x: "/ar add etherwarp start await:2" - any node can carry either, or
-    //      both, of these; see the Type enum doc's note on START / AWAIT being legacy-only now) ----
-    /** This is the route's start node - the one {@code /ar start record} etherwarps back onto to arm playback.
-     *  At most one node per route should have this set; {@link RouteRecorder#addNode} clears it off whichever
-     *  node had it before setting it on a new one. */
+    /** The route's start node (at most one; {@link RouteRecorder#addNode} moves the flag). */
     public boolean start;
-    /** True when this node waits for {@link #awaitCondition} / {@link #awaitAmount} to be satisfied BEFORE it
-     *  fires (the old {@code Type.AWAIT} node's behavior, now a modifier instead of a separate node in the
-     *  sequence - see {@code RouteExecutor#tickAction}'s pre-action await gate). */
+    /** This node waits for {@link #awaitCondition} / {@link #awaitAmount} BEFORE it fires. */
     public boolean awaitEnabled;
 
-    // ---- type-specific ----
     /** {@link Type#DUNGEON_BREAKER}: room-relative blocks this node breaks, in order. */
     public final List<BlockPos> breakerBlocks = new ArrayList<>();
     /** {@link Type#USE_ITEM}: {@link ItemIdentity} of the item to use. */
@@ -168,11 +146,7 @@ public final class RouteNode {
      *  room turns the box with it). Every other type keeps its {@link #radius} ring and ignores these. */
     public double alignWidth = DEFAULT_ALIGN_SIZE;
     public double alignLength = DEFAULT_ALIGN_SIZE;
-    /**
-     * Any other type in a TRAP room: its trigger is the {@link #alignWidth} x {@link #alignLength} box instead of the
-     * ring (killer560, 2026-11-01: "make it so i can add a node with something like w3 l3 and such for all nodes but only
-     * in trap"). Set only by {@code /ar add <type> w<n> l<n>} in a trap room or the editor; saved as "box".
-     */
+    /** Any other type in a TRAP room: its trigger is the align box instead of the ring. Saved as "box". */
     public boolean trapBox;
 
     /** True when the trigger is a W x L box (an align, or a trap room's boxed node) rather than the ring. */
@@ -258,21 +232,16 @@ public final class RouteNode {
     public double landingY;
     public double landingZ;
     public boolean hasLanding;
-    /** {@link Type#ETHERWARP}: the eye (room-relative) the landing was seen from when the node was placed - the line
-     *  from here along {@link #yaw}/{@link #pitch} to the landing block was CLEAR then. A block standing on that line
-     *  at playback was not there when the node was placed, and the warp waits for it to move (killer560, 2026-10-09).
-     *  {@link #hasPlaceEye} false (a node saved before this) waits for nothing, as before. */
+    /** {@link Type#ETHERWARP}: the room-relative eye the line to the landing block was CLEAR from at placement; a
+     *  block on that line at playback makes the warp wait. Unused when {@link #hasPlaceEye} is false. */
     public double placeEyeX;
     public double placeEyeY;
     public double placeEyeZ;
     public boolean hasPlaceEye;
 
     /**
-     * {@link Type#PATH}, on the FIRST node of a pair: the etherwarps that take him from this node to the next path
-     * node, planned once by the Interactive Map's planner and saved (killer560, 2026-10-05: "It only needs to
-     * generate the movement once and then save it not generate it every time"). Room-relative, like everything
-     * else here. {@link #planFromX}.. and {@link #planToX}.. are where the pair's two nodes stood when it was
-     * planned: when either has moved since (an edit, a delete, an undo) the hops are stale and are planned again.
+     * {@link Type#PATH}, on the FIRST node of a pair: the saved etherwarps to the next path node. {@link #planFromX}..
+     * and {@link #planToX}.. are where the pair stood when planned; if either moved, the hops are planned again.
      */
     public final List<PathHop> pathHops = new ArrayList<>();
     /** {@link Type#PATH}: which pair it belongs to (0 = not assigned yet; {@link Route} gives one) and whether it is the
@@ -298,11 +267,9 @@ public final class RouteNode {
     }
 
     /**
-     * {@link Type#PATH} in a trap room, on the FIRST node of a pair: the walk AP3 planned to the second node (killer560,
-     * 2026-10-20: saved with the route like the warps above, so a later run plays it instead of planning from nothing).
-     * One step per tick: keys, the yaw to face (room-relative, as a node's look is), jump and sprint. It was planned from
-     * {@link #walkFromX}.. moving at {@link #walkFromVX}.. (room-relative), with this node at {@link #walkSrcX}.. and the
-     * second at {@link #walkToX}..: a node moved since makes it stale, and a start too far from walkFrom plans afresh.
+     * {@link Type#PATH} in a trap room, on the FIRST node of a pair: the saved AP3 walk to the second node, one step
+     * per tick. Planned from {@link #walkFromX}.. at {@link #walkFromVX}.. with the nodes at {@link #walkSrcX}.. and
+     * {@link #walkToX}..: a moved node makes it stale, and a start too far from walkFrom plans afresh.
      */
     public final List<WalkStep> walkSteps = new ArrayList<>();
     public double walkFromX;
@@ -390,11 +357,7 @@ public final class RouteNode {
         return boundingBox(frame, real, height).intersects(playerBox);
     }
 
-    /**
-     * {@code contains(RouteCoords.toReal(frame, relativePos()), height, playerBox)} with no Vec3, array or AABB: the
-     * same arithmetic in the same order ({@link #boundingBox}'s corners through AABB's min/max, then
-     * {@code AABB.intersects}), for the idle arm test that runs it for every node of the room every tick.
-     */
+    /** {@link #contains} with no Vec3, array or AABB (same arithmetic): the idle arm test runs it per node per tick. */
     public boolean containsIn(RouteCoords.Frame frame, double height, AABB p) {
         double rx = RouteCoords.realX(frame, x, z);
         double ry = RouteCoords.realY(y);
@@ -415,24 +378,15 @@ public final class RouteNode {
         return minX < p.maxX && maxX > p.minX && minY < p.maxY && maxY > p.minY && minZ < p.maxZ && maxZ > p.minZ;
     }
 
-    /**
-     * The center of the whole block {@code v} is in: {@code floor(v) + 0.5} (killer560, 2026-10-04: "Make it so nodes
-     * need to snap to a whole block for the autoroutes"). Auto Routes nodes used AP3's half-block grid
-     * ({@code Ap3Node.snapCentre}) until then; AP3 keeps it. Snapped in WORLD space and then made room-relative: a room
-     * rotation is a quarter turn about an integer clay corner, which maps block centers onto block centers.
-     */
+    /** The center of the whole block {@code v} is in. Snapped in WORLD space, then made room-relative (a quarter turn
+     *  about an integer clay corner maps block centers onto block centers). */
     public static double snapBlockCentre(double v) {
         return Math.floor(v) + 0.5;
     }
 
     /**
-     * True when {@code other} stands on the same TILE as this node, so the two fire together as one stack
-     * ({@link Route#stackOf}). Nodes are placed on whole-block centers ({@link #snapBlockCentre}, via
-     * {@code RouteRecorder.snappedFeet}), so "same tile" is "the same block": {@code floor} of x, of z and of the feet
-     * height (with a thousandth of slack for the snapped height) are equal. A node saved on the old half-block grid
-     * (x or z on a seam, {@code n.0}) counts as the block on its +x / +z side until it is next moved, which snaps it.
-     * Compared in ROOM-RELATIVE coordinates, as stored, so the answer is the same in every rotation. An equivalence:
-     * every node of a stack agrees on who is in it.
+     * True when {@code other} is on the same block, so the two fire together as one stack ({@link Route#stackOf}).
+     * Compared in ROOM-RELATIVE coordinates, so the answer is the same in every rotation.
      */
     public boolean sameTile(RouteNode other) {
         return other != null && Math.floor(x) == Math.floor(other.x) && Math.floor(z) == Math.floor(other.z)
@@ -443,30 +397,25 @@ public final class RouteNode {
     public static final int MOVER_RANK = 9;
 
     /**
-     * Where this node fires within a stack of nodes on one tile (killer560, 2026-10-04, approved order): breaker,
-     * superboom, crypt, use, command, rotate, unsneak, etherwarp, walk - the things that need you standing still and
-     * aimed first, the things that move you last. The two legacy types (only ever seen in a file that has not been
-     * migrated yet): a standalone {@link Type#AWAIT} is a wait, so it goes first and holds everything after it; a
-     * {@link Type#START} marker fires nothing, so it goes first too and costs nothing.
+     * Where this node fires within a stack on one tile: things that need you standing still and aimed first, the
+     * things that move you last. The legacy {@link Type#AWAIT} / {@link Type#START} go first.
      */
     public int stackRank() {
         return switch (type) {
             case AWAIT, START -> 0;
-            // An align puts him on the point everything else on the tile then acts from (AP3: align, then act).
+            // An align puts him on the point everything else on the tile acts from.
             case ALIGN -> 1;
             case DUNGEON_BREAKER -> 2;
             case BOOM -> 3;
-            // Right after the superboom that opens the crypt (killer560, 2026-10-05: "The crypt node should go after
-            // superboom nodes").
+            // After the superboom that opens the crypt.
             case CRYPT, BAT -> 4;
             case USE_ITEM -> 5;
             case COMMAND -> 6;
             case ROTATE -> 7;
             case UNSNEAK -> 8;
-            // A path is etherwarps, and fires in the etherwarp slot (killer560, 2026-10-05: "have the same priority
-            // of an etherwarp in the ranking").
+            // A path fires in the etherwarp slot.
             case ETHERWARP, PATH -> MOVER_RANK;
-            // A jump moves you, like a walk; ahead of the walk so a jump-and-sprint stack leaves the ground first.
+            // Ahead of the walk so a jump-and-sprint stack leaves the ground first.
             case JUMP -> 10;
             case WALK -> 11;
         };
@@ -539,10 +488,7 @@ public final class RouteNode {
     }
 
     /**
-     * Rounds this node to exactly what the file will hold (killer560, 2026-10-05: "make both go to 6 decimals ...
-     * if I place a node then hit it again without reloading it is still that truncated value"), so a node placed or
-     * edited behaves the same now as after {@code /ar reload}. Called wherever a node gets new values; the store
-     * writes through {@link #roundSaved} too, so the two always agree.
+     * Rounds this node to exactly what the file will hold, so it behaves the same now as after {@code /ar reload}.
      */
     public void roundToSaved() {
         x = roundSaved(x);

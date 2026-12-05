@@ -8,16 +8,8 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.Minecraft;
 
 /**
- * {@code /autokick populate [player]} - the command half of tonight's request (2026-09-27): "the auto kick
- * time the player wants to let into the party they should be able to choose, it should populate them from
- * someone else via their api." Bare {@code /autokick populate} looks up killer560's own dungeon times;
- * {@code /autokick populate <name>} looks up anyone else's (public API data - no different from opening
- * that player in the Profile Viewer). See {@link AutoKickApi} for exactly what field is read and why, and
- * for why a floor he already set is never overwritten.
- * <p>
- * This command only ever changes the per-floor numbers in {@link AutoKickConfig}. It never flips the
- * master {@link AutoKickConfig#isEnabledRaw() Auto Kick toggle} itself - populating times for a floor he hasn't looked at yet must not be how
- * Auto Kick quietly turns itself on.
+ * {@code /autokick populate [player]}: fills the per-floor times from his own (bare) or another player's public dungeon
+ * times, see {@link AutoKickApi}. It never touches the master toggle.
  */
 public final class AutoKickCommands {
 

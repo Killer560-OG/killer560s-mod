@@ -80,7 +80,6 @@ public final class BossStations {
         return section == 2 ? 8 : 7;
     }
 
-    // ---- per-fight state -----------------------------------------------------------------------------------------
 
     /** Hypixel's stand heights relative to the station (after the first position sync), from recordings. */
     private static final double TOP_DY = 0.02, BOTTOM_DY = -0.355;
@@ -266,7 +265,7 @@ public final class BossStations {
         return testComplete(server, section, label, null);
     }
 
-    /** Testkit (coopsim-1109): as {@link #testComplete}, credited to player {@code by} (null: the first player). */
+    /** Testkit: as {@link #testComplete}, credited to player {@code by} (null: the first player). */
     public static boolean testComplete(net.minecraft.server.MinecraftServer server, int section, String label,
                                        java.util.UUID by) {
         for (Station s : ALL) {

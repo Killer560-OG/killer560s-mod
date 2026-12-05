@@ -23,33 +23,10 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Swappable Breaker Aura configs - killer560: "breaker aura also needs an option to swap between breaker auras
- * just like the auto routes can swap. with the same easy copy and whatnot." Follows {@code ap3/Ap3Store} exactly:
- * every config is its own file in {@code config/killer560/dungeons/breakeraura/killer560smod-breakeraura/}, exactly one is active at a time
- * ({@link DungeonExtrasConfig#getBreakerAuraConfigFile()}), and {@link #listConfigNames()} / {@link #select} /
- * {@link #createConfig} / {@link #delete} are what {@link BreakerAuraConfigScreen} drives.
- * <p>
- * <b>What lives in a config vs stays global</b>: only the PICKED BLOCKS - the thing killer560 actually wants to
- * swap between (one wall-set per dungeon layout, handed to a friend as one file) - live here. Reach, cooldown,
- * zero ping, auto swap and every other Breaker Aura setting stay in {@link DungeonExtrasConfig}: they describe
- * how his OWN client swings, not which blocks a floor needs broken, so they apply the same no matter which picks
- * are active - exactly the split {@code Ap3Store} (chains) draws against {@code Ap3Config} (keybinds/colors).
- * <p>
- * <b>Migration</b> (killer560 already has real picks saved): {@link DungeonExtrasConfig#getBreakerAuraSelected()}
- * - the old single {@code LinkedHashSet<String>} field this replaces - is copied into {@code default.json} the
- * first time this folder has no such file, and the old field is left exactly where it was (never written to
- * again by this class, still round-tripped by {@code DungeonExtrasConfig} itself) so nothing he already picked is
- * lost even if the new folder is deleted later.
- * <p>
- * Layout, one line per pick so a person can read or hand-edit it:
- * <pre>
- * { "version": 1,
- *   "picked": [ "53,132,142", "54,132,142", ... ] }
- * </pre>
- * Loading is defensive because this file is meant to be handed around: pick count and coordinates are capped,
- * a malformed entry is skipped (the rest still loads), and a file whose parse fails is copied aside as
- * {@code <name>.broken.json} (a differently-corrupted retry gets its own timestamped copy, same as
- * {@code autoroutes/RouteStore}'s 2026-09-16 review) and never saved over.
+ * Swappable Breaker Aura configs, following {@code ap3/Ap3Store}: each is its own file in
+ * {@code config/killer560/dungeons/breakeraura/killer560smod-breakeraura/}, selected by {@link DungeonExtrasConfig#getBreakerAuraConfigFile()}
+ * and driven by {@link BreakerAuraConfigScreen}. A config holds only the PICKED BLOCKS; loading is defensive, and a file whose
+ * parse fails is copied aside as {@code <name>.broken.json} and never saved over.
  */
 public final class BreakerAuraStore {
 
@@ -80,13 +57,11 @@ public final class BreakerAuraStore {
     private static Path loadedFile;
 
     private final LinkedHashSet<String> picked = new LinkedHashSet<>();
-    /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load
-     *  succeeds or the user explicitly picks/unpicks a block (which starts from the recovered/empty state they
-     *  can see). */
+    /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds or the
+     *  user explicitly picks/unpicks a block. */
     private boolean parseFailed;
-    /** Bumped on every load, select and pick/unpick/clear - the renderer and the planner cache off this rather
-     *  than the Set's identity, so a config switch (same active Set instance never swapped, only its contents
-     *  reloaded) is never missed. See {@code BreakerAuraFeature#selectedBlocks}. */
+    /** Bumped on every load, select and pick/unpick/clear: the renderer and the planner cache off this rather than the Set's
+     *  identity, since a config switch reloads INTO the same Set. See {@code BreakerAuraFeature#selectedBlocks}. */
     private static int version;
 
     private BreakerAuraStore() {
@@ -104,8 +79,8 @@ public final class BreakerAuraStore {
         return version;
     }
 
-    /** The folder every config file lives in (the tab's "Open Folder" button). Not created here (2026-10-26: it was
-     *  made at every boot, empty for anyone who never picked a block); each write makes it. */
+    /** The folder every config file lives in (the tab's "Open Folder" button). Not created here (that would make an empty
+     *  folder at every boot); each write makes it. */
     public static Path directory() {
         return ModPaths.config(FOLDER_NAME);
     }
@@ -120,8 +95,7 @@ public final class BreakerAuraStore {
         load();
     }
 
-    /** Profile apply: the configs are shared by every profile (profshare-1112), so only a different selected file is
-     *  re-read. */
+    /** Profile apply: the configs are shared by every profile, so only a different selected file is re-read. */
     public static void reloadIfSwitched() {
         if (!file().equals(loadedFile)) {
             load();
@@ -226,10 +200,8 @@ public final class BreakerAuraStore {
     }
 
     /**
-     * Deletes a config that is NOT the one in use - killer560 asked for delete alongside list/select/create, but
-     * unlike a chain a wrong delete here cannot be undone with {@code /ap3 undo}, so this refuses the two ways it
-     * would go wrong silently: deleting the active config (switch away first) or the last one left (there must
-     * always be something to switch back to). @return the error, or null on success.
+     * Deletes a config that is NOT the one in use. It refuses the two ways a delete would go wrong silently: the active config
+     * (switch away first) and the last one left. @return the error, or null on success.
      */
     public static String delete(String rawName) {
         String name = normalizeConfigName(rawName);
@@ -291,11 +263,8 @@ public final class BreakerAuraStore {
     }
 
     /**
-     * The picks already saved in {@link DungeonExtrasConfig#getBreakerAuraSelected()} (the field this store
-     * replaces), copied into {@code default.json} once so nothing he already picked is lost by the move. The old
-     * field stays put (still round-tripped by {@code DungeonExtrasConfig} itself) and is never read again once
-     * the copy exists - same rule {@code Ap3Store} follows for its own legacy file. Nothing is written when there
-     * is nothing to preserve, so a fresh install doesn't get a clutter file before he has picked anything.
+     * The picks already saved in {@link DungeonExtrasConfig#getBreakerAuraSelected()}, copied into {@code default.json} once.
+     * The old field stays put and is never read again once the copy exists; nothing is written when there is nothing to preserve.
      */
     private static void migrateLegacyPicks() {
         try {
@@ -382,8 +351,8 @@ public final class BreakerAuraStore {
                         // One backup per broken file, not one per reload - see Ap3Store.
                         Files.copy(file, backup);
                     } else if (Files.mismatch(file, backup) != -1L) {
-                        // A DIFFERENT corruption than the one already kept - same 2026-09-16 fix RouteStore got,
-                        // so this one isn't silently lost the moment a pick clears parseFailed and saves over it.
+                        // A DIFFERENT corruption than the one already kept: keep it too, so it is not silently lost
+                        // the moment a pick clears parseFailed and saves over it.
                         Files.copy(file, file.resolveSibling(stem(fileName) + ".broken-" + System.currentTimeMillis() + ".json"));
                     }
                 } catch (Exception backupError) {
@@ -431,9 +400,8 @@ public final class BreakerAuraStore {
         return stem(fileName) + BROKEN_SUFFIX;
     }
 
-    /** Every pick in the active config, as {@code "x,y,z"} keys - a snapshot copy, same as {@code Ap3Store.chains()},
-     *  so a caller iterating it never sees a pick added or removed out from under it. Mutate through
-     *  {@link #addPick}/{@link #removePick}/{@link #clear}. */
+    /** Every pick in the active config, as {@code "x,y,z"} keys, as a snapshot copy so a caller iterating never sees a change.
+     *  Mutate through {@link #addPick}/{@link #removePick}/{@link #clear}. */
     public Set<String> pickedKeys() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(picked));
     }

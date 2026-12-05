@@ -10,18 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "Enchant Colors" settings - see {@link EnchantColorsFeature}. Ships disabled by default.
- *  <p>
- *  Gated on {@link SkyblockGate} because this reads Hypixel's own lore text and Hypixel's
- *  {@code ExtraAttributes} NBT: outside Skyblock there is nothing for it to match, so it should follow
- *  "Skyblock Only" like every other lore-parsing feature. (Scrollable Tooltips deliberately is not - see
- *  {@code TooltipScrollConfig}.)
- *  <p>
- *  2026-09-20 rewrite (killer560: "should follow another mod where the color is based off of tier not enchant"):
- *  the old per-enchant override table ({@code colors}/{@code onlyConfigured}/{@code defaultColor}) is gone,
- *  replaced with one color tier (Poor/Good/Great/Perfect) plus the existing Ultimate color.
- *  An old config file's now-unused keys are simply ignored by {@link ConfigJson}'s per-key reads - no
- *  migration needed, it just reseeds the new keys with defaults. */
+/** Persisted "Enchant Colors" settings (see {@link EnchantColorsFeature}). Ships disabled by default. Gated on {@link SkyblockGate}:
+ *  it reads Hypixel's own lore text and {@code ExtraAttributes} NBT. One color per tier (Poor/Good/Great/Perfect) plus the
+ *  Ultimate color; an old file's unused keys are ignored by {@link ConfigJson}'s per-key reads. */
 public final class EnchantColorsConfig {
 
     private static final Path CONFIG_PATH =
@@ -30,9 +21,7 @@ public final class EnchantColorsConfig {
     private static EnchantColorsConfig instance;
 
     private boolean enabled = false;
-    /** killer560: "an option to colour only configured enchantments vs recolouring all" - now "known to the
-     *  tier table" rather than "has an override", since there is no per-enchant override anymore. When on,
-     *  an enchant {@link EnchantColorsDefaults#TIERS} has no entry for is left exactly as Hypixel sent it. */
+    /** Color only enchants known to the tier table. When on, an enchant {@link EnchantColorsDefaults#TIERS} has no entry for is left exactly as Hypixel sent it. */
     private boolean onlyKnownEnchants = true;
     /** Color for a recognized-but-untiered enchant while {@link #onlyKnownEnchants} is off. In practice this
      *  should rarely fire - {@link EnchantColorsDefaults#TIERS} is sourced from the repo data - but
@@ -42,13 +31,11 @@ public final class EnchantColorsConfig {
     private int goodColor = EnchantColorsDefaults.GOOD;
     private int greatColor = EnchantColorsDefaults.GREAT;
     private int perfectColor = EnchantColorsDefaults.PERFECT;
-    /** killer560, 2026-09-27: "make the enchant colors the exact same as another mod's." the real default
-     *  Perfect color is {@code LorenzColor.CHROMA} - an animated rainbow, not a fixed color (decompiled,
-     *  see {@link EnchantColorsDefaults}'s class doc) - so this defaults ON rather than matching a static
-     *  swatch. Turn it off to use {@link #perfectColor} instead, which this mod's color picker CAN express
-     *  and the animated one can't be reduced to. */
+    /** The reference's Perfect color is {@code LorenzColor.CHROMA}, an animated rainbow rather than a fixed color
+     *  (see {@link EnchantColorsDefaults}), so this defaults ON. Turn it off to use {@link #perfectColor}, which
+     *  the color picker can express. */
     private boolean perfectChroma = true;
-    /** Chroma waterfall (killer560, 2026-10-13): how fast the color bands sweep (x, 1 = one cycle in 3 s) and how
+    /** Chroma waterfall: how fast the color bands sweep (x, 1 = one cycle in 3 s) and how
      *  wide they are (x, 1 = one rainbow per 160 GUI units along the diagonal). See {@code util/ChromaWave}. */
     public static final float MIN_CHROMA_SPEED = 0.1f, MAX_CHROMA_SPEED = 5f;
     public static final float MIN_CHROMA_SIZE = 0.25f, MAX_CHROMA_SIZE = 4f;
@@ -60,16 +47,9 @@ public final class EnchantColorsConfig {
     private int ultimateColor = EnchantColorsDefaults.ULTIMATE;
     /** The reference always renders ultimates bold; kept as a toggle rather than hardcoded. */
     private boolean ultimateBold = true;
-    /** killer560, 2026-09-27: "For the enchant color you can refrence another mod they have some way of
-     *  detecting something like gk5 being a t7." The trap this closes: {@link EnchantColorsDefaults#TIERS}'
-     *  {@code maxLevel} is already the enchant's real, post-Experiments/Dark-Auction ceiling (Giant Killer's
-     *  is 7, not the enchant-table cap of 5 - confirmed against hypixelskyblock.minecraft.wiki, 2026-09-27),
-     *  so {@code nbtLevel >= maxLevel} already colors a Giant Killer VII as Perfect rather than lumping it
-     *  in with an ordinary V. Defaults ON because that ceiling data is the whole point of the feature;
-     *  OFF is an escape hatch for if that per-enchant table ever drifts out of date (Hypixel raising a cap
-     *  again, same way VI/VII themselves got added) - with it off, nothing above {@code goodLevel} is ever
-     *  called Perfect, which is exactly the old "clamped to the table's top color" behavior killer560 was
-     *  pointing at, kept available on purpose rather than silently wrong. */
+    /** {@link EnchantColorsDefaults#TIERS}' {@code maxLevel} is the enchant's real ceiling (Giant Killer's is 7, not 5), so
+     *  {@code nbtLevel >= maxLevel} colors it Perfect. Defaults ON; OFF is an escape hatch if the table drifts out of date:
+     *  nothing above {@code goodLevel} is then called Perfect. */
     private boolean trueMaxDetection = true;
     /** Hide Enchant Descriptions (its own feature in the same file); Enchanted Books keep theirs unless hideOnBooks. */
     private boolean hideDescriptions = false;
@@ -140,9 +120,8 @@ public final class EnchantColorsConfig {
         obj.addProperty("hideDescriptions", hideDescriptions);
         obj.addProperty("hideOnBooks", hideOnBooks);
         ConfigJson.write(CONFIG_PATH, obj);
-        // Every rendered tooltip is cached by lore identity, so an edit has to invalidate it or the new
-        // color wouldn't show until you hovered something else (the reference hits the same problem and solves
-        // it with a "configChanged" dirty flag on every color option).
+        // Every rendered tooltip is cached by lore identity, so an edit has to invalidate it or the new color wouldn't show
+        // until you hovered something else.
         EnchantColorsFeature.clearCache();
     }
 

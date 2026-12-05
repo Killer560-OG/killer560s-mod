@@ -16,10 +16,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Carry Tracker (featG-1109; the carrier tool): when a dungeon run ends with a tracked player in the party, that player's
- * run count goes up by one and the run goes in a history. Both are RECORDS ({@link RecordCatalog#CARRY}, per account in the shared
- * store, so two instances add to the same count). Everything that touches the disk runs on {@link SharedWriter}'s one thread;
- * the tab reads the in-memory copy, which is empty until {@link #warm} has loaded the file.
+ * Carry Tracker: when a run ends with a tracked player in the party, their run count goes up and the run joins a history.
+ * Both are RECORDS ({@link RecordCatalog#CARRY}); disk work runs on {@link SharedWriter}, the tab reads the in-memory copy
+ * (empty until {@link #warm} has loaded the file).
  */
 public final class CarryTracker {
 
@@ -105,7 +104,6 @@ public final class CarryTracker {
     /** Changes so far (the HUD rebuilds its rows when it moves). */
     public static int rev() { return rev; }
 
-    // testkit readouts
     private static volatile int alerts;
     private static volatile String lastAlert = "";
 
@@ -181,7 +179,6 @@ public final class CarryTracker {
         return r.getAsJsonArray(key);
     }
 
-    // ---- testkit hooks ----
 
     static void recordForTest(String floor, long totalMs, int score, List<String> party) {
         record(System.currentTimeMillis(), floor, totalMs, score, party);

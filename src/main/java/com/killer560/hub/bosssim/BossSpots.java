@@ -7,10 +7,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The named standing spots of the sim's F7 boss, for {@code /tpto} and {@code /goto} (boss-tpto-1109) and for the F7 Boss
- * menu's Section 2, 3 and 4 buttons. The coordinates are Hypixel's, the ones Posmsg ships from killer560's own config
- * (PosmsgConfig presets) and the sim's own start spots (BossFight); a landing goes through {@code SimArrival.place}
- * ({@link BossFight#teleportAll}), the same as every other sim landing.
+ * The named standing spots of the sim's F7 boss, for {@code /tpto} and {@code /goto} and for the F7 Boss menu's Section 2, 3
+ * and 4 buttons. The coordinates are Hypixel's (PosmsgConfig presets) and the sim's own start spots (BossFight); a landing
+ * goes through {@code SimArrival.place} ({@link BossFight#teleportAll}), the same as every other sim landing.
  */
 public final class BossSpots {
 

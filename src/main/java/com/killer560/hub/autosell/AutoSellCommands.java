@@ -8,11 +8,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * {@code /autosell} - the master toggle, the sell/never-sell lists and starting/stopping a session. Everything
- * that touches an item goes through {@link AutoSellConfig}; this layer is just chat plumbing, same shape as
- * every other command class in this mod.
- */
+/** {@code /autosell}: the master toggle, the sell/never-sell lists and starting/stopping a session. Item logic lives in {@link AutoSellConfig}. */
 public final class AutoSellCommands {
 
     public static final String FEATURE = "AutoSell";
@@ -101,9 +97,7 @@ public final class AutoSellCommands {
         ModChat.send(FEATURE, ModChat.text("Auto Sell "), on ? ModChat.good("ON") : ModChat.bad("OFF"), ModChat.text("."));
     }
 
-    /** {@code "held"} resolves to the identity of whatever's in the main hand right now; anything else is taken
-     *  as a raw identity string (a Skyblock id, upper-cased) - lets a real item id be typed straight from a
-     *  wiki/the reference page as well as picked up off the item itself. */
+    /** {@code "held"} resolves to the identity of the main-hand item; anything else is taken as a raw identity string (a Skyblock id, upper-cased). */
     private static String resolveIdentity(String raw) {
         if (raw == null) {
             return null;
@@ -150,14 +144,13 @@ public final class AutoSellCommands {
         ModChat.send(FEATURE, changed ? ModChat.good(done) : ModChat.text(unchanged), ModChat.value(identity), ModChat.text("."));
     }
 
-    /** Opens the sell list as a menu, where items can be added or taken off it (killer560, 2026-10-18). */
+    /** Opens the sell list as a menu, where items can be added or taken off it. */
     private static void list() {
         if (!ready()) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
-        // Opened on the next tick: the chat screen that sent this command closes itself only after the command returns,
-        // which would close the list straight away if it were opened here (killer560, 2026-10-19: "/autosell list does not open").
+        // Opened on the next tick: the chat screen that sent this command closes itself only after the command returns, which would close the list straight away.
         client.execute(() -> com.killer560.hub.compat.McCompat.setScreen(client,
                 new AutoSellListScreen(com.killer560.hub.compat.McCompat.screen(client))));
     }

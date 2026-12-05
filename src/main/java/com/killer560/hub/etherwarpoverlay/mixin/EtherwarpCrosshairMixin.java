@@ -11,11 +11,10 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Moves the crosshair onto the spot the server's etherwarp ray meets while the Etherwarp Overlay shows (killer560,
- * 2026-11-01, p3sim: "adjust my crosshair to the spot that the server recognizes"). The target is
- * {@code Hud.extractCrosshair(GuiGraphicsExtractor, DeltaTracker)}, private, the same on 26.3 and 26.2 (javap 2026-11-01):
- * the whole crosshair (and its attack indicator) is drawn between HEAD and RETURN, so a translate pushed at HEAD and popped
- * at every RETURN moves exactly that and nothing else. Nothing here touches the player's look or any packet.
+ * Moves the crosshair onto the spot the server's etherwarp ray meets while the Etherwarp Overlay shows. The target is
+ * {@code Hud.extractCrosshair(GuiGraphicsExtractor, DeltaTracker)}, private, the same on 26.3 and 26.2: the whole crosshair is
+ * drawn between HEAD and RETURN, so a translate pushed at HEAD and popped at every RETURN moves exactly that. Nothing here
+ * touches the player's look or any packet.
  */
 @Mixin(Hud.class)
 public abstract class EtherwarpCrosshairMixin {

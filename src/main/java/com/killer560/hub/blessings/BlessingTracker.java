@@ -9,20 +9,8 @@ import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
- * The run's current blessing levels, parsed from the player-list FOOTER exactly
- * {@code DungeonListener.kt} does ({@code is ClientboundTabListPacket -> Blessing.entries.forEach { ... }},
- * lines 85-89) and ({@code on<TabFooterEvent>}).
- * <p>
- * <b>One parser, one packet hook.</b> The footer arrives through the mod's existing tab-list hook -
- * {@code witherdragons/WitherDragonsPacketMixin#handleTabListCustomisation} -> {@code WitherDragonsPackets.onTabList}
- * - not a new mixin. {@code witherdragons/P5State} already parsed Power and Time out of that same footer for dragon
- * priority; this class parses all five with the same strings, and P5State should be reduced to
- * {@code BlessingTracker.level(Blessing.POWER)} / {@code (Blessing.TIME)} so there is only ever one parse (see the
- * handoff notes - that edit is the integrator's, this package does not touch P5State).
- * <p>
- * <b>Chat lines:</b> none. The task allowed "Blessing of X" chat pickup lines "if the exact strings are verified
- * from the sources" - neither other implementations nor anything else in this repo contains a blessing chat
- * message, so nothing is matched against chat and pickups are detected purely as a footer level INCREASE.
+ * The run's current blessing levels, parsed from the player-list footer through the existing tab-list hook
+ * ({@code WitherDragonsPackets.onTabList}). No chat lines are matched; a pickup is a footer level increase.
  */
 public final class BlessingTracker {
 
@@ -31,8 +19,7 @@ public final class BlessingTracker {
     private BlessingTracker() {
     }
 
-    /** Called from {@code WitherDragonsPackets.onTabList} with {@code packet.footer()} (client thread).
-     *  Only parsed inside a dungeon, same guard as {@code P5State.onTabFooter}. */
+    /** Called with the tab-list footer on the client thread; only parsed inside a dungeon. */
     public static void onTabFooter(Component footer) {
         if (footer == null || !DungeonState.isInDungeon()) {
             return;
@@ -72,8 +59,7 @@ public final class BlessingTracker {
         return false;
     }
 
-    /** Cleared on world change (the reference resets {@code Blessing.reset} on dungeon end, the reference on
-     *  {@code WorldChangeEvent}). */
+    /** Cleared on world change. */
     public static void reset() {
         LEVELS.clear();
     }

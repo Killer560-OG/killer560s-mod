@@ -9,19 +9,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Livid Solver settings - see {@link LividSolverFeature}'s class doc for the real
- *  wool/entity identification this is built on. Ships disabled by default, same as every
- *  other new feature in this mod. */
+/** Persisted Livid Solver settings, see {@link LividSolverFeature}. Off by default. */
 public final class LividSolverConfig {
 
-    /** Tracer thickness range (killer560, 2026-10-18: "tracer thickness" for the Livid solver). */
+    /** Tracer thickness range. */
     public static final float MIN_TRACER_THICKNESS = 1f;
     public static final float MAX_TRACER_THICKNESS = 10f;
     public static final float DEFAULT_TRACER_THICKNESS = 2f;
     public static final int DEFAULT_CUSTOM_COLOUR = 0xFFFFFFFF;
 
-    /** Where the highlight and the tracer get their color (killer560, 2026-10-18): the Livid's own wool color, or the
-     *  two colors set in the Custom settings. */
+    /** Where the highlight and the tracer get their color: the Livid's own wool color, or the two Custom colors. */
     public enum ColourMode {
         MATCH("Match Livid"), CUSTOM("Custom");
 
@@ -47,19 +44,19 @@ public final class LividSolverConfig {
 
     private boolean enabled = false;
     private boolean showTimer = true;
-    /** killer560, 2026-11-01: "an option for seconds as well as ticks" - the invuln timer in seconds instead of ticks. */
+    /** The invuln timer in seconds instead of ticks. */
     private boolean timerSeconds = false;
-    /** killer560, 2026-09-20: "add an option to draw a line to the correct livid". */
+    /** Draw a line to the correct Livid. */
     private boolean showLine = true;
     private float tracerThickness = DEFAULT_TRACER_THICKNESS;
     private ColourMode colourMode = ColourMode.MATCH;
     private int highlightColour = DEFAULT_CUSTOM_COLOUR;
     private int tracerColour = DEFAULT_CUSTOM_COLOUR;
-    // 2026-10-25 extras, all OFF: Hide Wrong Livids, the Ice Spray title, the party color announcement.
+    // Extras, all OFF: Hide Wrong Livids, the Ice Spray title, the party color announcement.
     private boolean hideWrong = false;
     private boolean iceSprayAlert = false;
     private boolean announceColor = false;
-    // Auto M5 (cheat build, stormm5-1111; AutoM5Feature): runs only under the Livid Solver's switch. Default OFF.
+    // Auto M5 (cheat build; AutoM5Feature): runs only under the Livid Solver's switch. Default OFF.
     public static final int MAX_LOADOUT = 12;
     public static final int MIN_SMOOTHING = 1;
     public static final int MAX_SMOOTHING = 10;
@@ -252,7 +249,6 @@ public final class LividSolverConfig {
         announceColor = v;
     }
 
-    // ---- Auto M5 (cheat build) ----
     /** On only with the Livid Solver's own switch (its rows show under it), in a cheat build. */
     public boolean isAutoM5() { return autoM5 && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && isEnabled(); }
     public boolean getAutoM5Raw() { return autoM5; }

@@ -17,17 +17,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Ult - uses the class Ultimate on specific F7/M7 boss lines 26.1.2
- * {@code dungeon/Abilities.kt} (CHEAT block) + {@code PlayerUtils.useDungeonClassAbility(ult = true)}:
+ * Auto Ult - uses the class Ultimate on specific F7/M7 boss lines:
  * <ul>
- * <li>Triggers (exact plain-text match, floor 7, Healer/Tank only - the {@code ultMessages}):
- * "⚠ Maxor is enraged! ⚠" and "[BOSS] Goldor: You have done it, you destroyed the factory…".
- * (the F5 Livid / F6 Sadan triggers are out of scope - F7/M7 boss only per task.)
- * <li>Action: {@code ServerboundPlayerActionPacket(DROP_ITEM, BlockPos.ZERO, Direction.DOWN)} - the Drop (Q)
- * key. Confirmed against Hypixel's own text: "... is ready to use! Press DROP to activate it!" (the reference
- * ChatReplacements) and Mort "Left-click (or Drop) to use your Ultimate!" (other implementations SplitsManager).
- * <li>Own class: tab list, the reference {@code DungeonUtils.tablistRegex} ({@code [lvl] name... (Class L)}), or a
- * manual override. Each trigger fires at most once per world.
+ * <li>Triggers (exact plain-text match, floor 7, Healer/Tank only): "⚠ Maxor is enraged! ⚠" and
+ * "[BOSS] Goldor: You have done it, you destroyed the factory…".
+ * <li>Action: {@code ServerboundPlayerActionPacket(DROP_ITEM, BlockPos.ZERO, Direction.DOWN)}, the Drop (Q) key.
+ * <li>Own class: tab list ({@code [lvl] name... (Class L)}) or a manual override. Each trigger fires at most once per world.
  * </ul>
  */
 public final class AutoUltFeature {
@@ -46,9 +41,8 @@ public final class AutoUltFeature {
     private static final int WISH_POLL_TICKS = 5;
     private static final Pattern TABLIST = Pattern.compile("^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$");
 
-    /** Ticks a decided-but-not-yet-sent ult keeps asking {@link ActionGate} before it is given up on - two
-     *  seconds, comfortably past the gate's longest stand-down ({@code WORLD_SETTLE_TICKS} = 20 ticks) while
-     *  still short enough that the ult is never fired into a fight it no longer belongs to. */
+    /** Ticks a queued ult keeps asking {@link ActionGate} before it is given up on: past the gate's longest stand-down
+     *  ({@code WORLD_SETTLE_TICKS} = 20) but short enough not to fire into a fight it no longer belongs to. */
     private static final int ULT_GATE_BUDGET_TICKS = 40;
 
     private static final Set<String> firedThisWorld = new HashSet<>();
@@ -81,8 +75,7 @@ public final class AutoUltFeature {
         }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         if (!cfg.isAutoUltEnabled() || !DungeonState.isInDungeon()) {
-            // A queued ult must not outlive the moment it was decided in: switched off, or out of the dungeon, it
-            // used to sit there (the budget only counts down below) and go out whenever the gate next let it.
+            // A queued ult must not outlive the moment it was decided in.
             pendingUltTrigger = null;
             return;
         }
@@ -141,14 +134,7 @@ public final class AutoUltFeature {
         }
         CheatUtils.LOGGER.info("[AutoUlt] '{}' queued: class={} (override={}) gateBudgetTicks={} tick={}", trigger, clazz,
                 cfg.getUltClassOverride(), ULT_GATE_BUDGET_TICKS, com.killer560.hub.util.SessionRecorderSink.tick());
-        // Real gap found (2026-09-21, gate audit): ActionGate.Actor.AUTO_ULT was declared for this feature
-        // ("Losing the tick loses the ult, so it sits near the top") but nothing here ever called tryAct -
-        // the drop packet went straight out, so the ult could ride along with a Breaker Aura break or a
-        // lever flick on the same tick, and it fired with a container screen open. It cannot simply ask the
-        // gate HERE and give up on a refusal: this is a one-shot chat line, so a denial would silently eat
-        // the ult - the exact failure the Experimentation Table audit was written about. So the ult is
-        // handed to the tick loop instead, which re-asks every tick until the gate lets it through and only
-        // reports a loss if it never does.
+        // A one-shot chat line cannot give up on an ActionGate refusal, so the tick loop re-asks until it lets the ult through.
         pendingUltTrigger = trigger;
         pendingUltTicksLeft = ULT_GATE_BUDGET_TICKS;
     }
@@ -185,8 +171,7 @@ public final class AutoUltFeature {
         }
     }
 
-    // ---- Wish on Clear (killer560, 2026-11-01: "add an option for wish on clear if someone is low. (make sure it doesnt
-    // keep trying to wish if they dont have the cooldown for wish.)") ----
+    // ---- Wish on Clear ----
 
     /** Hypixel's own lines keep the cooldown: Used Wish -> blocked until the ready line (or the fallback); a cooldown
      *  line answering our Wish -> blocked for exactly that long; the ready/available line -> free again. */

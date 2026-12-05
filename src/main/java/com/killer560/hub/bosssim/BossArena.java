@@ -19,26 +19,16 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 
 /**
- * The F7 boss room in the sim world, at Hypixel's own coordinates (the boss lives at x -8..144, y 0..255, z -8..160, on the
- * positive side of the dungeon's grid; the sim's clear is on the negative side, so both fit in one world).
+ * The F7 boss room in the sim world, at Hypixel's own coordinates (x -8..144, y 0..255, z -8..160, on the positive side of
+ * the dungeon's grid; the sim's clear is on the negative side).
  *
- * <p>Two sources, best first:
- * <ol>
- * <li><b>His capture of the real (reskinned) room</b>, bundled in the jar ({@code assets/killer560smod/sim-boss/}, P1 and
- * P3) and always used, for every player (killer560, 2026-11-10: "the one i have is the right one any other one is wrong
- * ... pushed to everyone with no way to overwrite it"). No file on disk is read. Block for block, so every route and
- * landing matches.</li>
- * <li><b>The built-in plan</b> ({@link #plan}), only when the bundled capture cannot be read (logged as an ERROR): floors, walls, the P3 ring and core, gates, the terminal, lever and device
- * spots, the P4 and P5 floors, built from the coordinates this mod already reads Hypixel's boss by (the terminal, lever
- * and device positions, the section boxes, the gates, the Storm pillars and pads, the Necron platforms, the dragon and
- * relic spots). An approximation: every station and device sits exactly where Hypixel's does, the rooms around them are
- * plain boxes.</li>
- * </ol>
- * A published capture of the room exists of the room; it is All-Rights-Reserved and is NOT used here -
- * only facts about Hypixel's boss (coordinates, lines, timings) were read from it.
+ * <p>Two sources, best first: his bundled capture of the real room ({@code assets/killer560smod/sim-boss/}, P1 and P3),
+ * always used for every player, block for block; else the built-in plan ({@link #plan}), only when the capture cannot be
+ * read (logged as an ERROR): an approximation where every station and device sits where Hypixel's does and the rooms
+ * around them are plain boxes. A published capture of the room exists but is All-Rights-Reserved and is NOT used.
  *
- * <p>Blocks are written a slice per server tick (the {@link SimBuildQueue} job {@code ArenaJob}), so the integrated server keeps
- * ticking while it builds.
+ * <p>Blocks are written a slice per server tick (the {@link SimBuildQueue} job {@code ArenaJob}), so the integrated server
+ * keeps ticking while it builds.
  */
 public final class BossArena {
 
@@ -66,10 +56,7 @@ public final class BossArena {
     /** The P3 capture's cells (index, state) in P3's band that differ from the P1 capture: what Hypixel changes when P3 starts. */
     private static int[] p3Cells = new int[0];
     private static BlockState[] p3States = new BlockState[0];
-    /**
-     * Maxor's and Storm's holes over a capture: the cells of y 214-224 (P1's floor) and 160-170 (P2's) that the P3 capture
-     * has as air and the P1 one as a solid block (bossfloor-1104: the plan's holes cut over bedrock there and nobody fell).
-     */
+    /** Maxor's and Storm's holes over a capture: the cells of y 214-224 (P1's floor) and 160-170 (P2's) that the P3 capture has as air and the P1 one as a solid block. */
     private static final int[][] HOLE_BANDS = {{214, 224}, {160, 170}};
     private static int[][] holeCells = {new int[0], new int[0]};
     /** P3's band in the capture box: the ring, its gates and the core (P2's floor is at 168, P4's at 62). */
@@ -88,14 +75,7 @@ public final class BossArena {
         return onDone != null;
     }
 
-    /**
-     * Starts a build; {@code done} runs on the server thread once every block is written and lit.
-     *
-     * <p>A {@link SimBuildQueue} job since simspawn-1104, written straight into the chunk sections like a room paste: it
-     * was {@code level.setBlock} per block (lighting, heightmaps and a client update each) at 60k a tick on its own
-     * ticker, the loading screen's bar read the room queue and sat at 0% the whole time, and he stood inside the box
-     * being built.
-     */
+    /** Starts a build; {@code done} runs on the server thread once every block is written and lit. A {@link SimBuildQueue} job, written straight into the chunk sections like a room paste. */
     static void build(ServerLevel level, Runnable done) {
         captured = readCapture();
         capturedCursor = 0;
@@ -152,10 +132,7 @@ public final class BossArena {
                 holeCells[0].length, holeCells[1].length);
     }
 
-    /**
-     * S1's way in (x 77-92, z 35-45): his 11-04 P3 capture was taken after he dug it open, but the real P3 (2026-12-02,
-     * s4map-real-1202) has the wall, panes, quartz and lava there as the P1 capture does, so P3's start leaves it alone.
-     */
+    /** S1's way in (x 77-92, z 35-45): the real P3 has the wall, panes, quartz and lava there as the P1 capture does, so P3's start leaves it alone. */
     private static boolean inWay(Captured c, int i) {
         int x = c.x0 + i % c.w, z = c.z0 + (i / c.w) % c.d;
         return x >= 77 && x <= 92 && z >= 35 && z <= 45;
@@ -187,10 +164,7 @@ public final class BossArena {
         return holeCells[which].length > 0;
     }
 
-    /**
-     * Where a player stands on (x, z) of P3's ring: the top of the first block from the plan's ring up with two free
-     * blocks over it. The capture's ground is at 113-116 (bossfloor-1104), the plan's at {@link #P3_FLOOR}.
-     */
+    /** Where a player stands on (x, z) of P3's ring: the top of the first block from the plan's ring up with two free blocks over it. The capture's ground is at 113-116, the plan's at {@link #P3_FLOOR}. */
     static double standY(ServerLevel level, double x, double z) {
         return standY(level, x, z, P3_FLOOR, P3_Y2);
     }
@@ -315,7 +289,7 @@ public final class BossArena {
             for (int y = Y0; y < Y0 + H; y += 16) {
                 box(out, X0, y, Z0, X0 + W - 1, Math.min(Y0 + H - 1, y + 15), Z0 + D - 1, "minecraft:air");
             }
-            // ---- P1, Maxor (floor 220) -------------------------------------------------------------------------
+            // P1, Maxor (floor 220)
             box(out, 36, P1_FLOOR, 4, 110, P1_FLOOR, 100, "minecraft:quartz_block");
             walls(out, 35, P1_FLOOR, 3, 111, P1_FLOOR + 18, 101, "minecraft:stone_bricks");
             // The two crystal towers (crystals on top at 64.5/82.5, 238, 50.5), a ladder up the south face of each.
@@ -329,7 +303,7 @@ public final class BossArena {
             }
             // The strip the beam crosses (measured: rows at y 224, z 70..76): where a lure stands to bring Maxor into the beam.
             box(out, 36, 224, 70, 110, 224, 76, "minecraft:light_gray_wool");
-            // ---- P2, Storm (floor 168) -------------------------------------------------------------------------
+            // P2, Storm (floor 168)
             box(out, 20, P2_FLOOR, 5, 126, P2_FLOOR, 110, "minecraft:polished_andesite");
             walls(out, 19, P2_FLOOR, 4, 127, P2_FLOOR + 22, 111, "minecraft:stone_bricks");
             for (BossFight.Pillar p : BossFight.PILLARS) {
@@ -340,7 +314,7 @@ public final class BossArena {
                     box(out, pad[0], P2_FLOOR + 1, pad[1], pad[0] + 6, P2_FLOOR + 1, pad[1] + 6, p.padBlock());
                 }
             }
-            // ---- P3, Goldor (floor 106) ------------------------------------------------------------------------
+            // P3, Goldor (floor 106)
             // Lava under and around the core, a bedrock bed below it.
             box(out, -7, P3_FLOOR - 1, 26, 114, P3_FLOOR - 1, 146, "minecraft:bedrock");
             box(out, 20, P3_FLOOR, 52, 88, P3_FLOOR, 120, "minecraft:lava");
@@ -364,7 +338,7 @@ public final class BossArena {
             box(out, 52, P3_FLOOR + 1, 51, 57, P3_FLOOR + 1, 51, "minecraft:air");        // through the ring's edge
             stations(out);
             devices(out);
-            // ---- P4, Necron (floor 62) -------------------------------------------------------------------------
+            // P4, Necron (floor 62)
             box(out, 10, P4_FLOOR - 1, 28, 100, P4_FLOOR - 1, 132, "minecraft:bedrock");
             box(out, 10, P4_FLOOR, 28, 100, P4_FLOOR, 132, "minecraft:lava");
             walls(out, 9, P4_FLOOR, 27, 101, 100, 133, "minecraft:obsidian");
@@ -372,7 +346,7 @@ public final class BossArena {
             // The south platform, where the core's floor drops everyone (never broken).
             int[] south = BossFight.NECRON_SOUTH;
             box(out, south[0], P4_FLOOR, south[2], south[1], P4_FLOOR, south[3], "minecraft:obsidian");
-            // ---- P5, the Wither King (floor 4) -----------------------------------------------------------------
+            // P5, the Wither King (floor 4)
             box(out, 4, P5_FLOOR, 28, 104, P5_FLOOR, 140, "minecraft:stone_bricks");
             walls(out, 3, P5_FLOOR, 27, 105, 44, 141, "minecraft:stone_bricks");
             for (int[] st : BossFight.DRAGON_STATUES) {
@@ -380,11 +354,10 @@ public final class BossArena {
             }
         }
         if (overCapture) {
-            // The capture IS the room: its own copy of every block a fight changes is already written, so nothing of the
-            // plan goes over it (bossfloor-1104: the plan's gates, holes, pillars and device walls sat on the real room).
+            // The capture IS the room: its own copy of every block a fight changes is already written, so nothing of the plan goes over it.
             return out;
         }
-        // ---- what every fight rewrites --------------------------------------------------------------------------
+        // What every fight rewrites
         // Maxor's floor over Storm: whole again (Maxor's death opens it).
         box(out, BossFight.P1_HOLE[0], P1_FLOOR, BossFight.P1_HOLE[1], BossFight.P1_HOLE[2], P1_FLOOR, BossFight.P1_HOLE[3],
                 "minecraft:quartz_block");
@@ -505,10 +478,7 @@ public final class BossArena {
         platform(out, 63, 126, 34, 4, 2);
     }
 
-    /**
-     * A capture reads the blocks as this client shows them, so one taken with I Hate Diorite on holds its client-side
-     * stained glass in Storm's pillars (bossfloor-1104): put Hypixel's polished diorite back there.
-     */
+    /** A capture reads the blocks as this client shows them, so one taken with I Hate Diorite on holds client-side stained glass in Storm's pillars: Hypixel's polished diorite goes back there. */
     private static BlockState[] undoDioriteGlass(int x0, int y0, int z0, int w, int d, BlockState[] states, short[] cells) {
         short diorite = -1;
         int undone = 0;

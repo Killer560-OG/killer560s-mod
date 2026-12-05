@@ -30,18 +30,8 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Auto Update's network half, with no Minecraft in it: ask GitHub for the channel's release, pick the asset that
- * matches this jar's Minecraft version and variant, and stage it - only when the release was built from a different
- * commit, only from this repository's own release downloads, and only when its SHA-256 matches the release's
- * {@code SHA256SUMS.txt}. Installing is {@link SwapHelper}'s job, after the game has exited.
- *
- * <p>A release carries, besides its jars, {@code SHA256SUMS.txt} ({@code sha256sum} format) and {@code commit.txt}
- * (the 40-hex commit the jars were built from): dev-build.yml writes both for the Beta channel, and
- * {@code tools/release-assets.py} for a full release (CLAUDE.md, "Releases"). A release without them - every release
- * before 2026-10-11 - is never installed.
- *
- * <p>Hosts: {@code github-api} (api.github.com) and {@code github-download} (github.com, the release downloads), each
- * read on every call through {@link ModNet} so the testkit can fake both at run time (docs/TESTING-HOOKS.md).
+ * Auto Update's network half, no Minecraft in it: ask GitHub for the channel's release, pick the asset for this jar's Minecraft version and variant and stage it, only when built from a different commit, from this repository's release downloads, and the SHA-256 matches {@code SHA256SUMS.txt}.
+ * A release needs {@code SHA256SUMS.txt} and {@code commit.txt} or it is never installed. Hosts {@code github-api} and {@code github-download} are read through {@link ModNet} so the testkit can fake them.
  */
 public final class AutoUpdater {
 
@@ -330,8 +320,7 @@ public final class AutoUpdater {
     /** A download gives up once no byte has arrived for this long. A slow connection that keeps sending is never cut. */
     static final long DEFAULT_STALL_MILLIS = 60_000;
 
-    /** The stall limit: {@link #DEFAULT_STALL_MILLIS}, or {@code -Dkiller560.test.autoUpdateStallMillis} (read on every
-     *  download, so a test can set it at run time; docs/TESTING-HOOKS.md). */
+    /** The stall limit: {@link #DEFAULT_STALL_MILLIS}, or {@code -Dkiller560.test.autoUpdateStallMillis} (read per download, docs/TESTING-HOOKS.md). */
     static long stallMillis() {
         long v = Long.getLong("killer560.test.autoUpdateStallMillis", DEFAULT_STALL_MILLIS);
         return v > 0 ? v : DEFAULT_STALL_MILLIS;
@@ -343,12 +332,8 @@ public final class AutoUpdater {
         final long stallMs = stallMillis();
         // How often the stall watchdog looks at the download's progress.
         final long checkMs = Math.max(50, Math.min(5_000, stallMs / 4));
-        // No HttpRequest.timeout here: on this JDK it also cuts the BODY of an ofInputStream response once it runs out
-        // (testkit 786, 2026-10-21: a download still arriving every 0.4 s died with "IOException: closed" exactly at the
-        // timeout), so the old five-minute timeout was itself a cap on the whole download. The wait for the headers is
-        // bounded by the same stall limit instead, and the body by the watchdog below: it closes the stream once no byte
-        // has arrived for stallMillis(), so a download that is still moving runs as long as it takes, and one that stalls
-        // never blocks this thread (and keeps "checking" true) forever.
+        // No HttpRequest.timeout here: on this JDK it also cuts the BODY of an ofInputStream response when it runs out. The header wait is bounded by the stall limit,
+         // the body by the watchdog below, which closes the stream once no byte has arrived for stallMillis().
         java.util.concurrent.CompletableFuture<HttpResponse<InputStream>> pending = ModNet.sendAsync(http,
                 HttpRequest.newBuilder(URI.create(url)).GET().build(), HttpResponse.BodyHandlers.ofInputStream());
         HttpResponse<InputStream> res;

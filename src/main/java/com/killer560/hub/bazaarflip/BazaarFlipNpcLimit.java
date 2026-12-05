@@ -16,37 +16,25 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Hypixel's daily cap on coins earned by selling to NPCs (killer560, 2026-10-16: "make sure it has detection for
- * hitting the npc sell limit").
- *
- * <p>hypixelskyblock.minecraft.wiki, read 2026-10-16: Shops - "Player's are limited to only selling up to 500,000,000
- * Coins per day, which resets at 00:00 UTC+0" (raised from 200M on Oct 15, 2025, "for all profiles"); Coins - "Players
- * can only generate 500,000,000 Coins every day, resetting at midnight GMT". Neither page, nor any of the 374 logs in
- * his Dungeons instance, gives the chat line Hypixel shows when it is reached, so {@link #LIMIT_LINE} is a guard, not a
- * transcription (see its doc).
- *
- * <p>Hypixel does not show how much of the cap is used, so this counts it: every "You sold &lt;item&gt; x&lt;n&gt; for
- * &lt;coins&gt; Coins!" line (the real shape, 360+ of them in his logs) adds its coins to today's total for the logged-in
- * account, saved so a restart keeps it. Sales made before this build ran, or from another client, are not seen; the
- * count is then low and the limit line or the refused sale is what stops it. Counted per ACCOUNT, all Skyblock
- * profiles together, because the wiki does not settle per player or per profile and the shared reading is the safe one.
+ * Hypixel's daily cap on coins earned by selling to NPCs (resets 00:00 UTC). Hypixel does not show how much is used, so
+ * every "You sold &lt;item&gt; x&lt;n&gt; for &lt;coins&gt; Coins!" line adds to today's total for the account (all
+ * profiles together), saved across restarts. Sales from another client are not seen, so the count can be low; the limit
+ * line or the refused sale is what stops it. {@link #LIMIT_LINE} is a loose guard, not a known transcription.
  */
 public final class BazaarFlipNpcLimit {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bazaarflip");
 
-    /** Coins a player can earn from NPC sales per UTC day (wiki, Shops and Coins, 2026-10-16). */
+    /** Coins a player can earn from NPC sales per UTC day. */
     public static final double DAILY_LIMIT = 500_000_000.0;
 
-    /** "You sold Hard Stone x64 for 128 Coins!" - his logs, 2026-10. Item name bounded, counts and coins bounded. */
+    /** "You sold Hard Stone x64 for 128 Coins!" with bounded name, count and coins. */
     public static final Pattern SOLD_LINE =
             Pattern.compile("^You sold (.{1,64}) x([\\d,]{1,7}) for ([\\d,]{1,15}(?:\\.\\d{1,2})?) Coins?!$");
 
     /**
-     * Any SYSTEM line about a daily selling limit or cap. The exact text is not on record (see the class doc), so this
-     * matches its likely shape loosely - but never a player's line: every player chat line (all, party, guild, DM) has
-     * a "name: " before the message, so a colon anywhere rules a line out and nobody can type this into existence. It
-     * only ever STOPS the flipper, the safe direction to be wrong in.
+     * Any system line about a daily selling limit. Player chat always has a "name: " prefix, so a colon rules a line
+     * out and nobody can type this into existence; it only stops the flipper.
      */
     public static final Pattern LIMIT_LINE = Pattern.compile(
             "(?i)^(?=[^:]{0,200}\\b(?:sell|sold|selling)\\b)(?=[^:]{0,200}\\b(?:limit|cap|maximum)\\b)"
@@ -73,7 +61,7 @@ public final class BazaarFlipNpcLimit {
         String acc = ProfitScope.currentAccountKey();
         if (!now.equals(day) || !acc.equals(account)) {
             if (!acc.equals(account) && now.equals(day)) {
-                // Another account today: its own count (the file keeps one account's day; a switch starts at 0).
+                // The file keeps one account's day; a switch starts at 0.
                 LOGGER.info("[BazaarFlip] NPC sell count is per account - starting {}'s at 0", acc);
             }
             day = now;
@@ -129,7 +117,6 @@ public final class BazaarFlipNpcLimit {
 
     private static void load() {
         try {
-            // This account's count in the shared store (shared-stats-1101): sales from every instance today add up.
             JsonObject o = SharedRecords.load(SharedRecords.file(RecordCatalog.NPC_SOLD));
             day = o.has("day") ? o.get("day").getAsString() : "";
             account = o.has("account") ? o.get("account").getAsString() : "";

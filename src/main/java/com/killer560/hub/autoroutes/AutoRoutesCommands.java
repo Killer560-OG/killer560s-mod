@@ -25,47 +25,9 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The whole {@code /ar} command tree for Auto Routes, plus the one place every action's real body lives.
- * <p>
- * killer560's list (2026-09-16), verbatim: {@code /ar start record}, {@code /ar stop record}, {@code /ar add ew},
- * {@code /ar add breaker}, {@code /ar add use}, {@code /ar add walk}, {@code /ar add boom}, {@code /ar add await},
- * {@code /ar add start}, {@code /ar edit db} (also {@code /ar edit dungeonbreaker}), {@code /ar clear},
- * {@code /ar list}, {@code /ar delete <n>} (since 2026-10-04 also {@code /ar remove}, both with the number
- * optional, plus {@code /ar undo} and {@code /ar stop} - AP3's set) - and, added the same day, {@code /ar reload} ("reload it while already
- * in game in case you change your folder" - now the one shareable routes file, since he then settled on "I should
- * only have to share one file"). "Keybinds for every command" is the other half of that request, so
- * every action is an {@link Action} constant with a stable id: {@link AutoRoutesKeybinds} polls the id's key and
- * calls exactly the same {@link Action#run()} the command does, and {@link com.killer560.hub.gui.tab.AutoRoutesTab}
- * lists the same constants for its keybind rows. Adding a command means adding one constant here and one
- * {@code .then(...)} in {@link #register()} - nothing else.
- * <p>
- * {@code /ar add} REDESIGN (killer560, 2026-09-2x): "start should not be a node. I should do something like
- * /ar add etherwarp start, and that is the start node. same with await. So i could do /ar add etherwarp start
- * await:2." {@code start} and {@code await:<n>} used to be their own node types; they are trailing MODIFIERS now,
- * in any order, on top of any real type - {@code /ar add <type> [start] [await:<n>]}, mirroring
- * {@code Ap3Commands}' {@code /ap3 add <type> [mods...]} (single word type argument, one greedy modifiers
- * argument, both tab-completed). {@link #addCommand} does the parsing; {@link RouteRecorder.NodeModifiers} carries
- * the result into {@link RouteRecorder#addNode}. Old routes files with real {@code START}/{@code AWAIT} nodes
- * still load - {@link RouteStore} folds them onto the modifier fields.
- * <p>
- * Tightened 2026-10-04 (killer560): "The only commands there should be are boom, breaker, ew/etherwarp, use, and
- * walk ... no other command should work after /ar add", and after the type "only have it show await:x and start",
- * where x must be a number. So {@link #ADD_TYPES} is the whole list - no aliases, no bare {@code /ar add start} /
- * {@code /ar add await} - and {@link #parseModifiers} takes exactly {@code start} and {@code await:<number>}.
- * <p>
- * Registered as its own root ({@code /ar}) rather than under {@code /killer560} because that's the syntax killer560
- * typed, same reasoning as {@code /posmsg} in {@code Killer560ModClient}. Feedback is local orange chat via
- * {@link ModChat} - the messages are multi-part (counts, node names, file names) and the hotbar overlay
- * ({@code ModOverlayMessage}) is one line that vanishes; a route listing needs to stay readable.
- * <p>
- * Cheat build only: every action bails through {@link #ready()} on the legit jar, outside Skyblock/p3sim, and while
- * the master toggle is off, so the command exists but does nothing there - same as Lever Aura's config gating.
- * Every refusal on the way from a typed command to a node actually appearing in the room now says why in chat - a
- * command that silently does nothing is itself the bug (2026-09-2x review, chasing a report that {@code /ar add}
- * "isn't doing anything, not showing any waypoints": the only silent path found was {@link #ready()}'s /
- * {@link RouteRecorder#addNode}'s {@code player == null} check; the renderer draws every node in the room's
- * route regardless of recording state, so a node that really gets added - now confirmed by a chat line either
- * way - was never being hidden by it).
+ * The whole {@code /ar} (and {@code /autoroutes}) command tree. Every action is an {@link Action} constant with a stable id that
+ * {@link AutoRoutesKeybinds} and the tab also run; {@code /ar add <type> [start] [await:<n>]} takes its modifiers as in {@code Ap3Commands}.
+ * Cheat build only; every refusal says why in chat.
  */
 public final class AutoRoutesCommands {
 
@@ -87,34 +49,28 @@ public final class AutoRoutesCommands {
         ADD_USE_ITEM("add_use", "Add Use Item Node", "/ar add use"),
         ADD_WALK("add_walk", "Add Walk Node", "/ar add walk"),
         ADD_BOOM("add_boom", "Add Superboom Node", "/ar add boom"),
-        /** killer560, 2026-10-05: two path nodes, and it etherwarps from the first to the second the way the
-         *  Interactive Map does - see RoutePathPlanner. */
+        /** Two path nodes; it etherwarps from the first to the second as the Interactive Map does (see RoutePathPlanner). */
         ADD_PATH("add_path", "Add Path Node", "/ar add path"),
-        /** killer560, 2026-10-05: a node that kills the crypt it looks at with the Crypt Weapon setting's item. */
+        /** A node that kills the crypt it looks at with the Crypt Weapon setting's item. */
         ADD_CRYPT("add_crypt", "Add Crypt Node", "/ar add crypt"),
         ADD_BAT("add_bat", "Add Bat Node", "/ar add bat"),
-        /** killer560, 2026-10-09: "Add a jump node to auto routes where it just jumps once." */
+        /** A node that jumps once. */
         ADD_JUMP("add_jump", "Add Jump Node", "/ar add jump <n>"),
-        /** killer560, 2026-10-20: "an align node that I can do W2 L2 on" - AP3's align, its box W x L blocks. */
+        /** AP3's align, its box W x L blocks. */
         ADD_ALIGN("add_align", "Add Align Node", "/ar add align w<n> l<n>"),
         EDIT_BREAKER("edit_db", "Edit Breaker Blocks", "/ar edit db"),
         CLEAR("clear", "Clear Room Route", "/ar clear"),
         LIST("list", "List Nodes", "/ar list"),
-        /** AP3's UNDO (killer560, 2026-10-04: "the same node numbering system per room and the remove and delete
-         *  and undo command"): the most recent add / remove / breaker edit / clear, see {@link RouteHistory}. */
+        /** AP3's UNDO: the most recent add / remove / breaker edit / clear, see {@link RouteHistory}. */
         UNDO("undo", "Undo Last Node", "/ar undo"),
-        /** The opposite of UNDO (killer560, 2026-10-04: "a /ar redo where it is the opposite of undo and will
-         *  restore things I just deleted or undid"). See {@link RouteHistory}. */
+        /** The opposite of UNDO: restores what was just deleted or undone. See {@link RouteHistory}. */
         REDO("redo", "Redo Last Change", "/ar redo"),
-        /** AP3's DELETE_NEAREST, id unchanged so an existing binding keeps working. The command takes an optional
-         *  number; the key (and the bare command) delete the node you stand clearly nearest. It used to delete the
-         *  LAST node. Label has no ':' of its own (2026-09-20 tooltip sweep: SettingTooltips.key() cuts at the
-         *  first colon, and the row appends " Key: <name>"). */
+        /** AP3's DELETE_NEAREST, id unchanged so an existing binding keeps working. The command takes an optional number; the key
+         *  and the bare command delete the node you stand clearly nearest. Label has no ':' (SettingTooltips.key() cuts at the first). */
         DELETE_NEAREST("delete", "Delete Nearest Node", "/ar delete|remove [n]"),
         RELOAD("reload", "Reload Routes File", "/ar reload"),
-        /** AP3's {@code /ap3 stop}: ends the running route and releases every key. Counts as the player taking
-         *  over, so the node he stands in will not fire again until he steps off it - which is how a ping-pong of
-         *  two nodes landing in each other (see RouteExecutor's arrival re-fire) is broken by command or key. */
+        /** AP3's {@code /ap3 stop}: ends the running route and releases every key. Counts as the player taking over, so the node
+         *  he stands in will not fire again until he steps off it. */
         STOP("stop", "Stop Route", "/ar stop");
 
         public final String id;
@@ -136,12 +92,9 @@ public final class AutoRoutesCommands {
     private AutoRoutesCommands() {
     }
 
-    // ---- tab completion (same shape as Ap3Commands - a fixed type-word list, plus modifiers offered after any
-    //      type; killer560's tab-completion ask from Ap3 applies here just as much: typing a node type or a
-    //      modifier should show its options, not require memorizing them) ----
+    // ---- tab completion (same shape as Ap3Commands) ----
 
-    /** Every word {@code /ar add <type>} accepts, and the only ones - killer560's list, in his order. A walk node
-     *  sprints (see {@code RouteExecutor}'s walk hold) even though it is called walk. */
+    /** Every word {@code /ar add <type>} accepts, and the only ones. A walk node sprints (see {@code RouteExecutor}'s walk hold). */
     private static final java.util.Map<String, RouteNode.Type> ADD_TYPES = java.util.Map.ofEntries(
             java.util.Map.entry("boom", RouteNode.Type.BOOM),
             java.util.Map.entry("breaker", RouteNode.Type.DUNGEON_BREAKER),
@@ -157,9 +110,7 @@ public final class AutoRoutesCommands {
             java.util.Map.entry("align", RouteNode.Type.ALIGN));
     private static final List<String> TYPE_WORDS = List.of("boom", "breaker", "dungeonbreaker", "ew", "etherwarp", "use", "walk", "path",
             "crypt", "bat", "jump", "align");
-    /** Modifiers offered after any {@code /ar add <type>}. {@code await:} completes to just that, so the number is
-     *  typed straight after it (killer560, 2026-10-06: "make await fill as await: without the x"); the command
-     *  refuses {@code await:} followed by anything but a number. */
+    /** Modifiers offered after any {@code /ar add <type>}. {@code await:} completes to just that, so the number is typed after it. */
     private static final List<String> MOD_WORDS = List.of("await:", "start");
     /** Bounded so a typed number can never overflow parseInt; a room never holds anywhere near this many secrets. */
     private static final java.util.regex.Pattern AWAIT_ARG = java.util.regex.Pattern.compile("await:(\\d{1,3})");
@@ -167,8 +118,7 @@ public final class AutoRoutesCommands {
     private static final SuggestionProvider<FabricClientCommandSource> TYPE_SUGGEST =
             (ctx, b) -> suggestTokens(b, TYPE_WORDS);
     private static final SuggestionProvider<FabricClientCommandSource> MOD_SUGGEST = (ctx, b) -> {
-        // Each modifier once: "start" already typed is not offered again, nor is "await:" once there is one.
-        // Only the finished words count - the one being typed is what is being completed.
+        // Each modifier once; only the finished words count, not the one being typed.
         String remaining = b.getRemaining().toLowerCase(Locale.ROOT);
         int lastSpace = remaining.lastIndexOf(' ');
         boolean hasStart = false;
@@ -188,8 +138,7 @@ public final class AutoRoutesCommands {
         return suggestTokens(b, left);
     };
 
-    /** Suggests {@code options} for the LAST whitespace-separated token of the argument's input, so completion
-     *  works inside the greedy modifiers string ("ew st" -> "start") as well as for a single word. */
+    /** Suggests {@code options} for the LAST whitespace-separated token of the argument's input. */
     private static CompletableFuture<Suggestions> suggestTokens(SuggestionsBuilder b, List<String> options) {
         String remaining = b.getRemaining();
         int lastSpace = remaining.lastIndexOf(' ');
@@ -206,10 +155,7 @@ public final class AutoRoutesCommands {
 
     /** Call once from {@code Killer560ModClient#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
-        // "/ar and /autoroutes, both are the exact same, just different wording" (killer560, 2026-10-04). The same
-        // tree is BUILT TWICE under the two names - ProfileViewerFeature's /pv + /killer560pv pattern - rather than
-        // a Brigadier redirect, which forward the children but not the root's own executes (bare /autoroutes
-        // would print nothing) and tab-completes through the alias less reliably.
+        // The same tree is BUILT TWICE under the two names: a Brigadier redirect forwards children but not the root's own executes.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(root("ar"));
             dispatcher.register(root("autoroutes"));
@@ -219,9 +165,7 @@ public final class AutoRoutesCommands {
     /** The whole command tree under {@code name} - {@code ar} or {@code autoroutes}, identical in every branch. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> root(String name) {
         return ClientCommands.literal(name)
-                        // Hidden from tab-completion, not merely refused, when Auto Routes is off - his request
-                        // 2026-09-28. The refusal message below stays for the case where it is turned off
-                        // mid-session with the command already typed.
+                        // Hidden from tab-completion when Auto Routes is off; the refusal below covers it being turned off mid-command.
                         .requires(src -> AutoRoutesConfig.getInstance().isEnabledRaw())
                         .executes(context -> {
                             help();
@@ -234,12 +178,10 @@ public final class AutoRoutesCommands {
                                 .executes(context -> exec(Action.STOP))
                                 .then(ClientCommands.literal("record")
                                         .executes(context -> exec(Action.STOP_RECORD))))
-                        // Short forms of "/ar edit db" (killer560, 2026-10-06: "/ar editdb or /ar db").
+                        // Short forms of "/ar edit db".
                         .then(ClientCommands.literal("db").executes(context -> exec(Action.EDIT_BREAKER)))
                         .then(ClientCommands.literal("editdb").executes(context -> exec(Action.EDIT_BREAKER)))
-                        // "/ar add <type> [modifiers...]" - one word for the type, the rest free-form modifiers
-                        // (start, await:<n>), same shape as Ap3Commands' "/ap3 add <type> [mods...]". A bare
-                        // "/ar add <type>" (no modifiers argument at all) still works - see addCommand.
+                        // "/ar add <type> [modifiers...]": one type word, the rest free-form modifiers; a bare "/ar add <type>" still works (see addCommand).
                         .then(ClientCommands.literal("add")
                                 .then(ClientCommands.argument("type", StringArgumentType.word())
                                         .suggests(TYPE_SUGGEST)
@@ -254,9 +196,7 @@ public final class AutoRoutesCommands {
                                                             StringArgumentType.getString(context, "mods"));
                                                     return 1;
                                                 }))))
-                        // "/ar edit <n>" opens the node editor (killer560, 2026-10-04: "the same concept as the AP3
-                        // node editor but also a goto button"); "/ar edit db" is unchanged - the literals win over
-                        // the number argument, so the two cannot be confused.
+                        // "/ar edit <n>" opens the node editor; the literals win over the number argument.
                         .then(ClientCommands.literal("edit")
                                 .then(ClientCommands.literal("db").executes(context -> exec(Action.EDIT_BREAKER)))
                                 .then(ClientCommands.literal("dungeonbreaker").executes(context -> exec(Action.EDIT_BREAKER)))
@@ -274,9 +214,7 @@ public final class AutoRoutesCommands {
                                 ? 1 : 0))
                         .then(ClientCommands.literal("undo").executes(context -> exec(Action.UNDO)))
                         .then(ClientCommands.literal("redo").executes(context -> exec(Action.REDO)))
-                        // "/ar delete [n]" and "/ar remove [n]" are the same command, as "/ap3 delete|remove [n]"
-                        // are. <n> is the 1-based number "/ar list" and the world labels show; with no number the
-                        // node you stand clearly nearest goes. Converted to 0-based exactly here.
+                        // "/ar delete [n]" and "/ar remove [n]" are the same: <n> is the 1-based number "/ar list" shows; none deletes the node you stand nearest.
                         .then(deleteBranch("delete"))
                         .then(deleteBranch("remove"));
     }
@@ -331,8 +269,7 @@ public final class AutoRoutesCommands {
             body.run();
             return true;
         } catch (Exception e) {
-            // A bad state inside the engine must never surface as a command exception in chat (Brigadier would
-            // print a stack trace to the player) or kill a keybind tick - report it and carry on.
+            // A bad state inside the engine must never surface as a command exception in chat or kill a keybind tick.
             LOGGER.warn("[AutoRoutes] action failed", e);
             ModChat.send(FEATURE, ModChat.bad("That failed: " + e.getClass().getSimpleName()
                     + (e.getMessage() == null ? "" : " - " + e.getMessage())));
@@ -343,8 +280,7 @@ public final class AutoRoutesCommands {
     /** The text the Add Jump Node key leaves in chat, cursor at the end, for him to finish with the count. */
     public static final String JUMP_PROMPT = "/ar add jump ";
 
-    /** Opens chat prefilled with {@link #JUMP_PROMPT}, as the client's own command key does with "/". Queued like
-     *  {@link #openEditor}: set from inside a key handler or command, a screen can be closed again the same tick. */
+    /** Opens chat prefilled with {@link #JUMP_PROMPT}. Queued like {@link #openEditor}: a screen set inside a key handler can close again the same tick. */
     private static void openJumpPrompt() {
         openPrompt(JUMP_PROMPT);
     }
@@ -372,10 +308,9 @@ public final class AutoRoutesCommands {
             case ADD_PATH -> add(RouteNode.Type.PATH);
             case ADD_CRYPT -> add(RouteNode.Type.CRYPT);
             case ADD_BAT -> add(RouteNode.Type.BAT);
-            // A key cannot type the count (killer560, 2026-10-12: "Type the command out with the player ready to type in the
-            // number of jumps"): it opens chat holding "/ar add jump " and sends nothing - Enter does, after the number.
+            // A key cannot type the count: it opens chat holding "/ar add jump " and sends nothing.
             case ADD_JUMP -> openJumpPrompt();
-            // The same for an align: the key cannot type the box, so chat opens holding "/ar add align ".
+            // The same for an align: chat opens holding "/ar add align ".
             case ADD_ALIGN -> openPrompt(ALIGN_PROMPT);
             case EDIT_BREAKER -> toggleEditMode();
             case CLEAR -> clear();
@@ -389,10 +324,8 @@ public final class AutoRoutesCommands {
     }
 
     /**
-     * Shared gate. Cheat jar only (the legit jar keeps the command so a shared config can't crash it, it just
-     * says so), Skyblock/p3sim only like every other feature command in {@code Killer560ModClient}, and the master
-     * toggle must be on - a route command silently doing nothing while the feature is off was the first thing a
-     * tester would report as "broken".
+     * Shared gate: cheat jar only (the legit jar keeps the command so a shared config can't crash it), Skyblock/p3sim only,
+     * and the master toggle on.
      */
     private static boolean ready() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
@@ -412,10 +345,7 @@ public final class AutoRoutesCommands {
         }
         if (Minecraft.getInstance().player == null) {
             LOGGER.info("[AutoRoutes] command refused: no player yet");
-            // Only reachable while the world isn't fully loaded (a command typed at the "Joining world" screen,
-            // or right as it disconnects) - every other refusal above already prints a reason, and a command
-            // that silently does nothing is indistinguishable from a broken one (2026-09-2x review: this was
-            // the one refusal /ar add could hit without saying why).
+            // Only reachable while the world isn't fully loaded; every other refusal above already prints a reason.
             ModChat.send(FEATURE, ModChat.bad("Not fully loaded into the world yet - try again in a moment."));
             return false;
         }
@@ -437,9 +367,8 @@ public final class AutoRoutesCommands {
     }
 
     /**
-     * {@code /ar edit <n>}: opens {@link AutoRoutesEditScreen} on node {@code index} (0-based) of this room's route.
-     * Opened through {@code client.execute}, as {@code /ap3 edit} is: a client command runs while the chat screen is
-     * still up, and setting a screen from inside it closes the new one again on the same tick.
+     * {@code /ar edit <n>}: opens {@link AutoRoutesEditScreen} on node {@code index} (0-based). Opened through
+     * {@code client.execute} like {@code /ap3 edit}: setting a screen inside a client command closes it again that tick.
      */
     private static void openEditor(int index) {
         Route route = AutoRoutesFeature.editRouteForEditor();
@@ -454,10 +383,7 @@ public final class AutoRoutesCommands {
         client.execute(() -> com.killer560.hub.compat.McCompat.setScreen(client, new AutoRoutesEditScreen(route, node)));
     }
 
-    /**
-     * {@code /ar replan}: every saved path plan in every room is thrown away and planned again with the exact planner -
-     * this room's pairs now, one after another, every other room's when its route next fires the pair or is edited.
-     */
+    /** {@code /ar replan}: every saved path plan is thrown away and planned again with the exact planner (other rooms when next fired or edited). */
     private static void replan() {
         if (RouteExecutor.isRunning()) {
             RouteExecutor.stop("re-planning paths");
@@ -472,7 +398,7 @@ public final class AutoRoutesCommands {
     private static void startRecord() {
         String status = RouteRecorder.startRecording();
         if (status == null) {
-            return; // the recorder said why - "already recording", "room not identified yet", ...
+            return;
         }
         ModChat.send(FEATURE, ModChat.text(status));
     }
@@ -499,11 +425,7 @@ public final class AutoRoutesCommands {
     }
 
     private static void add(RouteNode.Type type, RouteRecorder.NodeModifiers modifiers, String argument, double[] trapBox) {
-        // The recorder owns where the node lands (look target for etherwarp, feet for walk, held item for use...)
-        // and returns null having already said why when it refuses. This used to ignore that and print
-        // "Added Use Item node" straight after "Hold the item to use first." (2026-09-16 review) - and threw
-        // away the detail the recorder had earned: the matched item id, the await condition, and the
-        // "no etherwarpable block in sight" warning.
+        // The recorder owns where the node lands and returns null having already said why when it refuses.
         String status = RouteRecorder.addNode(type, modifiers, argument, trapBox);
         if (status == null) {
             return;
@@ -522,13 +444,7 @@ public final class AutoRoutesCommands {
         ModChat.send(FEATURE, ModChat.text(status), tail);
     }
 
-    /**
-     * {@code /ar add <type> [start] [await:<n>]} from chat - the redesign killer560 asked for: "start should not
-     * be a node ... i should do something like /ar add etherwarp start, and that is the start node. same with
-     * await. So i could do /ar add etherwarp start await:2." {@code type}/{@code mods} come straight from
-     * Brigadier's word / greedy-string arguments (see {@link #register()}), the same split
-     * {@code Ap3Commands#addCommand} uses.
-     */
+    /** {@code /ar add <type> [start] [await:<n>]} from chat; {@code type}/{@code mods} come from Brigadier's word / greedy arguments. */
     private static void addCommand(String typeWord, String mods) {
         guarded(() -> {
             String key = typeWord.trim().toLowerCase(Locale.ROOT);
@@ -543,7 +459,7 @@ public final class AutoRoutesCommands {
             String rest = mods;
             String argument = null;
             if (type == RouteNode.Type.JUMP) {
-                // "/ar add jump <n> [start] [await:<n>]": the count comes first and is required (killer560, 2026-10-12).
+                // "/ar add jump <n> [start] [await:<n>]": the count comes first and is required.
                 String[] parts = mods == null ? new String[0] : mods.trim().split("\\s+", 2);
                 if (parts.length == 0 || RouteNode.parseJumps(parts[0]) < 0) {
                     LOGGER.info("[AutoRoutes] /ar add jump refused: no valid jump count");
@@ -555,8 +471,7 @@ public final class AutoRoutesCommands {
                 rest = parts.length > 1 ? parts[1] : "";
             }
             if (type == RouteNode.Type.ALIGN) {
-                // "/ar add align w2 l2 [start] [await:<n>]": AP3's box words (w<n> l<n>, width:<n> length:<n>, <w>x<l>),
-                // either or both, anywhere among the modifiers; a side not given is 1 block (killer560, 2026-10-20).
+                // "/ar add align w2 l2 ...": AP3's box words (w<n> l<n>, width:<n> length:<n>, <w>x<l>), either or both; a missing side is 1.
                 double[] box = {RouteNode.DEFAULT_ALIGN_SIZE, RouteNode.DEFAULT_ALIGN_SIZE};
                 StringBuilder others = new StringBuilder();
                 if (mods != null && !mods.isBlank()) {
@@ -580,8 +495,7 @@ public final class AutoRoutesCommands {
             }
             double[] trapBox = null;
             if (type != RouteNode.Type.ALIGN && rest != null && !rest.isBlank()) {
-                // killer560, 2026-11-01: "make it so i can add a node with something like w3 l3 and such for all nodes but
-                // only in trap". The same box words as an align, on any other type; refused outside a trap room.
+                // The same box words as an align, on any other type; refused outside a trap room.
                 double[] box = {RouteNode.DEFAULT_ALIGN_SIZE, RouteNode.DEFAULT_ALIGN_SIZE};
                 StringBuilder others = new StringBuilder();
                 boolean any = false;
@@ -617,18 +531,16 @@ public final class AutoRoutesCommands {
             }
             RouteRecorder.NodeModifiers modifiers = parseModifiers(rest);
             if (modifiers == null) {
-                return; // parseModifiers already said why
+                return;
             }
             add(type, modifiers, argument, trapBox);
         });
     }
 
     /**
-     * The modifiers after {@code /ar add <type>}: {@code start} (this route's start node) and {@code await:<number>}
-     * (wait for that many secrets before this node fires). Any order, either, neither, or both - and nothing else.
-     * A bare {@code await} or {@code await:} waits for 1. {@code await:x} and {@code await:0} are refused: the x is a
-     * placeholder for a number (killer560, 2026-10-04).
-     * @return null (after saying why in chat) on anything unrecognized, so a typo never adds the node at all.
+     * The modifiers after {@code /ar add <type>}: {@code start} and {@code await:<number>}, any order, nothing else. A bare
+     * {@code await} or {@code await:} waits for 1; {@code await:x} and {@code await:0} are refused.
+     * @return null (after saying why in chat) on anything unrecognized.
      */
     private static RouteRecorder.NodeModifiers parseModifiers(String mods) {
         boolean start = false;
@@ -642,8 +554,7 @@ public final class AutoRoutesCommands {
                     continue;
                 }
                 if (t.equals("await") || t.startsWith("await:")) {
-                    // A bare "await" / "await:" means 1 (killer560, 2026-10-06: "tab fill await and press enter
-                    // itll default to 1 even if it is await:"). await:x and await:0 are still refused.
+                    // A bare "await" / "await:" means 1; await:x and await:0 are still refused.
                     java.util.regex.Matcher m = AWAIT_ARG.matcher(t);
                     int n = t.equals("await") || t.equals("await:") ? 1
                             : m.matches() ? Integer.parseInt(m.group(1)) : 0;
@@ -666,10 +577,7 @@ public final class AutoRoutesCommands {
         return new RouteRecorder.NodeModifiers(start, awaitEnabled, RouteNode.AwaitCondition.SECRET, amount);
     }
 
-    /**
-     * "/ar edit db lets me right-click blocks to add them to that breaker and shift-right-click to remove them"
-     * (killer560). Toggles; {@link AutoRoutesEditInput} does the clicking half.
-     */
+    /** Toggles right-click to add blocks to the breaker and shift-right-click to remove; {@link AutoRoutesEditInput} does the clicking. */
     private static void toggleEditMode() {
         boolean on = !AutoRoutesFeature.isEditMode();
         AutoRoutesFeature.setEditMode(on);
@@ -690,8 +598,7 @@ public final class AutoRoutesCommands {
             ModChat.send(FEATURE, ModChat.text("No route in "), ModChat.value(roomName()), ModChat.text("."));
             return;
         }
-        // Yanking the nodes out from under a running playback would leave the executor seeking toward a sample
-        // that no longer exists - stop it first, with a reason it can echo.
+        // Yanking the nodes out from under a running playback would leave the executor seeking a sample that no longer exists.
         if (RouteExecutor.isRunning()) {
             RouteExecutor.stop("route cleared");
         }
@@ -749,19 +656,14 @@ public final class AutoRoutesCommands {
         }
         String what = nodes.get(index).type.label();
         if (AutoRoutesFeature.deleteNode(index)) {
-            // AP3's line: "Deleted #3 Etherwarp from <room>". Every later node's number has just dropped by one.
             ModChat.send(FEATURE, ModChat.text("Deleted "), ModChat.value("#" + (index + 1) + " " + what),
                     ModChat.dim(" from " + roomName()));
         }
     }
 
     /**
-     * "/ar reload ... in case you change your folder" (killer560, 2026-09-16): re-reads the one routes file
-     * ({@code config/killer560/dungeons/autoroutes/killer560smod-autoroutes.json} - "I should only have to share one file") so a friend's copy
-     * dropped in, or a Notepad edit, works without a restart. The JSON syntax check is done here first so a broken
-     * file gets NAMED in chat instead of quietly loading as zero routes - a route that "just doesn't trigger" is
-     * far harder to debug than "killer560smod-autoroutes.json failed to parse: ...". Only syntax is checked here;
-     * the store decides what's a valid route.
+     * {@code /ar reload}: re-reads the one routes file so a copy dropped in or edited works without a restart. A JSON syntax check
+     * first names a broken file in chat instead of loading zero routes; the store decides what is a valid route.
      */
     private static void reload() {
         if (RouteExecutor.isRunning()) {
@@ -815,15 +717,11 @@ public final class AutoRoutesCommands {
     }
 
     /** "Dungeon Breaker", "Use Item", ... from the enum constant. */
-    /** One name per node type everywhere - this used to say "Boom" while the world label, the color button
-     *  and the keybind row all said "Superboom" (2026-09-16 review). */
     public static String typeName(RouteNode.Type type) {
         return type.label();
     }
 
-    /** One-line description of a node for {@code /ar list} and the tab's node rows. Delegates to the node's
-     *  own describe(), which carries the item id, block count, await amount and coordinates - this used to
-     *  return the bare type name and throw all of that away (2026-09-16 review). */
+    /** One-line description of a node for {@code /ar list} and the tab's node rows (delegates to the node's describe()). */
     public static String describe(RouteNode node) {
         return node.describe();
     }

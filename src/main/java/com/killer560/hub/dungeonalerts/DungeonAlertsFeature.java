@@ -27,9 +27,8 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McRender;
 
 /**
- * Entry point + shared helpers for the Dungeon Alerts pack. {@link #register()} wires every sub-feature,
- * the world-render pass, and draws this pack's HUD elements in-game through Fabric's own HUD element API
- * (no Gui mixin needed). The {@link HudElement}s themselves still go into this mod's
+ * Entry point + shared helpers for the Dungeon Alerts pack. {@link #register()} wires every sub-feature and the world-render
+ * pass; the pack's {@link HudElement}s are drawn through Fabric's HUD element API and also registered in this mod's
  * {@link HudElementRegistry} (see {@link #hudElements()}) so the HUD editor can move/scale them.
  */
 public final class DungeonAlertsFeature {
@@ -91,10 +90,10 @@ public final class DungeonAlertsFeature {
 
     private static void drawInGame(GuiGraphicsExtractor graphics, HudElement element) {
         Minecraft client = Minecraft.getInstance();
-        // menuOpen(), not "screen != null": chat must not hide these (killer560), the HUD editor still does.
+        // menuOpen(), not "screen != null": chat must not hide these, the HUD editor still does.
         if (client.player == null || HudVisibility.menuOpen() || McCompat.hudHidden(client) || !com.killer560.hub.util.SkyblockGate.allows()
                 || !element.isEnabledInSettings()) {
-            // Off: its render draws nothing, so do not resolve its position and pose every frame either (95-perf, 2026-10-15).
+            // Off: its render draws nothing, so do not resolve its position and pose every frame either.
             return;
         }
         // Position/scale come from HudConfig by id, so this works even before the element is in the editor list.
@@ -115,7 +114,7 @@ public final class DungeonAlertsFeature {
     private static final java.util.Map<String, String> LAST_ALERT = new java.util.HashMap<>();
     private static final java.util.Map<String, Integer> ALERT_COUNT = new java.util.HashMap<>();
 
-    /** A title and a sound for one of the featB-1108 alerts, remembered per key (a handful of fixed keys) for the testkit. */
+    /** A title and a sound for one alert, remembered per key (a handful of fixed keys) for the testkit. */
     static void alert(String key, String title, String subtitle) {
         LAST_ALERT.put(key, title);
         ALERT_COUNT.merge(key, 1, Integer::sum);

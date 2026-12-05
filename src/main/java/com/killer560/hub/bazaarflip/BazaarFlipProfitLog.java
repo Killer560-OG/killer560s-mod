@@ -16,18 +16,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The Bazaar Flipper's profit tracker (killer560, 2026-10-16: "also include auto bazaar in the profit menu as well but
- * only have it show on cheat version"): one record per completed cycle, from the coins Hypixel itself reported - the
- * sum of the cycle's "[Bazaar] Bought Nx X for C coins!" lines is what was spent, the sum of its "You sold X xN for C
- * Coins!" lines is what came back. Neither the scan's estimate nor the order book enters it.
- *
- * <p>Net is received minus spent - exactly what the purse moved by - so units bought and then not sold (the NPC sell
- * limit, a refused sale) earn nothing here: their cost is in, no revenue for them is. Tax is its own column and is 0
- * today ({@link BazaarFlipScanner#INSTANT_BUY_TAX}: instant buys and NPC sales are untaxed). When the purse was read off
- * the scoreboard at both ends, the record also keeps that change, for comparison.
- *
- * <p>Every record carries a {@link ProfitScope.Key}, like the other trackers. The file
- * ({@code killer560smod-bazaarflip-profit.json}) is run history and never rides in a mod profile.
+ * The Bazaar Flipper's profit tracker: one record per completed cycle, from the coins Hypixel itself reported (the
+ * "Bought" lines are spent, the "You sold" lines are received). Net is received minus spent, so units bought and not
+ * sold earn nothing. Tax is its own column ({@link BazaarFlipScanner#INSTANT_BUY_TAX}). Every record carries a
+ * {@link ProfitScope.Key}; the file ({@code killer560smod-bazaarflip-profit.json}) is run history, never in a profile.
  */
 public final class BazaarFlipProfitLog {
 
@@ -213,7 +205,6 @@ public final class BazaarFlipProfitLog {
         loaded = true;
         try {
             {
-                // Every instance's cycles in one shared file (shared-stats-1101).
                 JsonObject root = SharedRecords.load(SharedRecords.file(RecordCatalog.BAZAAR_FLIP));
                 if (root.has("cycles")) {
                     for (JsonElement e : root.getAsJsonArray("cycles")) {
@@ -226,7 +217,7 @@ public final class BazaarFlipProfitLog {
                 }
                 if (root.has("view") && root.get("view").isJsonObject()) {
                     view = ProfitScope.Filter.fromJson(root.getAsJsonObject("view"));
-                    view.account = null; // the account shown is Show Profit's (ProfitConfig), as in the other trackers
+                    view.account = null; // the account shown is Show Profit's (ProfitConfig)
                 }
             }
         } catch (Exception e) {

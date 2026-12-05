@@ -24,21 +24,9 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The real icon of every Bazaar product. Until 2026-10-07 the browser built each icon once, at fetch time, from the
- * live item catalog alone, and 1,744 of 2,201 products drew as paper with Hypixel's resource pack not loaded: every
- * enchantment, shard, essence and faction rabbit (not in that catalog), every legacy material the old remap table did
- * not list ({@code SEEDS}, {@code CARROT_ITEM}, {@code INK_SACK:3}...), and every item whose catalog entry is only a
- * resource-pack model on a paper base (Umber, Tungsten, all gemstones). Order of preference here:
- * <ol>
- *   <li>Hypixel's own resource-pack model, when that model is really loaded (checked against the client's resources,
- *       so a pack disabler or a lobby without the pack falls through instead of drawing paper);</li>
- *   <li>the shared SkyBlock item table ({@link ItemLooks}, via {@link BazaarCatalog}): a player-head texture, a
- *       modern item id, or a 1.8 id + damage through vanilla's flattening fix ({@link LegacyItems#legacyItem}), or
- *       for an item that never had one, Pack Disabler's own texture;</li>
- *   <li>the live item catalog, for products newer than the table;</li>
- *   <li>paper, counted as a fallback ({@link #fallbacks}).</li>
- * </ol>
- * Built lazily on the render thread and cached; nothing here touches the network.
+ * The icon of every Bazaar product, built lazily on the render thread and cached. Preference: Hypixel's resource-pack
+ * model when really loaded; the shared {@link ItemLooks} table (head texture, modern id, or 1.8 id + damage via
+ * {@link LegacyItems#legacyItem}, else Pack Disabler's texture); the live item catalog; paper, counted in {@link #fallbacks}.
  */
 public final class BazaarIcons {
 

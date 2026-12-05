@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Chat Emotes setting: on/off. Defaults on, per killer560 - these are meant to "just work". */
+/** Persisted Chat Emotes setting: on/off. Defaults on. */
 public final class ChatEmoteConfig {
 
     private static final Path CONFIG_PATH =

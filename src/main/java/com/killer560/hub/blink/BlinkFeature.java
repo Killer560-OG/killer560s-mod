@@ -24,35 +24,25 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Blink (cheat build only; killer560 put it on the list 2026-10-11 and asked for it to be built 2026-10-25): while a hold
- * is on, every packet this client sends to the server is kept back instead of sent, in the order it was sent, and on
- * release all of them go out together in that same order. To the server the player stands still (no movement arrives)
- * and then catches up in one burst - exactly what a lag spike looks like, which is the point: nothing is reordered,
- * nothing is invented, and every keep-alive, pong and tick-end goes out in its place among the moves.
+ * Blink (cheat build only): while a hold is on, every packet this client sends is kept back in order and on release
+ * all go out together, like a lag spike; nothing is reordered or invented.
  *
- * <p><b>Where.</b> {@code mixin/BlinkConnectionMixin} sits at the head of {@code Connection.send(Packet, listener, flush)},
- * the one public door every outgoing packet goes through, below every feature's own send tap - so Auto Routes, Smooth
- * Teleport and the rest still see their packets the tick they were made, and only the wire is late. Only the client's
- * own serverbound connection is held; the integrated server's connections pass untouched.
+ * <p><b>Where.</b> {@code mixin/BlinkConnectionMixin} sits at the head of {@code Connection.send}, below every feature's
+ * own send tap, so only the wire is late. Only the client's own serverbound connection is held.
  *
- * <p><b>How long.</b> A hold is counted in client ticks: one {@code ServerboundClientTickEndPacket} held is one tick. At
- * {@link BlinkConfig#getHoldTicks()} the hold is released at the next tick boundary and the key has to come up before the
- * next one. Holds start and end only at START_CLIENT_TICK, so every burst is made of whole ticks.
- * A hold that somehow sends no tick-ends is still released after {@link #MAX_HOLD_MS}, and one that grows past
- * {@link #MAX_HELD_PACKETS} is released at once.
+ * <p><b>How long.</b> A hold is counted in client ticks (one held {@code ServerboundClientTickEndPacket}). At
+ * {@link BlinkConfig#getHoldTicks()} it is released at the next tick boundary and the key must come up before the next
+ * one; bursts are whole ticks. A hold with no tick-ends is released after {@link #MAX_HOLD_MS}, one past
+ * {@link #MAX_HELD_PACKETS} at once.
  *
- * <p><b>The server's word is final.</b> A server teleport while holding (an etherwarp landing, a leap, a pearl) is held
- * through: what was held goes out at once, in order (its last ping answer is the one GrimAC needs before the confirm),
- * then the confirm and the landing move go live, and the hold starts again from the landing, its tick count from zero.
- * One that puts him back where the hold started is the server
- * refusing the blink: what is held is released at once (all of it, in order, ahead of the setback's accept), reported
- * through {@link ServerCorrections}, and nothing stops. A world change (login or respawn packet) releases everything held,
- * in order, before the new world's packets; a configuration switch releases everything; a
- * disconnect throws the queue away (there is nothing to send it on). After a world change or a disconnect the blink is
- * off until pressed again.
+ * <p><b>The server's word is final.</b> A server teleport while holding (etherwarp, leap, pearl) is held through:
+ * what was held goes out in order, then the confirm and landing move go live and the hold restarts from the landing.
+ * A teleport back to where the hold started is the server refusing the blink: all is released ahead of the setback's
+ * accept and reported through {@link ServerCorrections}. A world change or configuration switch releases everything in
+ * order; a disconnect drops the queue. After either the blink is off until pressed again.
  *
- * <p><b>Nothing is written.</b> His position, velocity, rotation and input are never touched; the client moves exactly as
- * it would without Blink. Other features can drive a hold through {@link #begin} / {@link #release}.
+ * <p><b>Nothing is written.</b> Position, velocity, rotation and input are never touched. Other features can drive a
+ * hold through {@link #begin} / {@link #release}.
  */
 public final class BlinkFeature {
 
@@ -120,8 +110,6 @@ public final class BlinkFeature {
         BlinkRender.register();
     }
 
-    // The send hook
-
     /**
      * {@code mixin/BlinkConnectionMixin}, at the head of {@code Connection.send(Packet, listener, flush)} on any thread.
      * Returns true when the packet was kept back (the mixin then cancels the send).
@@ -130,15 +118,12 @@ public final class BlinkFeature {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || packet == null) {
             return false;
         }
-        // A look a banked Charge tick took with it rides on the next move, held or not: before 2026-10-26 a hold started
-        // right after a banked turn held its moves without it (the hold skipped Charge's hook), so the server ran every
-        // held tick on the old look.
+        // A look a banked Charge tick took with it rides on the next move, held or not.
         if (BlinkCharge.carryOwedLook(connection, packet, listener, flush)) {
             return true;
         }
         if (!holding) {
-            // A released burst is sent as it was held: before 2026-10-26 it went through Charge's hook when Charge was on,
-            // which banked its tick-ends (dropping their moves) and kept its ping answers back out of order.
+            // A released burst is sent as it was held, past Charge's hook (which would bank tick-ends and reorder answers).
             if (releasingThread != Thread.currentThread() && BlinkCharge.onSend(connection, packet, listener, flush)) {
                 return true;
             }
@@ -158,9 +143,8 @@ public final class BlinkFeature {
                 noteSent(connection, packet);
                 return false;
             }
-            // Nothing releases a hold but the key (killer560, 2026-10-25: "it should only release when you choose to
-            // release it"); hits, digs and item uses are held with everything else. Menu clicks are the one exception:
-            // a click (a terminal's) does not depend on where he stands, so it goes out now and the hold carries on.
+            // Nothing releases a hold but the key; hits, digs and item uses are held too. Menu clicks go out now: they
+            // do not depend on where he stands.
             if (isMenuClick(packet) && !clicksJoinHold) {
                 clicksLive++;
                 return false;
@@ -175,8 +159,7 @@ public final class BlinkFeature {
                 peakQueue = queue.size();
             }
             if (queue.size() >= MAX_HELD_PACKETS) {
-                // Released right here, this packet included: the queue is in order, and the send below re-enters with
-                // holding off. Hold mode waits for the key to come up before starting again.
+                // Released right here, this packet included; Hold mode waits for the key to come up before restarting.
                 releaseLocked("packet limit", false);
                 holdLatched = true;
                 wanted = false;
@@ -203,9 +186,8 @@ public final class BlinkFeature {
     }
 
     /**
-     * Inventory Walk's held clicks, sent while a hold runs and the server has not yet seen his still tick (it is in the
-     * hold): they join the hold behind it instead of going out live, or the server would take them with the moving input
-     * it had before the hold (GrimAC MultiActionsC, testkit 1027-iw-interop). Render thread, only around that send.
+     * Inventory Walk's held clicks join the hold behind his still tick instead of going out live (GrimAC MultiActionsC).
+     * Render thread, only around that send.
      */
     public static boolean clicksJoinHold;
 
@@ -233,8 +215,6 @@ public final class BlinkFeature {
         }
     }
 
-    // The tick
-
     static void tick(Minecraft client) {
         passTeleport = 0;
         if (ticksSinceRelease < Integer.MAX_VALUE) {
@@ -243,14 +223,10 @@ public final class BlinkFeature {
         BlinkConfig cfg = BlinkConfig.getInstance();
         ClientPacketListener listener = client.getConnection();
         if (client.player != null && client.level != null) {
-            // Counted whether Blink is on or not (ship3-1027): counted only while it was on, the settle after a world change
-            // stayed pending with Blink off, and switching it on later made the first hold wait for him to land - a hold
-            // pressed mid-jump began only on landing (testkit 1025-blink-jump: 2.4 of 6.9 blocks held).
+            // Counted whether Blink is on or not, or a pending settle would delay the first hold after switching it on.
             tickSpawnWait(client);
         }
-        // Multi Warps' Auto Charge is its own consent (mw-autocharge-noblink-1129, killer560 2026-11-29: this gate returned
-        // before BlinkCharge.tick with the Blink card off, so Auto Charge never ran and every chain went one warp a tick):
-        // with the card off only ITS charge ticks, no Hold and no keys.
+        // Multi Warps' Auto Charge is its own consent: with the card off only ITS charge ticks, no Hold and no keys.
         boolean autoOnly = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !cfg.isEnabled() && listener != null
                 && (BlinkCharge.autoCharging()
                 || com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().wantsAutoCharge());
@@ -264,7 +240,7 @@ public final class BlinkFeature {
                 release("switched off");
             }
             if (BlinkCharge.isActive() && !BlinkCharge.autoCharging()) {
-                BlinkCharge.reset("switched off"); // his key's or a feature's charge ends with the card, as ever
+                BlinkCharge.reset("switched off"); // his key's or a feature's charge ends with the card
             }
             if (client.player != null && client.level != null) {
                 BlinkCharge.tick(client, SkyblockGate.allows(), listener, false);
@@ -272,10 +248,9 @@ public final class BlinkFeature {
             return;
         }
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !cfg.isEnabled() || listener == null) {
-            // Blink switched off, or no connection: the only ends besides his own release (killer560 2026-10-27).
+            // Blink switched off, or no connection: the only ends besides his own release.
             wanted = false;
-            // A Hold key that was down when the connection went waits for it to come up on the next one: a key still down
-            // after a rejoin started a hold during the join (2026-10-26).
+            // A Hold key down when the connection went waits for it to come up, or a rejoin would start a hold in the join.
             if (keyWasDown) {
                 holdLatched = true;
             }
@@ -287,8 +262,7 @@ public final class BlinkFeature {
             return;
         }
         if (client.player == null || client.level == null) {
-            // Connected with no world (loading, a configuration phase): a hold cannot go on (its packets belong to the old
-            // world and must go before the new one's), Charge and its bank carry on.
+            // Connected with no world (loading, configuration): a hold cannot go on; Charge and its bank carry on.
             if (holding) {
                 release("no world - loading");
             }
@@ -301,16 +275,14 @@ public final class BlinkFeature {
             boolean overTicks = heldTicks >= cfg.getHoldTicks();
             boolean overTime = System.currentTimeMillis() - holdStartMs > MAX_HOLD_MS;
             if (overTicks || overTime) {
-                // Past 20 ticks Hypixel sets the blink back, so a full hold goes now; the key has to come up before
-                // the next one.
+                // Past 20 ticks Hypixel sets the blink back, so a full hold goes now.
                 release(overTicks ? "tick limit" : "time limit");
                 if ("key".equals(wantedBy)) {
                     wanted = false;
                     holdLatched = true;
                     BlinkLog.event("Hold key still down after the limit - the next hold waits for it to come up");
                 } else if ("command".equals(wantedBy)) {
-                    // /blink is one hold: before 2026-10-26 it started again every tick after its limit, forever.
-                    wanted = false;
+                    wanted = false; // a command is one hold
                 }
             }
         }
@@ -318,7 +290,7 @@ public final class BlinkFeature {
             release("key".equals(holdOwner) ? "key up" : "ended by " + holdOwner);
         }
         if (!holding && wanted && (spawnWaitTicks > 0 || spawnSettle)) {
-            // A new world: the hold waits until the server's spawn teleport has been confirmed (campaign-blink-1027).
+            // A new world: the hold waits until the server's spawn teleport has been confirmed.
         } else if (!holding && wanted) {
             if (!SkyblockGate.allows()) {
                 if (!gateRefusalLogged) {
@@ -369,17 +341,13 @@ public final class BlinkFeature {
     }
 
     /**
-     * Whether Blink's keys are read with the current screen up: none, or a container menu (a terminal, a chest). Inside a
-     * menu the Hold key must keep holding and the Charge key keep its state (killer560, 2026-10-25: a blink "while being in a
-     * terminal menu and clicking"); before 2026-10-26 any screen read as the key up, so opening a terminal mid-hold released
-     * it. Chat, signs and the mod's own screens still read as up (the key is a letter typed there).
+     * Whether Blink's keys are read with the current screen up: none, or a container menu (a terminal, a chest), so
+     * opening one mid-hold does not release it. Chat, signs and the mod's own screens read as up (a letter is typed there).
      */
     static boolean keysReadUnder(Minecraft client) {
         Object screen = McCompat.screen(client);
         return screen == null || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>;
     }
-
-    // Starting and releasing
 
     private static void start(Connection connection, String owner) {
         if (holding) {
@@ -389,8 +357,8 @@ public final class BlinkFeature {
             BlinkLog.event("hold wanted by %s but not started: no connection", owner);
             return;
         }
-        // Charging: the waiting answers go first (TransactionOrder) and the bank is dropped whether or not any were
-        // waiting - a bank kept through a hold and fired after it adds its ticks to the hold's (more than GrimAC allows).
+        // Charging: the waiting answers go first (TransactionOrder) and the bank is dropped, or its ticks would add to
+        // the hold's (more than GrimAC allows).
         String charge = BlinkCharge.dropForHold();
         synchronized (LOCK) {
             if (holding || !connection.isConnected()) {
@@ -422,10 +390,8 @@ public final class BlinkFeature {
     }
 
     /**
-     * @param dropStale drop the held moves and tick-ends and send the rest. No caller does since 2026-10-26: what is left
-     *                  then (a sprint command with a ping answer behind it and no flying between) is GrimAC Post (testkit
-     *                  1025-blink-refused and -world). It was for holds past 22 ticks, which drew TimerLimit; Hold Ticks
-     *                  stops at 20 now.
+     * @param dropStale drop the held moves and tick-ends and send the rest. No caller does: what is left draws GrimAC
+     *                  Post.
      */
     private static void releaseLocked(String why, boolean dropStale) {
         if (!holding) {
@@ -454,8 +420,7 @@ public final class BlinkFeature {
             dropped = out.size();
         }
         if (sent > 0 && BlinkCharge.isActive()) {
-            // The hold sent Charge's waiting answers at its start and its own in the burst: the kept bank is no longer
-            // covered by GrimAC's lag allowance and is backed again on the next still ticks (BlinkCharge.unbacked).
+            // The kept bank is no longer covered by GrimAC's lag allowance; backed again on still ticks (BlinkCharge.unbacked).
             BlinkCharge.answersWentEarly("a hold was released while charging");
         }
         releasedHolds++;
@@ -464,7 +429,7 @@ public final class BlinkFeature {
         lastHoldPackets = sent;
         longestHoldTicks = Math.max(longestHoldTicks, ticks);
         ticksSinceRelease = 0;
-        // What the burst carried, by packet type, so a test log shows exactly what the server got at once.
+        // What the burst carried, by packet type.
         java.util.TreeMap<String, Integer> kinds = new java.util.TreeMap<>();
         for (Held h : out) {
             kinds.merge(h.packet().getClass().getSimpleName().replace("Serverbound", "").replace("Packet", ""), 1,
@@ -495,8 +460,8 @@ public final class BlinkFeature {
     }
 
     /**
-     * Starts a hold on behalf of another feature (an AP3 or Auto Routes node). The hold follows the same tick limit and
-     * the same release rules as the key's. No-op in a legit build, with Blink switched off, or without a connection.
+     * Starts a hold on behalf of another feature (an AP3 or Auto Routes node), with the key's limit and release rules.
+     * No-op in a legit build, with Blink switched off, or without a connection.
      */
     public static void begin(String owner) {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !BlinkConfig.getInstance().isEnabled()) {
@@ -517,16 +482,13 @@ public final class BlinkFeature {
         release(why);
     }
 
-    // Server packets
-
     /**
      * {@code mixin/BlinkPacketListenerMixin}: a server position packet, render thread, before vanilla applies it (so the
      * accept and the move vanilla answers with go out after everything held).
      */
     /**
-     * Ticks a Hold key still down across a world change waits before its new hold: until the new world's spawn teleport is
-     * confirmed (then 2 more ticks), at most 40. A hold started on the new world's first tick held that confirm and the first
-     * moves: GrimAC Simulation 0.03-0.065 on ~20 ticks (1026-blink-death (a), on 3011406a too).
+     * Ticks a Hold key still down across a world change waits before its new hold: until the new world's spawn teleport
+     * is confirmed (then 2 more), at most 40; a hold on the first tick would hold that confirm and draw GrimAC Simulation.
      */
     private static int spawnWaitTicks;
     private static boolean spawnSettle;
@@ -538,9 +500,8 @@ public final class BlinkFeature {
             spawnWaitTicks--;
         }
         if (spawnSettle) {
-            // After the spawn teleport he drops the 0.1 the server spawns him above the ground; held, those first ticks
-            // drew GrimAC Simulation 0.029 decaying x8 on 26.2 (1026-blink-death (a), 1 run in 2). The new hold waits until
-            // he stands on the ground (at most 60 ticks after the world change).
+            // After the spawn teleport he drops the 0.1 above the ground; held, that draws GrimAC Simulation. The new hold
+            // waits until he stands on the ground (at most 60 ticks).
             spawnSettleTicks++;
             if ((spawnWaitTicks == 0 && client.player.onGround() && client.player.getY() == client.player.yo)
                     || spawnSettleTicks > 60) {
@@ -555,18 +516,14 @@ public final class BlinkFeature {
         }
         boolean wasHolding = holding;
         double dist = from == null || to == null ? 0 : from.distanceTo(to);
-        // The server putting him back where a blink started is the server refusing that blink: what is held is no use
-        // to it (it ignores moves until its teleport is accepted), so the blink is dropped, honored, never fought.
+        // A teleport back to where a blink started is the server refusing it: honored, never fought.
         Vec3 start = holdStartServerPos;
         boolean backToStart = start != null && to != null && dist > RUBBERBAND_BLOCKS && to.distanceTo(start) < 0.5;
         BlinkCharge.noteServerTeleport(from, to, dist);
         if (wasHolding && !backToStart) {
-            // An etherwarp landing, a leap, a lag-back to somewhere new: keep holding, from the landing. GrimAC takes the
-            // confirm only right behind the answer to the ping it sent before the teleport (SetbackTeleportUtil), and that
-            // answer is the newest one held now (pings and the teleport are handled in the server's order). So what was
-            // held goes out now, in order, then the confirm and vanilla's landing move go live (passTeleport), and the
-            // hold restarts from the landing. Before blinktp-1111 the confirm waited in the queue, so the server ignored
-            // every move until the release and the landing reached it up to Hold Ticks late.
+            // An etherwarp landing, a leap, a lag-back somewhere new: keep holding, from the landing. GrimAC takes the
+            // confirm only behind the answer to the ping sent before the teleport (SetbackTeleportUtil), the newest one
+            // held now, so what was held goes out in order, then the confirm and landing move go live (passTeleport).
             int sent;
             int ticks;
             synchronized (LOCK) {
@@ -598,11 +555,8 @@ public final class BlinkFeature {
             return;
         }
         if (wasHolding) {
-            // A refusal releases everything held, moves and tick-ends included, in order and before the setback's accept:
-            // to the server they are moves made before he heard of the setback, which it ignores until the accept. Until
-            // 2026-10-26 the moves and tick-ends were dropped, which left the held sprint/sneak commands after his last
-            // flying with a ping answer behind them and no flying between: GrimAC Post "entity action" (testkit
-            // 1025-blink-refused). Holds are 20 ticks at most since the rework, so the tick-ends no longer reach TimerLimit.
+            // A refusal releases everything held in order, before the setback's accept; dropping the moves would leave
+            // held commands behind a ping answer with no flying between (GrimAC Post).
             synchronized (LOCK) {
                 releaseLocked(backToStart ? "server set him back to the blink's start - blink refused" : "server teleport",
                         false);
@@ -618,7 +572,7 @@ public final class BlinkFeature {
         } else if (wasHolding) {
             ServerCorrections.report("Blink", "while holding - released, carrying on", dist);
         } else if (ticksSinceRelease <= RUBBERBAND_WATCH_TICKS && dist > RUBBERBAND_BLOCKS) {
-            // A teleport soon after a release that is not back to the blink's start: an etherwarp landing, a leap. Logged.
+            // A teleport soon after a release, not back to the start (etherwarp, leap): logged only.
             BlinkLog.event("server teleport %d tick(s) after a release: %.2f blocks, client at %s, server put him at %s - "
                     + "not back to the hold's start, not a refusal", ticksSinceRelease, dist, BlinkLog.fmt(from),
                     BlinkLog.fmt(to));
@@ -661,17 +615,13 @@ public final class BlinkFeature {
         BlinkCharge.onWorldChange();
         serverPos = null;
         synchronized (LOCK) {
-            // Everything, in order, before the new world's packets: dropping the moves and tick-ends left a held sprint
-            // command after his last flying with a ping answer behind it, GrimAC Post (testkit 1025-blink-world,
-            // 2026-10-26). The answers in the burst tell GrimAC those moves came before the world change.
+            // Everything, in order, before the new world's packets (dropping moves would draw GrimAC Post).
             releaseLocked("world change", false);
         }
         // The new world's first position packet is the move into it, not a rubberband after the release.
         ticksSinceRelease = Integer.MAX_VALUE;
         wanted = false;
-        // The held packets cannot cross into the new world (sent above, in order); a Hold key still down starts a new hold
-        // there (killer560 2026-10-27: never drop a blink he did not release). From 2026-10-26 to then it waited for the
-        // key to come up, because a hold on the new world's first tick drew GrimAC Post (testkit 1025-blink-world).
+        // A Hold key still down starts a new hold in the new world (after the spawn wait).
         holdLatched = false;
         spawnWaitTicks = 40;
         spawnSettle = true;
@@ -705,8 +655,6 @@ public final class BlinkFeature {
         wanted = false;
         serverPos = null;
     }
-
-    // State, for the HUD, the box, other features and the testkit
 
     public static boolean isHolding() {
         return holding;

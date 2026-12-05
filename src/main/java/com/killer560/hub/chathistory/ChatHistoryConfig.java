@@ -10,10 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Chat History settings (killer560, 2026-10-18: "make an unlimited chat limit setting"). Vanilla keeps the last
- * {@value #VANILLA_LIMIT} chat messages (and the same number of wrapped lines) and forgets everything older; with
- * Unlimited Chat History on, {@code chathistory/mixin/ChatHistoryMixin} lifts that cap so the whole session stays
- * scrollable. Off by default: an hour of Hypixel chat is thousands of lines held in memory.
+ * Persisted Chat History settings. Vanilla keeps the last {@value #VANILLA_LIMIT} messages; {@code ChatHistoryMixin} lifts
+ * that cap. Off by default: an hour of Hypixel chat is thousands of lines held in memory.
  */
 public final class ChatHistoryConfig {
 
@@ -24,11 +22,7 @@ public final class ChatHistoryConfig {
 
     private static volatile ChatHistoryConfig instance;
 
-    /**
-     * The effective chat history (killer560, 2026-11-01): vanilla's 100, a chosen limit, or no limit. Since 2026-11-02
-     * it is derived from the {@link #isEnabled() switch} and the {@link Length}: Off is the switch off, whatever length
-     * is kept for the next time it goes on.
-     */
+    /** The effective chat history: vanilla's 100, a chosen limit, or no limit, derived from the switch and the {@link Length}. */
     public enum Mode {
         OFF("Off"), LIMITED("Limited"), UNLIMITED("Unlimited");
 
@@ -39,7 +33,7 @@ public final class ChatHistoryConfig {
         }
     }
 
-    /** How long the history is while the switch is ON (killer560, 2026-11-02: "this needs an actual toggle"). */
+    /** How long the history is while the switch is ON. */
     public enum Length {
         LIMITED("Limited"), UNLIMITED("Unlimited");
 
@@ -85,8 +79,7 @@ public final class ChatHistoryConfig {
                         }
                     }
                 } else if (obj.has("mode")) {
-                    // Files from 2026-11-01 to 11-02 (one Off/Limited/Unlimited selector): Off is the switch off with
-                    // the default length, any other mode the switch on at that length.
+                    // Old one-selector files: Off is the switch off with the default length, other modes switch on at that length.
                     Mode m;
                     try {
                         m = Mode.valueOf(obj.get("mode").getAsString());
@@ -95,7 +88,7 @@ public final class ChatHistoryConfig {
                     }
                     cfg.setMode(m);
                 } else if (ConfigJson.getBool(obj, "unlimited", false)) {
-                    cfg.setMode(Mode.UNLIMITED); // files from before the Limited mode (2026-11-01)
+                    cfg.setMode(Mode.UNLIMITED);
                 }
                 if (obj.has("limit")) {
                     try {
@@ -115,9 +108,8 @@ public final class ChatHistoryConfig {
         obj.addProperty("enabled", enabled);
         obj.addProperty("length", length.name());
         obj.addProperty("limit", customLimit);
-        // No "mode" or "unlimited" key any more: load() reads them only from a file with no "enabled" (before
-        // 2026-11-02), so a saved copy would be a key load() ignores, which hand edits and profile imports silently
-        // lost (testkit 310).
+        // No "mode"/"unlimited" key is saved: load() reads them only from a file with no "enabled", so a saved copy
+        // would be ignored.
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -172,11 +164,7 @@ public final class ChatHistoryConfig {
         this.customLimit = Math.max(LIMIT_MIN, Math.min(LIMIT_MAX, snapped));
     }
 
-    /**
-     * The cap the chat window applies, given the cap already in place ({@code current}: vanilla's 100, or another
-     * chat-history mod's). Off passes it through; Limited raises it to the chosen limit (never lowers another mod's
-     * larger one); Unlimited lifts it.
-     */
+    /** The cap the chat window applies given the one already in place: Off passes it through, Limited never lowers a larger one, Unlimited lifts it. */
     public static int apply(int current) {
         ChatHistoryConfig cfg = getInstance();
         return switch (cfg.getMode()) {

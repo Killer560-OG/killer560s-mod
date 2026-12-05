@@ -9,8 +9,7 @@ import net.minecraft.world.item.equipment.EquipmentAssets;
 import java.util.Locale;
 
 /**
- * The built-in armor "skins" - killer560 (2026-09-16): "an option from another mod where you can custom recolor
- * armor, using dyes and armor skin client side."
+ * The built-in armor "skins": client-side armor looks picked from a list.
  * <p>
  * An armor skin is a vanilla {@link EquipmentAsset} key. That key is what
  * {@code EquipmentLayerRenderer} feeds to the {@code EquipmentAssetManager} to decide which armor texture is

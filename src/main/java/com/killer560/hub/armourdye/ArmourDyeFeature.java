@@ -10,8 +10,7 @@ import net.minecraft.client.Minecraft;
  * Wiring for Custom Items (see {@link ArmourDye} for what the feature does and what it borrows from the reference):
  * <ol>
  *   <li>{@code /customitems} opens {@link CustomItemsScreen}, where items are picked and their look is set. The
- *       capture key and the "Add Helmet/Chest/Legs/Boots" buttons it replaces were removed at killer560's request
- *       (2026-10-08).</li>
+ *       capture key and the "Add Helmet/Chest/Legs/Boots" buttons it replaces are gone.</li>
  *   <li><b>Trim cache invalidation</b> - trim materials and patterns are datapack registries that only exist once a
  *       world is loaded, so the cache is dropped whenever the level changes.</li>
  * </ol>

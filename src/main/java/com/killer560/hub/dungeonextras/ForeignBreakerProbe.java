@@ -17,31 +17,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Watches block-break packets leave the client and describes whoever sent them, so ANOTHER mod's breaker aura can be
- * measured instead of guessed at.
- * <p>
- * killer560 (2026-09-27): "rsa has a breaker aura that I really like. Can you put loggers into my mod to see how the
- * rsa one acts and I will run around testing their breaker so we can somewhat try to replicate it."
- * <p>
- * It hooks the OUTBOUND packet stream ({@code ClientCommonPacketListenerImpl.send}) rather than
- * {@code MultiPlayerGameMode}, because that is the one path every mod must come through. A breaker that calls
- * vanilla's {@code startDestroyBlock}, one that builds its own {@code ServerboundPlayerActionPacket}, and one that
- * goes through the prediction system all land here; hooking the game-mode methods would only have caught the first
- * kind and reported "no activity" for the others - which is exactly the sort of silent nothing that cost a night of
- * wrong conclusions on the neo.
- * <p>
- * <b>Whose packet is it?</b> Three cases, separated so the numbers mean something:
- * <ul>
- *   <li>OURS - Breaker Aura sent it this tick (it says so through {@link #ours()}).</li>
- *   <li>HAND - the attack key is physically down, so it is him mining.</li>
- *   <li>FOREIGN - neither. Our aura did not send it and he is not holding the button, so another mod did. That is
- *       the reference column.</li>
- * </ul>
- * <p>
- * What it measures is chosen to answer the questions replication actually needs: how many breaks land on ONE tick,
- * how far the furthest one was (to the block's box AND to its center, because different mods measure differently -
- * The reference uses center-from-feet, we use box-from-eye), whether line of sight was required, and whether it swings or
- * swaps the hotbar. Read-only throughout: nothing here sends, cancels or alters a packet.
+ * Watches block-break packets leave the client and describes who sent them, so ANOTHER mod's breaker aura can be measured.
+ * Hooks the OUTBOUND stream ({@code ClientCommonPacketListenerImpl.send}), the one path every mod comes through. Each packet is
+ * OURS (via {@link #ours()}), HAND (attack key physically down) or FOREIGN (neither). Read-only: nothing is sent or altered.
  */
 public final class ForeignBreakerProbe {
 
@@ -50,7 +28,7 @@ public final class ForeignBreakerProbe {
 
     /** Set by Breaker Aura on the tick it sends, so its own packets are not counted as somebody else's. */
     private static long oursOnTick = -1;
-    /** One START per {@link #ours()} call: his own held dig later in the same tick is his, not ours (la-digwindow-1126). */
+    /** One START per {@link #ours()} call: his own held dig later in the same tick is his, not ours. */
     private static boolean oursStart;
     private static long tick;
 
@@ -241,7 +219,7 @@ public final class ForeignBreakerProbe {
         return dx * dx + dy * dy + dz * dz;
     }
 
-    /** Is the block actually visible from the eye? The breaker requires this; whether the reference does is the question. */
+    /** Is the block actually visible from the eye? The breaker requires this. */
     private static boolean lineOfSight(Minecraft mc, LocalPlayer p, BlockPos pos) {
         try {
             BlockHitResult hit = mc.level.clip(new ClipContext(p.getEyePosition(), Vec3.atCenterOf(pos),

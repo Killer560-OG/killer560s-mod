@@ -28,7 +28,7 @@ public abstract class Ap3MouseYawMixin {
         }
         if (Ap3Executor.onMouseYaw((float) yawDelta * 0.15f)) {
             // A hold under AP3's view (Breaker Aura aiming during a walk) follows his mouse too, or the camera jumps to
-            // its stale view the moment AP3's lets go (the S1 "look angle snap", balate-1109).
+            // its stale view the moment AP3's lets go (the S1 "look angle snap").
             com.killer560.hub.util.ViewFreeze.turnView((float) yawDelta * 0.15f, 0f);
             return 0.0;
         }

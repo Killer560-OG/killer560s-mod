@@ -34,8 +34,7 @@ public final class DvdConfig {
     private static DvdConfig instance;
 
     private final List<DvdEntry> entries = new ArrayList<>();
-    /** DVD as a whole (killer560, 2026-10-13): off, no box is drawn, bounces or plays a sound, whatever each box's
-     *  own switch says. On by default, so nothing changes until he flips it. */
+    /** DVD as a whole: off, no box is drawn, bounces or plays a sound, whatever each box's own switch says. On by default. */
     private boolean dvdEnabled = false;
 
     private DvdConfig() {
@@ -70,7 +69,7 @@ public final class DvdConfig {
                             seenIds.add(e.id);
                         }
                         e.name = getString(obj, "name", e.name);
-                        // DvdEntry defaults enabled=true; a missing key used to load as false.
+                        // DvdEntry defaults enabled=true.
                         e.enabled = ConfigJson.getBool(obj, "enabled", e.enabled);
                         e.contentType = ConfigJson.getEnum(obj, "contentType", DvdContentType.class, e.contentType);
                         e.text = getString(obj, "text", e.text);

@@ -18,17 +18,9 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * The dungeon profit tracker, opened with {@code /croesus}.
- *
- * <p>Laid out from the concept killer560 sent on 2026-09-28 - an Overview with three headline figures, a rare
- * drops list and a net-per-run graph, then By Floor and Loot Log - in this mod's amber rather than the blue and
- * purple of the picture. He also said the same shape is meant to serve every skill later, so the cards and the
- * graph live in {@link ProfitPanels} and know nothing about dungeons; only this screen does.
- *
- * <p>Everything is still read out of the existing {@code config/killer560/dungeons/runs/killer560smod-croesus-log.json}. The concept
- * needed no new tracking at all: {@link CroesusProfitLog} already kept per-floor totals, a per-item index and
- * every claim with its cost, value and profit, which is exactly what the three tabs want. There is no second
- * store and no new file.
+ * The dungeon profit tracker, opened with {@code /croesus}: Overview (three headline figures, rare drops, a net-per-run
+ * graph), By Floor and Loot Log, all read from the existing croesus log json. The cards and graph live in
+ * {@link ProfitPanels} and know nothing about dungeons; only this screen does.
  */
 public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
 
@@ -76,9 +68,8 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
         this.view = view == null ? View.OVERVIEW : view;
     }
 
-    /** What the Overview draws, worked out from the log once per change instead of every frame (the log's totals, item
-     *  index and claim list are each a walk over every claim ever logged). Redone when {@link CroesusProfitLog#revision()}
-     *  moves and whenever {@link #init} runs, which every switch (session, floor, account, reset) goes through. */
+    /** What the Overview draws, worked out from the log once per change instead of every frame (each total is a walk over
+     *  every claim ever logged). Redone when {@link CroesusProfitLog#revision()} moves and whenever {@link #init} runs. */
     private int cachedRevision = -1;
     private CroesusProfitLog.Totals cachedTotals = new CroesusProfitLog.Totals();
     private long[] cachedNet = new long[0];
@@ -113,7 +104,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
                     .bounds(panelX + panelW - 62, panelY + 6, 56, 18).build());
         }
-        // killer560, 2026-10-11: the reset turns red while it asks, and resets only what the switches select.
+        // The reset turns red while it asks, and resets only what the switches select.
         addRenderableWidget(ProfitScopeBar.resetButton(resetX(), panelY + 6, RESET_W, 18, resetArmedAt,
                 CroesusProfitLog.view(), CroesusProfitLog::resetView, () -> {
                     if (!floorsSeen().contains(floorFilter)) {
@@ -299,7 +290,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        // In the menu's theme (sweep-b, 2026-10-13); every widget keeps its place.
+        // In the menu's theme; every widget keeps its place.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
         ScreenChrome.header(graphics, panelX, panelY, panelW, "Dungeon Profit");

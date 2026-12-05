@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Blink's hold: the head of {@code public void send(Packet, ChannelFutureListener, boolean)} on {@code Connection}
- * (javap 26.1.2 and 26.2, 2026-10-25: the same signature on both; the one- and two-argument {@code send}s call it). Every
- * outgoing packet passes here after every feature's listener-level tap, so holding here makes only the wire late. A throw
- * is swallowed and the packet goes.
+ * Blink's hold: the head of {@code Connection.send(Packet, ChannelFutureListener, boolean)}, which every outgoing
+ * packet passes after every feature's listener-level tap, so holding here delays only the wire. A throw is swallowed
+ * and the packet goes.
  */
 @Mixin(Connection.class)
 public abstract class BlinkConnectionMixin {
@@ -33,8 +32,7 @@ public abstract class BlinkConnectionMixin {
         }
     }
 
-    /** The RETURN: only a packet that really went (a held one is cancelled at the head) - the look the server has. Same
-     *  signature on 26.2 and 26.3 (javap 2026-11-01). */
+    /** The RETURN: only a packet that really went (a held one is cancelled at the head) - the look the server has. */
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V",
             at = @At("RETURN"))
     private void killer560smod$blinkWire(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {

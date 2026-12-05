@@ -37,32 +37,21 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Blood Rush Helper (killer560, 2026-11-03: "Theirs shows where you should go to kill blood rush mobs. That is what I
- * want." - the usual blood rush roles). On the blood rush a room's Wither Key drops only once its starred mobs are
- * dead; this boxes them, shares them out between the killers, numbers yours in kill order, fills in the next one, and
- * drops each box as its mobs die. Information only: it never moves, aims, clicks or chats.
+ * Blood Rush Helper: on the blood rush a room's Wither Key drops only once its starred mobs are dead; this boxes them,
+ * shares them out between the killers, numbers yours in kill order, fills in the next one, and drops each box as its mobs
+ * die. Information only: it never moves, aims, clicks or chats.
  *
- * <p>Behaviors mirrored from known behavior (facts, our code): a starred mob is claimed by the box its body overlapped
- * most where first seen, else the nearest box of its room within {@link #CLAIM_REACH} blocks; a box shows until every mob
- * it claimed is dead (it shows before any is in view too) or the map shows the room cleared; Hypixel sends no death, so a
- * mob removed within {@link #DIES_ALONE} blocks, or within {@link #DIES_WITH_TAG} on the same tick as its name tag, is
- * dead, and further off only out of view; the rooms shown are the one you are in and the next room on the rush once a
- * wither door into it opens; the rush path is the rooms on the way (the room tree) from the Entrance to each wither or
- * blood door; a room's plan keys on the door you came in by (the doorway you last walked through, else its door on the
- * Entrance side of the path); roles, the door runner, Door Kills, the drop at fairy and master mode class roles are in
- * {@link BloodRushRoles}; a miniboss room is every role's.
+ * <p>A starred mob is claimed by the box its body overlapped most where first seen, else the nearest box of its room within
+ * {@link #CLAIM_REACH}; a box shows until every mob it claimed is dead or the map shows the room cleared. Hypixel sends no
+ * death, so a mob removed within {@link #DIES_ALONE} blocks, or within {@link #DIES_WITH_TAG} on the same tick as its name
+ * tag, is dead. Shown rooms: the one you are in and the next on the rush once a wither door into it opens. Roles, the door
+ * runner, Door Kills and the drop at fairy are in {@link BloodRushRoles}.
  *
- * <p><b>Boxes and split</b> come from the shared table ({@link BloodRushData}): for a room it covers, its boxes in table
- * order (the box number is the place in the list; mobs only claim them) and the plan for the entry door and team size say
- * which role kills which box in what order and which boxes are a role's stack. Without a plan (roles off, he left the rush,
- * no plan for that door) every box is plain and numbered. Once your own boxes are done, the others' that are left show as
- * help.
+ * <p>Boxes and split come from the shared table ({@link BloodRushData}): boxes in table order, and the plan for the entry
+ * door and team size says which role kills which box. Without a plan every box is plain and numbered; a room the table does
+ * not cover uses the jar's fallback boxes, a room in neither has none. Once your own boxes are done, the others' show as help.
  *
- * <p>A room the table does not cover uses the jar's static fallback boxes ({@link BloodRushData#boxes}; plain, no roles); a room in
- * neither has none, nothing is guessed (the mod's own learning was removed, brboxes-only-1117).
- *
- * <p><b>Legit and cheat.</b> Legit: depth-tested, the rush and its doors read off the hotbar map. Cheat build only: Through
- * Walls, and Whole Rush Path (the scanned dungeon's path, every room on it at once).
+ * <p>Legit: depth-tested, the rush and its doors read off the hotbar map. Cheat build only: Through Walls, and Whole Rush Path.
  */
 public final class BloodRushHelperFeature {
 
@@ -144,8 +133,7 @@ public final class BloodRushHelperFeature {
     private static boolean droppedSaid;
     private static int myTile = -1;
     private static int lastRoom = -1;
-    /** The snapshot every room index kept here (nextRoom, lastRoom, RUSHED, beforeFairy, WALKED_IN, each Mob and Pending)
-     *  is numbered by; a new numbering maps them all over at once ({@link #renumber}, roomidx-1104). */
+    /** The snapshot every room index kept here is numbered by; a new numbering maps them all over at once ({@link #renumber}). */
     private static DungeonLayout numberedBy;
     private static int ticks;
     private static int clock;
@@ -346,9 +334,7 @@ public final class BloodRushHelperFeature {
         SHARED.clear();
     }
 
-    /** A new layout snapshot numbers its rooms afresh (DungeonLayout.numbersLike): every kept room index is mapped into
-     *  it by its cell, or a mob first seen in his room at run start (rooms join the map every tick) counted for another
-     *  room and its box never showed. Runs only when the numbering changed. */
+    /** A new layout snapshot numbers its rooms afresh (DungeonLayout.numbersLike): every kept room index is mapped into it by its cell. Runs only when the numbering changed. */
     private static DungeonLayout renumber(DungeonLayout layout) {
         DungeonLayout old = numberedBy;
         numberedBy = layout;
@@ -541,7 +527,7 @@ public final class BloodRushHelperFeature {
         return cr == null ? null : new RouteCoords.Frame(name, cr[0], cr[1], cr[2]);
     }
 
-    /** Test hook (testkit 1122-logic-bloodrush-minirot): whether a frame exists for the room named {@code name} on the live map now. */
+    /** Test hook: whether a frame exists for the room named {@code name} on the live map now. */
     public static boolean testMinibossFrameKnown(String name) {
         DungeonLayout layout = DungeonLayout.capture();
         for (int r = 0; r < layout.roomCount(); r++) {
@@ -585,9 +571,8 @@ public final class BloodRushHelperFeature {
     }
 
     /**
-     * The rush path: the rooms join as a tree, and every wither door and the blood door is on the way from the
-     * Entrance to Blood, so the rush's rooms are those on the way from the Entrance to each of those doors (a side room
-     * the rush merely walked into is not on it), each entered by its door on the Entrance side. Legit reads the doors the hotbar map shows;
+     * The rush path: the rooms on the way from the Entrance to each wither door and the blood door (a side room merely
+     * walked into is not on it), each entered by its Entrance-side door. Legit reads the doors the hotbar map shows;
      * {@code scanned} (Whole Rush Path, cheat build) the scanned dungeon's. Returns room -> its entrance-side door (x, z).
      */
     static Map<Integer, double[]> rushPath(DungeonLayout layout, boolean scanned) {
@@ -604,15 +589,10 @@ public final class BloodRushHelperFeature {
     }
 
     /*
-     * Rush path cache (rushcache-1104): the path was rebuilt (lists, BFS, sets) every other tick, ~28 MB of garbage a minute.
-     * The path is a pure function of: the layout snapshot (rooms, which room owns each cell, types, names, door locks: a new
-     * DungeonLayout object whenever any of them or the player's room changes, DungeonLayout.current), the doors and rooms
-     * the hotbar map shows (HeldMap.answersVersion: the map item's version, or the sim stand-in's visited rooms), the rooms
-     * and the scanned flag. The cache keys on exactly those, compared field by field
-     * (no allocation, no scan of the 121 cells), so a door opening, a new room appearing, a room identified or the player
-     * entering a room recomputes and a stale path is never returned. nextRoom, the blood door chat and settings other than
-     * Whole Rush Path are NOT inputs: they only choose which rooms of the path show (shownRooms). The returned map is
-     * shared: read only.
+     * Rush path cache: the path is a pure function of the layout snapshot, the doors and rooms the hotbar map shows
+     * (HeldMap.answersVersion), the rooms and the scanned flag; the cache keys on exactly those, compared field by field
+     * with no allocation. nextRoom, the blood door chat and other settings only choose which rooms show (shownRooms).
+     * The returned map is shared: read only.
      */
     private static Map<Integer, double[]> pathCache;
     private static DungeonLayout pathLayout;
@@ -981,7 +961,7 @@ public final class BloodRushHelperFeature {
         drawLabels(context, spots, walls);
     }
 
-    /** What {@link #drawnFor} draws with; until rushalloc-1105 they were rebuilt every frame. */
+    /** What {@link #drawnFor} draws with. */
     private static List<Spot> drawnFor = List.of();
     private static float drawnBase = -1f;
     private static AABB[] drawBoxes;

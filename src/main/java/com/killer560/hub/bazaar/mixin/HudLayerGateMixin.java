@@ -9,10 +9,8 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
  * The one HUD gate for the Bazaar ({@link BazaarHud}): every layer added through Fabric's HUD registry is wrapped as it
- * is registered, so no HUD layer draws while the Bazaar is open. Targets (javap, fabric-rendering-v1 23.3.1 for 26.1.2
- * and 25.3.3 for 26.2, identical): {@code HudElementRegistryImpl.addFirst/addLast(Identifier, HudElement)} and
- * {@code attachElementBefore/attachElementAfter(Identifier, Identifier, HudElement)}, all static; each has exactly one
- * {@code HudElement} argument. Fabric API is not a Minecraft class, so nothing is remapped.
+ * is registered, so no HUD layer draws while the Bazaar is open. Every target takes exactly one {@code HudElement}
+ * argument; Fabric API is not remapped.
  */
 @Mixin(value = HudElementRegistryImpl.class, remap = false)
 public abstract class HudLayerGateMixin {

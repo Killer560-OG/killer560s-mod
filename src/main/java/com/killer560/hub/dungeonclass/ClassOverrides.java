@@ -5,19 +5,11 @@ import com.killer560.hub.leapmenu.LeapMenuConfig;
 import java.util.Map;
 
 /**
- * MOD-WIDE manual class picks: player -&gt; {@link DungeonClass}. Since 2026-10-15 (killer560: "Remove the class selection
- * overrides setting and instead have it use the /leaporder process") there is no Class Overrides settings tab and no
- * file of its own: the picks live in the Leap Order's data ({@link LeapMenuConfig}, {@code killer560smod-leapmenu.json})
- * and are set in the Leap Order editor ({@code /leaporder}). A
- * {@code killer560smod-classoverrides.json} from an older version is moved into that data the first time it loads.
- * <p>
- * This class stays as the one static front every feature reads through, so nothing else changed: {@link #classOf} is the
- * pick when one exists, else whatever the caller detected, case-insensitive on the IGN ({@code leapmenu/PartyTracker.classOf},
- * which the Leap Menu, Live Map, Run Stats, Teammates, Fast Leap's class targeting, AP3's leap nodes and
- * {@code dungeonalerts/ClassColors} all sit on). The reason it exists: "in case I am in a party with say five mages but one
- * mage is doing berserk's term, one is doing archer's term" - a pick is about the ROLE a person is playing. Keyed on UUID
- * once one resolves (the standing rule), kept under the typed IGN until then. Not gated on the cheat build: a display and
- * targeting preference. {@link #set} and {@link #clear} save at once.
+ * MOD-WIDE manual class picks: player -&gt; {@link DungeonClass}. There is no settings tab or file of its own: the picks live
+ * in the Leap Order's data ({@link LeapMenuConfig}), set in {@code /leaporder}; an old {@code killer560smod-classoverrides.json}
+ * is moved in on first load. {@link #classOf} is the pick when one exists, else what the caller detected, case-insensitive on
+ * the IGN, keyed on UUID once one resolves. A pick is about the ROLE a person plays. Not cheat-gated; {@link #set} and
+ * {@link #clear} save at once.
  */
 public final class ClassOverrides {
 

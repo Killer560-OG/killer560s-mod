@@ -5,17 +5,11 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The dense per-tick recording behind a route - killer560: "I want it to in theory work the exact same as the first
- * time that I did it... The only thing that could mess it up will be lag."
+ * The dense per-tick recording behind a route: one sample per client tick (room-relative feet position and look,
+ * raw movement keys, on-ground). Playback <b>seeks</b> along the samples ({@link #seek}) instead of replaying keys,
+ * so a lag spike or rubber-band re-converges on the same path.
  * <p>
- * Every sample is one client tick: room-relative feet position, relative look, the raw movement keys and on-ground.
- * Playback does NOT replay the keys for a fixed tick count; it <b>seeks</b> along the samples ({@link #seek}) and
- * walks toward the next unreached one, so a lag spike leaves it behind on the same path instead of desynced, and a
- * rubber-band re-converges on the same sample. The keys are still recorded (they cost little; a future mode may
- * want them) - see the spec's recording model.
- * <p>
- * Stored as ONE compact line in the routes file ({@link #encode}) so the human-readable nodes stay findable in
- * Notepad: {@code x y z yaw pitch keys ground;x y z ...}, positions to 3 decimals, angles to 1.
+ * Stored as ONE compact line ({@link #encode}): {@code x y z yaw pitch keys ground;x y z ...}.
  */
 public final class RoutePath {
 
@@ -96,9 +90,8 @@ public final class RoutePath {
 
     /**
      * The furthest sample in {@code [cursor, cursor + window]} the player has reached, or {@code cursor} when none.
-     * Skipping over samples the player never exactly touched is deliberate - a sprint-jump lands past several
-     * samples at once, and a rubber-band that drops the player back onto an earlier stretch simply re-reaches the
-     * same samples again from a lower cursor (the caller keeps the maximum).
+     * Skipping samples never exactly touched is deliberate (a sprint-jump lands past several); the caller keeps the
+     * maximum.
      */
     public int seek(int cursor, int window, double px, double py, double pz, double reachXZ, double reachY) {
         int best = cursor;
@@ -152,9 +145,8 @@ public final class RoutePath {
     }
 
     /**
-     * Parses {@link #encode}'s format. Never throws: a malformed sample ends the path there (the samples before it
-     * are kept), anything non-finite or absurdly far from the room is dropped, and at most {@code maxSamples} are
-     * read - this is data another person may have written.
+     * Parses {@link #encode}'s format. Never throws: a malformed sample ends the path there, non-finite or far-off
+     * ones are dropped, at most {@code maxSamples} are read (the file may be someone else's).
      */
     public static RoutePath decode(String text, int maxSamples, double maxAbsCoord) {
         RoutePath path = new RoutePath();

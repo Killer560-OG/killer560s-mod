@@ -17,9 +17,8 @@ import java.nio.file.Path;
  * Records what the player ACTUALLY does, tick by tick, so a movement can be replayed through the planner's own
  * physics and the two compared.
  * <p>
- * Written 2026-09-23 because a jump killer560 makes by hand - his neo - is one the planner insists cannot be done,
- * and after a night of arguing with simulations the only way left to tell which of us is wrong is to record the
- * real thing. Every claim about that jump so far has come from a model; this is the ground truth it has to match.
+ * Written because a neo jump made by hand is one the planner insists cannot be done, and the only way to tell which
+ * is wrong is to record the real thing: every claim about that jump otherwise comes from a model.
  * <p>
  * Toggled with {@code /ap3 record}. It writes {@code config/killer560/dungeons/ap3/ap3-trajectory.json}: one entry a tick
  * with position, velocity, whether he was on the ground, his yaw and the keys he was holding, plus the speed

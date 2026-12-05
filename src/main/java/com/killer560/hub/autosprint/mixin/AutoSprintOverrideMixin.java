@@ -9,10 +9,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Other mods' auto sprint while the mod's own movers drive (see {@link AutoSprintFeature#blocksSprintStart}): a sprint
- *  START on the local player is refused while a mover drives with the sprint key up. {@code LivingEntity.setSprinting(Z)V}
- *  is the method both vanilla's {@code LocalPlayer.aiStep} and a mod's direct call end in (LocalPlayer, AbstractClientPlayer
- *  and Player do not override it; javap 26.3 and 26.2). */
+/** Other mods' auto sprint while the mod's own movers drive ({@link AutoSprintFeature#blocksSprintStart}): a sprint START on the local player is refused.
+ *  {@code LivingEntity.setSprinting(Z)V} is where vanilla's {@code LocalPlayer.aiStep} and a mod's direct call both end (checked on 26.3 and 26.2). */
 @Mixin(LivingEntity.class)
 public abstract class AutoSprintOverrideMixin {
 

@@ -49,10 +49,7 @@ final class BossBlocks {
         set(level, new BlockPos(x, y, z), of(state));
     }
 
-    /**
-     * Opens a gate or door: clears only its gate blocks in the box (the built-in plan's iron and gold, a capture's
-     * barriers), never the room's walls around it (bossfloor-1104: a full-box clear cut a capture's walls open).
-     */
+    /** Opens a gate or door: clears only its gate blocks in the box (the plan's iron and gold, a capture's barriers), never the room's walls around it. */
     static void open(ServerLevel level, int x1, int y1, int z1, int x2, int y2, int z2) {
         for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
             for (int y = Math.min(y1, y2); y <= Math.max(y1, y2); y++) {

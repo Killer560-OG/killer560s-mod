@@ -19,14 +19,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Custom Crosshair settings - killer560, 2026-10-06: "add a custom crosshair feature, I should be able to fully edit my
- * crosshair in just about every way." A CS2/Valorant-style editor: shape, every dimension, colors, outline, dynamic
- * behavior and visibility, plus named presets saved beside this file and a short share code.
- * <p>
- * Sizes are in crosshair units: one unit is one GUI pixel of the baseline (2560x1440 at GUI Scale 3, so three screen
- * pixels there) in {@link SizeMode#GUI}, and one screen pixel in {@link SizeMode#PIXELS}. The renderer rounds every
- * size to whole screen pixels, so lines stay crisp at any GUI scale. Setters clamp to the slider ranges and never snap,
- * so the testkit's setter round trip reads back exactly what it set.
+ * Custom Crosshair settings: a CS2/Valorant-style editor (shape, dimensions, colors, outline, dynamic behavior, visibility)
+ * with named presets beside this file and a short share code. Sizes are in crosshair units (one baseline GUI pixel, or one
+ * screen pixel in {@link SizeMode#PIXELS}); setters clamp and never snap.
  */
 public final class CustomCrosshairConfig {
 
@@ -558,7 +553,6 @@ public final class CustomCrosshairConfig {
         }
     }
 
-    // ---- built-in presets --------------------------------------------------------------------------------------------
 
     /** Built-in preset names, in menu order. */
     public static final List<String> BUILT_IN = List.of("Classic", "Vanilla", "Green Pro", "Dot", "Circle Dot",

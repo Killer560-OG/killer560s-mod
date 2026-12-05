@@ -28,16 +28,13 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Auto M5 (cheat build, default OFF; Livid Solver tab, stormm5-1111). From Livid's welcome line (the solver's invuln
- * countdown starting) it runs one fight: walk to the saved mid spot by keys ({@link ShortWalk}, the body turned with the
- * camera held), select the chosen Hypixel loadout ({@link LoadoutSwapper}), cast the Ragnarock so its 3 s channel ends
- * as the invulnerability does (swap to it, use it the next tick, swap back once the channel is over), then turn the view
- * to the real Livid the solver found with the Blood Camp aura's human aim and hit it when the crosshair is on it, in
- * reach and the weapon is charged.
+ * Auto M5 (cheat build, default OFF; Livid Solver tab). From Livid's welcome line it runs one fight: walk to the saved mid
+ * spot by keys ({@link ShortWalk}), select the chosen loadout ({@link LoadoutSwapper}), cast the Ragnarock so its 3 s channel
+ * ends as the invulnerability does, then turn to the real Livid with the Blood Camp aura's human aim and hit it when the
+ * crosshair is on it, in reach and the weapon is charged.
  * <p>
- * Runs only while the Livid Solver itself is on (its rows sit under it). Every swap waits out
- * {@link HotbarSelect#swapWouldFlag()}; the cast and each hit wait a tick while his own attack, hotbar key or use is
- * queued; nothing writes a position or velocity, and pitch stays within +-90 with the yaw unwrapped. Escape, a movement
+ * Runs only while the Livid Solver is on. Every swap waits out {@link HotbarSelect#swapWouldFlag()}; the cast and each hit
+ * wait a tick while his own attack, hotbar key or use is queued; nothing writes a position or velocity. Escape, a movement
  * key or the Emergency Cancel Key end the run ({@link MacroStop}).
  */
 public final class AutoM5Feature {

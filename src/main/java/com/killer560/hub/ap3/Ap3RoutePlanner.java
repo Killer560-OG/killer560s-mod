@@ -8,9 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * The route optimizer - killer560 (2026-09-22): "a movement optimizer/pathfinder... I should be able to set the first
- * node, a second node, a third node, etc. It should find the most optimal movement to hit each node from the first to
- * the last without skipping one... prioritize reaching the last node in that set as fast as possible."
+ * The route optimizer: given an ordered list of nodes, finds the fastest movement that hits each one in turn.
  * <p>
  * <b>What it solves.</b> Given where you are and an ORDERED list of gates, find the key/yaw/jump schedule that reaches
  * the LAST gate in the fewest ticks, passing through every gate on the way (a gate is crossed when the tick's movement
@@ -41,8 +39,7 @@ final class Ap3RoutePlanner {
 
     /**
      * A point the route must pass through. Gates run in {@link #group} order, and gates that SHARE a group must all
-     * be reached but in NO particular order - killer560 (2026-09-22): "I should be able to for instance select both
-     * levers... It just needs to get both not in any particular order". One tick can tick off several of them at
+     * be reached but in NO particular order (for instance two levers). One tick can tick off several of them at
      * once, so two boxes that overlap are satisfied by running through the middle rather than visiting each in turn.
      */
     static final class Gate {
@@ -51,9 +48,7 @@ final class Ap3RoutePlanner {
         /** Half sizes of the box; 0 when {@link #exact}. */
         double halfW, halfL;
         /**
-         * An exact gate - killer560 (2026-09-22): "I care about how close to being on the edge of the block it is.
-         * Not that it is 200 decimals precise to my original location but that it is still either on or off of a
-         * block at nearly identical coordinates". So what is checked is the BLOCK RELATIONSHIP: the hitbox has to
+         * An exact gate. What is checked is the BLOCK RELATIONSHIP, not decimal precision: the hitbox has to
          * cover the same blocks it covered when the node was placed (same overhang on the same edges), and the feet
          * have to be within {@link #exactTol} of the point. Hitting 0.02 costs far fewer ticks than chasing 0.001.
          */
@@ -69,8 +64,7 @@ final class Ap3RoutePlanner {
         double dirDeg, dirTolDeg = 15.0;
         /**
          * Reach this one with both feet down. Set on the LAST gate of a plan, because that is where the route ends
-         * and killer560 (2026-09-22) wants it to end like a Stop node does: "don't have it randomly jump. It should
-         * just stop holding any movement key". Crossing a box gate in mid-air is fine everywhere else - it is how a
+         * and it should end like a Stop node does: no random jump, no movement key held. Crossing a box gate in mid-air is fine everywhere else - it is how a
          * route hops a gap - but arriving at the end still airborne means landing wherever the arc happens to put
          * you, which is not stopping.
          */
@@ -108,11 +102,9 @@ final class Ap3RoutePlanner {
     /**
      * How far a jump may reach across a hole, in half-block cells. Twenty cells is ten blocks.
      * <p>
-     * It was eight - four blocks - on the belief that this "is about what a sprint jump covers at killer560's
-     * speed". Measured 2026-09-23, that is out by well over double: at speed 550 a jump travels 11.5 blocks, and
-     * 9.66 of those while still high enough to land ONE BLOCK UP. His neo is a single jump of 7.5 blocks gaining
-     * one, and at four blocks of reach the field could not see across it at all - so the flood never connected,
-     * the search was handed straight-line distance, and it ran off the ledge every time.
+     * Four blocks was too short: at speed 550 a jump travels 11.5 blocks, 9.66 of them while still high enough to
+     * land ONE BLOCK UP. With less reach the field cannot see across a 7.5-block jump gaining one, so the flood
+     * never connects, the search gets straight-line distance and runs off the ledge.
      */
     private static final int JUMP_CELLS = 20;
 
@@ -126,10 +118,9 @@ final class Ap3RoutePlanner {
      * What one BUMP - a collision that gained no height - costs the search, in ticks.
      * <p>
      * Climbing collisions are charged nothing at all, and that is not a rounding decision: walking into a step and
-     * rising on to it is how you get up, and every non-zero price tried made the way up unfindable. Measured
-     * 2026-09-23 on LedgeHarness's two inner-edge cases, which go from 20 and 28 ticks to INCOMPLETE and two
-     * blocks low at a charge of 1.5, at 0.25, at 0.10 and even at 0.05. Those climbs are marginal enough that the
-     * beam only just holds them, so nothing may lean on them.
+     * rising on to it is how you get up, and every non-zero price tried made the way up unfindable. LedgeHarness's
+     * two inner-edge cases go from 20 and 28 ticks to INCOMPLETE and two blocks low at any charge from 0.05 up.
+     * Those climbs are marginal enough that the beam only just holds them, so nothing may lean on them.
      */
     private static final double CLIP_COST = 1.5;
 
@@ -149,8 +140,7 @@ final class Ap3RoutePlanner {
     /**
      * The world the route runs through, sampled ahead of planning so the search can run off the client thread. A
      * position is only usable when every block column the 0.6-wide hitbox touches is walkable: nothing solid in the
-     * body's way and a floor to stand on. Blocks that Breaker Aura is going to break count as air (killer560:
-     * "If a block is selected for breaker aura treat that block as not being there when you go to run through it").
+     * body's way and a floor to stand on. Blocks that Breaker Aura is going to break count as air.
      */
     interface Terrain {
         /**
@@ -184,9 +174,7 @@ final class Ap3RoutePlanner {
         boolean walkable(double x, double z);
 
         /**
-         * Is the only thing holding you up here a block an AP3 Block node is going to place? killer560 (2026-09-22):
-         * "make it always assume that block is going to be a bottom half slab at most. It should be able to get two
-         * walking ticks off of the slab... Do not make it place the block on its own." So the planner may run over
+         * Is the only thing holding you up here a block an AP3 Block node is going to place? It is assumed to be a bottom half slab at most and is never placed by the planner, which may run over
          * one, but only for {@link Options#slabTicks} ticks before it is gone again.
          */
         default boolean placedFloorOnly(double x, double z) {
@@ -227,15 +215,13 @@ final class Ap3RoutePlanner {
         /**
          * What a turn costs the plan, in ticks per 180 degrees. The same travel direction can be had as "W at this
          * yaw" or "W+A at 45 degrees off it", and with nothing to separate them the search happily alternates - which
-         * on screen is the player spinning on the spot while walking straight (killer560, 2026-09-22: "it tends to
-         * just spin in circles"). Small enough that it only breaks ties, never enough to buy a slower route.
+         * on screen is the player spinning on the spot while walking straight. Small enough that it only breaks ties, never enough to buy a slower route.
          */
         double turnCost = 0.25;
         /**
          * How far past the route's own bounding box the world is read and the heuristic grid is built.
          * <p>
-         * killer560 (2026-09-22): "it runs and jumps straight at it instead of taking a detour to go up a few
-         * blocks... you also need to increase how much it scans up to a point". At 12 blocks the stairs up to a
+         * At 12 blocks the stairs up to a
          * platform 14 blocks off to one side were simply outside the grid, so the field had no way up to offer and
          * the search did the only thing left - walk under the node. With the pad past them the same route plans in
          * 190 ms instead of failing in 1350, because a heuristic that knows the way is worth far more than the
@@ -246,10 +232,8 @@ final class Ap3RoutePlanner {
         /** How many ticks in a row the route may stand on a block a Block node places (a ghost block is short-lived). */
         int slabTicks = 2;
         /**
-         * Look for a route that never jumps before considering ones that do. killer560 (2026-09-22): "If it is fast
-         * enough such that it can cross something like a 3 block gap without jumping then it always should
-         * prioritize that over jumping... 99.999999% of the time just running is faster over gaps it can cross, but
-         * it may have to adjust earlier portions of its movement to get the propper block alignment to do so."
+         * Look for a route that never jumps before considering ones that do: running over a gap it can cross is
+         * nearly always faster, but earlier movement may need adjusting to get the block alignment.
          * <p>
          * This is not a tie-break, and a tie-break does not fix it. Measured on a 3-block gap at speed 550: from one
          * approach the free search returned 21 ticks WITH a jump while a 15-tick route with none existed. A jumping
@@ -261,9 +245,8 @@ final class Ap3RoutePlanner {
         boolean preferRunning = true;
 
         /**
-         * May the route WALK - hold forward without sprint? killer560 (2026-09-22): "make it so it knows it doesnt
-         * have to sprint. It can walk if it deems that gives it a faster overall time by having better block
-         * placement." Without it the only ways to slow down are coasting and sneaking, so a route that has to
+         * May the route WALK - hold forward without sprint, when that gives a faster overall time through better block
+         * placement? Without it the only ways to slow down are coasting and sneaking, so a route that has to
          * arrive gently at a one-block ledge cannot, and runs into the side of it instead.
          */
         boolean allowWalking = true;
@@ -327,8 +310,7 @@ final class Ap3RoutePlanner {
         /**
          * Why an incomplete plan is incomplete, in the terms that tell the two cases apart: a gate the heuristic
          * cannot reach at all is a world problem (nothing connects the start to it), whereas a gate it CAN reach
-         * with the search still running out of layers is a budget problem. Guessing at which from the outside cost
-         * two rounds of testing on 2026-09-22.
+         * with the search still running out of layers is a budget problem. Guessing at which from the outside wastes test rounds.
          */
         String diagnosis = "";
         /**
@@ -356,9 +338,7 @@ final class Ap3RoutePlanner {
         /** How many jumps this whole path has used - the tie-break that keeps a route on its feet. */
         int jumps;
         /**
-         * How many ticks of this path ran into something hard enough to lose the sprint. killer560 (2026-09-22):
-         * "if it does have to jump up a block, it shouldnt walk to the edge most of the time. It should try to jump
-         * early so it doesnt clip the block so it doesnt lose all of its momentum."
+         * How many ticks of this path ran into something hard enough to lose the sprint.
          * <p>
          * Jumping late and catching the side of the ledge costs the sprint and most of the speed. Usually that also
          * costs ticks and the search avoids it on its own - but not always, and when the tick count ties it had no
@@ -402,7 +382,7 @@ final class Ap3RoutePlanner {
 
     static Plan plan(Ap3RouteMath.RouteState start, List<Gate> gates, List<Blocked> blocked, Terrain terrain,
                      Ap3DiscretePlanner.Model m, Options o) {
-        // The field is the same for every attempt below - same world, same gates, same start - and on killer560's
+        // The field is the same for every attempt below - same world, same gates, same start - and on a large
         // course it is a 145x185 grid with a flood per gate. Building it inside search() meant building it three
         // times over for one plan, which is time the search never got to spend on searching.
         Field field = new Field(start, gates, blocked, terrain, o);
@@ -449,8 +429,7 @@ final class Ap3RoutePlanner {
     }
 
     /**
-     * Several searches, best answer wins. killer560 (2026-09-22): "I really just want it to be 100% be most
-     * optimal... I dont care if it takes me a little bit longer to have to wait for the first run."
+     * Several searches, best answer wins; the best route matters more than a short wait for the first run.
      * <p>
      * A beam search is not exhaustive, so turning its dials up does NOT monotonically improve it - measured across
      * twenty scenarios, a beam of 2400 lost a tick on cases a beam of 1200 got right, and one case at beam 1200
@@ -461,7 +440,7 @@ final class Ap3RoutePlanner {
      * Ap3RouteCache keeps the result.
      * <p>
      * The no-jump search leads so that a route which can be run is found even when a jumping one would be found
-     * sooner; ties then go to whichever uses fewer jumps, which is the preference he asked for, while a strictly
+     * sooner; ties then go to whichever uses fewer jumps, which is the preference for running, while a strictly
      * quicker route still wins on its merits.
      */
     private static Plan portfolio(Ap3RouteMath.RouteState start, List<Gate> gates, List<Blocked> blocked,
@@ -469,10 +448,9 @@ final class Ap3RoutePlanner {
         int[][] configs = {
                 {o.beam * 2, 16, 0},   // on foot, wide: the running answer, given room to be found
                 // Narrow, and therefore DEEP. A beam search spends its budget per layer, so width is bought with
-                // depth, and a route whose payoff is twenty ticks away needs depth above all. Measured on his
-                // two-jump section, 2026-09-23, same world and same terrain: beam 250 solved it in 197 ms while
-                // beam 600 and 1200 both ran 8 seconds and never got past the ledge. Every member here used to be
-                // o.beam or wider, so the one shape that solves this kind of route was the one shape never tried.
+                // depth, and a route whose payoff is twenty ticks away needs depth above all. On a two-jump
+                // section beam 250 solved it in 197 ms while beam 600 and 1200 both ran 8 seconds and never got
+                // past the ledge, so a narrow member has to be in the set.
                 {Math.max(200, Math.min(300, o.beam / 5)), 16, 1},
                 {o.beam, 16, 1},
                 {o.beam * 2, 24, 1},
@@ -483,9 +461,8 @@ final class Ap3RoutePlanner {
         // How much a LONG route has to give up in width to reach the depth it needs.
         //
         // A beam search spends its budget per layer, and a route cannot be found before the search has simulated
-        // as many ticks as the route takes. Measured on killer560's storm section, 2026-09-23, from his own log:
-        // beam 1200 reached 77 layers in 9519 ms - about 123 ms a layer - on a route that turned out to need 97.
-        // It was not close to being found, and it never would have been at any budget he was willing to wait for.
+        // as many ticks as the route takes. Measured on a storm section: beam 1200 reached 77 layers in 9519 ms (about
+        // 123 ms a layer) on a route that needed 97, so it was not close to being found at any usable budget.
         // A layer costs time roughly in proportion to the beam, so the beam that reaches maxTicks is about
         // beam * (layers reached / layers needed); this errs on the wide side of that and leaves a floor, because
         // a beam too narrow to hold the alternatives is its own failure.
@@ -544,10 +521,7 @@ final class Ap3RoutePlanner {
             }
         }
         // A route that never leaves the ground wins outright, even when a jumping one is a tick or two quicker.
-        // killer560 has asked for this more than once and in the strongest terms he has used about any of it:
-        // "if it is fast enough such that it can cross something like a 3 block gap without jumping then it
-        // always should prioritize that over jumping... 99.999999% of the time just running is faster over gaps it
-        // can cross". Comparing ticks first is what let a jumping plan one tick shorter keep winning, and that
+        // Running over a gap it can cross is nearly always faster. Comparing ticks first is what let a jumping plan one tick shorter keep winning, and that
         // margin is inside the noise of a re-plan anyway. Jumping is for gaps that genuinely cannot be run - if no
         // jumpless plan was found, `best` still carries one that does.
         if (noJump != null) {
@@ -558,7 +532,7 @@ final class Ap3RoutePlanner {
         }
         // Nothing could plan it in one go, so stop trying to.
         //
-        // Measured on killer560's own world, 2026-09-22, from the dump of the route that keeps failing: the gap
+        // Measured on a route that kept failing: the gap
         // ALONE plans in 13 ticks, and the hop onto the node two blocks up plans in 12 - but only from a standing
         // start on the ledge between them. Asked for both at once the search never finishes, and handing it a
         // waypoint half way does not help either (tried three, all "reached 1/2 gates, 1.2 blocks out"), because
@@ -606,7 +580,7 @@ final class Ap3RoutePlanner {
      * LANDED ON - which is also the point. A leg that still will not plan gets cut in half again at a point the
      * heuristic picks off its own distance field, and that halfway point is landed on too.
      * <p>
-     * Measured on killer560's world, 2026-09-22, from the dump of the route that kept failing - one node, ten
+     * Measured on a route that kept failing - one node, ten
      * blocks away, over a 3-block gap onto a ledge and then up two: the gap alone plans in 13 ticks and the hop
      * alone in 12, but only from a STANDING START on the ledge, and asked for both at once the search never
      * finishes. Handing it a waypoint it could cross at speed did not help either (three tried, all "reached 1/2
@@ -693,9 +667,7 @@ final class Ap3RoutePlanner {
         lo.beam = Math.min(6000, o.beam * 2);
         lo.budgetMs = Math.max(200, Math.min(leftMs, Math.max(600, o.budgetMs / 2)));
         Field field = new Field(from, leg, blocked, terrain, lo);
-        // Running first here too. This is the path that answered his storm route, and it was handing back plans
-        // with two and four jumps in them - killer560, 2026-09-23: "then when I did it still jumped the 3 block
-        // gap". The jumpless preference lives in portfolio(), which this never goes through, so a leg that could
+        // Running first here too: this path was handing back plans with two and four jumps in them. The jumpless preference lives in portfolio(), which this never goes through, so a leg that could
         // be run was being jumped whenever jumping happened to be a tick quicker. Half the leg's allowance is
         // plenty: with jumps off the search either finds the way across quickly or runs out of places to stand.
         if (o.allowJump) {
@@ -790,8 +762,8 @@ final class Ap3RoutePlanner {
                 break;
             }
             // Goal: the last gate is crossed. Every node in a layer has the same tick count, so taking the first
-            // one expansion order happened to produce was a coin toss between an identical run and jump - which is
-            // exactly what killer560 saw ("Right now sometimes it jumps sometimes it doesnt"). Look at all of them
+            // one expansion order happened to produce was a coin toss between an identical run and jump - which
+            // made the plan sometimes jump and sometimes not. Look at all of them
             // and take the one that stayed on its feet.
             Node goal = null;
             for (Node n : next) {
@@ -834,8 +806,8 @@ final class Ap3RoutePlanner {
                 layersSearched, reach);
         if (field.heuristic(best.s.x, best.s.z, best.s.y, best.group, best.mask, groups, top) >= startLeft - 1e-9) {
             // The search ran out of time without getting anywhere, and the best it has is no closer to the goal than
-            // standing still. Driving that is worse than not driving: killer560's route did exactly this at the top
-            // of a staircase on 2026-09-22 - a near-180 and a sprint back off the stairs, because the partial it was
+            // standing still. Driving that is worse than not driving: one route did exactly this at the top
+            // of a staircase - a near-180 and a sprint back off the stairs, because the partial it was
             // handed happened to close XZ distance fastest by going downhill. An empty plan tells the runner to hold.
             plan.note += " (no progress - not driving it)";
             plan.complete = false;
@@ -852,10 +824,9 @@ final class Ap3RoutePlanner {
      * Ranking purely by {@code f} means ranking by speed, because {@code f} is ticks plus distance over top speed:
      * a state that has deliberately slowed costs more ticks for the same ground and always sorts below a state that
      * has not. That is fine on open floor and fatal on a short hop. Landing on a pad two blocks deep, one block up
-     * and one block away, needs an approach of about 0.5 blocks a tick where killer560 runs at 1.5 - so every state
+     * and one block away, needs an approach of about 0.5 blocks a tick where a fast route runs at 1.5 - so every state
      * that could make the jump was cut, the rest fell in the hole, and the search reported "no route found" having
-     * never tried slowing down. That is his "it just tries to jump toward the node with no regard to it still
-     * being a whole block low": the only approaches it kept were ones going too fast to land.
+     * never tried slowing down: the only approaches it kept were ones going too fast to land.
      * <p>
      * So the beam is shared between speed bands, cheapest first within each. The fast band still gets the lion's
      * share on any tick where nothing else survives, because unused quota is handed back in the second pass.
@@ -972,8 +943,7 @@ final class Ap3RoutePlanner {
             }
         }
         // Coast / sneak-only: no push at all (sneak-only still arms the 0.3x tap for the next tick).
-        // killer560 (2026-09-22): "it should also be able to have no input and effectivley just drift if it thinks
-        // that is most optimal." Coasting on the ground was already here; coasting THROUGH a jump was not, so a
+        // Coasting on the ground was already here; coasting THROUGH a jump was not, so a
         // pure ballistic hop - leave the ground and touch nothing until you land - could not be expressed at all.
         // It is often the cleanest way over a ledge, because air control only bleeds speed you already have.
         tryStep(n, Ap3DiscretePlanner.NONE, n.s.yaw, false, gates, groups, blocked, terrain, m, o, top, out, seen, field);
@@ -1073,8 +1043,7 @@ final class Ap3RoutePlanner {
         // preference belongs where the answer is chosen, not where the search is cut.
         // Clipping IS priced in, unlike jumping, and for the opposite reason: a jump is sometimes the only way
         // across, but running into the world is never required - it cancels the sprint and throws the speed away.
-        // killer560, 2026-09-23: "it is still bumping and it isnt using any normal walks to align it better or
-        // jumping earlier to not bump". Small on purpose. A clip already costs real ticks through the speed it
+        // Small on purpose. A clip already costs real ticks through the speed it
         // takes, so this only has to break the search's indifference, and a route that genuinely must brush a wall
         // has to stay findable - which is exactly what charging JUMPS this way destroyed (see above).
         c.f = c.ticks + field.heuristic(s.x, s.z, s.y, s.vy, group, mask, groups, top)
@@ -1246,9 +1215,8 @@ final class Ap3RoutePlanner {
             java.util.ArrayDeque<Integer> queue = new java.util.ArrayDeque<>();
             // Seed at the gate - but only where the ground is actually AT the gate's height. The field measures XZ
             // only, so seeding the gate's whole column tells the search that standing directly underneath a node is
-            // zero blocks away from it. killer560, 2026-09-22: "it runs and jumps straight at it instead of taking a
-            // detour to go up a few blocks", and the diagnosis line agreed - "best was 13 ticks in and still 0.0
-            // blocks out" while stood on the floor beneath a platform. With the seeding leveled, the floor under
+            // zero blocks away from it, so the search runs straight at it instead of taking a detour up. With the
+            // seeding leveled, the floor under
             // the platform measures its real distance - the whole way round by the stairs - and the detour becomes
             // the cheap thing it actually is.
             boolean seeded = false;
@@ -1305,11 +1273,11 @@ final class Ap3RoutePlanner {
                         if (ni < 0 || nj < 0 || ni >= w || nj >= h || wall[ni * h + nj]) {
                             continue;
                         }
-                        // The field measures the way TO the gate, so the player travels neighbor -> cur. He may
-                        // drop any distance, but he may only rise what he can walk or jump up: without this the
+                        // The field measures the way TO the gate, so the player travels neighbor -> cur. The player may
+                        // drop any distance, but may only rise what he can walk or jump up: without this the
                         // field is flat, and the cheapest way to close the distance to a gate at the top of a
-                        // staircase is to jump OFF the staircase and sprint along the floor below it - which is
-                        // exactly what killer560's route did on 2026-09-22, a near-180 and a jump back down.
+                        // staircase is to jump OFF the staircase and sprint along the floor below it - which a
+                        // real route did: a near-180 and a jump back down.
                         if (floor[cur] - floor[ni * h + nj] > climb) {
                             continue;
                         }
@@ -1321,12 +1289,10 @@ final class Ap3RoutePlanner {
                     }
                 }
                 // ...and over a gap. A cell with nothing to stand on is a hole in this grid, and treating it as a
-                // wall means a course built out of pillars and ledges - killer560's, whose ground profiles read
-                // "X X X X X X X X -4.0 -2.5 ... 5.0" - is almost entirely unreachable to the field. It then falls
+                // wall means a course built out of pillars and ledges is almost entirely unreachable to the field. It then falls
                 // back to straight-line distance, which is admissible but tells the search nothing, so the search
-                // does the only thing an uninformed search can: it heads straight at the node. That is exactly what
-                // he described - "it just tries to jump toward the node with no regard to it still being a whole
-                // block low" - and it is why 47 plans in one session came back INCOMPLETE.
+                // does the only thing an uninformed search can: it heads straight at the node. That is why plans
+                // came back INCOMPLETE on such courses.
                 // So: from a cell on the lip of a hole, reach across it to anywhere a jump could actually land.
                 if (!onLip) {
                     continue;
@@ -1346,11 +1312,11 @@ final class Ap3RoutePlanner {
                         //
                         // This used to break at the first cell that was not a hole, on the reasoning that solid
                         // ground is walked by the ordinary neighbors. That is only true when the walker can
-                        // actually get onto it. Measured on killer560's neo, 2026-09-23: between his node at 121
-                        // and the platform he jumps from at 120 sits a ledge at 122 - two above the platform, so
+                        // actually get onto it. Example: between a node at 121
+                        // and the platform the jump starts from at 120 sits a ledge at 122 - two above the platform, so
                         // unwalkable from it. The flood reached the ledge at len 4 and broke at len 5, so the
                         // platform eight blocks out was never connected, the field collapsed to straight-line,
-                        // and the search ran off the edge every time at exactly 5 ticks in. The jump he makes
+                        // and the search ran off the edge every time at exactly 5 ticks in. The jump
                         // passes straight over that ledge.
                         if (!Float.isNaN(floor[mid]) && floor[mid] > floor[cur] + JUMP_CLIMB) {
                             break; // that is a wall to a jump starting this low, not something to fly over
@@ -1386,7 +1352,7 @@ final class Ap3RoutePlanner {
          * Is this cell, seen from {@code cur}, something a route flies OVER rather than walks through? A cell with
          * no floor is; so is a cell with a floor too far below {@code cur} to climb back out of.
          * <p>
-         * Measured on killer560's two-jump section, 2026-09-23 (ap3-route-failure-2.json): between the ledge at
+         * Example from a two-jump section: between the ledge at
          * 120 and the node at 121 lies a two-block pit with a floor at 112. Because that floor exists, the pit was
          * not a hole to this flood, and because 112 -> 121 is not a climb, the flood stopped dead at the node's
          * edge: every cell on the approach - the pit, the ledge, the gap, the start - read as unreachable and the
@@ -1425,8 +1391,8 @@ final class Ap3RoutePlanner {
                 float best = dist[gate][ci * h + cj];
                 // Widen the ring until something lower turns up. One cell is not enough: the flood JUMPS holes
                 // (see JUMP_CELLS), so at the lip of a gap every neighbor is either the gap or further away, and
-                // a walk that only looks one cell out stops dead there. Measured on killer560's route, 2026-09-22:
-                // every fraction from 0.3 to 0.7 came back with the same point, the near lip of his 3-block gap -
+                // a walk that only looks one cell out stops dead there. Measured on one route:
+                // every fraction from 0.3 to 0.7 came back with the same point, the near lip of a 3-block gap -
                 // which is no use as a place to cut the route in half, because it is before the hard part.
                 for (int r = 1; r <= JUMP_CELLS && bi < 0; r++) {
                     for (int di = -r; di <= r; di++) {
@@ -1467,8 +1433,7 @@ final class Ap3RoutePlanner {
          * <p>
          * This grid holds one surface per column, so the floor beneath a platform and the platform itself are the
          * same cell, and a player stood underneath reads as being AT the node on top of it. That is what sent
-         * killer560's route running under a balcony and jumping at the ceiling instead of round to the stairs -
-         * the diagnosis said "13 ticks in and still 0.0 blocks out" while he was on the floor five blocks below.
+         * a route running under a balcony and jumping at the ceiling instead of round to the stairs.
          * Being ABOVE the surface is ordinary (he is mid-jump); being well below it means this cell's distance is
          * somebody else's, so it is charged for the climb it is hiding. The charge is deliberately steeper than any
          * detour the grid could offer, because the whole point is that walking under the thing must never look
@@ -1498,7 +1463,7 @@ final class Ap3RoutePlanner {
                 out = Math.hypot(g.x - x, g.z - z); // walled in on the grid: fall back, the step check still rules
                 // ...unless the grid knows the way from the start and this is a floor it never reached: then
                 // standing here is standing in a pit. Straight-line distance is SHORTEST from inside a pit next to
-                // the node, which made killer560's pit a sink for the whole beam (see hole()). Only charged when
+                // the node, which made the pit a sink for the whole beam (see hole()). Only charged when
                 // the feet are down on it, or within a jump of it: a state flying over the pit is on its way.
                 if (startKnown[gate] && !Float.isNaN(surface[cell]) && !Double.isNaN(y)
                         && y - surface[cell] < JUMP_CLIMB) {
@@ -1611,14 +1576,13 @@ final class Ap3RoutePlanner {
             // And it has to FINISH on the node, not merely pass through it. An ordinary gate is crossed when the
             // tick's travel intersects its box, which is right for a waypoint you run past - but at speed 1000 a
             // tick covers three blocks, so "crossed" could mean sailing 1.9 blocks beyond the thing you were
-            // supposed to stop on (measured). killer560: "sometimes when it goes to jump to a node it will overshoot
-            // it a ton."
+            // supposed to stop on (measured).
             if (Math.abs(to.x - g.x) > g.halfW + 1.0E-9 || Math.abs(to.z - g.z) > g.halfL + 1.0E-9) {
                 return false;
             }
         }
         if (g.exact && !to.onGround) {
-            // An exact gate is a place to STAND (killer560: "still either on or off of a block"), so passing over it
+            // An exact gate is a place to STAND, so passing over it
             // in mid-air does not count. It also has to be true for the polish to have anything to work with: in the
             // air a yaw is worth 0.02 a tick, so a crossing 0.15 out cannot be pulled onto the point.
             return false;
@@ -1804,7 +1768,7 @@ final class Ap3RoutePlanner {
      * exact gate normally sits ON a block edge - that is the whole point of it - so landing 0.0002 short of the
      * point puts the hitbox in the wrong block and {@link Gate#sameBlocks} throws the answer away. When that
      * happens the target is nudged a hair further from where it landed and solved once more, which costs one extra
-     * solve and lands on the side killer560 asked for.
+     * solve and lands on the side the node was placed on.
      */
     private static boolean polish(Plan plan, Ap3RouteMath.RouteState start, Gate gate, Ap3DiscretePlanner.Model m,
                                   Terrain terrain, int from, int at, Options o,
@@ -1931,9 +1895,8 @@ final class Ap3RoutePlanner {
     };
 
     /**
-     * In the air, closing on the gate you are aiming at: the braking shapes as well. killer560 (2026-09-22):
-     * "sometimes when it goes to jump to a node it will overshoot it a ton, make sure it can do things like press s
-     * to slow it down even faster midair."
+     * In the air, closing on the gate you are aiming at: the braking shapes as well (for example S to slow down
+     * midair, so a jump does not overshoot the node).
      * <p>
      * Every other shape set is forward-only (fw = 1) because forward is what keeps a sprint, so until now the
      * planner had no way to express S at all and a jump that carried too far could only be watched. Air control is

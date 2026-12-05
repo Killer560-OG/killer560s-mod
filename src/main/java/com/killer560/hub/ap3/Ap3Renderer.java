@@ -16,8 +16,7 @@ import com.killer560.hub.compat.McRender;
  * Node markers for the current area's chain: one box per node (the small marker for a 1x1 node, the full trigger
  * box width x length for a sized one - see {@link #renderNodeBox}), an arrow for a WALK / RUN's travel direction, the wall side of an AXIS_ALIGN, a short
  * ray for a LOOK / BOOM, the chain line between consecutive nodes, the active node in its own color, and 1-based
- * labels. Nodes stacked on the same spot get their labels lifted one step each (killer560: "Nodes stacked in the
- * same spot must draw their labels at different heights so they can be told apart").
+ * labels. Nodes stacked on the same spot get their labels lifted one step each so they can be told apart.
  * <p>
  * Everything is depth-tested against the world and drawn through {@link WorldRenderUtils} only. Any exception is
  * caught by the feature's render hook, which disables the feature instead of taking the frame down.
@@ -73,7 +72,7 @@ public final class Ap3Renderer {
                 case LOOK, BOOM, BLOCK -> renderLookRay(ctx, node, c, alpha, thickness);
                 case PATH -> {
                     if (node.hasDir) {
-                        // The heading the route must cross at - a Path node has no yaw of its own (2026-10-06).
+                        // The heading the route must cross at - a Path node has no yaw of its own.
                         renderArrow(ctx, node, (float) node.dirDeg, c, alpha, thickness);
                     }
                 }
@@ -124,8 +123,7 @@ public final class Ap3Renderer {
     }
 
     /**
-     * "#3 Align 3x3" with each part behind its own toggle: the 1-based number (killer560: "the very first node
-     * is 1 the second is 2 and so on"), the type name, and the per-type detail. Empty when every part is off, so
+     * "#3 Align 3x3" with each part behind its own toggle: the 1-based number, the type name, and the per-type detail. Empty when every part is off, so
      * the caller draws nothing rather than a blank label.
      */
     static String label(Ap3Config cfg, int number, Ap3Node node) {
@@ -207,12 +205,10 @@ public final class Ap3Renderer {
     }
 
     /**
-     * The node's ONE box, always at the EXACT trigger size, centered on the node. killer560 (2026-09-21): "if I go to
-     * 1 1 then nothing changes visually ... If I go bigger than 1 1 it does though" - a default-size node used to
-     * draw a fixed 0.5-wide marker whatever its real box was, so 0.5x0.5 and 1x1 looked the same; now what is drawn
-     * is what {@link Ap3Node#contains} tests. Fixed in world space and ALWAYS square to the block grid
-     * ({@link Ap3Node#boxYaw()} - killer560, 2026-09-21: a walk placed at an angle is "squared to a block face like
-     * the align does, but have that arrow facing away"), never on the player's position or facing. A real AABB, so
+     * The node's ONE box, always at the EXACT trigger size, centered on the node. What is drawn is what
+     * {@link Ap3Node#contains} tests (no fixed-size marker). Fixed in world space and ALWAYS square to the block grid
+     * ({@link Ap3Node#boxYaw()}; a walk placed at an angle is squared to a block face like the align, the arrow
+     * keeps the heading), never on the player's position or facing. A real AABB, so
      * the active node's fill works for every type; the arrow ({@link #renderArrow}) keeps the true heading.
      */
     private static void renderNodeBox(LevelRenderContext ctx, Ap3Node node, boolean active, double height,

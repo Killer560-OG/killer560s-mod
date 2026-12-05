@@ -7,24 +7,11 @@ import net.minecraft.util.Mth;
 import org.slf4j.Logger;
 
 /**
- * One auto puzzle's free camera for its WHOLE run - the state AP3 puts him in: the real body turns to every aim (that
- * is what the server sees, and it is unchanged), while the camera stays on a held view that only his mouse steers
- * ({@link ViewFreeze}, drawn by {@code Ap3ViewYawMixin}, steered by {@code Ap3MouseYawMixin}).
- * <p>
- * killer560, 2026-10-06: "make higher lower blaze enter a free cam state right now it just snaps my camera around
- * everywhere. It should be the same state used for ap3." Every rotation did take a {@link ViewFreeze} lease, but the
- * lease is 400 ms and nothing renewed it between rotations: a Blaze shot waits out the arrow's flight plus the shoot
- * cooldown (often longer), and an etherwarp reposition waits up to two seconds for the landing. Each time it lapsed the
- * camera dropped onto the body - already facing the last blaze - and the next hold re-captured THAT as the view; Auto
- * Blaze's room-center seed then grabbed the lapsed lease every tick and threw his mouse-steered view back to the center.
- * The result was a camera that jumped to every target. The same lease-per-rotation pattern was in Auto Beams, Auto Ice
- * Path, Auto Ice Fill and Auto Water (whose only turns are reposition warps), so they all hold one of these now.
- * <p>
- * Use: {@link #engage} BEFORE the run's first rotation (so the held view is where he was looking), {@link #keep} on
- * every tick of the run whatever else that tick does, and {@link #release} when the run ends or is canceled, which
- * turns the body back under the held view first so the hand-back is invisible - the same thing AP3's view freeze and
- * {@code util/BodyAim} do. A run that stops calling {@link #keep} (it threw, or the auto was switched off by a path
- * that skipped its reset) still loses the camera on its own when the lease lapses.
+ * One auto puzzle's free camera for its WHOLE run (the state AP3 uses): the real body turns to every aim while the camera
+ * stays on a held view only his mouse steers ({@link ViewFreeze}). A per-rotation lease lapsed between rotations and
+ * threw the camera around.
+ * <p>Use: {@link #engage} before the first rotation, {@link #keep} every tick of the run, {@link #release} when it
+ * ends (the body turns back under the held view first). Without {@link #keep} the lease lapses on its own.
  */
 final class FreeCam {
 
@@ -52,9 +39,8 @@ final class FreeCam {
     }
 
     /**
-     * Whether an auto puzzle holds the camera right now. The puzzle autos' click turn ({@code AutoPuzzleUtil.TURN}) asks
-     * this: under one of these the hold is the auto's OWN, so the turn for its click goes at once instead of waiting for
-     * "whoever else is turning him" (util/TurnFirst's 10-tick foreign wait, which held Auto Water's levers 11 ticks late).
+     * Whether an auto puzzle holds the camera right now. The puzzle autos' click turn asks this: the hold is the auto's
+     * own, so the turn goes at once instead of waiting out util/TurnFirst's 10-tick foreign wait.
      */
     static boolean anyEngaged() {
         return engagedCount > 0;
@@ -95,8 +81,7 @@ final class FreeCam {
     }
 
     /**
-     * Ends the run's free camera: the body turns back under the view he is looking at (an ordinary rotation, reported
-     * in the next movement packet like any mouse turn - the yaw stays on his running value, the pitch within +-90),
+     * Ends the run's free camera: the body turns back under the view he is looking at (an ordinary reported rotation),
      * then the camera is let go, so nothing on screen moves.
      */
     void release(LocalPlayer player) {
@@ -107,8 +92,7 @@ final class FreeCam {
         engagedCount = Math.max(0, engagedCount - 1);
         float viewYaw = ViewFreeze.viewYaw();
         float viewPitch = ViewFreeze.viewPitch();
-        // The body stays on its own running yaw (93-solve-higherblaze: body 267.9 against a view of -92.1); giveBackBody
-        // shifts the hand sway by the same whole turns, as AP3's releaseView does.
+        // The body stays on its own running yaw; giveBackBody shifts the hand sway by the same whole turns, as AP3's releaseView does.
         ViewFreeze.giveBackBody(player);
         ViewFreeze.release();
         LOGGER.info("[AutoPuzzles] {}: free camera released (body turned back under view {}/{}, {} still engaged) tick={}",
@@ -118,15 +102,14 @@ final class FreeCam {
     }
 
     /**
-     * Passes the held camera straight to {@code next} without letting go of it: the view stays exactly where it is and
-     * {@code next}'s run carries on from it (Auto Blaze back from a missed final volley's secret trip to shooting again).
-     * A release here and an engage there would drop the hold for a moment and let {@code next} pick a view of its own.
+     * Passes the held camera straight to {@code next} without letting go, so {@code next} carries on from the same view
+     * instead of picking its own.
      */
     void handTo(FreeCam next, LocalPlayer player) {
         if (!engaged) {
             return;
         }
-        next.engage(player); // the lease is still held, so next keeps the view on screen
+        next.engage(player);
         engaged = false;
         engagedCount = Math.max(0, engagedCount - 1);
         LOGGER.info("[AutoPuzzles] {}: free camera handed to {}", tag, next.tag);

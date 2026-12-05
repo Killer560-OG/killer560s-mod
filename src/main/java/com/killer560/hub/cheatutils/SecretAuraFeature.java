@@ -29,35 +29,25 @@ import java.util.Set;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * Secret Aura - interacts (no rotation) with secret chests, levers and Wither Essence skulls in reach, ported:
+ * Secret Aura - interacts (no rotation) with secret chests, levers and Wither Essence skulls in reach:
  * <ul>
  * <li>Candidates: CHEST / TRAPPED_CHEST, LEVER, and skulls that {@link SecretsFeature#isWitherEssence} or
  * {@link SecretsFeature#isRedstoneKey} confirms by skin profile id; and, once a key skull in reach has gone (picked up),
  * the room's REDSTONE_BLOCK once, to put the key on it (Place Redstone Key).
- * <li>Nearest candidate within range: chests and levers 4.5 eye to block BOX (the reference 6.2 to the center, which the
- * server refused past 4.5); essence skulls the 4.7 eye to block CENTER (3.8-4.2 to the box), and never past
- * the 4.5 box cap either. Every click also waits out ActionGate's 20-tick world-change settle (the reference AuraManager).
- * <li>the "click delay": a block must have been in range for the cooldown before its first click; a global
- * cooldown also spaces consecutive clicks. A retry is allowed once after 1s if the click didn't take (chest
- * never opened / lever didn't flip / skull still there), then the block is done for the run.
- * <li>Done detection: chest open-ness &gt; 0, lever POWERED changed (incl. flipped by a teammate), essence
- * skull removed. Everything resets on world change / leaving the dungeon / a live map reset (a new run, which
- * includes every sim rebuild - the same room rebuilt puts its secrets back on the same blocks).
- * <li>the reference room skips via LiveMap's current room: Three Weirdos (wrong chest fails the puzzle) skipped
- * entirely; no levers in Water Board / Tic Tac Toe; nothing in Water Board and no chest in Lower / Higher Blaze
- * until that puzzle reads solved or failed on the tab list, or its room is cleared on the map (the
- * mid-solve checks, 2026-10-12). The conditional Ice Path / Ice Fill / Teleport Maze
- * checks need room-relative coordinates, so those rooms are skipped entirely instead (conservative).
- * <li>Boss: nothing, unless "In Boss" is on - then ONLY the hardcoded F7 P3 levers (with a
- * "Not Activated" stand above). Never the six S2 Lights levers, in boss or not, on an F7/M7 run: they are the Lights
- * Device's own feature since 2026-10-15 ({@code lightsdevice.LightsDeviceFeature}, killer560: "it should not be impacted
- * by other auras"), so Secret Aura neither clicks them nor competes for them, whatever either switch says.
- * <li>Never while a screen is open (the reference "In container" default off), while sneaking (optional), or while
- * holding a configured item.
- * <li>While an Auto Routes route runs, only on a node waiting for secrets ({@code RouteExecutor.secretAuraMayClick},
- * killer560 2026-10-16); with no route running it works as above.
- * <li>Never while Auto Clear is killing with no route running ({@code AutoClearFeature.holdsSecretClicks}, killer560
- * 2026-10-20): a secret it took then was one the room's route later waited for.
+ * <li>Nearest candidate within range: chests and levers 4.5 eye to block BOX; essence skulls 4.7 eye to block CENTER, never
+ * past the 4.5 box cap. Every click also waits out ActionGate's 20-tick world-change settle.
+ * <li>Click delay: a block must have been in range for the cooldown before its first click; a global cooldown also spaces
+ * clicks. One retry after 1s if the click didn't take, then the block is done for the run.
+ * <li>Done detection: chest open-ness &gt; 0, lever POWERED changed (incl. by a teammate), skull removed. Everything resets
+ * on world change, leaving the dungeon or a live map reset (a new run, including every sim rebuild).
+ * <li>Room skips via LiveMap's current room: Three Weirdos entirely; no levers in Water Board / Tic Tac Toe; nothing in
+ * Water Board and no chest in Lower / Higher Blaze until the puzzle reads solved or failed on the tab list or its room is
+ * cleared on the map. Ice Path / Ice Fill / Teleport Maze need room-relative coordinates, so they are skipped entirely.
+ * <li>Boss: nothing, unless "In Boss" is on - then ONLY the hardcoded F7 P3 levers (with a "Not Activated" stand above).
+ * Never the six S2 Lights levers ({@code lightsdevice.LightsDeviceFeature}'s own), whatever either switch says.
+ * <li>Never while a screen is open, while sneaking (optional), or while holding a configured item.
+ * <li>While an Auto Routes route runs, only on a node waiting for secrets ({@code RouteExecutor.secretAuraMayClick}).
+ * <li>Never while Auto Clear is killing with no route running ({@code AutoClearFeature.holdsSecretClicks}).
  * </ul>
  * Click is the {@code SimonSaysFeature#sendNoRotateInteract} precedent: {@code gameMode.useItemOn} with a
  * synthetic {@link BlockHitResult}.
@@ -186,7 +176,7 @@ public final class SecretAuraFeature {
 
     /**
      * Ticks the aura has held one in-reach target back for want of a look that reaches it (body turning, reach), 0 when it
-     * is not (ap-solo293-1122: Auto Secret leaves a route whose secret await the aura cannot meet rather than stand on it).
+     * is not.
      */
     public static long stuckTicks() {
         long now = tickNow();
@@ -225,9 +215,7 @@ public final class SecretAuraFeature {
 
     /**
      * The body turn for a secret the reported look does not reach (see util/TurnFirst); the camera never moves. Auto Secret's
-     * held first warp (ClearExecutor.heldAtStart) holds the camera while it waits for this very click and turns nobody, so
-     * it is no foreign turn to wait out: the 10-tick foreign wait held every last-node chest click until the 20-tick cap
-     * (lastsecret-cap-1125, Flags/Rails in testkit 147).
+     * held first warp (ClearExecutor.heldAtStart) turns nobody, so it is no foreign turn to wait out.
      */
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst(() -> { },
             com.killer560.hub.livemap.autoclear.ClearExecutor::heldAtStart).aura();
@@ -236,10 +224,9 @@ public final class SecretAuraFeature {
     private static boolean lookOnly;
 
     /**
-     * Auto Routes landed on a node that awaits a secret (arwarp20-1202). This aura ticks before the route, so it saw the node
-     * a tick later, waited one more for the route's camera hold, turned and clicked the tick after (his 12-02 floors: 81 of
-     * 156 turned clicks held 2 ticks, all on such a node). The body turns in the landing's own tick and the click goes the
-     * next. Not with keys held: those looks go by {@code PacketLook}. Client thread.
+     * Auto Routes landed on a node that awaits a secret. This aura ticks before the route, so it would see the node a tick
+     * late: the body turns in the landing's own tick and the click goes the next. Not with keys held (those looks go by
+     * {@code PacketLook}). Client thread.
      */
     public static void turnAhead(Minecraft client) {
         if (com.killer560.hub.util.TurnFirst.anyTurnOut() || com.killer560.hub.util.PacketLook.keysHeld(client.player)
@@ -260,13 +247,8 @@ public final class SecretAuraFeature {
             TURN.tick(client.player);
         }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
-        // A NEW RUN, not only a new world. The done-set is keyed by block position, and a rebuilt room puts its
-        // secrets back on exactly the same blocks. killer560 (2026-10-06, Map Logger, sim): "I would regenerate
-        // the same room I had a route in and the secret aura wasn't working really after the first run through" -
-        // every rebuild of Museum happens inside the one sim world, so a reset keyed on the level alone never
-        // fired and every chest and lever of run 1 still read "done". The live map's reset generation is bumped
-        // on everything that starts a run - a world change, entering a dungeon, a sim floor being published - so
-        // it is the run boundary the done-set belongs to, on Hypixel and in the sim alike.
+        // A NEW RUN, not only a new world: the done-set is keyed by block position and a rebuilt room (the sim) puts its
+        // secrets back on the same blocks. The live map's reset generation is the run boundary.
         int generation = LiveMapFeature.resetGeneration();
         if (RUN.newRun(client.level)) {
             lastGeneration = generation;
@@ -296,9 +278,7 @@ public final class SecretAuraFeature {
             }
             updateDone(client, now);
         }
-        // In a dungeon only (fps-auto-1015): it walked every block entity within 10 blocks each tick in the hub and on
-        // islands too, and whatever it found there is wiped by the reset that entering a dungeon brings (a new world
-        // or a map reset generation) before anything reads it.
+        // In a dungeon only: whatever it found elsewhere is wiped by the reset entering a dungeon brings.
         if (inDungeon && client.level != null && client.player != null && cfg.isSecretAuraEnabled()) {
             watchKeys(client);
         }
@@ -309,8 +289,7 @@ public final class SecretAuraFeature {
         } else if (client.level == null || client.player == null || client.gameMode == null) {
             gate = "no-player";
         } else if (!CheatUtils.isOnDungeonServer(client) && !inSim(client)) {
-            // Or the dungeon sim. killer560 (2026-10-04): "My secret auras are not working on sim." The sim is
-            // a singleplayer world, so getCurrentServer() is null and this gate refused every tick there.
+            // Or the dungeon sim: a singleplayer world, so getCurrentServer() is null.
             gate = "not on hypixel/p3sim/sim";
         } else if (!inDungeon) {
             gate = "not in dungeon";
@@ -322,7 +301,7 @@ public final class SecretAuraFeature {
             gate = "holding paused item";
         }
         if (gate != null) {
-            // Review fix (2026-09-15): skip the room/boss lookups entirely while gated (incl. disabled).
+            // Skip the room/boss lookups entirely while gated (incl. disabled).
             if (!gate.equals(lastGateLogged)) {
                 logGate(gate, "holding paused item".equals(gate) && client.player != null
                         ? "held=" + CheatUtils.plainName(client.player.getMainHandItem()) : "");
@@ -378,15 +357,13 @@ public final class SecretAuraFeature {
         double bestDist = Double.MAX_VALUE;
         Set<Long> seenNow = SEEN_NOW;
         seenNow.clear();
-        // A route node standing on its await for this very click (ar-confirm-1129): no in-range wait before the first click.
+        // A route node standing on its await for this very click: no in-range wait before the first click.
         boolean routeWaits = com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
-        // A boss lever while an AP3 route runs has no time for the click delay: it is in reach for about three ticks, and the
-        // delay (real time, 100 ms by default) ate two of them, so S3's low lever 2,122,55 went out of reach unclicked
-        // (s3lowlever-1202). One interaction a tick (ActionGate) and the attempt retry still pace it.
+        // A boss lever while an AP3 route runs has no time for the click delay (it is in reach for about three ticks);
+        // ActionGate's one interaction a tick and the attempt retry still pace it.
         boolean ap3Running = inBoss && com.killer560.hub.ap3.Ap3Executor.isRunning();
-        // Ask each chunk section under the cube whether it can hold anything classify() answers for, the way Secret
-        // Waypoints' lever scan does: a section that cannot is skipped block by block, in the same order as before, so
-        // the pick (and its tie-break) is unchanged while ~1,300 block reads a tick become a few palette checks.
+        // Ask each chunk section under the cube whether it can hold anything classify() answers for; one that cannot is
+        // skipped, so the pick (and its tie-break) is unchanged while ~1,300 block reads a tick become a few palette checks.
         ScanCube cube = new ScanCube(client.level, min, max);
         for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
             // The block first: done.contains boxes the key (a Long per block of the cube, ~33 KB a tick)
@@ -409,9 +386,7 @@ public final class SecretAuraFeature {
             if (state.getBlock() == Blocks.LEVER && !inBoss) {
                 leverInitialState.putIfAbsent(key, state.getValue(LeverBlock.POWERED));
             }
-            // To the block's nearest point, not its center - the measure the server itself uses. See
-            // BlockHits.boxDistanceSq: comparing center distance against a range capped at vanilla's 4.5
-            // made the effective reach nearer 4.0 and dropped clicks the server would have taken.
+            // To the block's nearest point, not its center - the measure the server uses (BlockHits.boxDistanceSq).
             double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
             if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
                 // A skull goes by its CENTER, the 4.7 (see CheatUtilsConfig.MAX_AURA_SKULL_RANGE), and still never
@@ -470,51 +445,34 @@ public final class SecretAuraFeature {
                     + cfg.getAuraCooldownMs() + " target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // STANDS DOWN WHILE THE INTERACTIVE MAP IS TRAVELING. killer560 (2026-09-27): "For the aura make those
-        // turn off while using the interactive map... if the etherwarp is pathinding to a start node it cannot
-        // hit a random node halfway through my secret route and start doing the secret route midway through it
-        // should only start from the start node."
-        //
-        // Auto Routes already refuses to START anywhere but a start node after a map teleport (its
-        // mapArrivalGuard), but this aura is not Auto Routes - it grabs whatever secret comes into range, so
-        // etherwarping ACROSS a room would have it collecting on the way past and leaving the route half done
-        // from the middle. isBusy() covers the whole trip: searching, queued, executing, and the completion sync.
-        // Placed here rather than at the top of the tick so the bookkeeping above still runs and nothing is
-        // mis-remembered as attempted while it is held back.
-        // A trip held at its start (Auto Secret's last-node wait) has not moved him: he is still in the room whose
-        // last secret is being waited for, and standing down here is what made that wait never end (2026-10-15).
+        // Stands down while the interactive map is traveling (isBusy() covers the whole trip): this aura grabs whatever
+        // secret comes into range, so etherwarping across a room would leave a route half done. Placed here so the
+        // bookkeeping above still runs. A trip held at its start (Auto Secret's last-node wait) has not moved him, so
+        // it does not stand down.
         if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
                 && !com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart()) {
             logHeld("mapTravel", "interactive map trip running target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // Nor while Auto Routes' Kill Mimic is at work: it aims the camera straight down, and the aura's own turn (and
-        // its hand-back) moved that aim - in legit mode the Hyperion then went off at pitch 50.9 and teleported him at
-        // the mimic (2026-10-11, testkit 96-ar-644/651).
+        // Nor while Auto Routes' Kill Mimic is at work: it aims the camera straight down and the aura's turn would move it.
         if (com.killer560.hub.autoroutes.MimicKiller.isBusy()) {
             logHeld("mimic", "Kill Mimic is busy target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // Nor while Auto Routes runs, except on a node waiting for secrets (killer560, 2026-10-16: "If it is not on an
-        // await node it should never be able to grab a chest or skull or flick a lever"). Every click of this aura goes
-        // through here - chests (the mimic's trapped chest too), levers, essence and key skulls, the key's placing - and
-        // nothing is turned or booked as attempted before it, so a held-back secret is simply picked again on the await
-        // node. Item pickups are walking, not this aura.
+        // Nor while Auto Routes runs, except on a node waiting for secrets. Every click of this aura goes through here and
+        // nothing is turned or booked as attempted before it, so a held-back secret is picked again on the await node.
         if (!com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()) {
             logHeld("route", "Auto Routes running and not on a secret-await node target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // Nor while Auto Clear kills (killer560, 2026-10-20): a secret it took then is one the route through that room
-        // later found gone and waited for. Secret clicks are for a route (the gate above) or Auto Secret's routes.
+        // Nor while Auto Clear kills: a secret taken then is one the room's route later waits for.
         if (com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks()) {
             logHeld("autoClear", "Auto Clear is killing mobs (no route running) target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // A Shadow Assassin leaping at him (util/ShadowAssassinLeap): the client's world border leaves the secret outside
-        // it, so vanilla would refuse the click before sending it - and booked as an attempt, two refusals a second apart
-        // used to give the chest up for the run while an Auto Routes await waited for it forever (killer560, 2026-10-20).
-        // Held instead, with nothing booked: it goes on the first tick the border lifts. Past HOLD_MAX_MS the border is no
-        // leap's, and the click goes as it always did (refused, and counted against MAX_ATTEMPTS).
+        // A Shadow Assassin leap (util/ShadowAssassinLeap) leaves the secret outside the client's world border, so vanilla
+        // would refuse the click. Held with nothing booked until the border lifts; past HOLD_MAX_MS the click goes anyway
+        // (refused, and counted against MAX_ATTEMPTS).
         if (holdForBorder(client, bestPos, bestKind, now)) {
             return;
         }
@@ -525,11 +483,10 @@ public final class SecretAuraFeature {
                     + bestKind + "@" + xyz(bestPos));
             return;
         }
-        // A secret the look the server was told about does not reach - one behind him - is clicked with the BODY
-        // turned to it: turned this tick, clicked next tick once the movement packet has reported it, given back the
-        // tick after. Clicked as it was, a lever behind him drew GrimAC RotationPlace (testkit 419, 2026-10-07).
-        // The Redstone Key's node is struck only on a face open to AIR (killer560, 2026-10-12); every other secret on the
-        // face the eye-to-center ray meets.
+        // A secret the look the server was told about does not reach is clicked with the BODY turned to it: turned this
+        // tick, clicked next tick once the movement packet has reported it, given back the tick after (else GrimAC
+        // RotationPlace). The Redstone Key's node is struck only on a face open to AIR; every other secret on the face the
+        // eye-to-center ray meets.
         boolean node = "redstoneNode".equals(bestKind);
         BlockHitResult hit = node
                 ? com.killer560.hub.util.BlockHits.exposedSurface(client.level, bestPos, client.player.getEyePosition())
@@ -538,10 +495,9 @@ public final class SecretAuraFeature {
             logHeld("noFace", "Redstone block has no face open to air from here pos=" + xyz(bestPos));
             return; // no exposed face from here: never click a face against another block
         }
-        // The click's look must also enter the block's full cube within the interaction range (TurnFirst.readyBlock, GrimAC
-        // RotationPlace). The aim at the middle can miss that while the box is in reach: a chest 4.40 away whose middle-aim
-        // entered its cube at 4.56 kept the body turned there for good and the route's await never met (ap-solo293-1122).
-        // Then the ray that enters soonest (BlockHits.best, as Lever Aura), or nothing turned while even that is beyond.
+        // The click's look must also enter the block's full cube within the interaction range (TurnFirst.readyBlock). The
+        // aim at the middle can miss that while the box is in reach, so then the ray that enters soonest (BlockHits.best),
+        // or nothing turned while even that is beyond.
         double reachCap = client.player.blockInteractionRange();
         if (!node && hit != null && com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
             hit = com.killer560.hub.util.BlockHits.best(client.level, bestPos, client.player.getEyePosition());
@@ -570,8 +526,7 @@ public final class SecretAuraFeature {
             return;
         }
         // A skull or the key's redstone block is no vanilla interaction, so Hypixel fires the held item's right click
-        // ability on it: with the Aspect of the Void that is Instant Transmission ("There are blocks in the way!"), which
-        // moved him a block off the route's node and ate the warp sent after it (his Redstone Crypt #4, 2026-12-03 15:17).
+        // ability on it (with the Aspect of the Void, Instant Transmission).
         int safeSlot = skullClick(bestKind) ? safeClickSlot(client.player) : -1;
         if (safeSlot >= 0 && safeSlot != client.player.getInventory().getSelectedSlot()
                 && com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
@@ -591,14 +546,8 @@ public final class SecretAuraFeature {
         lastClickKey = "chest".equals(bestKind) ? key : null;
         lastClickWindows = com.killer560.hub.util.ChestWindows.count();
 
-        // A SURFACE hit, not the block's center with a hardcoded east face.
-        //
-        // Measured 2026-09-28 against a live GrimAC: clicking a lever at 4.50 blocks - inside vanilla's own
-        // limit, and accepted by the server - drew a PositionPlace violation every single time, because the hit
-        // was a point INSIDE the block on a face the player was not looking at. No raycast can produce that.
-        // Breaker Aura, which has always clipped its hit from the eye through the shape, measured clean over
-        // hundreds of interactions in the same harness. See BlockHits.
-        // (the surface found above for the turn: nothing since moves the eye or the world.)
+        // A SURFACE hit (the one found above for the turn), never a point inside the block: GrimAC draws PositionPlace
+        // for a hit no raycast could produce. See BlockHits.
         if (hit == null) {
             LOGGER.info("[SecretAura] click skipped: no outline to strike kind={} pos={} attempt={} tick={}", bestKind,
                     xyz(bestPos), count, tickNow());
@@ -632,8 +581,7 @@ public final class SecretAuraFeature {
         return "essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind);
     }
 
-    /** The slot such a click goes from (killer560, 2026-10-19: "whenever it has to click on a wither essence it swaps to
-     *  my dungeon breaker"): the Dungeon Breaker, else an empty slot, else -1 (the click stays on the held item). */
+    /** The slot such a click goes from: the Dungeon Breaker, else an empty slot, else -1 (the click stays on the held item). */
     private static int safeClickSlot(net.minecraft.client.player.LocalPlayer player) {
         int slot = com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlotById(player,
                 com.killer560.hub.autoroutes.ItemIdentity.BREAKER_ID);
@@ -734,20 +682,19 @@ public final class SecretAuraFeature {
             return chestsAllowed ? "chest" : null;
         }
         if (block == Blocks.LEVER) {
-            // A dummy lever (Red Blue's two in the cage nook, killer560 2026-10-17) is never a secret.
+            // A dummy lever (Red Blue's two in the cage nook) is never a secret.
             return leversAllowed && !com.killer560.hub.secrets.DummyLevers.isDummy(pos) ? "lever" : null;
         }
         if (block instanceof AbstractSkullBlock) {
-            // Hypixel's essence skull profile, in the sim too: the sim places the same skull (SimSecrets), so
-            // there is one rule and no sim branch.
+            // Hypixel's essence skull profile, in the sim too (SimSecrets places the same skull).
             if (cfg.isAuraEssence() && SecretsFeature.isWitherEssence(client.level, pos)) {
                 return "essence";
             }
-            // The reference clicks the Redstone Key's skull too, at the same skull range (killer560, 2026-10-12).
+            // The Redstone Key's skull is clicked too, at the same skull range.
             return cfg.isAuraRedstoneKey() && isLooseKey(client, pos) ? "redstoneKey" : null;
         }
-        // The key's target: the room's redstone block, the rule (it clicks a REDSTONE_BLOCK once the key skull is
-        // gone). Only with a key found and not yet placed, and never with a block in hand - that click would place it.
+        // The key's target: the room's redstone block, only with a key found and not yet placed, and never with a block in
+        // hand (that click would place it).
         if (block == Blocks.REDSTONE_BLOCK && keyFound && cfg.isAuraPlaceRedstoneKey()
                 && !(client.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.BlockItem)
                 && com.killer560.hub.util.BlockHits.exposedSurface(client.level, pos, client.player.getEyePosition()) != null) {
@@ -756,14 +703,13 @@ public final class SecretAuraFeature {
         return null;
     }
 
-    /** How far a Redstone Key skull is watched for being picked up, eye to skull center (killer560, 2026-10-12). */
+    /** How far a Redstone Key skull is watched for being picked up, eye to skull center. */
     static final double KEY_WATCH_RANGE = 10.0;
 
     /**
      * The key counts as found when a key skull within {@link #KEY_WATCH_RANGE} of the eye goes - picked up by him or by
-     * anyone (the reference watches the same, a skull turning to air, within ~6.3). Skulls are block entities, so the chunks around
-     * him are asked for theirs rather than every block in a 21-block cube. One that leaves the range while still there
-     * is forgotten: its later pickup is not counted (848: 9 blocks counts, 11 does not).
+     * anyone. Skulls are block entities, so the chunks around him are asked for theirs rather than every block in a
+     * 21-block cube. One that leaves the range while still there is forgotten.
      */
     /** {@code Vec3.atCenterOf(p).distanceToSqr(eye)} without the Vec3: the same subtractions and sum. */
     private static double centreDistSq(BlockPos p, Vec3 eye) {
@@ -810,19 +756,17 @@ public final class SecretAuraFeature {
     }
 
     /**
-     * A Redstone Key skull still to be picked up - not one already PLACED on its redstone block. Without this the aura
-     * picked the key straight back up off the block it had just put it on (testkit 848's first run: two uses, no key
-     * left on the block).
+     * A Redstone Key skull still to be picked up - not one already PLACED on its redstone block, which the aura would
+     * otherwise pick straight back up.
      */
     private static boolean isLooseKey(Minecraft client, BlockPos pos) {
         return SecretsFeature.isRedstoneKey(client.level, pos)
                 && client.level.getBlockState(pos.below()).getBlock() != Blocks.REDSTONE_BLOCK;
     }
 
-    /** The reference {@code isBossBlock}: P3 lever with a "Not Activated" stand above (the Lights levers never reach here). */
+    /** A boss block: P3 lever with a "Not Activated" stand above (the Lights levers never reach here). */
     private static boolean isBossLeverClickable(Minecraft client, BlockPos pos, BlockState state) {
-        // In Boss's own lever clicking owns S2's two section levers while its Section Levers option is on - don't
-        // double-click them here: its whole point is clicking each of them exactly once.
+        // In Boss's own lever clicking owns S2's two section levers while its Section Levers option is on: never double-click them.
         if (com.killer560.hub.leveraura.LeverAuraFeature.owns(pos) || !BOSS_LEVERS.contains(pos)) {
             return false;
         }
@@ -869,19 +813,17 @@ public final class SecretAuraFeature {
     /**
      * The secret this aura is still taking from where he stands, or null: a chest, lever or skull it would click, in its
      * range, not yet seen taken (chest open, lever flipped, skull gone) and not given up on. {@code clickedOnly}: only one
-     * it has already clicked - a click on its way to the server, not yet answered. For Auto Secret, which must not leave a
-     * room while its last secret is in the aura's hands (killer560, 2026-10-15: "it will leave a room before a secret is
-     * grabbed and registered"). The aura's persistent gates apply (switch, options, range, room skips, held-item pause);
-     * the momentary ones (a container, sneaking, the map's warp held at the start) do not: they pass.
+     * it has already clicked, not yet answered. For Auto Secret, which must not leave a room while its last secret is in
+     * the aura's hands. The aura's persistent gates apply (switch, options, range, room skips, held-item pause); the
+     * momentary ones (a container, sneaking, the map's warp held at the start) pass.
      */
     public static String takingInReach(Minecraft client, boolean clickedOnly) {
         return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, false);
     }
 
     /**
-     * {@link #takingInReach} for a room he is about to leave: an essence already clicked is not waited for. Hypixel takes
-     * the skull about 1.1 s after the click wherever he stands then (acgaps2-1121, his 11-21 log: 1093-1247 ms, after Auto
-     * Secret had waited its 20 ticks for nothing), so the count catches up on its own.
+     * {@link #takingInReach} for a room he is about to leave: an essence already clicked is not waited for (Hypixel takes
+     * the skull about 1.1 s after the click wherever he stands, so the count catches up on its own).
      */
     public static String takingBeforeLeaving(Minecraft client, boolean clickedOnly) {
         return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, true);
@@ -959,8 +901,7 @@ public final class SecretAuraFeature {
                 continue;   // flipped
             }
             double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
-            // The redstone node too, once a key is found (killer560, 2026-10-16: the placing is the room's key secret,
-            // so Auto Secret must not leave with the key found and not yet put in); the tick's own skull measure.
+            // The redstone node too, once a key is found (the placing is the room's key secret); the tick's own skull measure.
             if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
                 if (Vec3.atCenterOf(pos).distanceToSqr(eye) > skullRangeSq || distSq > capSq) {
                     continue;
@@ -982,8 +923,8 @@ public final class SecretAuraFeature {
 
     /**
      * The server opened a container window that Auto Close Chest closed before it was shown: the chest our click was
-     * for opened. Without it a chest clicked with Auto Close Chest on was never seen taken (no screen, and the lid can
-     * be shut again before a tick reads it) and Auto Secret waited out its whole limit (147, 2026-10-15). Any thread.
+     * for opened. Without it such a chest was never seen taken (no screen, and the lid can shut before a tick reads it).
+     * Any thread.
      */
     public static void noteWindowOpened() {
         windowOpenedAtMs = com.killer560.hub.blink.BlinkCharge.nowMs();
@@ -1093,8 +1034,7 @@ public final class SecretAuraFeature {
 
     /**
      * Why Secret Aura would NOT open a chest {@code minReach} blocks from his eye right now, or null when it would -
-     * for Auto Boulder, which only leaves the chest to the aura when the aura will actually take it (killer560,
-     * 2026-10-06: "if I have chest aura off as well then it needs to go and press the buttons"). The same gates as
+     * for Auto Boulder, which only leaves the chest to the aura when the aura will actually take it. The same gates as
      * {@link #tick} and {@code classify} for a chest: the switch, the Chests option, the range, the held-item pause.
      * Sneaking is left out - it is momentary, and the run itself never sneaks.
      */

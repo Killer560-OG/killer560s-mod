@@ -17,20 +17,11 @@ import java.util.Locale;
 import com.killer560.hub.compat.McCompat;
 
 /**
- * {@code /ar start record} / {@code /ar stop record} - killer560: "I etherwarp to a block and type /ar start record
- * / /ar stop record. That records my movements exactly and plays them back when I etherwarp onto that starting node
- * again."
- * <p>
- * Every client tick while recording adds one {@link RoutePath.Sample} (room-relative position and look, the raw
- * movement keys straight from {@code LocalPlayer.input.keyPresses}, on-ground). Discrete events are captured too,
- * anchored to the sample they happened on: a sneaking right-click with an etherwarp item that is followed by a
- * position jump becomes an {@code ETHERWARP} node (with the landing spot as its confirmation), any other right-click
- * a {@code USE_ITEM} node (a jump after it - Hyperion, AOTE - records the landing), a left-click holding a Superboom
- * a {@code BOOM} node, and a left-click on a block holding the Dungeon Breaker adds that block to the breaker node
- * being built. Everything else ({@code walk}, {@code await}, {@code rotate}, ...) is {@code /ar add <type>}.
- * <p>
- * Nodes can also be added when NOT recording ({@code /ar add ew} exactly): they anchor to the nearest
- * recorded sample, or to a bare route with no path (which then plays back node by node).
+ * {@code /ar start record} / {@code /ar stop record}. Every client tick adds one {@link RoutePath.Sample}; clicks
+ * become nodes anchored to their sample: a sneaking etherwarp click followed by a position jump is an
+ * {@code ETHERWARP} node (the landing confirms it), any other right-click {@code USE_ITEM}, a Superboom left-click
+ * {@code BOOM}, a Dungeon Breaker left-click on a block adds it to the breaker node being built. Everything else is
+ * {@code /ar add <type>}, which also works when NOT recording (anchored to the nearest sample).
  */
 public final class RouteRecorder {
 
@@ -75,10 +66,8 @@ public final class RouteRecorder {
     private static String rotationWarnedRoom;
 
     /**
-     * SIM ONLY: one chat warning when a route is started (or a node added) in a room whose capture rotation the sim
-     * could not determine with confidence - see {@link #simCaptureRotationUncertain}. A route stores coordinates
-     * relative to the room's rotation, so in such a room what the sim calls "relative" may be a quarter or half
-     * turn off what Hypixel will call it.
+     * SIM ONLY: one chat warning when a route is started (or a node added) in a room whose capture rotation is
+     * uncertain ({@link #simCaptureRotationUncertain}): its relative coordinates may be turned off from Hypixel's.
      *
      * @param always true for a recording start, which always says it; false for /ar add, which says it once a room
      */
@@ -94,9 +83,7 @@ public final class RouteRecorder {
     }
 
     /**
-     * Whether the sim is running and {@code roomName}'s capture rotation is uncertain (no roof marker, or an
-     * ambiguous or overruled one). The one place Auto Routes asks; it reads RoomCaptureRotation's own verdict
-     * rather than a list of names.
+     * Whether the sim is running and {@code roomName}'s capture rotation is uncertain (RoomCaptureRotation's verdict).
      */
     static boolean simCaptureRotationUncertain(String roomName) {
         if (roomName == null || !com.killer560.hub.roomsim.SimState.isActive()) {
@@ -117,9 +104,6 @@ public final class RouteRecorder {
             return null;
         }
         if (player == null || client.level == null) {
-            // Only reachable while the world isn't fully loaded - see AutoRoutesCommands#ready()'s identical
-            // check (2026-09-2x review: this and addNode's own copy were the only two silent refusals /ar
-            // start record and /ar add could hit without saying why).
             LOGGER.info("[AutoRoutes] Recording refused: no player / level");
             AutoRoutesFeature.chatBad("Not fully loaded into the world yet - try again in a moment.");
             return null;
@@ -154,9 +138,7 @@ public final class RouteRecorder {
         lastActionNode = null;
         lastActionSample = -1;
         breakerBeingBuilt = null;
-        // The first sample and the start node are the block killer560 etherwarped onto before typing the
-        // command. A plain WALK node carrying the `start` flag, not a dedicated START type any more - it
-        // behaves exactly the same way in the executor (a no-op pass-through node), see RouteNode.Type's doc.
+        // The first sample and the start node are the block he stands on: a WALK node with the `start` flag.
         sample(client, player);
         Vec3 rel = RouteCoords.toRelative(f, snappedFeet(player));
         RouteNode startNode = new RouteNode(RouteNode.Type.WALK, rel.x, rel.y, rel.z,
@@ -287,8 +269,7 @@ public final class RouteRecorder {
     private static void onRightClick(LocalPlayer player, int sampleIndex) {
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) {
-            // An empty hand records only a click ON A BLOCK (a chest, a lever): an empty-hand use node, aimed as he
-            // looked. A click into the air with nothing in hand does nothing in the game, so it is not a node.
+            // An empty hand records only a click ON A BLOCK (chest, lever); a click into the air is not a node.
             HitResult hit = Minecraft.getInstance().hitResult;
             if (!(hit instanceof BlockHitResult) || hit.getType() != HitResult.Type.BLOCK) {
                 LOGGER.info("[AutoRoutes] Recording: empty-hand right click into the air at sample {} - not a node",
@@ -309,7 +290,6 @@ public final class RouteRecorder {
         RouteNode node = nodeAtPlayer(player, sampleIndex);
         if (ItemIdentity.isEtherwarpItem(held) && player.isShiftKeyDown()) {
             node.type = RouteNode.Type.ETHERWARP;
-            // The eye the recorded warp went from (sneaking, as it must be); its landing comes with the teleport.
             node.setPlaceEye(RouteCoords.toRelative(frame, new Vec3(player.getX(),
                     player.getY() + TeleportUtils.eyeHeight(true), player.getZ())));
             pendingEtherwarp = node;
@@ -368,10 +348,8 @@ public final class RouteRecorder {
     }
 
     /**
-     * Where a node goes: the center of the block the player's feet are in (killer560, 2026-10-04: "Make it so nodes
-     * need to snap to a whole block for the autoroutes" - it had been AP3's half-block grid), y kept at the feet to a
-     * thousandth so a node on carpet or a slab sits on its top ({@code Ap3Node.snapY}). Snapped in WORLD space and then
-     * made room-relative, so the grid it lands on is the world's; see {@link RouteNode#snapBlockCentre}.
+     * Where a node goes: the center of the block the feet are in, y kept at the feet ({@code Ap3Node.snapY}) so a
+     * carpet or slab node sits on its top. Snapped in WORLD space, see {@link RouteNode#snapBlockCentre}.
      */
     static Vec3 snappedFeet(LocalPlayer player) {
         Vec3 p = player.position();
@@ -386,11 +364,8 @@ public final class RouteRecorder {
     }
 
     /**
-     * The {@code start} / {@code await:<n>} modifiers of {@code /ar add <type> [start] [await:<n>]}
-     * (killer560: "start should not be a node ... So i could do /ar add etherwarp start await:2. This means it
-     * is an etherwarp node that is also a start node that will wait for two secrets before it etherwarps.").
-     * {@link AutoRoutesCommands#parseModifiers} builds one of these from the command's free-form modifiers text;
-     * {@link #addNode(RouteNode.Type, NodeModifiers)} applies it to the node it builds.
+     * The {@code start} / {@code await:<n>} modifiers of {@code /ar add <type> [start] [await:<n>]}, built by
+     * {@link AutoRoutesCommands#parseModifiers} and applied by {@link #addNode(RouteNode.Type, NodeModifiers)}.
      */
     public static final class NodeModifiers {
         /** No modifiers - the plain {@code /ar add <type>}. */
@@ -421,8 +396,7 @@ public final class RouteRecorder {
         return addNode(type, modifiers, null);
     }
 
-    /** As above, plus a free-text argument for node types that need one ({@code COMMAND}'s command line - not
-     *  currently reachable from {@code /ar add}, kept for parity with the type's own data). */
+    /** As above, plus a free-text argument for node types that need one (jump count, align size, command line). */
     public static String addNode(RouteNode.Type type, NodeModifiers modifiers, String argument) {
         return addNode(type, modifiers, argument, null);
     }
@@ -440,9 +414,6 @@ public final class RouteRecorder {
             return bad("Auto Routes is off (cheat build + Skyblock only).");
         }
         if (player == null || client.level == null) {
-            // Only reachable while the world isn't fully loaded - this used to return null here with nothing
-            // said, which was indistinguishable in chat from "the command silently did nothing" (2026-09-2x
-            // review, chasing exactly that report). Every other refusal in this method already said why.
             return bad("Not fully loaded into the world yet - try again in a moment.");
         }
         RouteCoords.Frame f = recording ? frame : RouteCoords.Frame.current();
@@ -467,14 +438,12 @@ public final class RouteRecorder {
         String extra = "";
         switch (type) {
             case ETHERWARP -> {
-                // Same prediction the etherwarp overlay / Interactive Map use, so playback can confirm the landing.
                 Vec3 eye = new Vec3(player.getX(), player.getY() + TeleportUtils.eyeHeight(true), player.getZ());
                 double range = Math.max(1.0, EtherwarpHopper.range());
                 TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, player.getYRot(), player.getXRot(), range);
                 if (hit.succeeded() && hit.pos() != null) {
                     node.setLanding(RouteCoords.toRelative(f, new Vec3(hit.pos().getX() + 0.5, hit.pos().getY() + 1.05,
                             hit.pos().getZ() + 0.5)));
-                    // The line this landing was seen along was clear from this eye (RouteExecutor.newBlockInLine).
                     node.setPlaceEye(RouteCoords.toRelative(f, eye));
                 } else {
                     extra = " (no etherwarpable block in sight - playback will only check that you moved)";
@@ -482,14 +451,11 @@ public final class RouteRecorder {
             }
             case USE_ITEM -> {
                 String id = ItemIdentity.of(player.getMainHandItem());
-                // An empty hand is a node of its own: it right-clicks the block it looks at (a chest, a lever) by hand.
                 node.item = id;
                 extra = id == null ? " [click block (empty hand)]" : " [" + id + "]";
             }
             case DUNGEON_BREAKER -> extra = " - now /ar edit db and right-click the blocks it should break";
             case JUMP -> {
-                // killer560, 2026-10-12: "you have to type in jump _ ... If you do /ar add jump just like that then it
-                // should send a red message".
                 int n = RouteNode.parseJumps(argument);
                 if (n < 0) {
                     return bad("Please add a number of jumps: /ar add jump <number>");
@@ -498,7 +464,7 @@ public final class RouteRecorder {
                 extra = " [" + n + (n == 1 ? " jump]" : " jumps]");
             }
             case ALIGN -> {
-                // "<width> <length>" from /ar add align (AutoRoutesCommands parses AP3's w<n> l<n> words into it).
+                // "<width> <length>" parsed from AP3's w<n> l<n> words.
                 double[] box = {RouteNode.DEFAULT_ALIGN_SIZE, RouteNode.DEFAULT_ALIGN_SIZE};
                 if (argument != null && !argument.isBlank()) {
                     String[] wl = argument.trim().split("\\s+");
@@ -531,7 +497,7 @@ public final class RouteRecorder {
             node.alignLength = RouteNode.clampAlignSize(trapBox[1]);
             extra += " [box W" + RouteNode.fmtSize(node.alignWidth) + " L" + RouteNode.fmtSize(node.alignLength) + "]";
         }
-        // ---- modifiers: start and await apply on top of the type-specific handling above, to any node type ----
+        // Modifiers apply to any node type.
         boolean movedStart = false;
         RouteNode previousStart = null;
         if (mods.start) {
@@ -560,10 +526,8 @@ public final class RouteRecorder {
         boolean firing = false;
         if (!recording) {
             RouteStore.getInstance().save();
-            // He is standing on the node he just placed, and it goes off now (killer560, 2026-10-04: "once I add a
-            // node it performs that action immediately, so if I add an etherwarp it will instantly warp"): the
-            // feature starts the route from it on the first tick the chat is closed, exactly as walking onto it
-            // would. While a route is already running it only latches, as before.
+            // He stands on the node he placed, so it fires now (the feature starts the route from it; a running route
+            // only latches it).
             firing = AutoRoutesFeature.fireAddedNode(target, node);
             if (type == RouteNode.Type.PATH) {
                 RouteNode src = target.pathSource(node);
@@ -573,12 +537,10 @@ public final class RouteRecorder {
                 } else {
                     extra += " - add a second path node where it should take you";
                 }
-                // Planned once, now, and saved - not every time the route runs.
                 RoutePathPlanner.refreshStale(target, f);
             }
         }
         if (mods.start) {
-            // "setting it on a new node clears it from whatever had it (and say so in chat)" (task spec).
             extra += movedStart ? " [start - moved off the previous start node]" : " [start]";
         }
         if (mods.awaitEnabled) {

@@ -6,26 +6,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Which of Hypixel's Auction House menus is open, read from its title and items, and what each item IS on it (a
- * listing, a category tab, a filter control, the pager, the hero item, an action, the bottom row's navigation).
- * {@link AhReskin} draws every item it was given here as one element that clicks that item's slot; a menu this
- * class cannot map is {@link Kind#UNKNOWN} and stays Hypixel's own GUI.
- * <p>
- * Sources (2026-10-07):
- * <ul>
- *   <li>Titles: the reference {@code MenuScreensConstructorMixin} ("auctions browser", "auctions: ", ends with
- *       "auction view", "confirm purchase", "confirm bid"); the reference {@code AuctionsHighlighter} ("Manage Auctions"),
- *       {@code AuctionHouseCopyUnderbidPrice} ("Create BIN Auction", {@code Auctions: "..."}); the hypixelskyblock wiki's
- *       Auction House page (menus "Auction House", "Your Bids", "Create Auction", "Create BIN Auction",
- *       "Auction Duration").</li>
- *   <li>Auctions Browser slots: the reference {@code AuctionBrowserScreen} - categories in column 0 (one per row),
- *       listings in rows 1-4 x columns 2-7, 46 previous page, 47 reset, 48 search, 49 back, 50 sort, 51 rarity,
- *       52 BIN filter, 53 next page; the page arrows' first lore line reads "(n/total)"; the selected option of a
- *       filter is the lore line marked "▶"; the search sign's lore carries "Filtered: ...".</li>
- *   <li>Auction View: the item in slot 13; Confirm Bid/Purchase: confirm 11,
- *       cancel 15 (the popup clicks exactly those).</li>
- * </ul>
- * "Auction Stats", "Bid History" and anything else are not mapped.
+ * Which Auction House menu is open, read from its title and items, and what each item is on it.
+ * {@link AhReskin} draws every mapped item; a menu this class cannot map is {@link Kind#UNKNOWN} and stays Hypixel's own.
+ * Slots: browser 46 prev, 47 reset, 48 search, 49 back, 50 sort, 51 rarity, 52 BIN, 53 next; confirm 11, cancel 15.
  */
 public final class AhPages {
 
@@ -274,8 +257,7 @@ public final class AhPages {
         return it.name().equals("Next Page");
     }
 
-    /** {n, total} of an arrow's own "(n/total)" lore line, as it reads; {0, 0} when it has none. Whether n is the page
-     *  shown or the page the arrow leads to is not interpreted: the pager prints each arrow's own numbers. */
+    /** {n, total} of an arrow's own "(n/total)" lore line; {0, 0} when it has none. Not interpreted as shown vs target page. */
     public static int[] arrowPage(Item arrow) {
         if (arrow == null) {
             return new int[]{0, 0};

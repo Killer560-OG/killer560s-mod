@@ -15,14 +15,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
 /**
- * The Bazaar: one screen for browsing (drawn from the public Bazaar API, see {@link BazaarView}) and for Hypixel's real
- * Bazaar menus (reskinned into the same screen, see {@link BazaarReskin}).
- * <p>
- * Commands (2026-10-07): {@code /killer560bz} opens the screen without a menu, and only with an active Booster Cookie
- * ({@link BoosterCookie}) - the remote Bazaar a Cookie grants on Hypixel; {@code /bz} is always
- * Hypixel's own command, forwarded through {@link com.killer560.hub.util.ServerCommands#toServer} - never
- * {@code sendCommand}, since "bz" is itself a client command this mod registers and would be handed back to us. Hypixel's
- * Bazaar menu (the NPC, or {@code /bz}) opens as the same screen through the reskin.
+ * The Bazaar: one screen for browsing (the public Bazaar API, {@link BazaarView}) and for Hypixel's real Bazaar menus (reskinned into it, {@link BazaarReskin}).
+ * {@code /killer560bz} opens it without a menu only with an active Booster Cookie ({@link BoosterCookie}); {@code /bz} is always Hypixel's own command, forwarded through {@link com.killer560.hub.util.ServerCommands#toServer}, never {@code sendCommand} (it would be handed back to us).
  */
 public final class BazaarFeature {
 
@@ -36,12 +30,8 @@ public final class BazaarFeature {
         BazaarReskin.register();
         BazaarHud.register();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            // /killer560bz was removed (killer560, 2026-11-01: "they are not needed"); the keybind and the settings
-            // buttons still open the screen without a menu.
-            // /bz is always Hypixel's own command. Bare or with anything after it ("/bz rec", "/bz Recombobulator
-            // 3000"), the line is forwarded whole. Without the argument node, the client dispatcher rejected every
-            // argued line with "Incorrect argument for command at position 3" and Hypixel never saw it (killer560,
-            // 2026-10-06).
+            // /killer560bz is not registered; the keybind and the settings buttons open the screen without a menu.
+             // /bz is always Hypixel's own command; bare or with arguments the line is forwarded whole (without the argument node the client dispatcher rejected argued lines).
             dispatcher.register(ClientCommands.literal("bz").executes(ctx -> {
                 forwardToServer("bz");
                 return 1;
@@ -60,10 +50,8 @@ public final class BazaarFeature {
     }
 
     /**
-     * /killer560bz, the keybind and the settings buttons: the screen without a menu is the "remote Bazaar" a Booster
-     * Cookie grants on Hypixel, so it opens only while the Cookie Buff is active (killer560, 2026-10-07: "the command
-     * /killer560bz should only work with a booster cookie"). Without one, chat says so and points at the Bazaar NPC,
-     * whose menu opens as this same screen.
+     * /killer560bz, the keybind and the settings buttons: the screen without a menu is the "remote Bazaar" a Booster Cookie grants, so it opens only while the Cookie Buff is active.
+     * Without one, chat says so and points at the Bazaar NPC.
      */
     public static void openOrExplain() {
         if (!AuctionConfig.getInstance().isBazaarEnabled()) {
@@ -93,7 +81,7 @@ public final class BazaarFeature {
             keyWasDown = false;
             return;
         }
-        // killer560, 2026-09-27: "make sure it auto rescans the ah and bazaar fairly often by default".
+        // Rescans the AH and Bazaar fairly often by default.
         BazaarApi.ensureAutoStarted();
         if (cfg.isTrackBazaarOrders()) {
             BazaarOrders.tick(client);

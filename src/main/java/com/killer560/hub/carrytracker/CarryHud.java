@@ -17,9 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Carry Tracker HUD: one row per client, "name  done/total runs", in the menu theme's accent and green once done. It shows
- * in dungeons and the Dungeon Hub (Party Finder is there), hides with no clients and shows sample rows in the HUD editor. The
- * rows are rebuilt only when the list, the switch or a count changed.
+ * The Carry Tracker HUD: one row per client, "name  done/total runs". Shown in dungeons and the Dungeon Hub; rows are
+ * rebuilt only when the list, the switch or a count changed.
  */
 public final class CarryHud extends BasicHud {
 

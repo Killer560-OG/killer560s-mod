@@ -6,9 +6,8 @@ import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;
 
-/** Persisted Auto Requeue settings ({@link DungeonQueueFeature}) - the same three options
- *  {@code DungeonQueue.kt}: Auto Requeue (off), Requeue Delay (2s, 0-30), Disable on leave/kick (on). The Party
- *  Finder Overlay half of the Dungeon Queue tab lives in {@code partyfinder.PartyFinderOverlayConfig}. */
+/** Persisted Auto Requeue settings ({@link DungeonQueueFeature}): Auto Requeue (off), Requeue Delay (2s, 0-30), Disable on
+ *  leave/kick (on). The Party Finder Overlay half of the tab lives in {@code partyfinder.PartyFinderOverlayConfig}. */
 public final class DungeonQueueConfig {
 
     private static final Path CONFIG_PATH =

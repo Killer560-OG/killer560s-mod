@@ -24,41 +24,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Secrets-found display and run-time tracking - backs the Secrets HUD.
- * <ul>
- * <li>Secrets: read from the TAB LIST (player-info display names), not the sidebar - see
- * {@link #updateSecretsCount()}.
- * <li>Per-room secrets (2026-09-21, killer560: "the hud for how many secrets I have gotten in a room"): the
- * run-total secrets count above, minus whatever it was when {@link LiveMapFeature#currentRoomEntry()} last
- * changed - see {@link #updateRoomSecrets()}. Reuses LiveMap's already-solved room identity instead of
- * re-deriving room boundaries here.
- * </ul>
- * Run-time tracking reuses {@link DungeonState#isInDungeon()}'s already-integrated transition (the
- * same signal {@code PosmsgFeature} already trusts for its own "new run" reset) rather than guessing a
- * new "dungeon completed" chat regex.
- * <p>
- * Reorg 2026-09-21: this class used to also own the mimic/prince/bat KILL party alerts and the manual
- * 270/300 "Send Now" messages. Both moved to {@code ScoreCalculatorFeature}/{@code ScoreCalculatorConfig} -
- * killer560's own "score hud that has all the send messages" puts every bonus-score chat message under
- * Score, and {@code ScoreCalculatorFeature} already ran its own, independent mimic/prince/bat detection for
- * the score formula, so keeping a second copy here just to fire a chat message was the exact kind of
- * overlap this reorg was asked to collapse. See that class for the merged detection+alert code.
- * <p>
- * Reworked 2026-09-27 (killer560: "the secret hud should only be in room secrets collected / total secrets
- * in the room"): the HUD line dropped the run-total/percent text for just "found/total" in the room the
- * player is standing in - see {@link RoomEntry#secrets} for the total. Tracking itself
- * ({@link #updateSecretsCount()}/{@link #updateRoomSecrets()}) no longer waits on the Secrets HUD's own
- * enabled toggle - {@code com.killer560.hub.dungeonalerts.RoomAlerts}' Secrets Done alert reads
- * {@link #roomSecretsFound()} too, independent of whether this HUD is even on.
+ * Secrets-found display and run-time tracking, backing the Secrets HUD. Secrets are read from the TAB LIST
+ * ({@link #updateSecretsCount()}); per-room secrets are the run total minus its value when {@link LiveMapFeature#currentRoomEntry()}
+ * last changed ({@link #updateRoomSecrets()}). The run timer reuses {@link DungeonState#isInDungeon()}'s transition. The HUD line
+ * shows "found/total" for the room you are in; tracking does not wait on the HUD's toggle, since
+ * {@code dungeonalerts.RoomAlerts}' Secrets Done alert reads {@link #roomSecretsFound()} too.
  */
 public final class DungeonInfoFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeoninfo");
-    // Real bug found and fixed (2026-09-14, first real F7 run log): the old SECRETS_PATTERN scanned the
-    // SIDEBAR, but Hypixel's dungeon sidebar only has Keys / Time Elapsed / Cleared - "Secrets Found" is a
-    // TAB LIST entry, so lastSecretsCount stayed -1 all run. Formats DungeonListener
-    // (" Secrets Found: 12" team count, " Secrets Found: 45.5%" percentage) and the
-    // ScoreCalculation (same lines, color-coded) - matched on the formatting-stripped string.
+    // "Secrets Found" is a TAB LIST entry, not on the sidebar (which only has Keys / Time Elapsed / Cleared). Formats:
+    // " Secrets Found: 12" (team count) and " Secrets Found: 45.5%" (percentage), matched on the formatting-stripped string.
     private static final Pattern TAB_SECRETS_COUNT_PATTERN = Pattern.compile("^\\s*Secrets Found: (\\d{1,6})\\s*$");
     private static final Pattern TAB_SECRETS_PERCENT_PATTERN = Pattern.compile("^\\s*Secrets Found: ([\\d.]+)%\\s*$");
 
@@ -67,17 +43,15 @@ public final class DungeonInfoFeature {
     private static long runEndedAtMs = -1;
     private static long runStartGameTime = -1;
     private static long runEndedGameTime = -1;
-    // Real bug found and fixed (2026-09-14, first real F7 run log - "Run timer stopped: elapsed=10:32
-    // noLag=00:00" on all three runs): the end game time used to be read on the tick inDungeon went
-    // false, but by then the dungeon world is already gone (the next instance's getGameTime() is ~250,
-    // below runStartGameTime, so it clamped to 0 - or there was no world at all). Now the latest game
-    // time is recorded every tick while still in the run's own world, and used as the end time.
+    // The end game time cannot be read on the tick inDungeon goes false: the dungeon world is already gone (the next
+    // instance's getGameTime() is below runStartGameTime). So the latest game time is recorded every tick while
+    // still in the run's own world and used as the end time.
     private static long lastInDungeonGameTime = -1;
     private static WeakReference<ClientLevel> runLevel = new WeakReference<>(null);
     private static int lastSecretsCount = -1;
     private static String lastSecretsPercent = null;
 
-    // ---- per-room secrets (2026-09-21) ----
+    // Per-room secrets.
     private static RoomEntry lastRoomEntry = null;
     private static int roomBaselineSecrets = -1;
     private static int roomSecretsFound = -1;
@@ -179,7 +153,7 @@ public final class DungeonInfoFeature {
                 continue;
             }
             // TabText hands back the same String until the entry changes, so a line already matched is already
-            // counted: the two regexes ran on both lines every tick of every run (95-perf OFF JFR, 2026-10-15).
+            // counted, so the two regexes do not run on both lines every tick.
             if (plain == lastCountPlain || plain == lastPercentPlain) {
                 matchedAny = true;
                 continue;
@@ -187,8 +161,8 @@ public final class DungeonInfoFeature {
             Matcher count = TAB_SECRETS_COUNT_PATTERN.matcher(plain);
             if (count.matches()) {
                 matchedAny = true;
-                // Bounded above and parsed safely: an unparseable number threw on every tick, and three throws
-                // make FeatureGuard switch this whole feature off for the session (testkit WP2, 2026-10-04).
+                // Bounded above and parsed safely: an unparseable number would throw every tick, and three throws
+                // make FeatureGuard switch this whole feature off for the session.
                 try {
                     lastSecretsCount = Integer.parseInt(count.group(1));
                     lastCountPlain = plain;
@@ -234,25 +208,17 @@ public final class DungeonInfoFeature {
             roomBaselineSecrets = lastSecretsCount;
             roomSecretsFound = 0;
         }
-        // Hypixel's OWN per-room number first.
-        //
-        // The fallback below subtracts the tab list's run total from a baseline, and that total is the WHOLE
-        // TEAM's - the field's own comment says so. So on a five-man floor every secret anyone found anywhere
-        // was credited to the room he was standing in: stand still in a 3-secret room while three teammates
-        // pop one each and the HUD reads "Secrets: 3/3" for a room he never searched. It also fired the
-        // "Secrets Done!" alert, which latches per room for the rest of the run, so the alert was then
-        // spent and could never fire correctly for that room.
-        //
-        // The action bar's "x/y Secrets" IS the per-room count, and LiveMapFeature already parses it. It is
-        // only absent before the first secret of a room is found, which is exactly when zero is right anyway.
+        // Hypixel's OWN per-room number first: the fallback below subtracts the tab list's run total, which is the WHOLE TEAM's, so
+        // teammates' secrets were credited to the room he stood in (and spent that room's latched "Secrets Done!" alert). The action
+        // bar's "x/y Secrets" is the per-room count, which LiveMapFeature already parses; it is only absent before the first secret
+        // of a room is found, when zero is right anyway.
         int fromActionBar = LiveMapFeature.foundSecretsForRoom(entry.name);
         if (fromActionBar >= 0) {
             roomSecretsFound = fromActionBar;
             return;
         }
-        // No action bar line yet. The team-total delta is kept only as a floor of zero rather than a guess,
-        // because a wrong number here fires an alert - and "none found yet" is right far more often than the
-        // delta was.
+        // No action bar line yet: the team-total delta is kept only as a floor of zero rather than a guess, because a wrong number
+        // here fires an alert.
         if (roomBaselineSecrets < 0) {
             roomSecretsFound = 0;
         }
@@ -286,9 +252,7 @@ public final class DungeonInfoFeature {
     }
 
     /** Client-side elapsed time for the current (or most recently finished) run - real wall-clock
-     *  elapsed time, so it includes any lag/freeze along the way. Only used for the run-timer-stopped
-     *  log line now that the Time HUD (its only display) is gone (killer560, 2026-09-27: "remove the
-     *  time hud those are things that should be in the splits section"). */
+     *  elapsed time, so it includes any lag/freeze along the way. Only used for the run-timer-stopped log line. */
     private static String elapsedTimeText() {
         if (runStartAtMs == 0) {
             return "No run yet";
@@ -297,12 +261,9 @@ public final class DungeonInfoFeature {
         return formatSeconds((end - runStartAtMs) / 1000);
     }
 
-    /** "Without lag" elapsed time - uses {@code ClientLevel#getGameTime()} (the world's own tick
-     *  counter, real vanilla API) instead of wall-clock time. Game time only advances when the server
-     *  actually sends a tick update, so a real lag spike/freeze widens the gap between this and
-     *  {@link #elapsedTimeText()} while wall-clock time keeps counting regardless - the difference
-     *  between the two IS the time lost to lag, which is what "without lag" means here. Only ever reads
-     *  game time sampled from the run's own world (see {@link #lastInDungeonGameTime}). */
+    /** "Without lag" elapsed time: uses {@code ClientLevel#getGameTime()}, which only advances when the server sends a tick update,
+     *  so the gap to {@link #elapsedTimeText()} (wall-clock) IS the time lost to lag. Only reads game time sampled from the run's
+     *  own world (see {@link #lastInDungeonGameTime}). */
     private static String elapsedTimeWithoutLagText() {
         if (runStartGameTime < 0) {
             return "No run yet";
@@ -317,8 +278,7 @@ public final class DungeonInfoFeature {
     }
 
     /** Secrets HUD - secrets found in the room you're standing in, over that room's total. Keeps the old
-     *  "dungeon_info" HUD id so a saved drag position from before the 2026-09-21 Secrets/Time split carries
-     *  over. */
+     *  "dungeon_info" HUD id so a saved drag position carries over. */
     public static final class SecretsHudElement extends BasicHud {
         public SecretsHudElement() {
             super("dungeon_info", "Secrets HUD", 10, 260);
@@ -326,13 +286,9 @@ public final class DungeonInfoFeature {
 
 
         /**
-         * The line this element draws right now, or null when it draws nothing - one answer for render() and the box.
-         *
-         * <p>Clear only (killer560, 2026-10-07: "in boss room remove the secrets: 0/? menu - that should be hidden in
-         * boss fights and only shown during clear"). Hidden from the moment the run enters the boss for the rest of
-         * that run: {@link LiveMapFeature#isInBoss()} latches on every floor's boss room by position (and on F7/M7 on
-         * Maxor's line through {@link DungeonState#isBossPhaseActive()}), and only a new dungeon clears it. In the
-         * HUD editor it shows a sample whenever it would not draw for real, so it can still be moved.
+         * The line this element draws right now, or null when it draws nothing: one answer for render() and the box. Clear only; hidden
+         * from the moment the run enters the boss for the rest of that run ({@link LiveMapFeature#isInBoss()} latches). In the HUD
+         * editor it shows a sample whenever it would not draw for real.
          */
         private static String line() {
             DungeonInfoConfig cfg = DungeonInfoConfig.getInstance();
@@ -346,8 +302,8 @@ public final class DungeonInfoFeature {
             RoomEntry entry = LiveMapFeature.currentRoomEntry();
             int found = roomSecretsFound >= 0 ? roomSecretsFound : Integer.MIN_VALUE;
             int total = entry != null ? entry.secrets : Integer.MIN_VALUE;
-            // render() and width() each asked for a fresh concatenation every frame (the largest allocation under any
-            // mod frame in 95-perf-features' JFR, 2026-10-15); the text only changes with these two numbers.
+            // Cached: render() and width() would each concatenate a fresh string every frame, and the text only
+            // changes with these two numbers.
             if (lineText == null || found != lineFound || total != lineTotal) {
                 lineFound = found;
                 lineTotal = total;

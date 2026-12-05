@@ -20,12 +20,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Custom Item page (2026-10-18): search every Minecraft item and every Hypixel catalog item by name, pick one, and
+ * The Custom Item page: search every Minecraft item and every Hypixel catalog item by name, pick one, and
  * see it large. Apply gives the selected item that item's look (its model, and its head texture when it has one), so
  * the selected item shows as the picked one. Nothing is sent to the server.
  * <p>
- * killer560, 2026-11-01: Clear takes the applied item off the selection ("if i press clear it doesnt remove the custom item
- * for it"), and reopening the page shows the item applied last, picked and scrolled to (the entry keeps its key,
+ * Clear takes the applied item off the selection, and reopening the page shows the item applied last, picked and scrolled to (the entry keeps its key,
  * {@link ArmourDyeEntry#customItem}).
  */
 public final class CustomItemPickerScreen extends ListScreenBase {
@@ -80,7 +79,6 @@ public final class CustomItemPickerScreen extends ListScreenBase {
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
                 .bounds(panelX + panelW - 7 - 48, panelY + 3, 48, 14).build());
         // Clear: takes the applied item off the selection, and empties the search. It sits under Apply to Selected
-        // (killer560: "the clear button should be at the bottom below apply to selected").
         SettingsButtonWidget clear = SettingsButtonWidget.builder(Component.literal("Clear"), b -> {
                     main.clearCustomItem();
                     picked = null;

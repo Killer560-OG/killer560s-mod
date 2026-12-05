@@ -6,42 +6,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Every identifier translation the Cross-Mod Bridge does, in one place, each with where it came from.
- * Pure data - no Minecraft classes - so the codec test harness can load it outside the game.
- * <p>
- * Spec references are to {@code wave/BRIDGE-PROTOCOLS.md} (the source-cited protocol write-up) unless a line
- * says otherwise. Where that spec was wrong or unfinished and the jar/source on disk was re-read to settle it,
- * the line says so.
- */
+/** Every identifier translation the Cross-Mod Bridge does. Pure data (no Minecraft classes) so the codec harness loads it outside the game. */
 public final class BridgeTables {
 
     private BridgeTables() {
     }
 
     /**
-     * One dungeon room. {@code name} is the exact key NoammAddons' {@code roomsByName} uses (spec 2.4
-     * "Field-format notes": case- and exact-string-sensitive) - and, because {@code roomdatabase.RoomDatabase}
-     * downloads NoammAddons' own {@code rooms-modern.json}, it is also exactly the name our own map scan puts in
-     * {@code DungeonLayout.name(...)} and {@code PartyInteropState}'s room keys. So NoammAddons needs no
-     * translation at all; only Devonian does.
-     * <p>
-     * {@code devonianId} is Devonian's {@code RoomData.roomID}. <b>The spec (1.4 "Field-format notes") calls this
-     * a run-local scan index; it is not.</b> Re-read 2026-09-21: {@code DungeonScanner.kt:23-34} declares
-     * {@code RoomData(..., val roomID: Int, ...)} deserialized from the static
-     * {@code /assets/devonian/dungeons/rooms.json}, and {@code DungeonRoom.kt:48} copies it
-     * ({@code roomID = data.roomID}). It is a fixed per-room id (0..145, 140 rooms, all unique), the same for
-     * every Devonian client in every run - which is what makes this table possible.
-     * <p>
-     * Built by joining Devonian's {@code rooms.json} (source checkout, commit 871f5d5) with NoammAddons'
-     * {@code rooms-modern.json} (as cached by this mod, 2026-09-14) on name: 128 names match exactly; 7 more
-     * match once the zero-width space (U+200B) Devonian puts inside the name is removed; 4 were matched by
-     * identical type + shape + secret count + crypt count because the names differ ("Silvers Sword" vs "Silver
-     * Sword", "Pillars" vs "Rare Pillars", "Mini Rail Track" vs "Rail Track"; Devonian's single "Blaze" covers
-     * both of NoammAddons' "Higher Blaze"/"Lower Blaze"). Devonian's "Bomb Defuse" (id 20) has no NoammAddons
-     * counterpart and is deliberately absent - a message about it is dropped. Room core hashes were NOT usable
-     * as a join key: the two mods hash room cores differently and no single room shares a core value. Secret
-     * counts agree for every one of the 140 rows (checked). -1 = no Devonian id.
+     * One dungeon room. {@code name} is NoammAddons' exact {@code roomsByName} key, which is also what our map scan
+     * produces, so only Devonian needs translation. {@code devonianId} is Devonian's fixed per-room
+     * {@code RoomData.roomID} (not a run-local index); -1 = none. Bomb Defuse has no counterpart and is absent.
      */
     public record Room(String name, int secrets, int devonianId) {
     }
@@ -50,8 +24,7 @@ public final class BridgeTables {
         return new Room(name, secrets, devonianId);
     }
 
-    /** Devonian id that maps to more than one of our room names - {@link #roomsForDevonianId} returns both and
-     *  the caller must disambiguate from its own map scan, or drop the message. */
+    /** Devonian id shared by two of our rooms: the caller must disambiguate from its own map scan or drop the message. */
     public static final int DEVONIAN_BLAZE_ID = 10;
 
     private static final List<Room> ROOMS = List.of(
@@ -108,7 +81,7 @@ public final class BridgeTables {
             row("Gravel", 6, 77),
             row("Hall", 0, 19),
             row("Hallway", 3, 61),
-            row("Higher Blaze", 1, 10), // Devonian has ONE "Blaze" (id 10, both variants' cores) - see ambiguousDevonianId
+            row("Higher Blaze", 1, 10), // shares Devonian's single "Blaze" id
             row("Ice Fill", 0, 47),
             row("Ice Path", 0, 39),
             row("Jumping Skulls", 1, 56),
@@ -122,7 +95,7 @@ public final class BridgeTables {
             row("Logs", 4, 107),
             row("Long Hall", 3, 41),
             row("Lots Of Floors", 3, 71),
-            row("Lower Blaze", 1, 10), // Devonian has ONE "Blaze" (id 10, both variants' cores) - see ambiguousDevonianId
+            row("Lower Blaze", 1, 10), // shares Devonian's single "Blaze" id
             row("Mage", 4, 112),
             row("Market", 5, 60),
             row("Melon", 7, 98),
@@ -225,45 +198,21 @@ public final class BridgeTables {
         return ROOMS.size();
     }
 
-    /**
-     * Odin {@code MelodyMessage} {@code UpdateMessage.type} values (spec 3.4 table, re-verified against the
-     * jar's tableswitch in {@code MelodyMessage$melodyWebSocket$1$1.invoke}): 0 = forget that user, 1 = clay
-     * (button row), 2 = purple (target column), 5 = lime pane (moving column); 3 and 4 do nothing.
-     */
+    /** Odin {@code MelodyMessage} types: 0 forget the user, 1 clay (button row), 2 purple (target column), 5 lime (moving column); 3 and 4 do nothing. */
     public static final int MELODY_TYPE_REMOVE = 0;
     public static final int MELODY_TYPE_CLAY = 1;
     public static final int MELODY_TYPE_PURPLE = 2;
     public static final int MELODY_TYPE_PANE = 5;
-    /** Our relay only (never Odin's socket): the sender finished their Melody (2026-11-01). Older builds ignore an unknown
-     *  type ({@code PartyDataProtocol.readMelodyType}), so it is safe to send to them. */
+    /** Our relay only: the sender finished their Melody. Older builds ignore an unknown type. */
     public static final int MELODY_TYPE_DONE = 9;
 
-    /**
-     * <b>The spec left this unresolved (3.4, 3.8 item 4); it is resolved here</b> from
-     * {@code Odin-0.3.1.jar} with {@code javap -c -p -constants} on {@code MelodyMessage.class}, 2026-09-21:
-     * <ul>
-     * <li>{@code <clinit>} offsets 798-875 build {@code ranges = listOf(1..5, 10..14, 19..23, 28..32, 37..41)}.</li>
-     * <li>{@code mapToRange(slot)} (offsets 0-73) finds the range containing {@code slot} and returns
-     * {@code (slot - range.first) % 5}, else null - i.e. <b>the column, 0-4, within whichever row the pane is
-     * in</b>. So type 2 (magenta/purple pane - the target) and type 5 (lime pane - the moving marker) are both
-     * a plain column 0-4, directly comparable: the player is "on time" when pane == purple.</li>
-     * <li>Type 1 (clay) is {@code packet.slot / 9} of the {@code LIME_TERRACOTTA} slot (offsets 80-90), no
-     * range mapping. The four buttons are the terracotta at slots 16, 25, 34, 43, so clay is the button ROW, 1-4
-     * (1-3 on the 3-row board of the 2026-10-06 update, whose buttons {@code TerminalLayouts.melodyButtonSlots}
-     * finds the same way).</li>
-     * <li>{@code clayProgress = hashMapOf(2 to "Melody 25%", 3 to "Melody 50%", 4 to "Melody 75%")}
-     * ({@code <clinit>} offsets 747-795): Odin itself reads clay 1 as 0% done, 2 as 25%, 3 as 50%, 4 as 75%.</li>
-     * </ul>
-     */
+    /** Panes (types 2 and 5) are a column 0-4 within their row; clay (type 1) is the button row, 1-4 (1-3 on the 3-row board). */
     public static final int MELODY_MIN_COLUMN = 0;
     public static final int MELODY_MAX_COLUMN = 4;
     public static final int MELODY_MIN_CLAY_ROW = 1;
     public static final int MELODY_MAX_CLAY_ROW = 4;
 
-    /** Percent of the Melody terminal a player has finished, from their clay row; -1 if out of range. On the
-     *  old 4-row board this is exactly Odin's {@code clayProgress} (0/25/50/75). Since the 2026-10-06 update the
-     *  board can have 3 rows (clay 1-3, so 0/33/67): the row count is the one the local player's own board last
-     *  showed ({@code TerminalLayouts.melodyRows()}), never below the row being reported. */
+    /** Percent of the Melody finished from the clay row, -1 if out of range. The row count (3 or 4) is the local board's, never below the reported row. */
     public static int melodyPercentForClayRow(int clayRow) {
         if (clayRow < MELODY_MIN_CLAY_ROW || clayRow > MELODY_MAX_CLAY_ROW) {
             return -1;

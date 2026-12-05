@@ -11,12 +11,10 @@ import java.nio.file.Path;
 import java.util.Random;
 
 /**
- * Persisted settings for every Cheat Utils feature (Secret Aura, Auto GFS, Auto Ult, Auto Chocolate Factory;
- * Wither ESP moved to Dungeon Mob Highlight - {@code MobEspConfig} migrates its old keys out of this file once). Every feature is cheat-build only: each master getter is gated on
- * {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} (same pattern as
- * {@code SecretsConfig#isMasterEnabled} / {@code TerminalSolverConfig#isAutoTerminalsEnabled}), so a legit
- * jar can never run any of these even from a copied config file. Every master toggle defaults OFF. Every
- * setting is loaded from and saved to {@code killer560smod-cheatutils.json} so it survives a restart.
+ * Persisted settings for every Cheat Utils feature (Secret Aura, Auto GFS, Auto Ult, Auto Chocolate Factory) in
+ * {@code killer560smod-cheatutils.json}. Cheat-build only: each master getter is gated on
+ * {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED}, so a legit jar never runs any even from a copied
+ * config. Every master toggle defaults OFF.
  */
 public final class CheatUtilsConfig {
 
@@ -27,42 +25,17 @@ public final class CheatUtilsConfig {
     private static CheatUtilsConfig instance;
 
     // ---- Secret Aura ----
-    /**
-     * 4.5 blocks, measured rather than chosen.
-     *
-     * <p>killer560 (2026-09-28): "Just make the max whatever you find the max to be that doesnt flag." Run on
-     * the sim against a live GrimAC, one lever per distance: at 4.50 blocks to the block's box the server
-     * accepts the interaction and the anticheat says nothing. At 5.50 the server REFUSES it outright - the
-     * lever does not move - so the extra range never bought a single click, it only produced traffic to be
-     * flagged for. Vanilla's own block-interaction limit is the same 4.5, which is why.
-     *
-     * <p>One named constant so there is a single place to raise it if a measurement ever says otherwise.
-     */
+    /** 4.5 blocks to the block's box: the server refuses a click beyond it (vanilla's own block-interaction limit). */
     public static final double MEASURED_MAX_REACH = 4.5;
 
-    /**
-     * 3.0 blocks for an ENTITY, which is a tighter limit than the 4.5 a block gets.
-     *
-     * <p>Measured 2026-09-28 on the sim against a live GrimAC, walking in on an armor stand and interacting at
-     * each step: 3.26 blocks and beyond drew a {@code Reach} violation naming the distance; 2.18 and closer drew
-     * nothing. That brackets the line at vanilla's own entity limit of 3.0, which is where it is set.
-     *
-     * <p>One caveat recorded honestly: the probe that produced those numbers also drew {@code Hitboxes} flags,
-     * because it passed the stand's feet as the hit vector rather than a point on its box. That was a fault in
-     * the probe, not in this mod - Arrow Align aims at the center of the frame's player-facing face and Terminal
-     * Aura clips the eye-to-center line against the stand's box, which is what a real ray does. Only the
-     * distance half of that measurement is used here.
-     */
+    /** 3.0 blocks for an ENTITY (vanilla's entity limit): GrimAC draws {@code Reach} from about 3.26. */
     public static final double MEASURED_MAX_ENTITY_REACH = 3.0;
 
     public static final double MIN_AURA_RANGE = 2.1;
     public static final double MAX_AURA_RANGE = MEASURED_MAX_REACH;
     /**
-     * Skull range is measured from the eye to the block's CENTER, the measure for skulls (2026-10-12), not to its
-     * box like every other aura range. The reference keeps skulls (Wither Essence) at 4.7 to the center against 6.2 for
-     * chests and levers, because Hypixel's reach for a skull looks tighter than for a chest; 4.7 to the center is
-     * 3.8-4.2 to the box, so it is always inside the 4.5-to-the-box cap ({@link #MEASURED_MAX_REACH}) as well.
-     * Until then this was 4.5 to the box, which let a skull be clicked from up to 5.0-5.4 to its center.
+     * Skull range is measured from the eye to the block's CENTER, not its box like every other aura range: 4.7 to the
+     * center is 3.8-4.2 to the box, always inside the 4.5-to-the-box cap ({@link #MEASURED_MAX_REACH}).
      */
     public static final double MAX_AURA_SKULL_RANGE = 4.7;
     public static final int MIN_AURA_COOLDOWN_MS = 50;
@@ -72,19 +45,17 @@ public final class CheatUtilsConfig {
     private boolean auraChests = true;
     private boolean auraLevers = true;
     private boolean auraEssence = true;
-    /** Redstone Key skulls (the reference clicks them at the skull range too; killer560 said yes 2026-10-12). */
+    /** Redstone Key skulls, clicked at the skull range too. */
     private boolean auraRedstoneKey = true;
-    /** Once a Redstone Key is found, put it on the room's redstone block (killer560 said yes 2026-10-12). */
+    /** Once a Redstone Key is found, put it on the room's redstone block. */
     private boolean auraPlaceRedstoneKey = true;
-    /** "In Boss" in the Secret Aura tab: levers in the boss (F7 P3). With Secret Aura on, the aura also clicks the other
-     *  F7 P3 levers; the Lever Aura (Lights Device, S2 section levers) works whenever it is on, since the Lever Aura merged
-     *  into this tab (2026-10-15; its old switch migrates here, see LeverAuraConfig). The key keeps its old name. */
+    /** "In Boss" in the Secret Aura tab: with Secret Aura on, the aura also clicks the other F7 P3 levers. The Lever Aura
+     *  (Lights Device, S2 section levers) works whenever it is on; its old switch migrates here (see LeverAuraConfig). */
     private boolean auraBossLevers = false;
-    // Was the 6.2. Capped at the measured maximum: past 4.5 the server refused the click and the
-    // anticheat flagged the attempt, so the bigger number cost traffic and bought nothing.
+    // Capped at the measured maximum: past 4.5 the server refuses the click.
     private double auraRange = MEASURED_MAX_REACH;
-    private double auraSkullRange = MAX_AURA_SKULL_RANGE;  // The reference default, eye to block center
-    private int auraCooldownMs = 150;     // The reference "Click delay" default
+    private double auraSkullRange = MAX_AURA_SKULL_RANGE;  // eye to block center
+    private int auraCooldownMs = 150;
     private boolean auraSwing = true;
     /** Secret and Lever Aura never turn for a click (flags Grim); default OFF = turn first (zero flags). */
     private boolean auraNoRotate = false;
@@ -105,11 +76,10 @@ public final class CheatUtilsConfig {
     private boolean gfsLeaps = false;
     private boolean gfsSuperbooms = false;
     private boolean gfsJerries = false;
-    private int gfsThresholdPercent = 50; // The reference "Amount" default
-    private int gfsIntervalSec = 20;      // The reference "Check Delay" default
+    private int gfsThresholdPercent = 50;
+    private int gfsIntervalSec = 20;
     private boolean gfsSkipIfNone = true; // `if (current == 0) return`
-    // killer560 (2026-09-20): "make an option to only work in dungeons/kuudra" - off by default, matching
-    // every other "new setting" here, so Auto GFS keeps working anywhere in Skyblock/p3sim until he opts in.
+    // Off by default, so Auto GFS works anywhere in Skyblock/p3sim until opted in.
     private boolean gfsDungeonKuudraOnly = false;
 
     // ---- Auto Ult (CHEAT block) ----
@@ -118,7 +88,7 @@ public final class CheatUtilsConfig {
     private boolean ultGoldorFactory = true;
     /** "AUTO" = read own class from the tab list; otherwise a {@link com.killer560.hub.dungeonclass.DungeonClass} name. */
     private String ultClassOverride = "AUTO";
-    /** Which of your classes Auto Ult fires for (killer560, 2026-11-01); Healer and Tank, as it always did, by default. */
+    /** Which of your classes Auto Ult fires for; Healer and Tank by default. */
     private final java.util.EnumSet<com.killer560.hub.dungeonclass.DungeonClass> ultClasses = java.util.EnumSet.of(
             com.killer560.hub.dungeonclass.DungeonClass.HEALER, com.killer560.hub.dungeonclass.DungeonClass.TANK);
     /** Healer: Wish during the clear when a teammate's sidebar health turns red; never while Wish is on cooldown. */
@@ -135,9 +105,9 @@ public final class CheatUtilsConfig {
     private boolean cfAutoUpgrade = false;
     private boolean cfClaimStrays = false;
     private boolean cfAutoTimeTower = false;
-    private int cfMinDelayMs = 150;       // The reference "Delay" default
+    private int cfMinDelayMs = 150;
     private int cfMaxDelayMs = 250;
-    private int cfUpgradeDelayMs = 500;   // The reference "Upgrade delay" default
+    private int cfUpgradeDelayMs = 500;
 
     private CheatUtilsConfig() {
     }
@@ -277,8 +247,7 @@ public final class CheatUtilsConfig {
 
     private static final String[] ULT_CLASS_ORDER = {"AUTO", "HEALER", "TANK", "MAGE", "ARCHER", "BERSERKER"};
 
-    /** Unknown/blank values (hand-edit) fall back to AUTO - a blank one used to crash the Cheat Utils tab's
-     *  class label ({@code charAt(0)}). */
+    /** Unknown/blank values (hand-edit) fall back to AUTO. */
     private static String normalizeUltClass(String s) {
         if (s != null) {
             for (String c : ULT_CLASS_ORDER) {

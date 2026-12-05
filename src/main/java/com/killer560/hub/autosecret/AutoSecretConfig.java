@@ -24,19 +24,17 @@ public final class AutoSecretConfig {
 
     private int toggleKey = KeyUtil.NONE;
     /**
-     * Allow Insta Clearing (was "Insta Clear First" until autopilot-menu-1126; same key, same default): the Autopilot
-     * planner may count that a room's first entry by etherwarp while the map has not shown it clears it outright, and
-     * plan for it (Autopilot.instaSavings). Never a blood rush room or a key room.
+     * Allow Insta Clearing: the Autopilot planner may count a room's first entry by etherwarp as clearing it outright
+     * (Autopilot.instaSavings). Never a blood rush room or a key room.
      */
     private boolean instaClear = true;
     /**
-     * Intentionally Insta Clear Bad Rooms (acbadrooms-1202, default OFF; killer560 12-02: "look at what rooms are really
-     * awful for a normal person to clear ... insta-clear those rooms first and then go back to secreting"): before the
-     * Mode's work, every bad room ({@link BadRooms}) that can still be insta cleared goes first. Needs Allow Insta Clearing.
+     * Intentionally Insta Clear Bad Rooms (default OFF): before the Mode's work, every bad room ({@link BadRooms})
+     * that can still be insta cleared goes first. Needs Allow Insta Clearing.
      */
     private boolean badRoomsInsta = false;
     /**
-     * Tic Tac Toe Gaps (ac-partial-rooms-1129, default OFF): while the Tic Tac Toe computer's reply is due (about 3 s
+     * Tic Tac Toe Gaps (default OFF): while the Tic Tac Toe computer's reply is due (about 3 s
      * after each of his squares on Hypixel), go and do a nearby room's clear and route, then come back for the next square.
      */
     private boolean ticTacToeGaps = false;
@@ -52,7 +50,7 @@ public final class AutoSecretConfig {
     private int routeStallSeconds = 20;
     private boolean chatFeedback = true;
 
-    // ---- Dungeons Autopilot (apmenu-1121, killer560 2026-11-21: one switch, one key, a few modes) ----
+    // ---- Dungeons Autopilot ----
     /** The one feature's mode. Replaces Run Mode + Room Plan + the three separate starts. */
     public enum Mode {
         /** The planner: the fastest way for this one player to reach score 300. */
@@ -113,7 +111,7 @@ public final class AutoSecretConfig {
     private RoomBeforeBlood roomBeforeBlood = RoomBeforeBlood.SAVE_FOR_LAST;
     /** Switch the feature off once the Blood Rush part is done. */
     private boolean disableAfterBloodRush = false;
-    /** Clear a room in the same visit before doing its secrets (killer560, 2026-11-21 ~11:15 PM). */
+    /** Clear a room in the same visit before doing its secrets. */
     private boolean clearBeforeSecret = false;
 
     // ---- Dungeon Autopilot (Auto Secret + Auto Clear + Auto Puzzles under one planner) ----
@@ -133,21 +131,17 @@ public final class AutoSecretConfig {
     }
 
     /**
-     * The order Auto Secret takes the rooms in (killer560, 2026-10-18: "For auto secret make two modes. One is largest to
-     * smallest secret rooms and the other is as few etherwarps possible pathfinding the whole dungeon no room order
-     * preference"), and (same day) "once only rooms with 3 or less secrets remain it will use the least total etherwarp
-     * mode no matter what is selected" ({@link #SMALL_ROOM_SECRETS}). Either way the room in front of the blood door is
-     * always the last one.
+     * The order Auto Secret takes the rooms in. Once only rooms with {@link #SMALL_ROOM_SECRETS} or fewer remain it
+     * uses the least total etherwarps whatever is chosen; the room in front of the blood door is always last.
      */
     public enum SecretOrder {
-        /** Whatever is fastest: the least travel through every room (the constant keeps its old name for saved files). */
+        /** Whatever is fastest: the least travel through every room (keeps its old name for saved files). */
         LEAST_ETHERWARPS("Fastest Time"),
         /** The biggest rooms first (the most secrets left for Auto Secret's own order), nearer first on a tie. */
         LARGEST_TO_SMALLEST("Largest To Smallest"),
-        /** The smallest rooms first (autopilot-menu-1126). */
+        /** The smallest rooms first. */
         SMALLEST_TO_LARGEST("Smallest To Largest"),
-        /** The end of every branch of the map first, then back toward the Entrance, one branch at a time
-         *  (AutopilotPlanner.edgesIn; autopilot-menu-1126). */
+        /** The end of every branch of the map first, then back toward the Entrance (AutopilotPlanner.edgesIn). */
         EDGES_IN("Edges In");
 
         private final String label;
@@ -167,15 +161,12 @@ public final class AutoSecretConfig {
     private SecretOrder secretOrder = SecretOrder.LEAST_ETHERWARPS;
 
     /**
-     * How Auto Secret fits the room clears in with the secrets (killer560, 2026-10-19: "It doesn't need to clear a room
-     * first or secret it first; it can do either, or skip secreting a room it deems slow to secret in exchange for
-     * clearing or secreting other rooms, so it can get 300 faster").
+     * How Auto Secret fits the room clears in with the secrets.
      */
     public enum RoomPlan {
-        /** Each room's clear goes in the same visit as its secrets, before or after them by the estimated ticks; a room
-         *  with nothing but a clear is a stop on the tour like any other. */
+        /** Each room's clear goes in the same visit as its secrets, before or after them by the estimated ticks. */
         FASTEST_TOTAL("Fastest Total"),
-        /** Every room's secrets first, then the uncleared rooms nearest first (the order before 2026-10-20). */
+        /** Every room's secrets first, then the uncleared rooms nearest first. */
         SECRETS_THEN_CLEARS("Secrets Then Clears");
 
         private final String label;
@@ -190,29 +181,26 @@ public final class AutoSecretConfig {
     }
 
     private RoomPlan roomPlan = RoomPlan.FASTEST_TOTAL;
-    /** Fastest Total: leave out the secrets an S+ does not need (by the Score Calculator), slowest first. Off by default
-     *  until a run has shown the S+ is still reached with it (coordinator, 2026-10-20). */
+    /** Fastest Total: leave out the secrets an S+ does not need (by the Score Calculator), slowest first. Off by default. */
     private boolean skipUnneededSecrets = false;
 
     private int autopilotKey = KeyUtil.NONE;
     private RunMode runMode = RunMode.SOLO;
     /** Party Inner Loop (party-inner-loop-1129): share the pilot's state with mod teammates who have it on, and plan around theirs. */
     private boolean partyInnerLoop = false;
-    /** Turn to look at the wither or blood door on arriving at it (as the Interactive Map's Face Door on Arrival; killer560, 2026-11-26). */
+    /** Turn to look at the wither or blood door on arriving at it. */
     private boolean faceDoorOnArrival = false;
-    /** Armed in the green room: etherwarp to the stand by the gate instead of walking (GreenRoomStart; killer560, 2026-11-26).
-     *  Off by default: nothing new defaults on unless he asks (killer560, 2026-11-26). */
+    /** Armed in the green room: etherwarp to the stand by the gate instead of walking (GreenRoomStart). */
     private boolean greenRoomWarp = false;
-    /** Switch Dungeons Autopilot on as a dungeon is entered (DungeonsAutopilot.autoEnable; killer560, 2026-11-26). Off by default. */
+    /** Switch Dungeons Autopilot on as a dungeon is entered. Off by default. */
     private boolean autoEnable = false;
     /** Treat puzzles like rooms (only those whose Auto Puzzles auto is on). */
     private boolean doPuzzles = true;
     /** The one Status HUD every auto clear shares (AutoStatusHud, 2026-10-15) - Auto Clear, Auto Secret, Autopilot. */
     private boolean statusHud = true;
     /**
-     * The base key pickup range: the game's own (DungeonKeys.DEFAULT_BASE_RANGE). The Key Range row was removed
-     * (autopilot-menu-1126, killer560: "you shouldnt need it. it is default engrained into the game"); a saved
-     * "keyBaseRange" is ignored and no longer written. Only a test sets it, for that session.
+     * The base key pickup range: the game's own (DungeonKeys.DEFAULT_BASE_RANGE). A saved "keyBaseRange" is ignored
+     * and no longer written. Only a test sets it, for that session.
      */
     private double keyBaseRange = com.killer560.hub.doorkeys.DungeonKeys.DEFAULT_BASE_RANGE;
     public static final double MIN_KEY_BASE = 0.5;
@@ -259,7 +247,7 @@ public final class AutoSecretConfig {
                     cfg.secretOrder = m;
                 }
             }
-            // The names of the first version (2026-10-18, a few hours old): LARGEST_FIRST, FEWEST_WARPS.
+            // Names of an early version: LARGEST_FIRST, FEWEST_WARPS.
             if ("LARGEST_FIRST".equals(so)) {
                 cfg.secretOrder = SecretOrder.LARGEST_TO_SMALLEST;
             } else if ("FEWEST_WARPS".equals(so)) {
@@ -273,13 +261,13 @@ public final class AutoSecretConfig {
             }
             cfg.skipUnneededSecrets = ConfigJson.getBool(o, "skipUnneededSecrets", cfg.skipUnneededSecrets);
             cfg.doPuzzles = ConfigJson.getBool(o, "doPuzzles", cfg.doPuzzles);
-            // Before 2026-10-15 this was "autopilotHud" (Autopilot HUD); a file from then keeps its choice.
+            // Legacy key "autopilotHud".
             cfg.statusHud = ConfigJson.getBool(o, "statusHud", ConfigJson.getBool(o, "autopilotHud", cfg.statusHud));
             cfg.roomBeforeBlood = ConfigJson.getEnum(o, "roomBeforeBlood", RoomBeforeBlood.class, cfg.roomBeforeBlood);
             cfg.disableAfterBloodRush = ConfigJson.getBool(o, "disableAfterBloodRush", cfg.disableAfterBloodRush);
             cfg.clearBeforeSecret = ConfigJson.getBool(o, "clearBeforeSecret", cfg.clearBeforeSecret);
         }
-        // A file from before the one feature (no "mode") takes its mode from Run Mode / Room Plan.
+        // A file with no "mode" takes it from Run Mode / Room Plan.
         cfg.mode = o != null && o.has("mode") ? ConfigJson.getEnum(o, "mode", Mode.class, cfg.mode)
                 : cfg.runMode == RunMode.PARTY ? Mode.PARTY_SECRETS
                 : cfg.roomPlan == RoomPlan.SECRETS_THEN_CLEARS ? Mode.SECRET_THEN_CLEAR : Mode.SOLO_300;
@@ -289,10 +277,9 @@ public final class AutoSecretConfig {
     }
 
     /**
-     * Blood Rush for a file from before it existed: the old Auto Blood Rush switch (doors only) or Auto Clear's Door Only
-     * gives Door, Auto Clear's Blood Rush Split mode or the Autopilot's own Blood First (removed 2026-12-02, it was the same
-     * rush) gives Clear, else Auto Secret's old Blood First (Door Camp = Door, Full Blood Rush = Clear). The old files are
-     * read raw: no other config class is loaded from here. A file that has "bloodRush" never comes here.
+     * Blood Rush for a file from before it existed, from the old Auto Blood Rush / Auto Clear / Blood First switches
+     * (doors only gives Door, the split rush gives Clear). Old files are read raw: no other config class is loaded
+     * from here. A file that has "bloodRush" never comes here.
      */
     private static BloodRush migratedBloodRush(JsonObject o) {
         JsonObject map = ConfigJson.read(ModPaths.config("killer560smod-livemap.json"));
@@ -353,8 +340,7 @@ public final class AutoSecretConfig {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    /** NONE since apmenu-1121: the one Dungeons Autopilot key (ModuleKeybinds) starts everything; the saved value only
-     *  migrates into it ({@link #oldStartKey}). */
+    /** NONE: the one Dungeons Autopilot key (ModuleKeybinds) starts everything; the saved value only migrates ({@link #oldStartKey}). */
     public int getToggleKey() { return KeyUtil.NONE; }
     public void setToggleKey(int v) { toggleKey = KeyUtil.sanitizeBind(v); }
 
@@ -370,7 +356,7 @@ public final class AutoSecretConfig {
     public boolean isQuizFirst() { return quizFirst; }
     public void setQuizFirst(boolean v) { quizFirst = v; }
 
-    /** Always on (killer560, 2026-10-17: "just have it do it by default every time"); the saved key is ignored. */
+    /** Always on; the saved key is ignored. */
     public boolean isAutoClearRooms() { return true; }
     public void setAutoClearRooms(boolean v) { autoClearRooms = v; }
 
@@ -383,7 +369,7 @@ public final class AutoSecretConfig {
     public boolean isChatFeedback() { return chatFeedback; }
     public void setChatFeedback(boolean v) { chatFeedback = v; }
 
-    /** NONE since apmenu-1121 (see {@link #getToggleKey}). */
+    /** NONE (see {@link #getToggleKey}). */
     public int getAutopilotKey() { return KeyUtil.NONE; }
     public void setAutopilotKey(int v) { autopilotKey = KeyUtil.sanitizeBind(v); }
 
@@ -427,10 +413,8 @@ public final class AutoSecretConfig {
     public boolean isClearBeforeSecret() { return clearBeforeSecret; }
     public void setClearBeforeSecret(boolean v) { clearBeforeSecret = v; }
     /**
-     * Every mob room cleared before any secrets (the planner's clears-only phase): the Clear Then Secret mode only. The Clear
-     * First switch is gone (autopilot-menu-1126; a saved "clearFirst" is ignored). Solo 300 is the fastest way to 300, one
-     * pass: each room cleared, then its secrets, then the next (killer560 2026-11-26: "it is way less optimal to go all
-     * aroudn the map once to kill mobs then once to get secrets its far better to clear a room then secret it").
+     * Every mob room cleared before any secrets (the planner's clears-only phase): the Clear Then Secret mode only.
+     * A saved "clearFirst" is ignored. Solo 300 does one pass: each room cleared, then its secrets, then the next.
      */
     public boolean clearsFirst() { return mode == Mode.CLEAR_THEN_SECRET; }
 

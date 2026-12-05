@@ -1,23 +1,9 @@
 package com.killer560.hub.autosprint;
 
 /**
- * Auto Sprint (killer560, 2026-11-01: "ADD AUTO SPRINT - this should be its own setting. Make sure it doesnt override
- * other movement things in the mod like ap3 and such only human movement", and "find a way to override other mods auto
- * sprint if they have it and we are using any type of our pathfinding").
- * <p>
- * <b>Our own Auto Sprint</b> ({@link #sprintFor}): while his own forward key is down (and he is not sneaking), the
- * sprint key reads as held, the same thing holding Ctrl does - a discrete key, never a velocity. It never touches a tick
- * where the mod's own movement owns the keys (AP3, Auto Routes, the pathfinder, Auto Clear's short walks, AP3's freeze):
- * those write their own sprint key and win.
- * <p>
- * <b>Other mods' auto sprint</b> ({@link #blocksSprintStart}): while one of the mod's own movers is driving and the key
- * it chose has sprint UP, no sprint may start on the local player, whoever asks. Other mods do it either by holding the
- * sprint key (already undone: the movers replace the whole key record at the end of {@code KeyboardInput.tick}), by
- * answering true where vanilla reads the sprint key in {@code LocalPlayer.aiStep} (the Auto Sprint,
- * {@code @ModifyExpressionValue} on {@code Input.sprint()}), or by calling {@code setSprinting(true)} each tick. The
- * last two both end in {@code LivingEntity.setSprinting(true)}, which the mixin refuses then. A sprint already under
- * way is left alone (vanilla keeps it while moving forward, and the movers plan with that), so only starts are blocked;
- * the server sees nothing it would not have seen with the other mod uninstalled.
+ * Auto Sprint: while his own forward key is down (and he is not sneaking) the sprint key reads as held, a discrete key, never a velocity ({@link #sprintFor}).
+ * Ticks where the mod's own movers own the keys are never touched. Other mods' auto sprint ({@link #blocksSprintStart}): while a mover drives with sprint UP no sprint may start on the local player,
+ * refused at {@code LivingEntity.setSprinting(true)}; a sprint already under way is left alone, so only starts are blocked.
  */
 public final class AutoSprintFeature {
 

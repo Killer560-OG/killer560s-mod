@@ -28,18 +28,9 @@ import java.util.Map;
 import java.util.function.IntConsumer;
 
 /**
- * The unified Auction House's drawing kit: one frame of the look both the API browser
- * ({@code auction/screen/AuctionHouseScreen}) and the reskin of Hypixel's real menus ({@link AhReskin}) are drawn in,
- * so moving between them never changes the frame - header with the category tabs, toolbar with search and filters,
- * recents rail on the left, content, and a bottom bar with only the actions that matter.
- * <p>
- * Everything is laid out in "layout units" ({@link #w} x {@link #h}); the caller applies Auto Scale's pose. Every text,
- * region and clickable element drawn is recorded ({@link #layout}: {@code region name x y w h},
- * {@code text region x y w 8 string}, {@code hotspot <slot|action> x y w h label}) so the testkit can prove nothing
- * overlaps or leaves its box, and every clickable element is a {@link Hotspot}: either a menu slot (with the stack drawn
- * for it, so a click is refused if the slot changed) or a UI action.
- * <p>
- * The backdrop is opaque: no HUD of this mod (or any) shows through while the AH is open.
+ * The unified Auction House's drawing kit: one frame shared by the API browser and {@link AhReskin}.
+ * Everything is laid out in "layout units" ({@link #w} x {@link #h}) and recorded in {@link #layout} for the testkit.
+ * Every clickable element is a {@link Hotspot}; the backdrop is opaque.
  */
 public final class AhUi {
 
@@ -130,7 +121,7 @@ public final class AhUi {
         layout.add("frame " + w + " " + h);
         g.fill(0, 0, w, h, t.backdrop());
         if (t.bevel()) {
-            // The menu's beveled panel and a separator under the header (sweep-b, 2026-10-13).
+            // The menu's beveled panel and a separator under the header.
             ScreenChrome.frameTight(g, panelX, panelY, panelW, panelH);
             ScreenChrome.separator(g, panelX + 4, panelX + panelW - 4, toolbarY - 3);
         } else {

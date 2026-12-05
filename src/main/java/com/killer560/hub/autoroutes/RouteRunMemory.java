@@ -15,29 +15,21 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * What Auto Routes remembers for the rest of one dungeon run (killer560, 2026-10-14):
+ * What Auto Routes remembers for the rest of one dungeon run:
  * <ul>
- *   <li><b>His secrets</b> - every chest, lever and skull he clicked, item he picked up, secret bat that appeared beside
- *   him and mimic he killed ({@link AwaitEvents} reports them, route or no route), with where it was. "have it remember
- *   my auto routes in a sense so if it remembers I already got that secret or that bat then it will not wait for the
- *   await before doing that action."</li>
- *   <li><b>Which nodes' awaits were met</b>, and with which secrets. A node whose await was met earlier this run is met
- *   at once when the route reaches it again; a node reached for the first time also counts a secret he already got
- *   within {@link #NEAR_NODE} blocks of it, before this route run started, that no met await has used (he took it by
- *   hand, or a stopped route left it behind).</li>
- *   <li><b>Rooms whose route ran to the end</b> - Auto Secret and Dungeon Autopilot treat such a room as fully
- *   secreted: "if i have already used auto routes in a room during auto clear then it should treat it as though I got
- *   every secret in the room even if it is missing one".</li>
+ *   <li><b>His secrets</b> (chests, levers, skulls, item pickups, secret bats, mimic kills, reported by
+ *   {@link AwaitEvents}) with where they were.</li>
+ *   <li><b>Which nodes' awaits were met</b>, and with which secrets. A met await is met at once when the route
+ *   reaches the node again; a first visit also counts an unused secret got within {@link #NEAR_NODE} blocks.</li>
+ *   <li><b>Rooms whose route ran to the end</b>, which Auto Secret and Dungeon Autopilot treat as fully secreted.</li>
  * </ul>
- * A run is the live map's reset generation in one world ({@link LiveMapFeature#resetGeneration}, bumped by a world
- * change, entering a dungeon and a sim floor being published), as Secret Aura's done-set is.
+ * A run is the live map's reset generation in one world ({@link LiveMapFeature#resetGeneration}).
  */
 public final class RouteRunMemory {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-autoroutes");
 
-    /** A remembered secret this close to a node (blocks, node to secret) can meet that node's await. Block reach is
-     *  4.5 from the eye, so a secret taken from the node's own spot is well inside; the next node's spot rarely is. */
+    /** A remembered secret this close to a node (blocks) can meet that node's await. */
     public static final double NEAR_NODE = 6.0;
 
     /** One secret of his this run. {@code tick} is {@link AwaitEvents#now()} when it was got; {@code room} is the
@@ -159,11 +151,9 @@ public final class RouteRunMemory {
     static void gotSecret(String key, Vec3 pos, String what) {
         check();
         if (pos != null && !got.containsKey(key)) {
-            // Whoever took it - a route node, Secret Aura, Auto Clear's run, his own hand, a walk over an item - it is
-            // remembered here, so a route that reaches this room later counts it instead of waiting for it.
             Got g = new Got(key, pos, AwaitEvents.now(), what);
             got.put(key, g);
-            // A lever is no secret to Hypixel (its action bar stayed 5/6 after one, 2026-11-18): it never raises the map's count.
+            // A lever is no secret to Hypixel: it never raises the map's count.
             if (what == null || !what.startsWith("lever")) {
                 LiveMapFeature.noteSecretTakenAt(pos.x, pos.z);
             }
@@ -173,8 +163,7 @@ public final class RouteRunMemory {
                     AwaitEvents.now(), got.size(), RouteExecutor.isRunning(),
                     com.killer560.hub.autoclear.AutoClearFeature.isBusy());
             if (what != null && what.startsWith("chest")) {
-                // killer560's rule: a mob room whose secret chest Auto Clear or Auto Secret grabbed counts as cleared a few
-                // seconds later (and may be come back to once if the map still disagrees 30 s on).
+                // A mob room whose secret chest was grabbed counts as cleared a few seconds later.
                 com.killer560.hub.autoclear.ChestClearRule.noteChest(pos, what);
             }
         } else {
@@ -184,9 +173,8 @@ public final class RouteRunMemory {
     }
 
     /**
-     * Takes back a secret that turned out to be none - a locked chest, which Hypixel answers with "That chest is locked!"
-     * after the click already counted (killer560, 2026-11-01: "it shouldnt count locked chests"). Undoes the map's count
-     * and the chest rule's clock too. @return whether it was remembered.
+     * Takes back a secret that turned out to be none (a locked chest), undoing the map's count and the chest rule's
+     * clock too. @return whether it was remembered.
      */
     static boolean forgetSecret(String key) {
         check();
@@ -217,8 +205,7 @@ public final class RouteRunMemory {
     }
 
     /**
-     * His secrets got at or after {@code sinceTick} ({@link #clock}) where {@code where} holds - Auto Secret counts what a
-     * route took in its room this way, on the tick it was taken, instead of waiting for the action bar's next "x/y".
+     * His secrets got at or after {@code sinceTick} ({@link #clock}) where {@code where} holds.
      */
     public static int gotSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
         check();
@@ -232,10 +219,8 @@ public final class RouteRunMemory {
     }
 
     /**
-     * {@link #gotSince} without the levers: an await counts his lever flips (a route records one to wait on), but a lever
-     * is not one of a room's secrets - not in the room database's count, not on Hypixel's "x/y Secrets" - so a room
-     * count that took them in called a room done one secret early and Auto Secret left it (fullclear-1016: Museum
-     * "5/5: map 4/5" three runs of three, its lever among the five).
+     * {@link #gotSince} without the levers: an await counts lever flips, but they are not among a room's secrets, so
+     * counting them called a room done one secret early.
      */
     public static int secretsSince(int sinceTick, java.util.function.Predicate<Vec3> where) {
         check();
@@ -285,8 +270,7 @@ public final class RouteRunMemory {
                 p.x, p.y, p.z);
     }
 
-    /** A bat / crypt node timed out (or a one-try / skip path moved on): it is never fired again this run, and Auto Secret
-     *  never goes back to its room for what it missed (killer560, 2026-11-15: "if it skips a bat it shouldnt go back"). */
+    /** A bat / crypt node timed out (or was skipped): never fired again this run, and Auto Secret never goes back for it. */
     public static void markGivenUp(String room, String nodeKey) {
         check();
         if (givenUpNodes.size() < 512 && givenUpNodes.add(nodeKey) && room != null) {
@@ -315,8 +299,7 @@ public final class RouteRunMemory {
     }
 
     /**
-     * Whether every node of {@code route} has fired this run: going back to its room would only repeat what already ran
-     * and found nothing more (his Diagonal, 11-27: the go-back ran the same three nodes again for the same 1/4).
+     * Whether every node of {@code route} has fired this run: going back would only repeat what already ran.
      */
     public static boolean everyNodeFired(Route route) {
         check();
@@ -332,10 +315,8 @@ public final class RouteRunMemory {
     }
 
     /**
-     * The nodes of {@code route} a go-back has to run for the secrets its run missed: every node that never fired this run,
-     * and every fired node with a secret wait that was never met (it let go, or a click never registered). Empty when
-     * nothing can be named, and then going back would only repeat what ran (killer560, 11-27: "itll miss a secret and redo
-     * the whole room wasting a bunch of time"). A node given up on (a bat or crypt) is never named.
+     * The nodes a go-back has to run for missed secrets: every node that never fired this run and every fired node
+     * whose secret wait was never met. Empty when nothing can be named. A node given up on is never named.
      */
     public static List<RouteNode> missedNodes(Route route) {
         check();
@@ -353,8 +334,7 @@ public final class RouteRunMemory {
     }
 
     /**
-     * The nodes the sweep from 300 runs again (afterblood-1203): {@link #missedNodes}, or with none to name every node not
-     * given up on - a wait met by a click that never registered, or a last node just out of reach, names no node.
+     * The nodes the sweep from 300 runs again: {@link #missedNodes}, or with none every node not given up on.
      */
     public static List<RouteNode> sweepNodes(Route route) {
         List<RouteNode> out = missedNodes(route);
@@ -408,7 +388,7 @@ public final class RouteRunMemory {
     /**
      * The secrets of this run got at or after {@code sinceTick} within {@link #NEAR_NODE} of {@code nodePos}, used by
      * no met await and not among {@code exclude}: what the node before this one picked up since its window opened
-     * ({@link AwaitEvents#windowStart}), whether on its way in or while it acted.
+     * ({@link AwaitEvents#windowStart}).
      */
     static List<Got> unclaimedNearSince(Vec3 nodePos, int sinceTick, Set<String> exclude) {
         check();
@@ -486,8 +466,7 @@ public final class RouteRunMemory {
         return p == null ? null : p.clone();
     }
 
-    /** What the executor itself last reported for {@code room} this run, or null if it never has (a test hook: unlike
-     *  {@link #progressOf} it does not turn a finished route into all-done). */
+    /** What the executor last reported for {@code room} this run, or null (a test hook; no all-done turn). */
     public static int[] reportedProgress(String room) {
         check();
         int[] p = room == null ? null : progress.get(room);

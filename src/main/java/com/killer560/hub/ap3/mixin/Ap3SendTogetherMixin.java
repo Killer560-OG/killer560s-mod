@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * and the movement packet {@code sendPosition} sends right after them flushes them all together
  * ({@code Ap3Executor.afterSendPosition} flushes if no movement packet went). Why: GrimAC 2.3.74 lends a place the next
  * movement packet's rotation only when it READS that packet within 15 ms of the place; sent as two flushes, a loaded
- * server read them in two wakeups and the gap went past 15 ms (RotationPlace post-flying, ap3-blockuse-1027).
+ * server read them in two wakeups and the gap went past 15 ms (RotationPlace post-flying).
  */
 @Mixin(Connection.class)
 public abstract class Ap3SendTogetherMixin {
@@ -27,7 +27,7 @@ public abstract class Ap3SendTogetherMixin {
             Ap3Executor.noteHeldFlush();
             return false;
         }
-        // The same for util/BeforeMove's turned digs and clicks (rbcause-1102: GrimAC RotationBreak's 15 ms lend).
+        // The same for util/BeforeMove's turned digs and clicks (GrimAC RotationBreak's 15 ms lend).
         if (flush && com.killer560.hub.util.BeforeMove.holdFlush(packet)) {
             com.killer560.hub.util.BeforeMove.noteHeldFlush();
             return false;

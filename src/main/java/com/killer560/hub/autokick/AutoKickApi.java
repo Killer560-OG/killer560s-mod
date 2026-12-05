@@ -9,25 +9,9 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Fills {@link AutoKickConfig}'s per-floor target times from a real Hypixel dungeon clear time, instead of
- * killer560 having to invent a number for every floor. His own request tonight (2026-09-27), verbatim, when
- * asked what the per-floor times should be: "the auto kick time the player wants to let into the party
- * they should be able to choose, it should populate them from someone else via their api. Default it to
- * being 0 though." So the number is still his to set - this only offers a real, API-verified starting point
- * instead of a guess, for whichever floors he hasn't already touched.
- * <p>
- * <b>No new HTTP client, no new key storage.</b> Reuses {@link ProfileViewerApi} - this mod's one Hypixel /
- * SkyBlockPV-backend client, with its own already-working key fallback ({@code ProfileViewerConfig}'s
- * stored API key, then the keyless backend) - and {@link SbProfile}'s already-working dungeon parsing.
- * Nothing here talks to the network directly.
- * <p>
- * <b>Field used (since 2026-10-09):</b> {@link SbProfile.Floor#fastestSPlus()} - Hypixel's
- * {@code fastest_time_s_plus}, in MILLISECONDS, rounded up to whole seconds - because Auto Kick now judges Party Finder
- * joiners by their timed (S+) completion, and the number it compares against should come from the same field. Every
- * floor the profile has an S+ time on is set to that PB + 20 s, rounded to the slider's nearest step and clamped into
- * the floor's 30 s - 4/6/7 min range (killer560, 2026-11-02: "populate 20s higher than their pb rounded to the nearest
- * increment of the slider"); a floor without one is left as it was. The floors' own on/off switches are never touched.
- * It is an explicit button press or command, so it overwrites.
+ * Fills {@link AutoKickConfig}'s per-floor target times from the player's Hypixel S+ clear time (PB + 20 s, rounded to
+ * the slider step and clamped to the floor's range). Reuses {@link ProfileViewerApi}; floors without a time and the
+ * floors' on/off switches are untouched. An explicit button press or command, so it overwrites.
  */
 public final class AutoKickApi {
 
@@ -72,9 +56,8 @@ public final class AutoKickApi {
         if (profile == null) {
             noData = AutoKickConfig.Floor.values().length;
         } else {
-            // 2026-10-09: every floor now always has a time (30 s up to its own top), so there are no blanks to fill;
-            // a populate is an explicit press and sets every floor the profile has an S+ time on, clamped into that
-            // floor's range. A floor with no S+ time is left as it was.
+            // Every floor always has a time (30 s up to its own top), so there are no blanks to fill: a populate is an explicit
+            // press and sets every floor the profile has an S+ time on, clamped into that floor's range.
             for (AutoKickConfig.Floor floor : AutoKickConfig.Floor.values()) {
                 Map<Integer, SbProfile.Floor> floors = floor.master() ? profile.dungeons.master() : profile.dungeons.normal();
                 SbProfile.Floor f = floors.get(floor.number());

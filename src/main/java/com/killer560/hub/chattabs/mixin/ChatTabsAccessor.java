@@ -7,8 +7,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.function.Predicate;
 
-/** The chat's current visible-message filter (vanilla's, or one already wrapped by Chat Tabs). Same field on 26.3 and
- *  26.2 (javap 2026-11-01). */
+/** The chat's current visible-message filter (vanilla's, or one already wrapped by Chat Tabs). */
 @Mixin(ChatComponent.class)
 public interface ChatTabsAccessor {
 

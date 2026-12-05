@@ -9,11 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted "I Hate Diorite" settings - see {@link DioriteGlassFeature}. Ships disabled by default.
- *  Real client-side block replacement (Storm's real diorite pillars swapped to see-through stained
- *  glass), same real category the reference implementation gates behind its cheat flag - no
- *  legit variant exists, same as {@link com.killer560.hub.autoleap.AutoLeapConfig}/
- *  {@link com.killer560.hub.dungeonbreaker.DungeonBreakerConfig}. */
+/** Persisted "I Hate Diorite" settings (see {@link DioriteGlassFeature}). Ships disabled by default; cheat build only. */
 public final class DioriteGlassConfig {
 
     private static final Path CONFIG_PATH =
@@ -55,8 +51,7 @@ public final class DioriteGlassConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** Gated the same single-source-of-truth way as {@code MobEspConfig#isCheatMode} - the legit jar
-     *  can never report true here even from a copied cheat-build config.json. */
+    /** Gated like {@code MobEspConfig#isCheatMode}: the legit jar can never report true here, even from a copied cheat config. */
     public boolean isEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && enabled && com.killer560.hub.util.SkyblockGate.allows();
     }

@@ -14,19 +14,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 /**
- * Blink's HUD (killer560, 2026-10-27: "make the charge bar for blink more unique and have a growing bar with it"). HUD Style
- * picks what it shows:
- * <ul>
- *   <li><b>Bar</b>: a slim bar per part. Charge fills in the menu theme's accent as ticks bank, eased so it grows smoothly
- *       instead of jumping a tick at a time; full, it pulses; armed (a shot waiting for a movement key), it turns gold and
- *       blinks; a shot drains it fast with a white flash where the bank was. Hold has its own red bar counting toward Hold
- *       Ticks.</li>
- *   <li><b>Text</b>: "Charge 12/20  Hold 5/20", as before.</li>
- *   <li><b>Both</b> (default): "Charge", the bar, then "12/20".</li>
- * </ul>
- * Movable and resizable in the HUD editor (the registry scales it); the editor shows a sample (Charge 12/20, Hold 5/20). It
- * marks itself drawn ({@link HudSeen}) so the editor lists it without Show Unseen. Per frame it allocates nothing: the batch
- * is reused, count strings are cached, the text line is rebuilt only when what it says changes.
+ * Blink's HUD; HUD Style picks a slim bar per part (Charge in the theme accent, eased; Hold in red), the text
+ * "Charge 12/20  Hold 5/20", or both (default). It marks itself drawn ({@link HudSeen}) so the editor lists it. Per
+ * frame it allocates nothing: the batch is reused, count strings are cached, the text line is rebuilt only on change.
  */
 final class BlinkHud extends BasicHud {
     BlinkHud() {

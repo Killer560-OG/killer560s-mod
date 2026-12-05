@@ -9,10 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hides the real Bazaar chest's slots, hover highlight, tooltip and labels while the reskin is drawn over it. Same
- *  five targets as {@code SpiritLeapHideMixin}, each checked with javap on the 26.1.2 and 26.2 jars (2026-10-07):
- *  {@code extractSlot(GuiGraphicsExtractor, Slot, int, int)}, {@code extractSlotHighlightBack/Front(GuiGraphicsExtractor)},
- *  {@code extractTooltip(GuiGraphicsExtractor, int, int)}, {@code extractLabels(GuiGraphicsExtractor, int, int)}. */
+/** Hides the real Bazaar chest's slots, hover highlight, tooltip and labels while the reskin is drawn over it. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class BazaarReskinHideMixin {
 

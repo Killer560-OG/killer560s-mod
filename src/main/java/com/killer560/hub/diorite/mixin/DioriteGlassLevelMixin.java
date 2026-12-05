@@ -9,10 +9,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 /**
- * I Hate Diorite: a block the server sets inside one of Storm's pillars becomes glass in the same call, so a pillar that
- * is lowered or rebuilt never shows diorite for a tick or waits for the 0.5 s rescan (killer560, 2026-11-03). Render
- * side only: the server's own state is never sent anything. {@code ClientLevel.setServerVerifiedBlockState(BlockPos,
- * BlockState, int)} is public void with that shape on 26.1.2 and 26.2 (javap).
+ * I Hate Diorite: a block the server sets inside one of Storm's pillars becomes glass in the same call, so a lowered or rebuilt
+ * pillar never shows diorite for a tick or waits for the 0.5 s rescan. Render side only: nothing is sent to the server.
+ * Hooks {@code ClientLevel.setServerVerifiedBlockState(BlockPos, BlockState, int)}.
  */
 @Mixin(ClientLevel.class)
 public abstract class DioriteGlassLevelMixin {

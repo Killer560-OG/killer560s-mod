@@ -12,24 +12,14 @@ import java.util.Locale;
 import java.util.LinkedHashSet;
 
 /**
- * The Watcher's boss bar during the Blood Camp, read as the number of blood mobs the camp still needs (killer560,
- * 2026-11-02, F7 screenshot with the HUD on "Mobs Left: 1+" and the bar about 20% full: "if you can see that top bar that
- * is how many mobs are left. i dont want it to say 1 if one mob is on the ground unless that 1 mob is the very last in
- * the camp").
- * <p>
- * The mapping, and what it rests on:
+ * The Watcher's boss bar during the Blood Camp, read as the number of blood mobs the camp still needs.
  * <ul>
- *   <li>The bar is named "The Watcher" ({@code §c§lThe Watcher}) and its progress is the share of the camp's mobs still to
- *   go: the "Watcher Bar" both print {@code round(progress * amount) + "/" + amount}.</li>
- *   <li>The camp's size: the wiki (hypixelskyblock.minecraft.wiki/w/The_Watcher) says he summons "9 in Entrance and
- *   increasing by 1 with each floor", quoting Hypixel staff "9 + (floorTier)" - F7 16. Other implementations use 8 + floor
- *   (F7 15), and his real F7 camps are 15 (bcmobs-1125). The size is still CALIBRATED from the bar itself: the bar steps
- *   by whole mobs (k of N, sent rounded to two decimals), see {@link #step}. Until the first step 8 + tier is used.</li>
- *   <li>Rounding: up, never down - a value between two steps (the client eases the bar over 100 ms, or a partly drained
- *   step) reads the higher count. So "1" only when one mob is left in the whole camp.</li>
+ *   <li>The bar is named "The Watcher" and its progress is the share of the camp's mobs still to go.</li>
+ *   <li>The camp's size is calibrated from the bar itself (it steps by whole mobs, k of N, rounded to two decimals; see
+ *   {@link #step}); until the first step 8 + tier is used.</li>
+ *   <li>Rounding is up: a value between two steps reads the higher count, so "1" only when one mob is left in the whole camp.</li>
  * </ul>
- * Master floors use the same rule (the wiki gives no separate Master Mode count; the calibration covers a difference).
- * Every settled value is logged once with the size it was read against, so a real camp's log shows the mapping.
+ * Every settled value is logged once with the size it was read against.
  */
 final class WatcherBar {
 
@@ -68,8 +58,7 @@ final class WatcherBar {
         return Float.NaN;
     }
 
-    /** The default camp size for a floor ("F7", "M3", "E"): 8 + tier (bcmobs-1125: every one of his 55 F7 camps stepped in
-     *  fifteenths; the wiki's 9 + tier made the HUD read 16 until the first kill and calibrate off the rounded values). */
+    /** The default camp size for a floor ("F7", "M3", "E"): 8 + tier (the wiki's 9 + tier read 16 on F7 until the first kill). */
     static int defaultTotal(String floor) {
         int tier = 0;
         if (floor != null && !floor.isEmpty() && Character.isDigit(floor.charAt(floor.length() - 1))) {
@@ -147,9 +136,7 @@ final class WatcherBar {
 
     /**
      * The whole mobs k of n that the bar value v shows, or -1 when v is no step of n. Hypixel sends the bar rounded to two
-     * decimals (bcmobs-1125: 55 of his F7 camps read only 0.93, 0.87, 0.8 ... 0.07, each k/15 rounded), so a value that
-     * is a whole hundredth may sit up to 0.005 off its step; any other value (an exact k/n, the client's 100 ms ease) must
-     * be the step itself. The old fixed 0.02 on v * n missed 0.93 * 15 = 13.95, fitted 0.53 to 17 and 0.07 to 14.
+     * decimals, so a whole hundredth may sit up to 0.005 off its step; any other value must be the step itself.
      */
     static int step(float v, int n) {
         double k = Math.rint(v * (double) n);

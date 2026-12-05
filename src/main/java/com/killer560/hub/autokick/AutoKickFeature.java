@@ -27,21 +27,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Kick - Party Finder only. killer560, 2026-10-09: "Auto kick is only something to be used during the party finder
- * stage while you are queuing for a run." (It used to kick in the middle of a run once the floor's time had passed.)
- * <p>
- * When Hypixel says "Party Finder > Name joined the dungeon group! (Class Level N)" and you are NOT in a dungeon, the
- * joiner's S+ personal best on the floor being queued is looked up ({@link PartyFinderStatsApi}, the Party Finder
- * overlay's own cached lookup), and if it is slower than that floor's time on the tab - or there is none - Auto Kick
- * sends {@code /p kick <name>} (there is no warn-only mode since 2026-10-14). A lookup that fails never kicks anyone; it says
- * so. The floor being queued comes from the Floor Source: Detect Queued (the default - {@link QueuedFloorDetector}, the
- * floor last queued in Party Finder, else the last run's), Last Run, or the Fixed Floor. Which time is
- * judged is the Time Mode: S+ (the default), S, or S+ else S.
- * <p>
- * Safety: never yourself (your own join line means you joined someone else's group, and nothing happens); never while
- * in a dungeon (anything still waiting is dropped the moment a run starts); one kick at a time through
- * {@link ActionGate} plus {@link #KICK_MIN_GAP_MS}; the name is the anchored {@code [A-Za-z0-9_]{1,16}} group of a line
- * that must start with "Party Finder > ", which no player's chat line can. Hypixel only lets the party leader kick.
+ * Auto Kick, Party Finder only: on "Party Finder > Name joined the dungeon group!" outside a dungeon, looks up the
+ * joiner's time on the queued floor ({@link PartyFinderStatsApi}) and sends {@code /p kick <name>} when it is slower than
+ * the floor's setting or missing. A failed lookup never kicks. Never yourself, never in a dungeon, one kick at a time
+ * through {@link ActionGate} plus {@link #KICK_MIN_GAP_MS}; the name comes from an anchored pattern on a line starting
+ * "Party Finder > ", which no player's chat can forge.
  */
 public final class AutoKickFeature {
 
@@ -117,8 +107,8 @@ public final class AutoKickFeature {
         Matcher m = PF_JOINED.matcher(plain);
         boolean found = m.matches();
         if (YOU_JOINED.matcher(plain).matches() || (found && self != null && self.equalsIgnoreCase(m.group(1)))) {
-            // Someone else's party (pvkick-1109): its floor is the Party Finder listing I clicked, else unknown. My own
-            // queue's floor (F7) or last run is never this party's.
+            // Someone else's party: its floor is the Party Finder listing I clicked, else unknown. My own queue's floor (F7) or
+            // last run is never this party's.
             boolean known = QueuedFloorDetector.joinedParty();
             lastRunFloor = null;
             if (AutoKickConfig.getInstance().isEnabled() && !known) {
@@ -139,7 +129,7 @@ public final class AutoKickFeature {
             return;
         }
         if (!cfg.isFloorEnabled(floor)) {
-            // That floor's own switch is off: nobody is judged or kicked for it (menufix-1102).
+            // That floor's own switch is off: nobody is judged or kicked for it.
             decide(name + " " + floor.name() + " floor off -> none");
             return;
         }

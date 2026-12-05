@@ -24,18 +24,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * The player's own Bazaar orders, read client-side from Hypixel's Manage Orders menu. Hypixel's public API has no
- * per-player Bazaar orders, so this is the only source: whenever the menu is open (titled {@code Your Bazaar Orders},
- * or {@code Co-op Bazaar Orders} on a co-op - and the {@code BazaarHelper}
- * both match exactly these), its order items are parsed by {@link BazaarOrderParser} and REPLACE the stored set for
- * the current profile, because that menu lists every order. The per-order {@code Order options} menu (title from
- * The list, unverified layout) only updates orders it shows and never removes one.
- * <p>
- * READ ONLY: nothing here clicks, and nothing is sent. A parse failure is swallowed per item, and the whole read is
- * inside a try, so it can never throw into the tick that calls it. Stored per profile ({@link ProfileTracker#key()})
- * in {@code config/killer560/skyblock/auction/killer560smod-bazaar-orders.json}.
- */
+/** The player's own Bazaar orders from Hypixel's Manage Orders menu (the API has none): its items, parsed by {@link
+ *  BazaarOrderParser}, REPLACE the stored set for the profile; the per-order options menu only updates. Read only,
+ *  never throws into the tick; per profile in {@code killer560smod-bazaar-orders.json}. */
 public final class BazaarOrders {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bazaar");
@@ -188,8 +179,7 @@ public final class BazaarOrders {
             LOGGER.warn("[Bazaar] stored orders unreadable; starting empty (copy kept at {})", backup, e);
             return;
         }
-        // Each profile on its own: one bad entry used to stop the loop, and the next save then wrote only the
-        // profiles read before it, deleting the rest's orders from disk.
+        // Each profile on its own, so one bad entry cannot make a save drop the other profiles' orders.
         boolean backedUp = false;
         for (Map.Entry<String, JsonElement> e : profiles.entrySet()) {
             try {

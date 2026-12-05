@@ -35,8 +35,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * AH Flipper's Auto Relist (cheat build only, off by default; to-do Doc "AH FLIPPER", 2026-11-01: "It needs to scan the full
- * ah and find the selling price of stuff then snipe flips and relist them").
+ * AH Flipper's Auto Relist (cheat build only, off by default): claims sold and expired auctions and relists them.
  *
  * <p>One cycle, only while no screen is open, outside dungeons and while the buying macro is idle: {@code /ah}, then
  * <ol>
@@ -51,13 +50,12 @@ import java.util.regex.Pattern;
  *       it.</li>
  * </ol>
  *
- * <p><b>The menu names are not from a recording yet</b> (no dump of these menus existed on 2026-11-02). They are the
- * best-known ones from public mods (the Create BIN Auction slots 13/29/31, the "Manage Auctions" and
- * "Status: Sold!/Expired!" lore, the "Collect Auction" and "... Auction View" titles), and every match is
- * tolerant (case, a word inside a longer name, a fixed slot only as the last resort) and logged with the whole page
- * ({@code [AhRelist]} lines), so they can be corrected from a real recording. A page it
- * does not know, a button it cannot find, a price that reads back wrong or a step that times out closes the menu and ends
- * the cycle; three failed cycles in a row halt it until it is switched off and on (or Relist Now is pressed).
+ * <p><b>The menu names are not from a recording.</b> They are the best-known ones from public mods (the Create BIN
+ * Auction slots 13/29/31, the "Manage Auctions" and "Status: Sold!/Expired!" lore, the "Collect Auction" and
+ * "... Auction View" titles). Every match is tolerant (case, a word inside a longer name, a fixed slot only as the last
+ * resort) and logged with the whole page ({@code [AhRelist]} lines). A page it does not know, a button it cannot find,
+ * a price that reads back wrong or a step that times out closes the menu and ends the cycle; three failed cycles in a
+ * row halt it until it is switched off and on (or Relist Now is pressed).
  *
  * <p>Every command and click goes through {@link ActionGate} (its own actors) at START_CLIENT_TICK, 250-500 ms apart at
  * random, and the macro is registered with {@link com.killer560.hub.macrostop.MacroStop} as a click macro: Escape or the

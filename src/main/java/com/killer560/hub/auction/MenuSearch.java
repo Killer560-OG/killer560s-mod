@@ -13,18 +13,8 @@ import net.minecraft.client.gui.screens.Screen;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * "/bazaar sugar" and "/ah hype" typed while a Bazaar or Auction House menu is open run that menu's own search for the
- * term (killer560, 2026-10-18), instead of going to Hypixel as a command. Two places use it:
- * <ul>
- *   <li>the search box: a box that takes a typed "/bazaar " (or "/ah ") takes the rest as its search text, so the
- *       search runs for the item rather than for the literal command;</li>
- *   <li>the command itself: {@link #allowCommand} and the client command handlers ask {@link #tryInMenu} first, and a
- *       term typed into an open menu is searched there and never sent.</li>
- * </ul>
- * With no menu open {@link #tryInMenu} returns false and the command goes to Hypixel exactly as before. Nothing here
- * clicks a slot, so ActionGate is not involved.
- */
+/** "/bazaar sugar" and "/ah hype" typed with a Bazaar or Auction House menu open run that menu's own search instead of
+ *  going to Hypixel (via the search box and {@link #allowCommand}/{@link #tryInMenu}). Nothing here clicks a slot. */
 public final class MenuSearch {
 
     /** Command names (no slash, lower case) that mean the Bazaar. */

@@ -7,17 +7,8 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * The unified Bazaar screen's own settings (the older Bazaar settings - browser and reskin on/off (one switch), the keys,
- * order tracking, sort - stay in {@code auction.AuctionConfig}, which this package reads and writes through its
- * setters).
- * <ul>
- *   <li>{@link #followUpClick}: after HIS click on a product (or a bottom-bar button) the screen sends Hypixel's
- *       {@code /bz <name>} and, when exactly one search result is that product, clicks it once for him - the direct
- *       follow-up to his own click (killer560, 2026-10-07: "it's not automation, just a different way of making the
- *       menu"). ON by default; off, the results arrive with the product highlighted and he clicks it.</li>
- *   <li>{@link #hideHuds}: no HUD layer (bars, scoreboard, map, timers, overlays) draws while the Bazaar screen is
- *       open (killer560, 2026-10-07: "In the bazaar menu have it hide all other HUDs"). ON by default.</li>
- * </ul>
+ * The unified Bazaar screen's own settings (older ones stay in {@code auction.AuctionConfig}). {@link #followUpClick}: after HIS click on a product the screen sends {@code /bz <name>} and clicks the one matching result for him (ON by default).
+ * {@link #hideHuds}: no HUD layer draws while the Bazaar screen is open (ON by default).
  */
 public final class BazaarConfig {
 

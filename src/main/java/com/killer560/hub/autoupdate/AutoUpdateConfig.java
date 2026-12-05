@@ -10,9 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** Auto Update's settings: the master switch (killer560, 2026-10-13: "make a toggle for auto update", on by default)
- *  and the channel it follows (2026-10-11): Full Release (the default) or Beta. Off is the switch now, not a channel;
- *  a file saved with the old Off channel loads as the switch off and the channel back on Full Release. */
+/** Auto Update's settings: the master switch (on by default) and the channel it follows, Full Release (default) or Beta. Off is the switch, not a channel. */
 public final class AutoUpdateConfig {
 
     /** Which GitHub release the updater follows. */

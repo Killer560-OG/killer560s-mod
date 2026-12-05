@@ -10,8 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
- * The sim menu's "F7 Boss" entry: start the boss fight at any phase, straight into it (killer560, 2026-11-01: build all
- * of F7's phases, with a direct way in as well as the floor's portal). Master Mode adds P5.
+ * The sim menu's "F7 Boss" entry: start the boss fight at any phase, straight into it. Master Mode adds P5.
  */
 public final class BossStartScreen extends Screen {
 
@@ -112,8 +111,7 @@ public final class BossStartScreen extends Screen {
         int x1 = panelX + 10;
         int x2 = x1 + bw + 10;
         int fullW = panelW - 20;
-        // Five separate sections, one per phase (killer560, 2026-11-05: "have this split into 5 sections. each of
-        // the sections more separated"): P1 | P2, then P3 across the panel, then P4 | P5.
+        // Five separate sections, one per phase: P1 | P2, then P3 across the panel, then P4 | P5.
         int y = panelY + 32;
         sections.clear();
         section("P1 Maxor", x1, y, bw, new Object[][]{{"Start", BossFight.Start.P1}});
@@ -126,7 +124,7 @@ public final class BossStartScreen extends Screen {
         section("P4 Necron", x1, y, bw, new Object[][]{{"Start", BossFight.Start.P4}});
         section("P5 Dragons", x2, y, bw, new Object[][]{{"Start", BossFight.Start.P5}});
         y += SECTION_H + SECTION_GAP;
-        // Device practice (simdevpractice-1118): one device alone with a Restart button beside you.
+        // Device practice: one device alone with a Restart button beside you.
         sections.add(new Object[]{x1, y, fullW, "Device Practice"});
         int pw = (fullW - 10 - 4) / 2;
         int[] devices = {BossPractice.SS, BossPractice.I4};
@@ -196,7 +194,7 @@ public final class BossStartScreen extends Screen {
         super.extractRenderState(g, mouseX, mouseY, partialTick);
     }
 
-    /** Client-only: never pause the singleplayer sim under it (automation-in-mod-screens-1126). */
+    /** Client-only: never pause the singleplayer sim under it. */
     @Override
     public boolean isPauseScreen() {
         return false;

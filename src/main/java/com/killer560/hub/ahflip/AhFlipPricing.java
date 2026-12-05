@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * The AH Flipper's arithmetic, pure (no Minecraft type), so the testkit checks it without a client.
  *
- * <p>Fees, from hypixelskyblock.minecraft.wiki (Auction House, read 2026-11-01): a BIN listing costs "2.5% of the item's
+ * <p>Fees, from hypixelskyblock.minecraft.wiki (Auction House): a BIN listing costs "2.5% of the item's
  * price above 100M Coins, 2% between 10M and 100M, and 1% below 10M", and "When collecting auctions and BINs above 1,000,000
  * Coins, up to 1% tax is collected", never taking the amount collected below 1,000,000. The listing's duration fee is a few
  * hundred to a few thousand coins and is left out; Min Profit covers it.

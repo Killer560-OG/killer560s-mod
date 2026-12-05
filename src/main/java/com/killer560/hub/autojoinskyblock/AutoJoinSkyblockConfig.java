@@ -9,8 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Persisted Auto Join Skyblock toggle - see {@link AutoJoinSkyblockFeature}. Ships disabled by
- *  default, same as every other new feature added going forward per killer560's standing instruction. */
+/** Persisted Auto Join Skyblock toggle, see {@link AutoJoinSkyblockFeature}. Ships disabled by default. */
 public final class AutoJoinSkyblockConfig {
 
     private static final Path CONFIG_PATH =

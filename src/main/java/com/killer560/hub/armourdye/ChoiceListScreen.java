@@ -12,8 +12,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * A dropdown list for the Custom Items menu (2026-10-18, killer560: "Trim and Pattern open a dropdown list when clicked,
- * the current one marked, picked by click"). Each value is one row; the blank value is "Off". The current value is
+ * A dropdown list for the Custom Items menu. Each value is one row; the blank value is "Off". The current value is
  * highlighted and marked with ">". Clicking a row hands the value to {@code onPick} and returns to the menu.
  */
 public final class ChoiceListScreen extends ListScreenBase {
@@ -74,7 +73,7 @@ public final class ChoiceListScreen extends ListScreenBase {
 
     /**
      * A choice as the player reads it: "Off" for blank, else the identifier without its namespace and with spaces for
-     * underscores - "emerald", not "minecraft:emerald" (killer560, 2026-11-01).
+     * underscores - "emerald", not "minecraft:emerald".
      */
     public static String displayName(String value) {
         if (value == null || value.isBlank()) {

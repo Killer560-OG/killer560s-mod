@@ -1,9 +1,8 @@
 package com.killer560.hub.bazaarflip.autopilot;
 
 /**
- * One of the player's open Bazaar orders as the autopilot sees it: what Manage Orders showed (through
- * {@code BazaarOrderParser}), plus what the driver itself remembers about it (when it was placed, how often relisted).
- * Pure, so the decision core and the simulator share it.
+ * One of the player's open Bazaar orders as the autopilot sees it: what Manage Orders showed plus what the driver
+ * remembers (placed time, relists). Pure.
  *
  * @param buy            true for a buy order, false for a sell offer
  * @param filled         units filled so far (approximate below a full fill: Hypixel abbreviates "1.2k")

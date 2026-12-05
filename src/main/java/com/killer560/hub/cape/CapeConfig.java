@@ -13,8 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * Custom cape (killer560, 2026-10-19). The built-in designs are PNG files in the mod's own assets (64x32, the vanilla cape
- * sheet); the chosen one is worn by your own player only. Off by default ({@link #NONE}).
+ * Custom cape: built-in designs are 64x32 PNGs in the mod's assets, worn by your own player only. Off by default ({@link #NONE}).
  */
 public final class CapeConfig {
 
@@ -33,7 +32,7 @@ public final class CapeConfig {
         }
     }
 
-    /** Built-in designs: one per menu theme (killer560, 2026-10-19), in the order the cape button cycles through them. */
+    /** Built-in designs: one per menu theme, in the order the cape button cycles through them. */
     public static final List<String> DESIGNS = List.of("amber", "dark", "light", "ocean", "green");
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -41,10 +40,9 @@ public final class CapeConfig {
 
     private static CapeConfig instance;
 
-    /** The Cape switch (killer560, 2026-11-02: a feature that can be off has a real switch). Off by default. */
+    /** The Cape switch. Off by default. */
     private boolean enabled = false;
-    /** The design worn while the switch is ON: a built-in design or {@link #CUSTOM}, never {@link #NONE}. Kept while
-     *  the switch is off, so OFF then ON puts the same cape back. */
+    /** The design worn while ON: a built-in or {@link #CUSTOM}, never {@link #NONE}. Kept while OFF. */
     private String selected = DESIGNS.get(0);
     private int customColourA = 0x2D6CDF;
     private int customColourB = 0xF2B134;
@@ -54,7 +52,7 @@ public final class CapeConfig {
     public static final int PANEL_H = 16;
     public static final int UNSET = -1;
     private int[] pixels = unsetPanel();
-    /** Bumped on every change, so the cape texture knows to rebuild (killer560, 2026-10-19: Make Your Own designer). */
+    /** Bumped on every change, so the cape texture rebuilds. */
     private int revision;
 
     private CapeConfig() {
@@ -85,7 +83,7 @@ public final class CapeConfig {
         return revision;
     }
 
-    /** A named design saved from Make Your Own (killer560, 2026-10-19: "an option to name it and save it"). */
+    /** A named design saved from Make Your Own. */
     public record SavedDesign(String name, int[] pixels) {
     }
 
@@ -130,8 +128,7 @@ public final class CapeConfig {
                 cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
                 cfg.setDesign(ConfigJson.getString(obj, "design", DESIGNS.get(0)));
             } else {
-                // Files from before the switch (2026-11-02): "selected" none is the switch off with the first design,
-                // anything else the switch on wearing it.
+                // Old files: "selected" none = switch off with the first design, anything else = on wearing it.
                 cfg.setSelected(ConfigJson.getString(obj, "selected", NONE));
             }
             cfg.setCustomColourA(ConfigJson.getInt(obj, "customColourA", cfg.customColourA));
@@ -168,8 +165,6 @@ public final class CapeConfig {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
             JsonObject obj = new JsonObject();
-            // No "selected" key any more: load() reads it only from a file with no "enabled", so a saved copy would be a
-            // key load() ignores.
             obj.addProperty("enabled", enabled);
             obj.addProperty("design", selected);
             obj.addProperty("customColourA", customColourA);

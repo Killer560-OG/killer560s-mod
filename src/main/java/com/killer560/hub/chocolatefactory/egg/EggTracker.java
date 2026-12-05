@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Hoppity egg tracker (killer560, 2026-10-19: "a tracker to hoppity eggs ... there is no toggle for it"). Counts every egg
- * found, every new rabbit and every duplicate with the chocolate it paid, per hunt and in total, and keeps them between
+ * Hoppity egg tracker. Counts every egg found, every new rabbit and every duplicate with the chocolate it paid, per hunt
+ * and in total, and keeps them between
  * sessions. A hunt starts the first time the calendar says one is running after it was not. Off by default; the switch is
  * in the Chocolate Factory tab. Each count is only added while the switch is on.
  */
@@ -132,7 +132,7 @@ public final class EggTracker {
         }
         loaded = true;
         try {
-            // This account's hunts from every instance (shared-stats-1101).
+            // This account's hunts from every instance.
             JsonObject obj = SharedRecords.load(SharedRecords.file(RecordCatalog.EGG_TRACKER));
             JsonArray arr = obj.getAsJsonArray("hunts");
             if (arr == null) {

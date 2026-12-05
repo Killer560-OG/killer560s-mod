@@ -14,34 +14,8 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 /**
- * Breaker Aura's aim (ba-rotation-1102): every dig goes on a look GrimAC already has, and the look is changed only in
- * ways that cannot change his walk.
- *
- * <p>GrimAC 2.3.74's experimental RotationBreak ({@code checks/impl/breaking/RotationBreak.java}) traces the block's full
- * cube (no expansion, no occlusion) out to {@code block_interaction_range} from the position it has for him, at each of
- * his possible eye heights, along (lastYaw, pitch), (yaw, pitch) and (lastYaw, lastPitch) (lines 77-126). A dig is judged
- * at the next movement packet with that packet's look only if it arrives within 15 ms of the dig, else with the look
- * before (CheckManagerListener.handleQueuedBreaks 130-160); after one miss every dig is also judged on arrival by the look
- * before (lines 39-53, the buffer). So a dig is clean in every case when the look the server ALREADY heard strikes the
- * box ({@link DigAim#heardLookStrikes}): before any movement packet it is the current look, and after one the old look
- * is still the (lastYaw, lastPitch) candidate. The aura therefore digs only such picks, and aims for the next one in the
- * same tick (that tick's movement packet carries the new look, which the next tick's dig rides).
- *
- * <p>Walk: his movement comes from his yaw and his keys only (the sent pitch changes nothing on foot or in the air;
- * swimming, gliding and riding are excluded). So:
- * <ul>
- *   <li>a PITCH-only aim is always allowed - the body's yaw is kept on his view's yaw every tick, so his mouse steers
- *       his walk exactly as before;</li>
- *   <li>any YAW turn while no movement key is down and he is not sprinting (no input means no input force, whatever
- *       the yaw; a sprint jump would push along it). The tick a movement key goes down, the yaw goes back to his view's
- *       before he moves;</li>
- *   <li>while he walks, a yaw k x 45 degrees off his view's with his keys turned k steps back (balate-1109,
- *       {@code walkYaws}): the same push along the same world direction, so his path is exactly what it was; under an
- *       AP3 held walk the walk's own exact yaws.</li>
- * </ul>
- * Nothing aims while he holds use or attack (his own click must carry his own look), while another owner holds the
- * camera (Auto Routes, a solver), while AP3 owns the body (an align, an aimed node: TurnFirst.bodyOwned), or while a route
- * runs. A pick no allowed look strikes waits.
+ * Breaker Aura's aim: every dig goes on a look GrimAC already heard ({@link DigAim#heardLookStrikes}), and the look
+ * changes only in ways that cannot change his walk (pitch always; yaw while still, or in 45-degree steps with keys turned back).
  */
 public final class BreakerAim {
 
@@ -62,8 +36,7 @@ public final class BreakerAim {
     private static long yawAims;
     private static long yawWaits;
     private static long offWalkAims;
-    /** The last walkYaws answer allows a look off his walk for a pick in his way (not a sprint-jump take-off, not AP3
-     *  driving without a held walk's yaws). */
+    /** The last walkYaws answer allows a look off his walk for a pick in his way. */
     private static boolean freeLookOk;
     private static String lastWait = "";
 
@@ -84,8 +57,7 @@ public final class BreakerAim {
     }
 
     private static boolean handsBusy(Minecraft client) {
-        // A press queued for this tick counts too (a click shorter than a tick is never isDown): his attack / use then goes
-        // with the look the next movement packet sends, so the body must be his again (Hitboxes, 1105-same-breaker-attack).
+        // A press queued for this tick counts too: a click shorter than a tick is never isDown.
         var o = client.options;
         return o.keyUse.isDown() || o.keyAttack.isDown() || ActionGate.hisClickQueued(o.keyAttack)
                 || ActionGate.hisClickQueued(o.keyUse);
@@ -125,8 +97,7 @@ public final class BreakerAim {
             return;
         }
         if ((!yawOurs || walking(client, player)) && TurnFirst.yawConstraint() == null) {
-            // The body's yaw is his view's, before anything moves him this tick. Not under an AP3 held walk: its yaw is the
-            // walk's, and his view's (the camera's) turned the body off it every tick and bent the walk (s3walk-1201).
+            // Not under an AP3 held walk: its yaw is the walk's, and his view's would bend it.
             float yaw = player.getYRot() + Mth.wrapDegrees(viewYaw - player.getYRot());
             player.setYRot(yaw);
             player.setYHeadRot(yaw);
@@ -163,11 +134,8 @@ public final class BreakerAim {
     }
 
     /**
-     * Turns the body (camera held) so this tick's movement packet carries the look that strikes the most of {@code targets}
-     * from where he will be. While he walks only a
-     * yaw that leaves his walk exactly as it was (walkYaws) is used, with any pitch; standing, any look. When none strikes
-     * and the pick is {@code urgent} (in his way, he is not getting anywhere, or it waited too long: BreakerAuraFeature),
-     * the look goes straight at it as before balate-1109, his keys turned the nearest 45-degree steps back (balatefix-1109).
+     * Turns the body (camera held) so this tick's movement packet carries the look that strikes the most of {@code targets}.
+     * While he walks only a walkYaws yaw is used; an {@code urgent} pick no such look strikes gets a look straight at it.
      */
     private static String aim(Minecraft client, LocalPlayer player, List<BlockPos> targets, boolean urgent) {
         if (targets.isEmpty() || handsBusy(client) || routeRunning() || someoneElseHolds() || !pitchFree(player)
@@ -231,9 +199,8 @@ public final class BreakerAim {
                     !urgent ? "not in his way yet" : "free look barred (sprint-jump take-off or AP3 drives)");
             return null;
         }
-        // Standing, or a pick in his way no walk-keeping look strikes: a look near each target's center, the one striking
-        // most; while he walks, of those the yaw nearest a whole 45-degree step off his own, so his keys turned back by whole
-        // steps bend his walk the least on that one tick.
+        // Standing, or an urgent pick no walk-keeping look strikes: a look near each target's center, the one striking
+        // most; while he walks, the yaw nearest a whole 45-degree step off his own.
         Vec3 eye = feet.add(0, eyeH, 0);
         float bestErr = 99f;
         for (BlockPos t : targets) {
@@ -274,8 +241,7 @@ public final class BreakerAim {
         return String.format(java.util.Locale.ROOT, "yaw %.1f/%.1f (%d of %d)", bestYaw, bestPitch, best, targets.size());
     }
 
-    /** How many of {@code targets} the look strikes from both {@code feet} and {@code alsoFeet} (where he is now and where
-     *  he will be). A target more than 75 degrees off the yaw and not under or over him is skipped without a ray. */
+    /** How many of {@code targets} the look strikes from both {@code feet} and {@code alsoFeet}; far-off targets skip the ray. */
     private static int struck(Vec3 feet, Vec3 alsoFeet, double eyeH, float yaw, float pitch, List<BlockPos> targets) {
         int n = 0;
         for (BlockPos t : targets) {
@@ -294,20 +260,16 @@ public final class BreakerAim {
     }
 
     /**
-     * The yaws the body may take this tick without changing his walk, his own first; null when he is not walking (any
-     * yaw). balate-1109: picks off his look waited until he stopped (live S1, 2026-11-09: a wall reached 3-5 ticks late,
-     * one pick passed and never broke). His movement is his eight-way keys turned by the body's yaw, so the same keys
-     * turned k x 45 degrees, at a yaw k x 45 degrees the other way, give exactly the same push ({@code mixin/
-     * BreakerAuraInputMixin}): only combinations that keep W if his have it (a sprint keeps going, none starts), none on
-     * a sprint jump's take-off tick (the jump boost goes along the yaw; in the air the keys alone move him). An AP3 held walk gives its own yaws (TurnFirst.yawConstraint).
+     * The yaws the body may take this tick without changing his walk, his own first; null when he is not walking. The same
+     * keys turned k x 45 degrees at a yaw k x 45 degrees the other way give the same push; none on a sprint jump's take-off
+     * tick. An AP3 held walk gives its own yaws (TurnFirst.yawConstraint).
      */
     private static float[] walkYaws(Minecraft client, LocalPlayer player, float yaw) {
         ownKeys = false;
         freeLookOk = true;
         float[] held = TurnFirst.yawConstraint();
         if (held != null) {
-            // Never a look off an AP3 held walk, urgent or not: the walk would bend (side 0.33 blocks past the S3 low lever,
-            // 1201-sim-s3-realbreaker-autocharge; killer560: "My auras can never affect my movement"). The pick waits.
+            // Never a look off an AP3 held walk, urgent or not: the walk would bend. The pick waits.
             freeLookOk = false;
             float[] out = new float[held.length + 1];
             out[0] = yaw;
@@ -350,9 +312,8 @@ public final class BreakerAim {
     }
 
     /**
-     * From {@code mixin/BreakerAuraInputMixin} at the end of {@code KeyboardInput.tick}: his keys turned by the aim's
-     * steps, so they push exactly as his own did at his view's yaw. When the keys are not his physical ones (something
-     * else drives him), the body goes back to his view's yaw instead, before the move; that pick waits a tick.
+     * From {@code mixin/BreakerAuraInputMixin} at the end of {@code KeyboardInput.tick}: his keys turned by the aim's steps.
+     * When the keys are not his physical ones, the body goes back to his view's yaw instead; that pick waits a tick.
      */
     public static net.minecraft.world.entity.player.Input rotateInput(Minecraft client, net.minecraft.world.entity.player.Input keys) {
         if (keySteps == 0) {
@@ -378,10 +339,7 @@ public final class BreakerAim {
                 keys.sprint());
     }
 
-    /**
-     * Turns the body (camera held) so this tick's movement packet carries a look that strikes {@code pos} from where he
-     * will be (see {@link #aim}). @return what was done, or null when the pick cannot be aimed now without changing his walk.
-     */
+    /** Turns the body (camera held) so this tick's movement packet strikes {@code pos} (see {@link #aim}); null when it cannot. */
     static String aimFor(Minecraft client, LocalPlayer player, BlockPos pos, boolean urgent) {
         return aim(client, player, List.of(pos), urgent);
     }
@@ -399,8 +357,7 @@ public final class BreakerAim {
     }
 
     private static void turn(LocalPlayer player, float yaw, float pitch, boolean ownYaw) {
-        // The view he SEES, not the body: under AP3's own camera freeze the two differ, and holding the body's turned
-        // the camera to it the moment AP3 let go (the S1 "look angle snap", balate-1109).
+        // The view he SEES, not the body: under AP3's camera freeze the two differ.
         ViewFreeze.hold(player.getViewYRot(1f), player.getViewXRot(1f));
         keySteps = 0;
         aiming = true;
@@ -416,8 +373,7 @@ public final class BreakerAim {
         return aiming;
     }
 
-    /** This tick's body look is an aimed dig's (an AP3 held walk must not snap its yaw back to the walk's, or the look sent
-     *  is not the one the aim struck from: aimed digs never fired under it, 1201-sim-s3-realbreaker-autocharge). */
+    /** This tick's body look is an aimed dig's: an AP3 held walk must not snap its yaw back to the walk's. */
     public static boolean turnedThisTick() {
         return turnedTick;
     }
@@ -435,7 +391,7 @@ public final class BreakerAim {
         return yawWaits;
     }
 
-    /** Looks turned off his walk for one tick because a pick in his way had no walk-keeping look (balatefix-1109). */
+    /** Looks turned off his walk for one tick because a pick in his way had no walk-keeping look. */
     static long offWalkAims() {
         return offWalkAims;
     }
