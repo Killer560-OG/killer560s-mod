@@ -128,6 +128,8 @@ public final class BloodRushHelperFeature {
     private static boolean bloodOpened;
     /** Set by build(): the player stands in a room on the rush path (read each frame by Secret Waypoints). */
     private static volatile boolean inRushRoom;
+    /** The room he stands in is cleared and its wither door toward blood is open: its waypoints show again. */
+    private static volatile boolean roomDone;
     private static boolean mortSeen;
     private static boolean wasInDungeon;
     private static boolean droppedSaid;
@@ -221,10 +223,10 @@ public final class BloodRushHelperFeature {
         }
     };
 
-    /** Secret Waypoints asks each frame: hide them (Hide Secret Waypoints on, door still closed, standing in a rush room). */
+    /** Secret Waypoints asks each frame: hide them (Hide Secret Waypoints on, standing in a rush room). */
     public static boolean hidesSecretWaypoints() {
         BloodRushConfig c = BloodRushConfig.getInstance();
-        return inRushRoom && !bloodOpened && c.isEnabled() && c.isHideSecrets();
+        return inRushRoom && !roomDone && !bloodOpened && c.isEnabled() && c.isHideSecrets();
     }
 
     /** A setting changed: rebuild on the next tick. */
@@ -721,11 +723,35 @@ public final class BloodRushHelperFeature {
         return out;
     }
 
+    /** The current room is cleared on the map and the shown wither door to its next path room (the room whose way back is this door) is open. */
+    private static boolean roomDone(DungeonLayout layout, Map<Integer, double[]> path) {
+        int cur = layout.currentRoom();
+        if (!com.killer560.hub.autoclear.AutoClearTargets.isClearedOnMap(layout, cur)) {
+            return false;
+        }
+        for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+            if (!HeldMap.isDoorCell(idx) || layout.doorType(idx) != DungeonLayout.DOOR_WITHER || layout.isLocked(idx)) {
+                continue;
+            }
+            int[] s = HeldMap.sides(idx);
+            int a = layout.roomOfCell(s[0]);
+            int b = layout.roomOfCell(s[1]);
+            int o = a == cur ? b : b == cur ? a : -1;
+            double[] back = o < 0 ? null : path.get(o);
+            Vec3 w = DungeonLayout.doorCentre(idx);
+            if (back != null && back[0] == w.x && back[1] == w.z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static List<Spot> build(Minecraft client, DungeonLayout layout, BloodRushConfig cfg) {
         List<Spot> out = new ArrayList<>();
         Vec3 me = client.player.position();
         Map<Integer, double[]> path = rushPath(layout, cfg.isWholePath());
         inRushRoom = path.containsKey(layout.currentRoom());
+        roomDone = inRushRoom && roomDone(layout, path);
         Map<Integer, double[]> doors = new HashMap<>();
         for (int room : shownRooms(layout, cfg, path)) {
             String name = layout.name(room);
