@@ -61,8 +61,6 @@ public final class AutoSellConfig {
     private boolean quickDropEnabled = false;
     public static final int MAX_DROP_DELAY_TENTHS = 50;
     private int quickDropDelayTenths = 10;
-    private boolean quickDropAlsoSell = false;
-    private final Set<String> dropIdentities = new LinkedHashSet<>();
     /** Bumped on every change to either list (not saved): lets Auto Sell run again on a screen it already finished
      *  on when an item is added there (killer560, 2026-10-20). */
     private static int listVersion = 0;
@@ -103,8 +101,8 @@ public final class AutoSellConfig {
             cfg.keepMaxSkeletonMaster = ConfigJson.getBool(obj, "keepMaxSkeletonMaster", true);
             cfg.quickDropEnabled = ConfigJson.getBool(obj, "quickDropEnabled", false);
             cfg.setQuickDropDelayTenths(ConfigJson.getInt(obj, "quickDropDelayTenths", cfg.quickDropDelayTenths));
-            cfg.quickDropAlsoSell = ConfigJson.getBool(obj, "quickDropAlsoSell", false);
-            readIdentities(obj, "dropIdentities", cfg.dropIdentities);
+            // The old separate Quick Drop list is folded into the one Auto Sell list (and never written back).
+            readIdentities(obj, "dropIdentities", cfg.sellIdentities);
             instance = cfg;
             listVersion++;
         } catch (Exception e) {
@@ -147,10 +145,6 @@ public final class AutoSellConfig {
             obj.addProperty("keepMaxSkeletonMaster", keepMaxSkeletonMaster);
             obj.addProperty("quickDropEnabled", quickDropEnabled);
             obj.addProperty("quickDropDelayTenths", quickDropDelayTenths);
-            obj.addProperty("quickDropAlsoSell", quickDropAlsoSell);
-            JsonArray drop = new JsonArray();
-            dropIdentities.forEach(drop::add);
-            obj.add("dropIdentities", drop);
             Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
@@ -336,26 +330,6 @@ public final class AutoSellConfig {
 
     public void setQuickDropDelayTenths(int v) {
         quickDropDelayTenths = Math.max(0, Math.min(MAX_DROP_DELAY_TENTHS, v));
-    }
-
-    public boolean isQuickDropAlsoSell() {
-        return quickDropAlsoSell;
-    }
-
-    public void setQuickDropAlsoSell(boolean v) {
-        quickDropAlsoSell = v;
-    }
-
-    public Set<String> getDropIdentities() {
-        return java.util.Collections.unmodifiableSet(dropIdentities);
-    }
-
-    public boolean addDropIdentity(String identity) {
-        return identity != null && !identity.isBlank() && dropIdentities.add(identity.trim().toUpperCase(Locale.ROOT));
-    }
-
-    public boolean removeDropIdentity(String identity) {
-        return identity != null && dropIdentities.remove(identity.trim().toUpperCase(Locale.ROOT));
     }
 
     public boolean isKeepMaxSkeletonMaster() {

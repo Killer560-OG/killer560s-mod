@@ -74,14 +74,6 @@ public class AutoSellTab extends BaseTab implements KeyCaptureTab {
         }
         widgets.add(steppedSlider(contentX, y, contentWidth, 20, delayText(cfg), 0, 5, cfg.getQuickDropDelayTenths() / 10.0, 0.1,
                 v -> cfg.setQuickDropDelayTenths((int) Math.round(v * 10)), () -> delayText(cfg), cfg::save));
-        y += 24;
-        widgets.add(onOffButton("Also Drop Auto Sell Items", cfg::isQuickDropAlsoSell, cfg::setQuickDropAlsoSell, cfg::save,
-                null, contentX, y, contentWidth, 20));
-        y += 24;
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Open Quick Drop List"), btn -> {
-                    Minecraft client = Minecraft.getInstance();
-                    McCompat.setScreen(client, new AutoSellListScreen(McCompat.screen(client), true));
-                }).bounds(contentX, y, contentWidth, 18).build());
         return widgets;
     }
 

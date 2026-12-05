@@ -422,8 +422,27 @@ public final class AutoSellFeature {
             String named = ItemIdentity.fromName(stack.getHoverName().getString());
             id = named == null ? id : named;
         }
+        if ("ENCHANTED_BOOK".equals(id)) {
+            // Every book shares the id ENCHANTED_BOOK: a one-enchant book goes by its Bazaar product (ENCHANTMENT_ULTIMATE_WISE_5), a
+            // several-enchant book stays ENCHANTED_BOOK. An old ENCHANTED_BOOK entry therefore now matches only the latter.
+            net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
+            id = tag == null ? id : com.killer560.hub.pricetooltip.ItemKeys.priceKey(tag, null);
+        }
         // Hypixel's potion ids and names can carry a count tail ("HEALING_VIII_SPLASH_POTION_X1"): the list holds the bare name.
         return id == null ? null : POTION_COUNT_TAIL.matcher(id).replaceFirst("");
+    }
+
+    /** An identity as the lists show it: ENCHANTMENT_ULTIMATE_WISE_5 reads "Ultimate Wise 5", anything else as it is. */
+    public static String label(String identity) {
+        if (identity == null || !identity.startsWith("ENCHANTMENT_")) {
+            return identity;
+        }
+        String[] parts = identity.substring(12).split("_");
+        StringBuilder sb = new StringBuilder();
+        for (String w : parts) {
+            sb.append(sb.length() == 0 ? "" : " ").append(w.isEmpty() || Character.isDigit(w.charAt(0)) ? w : w.charAt(0) + w.substring(1).toLowerCase(java.util.Locale.ROOT));
+        }
+        return sb.toString();
     }
 
     /** Ghost-sold stacks clicked again in the current/last visit - for the testkit. */

@@ -56,14 +56,15 @@ public final class AutoSellToggleKey {
         if (identity == null) {
             return false;
         }
+        String shown = AutoSellFeature.label(identity);
         if (cfg.getSellIdentities().stream().anyMatch(identity::equalsIgnoreCase)) {
             cfg.removeSellIdentity(identity);
             cfg.save();
-            ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(identity), ModChat.text(" from the sell list."));
+            ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(shown), ModChat.text(" from the sell list."));
         } else {
             cfg.addSellIdentity(identity);
             cfg.save();
-            ModChat.send(FEATURE, ModChat.good("Added "), ModChat.value(identity), ModChat.text(" to the sell list."));
+            ModChat.send(FEATURE, ModChat.good("Added "), ModChat.value(shown), ModChat.text(" to the sell list."));
         }
         return true;
     }

@@ -53,7 +53,7 @@ final class InvSortClean {
         if (sell) {
             say("Auto Sell is off, so nothing was sold before the sort.");
         }
-        return QuickDropFeature.nextListed(menu, Set.of(), false, true) == null ? null : new InvSortClean(Phase.DROP);
+        return QuickDropFeature.nextListed(menu, Set.of(), true) == null ? null : new InvSortClean(Phase.DROP);
     }
 
     private static void say(String text) {
@@ -98,7 +98,7 @@ final class InvSortClean {
                     return ticks > OPEN_TICKS; // let a screen close first, then give up
                 }
                 AbstractContainerMenu menu = client.player.inventoryMenu;
-                Slot slot = menu.getCarried().isEmpty() ? QuickDropFeature.nextListed(menu, thrown, false, true) : null;
+                Slot slot = menu.getCarried().isEmpty() ? QuickDropFeature.nextListed(menu, thrown, true) : null;
                 if (slot == null) {
                     return true;
                 }
