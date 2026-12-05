@@ -800,6 +800,7 @@ public final class BloodCampFeature {
             holdBestWeapon(client, now); // while it turns in, so the kill is not held for the swap
         }
         AIM.setSlowness(slowness);
+        AIM.setHumanPaths(com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isHumanTurnPaths());
         AIM.tick(client, rotating ? BloodCampGaze.key : null, rotating ? BloodCampGaze.point : null,
                 rotating && cfg.isAuraFreecam(), rotating && BloodCampGaze.loose);
 
@@ -2320,6 +2321,16 @@ public final class BloodCampFeature {
         AIM.maxTickYaw = 0f;
         AIM.maxTickPitch = 0f;
         AIM.lastReactionTicks = -1;
+        AIM.bankTurns = 0;
+        AIM.bankFrames = 0;
+        AIM.bankOffGrid = 0;
+        AIM.bankFallbacks = 0;
+    }
+
+    /** Testkit (Human Turn Paths): {bank approaches, frames that moved the look on one, of those off the mouse-count grid,
+     *  approaches that fell back to the formula} since {@link #resetAuraStats}. */
+    public static long[] auraBankStats() {
+        return new long[]{AIM.bankTurns, AIM.bankFrames, AIM.bankOffGrid, AIM.bankFallbacks};
     }
 
     public static int auraLastReactionTicks() {

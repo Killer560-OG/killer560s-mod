@@ -1,6 +1,9 @@
 package com.killer560.hub.bloodcamp;
 
 import com.killer560.hub.util.ViewFreeze;
+import com.killer560.hub.util.aimbank.BankTurn;
+import com.killer560.hub.util.aimbank.CountLook;
+import com.killer560.hub.util.aimbank.TurnBank;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -111,6 +114,24 @@ public final class BloodCampAim {
     boolean inFlight() {
         return point != null && planned && lastT < t2;
     }
+
+    /** Human Turn Paths (cheat, aimbank-player-1127): approaches play an aim-bank path instead of the formula. */
+    private boolean humanPaths;
+
+    public void setHumanPaths(boolean on) { humanPaths = on; }
+
+    /** The current approach plays {@link #bankTurn} (from {@link #bankLook}'s start), not the formula. */
+    private boolean bankActive;
+    private BankTurn bankTurn;
+    private final CountLook bankLook = new CountLook();
+    /** The point the bank approach aims at, kept through a new pick until the path has slowed (retarget rule A). */
+    private Vec3 bankAim;
+    /** Testkit: bank approaches, frames that moved the look on one, those not a whole number of mouse counts, and turns
+     *  that wanted a bank path but used the formula (no bank yet, or no path fits). */
+    long bankTurns;
+    long bankFrames;
+    int bankOffGrid;
+    long bankFallbacks;
 
     private Object key;
     private Vec3 point;
@@ -362,6 +383,7 @@ public final class BloodCampAim {
         point = null;
         key = null;
         planned = false;
+        bankActive = false;
         handingBack = false;
         idleTicks = 0;
         followPoint = null;
@@ -420,6 +442,7 @@ public final class BloodCampAim {
         point = null;
         key = null;
         planned = false;
+        bankActive = false;
         handingBack = false;
         lastAppliedYaw = Float.NaN;
         lastAppliedPitch = Float.NaN;
@@ -505,6 +528,11 @@ public final class BloodCampAim {
             return;
         }
         if (!planned) {
+            if (bankActive && !bankTurn.settled((t - t0) * 50.0)) {
+                writeBank(player, bankAim, t); // rule A: the running turn slows past its peak before a new one starts
+                return;
+            }
+            bankActive = false;
             if (t < reactionEnd) {
                 lastAppliedYaw = player.getYRot(); // holding still while reacting
                 lastAppliedPitch = player.getXRot();
@@ -518,7 +546,12 @@ public final class BloodCampAim {
         // a time constant of FOLLOW_TAU_TICKS instead.
         Vec3 aim = follow(point, t);
         float before = player.getYRot();
-        write(player, client, aim, t);
+        if (bankActive) {
+            bankAim = aim;
+            writeBank(player, aim, t);
+        } else {
+            write(player, client, aim, t);
+        }
         if (t >= t2) {
             maxRestingFrameYaw = Math.max(maxRestingFrameYaw, Math.abs(Mth.wrapDegrees(player.getYRot() - before)));
         }
@@ -539,6 +572,10 @@ public final class BloodCampAim {
 
     /** Rolls one approach from where the body is now to {@code target}. */
     private void plan(LocalPlayer player, Vec3 target, double t, boolean quick) {
+        bankActive = false;
+        if (humanPaths && !quick && planBank(player, target, t)) {
+            return;
+        }
         ThreadLocalRandom r = ThreadLocalRandom.current();
         float[] tgt = angles(lagEye != null ? lagEye : player.getEyePosition(), target);
         e0Yaw = Mth.wrapDegrees(player.getYRot() - tgt[0]);
@@ -659,6 +696,105 @@ public final class BloodCampAim {
             errYaw += (float) (k * looseAmpYaw * Math.sin(tremorPhaseA + ls * 2 * Math.PI / loosePeriodYaw));
             errPitch += (float) (k * looseAmpPitch * Math.sin(tremorPhaseB + ls * 2 * Math.PI / loosePeriodPitch));
         }
+    }
+
+    /** Human Turn Paths: one aim-bank path from where the body is now to {@code target}; false = use the formula. */
+    private boolean planBank(LocalPlayer player, Vec3 target, double t) {
+        TurnBank bank = TurnBank.get();
+        Vec3 eye = player.getEyePosition();
+        float[] tgt = angles(eye, target);
+        float ey = Mth.wrapDegrees(player.getYRot() - tgt[0]);
+        float ep = player.getXRot() - tgt[1];
+        double dpc = gcd(Minecraft.getInstance());
+        // The target's width: a blood mob's half width plus the aim test's margin, seen from here.
+        double width = 2 * Math.toDegrees(Math.atan2(BANK_TARGET_HALF_WIDTH, Math.max(0.5, eye.distanceTo(target))));
+        // The turn is (-ey, -ep); its direction: 0 = right (yaw up), 90 = up (pitch down).
+        int i = bank == null ? -1 : bank.pick(Math.hypot(ey, ep), Math.toDegrees(Math.atan2(ep, -ey)), width, dpc,
+                ThreadLocalRandom.current());
+        if (i < 0 || !loadBankTurn(bank, i, -ey, -ep)) {
+            bankFallbacks++;
+            return false;
+        }
+        bankLook.begin(player.getYRot(), player.getXRot(), dpc);
+        ThreadLocalRandom r = ThreadLocalRandom.current();
+        e0Yaw = ey;
+        e0Pitch = ep;
+        endYaw = 0f;
+        endPitch = 0f;
+        arc = 0f;
+        t0 = t;
+        t1 = t + bankTurn.duration() / 50.0;
+        t2 = t1;
+        tremorPhaseA = r.nextDouble() * Math.PI * 2;
+        tremorPhaseB = r.nextDouble() * Math.PI * 2;
+        tremorPeriodA = 13 + r.nextDouble() * 10;
+        tremorPeriodB = 21 + r.nextDouble() * 12;
+        tremorAmp = 0.06f + 0.1f * r.nextFloat();
+        flick = false;
+        planned = true;
+        bankActive = true;
+        bankAim = target;
+        approaches++;
+        bankTurns++;
+        BloodCampFeature.LOGGER.info("[BloodCampAim] approach #{} (turn path {}): error yaw={} pitch={} dist={} deg, width={} deg,"
+                        + " {} ms, target={}", approaches, i, fmt(e0Yaw), fmt(e0Pitch), fmt((float) Math.hypot(ey, ep)),
+                fmt((float) width), (int) bankTurn.duration(), fmtVec(target));
+        if (fromIdle) {
+            lastReactionTicks = (int) (ticks - pickedAtTick);
+        }
+        return true;
+    }
+
+    private boolean loadBankTurn(TurnBank bank, int i, double dyaw, double dpitch) {
+        if (bankTurn == null) {
+            bankTurn = new BankTurn(bank.maxSamples());
+        }
+        return bankTurn.load(bank, i, dyaw, dpitch);
+    }
+
+    /** Half the width (blocks) a bank turn aims to land inside: a blood mob's 0.3 plus the aim test's 0.1. */
+    private static final double BANK_TARGET_HALF_WIDTH = 0.4;
+
+    /**
+     * The bank approach at time {@code t}: the path's offset (plus, once it has ended, the resting drift) relative to the
+     * followed target, sent as whole mouse counts from the turn's start ({@link CountLook}). No allocation.
+     */
+    private void writeBank(LocalPlayer player, Vec3 target, double t) {
+        double dx = target.x - player.getX();
+        double dyy = target.y - player.getEyeY();
+        double dz = target.z - player.getZ();
+        double tgtYaw = Math.toDegrees(Math.atan2(-dx, dz));
+        double tgtPitch = Mth.clamp(-Math.toDegrees(Math.atan2(dyy, Math.sqrt(dx * dx + dz * dz))), -90.0, 90.0);
+        bankTurn.at((t - t0) * 50.0);
+        double ey = e0Yaw + bankTurn.yaw();
+        double ep = e0Pitch + bankTurn.pitch();
+        if (t > t2) {
+            double since = t - t2;
+            double ramp = Math.min(1.0, since / 6.0);
+            ey += tremorAmp * ramp * (Math.sin(tremorPhaseA + since * 2 * Math.PI / tremorPeriodA)
+                    + 0.5 * Math.sin(tremorPhaseB + since * 2 * Math.PI / tremorPeriodB));
+            ep += tremorAmp * 0.6 * ramp * Math.sin(tremorPhaseB + since * 2 * Math.PI / tremorPeriodA);
+        }
+        double wantPitch = Mth.clamp(tgtPitch + ep, -90.0, 90.0);
+        bankLook.to(Mth.wrapDegrees(tgtYaw + ey - bankLook.startYaw()), wantPitch - bankLook.startPitch());
+        if (bankLook.stepX() != 0 || bankLook.stepY() != 0) {
+            float prevYaw = player.getYRot();
+            float prevPitch = player.getXRot();
+            float yaw = (float) bankLook.yaw(); // the start's running yaw plus counts: never wrapped
+            player.setYRot(yaw);
+            player.setYHeadRot(yaw);
+            player.setXRot((float) bankLook.pitch());
+            wroteThisApproach = true;
+            bankFrames++;
+            double cy = (yaw - prevYaw) / bankLook.dpc();
+            double cp = (player.getXRot() - prevPitch) / bankLook.dpc();
+            if (Math.abs(cy - Math.rint(cy)) > 0.02
+                    || (Math.abs(player.getXRot()) < 89.9f && Math.abs(cp - Math.rint(cp)) > 0.02)) {
+                bankOffGrid++;
+            }
+        }
+        lastAppliedYaw = player.getYRot();
+        lastAppliedPitch = player.getXRot();
     }
 
     private void write(LocalPlayer player, Minecraft client, Vec3 target, double t) {

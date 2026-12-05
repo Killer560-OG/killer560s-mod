@@ -29,6 +29,39 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Human Turn Paths (aim bank data)
+
+The human mouse turn paths that Auto Blood Camp's Human Turn Paths setting plays (the downloaded file
+`turns-7ms.kmab.gz`, read by `src/main/java/com/killer560/hub/util/aimbank/`) were generated with
+[ABCurves](https://github.com/optima-manent/ABCurves) by Optima Manent, then filtered (turns that stall, swing wide or
+land off target removed), resampled to 7 ms and re-encoded. ABCurves' code is under the MIT License below; its datasets
+and derived examples are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes to the data: generated
+turns were filtered, resampled and quantized as described; no other changes.
+
+```
+MIT License
+
+Copyright (c) 2026 Optima Manent
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## Profile Viewer Styles (textures)
 
 The /pv Styles draw the original mods' own GUI sprites, unchanged except for crops

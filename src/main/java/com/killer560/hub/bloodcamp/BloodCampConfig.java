@@ -57,6 +57,8 @@ public final class BloodCampConfig {
     private boolean bestWeapon;
     private boolean auraSilverfish;
     private boolean goToPortal;
+    /** Cheat, Aura Rotate: the turn follows the aim bank's human turn paths (aimbank-player-1127), default OFF. */
+    private boolean humanTurnPaths;
     /** Aura Look Speed (Rotate mode), 1-10, default 5 = the speed the Aura always had; see {@link #lookSlowness}. */
     public static final int MIN_LOOK_SPEED = 1;
     public static final int MAX_LOOK_SPEED = 10;
@@ -131,6 +133,7 @@ public final class BloodCampConfig {
             .add("goToPortal", false, c -> c.goToPortal, (c, v) -> c.goToPortal = v)
             .add("auraRotate", true, c -> c.auraRotate, (c, v) -> c.auraRotate = v)
             .add("auraFreecam", false, c -> c.auraFreecam, (c, v) -> c.auraFreecam = v)
+            .add("humanTurnPaths", false, c -> c.humanTurnPaths, (c, v) -> c.humanTurnPaths = v)
             .add("neverMiss", false, c -> c.neverMiss, (c, v) -> c.neverMiss = v)
             .add("killPopup", false, c -> c.killPopup, (c, v) -> c.killPopup = v)
             .add("spawnLine", true, c -> c.spawnLine, (c, v) -> c.spawnLine = v)
@@ -272,6 +275,14 @@ public final class BloodCampConfig {
      *  supports; the per-tick caps still bound it), 1 = about 2.6 (slow). */
     public static double lookSlowness(int speed) {
         return Math.pow(0.3, (speed - DEFAULT_LOOK_SPEED) / 5.0);
+    }
+
+    public boolean isHumanTurnPaths() {
+        return humanTurnPaths;
+    }
+
+    public void setHumanTurnPaths(boolean humanTurnPaths) {
+        this.humanTurnPaths = humanTurnPaths;
     }
 
     public boolean isMoveAround() {

@@ -774,6 +774,18 @@
           "size": 16692
         }
       ]
+    },
+    {
+      "folder": "aim-bank",
+      "release": "aim-bank-1",
+      "published": false,
+      "assets": [
+        {
+          "name": "turns-7ms.kmab.gz",
+          "sha256": "7fef5e2458e1e3a7ca7d77303aa4216e86b7c15c509271262cccbd2b4eba0937",
+          "size": 4385767
+        }
+      ]
     }
   ]
 }

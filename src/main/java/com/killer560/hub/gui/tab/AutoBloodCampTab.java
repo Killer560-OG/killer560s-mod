@@ -143,6 +143,10 @@ public class AutoBloodCampTab extends BaseTab {
             widgets.add(onOffButton("Freecam Mode", cfg::isAuraFreecam, cfg::setAuraFreecam, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 20;
+            // aimbank-player-1127: the turn follows pre-made human turn paths (util/aimbank) instead of the formula.
+            widgets.add(onOffButton("Human Turn Paths", cfg::isHumanTurnPaths, cfg::setHumanTurnPaths, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 20;
         }
 
         // Everything about WHEN a click goes (Auto Detect Lag, Trigger Offset, Never Miss) under one small red header.

@@ -35,7 +35,9 @@ PREVIEW_QUALITY = 75
 # Other on-demand files, each folder of theme-assets/ its own release (no in-jar preview, kept in that folder of the cache).
 # "published": False until that release's files are uploaded; the mod then uses a file already in its cache but never
 # downloads one (so it never asks for a release that does not exist). Flip it after the upload and run this again.
-EXTRA = {"pv-panorama": {"release": "pv-panorama-1", "published": True}}
+EXTRA = {"pv-panorama": {"release": "pv-panorama-1", "published": True},
+         # aimbank-player-1127: the 7 ms human turn bank (util/aimbank/TurnBank), one gzip file
+         "aim-bank": {"release": "aim-bank-1", "published": False, "suffix": ".gz"}}
 
 
 def preview_bytes(path):
@@ -59,7 +61,7 @@ def main():
     assets = [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(), "size": p.stat().st_size} for p in files]
     extra = []
     for folder, info in EXTRA.items():
-        ex = sorted(p for p in (SRC / folder).iterdir() if p.is_file() and p.suffix == ".webp")
+        ex = sorted(p for p in (SRC / folder).iterdir() if p.is_file() and p.suffix == info.get("suffix", ".webp"))
         extra.append({"folder": folder, "release": info["release"], "published": info["published"],
                       "assets": [{"name": p.name, "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
                                   "size": p.stat().st_size} for p in ex]})

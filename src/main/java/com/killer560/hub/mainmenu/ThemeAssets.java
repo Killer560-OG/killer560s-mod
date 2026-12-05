@@ -134,8 +134,9 @@ public final class ThemeAssets {
     }
 
     /** {@link #ready}, but looks at the disk itself when the answer is not known yet (marking a cached file ready).
-     *  Blocking: background threads only (WebpPictures' preload, so a cached picture is decoded once, not preview first). */
-    static Path cachedNow(String name) {
+     *  Blocking: background threads only (WebpPictures' preload, so a cached picture is decoded once, not preview first;
+     *  the aim bank's loader). */
+    public static Path cachedNow(String name) {
         Asset a = name == null ? null : assets().get(name);
         if (a == null) return null;
         if (STATE.get(name) != State.READY) {
@@ -194,6 +195,9 @@ public final class ThemeAssets {
         String p = id.getPath();
         return p.substring(p.lastIndexOf('/') + 1);
     }
+
+    /** Runs {@code task} on the asset thread, after everything queued so far (a requested download included). */
+    public static void runInBackground(Runnable task) { executor().execute(task); }
 
     private static ExecutorService executor() {
         ExecutorService e = io;
