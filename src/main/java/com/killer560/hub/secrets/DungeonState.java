@@ -57,6 +57,19 @@ public final class DungeonState {
         return areaElsewhere;
     }
 
+    private static String runLinesText;
+    private static boolean runLinesShown;
+
+    /** The sidebar still shows the run's own lines (Time Elapsed and Cleared) and names no other area. */
+    static boolean showsRunLines(String text) {
+        if (text != runLinesText) {
+            runLinesText = text;
+            String plain = com.killer560.hub.util.ChatObserver.stripCodes(text);
+            runLinesShown = plain != null && plain.contains("Time Elapsed:") && plain.contains("Cleared:") && !showsOtherArea(text);
+        }
+        return runLinesShown;
+    }
+
     private DungeonState() {
     }
 
@@ -83,6 +96,14 @@ public final class DungeonState {
                     String text = readSidebarText();
                     LOGGER.info("[Secrets] Sidebar lost the floor in the {} boss, holding it until the world changes (sidebar: '{}')",
                             cachedFloor, text.length() > 300 ? text.substring(0, 300) : text);
+                }
+                floor = cachedFloor;
+            } else if (cachedFloor != null && client.level != null && client.level == floorLevel
+                    && showsRunLines(readSidebarText())) {
+                // F3/M3 Guardians: Hypixel swaps the date and area lines for four Guardian health lines, the run's lines stay.
+                if (!floorHeldLogged) {
+                    floorHeldLogged = true;
+                    LOGGER.info("[Secrets] Sidebar lost the floor line mid-run, holding {} (run lines still shown)", cachedFloor);
                 }
                 floor = cachedFloor;
             } else if (client.level != floorLevel) {

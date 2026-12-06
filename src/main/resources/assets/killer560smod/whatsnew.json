@@ -36,7 +36,8 @@
      "Auto Clear and Mob ESP no longer list the miniboss of an ignored room when it first shows up standing on a tile edge or connector the map has no room for: its room is now the nearest one within a few blocks.",
      "AP3: new test cases prove a crystals wait holds you on its spot until both crystal phases are done, with a Fast Align and Run nodes waiting behind it, and that Maxor's middle floor is one block thick over air with a thick ring and bedrock around it.",
      "Craft Cost now shows only in recipe menus, not in the normal crafting table.",
-     "Auto Terminals keep clicking when another installed terminal mod cancels the click."
+     "Auto Terminals keep clicking when another installed terminal mod cancels the click.",
+     "M3 and F3: Split Timers, the run timer, the dungeon map, secret waypoints and the score no longer reset when the Guardians fight starts; the Professor and Total splits show again."
     ]
    }
   ]
