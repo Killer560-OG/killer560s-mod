@@ -401,6 +401,7 @@ public final class Ap3Executor {
         bendDir = null;
         waitUntilMs = 0L;
         queue.clear(); swHeld.clear();
+        lastTerminalDone = null;
         if (leapGate != null) {
             LOGGER.info("[AP3] leap gate: {} #{} dropped ({}) at {}/{} leaps", leapGate.type.label(), number(leapGate),
                     reason, leapGateArrived, leapGate.leapCounter);
@@ -5043,11 +5044,15 @@ public final class Ap3Executor {
                 chat(ModChat.good("Terminal done"), ModChat.dim(" - #" + number(node)));
             }
             finishNode();
+            lastTerminalDone = node;
+            walkOnAfterTerminal(player);
             return;
         }
         if (terminalSolved(node)) {
             LOGGER.info("[AP3] Terminal #{}: the terminal here is already solved, nothing to wait for", number(node));
             finishNode();
+            lastTerminalDone = node;
+            walkOnAfterTerminal(player);
             return;
         }
         chargeUnderTerminal(player, node);
@@ -5097,6 +5102,42 @@ public final class Ap3Executor {
         }
         LOGGER.info("[AP3] blinkcharge #{}: you left its box - the charge begun under the terminal ended, #{} charges only on its box",
                 number(n), number(n));
+    }
+
+    /** The TERMINAL that finished last; {@link #walkOnAfterTerminal} restarts the walk from it once nothing waits. */
+    private static Ap3Node lastTerminalDone;
+
+    /**
+     * A terminal (and any charge behind it) is done, nothing is queued and no walk is held: the RUN / WALK after that
+     * terminal whose box he stands in starts again. Its box was entered before or under the terminal, so the entry edge
+     * that fires it is spent, and the route would stand there.
+     */
+    private static void walkOnAfterTerminal(LocalPlayer player) {
+        Ap3Node term = lastTerminalDone;
+        if (term == null || chain == null || activeNode != null || holdDir != null || !queue.isEmpty() || leapGate != null) {
+            return;
+        }
+        lastTerminalDone = null;
+        Vec3 at = player.position();
+        if (Math.abs(at.x - term.x) > term.width / 2.0 + TERMINAL_LEFT || Math.abs(at.z - term.z) > term.length / 2.0 + TERMINAL_LEFT
+                || physicalMovementKeyDown(Minecraft.getInstance())) {
+            return;
+        }
+        java.util.List<Ap3Node> nodes = chain.nodes();
+        int from = nodes.indexOf(term);
+        Ap3Node best = null;
+        double bestF = Double.MAX_VALUE;
+        for (int k = from + 1; from >= 0 && k < nodes.size(); k++) {
+            Ap3Node n = nodes.get(k);
+            if (n.type.isMover() && !Ap3RouteRunner.owns(n) && !gated(n) && n.contains(at) && n.edgeFraction(at) < bestF) {
+                best = n;
+                bestF = n.edgeFraction(at);
+            }
+        }
+        if (best != null) {
+            LOGGER.info("[AP3] {} #{}: walks on after terminal #{} (you stand in its box)", best.type.label(), number(best), number(term));
+            trigger(best);
+        }
     }
 
     /** How far from a TERMINAL node its own terminal's stand can be. */
@@ -5412,6 +5453,7 @@ public final class Ap3Executor {
             }
             finishNode();
             chargeDoneThisTick = true; // what waits behind it begins in this same END (tick())
+            walkOnAfterTerminal(player);
             return;
         }
         if (!node.blinkStop) {

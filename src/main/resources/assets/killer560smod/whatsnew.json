@@ -39,7 +39,8 @@
      "Auto Terminals keep clicking when another installed terminal mod cancels the click.",
      "M3 and F3: Split Timers, the run timer, the dungeon map, secret waypoints and the score no longer reset when the Guardians fight starts; the Professor and Total splits show again.",
      "Auto Routes: a route wait no longer gives up in the first ticks after a warp while a secret chest of the room that has not spawned in yet is in Secret Aura's reach, so the chest is clicked on the first pass.",
-     "Dungeons Autopilot: new Clear Yellow Room setting (off by default) makes the Blood Rush clear also clear the yellow miniboss room, after the rooms on the way to Blood; without it the rush leaves that room, which is never on the way."
+     "Dungeons Autopilot: new Clear Yellow Room setting (off by default) makes the Blood Rush clear also clear the yellow miniboss room, after the rooms on the way to Blood; without it the rush leaves that room, which is never on the way.",
+     "AP3: in S4, after the terminal and the Blink Charge behind it are done, the route walks on to the next release instead of standing still at the terminal."
     ]
    }
   ]
