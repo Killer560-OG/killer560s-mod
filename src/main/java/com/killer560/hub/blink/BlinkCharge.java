@@ -2550,10 +2550,10 @@ public final class BlinkCharge {
     }
 
     /**
-     * The most a charge banks on hypixel.net. At 20 banked ticks his moves are a full second behind and Hypixel re-syncs
-     * him with a teleport that sets the shot back (and again each time the bank refills to 20); 18 lands.
+     * The most a charge banks on hypixel.net. Hypixel re-syncs a client whose ticks sit a full second (20) behind, which
+     * sets the shot back; 19 banked plus the firing tick is a 20-move burst, the same as a 20-tick Hold.
      */
-    static final int HYPIXEL_MAX_TICKS = 18;
+    static final int HYPIXEL_MAX_TICKS = 19;
 
     /** {@code ticks} cut to what this server lets a charge bank: every bank size goes through here. */
     public static int limit(int ticks) {

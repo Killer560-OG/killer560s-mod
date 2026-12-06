@@ -1493,7 +1493,11 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
   later (77 in 2.5 minutes; each confirm cut the bank, it refilled, and the next came). All 4 key shots of 20 ticks and all 3
   releases of a 20-tick AP3 charge node were set back; shots of 18, 16, 15 and 9 ticks landed. It had never shown before
   because until blinkone-1105 a Hypixel shot was split into parts of 12, and every shot from 12-01 to 12-05 was in the sim.
-  `BlinkCharge.limit` caps every bank at `HYPIXEL_MAX_TICKS` (18) on hypixel.net only; GrimAC accepts 20, so the testkit and
-  the sim still bank 20 and no Grim case can show the pullback itself. 19 was never measured. A new bank size goes through
+  `BlinkCharge.limit` caps every bank at `HYPIXEL_MAX_TICKS` (19 since blink20b-1206, was 18) on hypixel.net only; GrimAC accepts 20, so the testkit and
+  the sim still bank 20 and no Grim case can show the pullback itself. Why 19 (blink20b-1206): "20 packets" in other mods is the move burst, and a 19 bank plus the firing tick is 20 moves. What
+  Hypixel pulls back is a bank SITTING a full second behind: his 12-01 Hold 20 (released the tick the 20th was held) landed in
+  about half its tries, while a 20 bank, held at 20 until fired, drew an in-place re-sync 61-131 ms after it filled every time.
+  A 19 bank sits 950 ms behind; not yet measured in play. Extra shot ticks past the bank are a GrimAC Timer flag (its balance may
+  never pass real time; the 120 ms drift only lowers the floor). A new bank size goes through
   `limit`, and anything that waits for a bank (AP3's charge node) compares with the limited number or it never finishes.
   Testkit 1205-blink-hypcap-same-* and 1205-ap3-blink-hypcap-20/-max (Hypixel forced by `hypixelForTest`).

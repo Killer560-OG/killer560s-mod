@@ -5360,7 +5360,7 @@ public final class Ap3Executor {
         return true;
     }
 
-    /** The bank a charge node fills: its number, or Blink's Charge Ticks setting; at most 20 (18 on Hypixel). */
+    /** The bank a charge node fills: its number, or Blink's Charge Ticks setting; at most 20 (19 on Hypixel). */
     private static int blinkChargeTarget(Ap3Node node) {
         return node.blinkTicks > 0
                 ? com.killer560.hub.blink.BlinkCharge.limit(Math.min(Ap3Node.MAX_BLINK_TICKS, node.blinkTicks))
