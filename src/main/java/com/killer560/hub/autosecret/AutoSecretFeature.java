@@ -5502,6 +5502,8 @@ public final class AutoSecretFeature {
 
     /** Ticks Secret Aura may hold an await node's secret for want of a look before the route is left (ap-solo293-1122). */
     private static final int AURA_STUCK_TICKS = 40;
+    /** A warp held this long with no look landing on its block will not be freed by waiting. */
+    private static final int AIM_STUCK_TICKS = 60;
 
     /** Still ticks on the ground before a route that only his walk can go on is warped on (10 until arstall-1202). */
     private static final int WALK_WAIT_TICKS = 2;
@@ -5573,6 +5575,12 @@ public final class AutoSecretFeature {
                 LOGGER.info("[AutoSecret] route {}: its secret await cannot be met by Secret Aura from here - moving on",
                         target);
                 say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" waits for a secret out of reach - moving on"));
+                setPhase(Phase.SETTLE);
+            } else if (RouteExecutor.aimHoldTicks() > AIM_STUCK_TICKS) {
+                RouteExecutor.stop("Auto Secret: no look from here lands on the warp's block");
+                secreted.add(target);
+                LOGGER.info("[AutoSecret] route {}: a warp has had no landing look for {} ticks - moving on", target, AIM_STUCK_TICKS);
+                say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" cannot aim its warp - moving on"));
                 setPhase(Phase.SETTLE);
             }
             return;

@@ -936,6 +936,7 @@ public final class RouteExecutor {
         }
         clearZeroPing("route stopped: " + reason);
         chainHoldUntil = Long.MIN_VALUE / 2;
+        warpAimHoldTicks = 0;
         // A breaker node only keeps mining once it has FINISHED; stopped while it was still acting (waiting for charges,
         // say), or stopped by him (a fresh movement key, his click), it sends nothing more (96-ar-breakerwait pass 2).
         if (wasRunning && (activeNode != null && activeNode == lingerNode
@@ -4994,6 +4995,10 @@ public final class RouteExecutor {
 
     /** Ticks the warp under way has been held because no look from his spot lands on its block; warps so held, ever. */
     private static int warpAimHoldTicks;
+
+    public static int aimHoldTicks() {
+        return warpAimHoldTicks;
+    }
     private static int aimHolds;
     /** Looks replaced at the send because the chosen one would have landed elsewhere - read by the testkit. */
     private static int aimFixes;

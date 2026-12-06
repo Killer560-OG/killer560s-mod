@@ -21,6 +21,7 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
@@ -818,6 +819,7 @@ public final class AutoRoutesFeature {
         RouteExecutor.stop("Auto Secret: warping onto the next node");
         RouteExecutor.clearStoppedByUser();
         RouteExecutor.clearJustFinished();
+        goBackRedo = null;
         LOGGER.info("[AutoRoutes] walk gap in {}: warping onto #{} ({}) at {}", gap.route().roomName(),
                 gap.route().indexOf(gap.node()) + 1, gap.node().type, goal.toShortString());
         mapArrivalGuard = true;
@@ -853,6 +855,8 @@ public final class AutoRoutesFeature {
         if (RouteExecutor.isRunning()) {
             RouteExecutor.stop("Auto Secret: going back for a missed secret");
         }
+        goBackRedo = new ArrayList<>(redo);
+        goBackSteps = 0;
         RouteExecutor.carryAllBut(rr.route(), redo);
         LOGGER.info("[AutoRoutes] go-back in {}: warping onto #{} ({}) at {} - {} node(s) to run again", rr.frame().roomName(),
                 rr.route().indexOf(best) + 1, best.type, goal.toShortString(), redo.size());
@@ -868,6 +872,40 @@ public final class AutoRoutesFeature {
      * within {@link #WALK_GAP_RETRY_BLOCKS} of the goal warps again, twice at most; a farther one is where the plan itself ended.
      */
     private static final int WALK_GAP_RETRY_BLOCKS = 2;
+    /** The nodes a go-back still runs, widened by {@link #leadIn}; null on a walk-gap warp. */
+    private static List<RouteNode> goBackRedo;
+    private static int goBackSteps;
+    private static final int LEAD_IN_STEPS = 3;
+
+    /**
+     * A go-back's warp came down away from its node: the node's spot takes no warp (a pocket an earlier node digs or warps
+     * into), so the run starts at the stack before it in route order and reaches the node the route's own way.
+     * @return that stack's first node in route order, with it and the node's own stack added to the go-back; null when there is none
+     */
+    private static RouteNode leadIn(RouteExecutor.WalkGap gap) {
+        List<RouteNode> order = gap.route().nodesInPathOrder();
+        List<RouteNode> own = gap.route().stackOf(gap.node());
+        int at = order.size();
+        for (RouteNode n : own) {
+            at = Math.min(at, order.indexOf(n));
+        }
+        List<RouteNode> lead = at <= 0 || at >= order.size() ? List.of() : gap.route().stackOf(order.get(at - 1));
+        if (goBackRedo == null || goBackSteps >= LEAD_IN_STEPS || lead.isEmpty() || lead.contains(gap.node())) {
+            return null;
+        }
+        goBackSteps++;
+        for (RouteNode n : lead) {
+            if (!goBackRedo.contains(n)) {
+                goBackRedo.add(n);
+            }
+        }
+        for (RouteNode n : own.subList(0, own.indexOf(gap.node()))) {
+            if (!goBackRedo.contains(n)) {
+                goBackRedo.add(n);
+            }
+        }
+        return order.get(lead.stream().mapToInt(order::indexOf).min().getAsInt());
+    }
 
     private static void walkGapWarp(RouteExecutor.WalkGap gap, BlockPos goal, int tries) {
         ClearExecutor.etherPathArrive(goal, () -> {
@@ -882,6 +920,18 @@ public final class AutoRoutesFeature {
             if (on != null && !on.equals(goal)) {
                 LOGGER.info("[AutoRoutes] walk gap warp landed at {}, {} block(s) off {} - where the plan ends, not warping again",
                         on.toShortString(), on.distChessboard(goal), goal.toShortString());
+                RouteNode lead = gap.node().containsIn(gap.frame(), AutoRoutesConfig.getInstance().getHeight(),
+                        p.getBoundingBox()) ? null : leadIn(gap);
+                BlockPos leadGoal = lead == null ? null : nodeGoal(gap.frame(), lead);
+                if (leadGoal != null) {
+                    LOGGER.info("[AutoRoutes] go-back in {}: #{} takes no warp - starting at #{} ({}) at {} before it, {} node(s)"
+                                    + " to run again", gap.route().roomName(), gap.route().indexOf(gap.node()) + 1,
+                            gap.route().indexOf(lead) + 1, lead.type, leadGoal.toShortString(), goBackRedo.size());
+                    RouteExecutor.carryAllBut(gap.route(), goBackRedo);
+                    markIfOpensItself(gap.route(), lead, leadGoal);
+                    walkGapWarp(new RouteExecutor.WalkGap(gap.route(), gap.frame(), lead), leadGoal, 0);
+                    return;
+                }
             }
             ClearExecutor.setExternalOwner(false);
             externalTeleport = false;
