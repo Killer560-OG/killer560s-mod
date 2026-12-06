@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "CustomItemsTab": "Client-side item recolors."
+ },
+ "tooltips": {
+  "custom items": "Recolors and reskins items on your screen only; nothing is sent to the server.",
+  "custom items/open custom items": "Opens the Custom Items menu (/customitems): pick an item, then set its color, skin or look.",
+  "custom items/reset all": "Removes every saved look; press twice.",
+  "custom items/theme": "The colors the Custom Items menu draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone."
+ }
+}

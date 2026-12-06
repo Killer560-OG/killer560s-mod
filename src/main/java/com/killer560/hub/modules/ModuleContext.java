@@ -34,6 +34,41 @@ public final class ModuleContext {
     final List<Class<?>> services = new ArrayList<>();
     final List<String> keybinds = new ArrayList<>();
 
+    private boolean menuFile;
+
+    /** The module has {@code assets/killer560smod/modules/<id>/menu.json} ({"tooltips": {key: text}, "blurbs": {TabClass: text}}); read on first lookup, never at boot. */
+    public void menuFile() {
+        menuFile = true;
+    }
+
+    synchronized Map<String, String> tooltips() {
+        readMenuFile();
+        return tooltips;
+    }
+
+    synchronized Map<String, String> blurbs() {
+        readMenuFile();
+        return blurbs;
+    }
+
+    private void readMenuFile() {
+        if (!menuFile) {
+            return;
+        }
+        menuFile = false;
+        try (java.io.InputStream in = ModuleContext.class.getResourceAsStream("/assets/killer560smod/modules/" + id + "/menu.json")) {
+            if (in == null) {
+                throw new java.io.IOException("missing");
+            }
+            com.google.gson.JsonObject o = com.google.gson.JsonParser.parseReader(
+                    new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            o.getAsJsonObject("tooltips").entrySet().forEach(e -> tooltips.putIfAbsent(e.getKey(), e.getValue().getAsString()));
+            o.getAsJsonObject("blurbs").entrySet().forEach(e -> blurbs.putIfAbsent(e.getKey(), e.getValue().getAsString()));
+        } catch (Exception e) {
+            Modules.LOGGER.warn("[{}] menu.json unreadable: {}", id, e.toString());
+        }
+    }
+
     ModuleContext(String id) {
         this.id = id;
     }

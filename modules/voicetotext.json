@@ -1,0 +1,24 @@
+{
+  "id": "voicetotext",
+  "name": "Voice To Text",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "voicetotext"
+    ],
+    "classes": [
+      "gui/tab/VoiceToTextTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/voicetotext/**"
+  ],
+  "entry": "com.killer560.hub.voicetotext.VoiceToTextModule",
+  "requires": [
+    "legacy"
+  ]
+}

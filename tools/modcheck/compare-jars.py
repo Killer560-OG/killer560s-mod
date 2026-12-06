@@ -2,22 +2,30 @@
 
 The plain jar is the same commit built with -PnoAssemble=true. Passes (exit 0) only when both hold the same entry
 names (directories included) and every entry has the same bytes, except killer560smod/installed-modules.json, which
-only the assembler writes."""
+only the assembler writes, and fabric.mod.json, which must differ only by the assembler's `killer560smod:module` entrypoints."""
 import hashlib
+import json
 import sys
 import zipfile
 
 INSTALLED = "killer560smod/installed-modules.json"
 
 
-def read(path):
+def read(path, assembled=False):
     with zipfile.ZipFile(path) as z:
         if z.testzip() is not None:
             sys.exit(f"{path}: corrupt entry {z.testzip()}")
-        return {i.filename: hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()}
+        out = {i.filename: hashlib.sha256(z.read(i)).hexdigest() for i in z.infolist()}
+        if assembled:
+            mod = json.loads(z.read("fabric.mod.json"))
+            mod.get("entrypoints", {}).pop("killer560smod:module", None)
+            out["fabric.mod.json"] = json.dumps(mod, sort_keys=True)
+        else:
+            out["fabric.mod.json"] = json.dumps(json.loads(z.read("fabric.mod.json")), sort_keys=True)
+        return out
 
 
-plain, built = read(sys.argv[1]), read(sys.argv[2])
+plain, built = read(sys.argv[1]), read(sys.argv[2], True)
 if INSTALLED not in built:
     sys.exit(f"FAIL: {sys.argv[2]} has no {INSTALLED}, so it was not assembled")
 del built[INSTALLED]

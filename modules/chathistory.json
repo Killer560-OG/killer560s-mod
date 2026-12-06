@@ -1,0 +1,24 @@
+{
+  "id": "chathistory",
+  "name": "Chat History",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chathistory"
+    ],
+    "classes": [
+      "gui/tab/ChatHistoryTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chathistory/**"
+  ],
+  "entry": "com.killer560.hub.chathistory.ChatHistoryModule",
+  "requires": [
+    "core"
+  ]
+}

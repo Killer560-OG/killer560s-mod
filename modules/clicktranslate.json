@@ -1,0 +1,24 @@
+{
+  "id": "clicktranslate",
+  "name": "Click Translate",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "clicktranslate"
+    ],
+    "classes": [
+      "gui/tab/ClickTranslateTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/clicktranslate/**"
+  ],
+  "entry": "com.killer560.hub.clicktranslate.ClickTranslateModule",
+  "requires": [
+    "legacy"
+  ]
+}

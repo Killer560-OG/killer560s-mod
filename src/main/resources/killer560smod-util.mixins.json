@@ -11,7 +11,9 @@
 		"CustomDataTagAccessor",
 		"MultiPlayerGameModeInvoker",
 		"ZpewKeyMappingAccessor",
-		"ZpewMinecraftAccessor"
+		"ZpewMinecraftAccessor",
+		"PostChainAccessor",
+		"PostPassAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -168,11 +168,11 @@ public final class Modules {
     }
 
     public static String tooltip(String key) {
-        return lookup(key, c -> c.tooltips);
+        return lookup(key, ModuleContext::tooltips);
     }
 
     public static String blurb(String tabClassName) {
-        return lookup(tabClassName, c -> c.blurbs);
+        return lookup(tabClassName, ModuleContext::blurbs);
     }
 
     public static String commandOwner(String command) {
@@ -212,7 +212,7 @@ public final class Modules {
 
     public static Map<String, String> blurbs() {
         Map<String, String> out = new java.util.LinkedHashMap<>();
-        LOADED.forEach(c -> out.putAll(c.blurbs));
+        LOADED.forEach(c -> out.putAll(c.blurbs()));
         return out;
     }
 

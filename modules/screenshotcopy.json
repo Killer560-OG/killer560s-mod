@@ -1,0 +1,24 @@
+{
+  "id": "screenshotcopy",
+  "name": "Screenshot Copy",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "screenshotcopy"
+    ],
+    "classes": [
+      "gui/tab/ScreenshotCopyTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/screenshotcopy/**"
+  ],
+  "entry": "com.killer560.hub.screenshotcopy.ScreenshotCopyModule",
+  "requires": [
+    "legacy"
+  ]
+}

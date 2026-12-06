@@ -40,7 +40,7 @@ public final class SimMasks {
     }
 
     static net.minecraft.world.item.component.ResolvableProfile profile(String url) {
-        return com.killer560.hub.armourdye.ArmourDye.headProfile(java.util.Base64.getEncoder()
+        return com.killer560.hub.util.HeadProfiles.of(java.util.Base64.getEncoder()
                 .encodeToString(("{\"textures\":{\"SKIN\":{\"url\":\"" + url + "\"}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     }
 

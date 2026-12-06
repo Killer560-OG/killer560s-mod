@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ChatTabsTab": "Party, guild, DM tabs in chat."
+ },
+ "tooltips": {
+  "chat tabs": "Shows tabs above the chat input (All, Party, Guild, Officer, Co-op, Messages): click one to see only that channel's messages.",
+  "filter closed chat": "Keeps showing only the selected tab's messages after you close the chat.",
+  "switch channel": "Clicking a tab also puts you in that chat (/chat party and so on); with Messages, a line you type goes as /r."
+ }
+}

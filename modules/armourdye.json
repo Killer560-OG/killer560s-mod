@@ -1,0 +1,25 @@
+{
+  "id": "armourdye",
+  "name": "Custom Items",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "armourdye"
+    ],
+    "classes": [
+      "gui/tab/CustomItemsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/armourdye/**",
+    "assets/killer560smod/armourdye/**"
+  ],
+  "entry": "com.killer560.hub.armourdye.ArmourDyeModule",
+  "requires": [
+    "legacy"
+  ]
+}

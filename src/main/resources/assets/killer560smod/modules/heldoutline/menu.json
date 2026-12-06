@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "HeldOutlineTab": "Outlines your held item."
+ },
+ "tooltips": {
+  "held item outline/fill color": "Color and transparency laid over the held item.",
+  "held item outline/held item outline": "Outlines or fills the item you are holding, on the first-person item itself (never the hotbar or third person).",
+  "held item outline/main hand": "Outline the item in your main hand.",
+  "held item outline/off hand": "Outline the item in your off hand.",
+  "held item outline/outline color": "Color and transparency of the line around the held item.",
+  "held item outline/outline side": "Near follows the item's front face, Far its whole shape (the old look), Both draws front and back with lines joining their corners.",
+  "held item outline/outline width": "How thick the line around the held item is, in screen pixels.",
+  "held item outline/style": "Outline draws a line around the item, Fill tints the item itself, Filled Outline does both."
+ }
+}

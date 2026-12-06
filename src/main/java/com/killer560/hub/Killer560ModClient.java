@@ -41,7 +41,6 @@ import com.killer560.hub.storageoverlay.StorageOverlayFeature;
 import com.killer560.hub.ticktimers.TickTimersFeature;
 import com.killer560.hub.termism.TermismMenuScreen;
 import com.killer560.hub.translate.TranslateConfig;
-import com.killer560.hub.voicetotext.VoiceToTextFeature;
 import com.killer560.hub.translate.TranslateLanguages;
 import com.killer560.hub.window.WindowModeFeature;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -189,7 +188,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.menuthemes.ThemeBackgroundPlayer.register();
         AutoMeowFeature.register();
         com.killer560.hub.architect.ArchitectDraftFeature.register();
-        com.killer560.hub.screenshotcopy.ScreenshotCopyFeature.register();
         com.killer560.hub.util.SackCommands.register();
         ExperimentsFeature.register();
         StorageOverlayFeature.register();
@@ -249,7 +247,6 @@ public class Killer560ModClient implements ClientModInitializer {
             }
         }
         HudElementRegistry.register(com.killer560.hub.blessings.BlessingsFeature.HUD);
-        HudElementRegistry.register(com.killer560.hub.chatchannel.ChatChannelFeature.HUD);
         HudElementRegistry.register(com.killer560.hub.puzzlehud.PuzzleHudFeature.HUD);
         HudElementRegistry.register(com.killer560.hub.dungeonqol.RoomNameHud.HUD);
         com.killer560.hub.maxor.MaxorCrystalsFeature.register();
@@ -327,7 +324,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.milestone.MilestoneFeature.register();
         HudElementRegistry.register(com.killer560.hub.milestone.MilestoneFeature.HUD);
         com.killer560.hub.sounddisabler.SoundDisabler.register();
-        com.killer560.hub.armourdye.ArmourDyeFeature.register();
         com.killer560.hub.tooltipscroll.TooltipScrollFeature.register();
         com.killer560.hub.enchantcolors.EnchantColorsFeature.register();
         com.killer560.hub.missingenchants.MissingEnchantsFeature.register();
@@ -390,8 +386,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.instaclearwarning.BlockInstaClear.register();
         com.killer560.hub.bloodrush.BloodRushHelperFeature.register();
         com.killer560.hub.gyrooverlay.GyroOverlayFeature.register();
-        com.killer560.hub.chattabs.ChatTabsFeature.register();
-        com.killer560.hub.chatchannel.ChatChannelFeature.register();
         com.killer560.hub.itemalerts.ItemAlertsFeature.register();
         HudElementRegistry.register(com.killer560.hub.instaclearwarning.InstaClearWarningFeature.HUD);
         com.killer560.hub.motionblur.MotionBlurFeature.register();
@@ -488,7 +482,6 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(new LiveMapFeature.LiveMapHudElement());
         com.killer560.hub.runstats.RunStatsFeature.register();
         com.killer560.hub.deathpatterns.DeathPatterns.register();
-        VoiceToTextFeature.register();
         SecretWaypointsFeature.register();
         EtherwarpFeature.register();
         com.killer560.hub.autosuperboom.AutoSuperboomFeature.register();
@@ -544,12 +537,11 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.bazaarflip.BazaarFlipCommands.register();
         com.killer560.hub.ahflip.AhFlipper.register();
 
-        // Four back-to-back END handlers as one listener, same order, each still guarded under its own name.
+        // Three back-to-back END handlers as one listener, same order, each still guarded under its own name.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.endAll(
-                new String[]{"Killer560ModClient.checkHudEditKeybind", "PeekChatFeature.tick", "SweatMode.tick",
+                new String[]{"Killer560ModClient.checkHudEditKeybind", "SweatMode.tick",
                         "WindowModeFeature.tickApplyOnce"},
                 Killer560ModClient::checkHudEditKeybind,
-                com.killer560.hub.peekchat.PeekChatFeature::tick,
                 c -> com.killer560.hub.util.SweatMode.tick(),
                 WindowModeFeature::tickApplyOnce));
 

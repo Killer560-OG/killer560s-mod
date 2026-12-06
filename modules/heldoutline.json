@@ -1,0 +1,16 @@
+{
+  "id": "heldoutline",
+  "name": "Held Item Outline",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["heldoutline"],
+    "classes": ["gui/tab/HeldOutlineTab"]
+  },
+  "assets": ["assets/killer560smod/modules/heldoutline/**", "assets/killer560smod/heldoutline/**"],
+  "entry": "com.killer560.hub.heldoutline.HeldOutlineModule",
+  "requires": ["core"]
+}

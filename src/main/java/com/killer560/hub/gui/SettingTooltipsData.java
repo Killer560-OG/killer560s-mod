@@ -100,9 +100,6 @@ final class SettingTooltipsData {
         d.put("outbid color", "The outbid / undercut highlight's color and how strong its fill is.");
         d.put("filled color", "The filled / ready to claim highlight's color and how strong its fill is.");
         d.put("gyrokinetic wand overlay/line width", "How thick the Circle Outline is drawn.");
-        d.put("chat tabs", "Shows tabs above the chat input (All, Party, Guild, Officer, Co-op, Messages): click one to see only that channel's messages.");
-        d.put("switch channel", "Clicking a tab also puts you in that chat (/chat party and so on); with Messages, a line you type goes as /r.");
-        d.put("filter closed chat", "Keeps showing only the selected tab's messages after you close the chat.");
         d.put("bottle full alert", "A HUD line when a Thunder, Storm or Hurricane Bottle in your inventory reaches its full charge. Only bottles that fill after you join or turn this on alert.");
         d.put("bottle sound", "Plays a pling when a bottle fills.");
         d.put("bottle display", "Persistent keeps the line until that bottle leaves your inventory; Timed hides it after the seconds below.");
@@ -112,9 +109,6 @@ final class SettingTooltipsData {
         d.put("runebook show time", "How long a Timed Runebook alert stays on screen.");
         d.put("runebook rarity alert", "A HUD line when the Runebook in your inventory goes up a rarity.");
         d.put("show", "While Chat Is Open draws the channel line above the chat input; Always draws it as its own HUD element you can move and scale in the HUD editor.");
-        d.put("chat channel indicator", "Draws a line above the chat input naming the channel your next message goes to (All, Party, Guild, Officer, Co-op or a private conversation), with the party size in Party.");
-        d.put("show member count", "Adds the number of members to the line while you are in Party chat.");
-        d.put("use hypixel colors", "Draws the line in Hypixel's channel colors with a green label; off takes the label and count from the menu theme.");
         d.put("rare room alerts", "Shows a title and plays a sound the first time Trinity, Tomioka or Duncan shows up on the dungeon map.");
         d.put("rare drop alerts", "Shows a title and plays a sound when an Ice Spray Wand or a Skeleton Master Chestplate drops.");
         d.put("duplicate class alert", "Shows a title naming the players who share a dungeon class, once per class each run.");
@@ -638,8 +632,6 @@ final class SettingTooltipsData {
         d.put("auto correct enabled", "Fixes common typos in the chat you send, like teh to the.");
         d.put("correct commands", "Also fixes typos in command names you type, like /wardorbe to /wardrobe, and the destination of /warp, like /warp bas to /warp base. The corrected command is what is sent.");
         d.put("chat emotes enabled", "Turns Hypixel emote codes like <3 or :shrug: into the real emote text, no MVP++ rank needed.");
-        d.put("click translate enabled", "Left-click any chat message to translate it. The message is sent to Google Translate (or MyMemory) to be translated.");
-        d.put("translate to", "The language clicked chat messages are translated into.");
         // ---- chat-batch (2026-10-08): Chat Hider (was Hide Chat Messages + Chat Tidy), Copy Chat ----
         d.put("chat hider", "Stacks repeated chat lines and hides chat spam you pick: damage lines, warnings, empty lines, the action bar, invites.");
         d.put("chat hider/chat hider", "Master switch for every rule below: stacking repeated lines and each chat hider. Off, chat is left exactly as it arrives.");
@@ -710,7 +702,6 @@ final class SettingTooltipsData {
         d.put("spotify lyrics/volume up key", "A key that turns Spotify up by the Volume Key Step. Backspace unbinds.");
         d.put("spotify lyrics/volume down key", "A key that turns Spotify down by the Volume Key Step. Backspace unbinds.");
         d.put("show others' songs", "Shows the song another mod user who is a supporter shares, as a line above their name, within 16 blocks, and the lyric line they share with the word they are on lit. Your Display Censor applies; slurs are always hidden. You see every mod user in your lobby, partied or not, and your party too; the hover says what is connected right now. On by default.");
-        d.put("copy screenshots to clipboard", "Copies each screenshot you take to the clipboard so you can paste it with Ctrl+V. Click the screenshot or copied line in chat to open the editor: crop, draw, add text, hide parts.");
         d.put("gifs", "Shows the GIFs toggled on below as looping HUD overlays.");
         d.put("audio", "Loops the audio files toggled on below.");
         d.put("speed", "Playback or movement speed, where 1 is normal.");
@@ -1222,8 +1213,6 @@ final class SettingTooltipsData {
         d.put("auto swap", "Cheat build: when a mask or Phoenix pops, swaps you onto the next one automatically.");
         d.put("mod chat", "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.");
         d.put("channel", "Which Hypixel chat Mod Chat messages go through: PARTY or GUILD.");
-        d.put("voice to text", "Turns your speech into text and sends it to party or guild chat, by Push To Talk or Open Mic.");
-        d.put("push-to-talk key", "Key to hold while speaking; releasing it sends the message.");
         d.put("solver", "Shows the solution for this puzzle or device.");
         d.put("hit color", "Color of the i4 blocks you have already hit.");
         d.put("show predictions", "Also shows the aim dots between blocks; a spot disappears once a block beside it is hit.");
@@ -1237,7 +1226,6 @@ final class SettingTooltipsData {
         d.put("room labels", "What each room shows on the map: Off, Checkmarks, Secrets, Room Name, or Room Name + Secrets. One setting for both maps - the Dungeon Map and the Interactive Map always match.");
         d.put("secret waypoints", "Draws a colored box on every secret in rooms the mod has recognized.");
         d.put("proximity voice", "Voice chat with party members who also run the mod, louder the closer they are.");
-        d.put("push to talk", "ON sends your mic only while the key is held; OFF sends it all the time.");
         d.put("muted", "Stops sending your microphone to teammates.");
         d.put("blood camp", "Tracks the Watcher's blood mobs and predicts where each will land.");
         d.put("show overlay", "Draws a countdown box where each blood mob will settle, green when it is ready to hit.");
@@ -1386,12 +1374,6 @@ final class SettingTooltipsData {
                     + " loadout only while the Loadout menu is open. Open, Swap, Close: pressed anywhere (not while typing),"
                     + " it runs /loadouts, clicks this loadout once the menu opens, then closes the menu.");
         }
-        d.put("peek chat", "Shows the whole chat history, as tall as the open chat, without opening the chat: you keep moving, fighting and using items while you read it. Peek Mode says whether it stays up while the key is held.");
-        d.put("peek chat key", "Key or mouse button that shows Peek Chat (in Toggle Peek press it again, or Escape, to hide it; in Hold To Peek let go of it). Only works with no menu open. Esc while binding clears it.");
-        d.put("peek mode", "Toggle Peek: press the key to show the chat, press it again to hide it. Hold To Peek: the chat shows while you hold the key. Either way the mouse wheel and Page Up/Page Down scroll it.");
-        d.put("chat history", "Keeps more chat scrollable than vanilla. Off: vanilla's last 100 messages. On: the Length set below.");
-        d.put("chat history/length", "Limited: the number set below (200-10000). Unlimited: the whole session, using more memory the longer you play.");
-        d.put("history limit", "How many chat messages Limited keeps, from 200 to 10000 in steps of 200.");
         d.put("/killer560", "Opens the mod menu: /killer560 and its subcommands. On by default; the other names below do the same.");
         d.put("/k", "Also opens the mod menu and every /killer560 subcommand as /k. Off by default; skipped if another mod already owns /k.");
         d.put("/k5", "Also opens the mod menu and every /killer560 subcommand as /k5. Off by default; skipped if another mod already owns /k5.");
@@ -1523,7 +1505,6 @@ final class SettingTooltipsData {
         d.put("bazaar/theme", "The colors the Bazaar draws in. Theme Default follows the mod menu's theme; or pick one for this screen alone.");
         d.put("auction house/theme", "The colors the Auction House draws in; Theme Default follows the mod menu's theme, Inventory Theme keeps the older flat look.");
         d.put("inventory sorter/theme", "The colors the layouts menu (/invsort) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("custom items/theme", "The colors the Custom Items menu draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("storage search/theme", "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("croesus/theme", "The colors the Dungeon Profit screen (/croesus) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("experiments/theme", "The colors /profit and the Experimentation Table profit screen draw in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
@@ -2208,7 +2189,6 @@ final class SettingTooltipsData {
         d.put("blessings/stone color", "Color of the Stone line on the Blessings HUD.");
         d.put("blessings/life color", "Color of the Life line on the Blessings HUD.");
         d.put("cheat utils", "Cheat build only. Secret Aura, which auto-interacts with dungeon secrets, plus the shared click pacing for cheat automations.");
-        d.put("click translate", "Adds a click action to chat messages that translates them into your chosen language.");
         d.put("auto correct", "Fixes common typing mistakes in the chat messages you send.");
         d.put("chat emotes", "Replaces Hypixel's emote shortcuts in your messages with the real emote text.");
         d.put("auto meow", "Replies with a random cat line when another player says meow, purr, nya or mew, in the same chat it came from: party, guild, officer, co-op, a private message (back to that player), all chat or Mod Chat.");
@@ -2456,7 +2436,6 @@ final class SettingTooltipsData {
         d.put("score calculator/hud", "Chooses what the Score Calculator HUD shows.");
         d.put("score calculator/formula", "Adds Paul's EZPZ perk and the Spirit pet to the score estimate.");
         d.put("score calculator/alert sound", "Plays a ding when the 270 or 300 score title appears.");
-        d.put("screenshot copy", "Copies each F2 screenshot to your clipboard (Windows only). Click its chat line to crop and mark it up.");
         d.put("secret aura/delay", "Cheat build: how long (0-500 ms) you must aim at a secret before it is clicked.");
         d.put("secret aura/cooldown", "Cheat build: minimum time (0-2000 ms) between Secret Triggerbot clicks.");
         d.put("secret aura/swap to slot", "Cheat build: switches to the hotbar slot below before clicking a secret.");
@@ -2527,11 +2506,6 @@ final class SettingTooltipsData {
         d.put("chat/translate", "Run /translate to change the language, or pick it below; all your messages are then sent in that language.");
         d.put("translate/language", "The language your chat is translated into; /language opens this picker.");
         d.put("translate/search", "Type part of a language name to filter the list, then click one to select it.");
-        d.put("voice to text/mode", "Open Mic listens all the time and sends what you said once you stop talking; Push To Talk only listens while the key is held.");
-        d.put("voice to text/silence before send", "Open Mic: how long you must stop talking before what you said is sent. Shorter sends sooner but can cut a sentence at a pause.");
-        d.put("voice to text/show status on hud", "Shows what Voice To Text is doing above your hotbar: Listening, Transcribing, the download percent and what was sent. Off hides all of it; a failure still shows.");
-        d.put("voice to text/microphone", "Which microphone Voice To Text records from.");
-        d.put("voice to text/send to", "Where transcribed speech is sent: Party, All, Guild, Co-op / plain chat or Mod Chat. Right-click goes back.");
         d.put("water board solver/show tracer", "Outlines the next lever to flip in green and draws a line to the one after.");
         d.put("waypoint routes/area", "Shows the Skyblock area read from the tab list and the route active there.");
         d.put("waypoint routes/delete", "Deletes this route and all its points; click twice to confirm.");
@@ -2999,14 +2973,6 @@ final class SettingTooltipsData {
         d.put("score calculator/bonus kill alerts", "Sends a party message when you get credit for a mimic, prince or bat kill.");
         d.put("score calculator/send 270 now", "Sends the 270 party message immediately, whatever your score is.");
         d.put("score calculator/send 300 now", "Sends the 300 party message immediately, whatever your score is.");
-        d.put("held item outline/held item outline", "Outlines or fills the item you are holding, on the first-person item itself (never the hotbar or third person).");
-        d.put("held item outline/style", "Outline draws a line around the item, Fill tints the item itself, Filled Outline does both.");
-        d.put("held item outline/outline side", "Near follows the item's front face, Far its whole shape (the old look), Both draws front and back with lines joining their corners.");
-        d.put("held item outline/outline color", "Color and transparency of the line around the held item.");
-        d.put("held item outline/outline width", "How thick the line around the held item is, in screen pixels.");
-        d.put("held item outline/fill color", "Color and transparency laid over the held item.");
-        d.put("held item outline/main hand", "Outline the item in your main hand.");
-        d.put("held item outline/off hand", "Outline the item in your off hand.");
         d.put("trail/trail", "Draws squares behind you as you move: one per tick, green on the ground and blue in the air. Only you see it; it is never shared.");
         d.put("trail/length", "How many squares the trail keeps, from 1 to 100.");
         d.put("trail/square size", "How big each trail square is, in blocks.");
@@ -3256,9 +3222,6 @@ final class SettingTooltipsData {
         d.put("inventory sorter/ticks between moves", "Client ticks between each click the sorter sends. It always uses the fewest clicks a sort can take.");
         d.put("inventory sorter/random extra ticks", "Adds 0 up to this many extra ticks, at random, before each click.");
         d.put("inventory sorter/layout key", "Press to capture a key (or mouse button) that applies this layout; Backspace clears it.");
-        d.put("custom items", "Recolors and reskins items on your screen only; nothing is sent to the server.");
-        d.put("custom items/open custom items", "Opens the Custom Items menu (/customitems): pick an item, then set its color, skin or look.");
-        d.put("custom items/reset all", "Removes every saved look; press twice.");
         d.put("customize custom item", "Search every Minecraft and Hypixel item and apply one's look to the selected item. Clear there takes it off again.");
         d.put("customize custom color", "The selected item's color, Hypixel skin, trim color and trim pattern, each with its own clear button.");
         d.put("clear changes", "Removes every change from the selected item.");

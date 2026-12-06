@@ -272,17 +272,11 @@ public final class ModPaths {
         t.put("automeow", "social/automeow");
         t.put("cringe", "social/cringe");
         t.put("translate", "social/translate");
-        t.put("clicktranslate", "social/translate");
         t.put("autocorrect", "social/autocorrect");
         t.put("copychat", "social/copychat");
-        t.put("peekchat", "social/peekchat");
         t.put("chattidy", "social/chattidy");
-        t.put("chathistory", "social/chathistory");
-        t.put("chattabs", "social/chattabs");
-        t.put("chatchannel", "social/chatchannel");
         // Image Preview: its settings and its picture cache (killer560smod-imagepreview-cache/), 2026-10-27.
         t.put("imagepreview", "social/imagepreview");
-        t.put("voice", "social/voicetotext");
         t.put("posmsg", "social/posmsg");
         t.put("bridge", "social/bridge");
 
@@ -327,20 +321,16 @@ public final class ModPaths {
         t.put("freelook", "interface/freelook");
         t.put("dvd", "interface/dvd");
         t.put("gif", "interface/gifplayer");
-        t.put("screenshotcopy", "interface/screenshotcopy");
         t.put("realtime", "interface/realtime");
         t.put("lagdisplay", "interface/lagdisplay");
         t.put("trajectories", "interface/trajectories");
         t.put("helditem", "interface/helditem");
-        t.put("heldoutline", "interface/heldoutline");
         t.put("position", "interface/position");
-        t.put("armourdye", "interface/armourdye");
         t.put("diorite", "interface/dioriteglass");
         t.put("notify", "interface/notify");
         // Cosmetics: Cape and Mod Tag (killer560smod-cape.json, -modusers.json); Misc: Zoom (-zoom.json). Each was in
         // other/ until 2026-10-26.
         t.put("cape", "interface/cape");
-        t.put("hide-armor", "interface/hidearmor");
         t.put("modusers", "interface/modusers");
         t.put("zoom", "interface/zoom");
 

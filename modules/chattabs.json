@@ -1,0 +1,24 @@
+{
+  "id": "chattabs",
+  "name": "Chat Tabs",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chattabs"
+    ],
+    "classes": [
+      "gui/tab/ChatTabsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chattabs/**"
+  ],
+  "entry": "com.killer560.hub.chattabs.ChatTabsModule",
+  "requires": [
+    "legacy"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "PeekChatTab": "Read chat without typing."
+ },
+ "tooltips": {
+  "peek chat": "Shows the whole chat history, as tall as the open chat, without opening the chat: you keep moving, fighting and using items while you read it. Peek Mode says whether it stays up while the key is held.",
+  "peek chat key": "Key or mouse button that shows Peek Chat (in Toggle Peek press it again, or Escape, to hide it; in Hold To Peek let go of it). Only works with no menu open. Esc while binding clears it.",
+  "peek mode": "Toggle Peek: press the key to show the chat, press it again to hide it. Hold To Peek: the chat shows while you hold the key. Either way the mouse wheel and Page Up/Page Down scroll it."
+ }
+}

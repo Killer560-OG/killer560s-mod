@@ -4,9 +4,7 @@
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.motionblur.mixin",
 	"client": [
-		"MotionBlurGameRendererMixin",
-		"PostChainAccessor",
-		"PostPassAccessor"
+		"MotionBlurGameRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -1,4 +1,4 @@
-package com.killer560.hub.motionblur.mixin;
+package com.killer560.hub.util.mixin;
 
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;

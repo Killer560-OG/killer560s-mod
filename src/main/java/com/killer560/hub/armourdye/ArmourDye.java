@@ -12,9 +12,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ResolvableProfile;
-import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
-import com.mojang.authlib.properties.PropertyMap;
 import java.util.UUID;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.equipment.trim.ArmorTrim;
@@ -153,7 +151,7 @@ public final class ArmourDye {
                 return model == null ? original : model;
             }
             if (type == DataComponents.PROFILE) {
-                ResolvableProfile head = headProfile(entry.headTexture);
+                ResolvableProfile head = com.killer560.hub.util.HeadProfiles.of(entry.headTexture);
                 return head == null ? original : head;
             }
             return original;
@@ -215,23 +213,6 @@ public final class ArmourDye {
     private static final ThreadLocal<boolean[]> BYPASS = ThreadLocal.withInitial(() -> new boolean[1]);
 
     private static final Identifier PLAYER_HEAD_MODEL = Identifier.withDefaultNamespace("player_head");
-
-    /** One resolved head profile per texture, built once: a fresh UUID per call would miss the skin cache every frame. */
-    private static final Map<String, ResolvableProfile> HEADS = new java.util.concurrent.ConcurrentHashMap<>();
-
-    public static ResolvableProfile headProfile(String texture) {
-        if (texture == null || texture.isBlank()) {
-            return null;
-        }
-        return HEADS.computeIfAbsent(texture.trim(), t -> {
-            com.google.common.collect.Multimap<String, Property> backing = com.google.common.collect.HashMultimap.create();
-            backing.put("textures", new Property("textures", t));
-            GameProfile profile = new GameProfile(
-                    UUID.nameUUIDFromBytes(t.getBytes(java.nio.charset.StandardCharsets.UTF_8)), "CustomItem",
-                    new PropertyMap(backing));
-            return ResolvableProfile.createResolved(profile);
-        });
-    }
 
     /** The head texture an item carries (a player head's {@code textures} value), or null; read past our own override. */
     public static String headTextureOf(ItemStack stack) {

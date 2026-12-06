@@ -1,0 +1,16 @@
+{
+  "id": "hidearmor",
+  "name": "Hide Armor",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["hidearmor"],
+    "classes": ["gui/tab/HideArmorTab"]
+  },
+  "assets": ["assets/killer560smod/modules/hidearmor/**"],
+  "entry": "com.killer560.hub.hidearmor.HideArmorModule",
+  "requires": ["core"]
+}

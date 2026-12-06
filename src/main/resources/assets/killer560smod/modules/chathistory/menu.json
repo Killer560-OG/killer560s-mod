@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ChatHistoryTab": "Keeps all of your chat."
+ },
+ "tooltips": {
+  "chat history": "Keeps more chat scrollable than vanilla. Off: vanilla's last 100 messages. On: the Length set below.",
+  "chat history/length": "Limited: the number set below (200-10000). Unlimited: the whole session, using more memory the longer you play.",
+  "history limit": "How many chat messages Limited keeps, from 200 to 10000 in steps of 200."
+ }
+}

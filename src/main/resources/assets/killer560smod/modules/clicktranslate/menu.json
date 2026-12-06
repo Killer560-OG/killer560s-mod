@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ClickTranslateTab": "Click chat to translate."
+ },
+ "tooltips": {
+  "click translate": "Adds a click action to chat messages that translates them into your chosen language.",
+  "click translate enabled": "Left-click any chat message to translate it. The message is sent to Google Translate (or MyMemory) to be translated.",
+  "translate to": "The language clicked chat messages are translated into."
+ }
+}

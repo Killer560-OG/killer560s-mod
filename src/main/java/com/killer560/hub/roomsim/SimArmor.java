@@ -99,7 +99,7 @@ public enum SimArmor {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         if (i == 0) {
             String url = this == TERROR ? TERROR_SKIN : THERMO_SKIN;
-            stack.set(DataComponents.PROFILE, com.killer560.hub.armourdye.ArmourDye.headProfile(java.util.Base64.getEncoder()
+            stack.set(DataComponents.PROFILE, com.killer560.hub.util.HeadProfiles.of(java.util.Base64.getEncoder()
                     .encodeToString(("{\"textures\":{\"SKIN\":{\"url\":\"" + url + "\"}}}").getBytes(java.nio.charset.StandardCharsets.UTF_8))));
         } else {
             stack.set(DataComponents.DYED_COLOR, new DyedItemColor(this == TERROR ? TERROR_DYE[i] : THERMO_DYE));

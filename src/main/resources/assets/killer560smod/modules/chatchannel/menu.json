@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ChatChannelTab": "Shows current channel."
+ },
+ "tooltips": {
+  "chat channel indicator": "Draws a line above the chat input naming the channel your next message goes to (All, Party, Guild, Officer, Co-op or a private conversation), with the party size in Party.",
+  "show member count": "Adds the number of members to the line while you are in Party chat.",
+  "use hypixel colors": "Draws the line in Hypixel's channel colors with a green label; off takes the label and count from the menu theme."
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "ScreenshotCopyTab": "Copies screenshots."
+ },
+ "tooltips": {
+  "copy screenshots to clipboard": "Copies each screenshot you take to the clipboard so you can paste it with Ctrl+V. Click the screenshot or copied line in chat to open the editor: crop, draw, add text, hide parts.",
+  "screenshot copy": "Copies each F2 screenshot to your clipboard (Windows only). Click its chat line to crop and mark it up."
+ }
+}

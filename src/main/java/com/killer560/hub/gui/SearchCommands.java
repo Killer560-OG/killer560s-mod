@@ -48,7 +48,6 @@ public final class SearchCommands {
             Map.entry("ap3", "Ap3Tab"),
             Map.entry("ar", "AutoRoutesTab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
-            Map.entry("customitems", "CustomItemsTab"),
             Map.entry("ah", "AuctionHouseTab"),
             Map.entry("bz", "BazaarTab"),
             Map.entry("bzflip", "BazaarAdvisorTab"),
@@ -91,7 +90,6 @@ public final class SearchCommands {
             Map.entry("fastleap", "FastLeapTab"),
             Map.entry("ap3", "Ap3Tab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
-            Map.entry("armourdye", "CustomItemsTab"),
             Map.entry("auction", "AuctionHouseTab"),
             Map.entry("bazaar", "BazaarTab"),
             Map.entry("bazaaradvisor", "BazaarAdvisorTab"),
@@ -110,7 +108,6 @@ public final class SearchCommands {
             Map.entry("scorecalc", "ScoreCalculatorTab"),
             Map.entry("storagesearch", "StorageSearchTab"),
             Map.entry("autoreclaim", "AutoReclaimTab"),
-            Map.entry("screenshotcopy", "ScreenshotCopyTab"),
             Map.entry("profileviewer", "ProfileViewerTab"));
 
     /** Commands with no card, and why (the testkit requires every other mod command to have one). */

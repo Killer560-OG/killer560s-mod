@@ -2,8 +2,8 @@ package com.killer560.hub.motionblur;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
-import com.killer560.hub.motionblur.mixin.PostChainAccessor;
-import com.killer560.hub.motionblur.mixin.PostPassAccessor;
+import com.killer560.hub.util.mixin.PostChainAccessor;
+import com.killer560.hub.util.mixin.PostPassAccessor;
 import com.killer560.hub.util.ModChat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;

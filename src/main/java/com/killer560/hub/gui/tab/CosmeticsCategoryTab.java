@@ -11,9 +11,6 @@ public class CosmeticsCategoryTab extends FolderTab {
                 new CosmeticsTab(),
                 new HeldItemTab(),
                 new ModTagTab(),
-                new CustomItemsTab(),
-                new HeldOutlineTab(),
-                new HideArmorTab(),
                 new NickhiderTab(),
                 new TrailTab()
         ));

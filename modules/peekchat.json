@@ -1,0 +1,24 @@
+{
+  "id": "peekchat",
+  "name": "Peek Chat",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "peekchat"
+    ],
+    "classes": [
+      "gui/tab/PeekChatTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/peekchat/**"
+  ],
+  "entry": "com.killer560.hub.peekchat.PeekChatModule",
+  "requires": [
+    "core"
+  ]
+}

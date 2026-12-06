@@ -1,4 +1,4 @@
-package com.killer560.hub.motionblur.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.renderer.PostChain;
 import net.minecraft.client.renderer.PostPass;
