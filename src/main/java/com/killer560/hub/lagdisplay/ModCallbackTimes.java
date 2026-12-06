@@ -30,6 +30,11 @@ public final class ModCallbackTimes {
     private ModCallbackTimes() {
     }
 
+    static String ms(long ns) {
+        long tenths = (ns + 50_000L) / 100_000L;
+        return tenths / 10 + "." + tenths % 10 + " ms";
+    }
+
     /** The slot for a callback name (shared by every callback registered under that name). Any thread, at registration. */
     public static synchronized int slot(String name) {
         Integer s = BY_NAME.get(name);
@@ -103,12 +108,12 @@ public final class ModCallbackTimes {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append(NAMES[s]).append(' ').append(FrameStats.ms(NS[s]));
+            sb.append(NAMES[s]).append(' ').append(ms(NS[s]));
             if (CALLS[s] > 1) {
                 sb.append(" (").append(CALLS[s]).append("x)");
             }
         }
-        return "all " + FrameStats.ms(total) + (sb.length() > 0 ? "; " + sb : "");
+        return "all " + ms(total) + (sb.length() > 0 ? "; " + sb : "");
     }
 
 }

@@ -43,4 +43,18 @@ public final class SimCommandRoots {
         }
         return true;
     }
+
+    /**
+     * A mod-sent command the sim answers itself: its own roots, and the chat channels its integrated server lacks
+     * (party chat goes to SimPartyChat, host and guest; the other channels stay silent). Never true on a real server.
+     */
+    public static boolean answers(String command) {
+        if (dispatch(command)) return true;
+        Minecraft client = Minecraft.getInstance();
+        if (!SimState.canAct(client) && !SimState.isGuest(client)) return false;
+        if (SimPartyChat.handle(command)) return true;
+        String c = command.strip();
+        int sp = c.indexOf(' ');
+        return com.killer560.hub.util.OutgoingChat.CHAT_COMMANDS.contains((sp < 0 ? c : c.substring(0, sp)).toLowerCase(Locale.ROOT));
+    }
 }

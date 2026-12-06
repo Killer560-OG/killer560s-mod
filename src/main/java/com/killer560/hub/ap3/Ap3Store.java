@@ -71,7 +71,7 @@ public final class Ap3Store {
     /** Where the one file used to be (config dir root); migrated into the folder, never written again. */
     private static final String LEGACY_FILE_NAME = "killer560smod-ap3.json";
     /** The chains file in use until one is chosen. */
-    public static final String DEFAULT_CONFIG_NAME = "default.json";
+    public static final String DEFAULT_CONFIG_NAME = com.killer560.hub.profiles.SharedContent.AP3_DEFAULT_FILE;
     private static final String JSON = ".json";
     /** A file that failed to parse is copied aside as {@code <name>.broken.json}; those never show in the chooser. */
     private static final String BROKEN_SUFFIX = ".broken.json";

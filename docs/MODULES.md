@@ -93,7 +93,7 @@ single classes. The accessors core uses (`BlinkReminderAccessor`, `CustomDataTag
 
 Never core, always their own optional module: Click Sounds, Discord Rich Presence, Auto Update, Menu Theme and Streamer
 Mode. `autoupdate` is out of core's packages (core keeps only `autoupdate/BuildInfo`, which also holds the repository
-name). Still to invert: ActionGate's `StreamerMode.disablesCheats` (with the automation interfaces), the Menu Theme box
+name). Still to invert: the Menu Theme box
 inside ModScreen (core must draw Amber without the module), the hud editor's Health and Mana Bars code
 (`playerstats`), `bugreport/ReportSnapshot`, the relay calls of the crash, ban and bug reports, `ServerTickClock`.
 
@@ -118,3 +118,34 @@ ViewAim and every macro register with or ask it. Not routed here on purpose: Aut
 session and input questions too), the bug report snapshot, `RouteExecutor.stopReason`, `cancelForInteractiveMap`, and the
 auto puzzles' result questions (`solvedByHim`, `endedSince`...), which are data and become a service with the automation
 interfaces (3c).
+
+## Automation hooks (modsplit-3c-1205)
+
+Core's automation plumbing asks optional features through hooks too, set in `LegacyAutoHooks.install()` (legacy, called
+from `LegacyHooks.install()`):
+
+- `util/AutoHooks`: `cheatsDisabled` (Streamer Mode's Disable Cheats, asked first by ActionGate), `serverStill` (the
+  input and sprint the server last heard are still: ActionGate's terminal click and StillHold), `blink` (a paused shot,
+  a No Blink use that carries its own look, an owed look and the wire look: ActionGate and RightClick), `etherRays`
+  (the etherwarp ray math RightClick's re-aim needs; null = no re-aim), `bodyTurned` (HandDigAim turned the body: a short
+  walk re-keys) and `useSent` (a use-item packet is leaving).
+- `ViewAim.engine` (`ViewAim.Engine`, Auto Routes' eased rotation; null = `aim` does nothing).
+- `ServerCommands.blocker(predicate)` (Creation Cooldown) and `ServerCommands.localServer` (the sim answers its own
+  roots and chat channels: `SimCommandRoots.answers`).
+- `BlankProfile.extraSwitch(name, off)` (Auto Trap), `ModuleKeybinds.addExtra` for the four folded toggle keys and
+  `ModuleKeybinds.oldBind`, `TurnBank.assets` (the theme-asset store the recorded turns download through), `ReportSnapshot.line(order, label, value)` for a bug report's automation.txt (core's own
+  lines sit at 20 and 40; a feature picks its order around them).
+
+Moved into core instead of hooked: the click reach (`TurnFirst.CLICK_REACH` and `clickRange`; CheatUtilsConfig points at them), `ItemNbt.skyblockId` (CheatUtils and ItemIdentity delegate to it), the `ms` text of
+`ModCallbackTimes`, AP3's default file name (`SharedContent.AP3_DEFAULT_FILE`), and `witherdragons/ServerTickClock`
+as a single claimed class (PerTickServerClock and ServerLag run on it; it names only core). Testkit
+1205-modules-autohooks.
+
+Lessons: a hook that gates a packet keeps the direct call's place in the method, so the order on the wire is the same;
+a new activity id is not free (`Activities.stopAll` and `anyDriving` walk every id), which is why Auto Sprint's
+`modDriving` still asks AP3, Auto Routes, the walker and Short Walk directly (it leaves with lib-movement).
+
+Still naming features from core after 3c: the menu tables and `gui/tab` (Phase C), the hud editor and in-game renderer's
+Health and Mana Bars layout (`playerstats`, its own interface), the relay calls of the crash, ban and bug reports
+(lib-social), `ReportSnapshot`'s sidebar and state files (scoreboard and DungeonState: the libraries), and `ModBoot`'s one
+line that runs `Killer560ModClient`.

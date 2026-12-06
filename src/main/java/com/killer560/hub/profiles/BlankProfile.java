@@ -35,7 +35,14 @@ public final class BlankProfile {
     /** Boolean fields that record that a one-time migration ran, not a setting: set TRUE in a blank profile, since false would re-run it and some migrations turn a feature on. */
     static final Pattern STATE_FIELD = Pattern.compile("(?i).*(migrat|defaulted|seeded).*");
 
+    private static final Map<String, Runnable> EXTRA_SWITCHES = new java.util.LinkedHashMap<>();
+
     private BlankProfile() {
+    }
+
+    /** A feature switch kept outside a *Config class: {@code off} turns it off for the blank profile. */
+    public static synchronized void extraSwitch(String name, Runnable off) {
+        EXTRA_SWITCHES.put(name, off);
     }
 
     /** Every {@code com.killer560.hub..*Config} class with a static no-argument {@code getInstance()}, by name. */
@@ -92,13 +99,14 @@ public final class BlankProfile {
                 LOGGER.warn("[Profiles] blank profile: could not switch {} off", name, t);
             }
         }
-        // The one feature switch outside a *Config class: AutoTrap keeps its own file (with his captured trap routes,
-        // which the blank profile carries over).
-        try {
-            com.killer560.hub.autotrap.AutoTrap.setEnabled(false);
-            off++;
-        } catch (Throwable t) {
-            LOGGER.warn("[Profiles] blank profile: could not switch Auto Trap off", t);
+        // Feature switches outside a *Config class (Auto Trap's file also holds his trap routes, which carry over).
+        for (var extra : EXTRA_SWITCHES.entrySet()) {
+            try {
+                extra.getValue().run();
+                off++;
+            } catch (Throwable t) {
+                LOGGER.warn("[Profiles] blank profile: could not switch {} off", extra.getKey(), t);
+            }
         }
         return off;
     }

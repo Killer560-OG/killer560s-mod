@@ -16,7 +16,9 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Supplier;
@@ -26,10 +28,29 @@ import java.util.function.Supplier;
  * file is bounded; a reader that throws writes its error instead of losing the file. Only sidebar and tab INFO lines
  * (lines with a ": ", plus the footer) are kept, never the player list.
  */
-final class ReportSnapshot {
+public final class ReportSnapshot {
     private static final int MAX_LINES = 120;
 
+    private record Line(int order, String label, Supplier<?> value) {
+    }
+
+    private static final List<Line> LINES = new ArrayList<>();
+
+    static {
+        line(20, "Ping measured (ms)", () -> com.killer560.hub.util.PingTracker.hasMeasurement()
+                ? com.killer560.hub.util.PingTracker.measuredMs() + ", best " + com.killer560.hub.util.PingTracker.bestMs()
+                + ", automation " + com.killer560.hub.util.PingTracker.automationMs() : "no measurement yet");
+        line(40, "Server corrections this session", com.killer560.hub.util.ServerCorrections::reports);
+        line(40, "Last server correction", com.killer560.hub.util.ServerCorrections::lastReport);
+        line(40, "Last server move (blocks)", com.killer560.hub.util.ServerCorrections::lastMoveDistance);
+    }
+
     private ReportSnapshot() {
+    }
+
+    /** A feature's line in automation.txt, read once per report. Lines print by {@code order}, then as added. */
+    public static synchronized void line(int order, String label, Supplier<?> value) {
+        LINES.add(new Line(order, label, value));
     }
 
     /** File name to content, in zip order. {@code title} and {@code description} may be empty. */
@@ -52,37 +73,14 @@ final class ReportSnapshot {
 
     /** What the dungeon, network and automation state reads right now: one line each, read once (nothing per tick). */
     private static String automation() {
+        List<Line> lines;
+        synchronized (ReportSnapshot.class) {
+            lines = new ArrayList<>(LINES);
+        }
+        lines.sort(java.util.Comparator.comparingInt(Line::order));
         StringBuilder sb = new StringBuilder();
-        line(sb, "In a dungeon", com.killer560.hub.secrets.DungeonState::isInDungeon);
-        line(sb, "Dungeon floor", com.killer560.hub.secrets.DungeonState::getFloor);
-        line(sb, "F7/M7 boss phase", com.killer560.hub.secrets.DungeonState::isBossPhaseActive);
-        line(sb, "Dungeon run", com.killer560.hub.secrets.DungeonRun::describe);
-        line(sb, "Ping measured (ms)", () -> com.killer560.hub.util.PingTracker.hasMeasurement()
-                ? com.killer560.hub.util.PingTracker.measuredMs() + ", best " + com.killer560.hub.util.PingTracker.bestMs()
-                + ", automation " + com.killer560.hub.util.PingTracker.automationMs() : "no measurement yet");
-        line(sb, "Server TPS estimate (-1 = unknown)", () -> String.format(java.util.Locale.US, "%.1f",
-                com.killer560.hub.lagdisplay.LagDisplayFeature.tps()));
-        line(sb, "Server corrections this session", com.killer560.hub.util.ServerCorrections::reports);
-        line(sb, "Last server correction", com.killer560.hub.util.ServerCorrections::lastReport);
-        line(sb, "Last server move (blocks)", com.killer560.hub.util.ServerCorrections::lastMoveDistance);
-        line(sb, "Sim active", com.killer560.hub.roomsim.SimState::isActive);
-        line(sb, "Sim run running", com.killer560.hub.roomsim.SimRun::isRunning);
-        line(sb, "Sim co-op host", com.killer560.hub.roomsim.SimHost::status);
-        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
-            line(sb, "Auto Routes running", com.killer560.hub.autoroutes.RouteExecutor::isRunning);
-            line(sb, "Auto Routes room", com.killer560.hub.autoroutes.RouteExecutor::runningRoom);
-            line(sb, "Auto Routes last stop", com.killer560.hub.autoroutes.RouteExecutor::stopReason);
-            line(sb, "Auto Routes last completed room", com.killer560.hub.autoroutes.RouteExecutor::lastCompletedRoom);
-            line(sb, "AP3 running", com.killer560.hub.ap3.Ap3Executor::isRunning);
-            line(sb, "AP3 active node", () -> {
-                var n = com.killer560.hub.ap3.Ap3Executor.activeNode();
-                return n == null ? "none" : String.format(java.util.Locale.US, "%s at %.2f, %.2f, %.2f yaw %.1f pitch %.1f",
-                        n.type(), n.x(), n.y(), n.z(), n.yaw(), n.pitch());
-            });
-            line(sb, "AP3 last stop", com.killer560.hub.ap3.Ap3Executor::stopReason);
-            line(sb, "Auto Clear", com.killer560.hub.autoclear.AutoClearFeature::status);
-            line(sb, "Blink holding", com.killer560.hub.blink.BlinkFeature::isHolding);
-            line(sb, "Blink Charge active", com.killer560.hub.blink.BlinkCharge::isActive);
+        for (Line l : lines) {
+            line(sb, l.label(), l.value());
         }
         return sb.toString();
     }
@@ -147,7 +145,7 @@ final class ReportSnapshot {
         sb.append("Open screen: ").append(screen == null ? "none" : screen.getClass().getSimpleName() + " '"
                 + screen.getTitle().getString() + "'").append('\n');
         ItemStack held = mc.player == null ? ItemStack.EMPTY : mc.player.getMainHandItem();
-        sb.append("Held item Skyblock id: ").append(com.killer560.hub.autoroutes.ItemIdentity.skyblockId(held)).append('\n');
+        sb.append("Held item Skyblock id: ").append(com.killer560.hub.util.ItemNbt.skyblockId(held)).append('\n');
         sb.append("Features disabled by their guard: ").append(new TreeSet<>(FeatureGuard.disabled())).append('\n');
         return sb.toString();
     }

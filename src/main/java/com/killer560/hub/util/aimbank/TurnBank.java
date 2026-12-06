@@ -1,6 +1,5 @@
 package com.killer560.hub.util.aimbank;
 
-import com.killer560.hub.mainmenu.ThemeAssets;
 import com.killer560.hub.util.ModLog;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,6 +36,19 @@ public final class TurnBank {
 
     private static volatile TurnBank loaded;
     private static final AtomicBoolean LOADING = new AtomicBoolean();
+
+    /** The on-demand download store the recorded turns come from. */
+    public interface Assets {
+        void request(String name);
+
+        void runInBackground(Runnable task);
+
+        /** The cached file, or null while it is not downloaded. */
+        Path cachedNow(String name);
+    }
+
+    /** Null in a jar without the store: turns use the formula. */
+    public static volatile Assets assets;
     private static volatile long lastTry;
     private static volatile boolean tried;
     private static volatile boolean saidMissing;
@@ -80,7 +92,7 @@ public final class TurnBank {
      */
     public static TurnBank get() {
         TurnBank t = loaded;
-        if (t != null || LOADING.get()) {
+        if (t != null || assets == null || LOADING.get()) {
             return t;
         }
         long now = System.nanoTime();
@@ -90,15 +102,15 @@ public final class TurnBank {
         if (LOADING.compareAndSet(false, true)) {
             tried = true;
             lastTry = now;
-            ThemeAssets.request(ASSET); // downloads it once its release is published; a cached copy is used either way
-            ThemeAssets.runInBackground(TurnBank::loadNow);
+            assets.request(ASSET); // downloads it once its release is published; a cached copy is used either way
+            assets.runInBackground(TurnBank::loadNow);
         }
         return null;
     }
 
     private static void loadNow() {
         try {
-            Path p = ThemeAssets.cachedNow(ASSET);
+            Path p = assets.cachedNow(ASSET);
             if (p == null) {
                 if (!saidMissing) {
                     saidMissing = true;

@@ -24,6 +24,9 @@ public final class SharedContent {
     /** Written once the fold ran, so it never runs twice. */
     public static final String MARKER = "shared-content-merged-v1.txt";
 
+    /** AP3's default chains file inside its folder. */
+    public static final String AP3_DEFAULT_FILE = "default.json";
+
     private SharedContent() {
     }
 
@@ -46,7 +49,7 @@ public final class SharedContent {
                 String name = ModPaths.PREFIX + key;
                 // AP3's pre-folder file goes where the store reads it, as its default chains file.
                 Path live = key.equals("ap3.json")
-                        ? ModPaths.config(ModPaths.PREFIX + "ap3").resolve(com.killer560.hub.ap3.Ap3Store.DEFAULT_CONFIG_NAME)
+                        ? ModPaths.config(ModPaths.PREFIX + "ap3").resolve(AP3_DEFAULT_FILE)
                         : ModPaths.config(name);
                 // A folder sits in data/, a flat .json file at the profile's top level (a format-1 profile kept it there).
                 for (Path saved : List.of(profile.resolve(ProfileData.DATA_DIR).resolve(name), profile.resolve(name))) {

@@ -64,26 +64,8 @@ public final class ModuleKeybinds {
     /** Map Cycler's run key: starts or stops cycling, like /roomcycle; the card keeps its own switch key. */
     public static final String MAP_CYCLER_RUN_ID = "MapCyclerRun";
 
-    static {
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            // Looked up on each press: a profile apply reloads the config.
-            EXTRAS.put(THORN_TRIGGERBOT_ID, new Extra("Thorn Triggerbot", THORN_TRIGGERBOT_LABEL,
-                    () -> com.killer560.hub.thorn.ThornConfig.getInstance().isTriggerbotRaw(),
-                    v -> com.killer560.hub.thorn.ThornConfig.getInstance().setTriggerbot(v),
-                    () -> com.killer560.hub.thorn.ThornConfig.getInstance().save()));
-            EXTRAS.put(SECRET_TRIGGERBOT_ID, new Extra("Secret Triggerbot", SECRET_TRIGGERBOT_LABEL,
-                    () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),
-                    v -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().setEnabled(v),
-                    () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().save()));
-            if (com.killer560.hub.util.RemoveFor20.ACTIVE) EXTRAS.put(STRUCTURE_SCANNER_ID, new Extra("Structure Scanner", STRUCTURE_SCANNER_LABEL,
-                    () -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().isEnabled(),
-                    v -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().setEnabled(v),
-                    () -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().save()));
-            EXTRAS.put(MAP_CYCLER_RUN_ID, new Extra("Map Cycler", "Cycle Keybind",
-                    com.killer560.hub.mapcycler.MapCyclerFeature::isRunning,
-                    com.killer560.hub.mapcycler.MapCyclerFeature::setRunning, () -> { }));
-        }
-    }
+    /** A bind saved under a card id that no longer exists, taken over once by the Auto Clear card; NONE when there is none. */
+    public static java.util.function.IntSupplier oldBind = () -> KeyUtil.NONE;
 
     /** A module's folded-in toggle key (ModuleContext.keybindExtra). */
     public static void addExtra(String tabId, String name, String label, java.util.function.BooleanSupplier on,
@@ -133,7 +115,7 @@ public final class ModuleKeybinds {
         wasDown.clear();
         // the old Dungeon Autopilot / Auto Secret / Auto Clear / Blood Rush keys become Dungeons Autopilot's.
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && !m.containsKey("AutoClearTab")) {
-            int old = com.killer560.hub.autosecret.DungeonsAutopilot.takeOldBind();
+            int old = oldBind.getAsInt();
             if (old != KeyUtil.NONE) {
                 set("AutoClearTab", old);
             }

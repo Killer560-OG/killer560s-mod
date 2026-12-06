@@ -110,7 +110,7 @@ public final class HandDigAim {
         if (allowed != null && found == null) return;
         digTick = true;
         turnBody(p, found);
-        com.killer560.hub.pathfinding.ShortWalk.rekey(p); // a short walk keeps its line under the turned body
+        AutoHooks.bodyTurned.accept(p); // a short walk keeps its line under the turned body
         if (++useTurns <= 20 || useTurns % 100 == 0) {
             LOGGER.info("[HandDigAim] his right click on {}: body turned to yaw {} pitch {} - #{}", pos.toShortString(),
                     String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch), useTurns);

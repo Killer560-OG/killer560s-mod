@@ -7,7 +7,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemLore;
@@ -112,11 +111,7 @@ public final class CheatUtils {
 
     /** Hypixel Skyblock item id from CUSTOM_DATA "id" (same technique as DungeonBreakerFeature), or null. */
     public static String skyblockId(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return null;
-        }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read only, no deep copy (held item, every tick)
-        return tag == null ? null : tag.contains("id") ? tag.getStringOr("id", null) : null;
+        return com.killer560.hub.util.ItemNbt.skyblockId(stack);
     }
 
     /** Formatting-stripped lore lines (empty list if none). */

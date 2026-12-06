@@ -645,7 +645,7 @@ public final class ActionGate {
 
     private static boolean tryActInternal(Actor actor, Screen ownScreen, AbstractContainerMenu headlessMenu) {
         // Streamer mode, Disable cheats option (killer560, 2026-10-19): no automated action goes out at all.
-        if (com.killer560.hub.streamer.StreamerMode.disablesCheats()) return false;
+        if (AutoHooks.cheatsDisabled.getAsBoolean()) return false;
         // The Emergency Cancel Key's hold (macrostop/MacroStop, killer560 2026-11-01): nothing automatic acts until he
         // releases it. His own binds (Slot Binds, Pet Wheel, Loadout Keybinds) are his input, not automation.
         if (com.killer560.hub.macrostop.MacroStop.emergencyHeld() && !playerBind(actor)) {
@@ -659,7 +659,7 @@ public final class ActionGate {
             case WORLD -> {
                 // A paused Blink shot withholds this tick (BlinkCharge.pauseHolds): an action would make it a real tick
                 // with his physics skipped. The rest of the shot runs Breaker Aura's digs before each of its ticks.
-                if (com.killer560.hub.blink.BlinkCharge.shotPaused()) return deny(actor, "a Blink shot is paused at a wall");
+                if (AutoHooks.blink.shotPaused()) return deny(actor, "a Blink shot is paused at a wall");
                 // Only a CONTAINER screen blocks a world action, not every screen (killer560, 2026-09-20:
                 // "delete the in menus setting but let stuff still work in things like our mod menu").
                 // The distinction is what the SERVER can see. Hypixel opened the container, so it knows that
@@ -702,7 +702,7 @@ public final class ActionGate {
                 // A terminal click while the server still holds his movement input or sprint is GrimAC MultiActionsC; the walk
                 // AP3 carries on under a Term Aura terminal (ap3-openclick-input-1203), so the click waits until it has stopped.
                 if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && actor == Actor.TERMINAL_SOLVER
-                        && (Activities.isDriving("ap3") || !com.killer560.hub.invwalk.InventoryWalkFeature.serverHasStillInput())) {
+                        && (Activities.isDriving("ap3") || !AutoHooks.serverStill.getAsBoolean())) {
                     return deny(actor, "the server still has his movement input");
                 }
                 if (armed && tick - lastWorldTick < CROSS_CLASS_TICKS && !sameFlow(actor, lastWorldActor)) {

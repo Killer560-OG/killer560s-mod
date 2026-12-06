@@ -26,7 +26,7 @@ public final class CheatUtilsConfig {
 
     // ---- Secret Aura ----
     /** 4.5 blocks to the block's box: the server refuses a click beyond it (vanilla's own block-interaction limit). */
-    public static final double MEASURED_MAX_REACH = 4.5;
+    public static final double MEASURED_MAX_REACH = com.killer560.hub.util.TurnFirst.MAX_BLOCK_REACH;
 
     /** 3.0 blocks for an ENTITY (vanilla's entity limit): GrimAC draws {@code Reach} from about 3.26. */
     public static final double MEASURED_MAX_ENTITY_REACH = 3.0;
@@ -36,11 +36,11 @@ public final class CheatUtilsConfig {
      * SENDS a click from, 0.02 inside {@link #MEASURED_MAX_REACH}: GrimAC's RotationPlace flagged a level/above click at
      * exactly 4.50 (clean at 4.48). The sliders still end at 4.5; this is where a click is held back.
      */
-    public static final double CLICK_REACH = MEASURED_MAX_REACH - 0.02;
+    public static final double CLICK_REACH = com.killer560.hub.util.TurnFirst.CLICK_REACH;
 
     /** {@code range} held to {@link #CLICK_REACH}. */
     public static double clickRange(double range) {
-        return Math.min(range, CLICK_REACH);
+        return com.killer560.hub.util.TurnFirst.clickRange(range);
     }
 
     public static final double MIN_AURA_RANGE = 2.1;

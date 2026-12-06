@@ -10,7 +10,7 @@
     "packages": ["util", "compat", "gui", "hud", "profiles", "shared", "configversion", "perfprobe", "modules",
                  "crashreport", "macrostop", "packetguard", "banreport", "bugreport", "privacy", "notify", "testing"],
     "classes": ["ModBoot", "lagdisplay/ModCallbackTimes", "routes/AsyncFileWriter", "BuildVariant", "ModMenuIntegration",
-                "autoupdate/BuildInfo"]
+                "autoupdate/BuildInfo", "witherdragons/ServerTickClock"]
   },
   "requires": []
 }

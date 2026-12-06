@@ -596,8 +596,7 @@ public final class FrameStats {
     }
 
     static String ms(long ns) {
-        long tenths = (ns + 50_000L) / 100_000L;
-        return tenths / 10 + "." + tenths % 10 + " ms";
+        return ModCallbackTimes.ms(ns);
     }
 
     private static String seconds(long ns) {

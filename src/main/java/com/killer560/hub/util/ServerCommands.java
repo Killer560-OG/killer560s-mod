@@ -4,6 +4,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
+
 /**
  * Send a command to the SERVER and nowhere else.
  * <p>
@@ -25,7 +29,16 @@ import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
  */
 public final class ServerCommands {
 
+    private static final List<Predicate<String>> BLOCKERS = new CopyOnWriteArrayList<>();
+    /** A local server that answers a mod-sent command itself (the dungeon sim); the command then never goes out. */
+    public static Predicate<String> localServer = command -> false;
+
     private ServerCommands() {
+    }
+
+    /** A feature that refuses some mod-sent commands (no leading slash). */
+    public static void blocker(Predicate<String> blocks) {
+        BLOCKERS.add(blocks);
     }
 
     /**
@@ -34,28 +47,15 @@ public final class ServerCommands {
      */
     public static boolean toServer(String command) {
         if (command == null || command.isBlank()) return false;
-        // Creation Cooldown's Block Instance Creation: the mod's own /joininstance sends leave here, below Fabric's
-        // ALLOW_COMMAND that catches typed ones.
-        if (com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command)) return false;
+        // Mod-sent commands leave here, below Fabric's ALLOW_COMMAND that catches typed ones.
+        for (Predicate<String> blocker : BLOCKERS) {
+            if (blocker.test(command)) return false;
+        }
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
         if (player == null || player.connection == null) return false;
-        if (com.killer560.hub.roomsim.SimCommandRoots.dispatch(command) || simChat(player, command)) return true;
+        if (localServer.test(command)) return true;
         player.connection.send(new ServerboundChatCommandPacket(command));
         return true;
-    }
-
-    /**
-     * The dungeon sim has no chat channels (its integrated server has no /pc and would answer "Unknown or incomplete
-     * command"). A mod-sent channel command is answered here as Hypixel would: party chat goes to SimPartyChat (host and guest),
-     * the other channels stay silent. Never true on a real server.
-     */
-    private static boolean simChat(LocalPlayer player, String command) {
-        Minecraft client = Minecraft.getInstance();
-        if (!com.killer560.hub.roomsim.SimState.canAct(client) && !com.killer560.hub.roomsim.SimState.isGuest(client)) return false;
-        if (com.killer560.hub.roomsim.SimPartyChat.handle(command)) return true;
-        String c = command.strip();
-        int sp = c.indexOf(' ');
-        return OutgoingChat.CHAT_COMMANDS.contains((sp < 0 ? c : c.substring(0, sp)).toLowerCase(java.util.Locale.ROOT));
     }
 }

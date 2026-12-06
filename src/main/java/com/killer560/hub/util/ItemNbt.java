@@ -33,4 +33,10 @@ public final class ItemNbt {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data == null ? null : ((CustomDataTagAccessor) (Object) data).killer560smod$getTag();
     }
+
+    /** The Skyblock item id of {@code stack}, or null. */
+    public static String skyblockId(ItemStack stack) {
+        CompoundTag tag = view(stack);
+        return tag == null ? null : tag.getStringOr("id", null);
+    }
 }

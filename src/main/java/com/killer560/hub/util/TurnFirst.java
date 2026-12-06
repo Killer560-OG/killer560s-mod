@@ -24,6 +24,16 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class TurnFirst {
 
+    /** 4.5 blocks to the block's box: the server refuses a click beyond it. */
+    public static final double MAX_BLOCK_REACH = 4.5;
+    /** The farthest edge distance a block click is SENT from: GrimAC's RotationPlace flagged one at exactly 4.50. */
+    public static final double CLICK_REACH = MAX_BLOCK_REACH - 0.02;
+
+    /** {@code range} held to {@link #CLICK_REACH}. */
+    public static double clickRange(double range) {
+        return Math.min(range, CLICK_REACH);
+    }
+
     /** Ticks a turn waits for its owner to act before it is given up (and the body given back). */
     private static final int MAX_WAIT = 5;
     /** Ticks a turn waits while somebody else holds the camera (and is therefore turning him) before turning anyway. */
@@ -237,7 +247,7 @@ public final class TurnFirst {
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(look(player).scale(reach));
         AABB cube = new AABB(pos);
-        double range = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(player.blockInteractionRange());
+        double range = clickRange(player.blockInteractionRange());
         // The look must also meet the block's full cube within the interaction range, as GrimAC's RotationPlace judges it.
         java.util.function.BiPredicate<Vec3, Vec3> ray = (a, b) -> (shape.isEmpty() ? cube.clip(a, b).isPresent()
                 : shape.clip(a, b, pos) != null)
@@ -272,7 +282,7 @@ public final class TurnFirst {
         }
         if (aura && PacketLook.keysHeld(player)) {
             AABB cube = new AABB(pos);
-            PacketLook.whileMoving(player, aimPoint, cubeRay(cube, com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(player.blockInteractionRange())), reach, cube, eyeNext);
+            PacketLook.whileMoving(player, aimPoint, cubeRay(cube, clickRange(player.blockInteractionRange())), reach, cube, eyeNext);
             return;
         }
         Vec3 d = aimPoint.subtract(eyeNext);

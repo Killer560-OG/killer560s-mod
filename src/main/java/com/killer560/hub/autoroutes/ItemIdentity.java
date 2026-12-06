@@ -175,11 +175,7 @@ public final class ItemIdentity {
 
     /** Raw Skyblock id ({@code ExtraAttributes.id}), or null - same read as {@code ItemProtect.skyblockId}. */
     public static String skyblockId(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return null;
-        }
-        CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack); // read only, no deep copy
-        return tag == null ? null : tag.getStringOr("id", null);
+        return com.killer560.hub.util.ItemNbt.skyblockId(stack);
     }
 
     /** The Dungeon Breaker's Skyblock id - what a breaker node swaps to and breaker edit mode answers to. */

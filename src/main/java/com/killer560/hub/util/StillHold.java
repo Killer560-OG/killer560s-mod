@@ -1,6 +1,5 @@
 package com.killer560.hub.util;
 
-import com.killer560.hub.invwalk.InventoryWalkFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
@@ -9,7 +8,7 @@ import java.util.ArrayDeque;
 
 /**
  * Holds a container CLOSE the mod sends while the server still has him moving, sprinting or sneaking, until its last input
- * and sprint are still ({@link InventoryWalkFeature#serverHasStillInput}); GrimAC's MultiActionsD (default config too) flags
+ * and sprint are still ({@link AutoHooks#serverStill}); GrimAC's MultiActionsD (default config too) flags
  * a close sent that way, and Auto Close Chest sends one for a chest opened on the run with no screen to release the keys.
  * Chat and commands are NEVER held. The one
  * choke point is the head of {@code Connection.send} ({@link com.killer560.hub.util.mixin.StillHoldMixin}). Order is kept,
@@ -31,7 +30,7 @@ public final class StillHold {
         if (releasing || !(p instanceof ServerboundContainerClosePacket)) {
             return false;
         }
-        if (Minecraft.getInstance().player == null || (HELD.isEmpty() && InventoryWalkFeature.serverHasStillInput()) || HELD.size() >= CAP) {
+        if (Minecraft.getInstance().player == null || (HELD.isEmpty() && AutoHooks.serverStill.getAsBoolean()) || HELD.size() >= CAP) {
             return false;
         }
         HELD.add(p);
@@ -72,7 +71,7 @@ public final class StillHold {
             wait--;
             return;
         }
-        if (!InventoryWalkFeature.serverHasStillInput()) {
+        if (!AutoHooks.serverStill.getAsBoolean()) {
             return;
         }
         releasing = true;

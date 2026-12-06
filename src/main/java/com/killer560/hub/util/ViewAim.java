@@ -1,6 +1,5 @@
 package com.killer560.hub.util;
 
-import com.killer560.hub.autoroutes.RouteRotation;
 import com.killer560.hub.modules.Activities;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.player.LocalPlayer;
@@ -10,7 +9,7 @@ import org.slf4j.Logger;
 
 /**
  * Turns the view toward a point for one owner at a time (cheat features: the Carnival autos, the Wither Aimbot), only
- * through Auto Routes' {@link RouteRotation}: eased per frame, yaw a delta on the running value (never wrapped), pitch
+ * through the {@link Engine} Auto Routes supplies: eased per frame, yaw a delta on the running value (never wrapped), pitch
  * within -90..+90, optionally behind {@link ViewFreeze} so the screen holds still while the body turns. It yields to a
  * running Auto Route or AP3 and to the Emergency Cancel Key. The per-frame step runs only while an owner aims.
  */
@@ -25,6 +24,28 @@ public final class ViewAim {
     static final int FLICK_TICKS = 10;
     private static long flickTick = -100;
 
+    /** The eased rotation that does the turning. */
+    public interface Engine {
+        void beginApproach(float yaw, float pitch, boolean hasNext, float nextYaw, float nextPitch);
+
+        void follow(float yaw, float pitch);
+
+        void clear();
+
+        boolean isActive();
+
+        boolean settled(float degrees);
+
+        boolean userMovedCamera(LocalPlayer player);
+
+        void clearUserMoved();
+
+        void frame();
+    }
+
+    /** Null in a jar without a rotation engine: nothing aims. */
+    public static Engine engine;
+
     private ViewAim() {
     }
 
@@ -36,7 +57,7 @@ public final class ViewAim {
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             try {
                 if (aimOwner != null && !routeRunning()) {
-                    RouteRotation.frame();
+                    engine.frame();
                 }
             } catch (RuntimeException e) {
                 LOGGER.error("[ViewAim] aim frame failed", e);
@@ -81,7 +102,7 @@ public final class ViewAim {
      */
     public static void aim(String owner, LocalPlayer player, Vec3 point, boolean moving, boolean freeCamera,
                            boolean flick) {
-        if (routeRunning() || (aimOwner != null && !aimOwner.equals(owner))) {
+        if (engine == null || routeRunning() || (aimOwner != null && !aimOwner.equals(owner))) {
             return;
         }
         // The Emergency Cancel Key holds everything automatic (MacroStop); ActionGate already holds the clicks.
@@ -90,24 +111,24 @@ public final class ViewAim {
             return;
         }
         if (aimOwner == null) {
-            RouteRotation.clearUserMoved();
+            engine.clearUserMoved();
         }
         aimOwner = owner;
         float[] r = lookAt(player, point);
         long now = ActionGate.currentTick();
         if (moving && flick) {
             // Following from the first tick would make every acquisition the same machine-smooth curve.
-            if (!RouteRotation.isActive() || error(player, point) > FLICK_DEGREES && now - flickTick > FLICK_TICKS) {
-                RouteRotation.beginApproach(r[0], r[1], false, 0f, 0f);
+            if (!engine.isActive() || error(player, point) > FLICK_DEGREES && now - flickTick > FLICK_TICKS) {
+                engine.beginApproach(r[0], r[1], false, 0f, 0f);
                 flickTick = now;
-            } else if (now - flickTick > FLICK_TICKS || RouteRotation.settled(1.5f)) {
-                RouteRotation.follow(r[0], r[1]);
+            } else if (now - flickTick > FLICK_TICKS || engine.settled(1.5f)) {
+                engine.follow(r[0], r[1]);
             }
         } else if (moving) {
-            RouteRotation.follow(r[0], r[1]);
-        } else if (!RouteRotation.isActive() || RouteRotation.settled(1.0f)
+            engine.follow(r[0], r[1]);
+        } else if (!engine.isActive() || engine.settled(1.0f)
                 || Math.abs(Mth.wrapDegrees(r[0] - player.getYRot())) > 3f) {
-            RouteRotation.beginApproach(r[0], r[1], false, 0f, 0f);
+            engine.beginApproach(r[0], r[1], false, 0f, 0f);
         }
         if (freeCamera) {
             ViewFreeze.hold(player.getYRot(), player.getXRot());
@@ -118,7 +139,7 @@ public final class ViewAim {
     public static void release(String owner) {
         if (owner.equals(aimOwner)) {
             aimOwner = null;
-            RouteRotation.clear();
+            engine.clear();
         }
     }
 
@@ -129,6 +150,6 @@ public final class ViewAim {
 
     /** Whether the player turned the mouse while {@code owner} was aiming. */
     public static boolean userTookOver(String owner, LocalPlayer player) {
-        return owner.equals(aimOwner) && RouteRotation.userMovedCamera(player);
+        return owner.equals(aimOwner) && engine.userMovedCamera(player);
     }
 }

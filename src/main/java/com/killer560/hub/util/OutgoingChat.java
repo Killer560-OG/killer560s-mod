@@ -24,7 +24,7 @@ public final class OutgoingChat {
     private static final Logger LOGGER = ModLog.get("killer560smod-outgoingchat");
 
     /** Command words that are chat lines to Hypixel (the sim answers them itself, ServerCommands.simChat). */
-    static final Set<String> CHAT_COMMANDS = Set.of("pc", "ac", "gc", "oc", "cc", "msg", "w", "r", "tell",
+    public static final Set<String> CHAT_COMMANDS = Set.of("pc", "ac", "gc", "oc", "cc", "msg", "w", "r", "tell",
             "whisper", "pchat", "achat", "gchat", "ochat", "cchat", "shout");
 
     /** A held line older than this when the terminal closes is dropped as out of date. */

@@ -157,7 +157,7 @@ public final class RightClick {
         usesSent++;
         itemUsesSent++;
         // A No Blink use carries its own look and Hypixel honors it: the ray is that look, not the last heard one.
-        boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
+        boolean ownLook = AutoHooks.blink.useCarriesLook();
         BlockHitResult ray = ownLook ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
                 : serverRay(player, sentYaw, sentPitch);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
@@ -174,7 +174,7 @@ public final class RightClick {
             barePairedUses++;
         }
         lastUseSequence = McPackets.useItemSequence(p);
-        com.killer560.hub.miningqol.FiestaFlask.onUse(player, McPackets.useItemHand(p));
+        AutoHooks.useSent.used(player, McPackets.useItemHand(p));
         String line = String.format(Locale.US, "[RightClick] use seq %d with %s (slot %d) rot %.2f/%.2f | server look %s"
                         + " | shift %s | screen %s | %s | server ray %s%s", McPackets.useItemSequence(p), itemId(player, McPackets.useItemHand(p)),
                 player.getInventory().getSelectedSlot() + 1, McPackets.useItemYRot(p), McPackets.useItemXRot(p), sentLook(),
@@ -248,7 +248,7 @@ public final class RightClick {
             return true;
         }
         // No Blink: the use carries its own look and Hypixel honors it, so that look is the ray.
-        boolean ownLook = com.killer560.hub.blink.BlinkCharge.inNoBlink();
+        boolean ownLook = AutoHooks.blink.useCarriesLook();
         BlockHitResult ray = ownLook ? serverRay(player, feet, yaw, pitch) : serverRay(player, feet, sentYaw, sentPitch);
         if (ray == null) {
             return false; // the bare use is a right click in the air: it fires, and the click stays unpaired
@@ -364,23 +364,20 @@ public final class RightClick {
      */
     public static float[] reaimIfUnpairable(Minecraft client, LocalPlayer player, Vec3 serverFeet, Vec3 eye, BlockPos target,
                                             double dist, float yaw, float pitch, String who) {
-        if (target == null || eye == null || !unpairable(client, player, serverFeet, yaw, pitch)) return null;
+        AutoHooks.EtherRays rays = AutoHooks.etherRays;
+        if (rays == null || target == null || eye == null || !unpairable(client, player, serverFeet, yaw, pitch)) return null;
         float[] best = null;
         double bestCost = Double.MAX_VALUE;
         boolean bestFirm = false;
         for (double[] o : REAIM_POINTS) {
             Vec3 point = new Vec3(target.getX() + o[0], target.getY() + o[1], target.getZ() + o[2]);
-            com.killer560.hub.livemap.autoclear.TeleportUtils.Rotation r =
-                    com.killer560.hub.livemap.autoclear.TeleportUtils.getDirection(eye, point);
-            if (r == null) continue;
-            com.killer560.hub.livemap.autoclear.TeleportUtils.RaycastResult land =
-                    com.killer560.hub.livemap.autoclear.TeleportUtils.getEtherPos(eye, r.yaw(), r.pitch(), dist);
-            if (land == null || !land.succeeded() || !target.equals(land.pos())) continue;
-            float ny = yaw + Mth.wrapDegrees(r.yaw() - yaw);
-            float np = Mth.clamp(r.pitch(), -90f, 90f);
+            float[] r = rays.direction(eye, point);
+            if (r == null || !target.equals(rays.landing(eye, r[0], r[1], dist))) continue;
+            float ny = yaw + Mth.wrapDegrees(r[0] - yaw);
+            float np = Mth.clamp(r[1], -90f, 90f);
             if (unpairable(client, player, serverFeet, ny, np)) continue;
             // A look that lands only for its exact floats can hit the neighbor once the server reads the yaw a few bits off.
-            boolean firm = com.killer560.hub.livemap.autoclear.TeleportUtils.holdsOn(eye, r.yaw(), np, dist, target);
+            boolean firm = rays.holdsOn(eye, r[0], np, dist, target);
             double cost = Math.abs(ny - yaw) + Math.abs(np - pitch);
             if (firm && !bestFirm || firm == bestFirm && cost < bestCost) {
                 bestCost = cost;
@@ -409,22 +406,22 @@ public final class RightClick {
      */
     public static float[] aimForBothEyes(Minecraft client, LocalPlayer player, Vec3 serverFeet, Vec3 feet, BlockPos target,
                                          double dist, float yaw, float pitch) {
+        AutoHooks.EtherRays rays = AutoHooks.etherRays;
+        if (rays == null) return new float[]{yaw, pitch};
         Vec3 up = feet.add(0, 1.62, 0);
-        Vec3 down = feet.add(0, com.killer560.hub.livemap.autoclear.TeleportUtils.eyeHeight(true), 0);
-        if (com.killer560.hub.livemap.autoclear.TeleportUtils.landsOn(up, yaw, pitch, dist, target)) {
+        Vec3 down = feet.add(0, rays.sneakEyeHeight(), 0);
+        if (rays.landsOn(up, yaw, pitch, dist, target)) {
             return new float[]{yaw, pitch};
         }
         float[] best = null;
         double bestCost = Double.MAX_VALUE;
         for (double[] o : REAIM_POINTS) {
-            com.killer560.hub.livemap.autoclear.TeleportUtils.Rotation r = com.killer560.hub.livemap.autoclear.TeleportUtils
-                    .getDirection(down, new Vec3(target.getX() + o[0], target.getY() + o[1], target.getZ() + o[2]));
+            float[] r = rays.direction(down, new Vec3(target.getX() + o[0], target.getY() + o[1], target.getZ() + o[2]));
             if (r == null) continue;
-            float ny = yaw + Mth.wrapDegrees(r.yaw() - yaw);
-            float np = Mth.clamp(r.pitch(), -90f, 90f);
+            float ny = yaw + Mth.wrapDegrees(r[0] - yaw);
+            float np = Mth.clamp(r[1], -90f, 90f);
             double cost = Math.abs(ny - yaw) + Math.abs(np - pitch);
-            if (cost < bestCost && com.killer560.hub.livemap.autoclear.TeleportUtils.holdsOn(down, ny, np, dist, target)
-                    && com.killer560.hub.livemap.autoclear.TeleportUtils.holdsOn(up, ny, np, dist, target)
+            if (cost < bestCost && rays.holdsOn(down, ny, np, dist, target) && rays.holdsOn(up, ny, np, dist, target)
                     && !unpairable(client, player, serverFeet, ny, np)) {
                 bestCost = cost;
                 best = new float[]{ny, np};
@@ -521,8 +518,8 @@ public final class RightClick {
         if (!sentKnown) return null;
         // A move Blink Charge banked passed this tap but never reached the server: its look is still owed, so the server
         // has the last look on the wire (a dig on the banked aim draws experimental RotationBreak).
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.blink.BlinkCharge.lookOwed()) {
-            return com.killer560.hub.blink.BlinkCharge.wireLook();
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && AutoHooks.blink.lookOwed()) {
+            return AutoHooks.blink.wireLook();
         }
         return new float[]{sentYaw, sentPitch};
     }
@@ -686,7 +683,7 @@ public final class RightClick {
     private static String itemId(LocalPlayer player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
         if (stack.isEmpty()) return "an empty hand";
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(stack);
+        String id = ItemNbt.skyblockId(stack);
         return id != null ? id : stack.getItem().toString();
     }
 
