@@ -130,6 +130,101 @@ public final class EtherwarpPathfinder {
         }
     }
 
+    /**
+     * The warm floor graph's finished pass, 0 while no graph can price trips ({@link #prices}): a room order priced on
+     * another pass is priced again. Any thread.
+     */
+    public static int graphPass() {
+        FloorGraphs g = graph;
+        if (g == null || graphLevel != Minecraft.getInstance().level) {
+            return 0;
+        }
+        WarpGraph w = pricing(g);
+        return w == null ? 0 : 2 * w.pass() + (w == g.full ? 1 : 0);
+    }
+
+    /** The graph a search would use without finishing anything first ({@link #searchReady}'s rule), or null. */
+    private static WarpGraph pricing(FloorGraphs g) {
+        if (g.full.warmDone()) {
+            return g.full;
+        }
+        boolean known = g.quick == null || g.full.warmedOnce()
+                && g.full.warmedNodes() >= FloorGraphs.KNOWN_RATIO * g.quick.nodeCount();
+        return known || !g.quick.warmDone() ? null : g.quick;
+    }
+
+    private static Prices prices;
+
+    /** Planner thread: the trips' warps off the floor graph, or null while it is cold or re-warming. */
+    public static Prices prices(DungeonLayout layout, double dist) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null) {
+            return null;
+        }
+        LevelEtherGrid grid = new LevelEtherGrid(level);
+        FloorGraphs graphs = graphFor(level, dist);
+        WarpGraph g = pricing(graphs);
+        if (g == null || !g.priceReady(grid)) {
+            return null;
+        }
+        EtherSearch.CellTest deadEnd = deadEnds(layout);
+        java.util.BitSet dead = g.deadNodes(deadEnd);
+        Prices p = prices;
+        if (p == null || p.graph != g || p.pass != g.pass() || !p.dead.equals(dead)) {
+            p = new Prices(g, g.pass(), dead);
+            prices = p;
+        }
+        p.grid = grid;
+        p.deadEnd = deadEnd;
+        return p;
+    }
+
+    /**
+     * Every trip of a room order off one finished graph pass: a backward search a goal and the first landings a start, both
+     * kept, where {@link #tourWarps} searches each trip on its own. Planner thread only.
+     */
+    public static final class Prices {
+        private final WarpGraph graph;
+        private final int pass;
+        private final java.util.BitSet dead;
+        private final java.util.Map<Object, byte[]> labels = new java.util.HashMap<>();
+        private final java.util.Map<Vec3, int[]> landings = new java.util.HashMap<>();
+        private LevelEtherGrid grid;
+        private EtherSearch.CellTest deadEnd;
+
+        private Prices(WarpGraph graph, int pass, java.util.BitSet dead) {
+            this.graph = graph;
+            this.pass = pass;
+            this.dead = dead;
+        }
+
+        /** The fewest warps from {@code from} into the goal, {@link #TOUR_UNKNOWN} when {@link #tourWarps} must say. */
+        public int warps(Vec3 from, BlockPos to, int tileIdx) {
+            if (TripCache.refusedLandings(from) != null) {
+                return TOUR_UNKNOWN;
+            }
+            WarpGraph.Goal goal = new WarpGraph.Goal();
+            goal.x = to.getX();
+            goal.y = to.getY();
+            goal.z = to.getZ();
+            goal.tile = tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
+            goal.deadEnd = deadEnd;
+            byte[] f = labels.computeIfAbsent(goal.tile >= 0 ? (Object) goal.tile : to, k ->
+                    goal.tile < 0 && (!new EtherSearch(grid).etherwarpable(goal.x, goal.y, goal.z)
+                            || !TeleportUtils.hasWayOut(to)) ? NO_LABELS : graph.labelsTo(goal, dead));
+            if (f == NO_LABELS) {
+                return TOUR_UNKNOWN;
+            }
+            if (landings.size() > 256) {
+                landings.clear();
+            }
+            EtherSearch.Hop start = startHop(from);
+            return graph.warps(start, landings.computeIfAbsent(from, k -> graph.landingsFrom(start)), goal, f);
+        }
+    }
+
+    private static final byte[] NO_LABELS = new byte[0];
+
     /** The reference {@code PathConfig}. {@code timeout} is milliseconds for the whole search. */
     public record PathConfig(float yawStep, float pitchStep, double hWeight, long timeout) {
     }

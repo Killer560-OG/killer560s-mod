@@ -1484,6 +1484,128 @@ public final class WarpGraph {
         warmComplete = true;
         warmedOnce = true;
         warmedNodes = b == null ? 0 : b.n;
+        pass++;
+    }
+
+    // ------------------------------------------------------------------------------- trips priced for a room order
+
+    /** Counts the finished warm-up passes: {@link #labelsTo} and {@link #landingsFrom} hold while it stays the same. */
+    private volatile int pass;
+
+    public int pass() {
+        return pass;
+    }
+
+    /** Applies the waiting block changes; whether trips can be priced now (warm, with its fields). */
+    public boolean priceReady(EtherSearch.Grid grid) {
+        owner.inner = grid;
+        applyChanges();
+        return warmComplete && fieldsValid && fields != null;
+    }
+
+    /** The nodes {@code deadEnd} accepts (landed on, never warped from). */
+    public java.util.BitSet deadNodes(EtherSearch.CellTest deadEnd) {
+        java.util.BitSet out = new java.util.BitSet();
+        for (int u = 0; deadEnd != null && u < fieldNodes; u++) {
+            if (deadEnd.test(nx[u], ny[u], nz[u])) {
+                out.set(u);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The fewest warps left to {@code goal} (its tile, or its exact block) from every node, {@link #NO_WAY} with none: one
+     * backward breadth-first search that prices a trip from ANY start ({@link #warps}), where {@link #plan} searches each
+     * start's own (tourtie-1202: a room order's 460 trips took 1-2 s, so it was decided on estimates).
+     */
+    public byte[] labelsTo(Goal goal, java.util.BitSet dead) {
+        int n = fieldNodes;
+        byte[] f = new byte[n];
+        Arrays.fill(f, (byte) NO_WAY);
+        if (bfsQueue.length < n) {
+            bfsQueue = new int[n];
+        }
+        int tail = 0;
+        if (goal.tile >= 0) {
+            for (int u = 0; u < n; u++) {
+                // In the tile, and something warps back out of it (EtherwarpPathfinder's hasWayOut rule).
+                if (fields[goal.tile][u] == 0 && eTo[u] != null && eTo[u].length > 0) {
+                    f[u] = 0;
+                    bfsQueue[tail++] = u;
+                }
+            }
+        } else {
+            stamp++;
+            ensureArrays();
+            collectAimSet(goal);
+            for (int i = 0; i < goalN; i++) {
+                int u = goalList[i];
+                if (u < n && f[u] != 1) {
+                    f[u] = 1;
+                    bfsQueue[tail++] = u;
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int v = bfsQueue[head];
+            int d = (f[v] & 0xFF) + 1;
+            for (int k = revStart[v]; d < NO_WAY && k < revStart[v + 1]; k++) {
+                int u = rev[k];
+                if ((f[u] & 0xFF) == NO_WAY && !dead.get(u)) {
+                    f[u] = (byte) d;
+                    bfsQueue[tail++] = u;
+                }
+            }
+        }
+        return f;
+    }
+
+    /** The nodes one warp from {@code start} lands on. */
+    public int[] landingsFrom(EtherSearch.Hop start) {
+        int under = allowNodeStart ? nodeUnder(start.x, start.y, start.z) : -1;
+        if (under >= 0) {
+            return eTo[under];
+        }
+        owner.startExpansion = true;
+        owner.expandFrom(start.x, start.y, start.z, EMPTY, false);
+        owner.startExpansion = false;
+        int[] out = new int[owner.outN];
+        int n = 0;
+        for (int k = 0; k < out.length; k++) {
+            int t = find(owner.outPos[k]);
+            if (t >= 0) {
+                out[n++] = t;
+            }
+        }
+        return Arrays.copyOf(out, n);
+    }
+
+    /** The warps from {@code start} ({@code landings}: its {@link #landingsFrom}) to {@code goal} ({@code labels}: its
+     *  {@link #labelsTo}): 0 already there, -1 with no way known. */
+    public int warps(EtherSearch.Hop start, int[] landings, Goal goal, byte[] labels) {
+        int bx = (int) Math.floor(start.x);
+        int by = (int) Math.floor(start.y - 0.2);
+        int bz = (int) Math.floor(start.z);
+        if (goal.tile >= 0 ? tiles.tileOf(bx, by, bz) == goal.tile
+                : bx == goal.x && bz == goal.z && Math.abs(by - goal.y) <= 1) {
+            return 0;
+        }
+        if (goal.tile < 0 && owner.search.aim(start.x, start.y + EtherSearch.SNEAK_EYE, start.z, goal.x, goal.y, goal.z,
+                range)) {
+            return 1;
+        }
+        int best = NO_WAY;
+        int g = goal.tile < 0 ? find(EtherSearch.pack(goal.x, goal.y, goal.z)) : -1;
+        for (int t : landings) {
+            if (t == g) {
+                return 1;
+            }
+            if (t < labels.length) {
+                best = Math.min(best, labels[t] & 0xFF);
+            }
+        }
+        return best == NO_WAY ? -1 : best + 1;
     }
 
     /** Breadth first backward from tile {@code t}'s nodes over the reverse edges: fewest warps into the tile. */
@@ -2029,7 +2151,6 @@ public final class WarpGraph {
                 for (int e = 0; e < to.length; e++) {
                     if (to[e] == g) {
                         inGoal[u] = stamp;
-                    addGoalNode(u);
                         addGoalNode(u);
                         goalYaw[u] = eYaw[u][e];
                         goalPitch[u] = ePitch[u][e];

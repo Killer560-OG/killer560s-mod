@@ -201,6 +201,11 @@ final class Autopilot {
         return out;
     }
 
+    /** {@link RoomTour#keepPriced} for every room the last decision priced. */
+    static void keepPriced(net.minecraft.world.entity.player.Player p) {
+        RoomTour.keepPriced(p.position(), p.onGround() && p.getX() == p.xo && p.getZ() == p.zo, siteList);
+    }
+
     /** Every room candidate of the last decision as a site: where a trip into it lands and where its work leaves him. */
     private static List<RoomTour.Site> lastSites = List.of();
     /** The last decision's work it cannot pick yet (behind shut wither doors, Ice Fill held for the Quiz), for the plan. */

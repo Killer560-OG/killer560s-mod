@@ -76,8 +76,37 @@ final class RoomTour {
     private RoomTour() {
     }
 
+    /** The floor graph pass ({@link EtherwarpPathfinder#graphPass}) the last finished request priced its trips on. */
+    private static volatile int pricedPass;
+    /** Where, for how many sites and on which pass {@link #keepPriced} last asked: never the same thing twice. */
+    private static Vec3 keptFrom;
+    private static int keptSites;
+    private static int keptPass;
+
+    /**
+     * Every few ticks while the Autopilot runs: the trips between {@code sites} and from where he stands priced before the
+     * next decision needs them, so it never depends on how many the Interactive Map had precomputed (tourtie-1202). Asks
+     * only when he stood still somewhere new, the rooms changed or the floor graph finished another pass. Client thread.
+     */
+    static void keepPriced(Vec3 from, boolean still, List<Site> sites) {
+        int pass = EtherwarpPathfinder.graphPass();
+        if (pass == 0 || busy || sites.isEmpty()) {
+            return;
+        }
+        boolean moved = keptFrom == null || still && keptFrom.distanceTo(from) > 0.5;
+        if (!moved && pass == keptPass && sites.size() == keptSites || pass == pricedPass && fromReady(from, sites)) {
+            return;
+        }
+        keptFrom = from;
+        keptSites = sites.size();
+        keptPass = pass;
+        request(from, sites, false, false, "kept ready for the next decision");
+    }
+
     static void reset() {
         LeastWarpSearch.cancel();
+        pricedPass = 0;
+        keptFrom = null;
         generation++;
         COST.clear();
         LEAVES.clear();
@@ -252,6 +281,21 @@ final class RoomTour {
                 ClearExecutor.hopRange(), generation).submit();
     }
 
+    /** The trips from every start into {@code to} (site {@code column}; start 0 is here, start i + 1 site i's end) at
+     *  {@code warps}; below 0 leaves the row as it is. @return how many were priced */
+    static int priceColumn(List<Vec3> starts, int column, Site to, java.util.function.ToIntFunction<Vec3> warps) {
+        int n = 0;
+        for (int s = 0; s < starts.size(); s++) {
+            int w = s - 1 == column ? -1 : warps.applyAsInt(starts.get(s));
+            if (w >= 0) {
+                COST.computeIfAbsent(leaveKey(starts.get(s)), x -> new ConcurrentHashMap<>())
+                        .put(to.arriveKey(), w == 0 ? 0.0 : TRIP_FIXED_TICKS + TICKS_PER_WARP * w);
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** One slice of a request's searches on the planner thread at most this long, then it queues again. */
     private static final long SLICE_NANOS = 30_000_000L;
 
@@ -268,6 +312,9 @@ final class RoomTour {
         final int gen;
         final List<Vec3> starts = new ArrayList<>();
         final long t0 = System.nanoTime();
+        int column;
+        int priced;
+        int pass;
         int k;
         int j;
         int searches;
@@ -333,6 +380,23 @@ final class RoomTour {
         private boolean step() {
             slices++;
             long sliceEnd = System.nanoTime() + SLICE_NANOS;
+            if (column < sites.size()) {
+                // Every trip off the floor graph first, a backward search a room, over whatever the rows held from a plan on
+                // another pass: the same floor gives the same prices however much was precomputed (tourtie-1202).
+                EtherwarpPathfinder.Prices p = EtherwarpPathfinder.prices(layout, range);
+                pass = p == null ? 0 : EtherwarpPathfinder.graphPass();
+                for (; p != null && column < sites.size(); column++) {
+                    if (gen != generation) {
+                        return true;
+                    }
+                    if (System.nanoTime() > sliceEnd || ClearExecutor.tripSearchWaiting()) {
+                        return false;
+                    }
+                    Site to = sites.get(column);
+                    priced += priceColumn(starts, column, to, v -> p.warps(v, to.arrive(), to.tile()));
+                }
+                column = sites.size();   // a cold graph: the searches and estimates below, as before
+            }
             boolean warm = EtherwarpPathfinder.graphWarm();
             for (; k < starts.size(); k++, j = 0) {
                 Vec3 start = starts.get(k);
@@ -384,8 +448,11 @@ final class RoomTour {
         private void finish() {
             double ms = (System.nanoTime() - t0) / 1e6;
             LOGGER.info(String.format(Locale.US, "[AutoSecret] room order: searched %d trip(s), %d precomputed, between %d"
-                            + " room(s) in %.0f ms (%d slice(s))%s (%s)", searches, fromCache, sites.size(), ms, slices,
-                    skipped > 0 ? ", " + skipped + " left to the estimate" : "", why));
+                            + " room(s) in %.0f ms (%d slice(s))%s (%s), %d priced off the floor graph", searches, fromCache, sites.size(),
+                    ms, slices, skipped > 0 ? ", " + skipped + " left to the estimate" : "", why, priced));
+            if (gen == generation) {
+                pricedPass = pass;
+            }
             if (!planAhead || sites.isEmpty() || gen != generation) {
                 return;
             }

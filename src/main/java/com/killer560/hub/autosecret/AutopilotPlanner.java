@@ -818,8 +818,10 @@ public final class AutopilotPlanner {
         if (n <= EXACT_SITES) {
             return TourPlanner.heldKarp(fromHere, between).order();
         }
-        long deadline = System.nanoTime() + Math.max(0, budgetNanos);
-        return LeastWarpSearch.branchAndBound(fromHere, between, () -> System.nanoTime() > deadline).order();
+        // Counted, never timed: a busy PC must not change the order (tourtie-1202). The search asks every 16 moves and
+        // every 1024 nodes; the moves always finish, the nodes get the budget at about 1.5 ms per 1024.
+        long[] asked = {-2L * n - Math.max(0, budgetNanos) / 1_500_000L};
+        return LeastWarpSearch.branchAndBound(fromHere, between, () -> ++asked[0] > 0).order();
     }
 
     /** What taking {@code c} adds: its route, and when its room is not visited anyway, the trip there and back. */

@@ -586,6 +586,9 @@ public final class AutoSecretFeature {
         }
         goBackIfStepMissed();
         watchCorrections(client);
+        if (pilot && endTicks % 5 == 0 && client.player != null) {
+            Autopilot.keepPriced(client.player);
+        }
         // Before the puzzle hold: Auto Ice Fill's own run holds everything here, so asked after it this never ran.
         if ((phase == Phase.ICE_FILL || phase == Phase.PUZZLE_WAIT && "Ice Fill".equals(target)) && iceFillYieldsToQuiz()) {
             return;

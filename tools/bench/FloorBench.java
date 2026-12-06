@@ -887,6 +887,36 @@ public final class FloorBench {
         return g;
     }
 
+    static int priceSame;
+    static int priceLow;
+    static int priceHigh;
+    static int priceNone;
+    /** More than one warp off the plan (its exact-aim shortcut and its firm aims are the one). */
+    static int priceFar;
+    static long priceNanos;
+
+    /** The room order's price (WarpGraph.labelsTo / landingsFrom / warps) beside the plan's warps for the same trip. */
+    static void priceCheck(WarpGraph g, EtherSearch.Grid grid, Floor f, Click c, List<EtherSearch.Hop> plan) {
+        if (plan == null || g.endedNear || !g.priceReady(grid)) {
+            return;
+        }
+        long t0 = System.nanoTime();
+        WarpGraph.Goal goal = goal(f, c);
+        EtherSearch.Hop start = startHop(c.start);
+        int w = g.warps(start, g.landingsFrom(start), goal, g.labelsTo(goal, g.deadNodes(null)));
+        priceNanos += System.nanoTime() - t0;
+        priceFar += w >= 0 && Math.abs(w - plan.size()) > 1 ? 1 : 0;
+        if (w < 0) {
+            priceNone++;
+        } else if (w == plan.size()) {
+            priceSame++;
+        } else if (w < plan.size()) {
+            priceLow++;
+        } else {
+            priceHigh++;
+        }
+    }
+
     /** EtherwarpPathfinder.planFloor: a tile click that reaches no landing of the tile's band tries its block. */
     static List<EtherSearch.Hop> planGame(WarpGraph g, EtherSearch.Grid grid, Floor f, Click c, long deadline) {
         if (g.warmedOnce() && !g.warmDone() && !"false".equals(System.getProperty("finishwarm"))) {
@@ -1609,6 +1639,7 @@ public final class FloorBench {
                 long tw = System.nanoTime() - t0;
                 int vw = pw == null ? 0 : replay(f, probe, c.start, c, pw);
                 warm.add(tw, vw, pw);
+                priceCheck(warmG, grid, f, c, pw);
                 if (fi == Integer.getInteger("debugfloor", -1) && i == Integer.getInteger("debugclick", -1)) {
                     warmG.exactHeuristics = false;
                     List<EtherSearch.Hop> pg = planGame(warmG, grid, f, c, Long.MAX_VALUE);
@@ -1757,6 +1788,10 @@ public final class FloorBench {
         }
         System.out.printf("SELF-CHECK: %d click(s) planned again on the same warm graph with only the geometric bound:"
                 + " %d gave a different number of warps%n", selfChecked, selfMismatch);
+        System.out.printf(Locale.ROOT, "ROOM ORDER PRICE beside the warm plan: %d same, %d lower, %d higher (%d by more than a warp),"
+                + " %d not priced;"
+                + " %.2f ms a trip with nothing kept%n", priceSame, priceLow, priceHigh, priceFar, priceNone,
+                priceNanos / 1e6 / Math.max(1, priceSame + priceLow + priceHigh + priceNone));
         System.out.println("MINIMALITY on the first " + refPerFloor + " clicks of each floor");
         ref.print();
         newOnRef.print();
