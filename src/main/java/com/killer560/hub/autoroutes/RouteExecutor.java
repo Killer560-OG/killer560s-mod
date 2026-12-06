@@ -941,6 +941,7 @@ public final class RouteExecutor {
         }
         clearZeroPing("route stopped: " + reason);
         chainHoldUntil = Long.MIN_VALUE / 2;
+        chainRefire = null;
         warpAimHoldTicks = 0;
         // A breaker node only keeps mining once it has FINISHED; stopped while it was still acting (waiting for charges,
         // say), or stopped by him (a fresh movement key, his click), it sends nothing more (96-ar-breakerwait pass 2).
@@ -2053,6 +2054,15 @@ public final class RouteExecutor {
             clearMovement();
             if (walkHoldYaw != null && walkAlignNode == null) {
                 tickWalkHold(player);
+            }
+            if (chainRefire != null && activeNode == null && execTicks >= chainHoldUntil) {
+                RouteNode again = chainRefire;
+                chainRefire = null;
+                firedInRun.remove(again);
+                nextNode = ordered.indexOf(again);
+                LOGGER.info("[AutoRoutes] chain broke before {} landed - it fires again from {}", nodeTag(again), fmt(pos));
+                beginStack(again);
+                return;
             }
             if (landedFrom != null) {
                 RouteNode from = landedFrom;
@@ -8379,8 +8389,14 @@ public final class RouteExecutor {
                 pos.distanceTo(head.landing())));
         clearZeroPing("server put him off the predicted landing");
         chainBroken(client, player);
+        if (route != null && route.path().isEmpty() && head.node().type == RouteNode.Type.ETHERWARP) {
+            chainRefire = head.node(); // its landing never came: it fires again from where the server put him
+        }
         return true;
     }
+
+    /** The warp of a broken chain whose landing never came: tickWalk fires it again once the answers are in. */
+    private static RouteNode chainRefire;
 
     /** Route tick until which nothing chains and no path hop is sent: the warps of a broken chain are still being answered. */
     private static long chainHoldUntil = Long.MIN_VALUE / 2;
