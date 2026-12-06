@@ -18,10 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Interactive Map screen: the room layout (16-unit rooms, 4-unit gaps, merged multi-tile rooms, door blocks, names
- * centered by clear state, none on Entrance/Fairy/Blood), current-room highlight, hover brighten + white outline, and
- * clicks that teleport-path (cheat builds). On top: player heads/arrows with names and class colors, hover tooltips,
- * scroll zoom (the map never pans) and a legend. No world dim/blur.
+ * The Interactive Map screen: room layout, current-room highlight, hover brighten + outline, clicks that teleport-path (cheat builds),
+ * player heads/arrows with names and class colors, hover tooltips and a legend. The map is a fixed size: no scroll, drag or zoom. No world dim/blur.
  */
 public class InteractiveMapScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
@@ -41,8 +39,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return themedBounds.clone();
     }
 
-    /** Wide enough that the longest swatch label ("Entrance") fits its half-width column whole. */
-    private static final int LEGEND_W = 120;
+    /** Wide enough that the longest swatch label ("Entrance") fits its half-width column and a key name shares a row with its action. */
+    private static final int LEGEND_W = 132;
     // The chrome's colors: the theme's, read each frame from MenuStyle after MenuStyle.use(). Hover tooltips keep fixed ones.
     private static final int LIGHT_ORANGE = 0xFFFFA040;
     /** The map's canvas, the same on every theme (the room palette is drawn for it). */
@@ -69,9 +67,6 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     // Room/door colors, the 16/4 layout, checkmarks and player markers live in MapPainter, shared with the HUD map.
 
     private final boolean openedByKey;
-    private float zoom = 1f;
-    private float panX = 0f;
-    private float panY = 0f;
     private int pressButton = -1;
     /** Last cursor position this screen was rendered with: a bound KEY press carries no coordinates, so it acts on whatever the cursor is over. -1 until the first frame. */
     private int cursorX = -1;
@@ -123,7 +118,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         int[] p = panel();
         float fit = (p[2] - p[0] - 12) / (float) MapPainter.MAP_UNITS;
         refreshFit();
-        return Math.min(basePpu(), fit) * fitScale * zoom;
+        return Math.min(basePpu(), fit) * fitScale;
     }
 
     /** The grid extent and the floor-fit scale, recomputed once a client tick (each walks all 121 cells); hover, click and drawing all read this one copy. */
@@ -146,14 +141,14 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         int[] p = panel();
         float ppu = ppu();
         int[] e = fitExtent;
-        return (p[0] + p[2]) / 2f - (e[0] + e[2] / 2f) * ppu + panX;
+        return (p[0] + p[2]) / 2f - (e[0] + e[2] / 2f) * ppu;
     }
 
     private float originY() {
         int[] p = panel();
         float ppu = ppu();
         int[] e = fitExtent;
-        return (p[1] + p[3]) / 2f - (e[1] + e[3] / 2f) * ppu + panY;
+        return (p[1] + p[3]) / 2f - (e[1] + e[3] / 2f) * ppu;
     }
 
     /** @return grid index of the cell under a screen point, or -1. */
@@ -467,13 +462,11 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     /** {x0, y0, x1, y1} of the legend panel, the Controls header and the Reset view row as last drawn; null when not drawn. A left click inside the legend acts on these and never reaches the map. */
     private int[] legendRect;
     private int[] controlsToggleRect;
-    private int[] resetViewRect;
 
     private void drawLegend(GuiGraphicsExtractor graphics, int[] p, LiveMapConfig cfg) {
         legendBoxes.clear();
         legendRect = null;
         controlsToggleRect = null;
-        resetViewRect = null;
         if (!legendBeside()) {
             return; // too narrow: the map gets the space
         }
@@ -509,40 +502,25 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         ty = swatchPair(g, x, ty, cfg.getColorBlood(), "Blood", cfg.getColorEntrance(), "Entrance");
         ty = legendHeader(g, "Doors", null, x, ty + SECTION_GAP);
         ty = swatchPair(g, x, ty, cfg.getColorWitherDoor(), "Wither", cfg.getColorBlood(), "Blood");
-        ty = swatchPair(g, x, ty, 0xFF55FF55, "You", 0, null); // the map's own marker color
+        ty = legendHeader(g, "Player", null, x, ty + SECTION_GAP);
+        ty = youRow(g, x, ty);
 
         int headerY = ty + SECTION_GAP;
         ty = legendHeader(g, "Controls", expanded ? "[-]" : "[+]", x, headerY);
         if (g != null) {
             controlsToggleRect = new int[]{x, headerY - 1, x + LEGEND_W, ty - 1};
         }
-        // This screen only exists while Interactive Map (and so pathing) is on, so the Start bind always teleports here.
-        // The bind's own name is printed rather than "LMB", since it is his to change.
-        String startName = cfg.getStartKeyCode() == KeyUtil.NONE ? "LMB" : KeyUtil.bindShortName(cfg.getStartKeyCode());
-        if (expanded) {
-            ty = control(g, x, ty, startName, "Go / retarget");
-            if (cfg.isMapDoublePressStartNode()) {
-                ty = control(g, x, ty, "x2", "Start node");
-            }
-            if (cfg.getGoSecretKeyCode() != KeyUtil.NONE) {
-                ty = control(g, x, ty, KeyUtil.bindShortName(cfg.getGoSecretKeyCode()), "Go + secret");
-            }
-            if (cfg.getLockedDoorKeyCode() != KeyUtil.NONE) {
-                ty = control(g, x, ty, KeyUtil.bindShortName(cfg.getLockedDoorKeyCode()), "Locked door");
-            }
-            ty = control(g, x, ty, "Scroll", "Zoom");
-            if (!isAnyBind(cfg, 2)) {
-                ty = control(g, x, ty, "MMB", "Reset view");
-            }
-        } else {
-            ty = control(g, x, ty, startName, "Go");
+        // killer560: "the entire portion of interactive map is the teleport pathing" - this screen only ever
+        // exists while Interactive Map (and therefore pathing) is on. Every row names his own binds in plain words
+        // (killer560, 2026-12-02: "it shows LMB and then an X2, which is kind of complicated to read").
+        List<String[]> rows = controlRows(cfg);
+        int keyW = 0;
+        for (int i = 0; i < (expanded ? rows.size() : 1); i++) {
+            keyW = Math.max(keyW, font.width(rows.get(i)[0]));
         }
-        if (viewMoved()) {
-            int rowY = ty;
-            ty = text(g, "Reset view", x + PAD, ty, accentSoft());
-            if (g != null) {
-                resetViewRect = new int[]{x, rowY - 1, x + LEGEND_W, ty - 1};
-            }
+        keyW = Math.min(keyW, (LEGEND_W - 2 * PAD) * 55 / 100);
+        for (int i = 0; i < (expanded ? rows.size() : 1); i++) {
+            ty = control(g, x, ty, keyW, rows.get(i)[0], rows.get(i)[1]);
         }
         // The estimate is tracked whenever this toggle is on (ScoreCalculatorFeature.estimateWanted), Score Calculator or not.
         // Before the run's first estimate the section says so in one dim line.
@@ -551,29 +529,14 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             ty = text(g, fit("Waiting for the run's tab list", LEGEND_W - 2 * PAD), x + PAD, ty, dim());
         } else if (cfg.isShowExtraInfo()) {
             ty = legendHeader(g, "Extra Info", null, x, ty + SECTION_GAP);
-            ty = infoRow(g, x, ty, "Crypts", ScoreCalculatorFeature.getCrypts() + "/5", text());
+            ty = infoRow(g, x, ty, "Crypts", "Crypts", ScoreCalculatorFeature.getCrypts() + "/5", text());
             ty = flagsRow(g, x, ty, new String[]{"Bat", "Mimic", "Prince"}, new boolean[]{
                     ScoreCalculatorFeature.isBatKilled(), ScoreCalculatorFeature.isMimicKilled(),
                     ScoreCalculatorFeature.isPrinceKilled()});
-            // S+ secrets as is, assuming all rooms cleared: ScoreCalculator.calculate()'s own secretsNeeded, not a second copy of the formula.
-            ty = infoRow(g, x, ty, "S+ Secrets", ScoreCalculatorFeature.secretsNeededSummary(), accentSoft());
+            // S+ secrets as is, assuming all rooms cleared: ScoreCalculator.calculate()'s own secretsNeeded.
+            ty = infoRow(g, x, ty, "S+ Secrets", "S+", ScoreCalculatorFeature.secretsNeededSummary(), accentSoft());
         }
         return ty + PAD - 2;
-    }
-
-    private static boolean isAnyBind(LiveMapConfig cfg, int button) {
-        return isBind(cfg.getStartKeyCode(), button) || isBind(cfg.getGoSecretKeyCode(), button)
-                || isBind(cfg.getLockedDoorKeyCode(), button);
-    }
-
-    private boolean viewMoved() {
-        return zoom != 1f || panX != 0f || panY != 0f;
-    }
-
-    private void resetView() {
-        zoom = 1f;
-        panX = 0f;
-        panY = 0f;
     }
 
     /** One line of text at {@code (x, y)}, recorded. @return the next row's y. */
@@ -612,19 +575,82 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         text(g, fit(label, width - 9), x + 9, y, text());
     }
 
-    private int control(GuiGraphicsExtractor g, int x, int y, String key, String action) {
-        // Key left, action right-aligned; a long bind name is shortened so the pair stays inside the panel.
-        int inner = LEGEND_W - 2 * PAD;
-        int actionW = font.width(action);
-        String k = fit(key, inner - actionW - 4);
-        text(g, k, x + PAD, y, accentSoft());
-        text(g, action, x + LEGEND_W - PAD - actionW, y, text());
+    /** Key name in a column as wide as the longest key, the action after it, so the rows line up; a name too long for
+     *  its column is cut with "..". */
+    private int control(GuiGraphicsExtractor g, int x, int y, int keyW, String key, String action) {
+        text(g, fit(key, keyW), x + PAD, y, accentSoft());
+        text(g, fit(action, LEGEND_W - 2 * PAD - keyW - 6), x + PAD + keyW + 6, y, text());
         return y + ROW;
     }
 
+    /** The "You" row: what the map draws for him (his own head with Player Heads on and his skin known, else the
+     *  arrow in its real color), as a 7 unit icon like the swatches. */
+    private int youRow(GuiGraphicsExtractor g, int x, int y) {
+        if (g != null) {
+            MapPainter.drawSelfIcon(g, x + PAD + 3.5f, y + 3.5f, 7);
+            legendBoxes.add(new LegendBox("swatch You", x + PAD, y, x + PAD + 7, y + 7));
+            text(g, "You", x + PAD + 9, y, text());
+        }
+        return y + ROW;
+    }
+
+    private List<String[]> controlRows = List.of();
+    private long controlSig = Long.MIN_VALUE;
+
+    /** {key names, action} for every action this screen answers to, from his binds; rebuilt only when a bind or switch
+     *  changes (the legend is laid out twice a frame). */
+    private List<String[]> controlRows(LiveMapConfig cfg) {
+        int start = cfg.getStartKeyCode();
+        long sig = ((((start * 31L + cfg.getGoSecretKeyCode()) * 31 + cfg.getLockedDoorKeyCode()) * 31
+                + cfg.getOpenKeyCode()) * 31 + (cfg.isMapDoublePressStartNode() ? 1 : 0));
+        if (sig == controlSig) {
+            return controlRows;
+        }
+        controlSig = sig;
+        List<String[]> rows = new ArrayList<>();
+        // A key bind: that key, and the left button too (it always answers); a mouse bind: that button only.
+        String go = start == KeyUtil.NONE ? "Left Click"
+                : KeyUtil.isMouseCode(start) ? bindName(start) : bindName(start) + " / Left Click";
+        rows.add(new String[]{go, "Go / retarget"});
+        if (cfg.isMapDoublePressStartNode()) {
+            StringBuilder twice = new StringBuilder();
+            for (String n : go.split(" / ")) {
+                twice.append(twice.length() > 0 ? " / " : "")
+                        .append(n.equals("Left Click") ? "Double Click" : n.endsWith("Click") ? "Double " + n : n + " twice");
+            }
+            rows.add(new String[]{twice.toString(), "Start node"});
+        }
+        rows.add(new String[]{bindName(cfg.getGoSecretKeyCode()), "Go + secret"});
+        rows.add(new String[]{bindName(cfg.getLockedDoorKeyCode()), "Locked door"});
+        int open = cfg.getOpenKeyCode();
+        rows.add(new String[]{open == KeyUtil.NONE ? "Esc" : "Esc / " + bindName(open), "Close"});
+        controlRows = rows;
+        return rows;
+    }
+
+    /** A bind in plain words: "Left Click", "Middle Click", "Mouse 4", or the key's own name; "Not set" for none. */
+    private static String bindName(int code) {
+        if (code == KeyUtil.NONE) {
+            return "Not set";
+        }
+        if (!KeyUtil.isMouseCode(code)) {
+            return KeyUtil.keyName(code);
+        }
+        int b = KeyUtil.mouseButton(code);
+        return switch (b) {
+            case 0 -> "Left Click";
+            case 1 -> "Right Click";
+            case 2 -> "Middle Click";
+            default -> "Mouse " + (b + 1);
+        };
+    }
+
     /** One "label ... value" row, value right-aligned; a value that cannot share the row gets its own. */
-    private int infoRow(GuiGraphicsExtractor g, int x, int y, String label, String value, int valueColor) {
+    private int infoRow(GuiGraphicsExtractor g, int x, int y, String label, String shortLabel, String value, int valueColor) {
         int inner = LEGEND_W - 2 * PAD;
+        if (font.width(label) + 6 + font.width(value) > inner && font.width(shortLabel) + 6 + font.width(value) <= inner) {
+            label = shortLabel;
+        }
         text(g, label, x + PAD, y, dim());
         if (font.width(label) + 6 + font.width(value) > inner) {
             y += ROW;
@@ -643,7 +669,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         }
         if (total > inner) {
             for (int i = 0; i < labels.length; i++) {
-                y = infoRow(g, x, y, labels[i], done[i] ? "✔" : "✘", done[i] ? ScreenChrome.readable(0xFF55FF55)
+                y = infoRow(g, x, y, labels[i], labels[i], done[i] ? "✔" : "✘", done[i] ? ScreenChrome.readable(0xFF55FF55)
                         : MenuStyle.RED);
             }
             return y;
@@ -685,13 +711,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return legendRect == null ? null : legendRect.clone();
     }
 
-    /** Test hook: {zoom, panX, panY}. */
-    public float[] viewState() {
-        return new float[]{zoom, panX, panY};
-    }
-
-    // No drag with any button moves the map: a press of any button acts on its release, however far the cursor moved
-    // (Go / retarget, Locked door, Go + secret, Reset view). Scroll zoom is the only thing that changes the view; the legend's Reset view restores it.
+    // No drag with any button moves the map: a press of any button acts on its release, however far the cursor moved.
+    // Nothing changes the map's size or place.
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
@@ -724,7 +745,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         return super.mouseReleased(event);
     }
 
-    /** A left click on the legend: the Controls header toggles the list, Reset view resets; any other spot does nothing (it is not the map). */
+    /** A left click on the legend: the Controls header toggles the list; any other spot does nothing (it is not the map). */
     private boolean legendClick(double mx, double my) {
         if (legendRect == null || !inside(legendRect, mx, my)) {
             return false;
@@ -733,24 +754,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             LiveMapConfig cfg = LiveMapConfig.getInstance();
             cfg.setMapControlsExpanded(!cfg.isMapControlsExpanded());
             cfg.save();
-        } else if (resetViewRect != null && inside(resetViewRect, mx, my)) {
-            resetView();
         }
-        return true;
-    }
-
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollY == 0) {
-            return false;
-        }
-        float oldPpu = ppu();
-        double unitX = (mouseX - originX()) / oldPpu;
-        double unitY = (mouseY - originY()) / oldPpu;
-        zoom = Math.max(0.5f, Math.min(4f, zoom * (scrollY > 0 ? 1.15f : 1f / 1.15f)));
-        float newPpu = ppu();
-        panX += (float) (mouseX - (originX() + unitX * newPpu));
-        panY += (float) (mouseY - (originY() + unitY * newPpu));
         return true;
     }
 
@@ -781,9 +785,6 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
                 InteractiveMapFeature.onMapPress(-1);
             }
             return;
-        }
-        if (button == 2) {
-            resetView();
         }
         // Anything else does nothing (secret waypoints have their own feature and settings).
     }

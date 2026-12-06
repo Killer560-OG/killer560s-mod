@@ -46,9 +46,19 @@ final class MapHeads {
         if (connection == null) {
             return null;
         }
-        PlayerInfo info = mp.self()
-                ? (client.player == null ? null : connection.getPlayerInfo(client.player.getUUID()))
-                : teammateInfo(connection, mp.name());
+        PlayerInfo info = mp.self() ? selfInfo(client, connection) : teammateInfo(connection, mp.name());
+        return info == null ? null : info.getSkin();
+    }
+
+    private static PlayerInfo selfInfo(Minecraft client, ClientPacketListener connection) {
+        return client.player == null ? null : connection.getPlayerInfo(client.player.getUUID());
+    }
+
+    /** His own skin for the legend's "You" icon, or null (draw the arrow). Render thread. */
+    static PlayerSkin selfSkin() {
+        Minecraft client = Minecraft.getInstance();
+        ClientPacketListener connection = client.getConnection();
+        PlayerInfo info = connection == null ? null : selfInfo(client, connection);
         return info == null ? null : info.getSkin();
     }
 

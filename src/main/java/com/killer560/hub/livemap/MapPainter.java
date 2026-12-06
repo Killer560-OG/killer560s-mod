@@ -1700,6 +1700,21 @@ public final class MapPainter {
         }
     }
 
+    /** What the map draws for the player himself, upright, centered on {@code (cx, cy)} and {@code size} units square:
+     *  his head with Player Heads on and his skin known, else the arrow in {@link #SELF_MARKER_COLOR}. The Interactive
+     *  Map's "You" legend row. */
+    static void drawSelfIcon(GuiGraphicsExtractor graphics, float cx, float cy, int size) {
+        net.minecraft.world.entity.player.PlayerSkin skin = LiveMapConfig.getInstance().isPlayerHeads() ? MapHeads.selfSkin() : null;
+        if (skin != null) {
+            drawHead(graphics, skin, cx, cy, size, 180f, 0);
+            return;
+        }
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(cx, cy);
+        drawArrow(graphics, size, SELF_MARKER_COLOR);
+        graphics.pose().popMatrix();
+    }
+
     /** The turn, in degrees clockwise on screen, that points a marker's local -y (the arrow's tip, the head's top)
      *  where a player with this Minecraft yaw faces on the north-up map: yaw 180 (north) is 0, yaw 270 (east) 90. */
     public static float headRotationDegrees(float yaw) {
