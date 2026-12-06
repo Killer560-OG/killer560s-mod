@@ -89,6 +89,8 @@ public final class AutoClearConfig {
     private boolean doorOnly = false;
     /** Plan and time clears from how long each room really took before. */
     private boolean learnedRoomCosts = true;
+    /** Blood Rush Split also clears the yellow (miniboss) room, which is never on the blood path. */
+    private boolean clearYellowRoom = false;
 
     private AutoClearConfig() {
     }
@@ -115,6 +117,7 @@ public final class AutoClearConfig {
             cfg.oneTap = ConfigJson.getEnum(o, "oneTap", OneTap.class, cfg.oneTap);
             cfg.doorOnly = ConfigJson.getBool(o, "doorOnly", cfg.doorOnly);
             cfg.learnedRoomCosts = ConfigJson.getBool(o, "learnedRoomCosts", cfg.learnedRoomCosts);
+            cfg.clearYellowRoom = ConfigJson.getBool(o, "clearYellowRoom", cfg.clearYellowRoom);
             // "statusHud" (the old Clear Status HUD switch) is read no more: one Status HUD serves every auto clear, switched in
             // Auto Secret's config (AutoSecretConfig.statusHud).
         }
@@ -134,6 +137,7 @@ public final class AutoClearConfig {
         o.addProperty("oneTap", oneTap.name());
         o.addProperty("doorOnly", doorOnly);
         o.addProperty("learnedRoomCosts", learnedRoomCosts);
+        o.addProperty("clearYellowRoom", clearYellowRoom);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -176,6 +180,8 @@ public final class AutoClearConfig {
     public boolean isWalkWhenFaster() { return walkWhenFaster; }
     public boolean isLearnedRoomCosts() { return learnedRoomCosts; }
     public void setLearnedRoomCosts(boolean v) { learnedRoomCosts = v; }
+    public boolean isClearYellowRoom() { return clearYellowRoom; }
+    public void setClearYellowRoom(boolean v) { clearYellowRoom = v; }
     public void setWalkWhenFaster(boolean v) { walkWhenFaster = v; }
 
     public boolean isPredictiveBats() { return predictiveBats; }

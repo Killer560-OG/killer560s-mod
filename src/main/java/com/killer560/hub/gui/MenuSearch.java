@@ -45,6 +45,7 @@ public final class MenuSearch {
     /** Words a player types for the same thing. Each group is equivalent both ways; words are matched stemmed. */
     private static final String[][] SYNONYMS = {
             {"esp", "highlight", "hitbox", "glow", "outline", "box", "wallhack", "xray", "chams"},
+            {"miniboss", "yellow", "champion"},
             {"effect", "potion", "buff"},
             {"flask", "fiesta", "bottle"},
             {"dump", "deposit", "stash", "unload"},

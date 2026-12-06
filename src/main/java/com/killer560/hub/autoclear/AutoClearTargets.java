@@ -33,6 +33,17 @@ public final class AutoClearTargets {
         return type.equals("NORMAL") || type.equals("RARE") || type.equals("CHAMPION");
     }
 
+    /** The yellow room: the database's CHAMPION type (the miniboss room). */
+    static boolean isYellowRoom(DungeonLayout layout, int room) {
+        RoomEntry entry = layout.entry(room);
+        return entry != null && "CHAMPION".equalsIgnoreCase(entry.type);
+    }
+
+    /** A room the Blood Rush Split takes off its path: the yellow room, while Clear Yellow Room is on. */
+    private static boolean splitExtra(DungeonLayout layout, int room) {
+        return AutoClearConfig.getInstance().isClearYellowRoom() && isYellowRoom(layout, room);
+    }
+
     /**
      * Cleared as Auto Clear reads it: on the map, or by the chest rule ({@link ChestClearRule}: its secret chest grabbed a
      * few seconds ago, under Auto Clear or Auto Secret, and not yet 30 s without the map agreeing).
@@ -167,6 +178,11 @@ public final class AutoClearTargets {
         List<Integer> rush = rushPool(layout, mode);
         if (rush != null) {
             pool.addAll(rush);
+            for (int r = 0; r < layout.roomCount(); r++) {
+                if (!rush.contains(r) && splitExtra(layout, r)) {
+                    pool.add(r);
+                }
+            }
         } else {
             for (int r = 0; r < layout.roomCount(); r++) {
                 pool.add(r);
@@ -187,7 +203,7 @@ public final class AutoClearTargets {
             return false;
         }
         List<Integer> rush = rushPool(layout, mode);
-        return rush == null || rush.contains(room);
+        return rush == null || rush.contains(room) || splitExtra(layout, room);
     }
 
     /** What to do next: clear {@code room}, or first open the wither {@code door} that is all that stands in the way. */
@@ -240,11 +256,16 @@ public final class AutoClearTargets {
         if (rush != null) {
             path.sort(java.util.Comparator.comparingInt(rush::indexOf));
         }
+        // Blood Rush Split keeps its rush order (its rooms are all on the path, the yellow room after them); Full Clear tours
+        // every room he can reach in the fewest tiles, with no room forced first.
+        boolean split = AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT;
+        List<Integer> extra = new ArrayList<>();
+        if (split) {
+            off.removeIf(r -> splitExtra(layout, r) && extra.add(r));
+        }
         List<Integer> out = new ArrayList<>(off);
         out.addAll(path);
-        // Blood Rush Split keeps its rush order (its rooms are all on the path); Full Clear tours every room he can reach in
-        // the fewest tiles, with no room forced first.
-        boolean split = AutoClearConfig.getInstance().getMode() == AutoClearConfig.Mode.BLOOD_RUSH_SPLIT;
+        out.addAll(extra);
         return toured(layout, candidates, out, split ? off : out, split ? off : List.of());
     }
 
