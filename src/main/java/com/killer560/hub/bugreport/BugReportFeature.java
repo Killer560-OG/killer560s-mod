@@ -125,7 +125,7 @@ public final class BugReportFeature {
             "automation.txt - dungeon floor and phase, ping, server TPS, server corrections, sim and automation state",
             "features-on.txt - every feature you have switched on",
             "state.txt, sidebar.txt, readers.txt, hud.txt - what the mod sees right now",
-            "configs/ - every mod setting file, secrets removed");
+            "configs/ - every mod setting file, secrets removed; configs/content/ - your selected AP3 route, Breaker Aura, Auto Routes, Waypoint Routes and etherwarp waypoint files");
 
     /** What the screen shows while a report is saved or posted. Called on the client thread. */
     public interface Listener {
@@ -260,6 +260,7 @@ public final class BugReportFeature {
                 files.put("configs/" + configFile.getFileName(), redacted);
             }
         }
+        addContent(files);
         if (BugReportConfig.getInstance().isIncludeLog()) {
             String log = readRedactedLog(self, selfUuid);
             if (log != null) {
@@ -275,6 +276,42 @@ public final class BugReportFeature {
         out.put("contents.txt", index.toString());
         out.putAll(files);
         return out;
+    }
+
+    /** The selected player-built files (AP3 route, Breaker Aura config, Auto Routes, Waypoint Routes, etherwarp waypoints), redacted, under configs/content/; one over 2 MB is skipped with a note. */
+    private static void addContent(java.util.Map<String, String> files) {
+        List<Path> content = new ArrayList<>();
+        try {
+            content.add(com.killer560.hub.ap3.Ap3Store.file());
+            content.add(com.killer560.hub.dungeonextras.BreakerAuraStore.file());
+            content.add(com.killer560.hub.autoroutes.RouteStore.routesFile());
+            content.add(ModPaths.config("killer560smod-waypointroutes-routes.json"));
+            content.add(ModPaths.config("killer560smod-etherwarp-waypoints.json"));
+        } catch (Exception e) {
+            LOGGER.warn("Bug report: content file lookup failed", e);
+        }
+        StringBuilder notes = new StringBuilder();
+        for (Path file : content) {
+            try {
+                if (!Files.isRegularFile(file)) {
+                    continue;
+                }
+                String name = file.getFileName().toString();
+                if (Files.size(file) > 2_000_000L) {
+                    notes.append(name).append(": skipped, over 2 MB\n");
+                    continue;
+                }
+                String redacted = redactConfigFile(file);
+                if (redacted != null) {
+                    files.put("configs/content/" + name, redacted);
+                }
+            } catch (Exception ignored) {
+                // Unreadable file: the report ships without it.
+            }
+        }
+        if (notes.length() > 0) {
+            files.put("configs/content/notes.txt", notes.toString());
+        }
     }
 
     /** The in-memory mod log ({@link com.killer560.hub.util.SessionLogTap}), each line redacted, other players' names out. */
