@@ -100,6 +100,9 @@ public final class WaterSolverFeature {
 
     private static final Map<LeverBlock, List<Double>> solutions = new EnumMap<>(LeverBlock.class);
     private static int patternIdentifier = -1;
+    /** The board's wool key and whether its times come from the set the setting does not name (a failed board retries with it). */
+    private static String boardSlots;
+    private static boolean altSet;
     private static long openedWaterTick = -1;
     private static long tickCounter = 0;
     private static RoomEntry lastRoomEntry = null;
@@ -180,6 +183,12 @@ public final class WaterSolverFeature {
         if ((current == null || !"Water Board".equals(current.name)) && !"none".equals(LOG.roomKey)) {
             LOG.room("none", "left Water Board: now in " + (current == null ? "no known room" : current.name));
         }
+        if (rebuiltHold > 0) {
+            // Sim only: a read taken before the new board's blocks arrive pairs its marker with the old board's wool.
+            rebuiltHold--;
+            reset();
+            return;
+        }
         if (current == null || !"Water Board".equals(current.name) || patternIdentifier != -1) return;
         scan(client);
     }
@@ -248,11 +257,12 @@ public final class WaterSolverFeature {
             return;
         }
 
-        Map<String, List<Double>> leverTimes = bundledSolution(
-                WaterSolverConfig.getInstance().isOptimizedPath(), identifier, extendedSlots.toString());
+        altSet = false;
+        boardSlots = extendedSlots.toString();
+        Map<String, List<Double>> leverTimes = bundledSolution(optimized(), identifier, boardSlots);
         if (leverTimes == null) {
             LOG.scan("nosol " + identifier + " " + extendedSlots, "solution failed: board " + identifier + " slots "
-                    + extendedSlots + " optimizedPath=" + WaterSolverConfig.getInstance().isOptimizedPath()
+                    + extendedSlots + " optimizedPath=" + optimized()
                     + " is not in the bundled solutions - nothing will be highlighted");
             return;
         }
@@ -268,7 +278,7 @@ public final class WaterSolverFeature {
         lastClickTick = -1;
         patternIdentifier = identifier;
         LOGGER.info("[WaterSolver] solution computed: board {} wool slots {} optimizedPath={} -> lever times {}",
-                identifier, extendedSlots, WaterSolverConfig.getInstance().isOptimizedPath(), solutions);
+                identifier, extendedSlots, optimized(), solutions);
     }
 
     private static void loadTimes(Map<String, List<Double>> leverTimes) {
@@ -616,10 +626,33 @@ public final class WaterSolverFeature {
 
     private static volatile Board lastBoard;
 
+    /** The bundled set in use: the Optimized Solutions setting, flipped once a board has failed with its own set's times. */
+    public static boolean optimized() {
+        return WaterSolverConfig.getInstance().isOptimizedPath() ^ altSet;
+    }
+
+    /** A board that failed runs the other bundled set next, once (live 12-05: board 2 / 234 failed three runs on the same clicks). */
+    private static void trySecondSet() {
+        Map<String, List<Double>> other = altSet || boardSlots == null ? null : bundledSolution(!optimized(), patternIdentifier, boardSlots);
+        if (other == null || other.equals(boardTimes)) return;
+        altSet = true;
+        boardTimes = other;
+        Board b = lastBoard;
+        if (b != null) lastBoard = new Board(b.level(), b.key(), b.identifier(), other, b.powered(), b.baseline());
+        LOGGER.info("[WaterSolver] recovery {}: board {} / {} failed with its times - trying the {} set: {}", recoveries,
+                patternIdentifier, boardSlots, optimized() ? "optimized" : "standard", other);
+    }
+
     /** The sim built a fresh board in the same world: the board left before it is not this one. */
     public static void forgetBoard() {
         lastBoard = null;
+        altSet = false;
+        rebuiltHold = REBUILT_HOLD_TICKS;
     }
+
+    /** Client ticks the scan waits after the sim builds a board in this world: its blocks reach the client a few ticks later. */
+    private static final int REBUILT_HOLD_TICKS = 20;
+    private static volatile int rebuiltHold;
 
     /** Server ticks after the last click before a board whose wool is still out counts as failed (water reaches the walkway 25-55 ticks after the last lever). */
     static final int FAIL_AFTER_TICKS = 120;
@@ -646,6 +679,7 @@ public final class WaterSolverFeature {
                     return;
                 }
                 recoveries++;
+                trySecondSet();
                 startReset(client.level, "the water did not finish " + (serverTicks - lastClickTick)
                         + " ticks after the last click");
             }

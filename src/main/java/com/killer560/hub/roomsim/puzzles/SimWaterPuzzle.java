@@ -491,19 +491,10 @@ public final class SimWaterPuzzle {
             forget();
             return false;
         }
-        List<Map.Entry<LeverBlock, Double>> order =
-                WaterSolverFeature.bundledClickOrder(optimized, identifier, slots);
-        preFlow.clear();
+        armedIdentifier = identifier;
+        armedSlots = slots;
+        buildOrder();
         preFlowDone.clear();
-        List<Map.Entry<LeverBlock, Double>> timedOrder = new ArrayList<>();
-        for (Map.Entry<LeverBlock, Double> click : order) {
-            if (click.getValue() == 0.0 && click.getKey() != LeverBlock.WATER) {
-                preFlow.add(click.getKey());
-            } else if (click.getValue() != 0.0) {
-                timedOrder.add(click);
-            }
-        }
-        timed = List.copyOf(timedOrder);
         timedDone = 0;
         complete = false;
         openedTick = -1;
@@ -692,6 +683,7 @@ public final class SimWaterPuzzle {
             // A restart, not a mistake.
             openedTick = -1;
             timedDone = 0;
+            buildOrder();
             clearWoolDue();
             syncWool(server);
             ModChat.send("Sim", ModChat.text("Water stopped. "),
@@ -900,9 +892,28 @@ public final class SimWaterPuzzle {
         ModChat.send("Sim", ModChat.dim("Not in this board's solution: " + what + "."));
     }
 
+    private static int armedIdentifier;
+    private static String armedSlots;
+
+    /** The click order the mod's solver currently follows (a failed board moves it to the other bundled set). */
+    private static void buildOrder() {
+        preFlow.clear();
+        List<Map.Entry<LeverBlock, Double>> timedOrder = new ArrayList<>();
+        for (Map.Entry<LeverBlock, Double> click :
+                WaterSolverFeature.bundledClickOrder(WaterSolverFeature.optimized(), armedIdentifier, armedSlots)) {
+            if (click.getValue() == 0.0 && click.getKey() != LeverBlock.WATER) {
+                preFlow.add(click.getKey());
+            } else if (click.getValue() != 0.0) {
+                timedOrder.add(click);
+            }
+        }
+        timed = List.copyOf(timedOrder);
+    }
+
     /** Back to the starting state without rebuilding: levers down, gates closed, water off, wool out. */
     private static void restart(MinecraftServer server) {
         clearWoolDue();
+        buildOrder();
         preFlowDone.clear();
         timedDone = 0;
         complete = false;
