@@ -47,6 +47,9 @@ public final class BloodRushConfig {
     private boolean hideSecrets = false;
     private DoorKills doorKills = DoorKills.NEVER;
     private boolean dropBottom = false;
+    private boolean miniMap = false;
+    /** 0 = follow the menu theme. */
+    private int miniMapColor = 0;
 
     /** Door Kills: when the door runner kills too (one more role, the last). */
     public enum DoorKills {
@@ -78,7 +81,8 @@ public final class BloodRushConfig {
             .add("throughWalls", false, c -> c.throughWalls, (c, v) -> c.throughWalls = v)
             .add("wholePath", false, c -> c.wholePath, (c, v) -> c.wholePath = v)
             .add("hideSecrets", false, c -> c.hideSecrets, (c, v) -> c.hideSecrets = v)
-            .add("dropBottom", false, c -> c.dropBottom, (c, v) -> c.dropBottom = v);
+            .add("dropBottom", false, c -> c.dropBottom, (c, v) -> c.dropBottom = v)
+            .add("miniMap", false, c -> c.miniMap, (c, v) -> c.miniMap = v);
 
     public static void load() {
         BloodRushConfig c = new BloodRushConfig();
@@ -93,6 +97,7 @@ public final class BloodRushConfig {
             c.setFillOpacity(ConfigJson.getInt(o, "fillOpacity", DEFAULT_FILL));
             c.setOutlineWidth(ConfigJson.getInt(o, "outlineWidth", DEFAULT_OUTLINE));
             c.doorKills = ConfigJson.getEnum(o, "doorKills", DoorKills.class, DoorKills.NEVER);
+            c.miniMapColor = ConfigJson.getInt(o, "miniMapColor", 0);
         }
         instance = c;
         BloodRushHelperFeature.invalidate();
@@ -109,6 +114,7 @@ public final class BloodRushConfig {
         o.addProperty("fillOpacity", fillOpacity);
         o.addProperty("outlineWidth", outlineWidth);
         o.addProperty("doorKills", doorKills.name());
+        o.addProperty("miniMapColor", miniMapColor);
         ConfigJson.write(CONFIG_PATH, o);
         BloodRushHelperFeature.invalidate();
     }
@@ -217,6 +223,27 @@ public final class BloodRushConfig {
     }
 
     /** With Door Kills After Fairy: the highest numbered killer leaves the rush at fairy to clear. */
+    /** Dungeon Map Mini Boss: on with the helper's own switch. */
+    public boolean isMiniMap() {
+        return miniMap && isEnabled();
+    }
+
+    public boolean isMiniMapRaw() {
+        return miniMap;
+    }
+
+    public void setMiniMap(boolean v) {
+        miniMap = v;
+    }
+
+    public int getMiniMapColor() {
+        return miniMapColor;
+    }
+
+    public void setMiniMapColor(int v) {
+        miniMapColor = v;
+    }
+
     public boolean isDropBottom() {
         return dropBottom;
     }

@@ -659,7 +659,7 @@ public final class MobEspFeature {
             "Small Waterfall", "Long Hall", "Mirror");
 
     /** Whether {@code room}'s miniboss is left alone (always on, no setting). */
-    private static boolean ignoresMinibossIn(String room) {
+    public static boolean ignoresMinibossIn(String room) {
         return room != null && MINIBOSS_IGNORED_ROOMS.contains(room);
     }
 

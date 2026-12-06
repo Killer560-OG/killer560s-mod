@@ -484,7 +484,7 @@ final class DungeonMapScanner {
     }
 
     /** Test hook (testkit 1121-logic-map-atlas-split): the map item's reading per cell as text rows, '.' nothing,
-     *  'r' an opened room tile, 'u' an unopened (gray) one, 's' a room separator, 'd' a door; no rows = reset. */
+     *  'r' an opened room tile, 'c' a cleared one, 'u' an unopened (gray) one, 's' a room separator, 'd' a door; no rows = reset. */
     static void testSetCells(String[] rows) {
         reset();
         if (rows.length == 0) {
@@ -497,12 +497,12 @@ final class DungeonMapScanner {
                 int idx = gx + gz * GRID;
                 char ch = rows[gz].charAt(gx);
                 kinds[idx] = switch (ch) {
-                    case 'r', 'u' -> KIND_ROOM;
+                    case 'r', 'u', 'c' -> KIND_ROOM;
                     case 's' -> KIND_SEPARATOR;
                     case 'd' -> KIND_DOOR;
                     default -> KIND_NONE;
                 };
-                states[idx] = ch == 'u' ? STATE_UNOPENED : ch == '.' ? STATE_UNDISCOVERED : STATE_DISCOVERED;
+                states[idx] = ch == 'u' ? STATE_UNOPENED : ch == '.' ? STATE_UNDISCOVERED : ch == 'c' ? STATE_CLEARED : STATE_DISCOVERED;
             }
         }
     }

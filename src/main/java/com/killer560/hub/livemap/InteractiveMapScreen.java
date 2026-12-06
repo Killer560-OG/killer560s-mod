@@ -232,6 +232,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
                 MapPainter.drawReportedLabel(graphics, font, cfg.getRoomLabels(), cfg, rr, ox, oy, ppu);
             }
             PredictedRoomsPainter.draw(graphics, font, cfg, ox, oy, ppu);
+            MiniBossMapMarker.draw(graphics, ox, oy, ppu);
             List<InteractiveMapFeature.MapPlayer> players = InteractiveMapFeature.playersCached(client);
             InteractiveMapFeature.MapPlayer hoveredPlayer = null;
             boolean names = cfg.getPlayerNames() == 2 || (cfg.getPlayerNames() == 1 && holdingLeap(client));

@@ -342,6 +342,7 @@ public final class LiveMapFeature {
     private static void tick() {
         tickCounter++;
         Minecraft client = Minecraft.getInstance();
+        MiniBossMapMarker.tick(client, tickCounter);
         boolean inDungeon = DungeonState.isInDungeon();
         // A rejoin of the same run keeps the map: same layout, same coordinates, and the per-run memories keyed on
         // resetGeneration (secrets taken, route memory, key rooms) with it (DungeonRun, rejoin-1111).
@@ -1643,6 +1644,21 @@ public final class LiveMapFeature {
         return DungeonMapScanner.testCorner(floor, mx, mz, len);
     }
 
+    /** Test hook (testkit 1202-logic-br-minimap): gives every tile of the room named {@code name} on the test floor a found clay corner and rotation. */
+    public static void testSetRotation(String name, int clayX, int clayZ, int rotation) {
+        ensureGroups();
+        for (RoomGroup g : groups) {
+            if (g.entry != null && name.equals(g.entry.name)) {
+                for (int t : g.tiles) {
+                    clayXGrid[t] = clayX;
+                    clayZGrid[t] = clayZ;
+                    rotationGrid[t] = rotation;
+                }
+            }
+        }
+        mapVersion++;
+    }
+
     /** Test hook (testkit 1121-logic-map-atlas-split): sets the map item's reading ({@link DungeonMapScanner#testSetCells}
      *  format) over the floor {@link #testLoadFloor} left, and returns the rebuilt grouping as "rooms|Name:tiles/cells ...". */
     public static String testLoadMap(String[] rows) {
@@ -2070,7 +2086,7 @@ public final class LiveMapFeature {
             k.add(predicted).add(guessed);
             k.add(mapVersion()).add(resetGeneration).add(DungeonMapScanner.version())
                     .add(com.killer560.hub.roomsim.SimState.isActive()).add(MapPainter.hideUnrevealed())
-                    .add(MapPainter.mimicDrawVersion())
+                    .add(MapPainter.mimicDrawVersion()).add(MiniBossMapMarker.drawKey())
                     .add(predicted ? com.killer560.hub.livemap.predict.RoomPredictor.predictionsVersion() : 0)
                     .add(cfg.isCustomCheckmarks() && cfg.getCheckmarkSource() == 1 ? MapMarks.pollUserSprites() : 0);
             k.ref(DungeonState.getFloor());
@@ -2196,6 +2212,7 @@ public final class LiveMapFeature {
             }
             // Predictive Rooms and the Special Room Guess, over tiles the map does not already name (2026-10-15).
             PredictedRoomsPainter.draw(graphics, client.font, cfg, ox, oy, ppu);
+            MiniBossMapMarker.draw(graphics, ox, oy, ppu);
         }
 
         private static int loggedLayoutVersion = Integer.MIN_VALUE;
