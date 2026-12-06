@@ -475,6 +475,16 @@ public final class RouteExecutor {
      *  and the SAME look landed 1 tick after that resend). */
     private static boolean retryAim(LocalPlayer player) {
         Vec3 at = player.position();
+        if (warpTarget == null) {
+            // No recorded landing to aim at again: the same look goes once more.
+            LOGGER.info("[AutoRoutes] Etherwarp: no landing {} tick(s) after the use and he has not moved - the server "
+                    + "refused it; the node has no recorded landing, so the same look ({} / {}) goes once more", stepTicks,
+                    String.format(Locale.US, "%.2f", Mth.wrapDegrees(warpYaw)), String.format(Locale.US, "%.2f", warpPitch));
+            noteSecretGap("no landing " + stepTicks + " tick(s) after the use, server refused it - same look sent again");
+            warpAimFrom = at;
+            refusedRetries++;
+            return true;
+        }
         TeleportUtils.Rotation rot = clearLook(player);
         if (rot == null) {
             LOGGER.info("[AutoRoutes] Etherwarp: no landing {} tick(s) after the use and he has not moved - the server "
@@ -509,7 +519,7 @@ public final class RouteExecutor {
     private static boolean stepBackRetry(LocalPlayer player, RouteNode node) {
         double off = warpSpot == null ? 0.0 : Math.hypot(warpSpot.x - player.getX(), warpSpot.z - player.getZ());
         // A step, never a walk across the room: a click's Instant Transmission moves him about a block.
-        if (warpSpot == null || hopIndex >= 0 || clearLook(player) != null || off <= CENTRE_TOLERANCE || off > 2.5) {
+        if (warpSpot == null || warpTarget == null || hopIndex >= 0 || clearLook(player) != null || off <= CENTRE_TOLERANCE || off > 2.5) {
             return false;
         }
         LOGGER.info("[AutoRoutes] Etherwarp ({}): no landing {} tick(s) after the use, and no look from {} holds on {} - "
@@ -4948,7 +4958,7 @@ public final class RouteExecutor {
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
-            } else if (warpRetries < MAX_REFUSED_RETRIES && !teleportPacketSeen && warpTarget != null && actionOrigin != null
+            } else if (warpRetries < MAX_REFUSED_RETRIES && !teleportPacketSeen && actionOrigin != null
                     && player.position().distanceTo(actionOrigin) < 0.3
                     && stepTicks > com.killer560.hub.util.RightClick.eatenRetryTicks() + serverLagTicks()
                     // The server has HANDLED the use (its ack is in) and no teleport came before the ack: refused, not

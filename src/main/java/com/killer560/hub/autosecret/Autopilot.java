@@ -153,6 +153,7 @@ final class Autopilot {
         badTry = null;
         badSaid.clear();
         mapWaitCalls = 0;
+        trapItemSaid.clear();
         quizWaitSaid = false;
         laterWork = List.of();
         laterRooms = List.of();
@@ -1741,6 +1742,21 @@ final class Autopilot {
                     && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), full);
             m = wantSecrets ? full : com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), cleared) ? cleared : full;
         }
+        // A trap route stopped by an item he lacks strands him inside the trap: the other mode if it can fly, else none.
+        String lacks = com.killer560.hub.autotrap.AutoTrap.missingItem(r.name(), m);
+        if (lacks != null) {
+            com.killer560.hub.autotrap.AutoTrap.Mode other = m == full ? cleared : full;
+            boolean otherFlies = !party && com.killer560.hub.autotrap.AutoTrap.hasRoute(r.name(), other)
+                    && com.killer560.hub.autotrap.AutoTrap.missingItem(r.name(), other) == null;
+            if (trapItemSaid.add(r.name() + ":" + lacks)) {
+                LOGGER.info("[Autopilot] trap {}: its {} route needs {}, not in the hotbar - {}", r.name(), m.label(), lacks,
+                        otherFlies ? "playing its " + other.label() + " route" : "not taking its route");
+            }
+            if (!otherFlies) {
+                return;
+            }
+            m = other;
+        }
         com.killer560.hub.autotrap.AutoTrap.Entry e = com.killer560.hub.autotrap.AutoTrap.entry(r.name(), m);
         if (e == null || e.route().startNode() == null) {
             return;
@@ -1826,6 +1842,8 @@ final class Autopilot {
     }
 
     private static final Set<String> instaSaid = new HashSet<>();
+    /** "room:item" a trap route was passed over for, said once a run. */
+    private static final Set<String> trapItemSaid = new HashSet<>();
     /** Skip Unnecessary Secrets: the rooms whose secrets the floor plan takes (null: no plan yet). */
     private static Set<String> skipPlan;
 

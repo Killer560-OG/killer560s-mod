@@ -177,6 +177,23 @@ public final class AutoTrap {
         return e.route();
     }
 
+    /** The first item a USE_ITEM node of the route that would play here in this mode needs and his hotbar lacks, else null. */
+    public static String missingItem(String room, Mode mode) {
+        Entry e = entry(room, mode);
+        net.minecraft.client.player.LocalPlayer p = Minecraft.getInstance().player;
+        if (e == null || p == null) {
+            return null;
+        }
+        Route own = "bundled".equals(e.source()) ? RouteStore.getInstance().ownRoute(room) : null;
+        for (RouteNode n : (own != null ? own : e.route()).nodes()) {
+            if (n.type() == RouteNode.Type.USE_ITEM && n.item != null
+                    && com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlot(p, n.item) < 0) {
+                return n.item;
+            }
+        }
+        return null;
+    }
+
     public static boolean hasRoute(String room, Mode mode) {
         return entry(room, mode) != null;
     }

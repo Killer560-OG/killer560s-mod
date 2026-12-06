@@ -41,7 +41,8 @@
      "Testkit: the Auto Clear arrival wait case skips rooms behind a keyless wither door and counts trips that stand by a room's spawn spots",
      "Inventory Sorter: Slot Binds are now saved per layout, so each layout keeps its own binds and switching layouts switches them; your existing binds go into the first layout you pick.",
      "King Relics works on M7: the relic spawn countdown starts when Necron goes down (M7 has no death line) instead of at the Wither King's first line, which only comes once all five relics are placed; your cauldron highlight, place time and the party summary with who carried each relic now show every run. Every relic setting is on its own Relics card in Dungeons, out of Wither Dragons.",
-     "Dungeon sim: a teleport into an armed room insta clears it only after you stay three ticks, so a hop straight through no longer clears it"
+     "Dungeon sim: a teleport into an armed room insta clears it only after you stay three ticks, so a hop straight through no longer clears it",
+     "Dungeon Autopilot no longer picks a trap room route that needs an item missing from your hotbar, and says once which item; Auto Routes sends a refused etherwarp once more for a node with no recorded landing"
     ]
    }
   ]
