@@ -40,8 +40,8 @@ import java.util.regex.Pattern;
 
 /**
  * Craft Cost (killer560, 2026-11-26: "if i am in the recipe menu then it shows the buy order cost of all the items in the
- * menu to make the item currently ... it should be a hud"): over a SkyBlock recipe view ("<Item> Recipe") or the Craft Item
- * menu a HUD panel lists the 3x3 ingredients merged by item, one aligned row each (quantity, full name, Bazaar buy order cost
+ * menu to make the item currently ... it should be a hud"): over a SkyBlock recipe view ("<Item> Recipe"; never the Craft Item
+ * crafting table, killer560 12-02) a HUD panel lists the 3x3 ingredients merged by item, one aligned row each (quantity, full name, Bazaar buy order cost
  * = top buy order + 0.1 coins, "BIN" marker), then the total and the Instant Buy total in the same cost column. An ingredient
  * off the Bazaar falls back to its lowest BIN, else reads "not on Bazaar" and the total gets a "+". A left click on a priced
  * row sends "/bz name" (Bazaar) or "/ahs name" (BIN). While the recipe menu's Supercraft item is hovered, quantities, costs, the
@@ -125,15 +125,11 @@ public final class CraftCost {
     /**
      * The result slot when the 6-row menu has a recipe view's layout, else -1. Hypixel titles the view by the item ("Terminator",
      * "Enchanted Diamond Recipe"), so the layout decides: a Skyblock item in 25, a marker item (no Skyblock id) in 23 and
-     * filler (no Skyblock id) at 14-16 and 22 and 24, which no chest, backpack or "x" Recipes list full of items has. The Craft Item
-     * menu keeps its title and its result in 23.
+     * filler (no Skyblock id) at 14-16 and 22 and 24, which no chest, backpack or "x" Recipes list full of items has.
      */
-    static int resultSlot(AbstractContainerMenu menu, String title) {
+    static int resultSlot(AbstractContainerMenu menu) {
         if (menu.slots.size() != 90) {
             return -1;
-        }
-        if (title.equals("Craft Item")) {
-            return 23;
         }
         if (id(menu.slots.get(25).getItem()) == null || menu.slots.get(23).getItem().isEmpty()) {
             return -1;
@@ -195,7 +191,7 @@ public final class CraftCost {
                 + PriceData.generation() + "/" + System.identityHashCode(menu);
         if (!key.equals(builtKey)) {
             builtKey = key;
-            int result = resultSlot(menu, screen.getTitle().getString());
+            int result = resultSlot(menu);
             List<ItemStack> grid = new ArrayList<>(9);
             for (int i : GRID) {
                 grid.add(menu.slots.get(i).getItem());
