@@ -49,15 +49,16 @@ import com.killer560.hub.compat.McCompat;
 /**
  * M7 Phase 5 relic helpers:
  * <ul>
- * <li>Relic spawn timer: Necron's "All this, for nothing..." line starts a {@code Relic Spawn Ticks} server-tick
- * countdown shown on the "King Relic Timer" HUD.
+ * <li>Relic spawn timer: Necron going down (his boss bar empties or goes; M7 has no death line) starts a
+ * {@code Relic Spawn Ticks} server-tick countdown shown on the "King Relic Timer" HUD.
  * <li>The held relic (by Skyblock id, or the "Corrupted &lt;Colour&gt; Relic" name) highlights its own cauldron, with an
  * optional tracer.
  * <li>Your placement: a cauldron/anvil click while holding a relic only counts once the relic leaves your inventory
  * within 1s, so a click on the wrong cauldron (which Hypixel rejects) records no time.
  * <li>Party placements: an armor stand wearing a relic head on a relic's cauldron x/z (&lt; 1.5 blocks) means that
  * relic is placed; who picked it comes from "X picked the Corrupted Y Relic!". Summary once all five are placed.
- * <li>Relic spawn: the first relic head equipped on an armor stand after the Necron line.
+ * <li>Relic spawn: the first relic head equipped on an armor stand off the cauldrons before the Wither King's line (his
+ * line comes once all five are placed; the heads shown with each dragon are not relic spawns).
  * </ul>
  * Everything also feeds {@link P5Splits} for the Split Timers "Relic" lines. Info/render only (legit).
  */
@@ -66,6 +67,12 @@ public final class KingRelicsFeature {
     private static final Pattern PICKUP = Pattern.compile("^(\\w{3,16}) picked the Corrupted (\\w{3,6}) Relic!$");
 
     private static long p5StartTick = 0L;
+    private static long necronDownTick = 0L;
+    private static long necronDownMs = 0L;
+    /** Lowest Necron boss bar fill seen this run (2 = none seen). */
+    private static float necronBarLow = 2f;
+    /** The first "picked the Corrupted Relic" line (Hypixel hands them out in Necron's phase, before the Wither King's first line). */
+    private static long relicStartTick = 0L;
     private static int relicTicksToSpawn = 0;
     private static boolean announcedSpawn = false;
     private static KingRelic currentRelic = null;
@@ -113,15 +120,23 @@ public final class KingRelicsFeature {
     private static boolean messagesOn() { return WitherDragonsConfig.getInstance().isRelicsEnabled(); }
 
     private static void reset() {
-        p5StartTick = 0L;
-        relicTicksToSpawn = 0;
+        relicStartTick = 0L;
+        necronDownTick = 0L;
+        necronDownMs = 0L;
+        necronBarLow = 2f;
         announcedSpawn = false;
-        currentRelic = null;
-        yourRelicPlaced = false;
-        pendingRelic = null;
         PICKERS.clear();
         PLACED.clear();
         summarySent = false;
+        restartSpawn();
+    }
+
+    /** Everything the Wither King's start line owns; pickups and placements made before it stay. */
+    private static void restartSpawn() {
+        p5StartTick = 0L;
+        currentRelic = null;
+        yourRelicPlaced = false;
+        pendingRelic = null;
         warnedRelic = null;
     }
 
@@ -131,26 +146,55 @@ public final class KingRelicsFeature {
         String plain = com.killer560.hub.util.ChatObserver.strip(message);
         if (plain == null) return;
         Minecraft client = Minecraft.getInstance();
-        // In boss + M7 rather than the y<=45 P5 check: players can still be above y 45 when Necron's last line arrives.
-        // F7 has no Phase 5 (Necron's line ends the run there): only M7, p3sim, or the manual sim override.
-        boolean inBoss = (DungeonState.isBossPhaseActive() && (DungeonState.isSimOverrideActive() || !"F7".equals(DungeonState.getFloor())))
-                || P5State.isP3Sim(client);
-        // Necron's line always (re)starts P5; a Wither King line only when P5 has not started (every one of his lines matches).
+        boolean inBoss = inM7Boss(client);
+        // The relic countdown is not started here: the King speaks only once all five relics are placed.
         if (inBoss && com.killer560.hub.fastleap.Floor7Tracker.P5_START.matcher(plain).matches() && (p5StartTick == 0L || plain.startsWith("[BOSS] Necron"))) {
-            reset();
+            restartSpawn();
             p5StartTick = PerTickServerClock.now();
-            relicTicksToSpawn = WitherDragonsConfig.getInstance().getRelicSpawnTicks();
-            com.killer560.hub.util.TickAudit.predict("King Relics spawn", relicTicksToSpawn);
+            if (relicStartTick == 0L) startRelics(); // no pickup line was seen: time placements from here
             P5Splits.p5Started(System.currentTimeMillis());
             return;
         }
         Matcher m = PICKUP.matcher(plain);
-        if (p5StartTick != 0L && m.matches()) {
+        if (inBoss && m.matches()) {
             KingRelic relic = KingRelic.fromColour(m.group(2));
             if (relic != null) {
+                if (relicStartTick == 0L) startRelics();
                 PICKERS.put(relic, m.group(1));
             }
         }
+    }
+
+    /** In boss + M7 rather than the y<=45 P5 check: players are above y 45 until Necron's floor goes. F7 has no Phase 5. */
+    private static boolean inM7Boss(Minecraft client) {
+        return (DungeonState.isBossPhaseActive() && (DungeonState.isSimOverrideActive() || !"F7".equals(DungeonState.getFloor())))
+                || P5State.isP3Sim(client);
+    }
+
+    /** Necron is down once his boss bar reads empty, or is gone after reading under 10%. */
+    private static void watchNecronBar(Minecraft client) {
+        var overlay = com.killer560.hub.compat.McCompat.bossOverlay(client);
+        if (overlay == null) return;
+        float fill = -1f;
+        for (var event : ((com.killer560.hub.hud.mixin.BossHealthOverlayAccessor) overlay).killer560smod$getEvents().values()) {
+            if ("Necron".equals(com.killer560.hub.bosshealth.BossHealthText.barBoss(ChatObserver.strip(event.getName()), 7))) {
+                fill = event.getProgress();
+                break;
+            }
+        }
+        if (fill >= 0f) necronBarLow = Math.min(necronBarLow, fill);
+        if (fill == 0f || (fill < 0f && necronBarLow < 0.1f)) {
+            necronDownTick = PerTickServerClock.now();
+            necronDownMs = System.currentTimeMillis();
+            relicTicksToSpawn = WitherDragonsConfig.getInstance().getRelicSpawnTicks();
+            com.killer560.hub.util.TickAudit.predict("King Relics spawn", relicTicksToSpawn);
+            LOGGER.info("[KingRelics] Necron down (bar {}), relic countdown {} ticks", fill < 0f ? "gone" : "empty", relicTicksToSpawn);
+        }
+    }
+
+    private static void startRelics() {
+        relicStartTick = PerTickServerClock.now();
+        P5Splits.relicsStarted(System.currentTimeMillis());
     }
 
     private static void onServerTick() {
@@ -161,7 +205,7 @@ public final class KingRelicsFeature {
         if (!P5State.inP5()) return;
         // heldRelic() reads every inventory slot's custom data (a tag copy each) - 20 times a second. A relic cannot be
         // held before Necron's line starts P5, and once all five are placed none matters unless a click is pending.
-        if (p5StartTick == 0L || (pendingRelic == null && PLACED.size() == KingRelic.values().length)) {
+        if (relicStartTick == 0L || (pendingRelic == null && PLACED.size() == KingRelic.values().length)) {
             currentRelic = null;
             return;
         }
@@ -181,22 +225,23 @@ public final class KingRelicsFeature {
             lastLevel = client.level;
             reset();
         }
-        if (client.level == null || p5StartTick == 0L || !active() || !P5State.inP5() || PLACED.size() == KingRelic.values().length) {
+        if (client.level != null && necronDownTick == 0L && relicStartTick == 0L && p5StartTick == 0L && active() && inM7Boss(client)) {
+            watchNecronBar(client);
+        }
+        // Pickups start at Necron's phase and the stands are up before the Wither King's line, and he may stand above y 45
+        // (P5State.inP5) meanwhile, so the census needs only the boss, the first pickup and a two minute window.
+        if (client.level == null || relicStartTick == 0L || !active() || PLACED.size() == KingRelic.values().length
+                || PerTickServerClock.now() - relicStartTick > 2400 || !DungeonState.isBossPhaseActive()) {
             return;
         }
         for (Entity e : client.level.entitiesForRendering()) {
             if (!(e instanceof ArmorStand stand)) continue;
             ItemStack head = stand.getItemBySlot(EquipmentSlot.HEAD);
             if (head.isEmpty() || !head.getHoverName().getString().contains("Relic")) continue;
-            for (KingRelic r : KingRelic.values()) {
-                if (PLACED.containsKey(r)) continue;
-                double dx = stand.getX() - r.placedX;
-                double dz = stand.getZ() - r.placedZ;
-                if (Math.sqrt(dx * dx + dz * dz) < 1.5) {
-                    double seconds = (PerTickServerClock.now() - p5StartTick) / 20.0;
-                    PLACED.put(r, seconds);
-                    P5Splits.relicPlaced(r.key(), r.colored(), System.currentTimeMillis(), PICKERS.get(r));
-                }
+            KingRelic r = onCauldron(stand);
+            if (r != null && !PLACED.containsKey(r)) {
+                PLACED.put(r, (PerTickServerClock.now() - relicStartTick) / 20.0);
+                P5Splits.relicPlaced(r.key(), r.colored(), System.currentTimeMillis(), PICKERS.get(r));
             }
         }
         if (!summarySent && PLACED.size() == KingRelic.values().length) {
@@ -213,28 +258,42 @@ public final class KingRelicsFeature {
         }
     }
 
-    /** A relic head on an armor stand = relics have spawned. */
+    /** A relic head on an armor stand off the cauldrons, before the King's line = relics have spawned. */
     static void onEquipment(ClientboundSetEquipmentPacket packet) {
-        if (!active() || p5StartTick == 0L || announcedSpawn) return;
+        Minecraft client = Minecraft.getInstance();
+        if (!active() || p5StartTick != 0L || announcedSpawn || client.level == null || !inM7Boss(client)) return;
+        Entity stand = client.level.getEntity(packet.getEntity());
+        if (stand != null && onCauldron(stand) != null) return;
         for (var pair : packet.getSlots()) {
             ItemStack stack = pair.getSecond();
             if (stack == null || !stack.is(Items.PLAYER_HEAD)) continue;
             KingRelic relic = KingRelic.fromStack(stack);
             if (relic == null) continue;
             announcedSpawn = true;
+            relicTicksToSpawn = 0;
             com.killer560.hub.util.TickAudit.truth("King Relics spawn", relic.key() + " relic on an armor stand");
-            double seconds = (PerTickServerClock.now() - p5StartTick) / 20.0;
-            P5Splits.relicSpawned(System.currentTimeMillis());
+            P5Splits.relicSpawned(System.currentTimeMillis(), necronDownMs);
             if (messagesOn()) {
-                send(relic.colored() + " relic §7spawned in §6" + String.format(Locale.US, "%.2f", seconds) + "s");
+                send(relic.colored() + " relic §7spawned" + (necronDownTick == 0L ? "" : " in §6"
+                        + String.format(Locale.US, "%.2f", (PerTickServerClock.now() - necronDownTick) / 20.0) + "s"));
             }
             return;
         }
     }
 
+    /** The relic whose cauldron spot (x/z within 1.5) the entity stands on, or null. */
+    private static KingRelic onCauldron(Entity e) {
+        for (KingRelic r : KingRelic.values()) {
+            double dx = e.getX() - r.placedX;
+            double dz = e.getZ() - r.placedZ;
+            if (dx * dx + dz * dz < 2.25) return r;
+        }
+        return null;
+    }
+
     private static void onBlockClick(Player player, Level level, BlockPos pos) {
         Minecraft client = Minecraft.getInstance();
-        if (!level.isClientSide() || player != client.player || pos == null || !active() || p5StartTick == 0L
+        if (!level.isClientSide() || player != client.player || pos == null || !active() || relicStartTick == 0L
                 || yourRelicPlaced || pendingRelic != null || !P5State.inP5()) {
             return;
         }
@@ -293,7 +352,7 @@ public final class KingRelicsFeature {
     private static void placeYours(KingRelic relic) {
         yourRelicPlaced = true;
         pendingRelic = null;
-        double seconds = (pendingTick - p5StartTick) / 20.0;
+        double seconds = (pendingTick - relicStartTick) / 20.0;
         Minecraft client = Minecraft.getInstance();
         String self = client.player == null ? null : client.player.getGameProfile().name();
         P5Splits.relicPlaced(relic.key(), relic.colored(), pendingMs, self);

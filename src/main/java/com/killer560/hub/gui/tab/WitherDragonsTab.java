@@ -2,7 +2,6 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.witherdragons.WitherDragonsConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -12,19 +11,13 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** M7 Phase 5 settings: Wither Dragons and King Relics (see {@link com.killer560.hub.witherdragons.WitherDragonsFeature} /
- *  {@code KingRelicsFeature}). Both masters ship OFF; every change saves immediately. Info/render only, except the
- *  cheat build's Auto Debuff, the red last section. */
+/** M7 Phase 5 dragons (see {@link com.killer560.hub.witherdragons.WitherDragonsFeature}); the relics have their own card,
+ *  {@link RelicHelpersTab}. Ships OFF; every change saves immediately. Info/render only, except the cheat build's Auto
+ *  Debuff, the red last section. */
 public class WitherDragonsTab extends BaseTab {
 
     public WitherDragonsTab() {
         super("Wither Dragons");
-    }
-
-    /** The card is ON while any of its features is, OFF only when all are: Wither Dragons and King Relics are separate features. */
-    @Override
-    public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, "Wither Dragons", "King Relics");
     }
 
     @Override
@@ -101,40 +94,7 @@ public class WitherDragonsTab extends BaseTab {
             y[0] += 24;
         }
 
-        header(w, contentX, y, contentWidth, "King Relics");
-        master(w, contentX, y, contentWidth, "King Relics", cfg::isRelicsEnabled, cfg::setRelicsEnabled, cfg, requestRebuild);
-
-        if (cfg.isRelicsEnabled()) {
-            toggle(w, contentX, y[0], half, "Relic Spawn Timer", cfg::isRelicSpawnTimer, cfg::setRelicSpawnTimer, cfg);
-            w.add(new ThemedSliderButton(colB, y[0], half, 18, relicTicksLabel(cfg), cfg.getRelicSpawnTicks() / 100.0) {
-                @Override
-                protected void updateMessage() {
-                    setMessage(relicTicksLabel(cfg));
-                }
-
-                @Override
-                protected void applyValue() {
-                    cfg.setRelicSpawnTicks((int) Math.round(this.value * 100));
-                    saveOnRelease(() -> cfg.save());
-                }
-            });
-            y[0] += 22;
-
-            toggle(w, contentX, y[0], half, "Highlight Cauldron", cfg::isRelicHighlight, cfg::setRelicHighlight, cfg);
-            toggle(w, colB, y[0], half, "Cauldron Tracer", cfg::isRelicTracer, cfg::setRelicTracer, cfg);
-            y[0] += 22;
-
-            toggle(w, contentX, y[0], half, "Send Place Time", cfg::isRelicPlaceTime, cfg::setRelicPlaceTime, cfg);
-            toggle(w, colB, y[0], half, "Party Relic Summary", cfg::isRelicSummary, cfg::setRelicSummary, cfg);
-            y[0] += 22;
-
-            // Only drops his own click on another relic's cauldron (nothing is sent), so legit.
-            toggle(w, contentX, y[0], half, "Block Wrong Relic", cfg::isBlockWrongRelic, cfg::setBlockWrongRelic, cfg);
-            y[0] += 26;
-        }
-
         y[0] = hudTextRows(w, "wither_dragon_timers", "Dragon Timers ", true, contentX, contentWidth);
-        y[0] = hudTextRows(w, "king_relic_timer", "King Relic Timer ", true, contentX, contentWidth);
 
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isEnabled() || isSearchScan())) {
             // Auto Debuff lives here because everything it needs (the split, spawn timers, priority dragon) is this
@@ -157,10 +117,6 @@ public class WitherDragonsTab extends BaseTab {
         }
 
         return w;
-    }
-
-    private static Component relicTicksLabel(WitherDragonsConfig cfg) {
-        return Component.literal("Relic Spawn Ticks: §6" + cfg.getRelicSpawnTicks());
     }
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String title) {

@@ -48,6 +48,7 @@ public final class MenuSearch {
             {"esp", "highlight", "hitbox", "glow", "outline", "box", "wallhack", "xray", "chams"},
             {"miniboss", "yellow", "champion"},
             {"effect", "potion", "buff"},
+            {"relic", "cauldron"},
             {"flask", "fiesta", "bottle"},
             {"dump", "deposit", "stash", "unload"},
             {"mob", "monster", "enemy", "entity"},

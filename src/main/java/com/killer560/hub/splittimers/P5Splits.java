@@ -28,6 +28,7 @@ public final class P5Splits {
     private static final List<RelicRow> RELICS = new ArrayList<>();
     private static long p5StartMs = 0L;
     private static long relicSpawnMs = 0L;
+    private static long relicStartMs = 0L;
 
     private P5Splits() {
     }
@@ -37,6 +38,14 @@ public final class P5Splits {
         RELICS.clear();
         p5StartMs = 0L;
         relicSpawnMs = 0L;
+        relicStartMs = 0L;
+    }
+
+    /** The first relic pickup: relics are carried and placed before the Wither King's line, so their times run from here. */
+    public static synchronized void relicsStarted(long nowMs) {
+        if (relicStartMs == 0L) {
+            relicStartMs = nowMs;
+        }
     }
 
     /** Necron's "All this, for nothing..." line. */
@@ -61,9 +70,10 @@ public final class P5Splits {
         }
     }
 
-    public static synchronized void relicSpawned(long nowMs) {
-        if (relicSpawnMs == 0L && p5StartMs != 0L) {
-            relicSpawnMs = nowMs;
+    /** Relics appear after Necron goes down, before the Wither King's line: the row is their time from {@code fromMs}. */
+    public static synchronized void relicSpawned(long nowMs, long fromMs) {
+        if (relicSpawnMs == 0L && fromMs != 0L) {
+            relicSpawnMs = Math.max(1L, nowMs - fromMs);
         }
     }
 
@@ -89,10 +99,10 @@ public final class P5Splits {
         }
         if (relics && p5StartMs != 0L) {
             if (relicSpawnMs != 0L) {
-                out.add("§3Relic Spawn§f: " + seconds(relicSpawnMs - p5StartMs));
+                out.add("§3Relic Spawn§f: " + seconds(relicSpawnMs));
             }
             for (RelicRow row : RELICS) {
-                out.add(row.label() + " Relic§f: " + seconds(row.placedMs() - p5StartMs)
+                out.add(row.label() + " Relic§f: " + seconds(row.placedMs() - (relicStartMs != 0L ? relicStartMs : p5StartMs))
                         + (forChat && row.who() != null ? " §7(" + row.who() + ")" : ""));
             }
         }

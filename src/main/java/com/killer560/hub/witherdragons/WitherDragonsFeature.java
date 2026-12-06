@@ -150,6 +150,7 @@ public final class WitherDragonsFeature {
         // dragon's box makes it alive from any state but ALIVE, unless it is a dragon already seen dying (chunk reload).
         boolean entitySpawn = uuid != null && !DEAD_DRAGON_UUIDS.contains(uuid);
         if (d.state == WitherDragon.State.ALIVE || (d.state != WitherDragon.State.SPAWNING && !entitySpawn)) return;
+        boolean noBurst = d.state != WitherDragon.State.SPAWNING; // no flame burst came first (a run F Blue(2) and Green(3), 12-04)
         d.timeToSpawn = 0;
         d.state = WitherDragon.State.ALIVE;
         d.timesSpawned++;
@@ -160,6 +161,16 @@ public final class WitherDragonsFeature {
         P5Splits.dragonSpawned(d.name(), d.colored(), d.timesSpawned, d.spawnedMs);
         if (messagesOn() && WitherDragonsConfig.getInstance().isSendSpawned()) {
             send(Component.literal(d.colored() + " §fdragon spawned §8(§7" + d.timesSpawned + "§8)"));
+        }
+        if (noBurst) {
+            // Nothing announced it, so the title and the priority pick (arrows hit, the arrow sounds, the tracer) come from the entity.
+            WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
+            if (messagesOn() && cfg.isDragonTitle() && cfg.getTitleMode() == WitherDragonsConfig.TitleMode.EVERY) {
+                alert(d, "");
+            }
+            if (priorityDragon == null || priorityDragon.state != WitherDragon.State.ALIVE || priorityDragon == d) {
+                choosePriority(true);
+            }
         }
     }
 
@@ -180,10 +191,11 @@ public final class WitherDragonsFeature {
         long nowMs = System.currentTimeMillis();
         P5Splits.dragonKilled(d.name(), nowMs);
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
-        if (!messagesOn() || !realTime) return;
+        if (!messagesOn()) return;
         List<String> stats = new ArrayList<>();
+        // A death seen only through the statue or the King's line (no health packet) still gets its line; its time is approximate.
         if (cfg.isSendTime()) {
-            stats.add("§7alive for §6" + String.format(Locale.US, "%.2f", (PerTickServerClock.now() - d.spawnedTick) / 20f) + "s");
+            stats.add("§7alive for §6" + (realTime ? "" : "~") + String.format(Locale.US, "%.2f", (PerTickServerClock.now() - d.spawnedTick) / 20f) + "s");
         }
         if (cfg.isSendArrows() && wasPriority) {
             stats.add("§farrows hit §6" + d.arrowsHit);
@@ -226,6 +238,11 @@ public final class WitherDragonsFeature {
      * packets, so an unchanged pick still needs its line).
      */
     private static void choosePriority() {
+        choosePriority(false);
+    }
+
+    /** {@code alreadyAlive}: the pick came from an entity that spawned with no burst, so it is announced though not SPAWNING. */
+    private static void choosePriority(boolean alreadyAlive) {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
         List<WitherDragon> live = new ArrayList<>(2);
         int spawned = 0;
@@ -241,9 +258,9 @@ public final class WitherDragonsFeature {
         boolean last = live.size() > 1 && cfg.isDragonPriority() && (!cfg.isFirstDragonOnly() || spawned < 2)
                 && P5State.selfClass() == solo;
         WitherDragon pick = live.get(last ? live.size() - 1 : 0);
-        if (pick == priorityDragon && live.size() < 2) return;
+        if (pick == priorityDragon && live.size() < 2 && !alreadyAlive) return;
         priorityDragon = pick;
-        if (!messagesOn() || pick.state != WitherDragon.State.SPAWNING) return;
+        if (!messagesOn() || (pick.state != WitherDragon.State.SPAWNING && !alreadyAlive)) return;
         String list = joinColored(live);
         if (cfg.isDragonTitle() && cfg.getTitleMode() == WitherDragonsConfig.TitleMode.PRIORITY) {
             alert(pick, live.size() > 1 ? "§7" + list + " §8-> §fgo " + pick.colored() : "");

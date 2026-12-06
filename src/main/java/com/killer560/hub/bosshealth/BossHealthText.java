@@ -140,7 +140,7 @@ public final class BossHealthText {
     }
 
     /** The boss-bar boss a bar's stripped name names on this floor, or null. F4 Thorn and the four F7 withers only. */
-    static String barBoss(String barName, int floor) {
+    public static String barBoss(String barName, int floor) {
         if (barName == null) {
             return null;
         }

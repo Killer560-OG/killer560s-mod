@@ -147,7 +147,7 @@ final class CardBlurbsData {
         d.put("SecretAuraTab", "Clicks nearby secrets for you.");
         d.put("TerminalAuraTab", "Opens terminals in range.");
         d.put("TerminalTriggerbotTab", "Opens the aimed terminal.");
-        d.put("RelicHelpersTab", "M7 relic click and look.");
+        d.put("RelicHelpersTab", "M7 relic timer, cauldrons and times.");
         d.put("CustomScoreboardTab", "A styled sidebar.");
         d.put("DvdTab", "Bouncing DVD text or GIF boxes.");
         d.put("GifPlayerTab", "Looping GIFs as HUD overlays.");
