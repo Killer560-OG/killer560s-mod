@@ -92,7 +92,7 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         return selectedLabel;
     }
 
-    /** Selects a real item. Its existing look is found by UUID first, then by id; a new look defaults to every copy. */
+    /** Selects a real item. Its existing look is found by UUID first, then by id; a new look defaults to this item only. */
     public void select(ItemStack stack) {
         copyingLook = false;
         if (stack == null || stack.isEmpty()) {
@@ -109,17 +109,18 @@ public class CustomItemsScreen extends Screen implements MenuThemedScreen {
         selectedKey = key;
     }
 
-    /** The key a stack's look is kept under: its UUID when that has a look, else its Skyblock id, else its UUID. */
+    /** The key a stack's look is kept under: an existing UUID or id look, else its UUID, else its Skyblock id. */
     static String keyFor(ItemStack stack) {
         String uuid = ArmourDye.uuidOf(stack);
         String id = ArmourDye.identityOf(stack);
-        if (uuid != null && cfg().get(ArmourDyeConfig.uuidKey(uuid)) != null) {
-            return ArmourDyeConfig.normaliseId(ArmourDyeConfig.uuidKey(uuid));
+        String uuidKey = uuid == null ? null : ArmourDyeConfig.normaliseId(ArmourDyeConfig.uuidKey(uuid));
+        if (uuidKey != null && cfg().get(uuidKey) != null) {
+            return uuidKey;
         }
-        if (id != null) {
+        if (id != null && (uuidKey == null || cfg().get(id) != null)) {
             return ArmourDyeConfig.normaliseId(id);
         }
-        return uuid != null ? ArmourDyeConfig.normaliseId(ArmourDyeConfig.uuidKey(uuid)) : null;
+        return uuidKey;
     }
 
     /** Switches between this item (UUID) and every copy (id). */

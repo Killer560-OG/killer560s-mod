@@ -40,6 +40,7 @@ project CLAUDE.md. Compiling lessons
 - A shift-click in Hypixel's Trades menu sells the clicked STACK only, not every item of that kind. Auto Sell marked an
   identity done after one click, so three Dreadlord Swords took three visits and two Training Weights stacks two
   (log, 2026-10-20). `AutoSellVisit` tracks clicks per slot, capped per identity at the most stacks seen in one scan.
+- Custom Items keys a look by `UUID:<uuid>` (one item) or the Skyblock id (every copy), and the render lookup tries the UUID first. `CustomItemsScreen.keyFor` picks the key for a NEW look: it was the id, so a look made on one item showed on every copy (customitems-uuid-1205). A new look now starts on the UUID; an existing id look stays every copy. Testkit 1205-menu-customitems-uuid.
 - Custom Items' `DataComponentHolder#get` override must never reach `getHoverName`: on a player head that is
   `PlayerHeadItem.getName`, which reads the overridden `minecraft:profile`, so an id-less head (one on an armor stand)
   overflowed the render thread (2026-10-18). `ArmourDye.identityOf` reads the name with `entryFor` switched off per thread.
