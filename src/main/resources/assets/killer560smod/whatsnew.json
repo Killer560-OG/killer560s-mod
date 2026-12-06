@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Under the hood: features now ask whether another feature is running through one shared registry instead of naming it, a step toward picking your own features; nothing changes in game."
+     "Under the hood: features now ask whether another feature is running through one shared registry instead of naming it, a step toward picking your own features; nothing changes in game.",
+     "Party Commands has a new !catfact reply that answers with a random fact about cats, on by default with the other info commands."
     ]
    }
   ]

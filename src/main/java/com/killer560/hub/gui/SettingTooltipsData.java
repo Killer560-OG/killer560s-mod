@@ -2990,6 +2990,7 @@ final class SettingTooltipsData {
         d.put("party commands/coinflip", "!cf / !coinflip replies heads or tails.");
         d.put("party commands/8ball", "!8ball replies with a random Magic 8-Ball answer.");
         d.put("party commands/dice", "!dice replies with a random number 1-6.");
+        d.put("party commands/cat fact", "!catfact replies with a random fact about cats.");
         d.put("party commands/tps", "!tps replies with the server's tick rate.");
         d.put("party commands/location", "!location replies with your current Skyblock area, read from the tab list.");
         d.put("party commands/discord", "!odin, !od, !killer560 and !k560 reply with this mod's Discord invite link.");

@@ -86,6 +86,7 @@ public final class PartyCommandsConfig {
         COINFLIP("Coinflip", Kind.INFO, true, "cf", "coinflip"),
         EIGHT_BALL("8Ball", Kind.INFO, true, "8ball"),
         DICE("Dice", Kind.INFO, true, "dice"),
+        CAT_FACT("Cat Fact", Kind.INFO, true, "catfact"),
         TPS("TPS", Kind.INFO, true, "tps"),
         LOCATION("Location", Kind.INFO, true, "location"),
         DISCORD("Discord", Kind.INFO, true, "odin", "od", "killer", "killer560", "k560");

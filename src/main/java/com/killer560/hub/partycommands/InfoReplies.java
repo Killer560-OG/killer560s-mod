@@ -25,6 +25,59 @@ final class InfoReplies {
     /** This mod's own Discord invite CODE (no URL: Hypixel's chat filter turns a link into "****"), for "!odin"/"!od"/"!killer560"/"!k560" (same one README.md and HomeMainTab carry). */
     private static final String DISCORD_INVITE_CODE = "hkQMF5fE84";
 
+    private static final String[] CAT_FACTS = {
+            "A group of cats is called a clowder.",
+            "Cats sleep for about 12 to 16 hours a day.",
+            "A cat's nose print is unique, like a human fingerprint.",
+            "Cats have 32 muscles in each ear, so they can rotate their ears 180 degrees.",
+            "A house cat can run about 30 miles per hour in short bursts.",
+            "Cats can't taste sweetness because they lack the receptor for it.",
+            "A cat's purr vibrates at 25 to 150 hertz, a range linked to bone and tissue healing.",
+            "Cats have a third eyelid called the nictitating membrane.",
+            "Adult cats meow almost only at humans; they rarely meow at each other.",
+            "A cat can jump about six times its own body length in a single leap.",
+            "Cats have about 230 bones, while humans have 206.",
+            "A cat's whiskers are roughly as wide as its body and help it judge gaps.",
+            "Cats see in light about six times dimmer than what humans need.",
+            "Lions are the only big cats that live in groups, called prides.",
+            "A tiger's stripes are on its skin as well as its fur.",
+            "Cheetahs are the fastest land animal, reaching about 60 miles per hour.",
+            "Cheetahs cannot fully retract their claws, unlike most other cats.",
+            "Snow leopards can't roar, but they make a sound called a chuff.",
+            "A lion's roar can be heard from about five miles away.",
+            "Jaguars have the strongest bite of any big cat for their size.",
+            "Ancient Egyptians held cats sacred, and harming one was a serious crime.",
+            "Cats groom themselves for up to a third of their waking hours.",
+            "A cat's rough tongue is covered in tiny hooks called papillae.",
+            "Most cats are lactose intolerant, so cow's milk can upset their stomachs.",
+            "Kittens are born blind and deaf, and open their eyes after about a week.",
+            "A cat's heart beats about 140 to 220 times per minute.",
+            "Cats walk by moving both legs on one side, then both on the other, like camels and giraffes.",
+            "A cat's collarbone is not attached to other bones, so it can squeeze through tight gaps.",
+            "Calico cats are almost always female because of how the color genes sit on the X chromosome.",
+            "Cats can make over 100 different vocal sounds; dogs make about 10.",
+            "Slow blinking at a cat is often read as a sign of trust, like a cat kiss.",
+            "Black panthers are leopards or jaguars with extra dark pigment.",
+            "The Maine Coon is one of the largest domestic cat breeds.",
+            "A cat's sense of smell is about 14 times stronger than a human's.",
+            "Cats use their whiskers to sense tiny changes in air currents.",
+            "The oldest known pet cat burial, found in Cyprus, is about 9,500 years old.",
+            "Pumas, also called cougars, can leap up to 18 feet straight up.",
+            "Servals can jump nearly ten feet into the air to catch birds.",
+            "Sand cats can live in deserts without drinking water for long stretches.",
+            "Fishing cats are strong swimmers and hunt fish in wetlands.",
+            "The smallest wild cat, the rusty-spotted cat, weighs around two to four pounds.",
+            "Cats can rotate their ears independently to pinpoint where a sound comes from.",
+            "A cat's eyes glow in the dark because of a reflective layer called the tapetum lucidum.",
+            "Kneading with their paws is a habit kittens keep from nursing.",
+            "Cats spend a lot of time scratching to shed old claw sheaths and mark territory.",
+            "Tigers are strong swimmers and often cool off in rivers and lakes.",
+            "Leopards often carry prey up into trees to keep it from scavengers.",
+            "Domestic cats are descended from the African wildcat.",
+            "A cat can usually land on its feet thanks to its righting reflex.",
+            "Most house cats have a normal body temperature of about 101 degrees Fahrenheit.",
+    };
+
     private static final String[] EIGHT_BALL_RESPONSES = {
             "It is certain", "It is decidedly so", "Without a doubt",
             "Yes definitely", "You may rely on it", "As I see it, yes",
@@ -72,6 +125,7 @@ final class InfoReplies {
             case COINFLIP -> Math.random() < 0.5 ? "heads" : "tails";
             case EIGHT_BALL -> EIGHT_BALL_RESPONSES[(int) (Math.random() * EIGHT_BALL_RESPONSES.length)];
             case DICE -> String.valueOf(1 + (int) (Math.random() * 6));
+            case CAT_FACT -> CAT_FACTS[(int) (Math.random() * CAT_FACTS.length)];
             case TPS -> tpsReply();
             case LOCATION -> locationReply(client);
             case DISCORD -> "killer560's Mod Discord invite code: " + DISCORD_INVITE_CODE;
