@@ -422,6 +422,26 @@ public final class SimonSaysFeature {
         return pos != null && (START_BUTTON.equals(pos) || GRID_BUTTONS.contains(pos));
     }
 
+    /** Full Block "Ignore Useless Blocks" dynamic rule (fullblock-ignore-1130), read from this tracker and never a second
+     *  one: true while the device is being tracked (in range, Simon Says on). */
+    public static boolean fullBoxTracking() { return wasActive; }
+
+    /** Changes whenever the buttons that still need a click change: the recorded sequence, how far it is clicked, or
+     *  whether the attempt has started. */
+    public static int fullBoxKey() {
+        return 31 * (31 * clickInOrder.hashCode() + clickNeeded) + (totalClicksThisAttempt == 0 ? 1 : 0);
+    }
+
+    /** The buttons that still need a click: the start button before the attempt's first click, then every button of
+     *  the shown sequence from the next click on, in order. A clicked button drops out. */
+    public static void fullBoxNeeded(java.util.function.LongConsumer out) {
+        if (clickInOrder.isEmpty()) {
+            if (totalClicksThisAttempt == 0) out.accept(START_BUTTON.asLong());
+            return;
+        }
+        for (int i = clickNeeded; i < clickInOrder.size(); i++) out.accept(clickInOrder.get(i).west().asLong());
+    }
+
     /** For SimonSaysMisclickMixin (Prevent Misclicks): blocks a click on a grid button that is not the next needed; shift overrides, the start button and an untracked device are never blocked. */
     public static boolean shouldBlockClick(BlockPos pos, boolean shiftDown) {
         SimonSaysConfig cfg = SimonSaysConfig.getInstance();

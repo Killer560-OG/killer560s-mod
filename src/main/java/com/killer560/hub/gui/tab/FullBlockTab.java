@@ -39,6 +39,12 @@ public class FullBlockTab extends BaseTab {
         }
 
         SecretsConfig cfg0 = SecretsConfig.getInstance();
+        widgets.add(onOffButton("Ignore Useless Blocks", cfg0::isIgnoreUseless, cfg0::setIgnoreUseless, cfg0::save,
+                null, contentX, y, 220, 20));
+        y += 24;
+        widgets.add(onOffButton("Lights Device: Solve Levers Only", cfg0::isLightsSolveOnly, cfg0::setLightsSolveOnly, cfg0::save,
+                null, contentX, y, 220, 20));
+        y += 24;
         y = blockType(widgets, contentX, y, requestRebuild, "Levers",
                 cfg0::isLeversEnabled, cfg0::setLeversEnabled, false,
                 cfg0::getLeverShape, cfg0::setLeverShape,

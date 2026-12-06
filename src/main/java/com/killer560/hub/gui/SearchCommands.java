@@ -28,6 +28,7 @@ public final class SearchCommands {
      *  search finds them from the title screen too. */
     static final Map<String, String> BY_COMMAND = Map.ofEntries(
             Map.entry("k5", "CommandPrefixesTab"),
+            Map.entry("fullblock", "FullBlockTab"),
             Map.entry("calc", "CalculatorTab"),
             Map.entry("remind", "RemindersTab"),
             Map.entry("k560", "CommandPrefixesTab"),

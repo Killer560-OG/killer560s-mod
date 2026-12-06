@@ -84,7 +84,9 @@ public final class ProfileData {
             // Files he imported: map check-mark sprites, fonts, menu click sounds, theme music.
             "livemap-checkmarks", "fonts", "menu-clicksounds", "menu-thememusic",
             // Leap Order picks, pins and run memory: data about teammates; an old copy applied mid-run read as a party change.
-            "leapmenu.json");
+            "leapmenu.json",
+            // Full Block's personal ignore list (/fullblock ignore): blocks he marked, not a setting.
+            "secretsignore.json");
 
     /** Whether a top-level entry is shared content (a {@link #SHARED_NAMES} entry). */
     static boolean isShared(String name) {

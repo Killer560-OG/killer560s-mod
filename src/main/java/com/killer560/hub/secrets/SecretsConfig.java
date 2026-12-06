@@ -41,6 +41,8 @@ public final class SecretsConfig {
     private boolean dungeonsOnly = false;
     // Levers and Buttons (not Chests/Essence) can be restricted further to ONLY the F7/M7 boss phase, so precision puzzle levers elsewhere are left alone (see DungeonState).
     private boolean bossOnly = false;
+    private boolean ignoreUseless = false;
+    private boolean lightsSolveOnly = false;
 
     private SecretsConfig() {
     }
@@ -88,6 +90,8 @@ public final class SecretsConfig {
             cfg.essenceEnabled = ConfigJson.getBool(obj, "essenceEnabled", false);
             cfg.dungeonsOnly = ConfigJson.getBool(obj, "dungeonsOnly", false);
             cfg.bossOnly = ConfigJson.getBool(obj, "bossOnly", false);
+            cfg.ignoreUseless = ConfigJson.getBool(obj, "ignoreUseless", false);
+            cfg.lightsSolveOnly = ConfigJson.getBool(obj, "lightsSolveOnly", false);
             instance = cfg;
         } catch (Exception e) {
             instance = new SecretsConfig();
@@ -120,6 +124,8 @@ public final class SecretsConfig {
         obj.addProperty("essenceEnabled", essenceEnabled);
         obj.addProperty("dungeonsOnly", dungeonsOnly);
         obj.addProperty("bossOnly", bossOnly);
+        obj.addProperty("ignoreUseless", ignoreUseless);
+        obj.addProperty("lightsSolveOnly", lightsSolveOnly);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -198,4 +204,14 @@ public final class SecretsConfig {
     public boolean isBossOnly() { return bossOnly; }
 
     public void setBossOnly(boolean bossOnly) { this.bossOnly = bossOnly; }
+
+    /** Ignore Useless Blocks (fullblock-ignore-1130): blocks on the ignore lists keep their vanilla shape. */
+    public boolean isIgnoreUseless() { return ignoreUseless; }
+
+    public void setIgnoreUseless(boolean v) { this.ignoreUseless = v; }
+
+    /** Lights Device: Solve Levers Only (killer560 11-30): in F7/M7 only the six levers that solve the device keep the box. */
+    public boolean isLightsSolveOnly() { return lightsSolveOnly; }
+
+    public void setLightsSolveOnly(boolean v) { this.lightsSolveOnly = v; }
 }

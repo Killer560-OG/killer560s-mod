@@ -1,0 +1,5 @@
+{
+  "_help": "Full Block 'Ignore Useless Blocks': blocks listed here keep their NORMAL vanilla shape while that switch is on. Add one line per block. rooms: 'room' is the room's name in the room database, x y z are the block's position in that room's own frame (the secretCoords frame, what /fullblock ignorelist prints). boss: 'floor' is F7 (also matches M7) or any other floor name, x y z are absolute world coordinates. Lever dummies (DummyLevers), every button of a normal clear room and everything in a boss other than F7/M7 are handled in code and need no entry.",
+  "rooms": [],
+  "boss": []
+}

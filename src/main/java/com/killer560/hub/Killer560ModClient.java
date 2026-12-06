@@ -240,6 +240,7 @@ public class Killer560ModClient implements ClientModInitializer {
         MobEspFeature.register();
         com.killer560.hub.teammates.TeammatesFeature.register();
         SimonSaysFeature.register();
+        com.killer560.hub.secrets.FullBlockIgnore.register();
         HudElementRegistry.register(new SimonSaysFeature.PartyProgressHudElement());
         TickTimersFeature.register();
         HudElementRegistry.register(new TickTimersFeature.TickTimersHudElement());

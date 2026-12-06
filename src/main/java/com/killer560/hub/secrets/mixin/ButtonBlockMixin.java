@@ -22,7 +22,7 @@ public abstract class ButtonBlockMixin {
 
     @Inject(method = "getShape", at = @At("HEAD"), cancellable = true)
     private void killer560smod$expandShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
-        if (!SecretsFeature.shouldExpandButtons()) return;
+        if (!SecretsFeature.shouldExpandButtons() || com.killer560.hub.secrets.FullBlockIgnore.keepVanilla(com.killer560.hub.secrets.FullBlockIgnore.Kind.BUTTON, pos)) return;
         // In the boss phase only the Simon Says device's buttons are enlarged.
         if (com.killer560.hub.secrets.DungeonState.isBossPhaseActive()
                 && !com.killer560.hub.simonsays.SimonSaysFeature.isDeviceButton(pos)) {
