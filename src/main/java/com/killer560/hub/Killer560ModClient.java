@@ -362,6 +362,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.inventoryhud.InventoryHudFeature.InventoryHudElement.INSTANCE);
         // Armor HUD: worn armor and the cached Skyblock equipment.
         com.killer560.hub.armorhud.ArmorHudFeature.register();
+        com.killer560.hub.inventoryequipment.InventoryEquipmentFeature.register();
         HudElementRegistry.register(com.killer560.hub.armorhud.ArmorHudFeature.Element.INSTANCE);
         HudElementRegistry.register(com.killer560.hub.spotify.SpotifyHud.INSTANCE);
         com.killer560.hub.scoreboard.CustomScoreboardFeature.register();

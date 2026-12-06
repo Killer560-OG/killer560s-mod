@@ -478,6 +478,7 @@ public final class ProfileManager {
                 com.killer560.hub.i4sensors.I4SensorsConfig::load,
                 com.killer560.hub.inventoryhud.InventoryHudConfig::load,
                 com.killer560.hub.armorhud.ArmorHudConfig::load,
+                com.killer560.hub.inventoryequipment.InventoryEquipmentConfig::load,
                 com.killer560.hub.inventorysearch.InventorySearchConfig::load,
                 com.killer560.hub.autoreclaim.AutoReclaimConfig::load,
                 com.killer560.hub.inventorytheme.InventoryThemeConfig::load,

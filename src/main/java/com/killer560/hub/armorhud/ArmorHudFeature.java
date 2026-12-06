@@ -334,7 +334,7 @@ public final class ArmorHudFeature {
     }
 
     /** The cached equipment piece at {@code i} (0 necklace .. 3 gloves), null when never seen. */
-    static ItemStack equipmentAt(int i) {
+    public static ItemStack equipmentAt(int i) {
         decodePending();
         return equipment[i];
     }

@@ -175,6 +175,7 @@ final class CardBlurbsData {
         d.put("MissingEnchantsTab", "Shift shows missing enchants.");
         d.put("InventoryHudTab", "Inventory as a HUD.");
         d.put("ArmorHudTab", "Worn armor and equipment HUD.");
+        d.put("InventoryEquipmentTab", "Worn equipment by the inventory.");
         d.put("InventorySearchTab", "Ctrl+F finds slots.");
         d.put("AutoReclaimTab", "Marks items to reclaim.");
         d.put("InventoryThemeTab", "Menu-themed inventory.");

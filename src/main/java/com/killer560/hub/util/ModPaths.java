@@ -220,6 +220,7 @@ public final class ModPaths {
         t.put("autoreclaim", "skyblock/autoreclaim");
         // Armor HUD (killer560smod-armorhud.json) and its equipment cache (-armorhud-equipment.json), 2026-11-03.
         t.put("armorhud", "skyblock/armorhud");
+        t.put("inventoryequipment", "skyblock/inventoryequipment");
         t.put("itembrowser", "skyblock/itembrowser");
         // Price Tooltip: its settings and its price cache folder (killer560smod-pricetooltip-cache/), 2026-10-15.
         t.put("pricetooltip", "skyblock/pricetooltip");

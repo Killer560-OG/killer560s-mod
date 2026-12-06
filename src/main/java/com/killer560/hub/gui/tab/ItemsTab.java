@@ -14,6 +14,7 @@ public class ItemsTab extends FolderTab {
         List<BaseTab> tabs = new ArrayList<>(List.of(
                 // Armor HUD.
                 new ArmorHudTab(),
+                new InventoryEquipmentTab(),
                 new InventoryHudTab(),
                 new InventorySearchTab(),
                 new AutoReclaimTab(),
