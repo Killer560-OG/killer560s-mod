@@ -32,6 +32,8 @@ public final class SimKeyRoom {
     private static final Logger LOGGER = ModLog.get("killer560smod-sim");
     /** A move longer than this in one server tick is a teleport, not a step (sprint-jumping covers under 1). */
     static final double TELEPORT_BLOCKS = 2.5;
+    /** Server ticks a teleport must stay in a room before it insta clears it; a hop through clears nothing. */
+    static final int INSTA_STAY_TICKS = 3;
     /** Server ticks the player stands in the tile in front of a key room's door until Hypixel has made its mobs (it looks every 10 ticks); a door opened sooner loses the key. Each armed room draws 1 to this many. */
     static final int MADE_TICKS_MAX = 11;
     /** Server ticks the player stands next door until Hypixel's map shows a room. */
@@ -47,6 +49,8 @@ public final class SimKeyRoom {
         final List<int[]> boxes;
         volatile boolean entered;
         volatile String enteredBy;
+        /** Ticks since a teleport landed in this room (0: none pending); it insta clears at {@link #INSTA_STAY_TICKS}. */
+        int stay;
         volatile boolean lost;
         volatile boolean dropped;
         /** The room before it on the path to Blood (its tile boxes) and the door between, or empty / -1 (a test room). */
@@ -313,6 +317,13 @@ public final class SimKeyRoom {
         SimKeys.drop(Minecraft.getInstance(), at, a.blood);
     }
 
+    private static void instaClear(Armed a, boolean keyless, String why) {
+        a.lost = true;
+        SimRoomState.markCleared(a.name);
+        LOGGER.info("Sim {}: {} insta cleared - {}{}", keyless ? "insta room" : "key room", a.name, why,
+                keyless ? "" : "; its " + (a.blood ? "Blood Key" : "Wither Key") + " is lost");
+    }
+
     private static void tick(MinecraftServer server) {
         if (ARMED.isEmpty() || !SimState.isActive()) return;
         try {
@@ -358,6 +369,19 @@ public final class SimKeyRoom {
                     a.discovered = true;
                     LOGGER.info("Sim key room: {} discovered (he is in the room before it and its door is open)", a.name);
                 }
+                if (a.stay > 0) {
+                    if (a.inside(pos.x, pos.z)) {
+                        if (++a.stay >= INSTA_STAY_TICKS) {
+                            a.stay = 0;
+                            instaClear(a, a.keyless, "stayed " + INSTA_STAY_TICKS + " ticks after a teleport");
+                        }
+                    } else {
+                        a.stay = 0;
+                        a.entered = false;
+                        LOGGER.info("Sim key room: {} was only hopped through - no insta clear", a.name);
+                    }
+                    continue;
+                }
                 if (a.entered || !a.inside(pos.x, pos.z)) continue;
                 a.entered = true;
                 double jump = Math.hypot(pos.x - before.x, pos.z - before.z);
@@ -366,17 +390,8 @@ public final class SimKeyRoom {
                 if (teleport && a.discovered) {
                     LOGGER.info(String.format(Locale.US, "Sim key room: %s entered by a teleport of %.1f blocks, but it was"
                             + " discovered - no insta clear; it clears when its starred mobs die", a.name, jump));
-                } else if (teleport && a.keyless) {
-                    a.lost = true;
-                    SimRoomState.markCleared(a.name);
-                    LOGGER.info(String.format(Locale.US, "Sim insta room: %s insta cleared - its first entry was a teleport"
-                            + " of %.1f blocks before the map showed it", a.name, jump));
                 } else if (teleport) {
-                    a.lost = true;
-                    SimRoomState.markCleared(a.name);
-                    LOGGER.info(String.format(Locale.US, "Sim key room: %s insta cleared - its first entry was a"
-                            + " teleport of %.1f blocks to %.1f %.1f %.1f; its %s is lost", a.name, jump, pos.x, pos.y,
-                            pos.z, a.blood ? "Blood Key" : "Wither Key"));
+                    a.stay = 1;
                 } else {
                     LOGGER.info(String.format(Locale.US, "Sim key room: %s entered on foot at %.1f %.1f %.1f - it"
                             + " clears when its starred mobs die", a.name, pos.x, pos.y, pos.z));
