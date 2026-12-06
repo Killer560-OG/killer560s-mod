@@ -539,6 +539,7 @@ public final class RouteStore {
         n.walkFromVY = from[4];
         n.walkFromVZ = from[5];
         n.walkFromGround = from[6] != 0;
+        n.walkSpeed = Math.max(0, ConfigJson.getDouble(o, "walkSpeed", 0));
         n.walkSrcX = src[0];
         n.walkSrcY = src[1];
         n.walkSrcZ = src[2];
@@ -677,6 +678,9 @@ public final class RouteStore {
         if (n.type == RouteNode.Type.PATH && !n.walkSteps.isEmpty()) {
             o.addProperty("walkFrom", String.format(Locale.US, "%.6f %.6f %.6f %.6f %.6f %.6f %d", n.walkFromX,
                     n.walkFromY, n.walkFromZ, n.walkFromVX, n.walkFromVY, n.walkFromVZ, n.walkFromGround ? 1 : 0));
+            if (n.walkSpeed > 0) {
+                o.addProperty("walkSpeed", n.walkSpeed);
+            }
             o.addProperty("walkSrc", String.format(Locale.US, "%.6f %.6f %.6f", n.walkSrcX, n.walkSrcY, n.walkSrcZ));
             o.addProperty("walkTo", String.format(Locale.US, "%.6f %.6f %.6f", n.walkToX, n.walkToY, n.walkToZ));
             StringBuilder sb = new StringBuilder();

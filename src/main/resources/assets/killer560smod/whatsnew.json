@@ -41,7 +41,8 @@
      "Auto Routes: a route wait no longer gives up in the first ticks after a warp while a secret chest of the room that has not spawned in yet is in Secret Aura's reach, so the chest is clicked on the first pass.",
      "Dungeons Autopilot: new Clear Yellow Room setting (off by default) makes the Blood Rush clear also clear the yellow miniboss room, after the rooms on the way to Blood; without it the rush leaves that room, which is never on the way.",
      "AP3: in S4, after the terminal and the Blink Charge behind it are done, the route walks on to the next release instead of standing still at the terminal.",
-     "Bug reports now include your selected AP3 route, Breaker Aura config, Auto Routes, Waypoint Routes and etherwarp waypoint files (secrets removed), so a report has what is needed to fix a route bug."
+     "Bug reports now include your selected AP3 route, Breaker Aura config, Auto Routes, Waypoint Routes and etherwarp waypoint files (secrets removed), so a report has what is needed to fix a route bug.",
+     "Auto Routes trap rooms: after the fall in New Trap the walk to the exit no longer runs into the wall or stands still; a saved walk is checked from where you really landed and lined up once when it would not fit"
     ]
    }
   ]

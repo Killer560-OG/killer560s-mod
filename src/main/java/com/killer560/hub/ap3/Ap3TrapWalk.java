@@ -67,9 +67,40 @@ public final class Ap3TrapWalk {
     public record SavedStep(int fw, int st, boolean sneak, float yaw, boolean jump, boolean sprint) {
     }
 
-    /** A planned walk and the state it was planned from (real coordinates, feet and velocity). */
+    /**
+     * A planned walk and the state it was planned from (real coordinates, feet and velocity). {@code speed} is the
+     * movement speed attribute it was planned at, 0 when not known.
+     */
     public record SavedWalk(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
-                            List<SavedStep> steps) {
+                            double speed, List<SavedStep> steps) {
+    }
+
+    /** A walk's keys only fit the speed they were planned at: this far off (a part of it) it is planned again. */
+    private static final double SPEED_FIT = 0.01;
+
+    /**
+     * A saved walk is planned at one movement speed and runs out early at a slower one. True when it was planned at
+     * another speed than his now; for a walk saved without its speed, when its steps run on flat ground at his speed end
+     * more than {@link #ALIGN_REACH} short of {@code to} (horizontally).
+     */
+    public static boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {
+        Ap3DiscretePlanner.Model m = Ap3Executor.routeModel(player);
+        if (w.speed() > 0) {
+            // Flat ground misjudges a walk that jumps up steps (it stays in the air there), so the speed decides.
+            return Math.abs(m.baseSpeedAttr - w.speed()) > w.speed() * SPEED_FIT;
+        }
+        Ap3RouteMath.RouteState s = new Ap3RouteMath.RouteState();
+        s.x = w.x();
+        s.z = w.z();
+        s.vx = w.vx();
+        s.vy = w.vy();
+        s.vz = w.vz();
+        s.onGround = w.onGround();
+        for (SavedStep st : w.steps()) {
+            Ap3RouteMath.step(s, new Ap3DiscretePlanner.Action(st.fw(), st.st(), st.sneak()), st.yaw(), st.jump(), st.sprint(), m,
+                    Ap3RouteMath.FLAT_GROUND);
+        }
+        return Math.hypot(to.x - s.x, to.z - s.z) > ALIGN_REACH;
     }
 
     private Ap3TrapWalk() {
@@ -137,12 +168,29 @@ public final class Ap3TrapWalk {
      * Old Trap"). {@code saved} is the walk kept from an earlier run (null for none); {@code planned} receives a fresh
      * first plan that completed, on the client thread, to be kept with the route.
      */
+    /** Set by the caller after {@link #begin}: the walk only leads out of the room, so it ends where its plan ends. */
+    private static boolean runOut;
+
+    public static void runOut() {
+        runOut = true;
+    }
+
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double half, String what, SavedWalk saved,
                              Consumer<SavedWalk> planned) {
+        begin(client, player, to, half, half, what, saved, planned, null);
+    }
+
+    /**
+     * {@link #begin} with a gate of its own half size per axis (real x and z). {@code refit} receives a walk planned
+     * from where he stands when {@code saved} does not carry from there ({@link #strays}).
+     */
+    public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
+                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
+        double half = Math.max(halfX, halfZ);
         cancel(null);
         label = what == null ? "" : what;
         onPlanned = planned;
-        gate = gateAt(to, half, half);
+        gate = gateAt(to, halfX, halfZ);
         phase = Phase.PLANNING;
         refusal = null;
         firstPlanDone = false;
@@ -164,10 +212,14 @@ public final class Ap3TrapWalk {
             return;
         }
         if (saved != null && !saved.steps().isEmpty()) {
-            if (replay(player, saved)) {
+            if (replay(player, saved, true)) {
                 return;
             }
             double off = Math.hypot(from.x - saved.x(), from.z - saved.z());
+            if (refit != null && off <= SAVED_MAX_OFF && Math.abs(from.y - saved.y()) < 0.6) {
+                // He stands on the node, off the spot the walk was planned from: keep one planned from here for next time.
+                prePlan(client, player, new Vec3(from.x, from.y, from.z), gate, label, refit);
+            }
             if (off <= ALIGN_REACH && Math.abs(from.y - saved.y()) < 0.6
                     && Math.hypot(saved.vx(), saved.vz()) <= SAVED_MAX_SPEED_OFF) { // a walk planned from rest
                 // He stands near the saved walk's start or is still moving: a fresh search would stand him there for
@@ -243,11 +295,49 @@ public final class Ap3TrapWalk {
                 || Math.abs(v.horizontalDistance() - Math.hypot(from.vx, from.vz)) > SAVED_MAX_SPEED_OFF;
     }
 
-    private static boolean replay(LocalPlayer player, SavedWalk saved) {
+    /** How far a saved walk played from where he stands may leave its planned line, beyond his offset at the start. */
+    private static final double STRAY_LIMIT = 0.2;
+
+    /**
+     * A saved walk is keys and yaws played blind: started off its planned spot, every step lands that far off too, and a
+     * corner the plan passed by less than that blocks him. True when, run through the world from {@code from}, it leaves
+     * the line it draws from its own start by more than his offset plus {@link #STRAY_LIMIT}.
+     */
+    private static boolean strays(SavedWalk w, Ap3RouteMath.RouteState from, Ap3DiscretePlanner.Model m) {
+        Ap3RouteMath.RouteState a = from.copy();
+        Ap3RouteMath.RouteState b = from.copy();
+        b.x = w.x();
+        b.y = w.y();
+        b.z = w.z();
+        b.vx = w.vx();
+        b.vy = w.vy();
+        b.vz = w.vz();
+        b.onGround = w.onGround();
+        double limit = Math.hypot(a.x - b.x, a.z - b.z) + STRAY_LIMIT;
+        Ap3RouteCollide.Shapes world = world();
+        for (SavedStep st : w.steps()) {
+            Ap3DiscretePlanner.Action keys = new Ap3DiscretePlanner.Action(st.fw(), st.st(), st.sneak());
+            Ap3RouteMath.step(a, keys, st.yaw(), st.jump(), st.sprint(), m, world);
+            Ap3RouteMath.step(b, keys, st.yaw(), st.jump(), st.sprint(), m, world);
+            if (Math.hypot(a.x - b.x, a.z - b.z) > limit) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** {@code check}: refuse a walk that {@link #strays} from here (the caller then aligns onto its start first). */
+    private static boolean replay(LocalPlayer player, SavedWalk saved, boolean check) {
         Ap3RouteMath.RouteState from = Ap3RouteRunner.stateOf(player);
         double off = Math.hypot(from.x - saved.x(), from.z - saved.z());
         double speedOff = Math.abs(Math.hypot(from.vx, from.vz) - Math.hypot(saved.vx(), saved.vz()));
         if (off > SAVED_MAX_OFF || Math.abs(from.y - saved.y()) >= 0.6 || speedOff > SAVED_MAX_SPEED_OFF) {
+            return false;
+        }
+        if (!check) {
+            from.crouching = false; // the lead-in align let go of sneak this tick; the walk starts standing
+        } else if (strays(saved, from, Ap3Executor.routeModel(player))) {
+            LOGGER.info("[TrapWalk] {}: the saved walk would leave its line from here ({} off its start)", label, f(off));
             return false;
         }
         Ap3RoutePlanner.Plan p = new Ap3RoutePlanner.Plan();
@@ -284,7 +374,7 @@ public final class Ap3TrapWalk {
         alignTicks = 0;
         settleTicks = 0;
         LOGGER.info("[TrapWalk] {}: on the saved walk's start after {} tick(s) ({})", label, ticks, how);
-        if (player != null && replay(player, saved)) {
+        if (player != null && replay(player, saved, false)) {
             return;
         }
         phase = Phase.PLANNING;
@@ -301,6 +391,7 @@ public final class Ap3TrapWalk {
                     plan == null ? 0 : plan.steps.length, phase, why);
         }
         phase = Phase.IDLE;
+        runOut = false;
         lead = null;
         walkGate = null;
         plan = null;
@@ -412,7 +503,7 @@ public final class Ap3TrapWalk {
                                 s.sprint()));
                     }
                     onPlanned.accept(new SavedWalk(from.x, from.y, from.z, from.vx, from.vy, from.vz, from.onGround,
-                            steps));
+                            planModel == null ? 0 : planModel.baseSpeedAttr, steps));
                 }
             } else if (fresh.steps.length == 0 && !fresh.complete) {
                 LOGGER.info("[TrapWalk] {}: the re-plan got nowhere ({}) - keeping the current plan", label, fresh.note);
@@ -469,6 +560,10 @@ public final class Ap3TrapWalk {
                 plan = null;
                 predicted = null;
                 retryIn = 0;
+                return null;
+            }
+            if (runOut) {
+                arrive("ran on out of the room, " + f(off) + " from the second node - no align");
                 return null;
             }
             phase = Phase.ALIGNING;
@@ -757,10 +852,14 @@ public final class Ap3TrapWalk {
      */
     public static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what,
                                   Consumer<SavedWalk> done) {
+        return prePlan(client, player, from, gateAt(to, half, half), what, done);
+    }
+
+    private static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Ap3RoutePlanner.Gate g, String what,
+                                   Consumer<SavedWalk> done) {
         if (prePlanning || client.level == null || player == null) {
             return false;
         }
-        Ap3RoutePlanner.Gate g = gateAt(to, half, half);
         Ap3RouteMath.RouteState start = new Ap3RouteMath.RouteState();
         start.x = from.x;
         start.y = from.y;
@@ -791,7 +890,7 @@ public final class Ap3TrapWalk {
                         steps.add(new SavedStep(s.keys().fw(), s.keys().st(), s.keys().sneak(), s.yaw(), s.jump(),
                                 s.sprint()));
                     }
-                    SavedWalk w = new SavedWalk(start.x, start.y, start.z, 0, start.vy, 0, true, steps);
+                    SavedWalk w = new SavedWalk(start.x, start.y, start.z, 0, start.vy, 0, true, model.baseSpeedAttr, steps);
                     client.execute(() -> done.accept(w));
                 }
             } catch (Throwable e) {

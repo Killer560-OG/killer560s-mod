@@ -279,6 +279,8 @@ public final class RouteNode {
     public double walkFromVY;
     public double walkFromVZ;
     public boolean walkFromGround;
+    /** The movement speed attribute the walk was planned at (0: not known, a walk saved before it was kept). */
+    public double walkSpeed;
     public double walkSrcX;
     public double walkSrcY;
     public double walkSrcZ;
@@ -584,6 +586,7 @@ public final class RouteNode {
         walkFromVY = o.walkFromVY;
         walkFromVZ = o.walkFromVZ;
         walkFromGround = o.walkFromGround;
+        walkSpeed = o.walkSpeed;
         walkSrcX = o.walkSrcX;
         walkSrcY = o.walkSrcY;
         walkSrcZ = o.walkSrcZ;
@@ -609,7 +612,7 @@ public final class RouteNode {
                 && planToX == o.planToX && planToY == o.planToY && planToZ == o.planToZ
                 && walkSteps.equals(o.walkSteps) && walkFromX == o.walkFromX && walkFromY == o.walkFromY
                 && walkFromZ == o.walkFromZ && walkFromVX == o.walkFromVX && walkFromVY == o.walkFromVY
-                && walkFromVZ == o.walkFromVZ && walkFromGround == o.walkFromGround && walkSrcX == o.walkSrcX
+                && walkFromVZ == o.walkFromVZ && walkFromGround == o.walkFromGround && walkSpeed == o.walkSpeed && walkSrcX == o.walkSrcX
                 && walkSrcY == o.walkSrcY && walkSrcZ == o.walkSrcZ && walkToX == o.walkToX && walkToY == o.walkToY
                 && walkToZ == o.walkToZ;
     }

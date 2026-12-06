@@ -3777,15 +3777,39 @@ public final class RouteExecutor {
                 // (A trap room's boxed node arrives inside its W x L box's narrower side; a ring node is the same as before.)
                 int destRot = frame == null ? 0 : frame.rotation();
                 double half = Math.min(dest.halfRealX(destRot), dest.halfRealZ(destRot)) * 0.8;
+                trapExit = leadsOutOnly(dest);
+                if (trapExit) {
+                    // killer560, 2026-12-02 ("it likes to jump into the walk node to leave the room"): the walk node after
+                    // an exit pair runs on from wherever he is, so its plan ends in a wide gate on the ground at full
+                    // speed instead of a tight one reached by a last jump and a coast (his 17:45 log: 16 ticks for 3.9 blocks).
+                    // wide only ALONG the exit walk's heading: sideways it must stay in the doorway line (union F 12-02: a
+                    // 1.5 square gate left him 1.36 off it and the walk hit the wall 3 blocks on, never leaving the room)
+                    double yaw = Math.toRadians(RouteCoords.toRealYaw(frame, ordered.get(exitWalkAt(dest)).yaw));
+                    boolean alongX = Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw));
+                    exitHx = alongX ? Math.max(half, EXIT_GATE_HALF) : half;
+                    exitHz = alongX ? half : Math.max(half, EXIT_GATE_HALF);
+                }
                 final Route walkRoute = route;
                 final RouteCoords.Frame walkFrame = frame;
+                final double walkShift = RouteCoords.realY(0);
                 // A saved walk that still fits the pair is never replaced by a fresh plan from wherever he stood
                 // (acrev-trap-1122: the bundled New Trap walk, his own, was overwritten by a plan 0.62 off the start, and
                 // every later start from the real spot then planned 4.1 s standing still). Only a pair with none saves.
-                Ap3TrapWalk.SavedWalk saved = savedWalk(node, dest);
-                Ap3TrapWalk.begin(client, player, to, half, "Path #" + (route.indexOf(node) + 1) + " -> #"
+                Ap3TrapWalk.SavedWalk saved = savedWalk(frame, node, dest);
+                Ap3TrapWalk.begin(client, player, to, trapExit ? exitHx : half, trapExit ? exitHz : half, "Path #" + (route.indexOf(node) + 1) + " -> #"
                         + (route.indexOf(dest) + 1) + " in " + frame.roomName(), saved,
-                        saved != null ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w));
+                        saved != null ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w),
+                        w -> {
+                            if (walkRoute.nodes().contains(node) && walkRoute.nodes().contains(dest)) {
+                                // The search can end after he left this world: keep the height of the world it was planned in.
+                                saveWalk(walkRoute, walkFrame, node, dest, new Ap3TrapWalk.SavedWalk(w.x(),
+                                        w.y() - walkShift + RouteCoords.realY(0), w.z(), w.vx(), w.vy(), w.vz(),
+                                        w.onGround(), w.speed(), w.steps()));
+                            }
+                        });
+                if (trapExit) {
+                    Ap3TrapWalk.runOut();
+                }
                 step = Step.DO;
                 stepTicks = 0;
                 tickTrapWalk(client, player, node);
@@ -3887,7 +3911,7 @@ public final class RouteExecutor {
      * The walk saved on {@code src} (RouteNode#walkSteps), in real coordinates, or null when there is none or it is stale:
      * either node has moved since it was planned (the same rule as a path's saved warps, RoutePathPlanner.valid).
      */
-    private static Ap3TrapWalk.SavedWalk savedWalk(RouteNode src, RouteNode dest) {
+    private static Ap3TrapWalk.SavedWalk savedWalk(RouteCoords.Frame frame, RouteNode src, RouteNode dest) {
         if (src.walkSteps.isEmpty()) {
             return null;
         }
@@ -3907,7 +3931,7 @@ public final class RouteExecutor {
                     w.jump(), w.sprint()));
         }
         return new Ap3TrapWalk.SavedWalk(at.x, at.y, at.z, tip.x - at.x, tip.y - at.y, tip.z - at.z,
-                src.walkFromGround, steps);
+                src.walkFromGround, src.walkSpeed, steps);
     }
 
     private static boolean nearSaved(double a, double b) {
@@ -3921,9 +3945,22 @@ public final class RouteExecutor {
                 && nearSaved(src.walkToZ, dest.z);
     }
 
+    /**
+     * {@code src} holds a saved walk that fits the pair but, at his movement speed now, ends short of {@code dest}
+     * (trapwall-1203: it was planned at another speed; replayed it runs out and he stands for a live search).
+     */
+    private static boolean walkShort(LocalPlayer player, RouteCoords.Frame frame, RouteNode src, RouteNode dest) {
+        if (player == null || !hasWalk(src, dest)) {
+            return false;
+        }
+        Ap3TrapWalk.SavedWalk w = savedWalk(frame, src, dest);
+        return w != null && Ap3TrapWalk.endsShort(player, w, RouteCoords.toReal(frame, dest.relativePos()));
+    }
+
     private static void saveWalkIfNone(Route r, RouteCoords.Frame f, RouteNode src, RouteNode dest,
                                        Ap3TrapWalk.SavedWalk w) {
-        if (!hasWalk(src, dest) && r.nodes().contains(src) && r.nodes().contains(dest)) {
+        if ((!hasWalk(src, dest) || walkShort(Minecraft.getInstance().player, f, src, dest))
+                && r.nodes().contains(src) && r.nodes().contains(dest)) {
             saveWalk(r, f, src, dest, w);
         }
     }
@@ -3964,7 +4001,7 @@ public final class RouteExecutor {
                 continue;
             }
             RouteNode dest = r.pathDestination(n);
-            if (dest == null || hasWalk(n, dest)) {
+            if (dest == null || hasWalk(n, dest) && !walkShort(player, f, n, dest)) {
                 continue;
             }
             int rot = f.rotation();
@@ -3973,7 +4010,8 @@ public final class RouteExecutor {
             if (Ap3TrapWalk.prePlan(client, player, RouteCoords.toReal(f, n.relativePos()),
                     RouteCoords.toReal(f, dest.relativePos()), half, what,
                     w -> saveWalkIfNone(r, f, n, dest, w))) {
-                LOGGER.info("[AutoRoutes] {}: no saved trap walk - planning it ahead", what);
+                LOGGER.info("[AutoRoutes] {}: {} - planning it ahead", what, hasWalk(n, dest)
+                        ? "its saved trap walk ends short at this speed" : "no saved trap walk");
             }
             return;
         }
@@ -4002,6 +4040,7 @@ public final class RouteExecutor {
         src.walkFromVY = RouteNode.roundSaved(tip.y - rel.y);
         src.walkFromVZ = RouteNode.roundSaved(tip.z - rel.z);
         src.walkFromGround = w.onGround();
+        src.walkSpeed = w.speed();
         src.walkSrcX = src.x;
         src.walkSrcY = src.y;
         src.walkSrcZ = src.z;
@@ -4020,6 +4059,35 @@ public final class RouteExecutor {
      * AP3 says he stands on the second node - then the node finishes and the walk step fires the second node, which he is
      * standing in, as the arrival. A refusal (no walkable way, nowhere to stand) stops the route and says why.
      */
+    /** The running trap-room path pair only leads out of the room: every node after its second is a walk. */
+    private static boolean trapExit;
+    /** Half the side of the gate a trap exit pair's walk ends in (blocks around the second node's point). */
+    private static final double EXIT_GATE_HALF = 1.5;
+
+    private static double exitHx, exitHz;
+
+    /** Index of the first walk node after a trap exit pair's second node (the one that runs him out). */
+    private static int exitWalkAt(RouteNode dest) {
+        int at = ordered.indexOf(dest) + 1;
+        while (ordered.get(at).type == RouteNode.Type.PATH) {
+            at++;
+        }
+        return at;
+    }
+
+    private static boolean leadsOutOnly(RouteNode dest) {
+        int at = ordered.indexOf(dest);
+        if (at < 0 || at + 1 >= ordered.size() || !route.path().isEmpty()) {
+            return false;
+        }
+        for (int i = at + 1; i < ordered.size(); i++) {
+            if (ordered.get(i).type != RouteNode.Type.WALK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static void tickTrapWalk(Minecraft client, LocalPlayer player, RouteNode node) {
         Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
         Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
@@ -4035,6 +4103,19 @@ public final class RouteExecutor {
         if (phase == Ap3TrapWalk.Phase.ARRIVED) {
             logActed(node, " (walked by AP3 in a trap room, no etherwarp)");
             finishAction();
+            if (running && trapExit) {
+                // The pair only leads out of the room (killer560, 2026-12-02): no align onto its second node - the walk
+                // node after it fires from where he stands and he runs straight on out.
+                trapExit = false;
+                int at = exitWalkAt(dest);
+                if (at < ordered.size()) {
+                    nextNode = at;
+                    LOGGER.info("[AutoRoutes] trap exit: ran on out from #{} - firing #{} without an align",
+                            route.indexOf(node) + 1, route.indexOf(ordered.get(at)) + 1);
+                    beginStack(ordered.get(at));
+                    return;
+                }
+            }
             if (running && route.path().isEmpty()) {
                 // The arrival fires the node he walked into, as a flown pair's landing re-fire does (nodeLandedIn).
                 landedFrom = node;
@@ -6386,6 +6467,17 @@ public final class RouteExecutor {
         step = Step.CONFIRM;
         stepTicks = 0;
         finishAction();
+    }
+
+    /**
+     * The route opens with a BOOM node and he carries no Superboom: it would end at once inside the trap room, where
+     * nothing warps out (oldtrap-stop-1202), so Dungeon Autopilot must not take that trap.
+     */
+    public static boolean startBoomMissing(Route r) {
+        RouteNode s = r.startNode();
+        LocalPlayer p = Minecraft.getInstance().player;
+        return s != null && s.type == RouteNode.Type.BOOM && p != null && ItemIdentity.findHotbarSlotById(p, BOOM_IDS) < 0
+                && !RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(r, s));
     }
 
     private static void tickBoom(Minecraft client, LocalPlayer player, RouteNode node) {

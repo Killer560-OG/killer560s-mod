@@ -182,7 +182,8 @@ public final class AutoTrap {
 
     /** Auto Trap is on and has a route for this trap room in its current mode: Dungeon Autopilot may take it. */
     public static boolean usable(String room) {
-        return isEnabled() && routeFor(room) != null;
+        Route r = isEnabled() ? routeFor(room) : null;
+        return r != null && !com.killer560.hub.autoroutes.RouteExecutor.startBoomMissing(r);
     }
 
     /**
