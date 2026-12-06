@@ -35,7 +35,8 @@
      "Secret Aura and Lever Aura hold a click until the block's edge is within 4.48 blocks (a click at exactly 4.50 could draw an anticheat flag), and Secret Aura's Skull Range is now measured from your eyes to the edge of the block like every other aura range (2.1 to 4.5, default 4.5; your old setting carries over).",
      "Auto Clear and Mob ESP no longer list the miniboss of an ignored room when it first shows up standing on a tile edge or connector the map has no room for: its room is now the nearest one within a few blocks.",
      "AP3: new test cases prove a crystals wait holds you on its spot until both crystal phases are done, with a Fast Align and Run nodes waiting behind it, and that Maxor's middle floor is one block thick over air with a thick ring and bedrock around it.",
-     "Craft Cost now shows only in recipe menus, not in the normal crafting table."
+     "Craft Cost now shows only in recipe menus, not in the normal crafting table.",
+     "Auto Terminals keep clicking when another installed terminal mod cancels the click."
     ]
    }
   ]

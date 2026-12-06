@@ -1128,9 +1128,12 @@ public final class TerminalSolverFeature {
             int sentBefore = containerInputs;
             ((SlotClickInvoker) (Object) screen).killer560smod$slotClicked(slot, slot.index, button, clickType);
             if (containerInputs == sentBefore) {
-                // Another mod canceled it at slotClicked: nothing went out, so the caller retries after its normal delay.
-                swallowedClicks++;
-                return false;
+                // Another mod canceled it at slotClicked: send through the vanilla container path instead, so a co-installed terminal solver cannot block it.
+                if (swallowedClicks++ == 0) LOGGER.info("{} slotClicked was canceled by another mod: sending the click directly", DIAG_TAG);
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.gameMode == null || mc.player == null) return false;
+                mc.gameMode.handleContainerInput(screen.getMenu().containerId, slot.index, button, clickType, mc.player);
+                if (containerInputs == sentBefore) return false;
             }
             recentClickAtMs[recentClickIndex] = System.currentTimeMillis();
             recentClickIndex = (recentClickIndex + 1) % CLICK_LIMIT;
