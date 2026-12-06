@@ -729,6 +729,32 @@ public final class ZeroPingEtherwarp {
                 InteractionHand.MAIN_HAND, looks);
     }
 
+    private static long aimedSteers;
+
+    /** Aimed Warps whose yaw was moved off a turn that would repeat a block click's - read by the testkit. */
+    public static long aimedSteers() { return aimedSteers; }
+
+    /**
+     * {@code yaw}, moved a few hundredths when the turn to it from {@code from} would repeat a recent block click's (GrimAC
+     * DuplicateRotPlace; nothing can move a use's look after the send), unless the moved look lands on another block.
+     */
+    private static float steeredAim(LocalPlayer player, InteractionHand hand, float yaw, float pitch, float from) {
+        float steered = com.killer560.hub.util.PlaceRotationGuard.steer(yaw, from);
+        if (steered == yaw) return yaw;
+        Prediction last;
+        synchronized (PENDING) {
+            last = PENDING.peekLast();
+        }
+        Vec3 feet = last != null ? last.landing() : player.position();
+        double range = etherwarpRange(player.getItemInHand(hand));
+        TeleportUtils.RaycastResult aimed = cast(feet, TeleportUtils.eyeHeight(true), yaw, pitch, range);
+        TeleportUtils.RaycastResult moved = cast(feet, TeleportUtils.eyeHeight(true), steered, pitch, range);
+        if (aimed != null && (moved == null || !moved.pos().equals(aimed.pos()))) return yaw;
+        aimedSteers++;
+        LOGGER.info("[ZPEW] Aimed Warps: yaw {} would repeat a turn before a recent block click - sent {}", yaw, steered);
+        return steered;
+    }
+
     private static void fireAimed(Minecraft mc, LocalPlayer player,
                                   com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker, InteractionHand hand,
                                   java.util.List<ClickLook> looks) {
@@ -749,7 +775,7 @@ public final class ZeroPingEtherwarp {
                     // yaw can be a whole turn away - a 360 jump is GrimAC AimModulo360, 1027-zpewlk n=5), the rest from
                     // the one before (which went out in its spent tick).
                     float from = first && !Float.isNaN(wireYaw) ? wireYaw : player.getYRot();
-                    float yaw = from + Mth.wrapDegrees(l.yaw() - from);
+                    float yaw = steeredAim(player, hand, from + Mth.wrapDegrees(l.yaw() - from), pitch, from);
                     LOGGER.info(String.format(Locale.ROOT, "[ZPEW] Aimed Warps: press at yaw %.2f pitch %.2f sent as yaw %.2f "
                             + "(turned from %.2f%s)", l.yaw(), pitch, yaw, from, first ? ", the yaw on the wire" : ""));
                     BODY.turn(player, yaw, pitch);

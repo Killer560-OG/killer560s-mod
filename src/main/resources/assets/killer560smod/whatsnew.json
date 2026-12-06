@@ -13,7 +13,8 @@
      "AP3: a node with the phase suffix inside a P3 section that has already begun no longer waits. A Blink Charge with a wait in the same block now stops you on the spot, fills its bank while you stand and keeps you there until the wait ends, then fires the whole shot. New Blink setting Charge Only On Charge Nodes (off by default).",
      "Menu cleanup under the hood: Held Outline, Hide Armor and Armour Dye now load as their own modules; nothing changes in the game.",
      "Menu cleanup under the hood: Chat History, Peek Chat, Screenshot Copy, Click Translate, Chat Tabs, Chat Channel and Voice To Text now load as their own modules; nothing changes in the game.",
-     "Menu search ignores spaces and dashes in names (auto pilot finds Autopilot) and finds features and settings you misspell by a letter or two, listed after exact matches."
+     "Menu search ignores spaces and dashes in names (auto pilot finds Autopilot) and finds features and settings you misspell by a letter or two, listed after exact matches.",
+     "Auto Routes warps and Zero Ping Etherwarp Aimed Warps no longer risk an anticheat flag when a warp's aim turn repeats the turn before a recent click: the aim is moved a few hundredths of a degree before the use is sent and stays on its block. An Auto Routes warp also waits a tick for your own queued right click instead of going out before it."
     ]
    }
   ]

@@ -170,7 +170,7 @@ public final class PlaceRotationGuard {
 
     /**
      * The yaw to aim at instead of {@code yaw} when the turn to it would repeat a click turn, else {@code yaw}. For a
-     * feature that sends its own {@code use_item} with an aim (the Interactive Map's hop): nothing can move it afterwards
+     * feature that sends its own {@code use_item} with an aim (a map hop, a route warp, an Aimed Warp): nothing can move it afterwards
      * (BadPacketsJ), and equal aim turns of two hops flag when Grim drops the clicks between them.
      */
     public static float steer(float yaw, float from) {
@@ -178,7 +178,10 @@ public final class PlaceRotationGuard {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || turn <= MIN_TURN || !repeats(turn)) return yaw; // legit: never touch what his own mouse sends
         float step = yaw >= from ? NUDGE : -NUDGE;
         float nudged = yaw + step;
-        for (int k = 2; k <= 2 * CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) nudged = yaw + k * step;
+        // Nearest first, either side (+1, -1, +2, ...): a chain of equal turns must not walk the aim away.
+        for (int k = 2; k <= 2 * CLICK_TURN.length + 1 && repeats(Math.abs(nudged - from)); k++) {
+            nudged = yaw + (k % 2 == 0 ? -(k / 2) : (k + 1) / 2) * step;
+        }
         return nudged;
     }
 

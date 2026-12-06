@@ -4618,13 +4618,15 @@ public final class RouteExecutor {
                         + "your view for it, the warp goes after", nodeTag(node));
                 return false;
             }
-            // A warp sent again goes after his own queued right click, not before it in one tick (GrimAC PacketOrderN and
-            // RotationPlace, 62-argrim-1202-pushwarp-same-use).
-            if (!AutoRoutesConfig.getInstance().isLegitMode() && warpRetries > 0
+            // A warp goes after his own queued right click, not before it in one tick: his block click after our bare
+            // use_item is GrimAC PacketOrderN (and RotationPlace on a retry). Not a first send held for its line or
+            // landing: a node run again for it goes first, with its own item in hand.
+            if (!AutoRoutesConfig.getInstance().isLegitMode()
+                    && (warpRetries > 0 || (lineWaitTicks == 0 && warpAimHoldTicks == 0 && blockWaitTicks == 0))
                     && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) {
                 BODY.giveBack(player);
                 logHold("hisuse:" + traceIndex(node), "Etherwarp ({}): your right click goes out this tick - the warp is sent "
-                        + "again after it", nodeTag(node));
+                        + "after it", nodeTag(node));
                 return false;
             }
             // A right click on a block may be waiting on the server for its second half (util/RightClick): the server
@@ -8081,8 +8083,8 @@ public final class RouteExecutor {
             return;
         }
         // Same direction as the target, expressed relative to the running (unwrapped) yaw - never a wrapped absolute.
-        float yaw = player.getYRot() + Mth.wrapDegrees(targetYaw - player.getYRot());
         float pitch = Mth.clamp(targetPitch, -90f, 90f);
+        float yaw = steeredUseYaw(player, player.getYRot() + Mth.wrapDegrees(targetYaw - player.getYRot()), pitch);
         // The BODY turns to the use's rotation and stays there for this tick's movement packet; only the camera is
         // held still (ViewFreeze). A use packet whose rotation the client never reports is not something a vanilla
         // client can send: GrimAC's BadPacketsJ flagged every obvious-mode etherwarp and path warp for exactly that
@@ -8107,6 +8109,38 @@ public final class RouteExecutor {
                 ItemIdentity.skyblockId(player.getMainHandItem()), String.format(Locale.ROOT, "%.2f", yaw),
                 String.format(Locale.ROOT, "%.2f", pitch), fmt(player.position()),
                 client.gameMode instanceof MultiPlayerGameModeInvoker ? "sequenced" : "vanilla useItem");
+    }
+
+    /** Uses whose aim was moved off a turn that would repeat a block click's - read by the testkit. */
+    private static int useSteers;
+
+    public static int useSteers() {
+        return useSteers;
+    }
+
+    /**
+     * The yaw the use goes at: {@code yaw}, moved a few hundredths when the turn to it would repeat a recent block click's
+     * (GrimAC DuplicateRotPlace). The use carries its look and its movement packet must report the same (BadPacketsJ), so
+     * nothing can move it after the send. A warp keeps {@code yaw} when the moved look would leave its block.
+     */
+    private static float steeredUseYaw(LocalPlayer player, float yaw, float pitch) {
+        float steered = com.killer560.hub.util.PlaceRotationGuard.steer(yaw);
+        if (steered == yaw) {
+            return yaw;
+        }
+        Minecraft client = Minecraft.getInstance();
+        if (warpTarget != null && client.level != null && client.level.isLoaded(warpTarget)) {
+            Vec3 at = feet(player);
+            Vec3 eye = new Vec3(at.x, at.y + TeleportUtils.eyeHeight(true), at.z);
+            double range = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0;
+            if (landsOnPlanned(TeleportUtils.getEtherPos(eye, yaw, pitch, range))
+                    && !landsOnPlanned(TeleportUtils.getEtherPos(eye, steered, pitch, range))) {
+                return yaw;
+            }
+        }
+        useSteers++;
+        LOGGER.info("[AutoRoutes] use aim {} would repeat a turn before a recent block click - sent {}", yaw, steered);
+        return steered;
     }
 
     /**
