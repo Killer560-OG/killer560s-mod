@@ -17,8 +17,6 @@ public final class ProfitSources {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ProfitTracker.source(ProfitTracker.BAZAAR_FLIP, BazaarFlipProfitScreen::new, ProfitSources::bazaarFlipSummary);
         }
-        ProfitTracker.source(ProfitTracker.MINING, MiningProfitScreen::new, ProfitSources::miningSummary);
-        ProfitTracker.source(ProfitTracker.NUCLEUS, NucleusProfitScreen::new, ProfitSources::nucleusSummary);
     }
 
     private static ProfitTracker.Summary bazaarFlipSummary() {
@@ -58,29 +56,6 @@ public final class ProfitSources {
             return new ProfitTracker.Summary("Not enough data yet", ProfitPanels.DIM);
         }
         return new ProfitTracker.Summary(rows.get(0).floor() + " is best: " + ProfitPanels.coins(rows.get(0).perHour()) + "/h",
-                ProfitPanels.GOOD);
-    }
-
-    private static ProfitTracker.Summary miningSummary() {
-        boolean on = com.killer560.hub.mining.profit.MiningProfitConfig.getInstance().isEnabledRaw();
-        if (com.killer560.hub.mining.profit.MiningProfitTracker.getActiveMs() <= 0
-                && com.killer560.hub.mining.profit.MiningProfitTracker.getTotalValueCoins() <= 0) {
-            return new ProfitTracker.Summary(on ? "Nothing tracked yet" : "Tracker is off", ProfitPanels.DIM);
-        }
-        return new ProfitTracker.Summary(com.killer560.hub.mining.profit.MiningItemPricer.shortNumber(
-                com.killer560.hub.mining.profit.MiningProfitTracker.getCoinsPerHour()) + " coins/hour, "
-                + com.killer560.hub.mining.profit.MiningItemPricer.shortNumber(
-                        com.killer560.hub.mining.profit.MiningProfitTracker.getTotalValueCoins()) + " total",
-                ProfitPanels.GOOD);
-    }
-
-    private static ProfitTracker.Summary nucleusSummary() {
-        long runs = com.killer560.hub.mining.nucleus.NucleusRunProfitTracker.getRunsCompleted();
-        if (runs == 0) {
-            return new ProfitTracker.Summary("No runs yet", ProfitPanels.DIM);
-        }
-        return new ProfitTracker.Summary(runs + " runs, " + com.killer560.hub.mining.profit.MiningItemPricer.shortNumber(
-                com.killer560.hub.mining.nucleus.NucleusRunProfitTracker.getCoinsPerRun()) + " coins/run",
                 ProfitPanels.GOOD);
     }
 

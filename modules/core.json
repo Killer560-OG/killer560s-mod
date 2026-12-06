@@ -7,10 +7,36 @@
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": ["util", "compat", "gui", "hud", "profiles", "shared", "configversion", "perfprobe", "modules",
-                 "crashreport", "macrostop", "packetguard", "banreport", "bugreport", "privacy", "notify", "testing"],
-    "classes": ["ModBoot", "routes/AsyncFileWriter", "BuildVariant", "ModMenuIntegration",
-                "autoupdate/BuildInfo", "witherdragons/ServerTickClock"]
+    "packages": [
+      "banreport",
+      "bugreport",
+      "compat",
+      "configversion",
+      "crashreport",
+      "gui",
+      "hud",
+      "macrostop",
+      "modules",
+      "notify",
+      "packetguard",
+      "perfprobe",
+      "privacy",
+      "profiles",
+      "shared",
+      "testing",
+      "util"
+    ],
+    "classes": [
+      "BuildVariant",
+      "ModBoot",
+      "ModMenuIntegration",
+      "autoupdate/BuildInfo",
+      "miningqol/BlockScan",
+      "relay/RelayAuth",
+      "relay/RelayEndpoint",
+      "routes/AsyncFileWriter",
+      "witherdragons/ServerTickClock"
+    ]
   },
   "requires": []
 }

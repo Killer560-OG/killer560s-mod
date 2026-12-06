@@ -1,0 +1,78 @@
+{
+  "id": "mining",
+  "name": "Mining",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Mining",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "mining",
+      "miningqol",
+      "powdermining",
+      "mineshaft",
+      "commissioncolors"
+    ],
+    "classes": [
+      "gui/tab/AutoNucleusRunTab",
+      "gui/tab/ChestLootCompactTab",
+      "gui/tab/ColdOverlayTab",
+      "gui/tab/CrystalHollowsMapTab",
+      "gui/tab/CrystalHollowsWallsTab",
+      "gui/tab/CrystalTrackerTab",
+      "gui/tab/DoublePowderAlertTab",
+      "gui/tab/FetchurSolverTab",
+      "gui/tab/FossilSolverTab",
+      "gui/tab/GhostEspTab",
+      "gui/tab/LobbyTrackerTab",
+      "gui/tab/LockpickHelperTab",
+      "gui/tab/MetalDetectorTab",
+      "gui/tab/MineshaftTab",
+      "gui/tab/MiningAbilityReadyTab",
+      "gui/tab/MiningCarpetTab",
+      "gui/tab/MiningCommissionColorsTab",
+      "gui/tab/MiningCommissionHudTab",
+      "gui/tab/MiningCommissionRouteTab",
+      "gui/tab/MiningDarkStoneTab",
+      "gui/tab/MiningDeployablesTab",
+      "gui/tab/MiningEventsTab",
+      "gui/tab/MiningFiestaFlaskTab",
+      "gui/tab/MiningGoldenGoblinTab",
+      "gui/tab/MiningMithrilStoneTab",
+      "gui/tab/MiningPickobulusTab",
+      "gui/tab/MiningPigeonDrillTab",
+      "gui/tab/MiningPowderGhastTab",
+      "gui/tab/MiningProfitTab",
+      "gui/tab/MiningQolTab",
+      "gui/tab/MiningRaffleTab",
+      "gui/tab/MiningResumeBreakTab",
+      "gui/tab/MiningTitaniumTab",
+      "gui/tab/MiningWrongArmorTab",
+      "gui/tab/NucleusRunProfitTab",
+      "gui/tab/PowderBreakSoundsTab",
+      "gui/tab/PowderChestTriggerbotTab",
+      "gui/tab/PowderMiningTabs",
+      "gui/tab/PowderTrackerTab",
+      "gui/tab/PuzzlerSolverTab",
+      "gui/tab/SkyMallDisplayTab",
+      "gui/tab/TreasureChestAlertTab",
+      "gui/tab/TreasureChestHighlightTab",
+      "gui/tab/WishingCompassTab",
+      "gui/tab/WormAlertTab",
+      "gui/profit/MiningProfitScreen",
+      "gui/profit/NucleusProfitScreen"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/mining/**"
+  ],
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.mining.MiningModule",
+  "omitFrom": [
+    "testing"
+  ]
+}

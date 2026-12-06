@@ -63,13 +63,13 @@ public final class HudInGameRenderer {
     private static void drawStats(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
         // Before the gate: a frame that draws no readout must not leave last frame's boxes for the held-item name.
-        com.killer560.hub.playerstats.StatElements.beginFrame();
+        StatsHud.get().beginFrame();
         // Every readout returns at once while Health and Mana Bars is off, but drawAt still built the whole StatLayout per frame.
-        if (!hudAllowed(client) || !com.killer560.hub.playerstats.PlayerStatsConfig.getInstance().isEnabled()) {
+        if (!hudAllowed(client) || !StatsHud.get().enabled()) {
             return;
         }
         // Health and Mana Bars' Predefined layout reads values and vanilla rows that change between frames.
-        com.killer560.hub.playerstats.StatLayout.newFrame();
+        StatsHud.get().newFrame();
         List<HudElement> elements = statList();
         HudTextCache.begin();
         try {
@@ -173,7 +173,7 @@ public final class HudInGameRenderer {
             for (HudElement element : com.killer560.hub.hud.HudElementRegistry.all()) {
                 if (UNDRAWN_ELEMENT_IDS.contains(element.id())) {
                     out.add(element);
-                } else if (com.killer560.hub.playerstats.StatElements.isStatElementId(element.id())) {
+                } else if (StatsHud.get().isStatElementId(element.id())) {
                     // Stat Bars' bars and readouts, by prefix: drawn by their own layer (drawStats).
                     stats.add(element);
                 }

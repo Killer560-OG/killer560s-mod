@@ -6,8 +6,6 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.mixin.BossHealthOverlayAccessor;
-import com.killer560.hub.scoreboard.ChunkedStat;
-import com.killer560.hub.scoreboard.ScoreboardData;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.SkyblockGate;
@@ -21,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -29,14 +28,43 @@ import java.util.function.Supplier;
  * (lines with a ": ", plus the footer) are kept, never the player list.
  */
 public final class ReportSnapshot {
-    private static final int MAX_LINES = 120;
+    public static final int MAX_LINES = 120;
 
     private record Line(int order, String label, Supplier<?> value) {
     }
 
+    private record Section(int order, String name, Function<Minecraft, String> body) {
+    }
+
     private static final List<Line> LINES = new ArrayList<>();
+    private static final List<Line> STATE = new ArrayList<>();
+    private static final List<Section> SECTIONS = new ArrayList<>();
 
     static {
+        file(20, "state.txt", mc -> render(STATE));
+        file(40, "hud.txt", mc -> hud());
+        file(50, "automation.txt", mc -> render(LINES));
+        state(10, "Build variant", () -> BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit");
+        state(10, "Language", () -> Minecraft.getInstance().getLanguageManager().getSelected());
+        state(10, "GUI scale setting", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.options.guiScale().get() + ", in use: " + mc.getWindow().getGuiScale() + ", window "
+                    + mc.getWindow().getWidth() + 'x' + mc.getWindow().getHeight();
+        });
+        state(10, "Resource packs", () -> new TreeSet<>(Minecraft.getInstance().getResourcePackRepository().getSelectedIds()));
+        state(30, "Skyblock Only gate", () -> "on Skyblock=" + SkyblockGate.isOnSkyblock() + ", allows=" + SkyblockGate.allows());
+        state(40, "Boss bars", () -> bossBars(Minecraft.getInstance()));
+        state(40, "Open screen", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            Screen screen = McCompat.screen(mc);
+            return screen == null ? "none" : screen.getClass().getSimpleName() + " '" + screen.getTitle().getString() + "'";
+        });
+        state(40, "Held item Skyblock id", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            ItemStack held = mc.player == null ? ItemStack.EMPTY : mc.player.getMainHandItem();
+            return com.killer560.hub.util.ItemNbt.skyblockId(held);
+        });
+        state(40, "Features disabled by their guard", () -> new TreeSet<>(FeatureGuard.disabled()));
         line(20, "Ping measured (ms)", () -> com.killer560.hub.util.PingTracker.hasMeasurement()
                 ? com.killer560.hub.util.PingTracker.measuredMs() + ", best " + com.killer560.hub.util.PingTracker.bestMs()
                 + ", automation " + com.killer560.hub.util.PingTracker.automationMs() : "no measurement yet");
@@ -53,29 +81,38 @@ public final class ReportSnapshot {
         LINES.add(new Line(order, label, value));
     }
 
+    /** A line of state.txt, read once per report; lines print by {@code order}, then as added. */
+    public static synchronized void state(int order, String label, Supplier<?> value) {
+        STATE.add(new Line(order, label, value));
+    }
+
+    /** A text file of the report (zip order by {@code order}, after note.txt); {@code body} runs once on the client thread. */
+    public static synchronized void file(int order, String name, Function<Minecraft, String> body) {
+        SECTIONS.add(new Section(order, name, body));
+    }
+
     /** File name to content, in zip order. {@code title} and {@code description} may be empty. */
     static Map<String, String> take(String title, String description) {
         Minecraft mc = Minecraft.getInstance();
         Map<String, String> out = new LinkedHashMap<>();
         out.put("note.txt", "Title: " + (title == null ? "" : title.strip()) + "\n\nDescription:\n"
                 + (description == null || description.isBlank() ? "(none)" : description.strip()) + "\n");
-        guard(() -> {
-            ScoreboardData.refresh(mc);
-            return "";
-        });
-        out.put("sidebar.txt", guard(() -> sidebar(mc)));
-        out.put("state.txt", guard(() -> state(mc)));
-        out.put("readers.txt", guard(ChunkedStat::report));
-        out.put("hud.txt", guard(() -> hud()));
-        out.put("automation.txt", automation());
+        List<Section> sections;
+        synchronized (ReportSnapshot.class) {
+            sections = new ArrayList<>(SECTIONS);
+        }
+        sections.sort(java.util.Comparator.comparingInt(Section::order));
+        for (Section sec : sections) {
+            out.put(sec.name(), guard(() -> sec.body().apply(mc)));
+        }
         return out;
     }
 
-    /** What the dungeon, network and automation state reads right now: one line each, read once (nothing per tick). */
-    private static String automation() {
+    /** One line each, read once (nothing per tick). */
+    private static String render(List<Line> all) {
         List<Line> lines;
         synchronized (ReportSnapshot.class) {
-            lines = new ArrayList<>(LINES);
+            lines = new ArrayList<>(all);
         }
         lines.sort(java.util.Comparator.comparingInt(Line::order));
         StringBuilder sb = new StringBuilder();
@@ -104,50 +141,8 @@ public final class ReportSnapshot {
     }
 
     /** Section codes shown as {@code §} text, so a report shows the exact line shape. */
-    static String esc(String s) {
+    public static String esc(String s) {
         return s == null ? "" : s.replace("§", "\\u00a7");
-    }
-
-    private static String sidebar(Minecraft mc) {
-        StringBuilder sb = new StringBuilder("Island: ").append(ScoreboardData.island()).append('\n');
-        sb.append("Sidebar title: ").append(esc(ScoreboardData.objectiveTitle())).append('\n');
-        sb.append("Sidebar lines (raw, section codes escaped):\n");
-        int n = 0;
-        for (String line : ScoreboardData.sidebarNow(mc)) {
-            if (n++ >= MAX_LINES) break;
-            sb.append(esc(line)).append('\n');
-        }
-        sb.append("Tab info lines (the player list is left out):\n");
-        n = 0;
-        for (String line : ScoreboardData.tabPlain()) {
-            if (line.contains(": ") && n++ < MAX_LINES) sb.append(line).append('\n');
-        }
-        sb.append("Tab footer: ").append(ScoreboardData.tabFooter().replace('\n', '|')).append('\n');
-        sb.append("Tab header: not read\n");
-        return sb.toString();
-    }
-
-    private static String state(Minecraft mc) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("Build variant: ").append(BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit").append('\n');
-        sb.append("Language: ").append(mc.getLanguageManager().getSelected()).append('\n');
-        sb.append("GUI scale setting: ").append(mc.options.guiScale().get()).append(", in use: ")
-                .append(mc.getWindow().getGuiScale()).append(", window ").append(mc.getWindow().getWidth()).append('x')
-                .append(mc.getWindow().getHeight()).append('\n');
-        sb.append("Resource packs: ").append(new TreeSet<>(mc.getResourcePackRepository().getSelectedIds())).append('\n');
-        sb.append("Island: ").append(ScoreboardData.island()).append(" (known: ").append(ScoreboardData.islandKnown()).append(")\n");
-        sb.append("Dungeon floor: ").append(com.killer560.hub.secrets.DungeonState.getFloor()).append('\n');
-        sb.append("Skyblock Only gate: on Skyblock=").append(SkyblockGate.isOnSkyblock()).append(", allows=")
-                .append(SkyblockGate.allows()).append('\n');
-        sb.append("Action bar: ").append(esc(ScoreboardData.actionBar())).append('\n');
-        sb.append("Boss bars: ").append(bossBars(mc)).append('\n');
-        Screen screen = McCompat.screen(mc);
-        sb.append("Open screen: ").append(screen == null ? "none" : screen.getClass().getSimpleName() + " '"
-                + screen.getTitle().getString() + "'").append('\n');
-        ItemStack held = mc.player == null ? ItemStack.EMPTY : mc.player.getMainHandItem();
-        sb.append("Held item Skyblock id: ").append(com.killer560.hub.util.ItemNbt.skyblockId(held)).append('\n');
-        sb.append("Features disabled by their guard: ").append(new TreeSet<>(FeatureGuard.disabled())).append('\n');
-        return sb.toString();
     }
 
     private static String bossBars(Minecraft mc) {

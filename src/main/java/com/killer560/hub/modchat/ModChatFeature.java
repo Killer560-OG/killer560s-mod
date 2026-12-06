@@ -57,7 +57,7 @@ public final class ModChatFeature {
                 || com.killer560.hub.autosecret.PartyLoop.on();
         // Crystal Hollows structure sharing ("ch.v1.find", the Crystal Hollows Map's sharing) needs a LOBBY room: a find
         // only means anything to someone on the same server, since Hypixel lays that world out differently on each.
-        boolean chNeedsLobby = com.killer560.hub.mining.chmap.ChShare.wantsLobbyRoom();
+        boolean chNeedsLobby = com.killer560.hub.util.MiningHooks.wantsLobbyRoom.getAsBoolean();
         // Song Tag packets ride the relay and its line is drawn over players within 16 blocks (the LOBBY): so Share My Song
         // or Show Others' Songs keeps the relay up, in the lobby room when Mod Chat does not choose one.
         boolean songsOn = songTagWantsRelay();

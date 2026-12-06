@@ -197,7 +197,7 @@ public final class PlayerStatsFeature {
 
     static {
         BAR_READERS.add(com.killer560.hub.livemap.LiveMapFeature::onActionBar);
-        BAR_READERS.add(com.killer560.hub.mining.metaldetector.MetalDetectorFeature::onActionBar);
+        BAR_READERS.add(s -> com.killer560.hub.util.MiningHooks.actionBar.accept(s));
     }
 
     public static void onActionBar(Component message) {

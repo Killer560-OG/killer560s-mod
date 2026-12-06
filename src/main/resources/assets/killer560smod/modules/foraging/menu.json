@@ -1,0 +1,41 @@
+{
+ "tooltips": {
+  "beacon ready alert": "When the tab list's foraging beacon widget says Cooldown: AVAILABLE, a Beacon Ready title tells you it can be tuned again.",
+  "agatha contest overlay": "While an Agatha's Contest runs, a HUD shows the time left, your score and tier, what the next tier needs, your gain rate and where that rate ends up. It only reads the game's own sidebar lines, so a changed sidebar shows nothing rather than a wrong number.",
+  "agatha contest overlay/show final result": "Keeps the last numbers on screen for a few seconds after the contest ends.",
+  "invisibug highlight/remembered spots": "Marks every spot an Invisibug was found at before with a flat circle where they spawn, so you can walk to one that is too far away for its particles to reach you. Sightings a few blocks apart are one spot, its circle grown to cover them. Bugs come back to the same spots; the spots are shared by every instance.",
+  "invisibug highlight/tracer line": "Draws a line from your crosshair to the nearest Invisibug that has been found. When none is found, the line leads you to the nearest remembered spot you have not checked yet, then on through the next two; a spot counts as checked once you have been within 16 blocks of it, and the round starts over after the last one.",
+  "beeheemoth highlight": "Draws a box on the Beeheemoth while it is in plain sight on Galatea. It is found by its name tag, so how well the box fits the mob is an estimate.",
+  "beeheemoth highlight/highlight": "Shows the box. Off keeps the feature on but draws nothing.",
+  "beeheemoth highlight/color": "The box color. Left alone it follows the menu theme.",
+  "beeheemoth highlight/esp (through walls)": "Also draws the box through walls (cheat build only; it shows a mob the game hides behind blocks).",
+  "regenerating trees": "Highlights the logs standing in a Galatea tree once it starts regenerating, which is when its first chopped log comes back (about 30 to 50 seconds after the chop), not when you break a block. A log drops its mark when you break it. It only sees trees chopped while you were near.",
+  "regenerating trees/style": "How a standing log is drawn: Fill, Fill + Outline, Outline, or Recolor Block, which paints the whole block in the color (lower the color's alpha to see the texture through it).",
+  "regenerating trees/color": "The highlight color, with alpha. Left alone it follows the menu theme.",
+  "sweep overlay": "On Galatea, outlines the logs your next swing on the log you look at fells: that log plus one for every Sweep threshold of the tree (fig, mangrove, helix) your Sweep stat reaches, spreading outward from it. A bonus log from the Chop attribute can fall beyond the outline, and cutting in the wrong order (for example branches first on fig) fells fewer than shown.",
+  "sweep overlay/color": "The outline color. Left alone it follows the menu theme.",
+  "sweep overlay/sweep override": "Uses this Sweep value instead of the one read from the tab list. 0 reads the tab list. Highlight Optimal Blocks uses it too.",
+  "sweep overlay/thrown axe": "Thrown axes fell half as many logs; turn this on while you throw. It is not detected.",
+  "highlight optimal blocks": "On Galatea, boxes every log you should hit to fell the tree you are at in the fewest swings, all shown from the start (the next one to hit is also filled, and each box goes away when its log is gone), using the same Sweep rule as Sweep Overlay and its Sweep override and Thrown axe settings. A bonus log from the Chop attribute can fall beyond it.",
+  "highlight optimal blocks/color": "The box color. Left alone it follows the menu theme.",
+  "tree gift messages": "Hides the chat block shown when a Galatea tree falls: TREE GIFT, You helped cut, rewards gained, and the lines around them. Other messages and their separators stay.",
+  "tree gift messages/keep rare drops": "Keeps the BONUS GIFT lines and any mob that fell from the tree visible. Off hides the whole block.",
+  "beacon ready alert/alert sound": "Also plays a pling with the title.",
+  "beacon ready alert/keep showing until tuned": "Instead of a title that fades, a Beacon Ready line stays on the HUD (movable in the HUD editor) until you tune the beacon. The sound still follows Repeat After.",
+  "beacon ready alert/cooldown hud": "A HUD line counting down to the next time the beacon can be tuned. The tab list only gives whole minutes, so it shows ~7m until the minute drops once, then counts seconds. Beacon: Ready when it can be tuned.",
+  "beacon ready alert/repeat after": "While the beacon stays available, the title comes back after this many minutes.",
+  "beacon ready alert/color": "The color of the Beacon Ready title and HUD line. Left alone (Auto) it follows the menu theme; right click puts it back to Auto.",
+  "beacon tuner": "In the Moonglade Beacon tuning menu, outlines the button to press for each of Color, Speed and Pitch that does not match yet and shows how many presses it needs. It never clicks for you.",
+  "beacon tuner/auto tune": "Cheat build. In the Tune Frequency and Upgrade Signal Strength menus, clicks your Color, Speed and Pitch buttons to match the beacon's beat and uses Pause (or Speed 5 to catch up) to put your pane in step with the beacon's; the click that makes everything match completes the tune. One click at a time, spaced by Click Delay; your own clicks are never held. It stops when you close the menu.",
+  "beacon tuner/click delay": "The fewest ticks between two Auto Tune clicks (20 ticks is one second)."
+ },
+ "blurbs": {
+  "InvisibugHighlightTab": "Marks Invisibugs.",
+  "BeaconReadyAlertTab": "Tells you when your beacon is ready again.",
+  "BeaconTunerTab": "Shows the beacon tuning presses.",
+  "AgathaContestOverlayTab": "Tracks your contest score.",
+  "BeeheemothHighlightTab": "Boxes the Beeheemoth.",
+  "TreeRegenTab": "Marks leftover logs and leaves.",
+  "TreeGiftMessagesTab": "Hides tree fall chat."
+ }
+}

@@ -12,6 +12,7 @@
 		"MultiPlayerGameModeInvoker",
 		"ZpewKeyMappingAccessor",
 		"ZpewMinecraftAccessor",
+		"MinecraftProfileKeysAccessor",
 		"PostChainAccessor",
 		"PostPassAccessor"
 	],

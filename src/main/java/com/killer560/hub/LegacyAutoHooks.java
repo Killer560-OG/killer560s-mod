@@ -4,7 +4,6 @@ import com.killer560.hub.bugreport.ReportSnapshot;
 import com.killer560.hub.gui.ModuleKeybinds;
 import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.util.AutoHooks;
-import com.killer560.hub.util.RemoveFor20;
 import com.killer560.hub.util.ServerCommands;
 import com.killer560.hub.util.ViewAim;
 import net.minecraft.client.player.LocalPlayer;
@@ -74,7 +73,6 @@ final class LegacyAutoHooks {
             }
         };
         AutoHooks.bodyTurned = player -> com.killer560.hub.pathfinding.ShortWalk.rekey(player);
-        AutoHooks.useSent = (player, hand) -> com.killer560.hub.miningqol.FiestaFlask.onUse(player, hand);
 
         ServerCommands.blocker(command -> com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command));
         ServerCommands.localServer = command -> com.killer560.hub.roomsim.SimCommandRoots.answers(command);
@@ -150,12 +148,6 @@ final class LegacyAutoHooks {
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),
                     v -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().setEnabled(v),
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().save());
-            if (RemoveFor20.ACTIVE) {
-                ModuleKeybinds.addExtra(ModuleKeybinds.STRUCTURE_SCANNER_ID, "Structure Scanner", ModuleKeybinds.STRUCTURE_SCANNER_LABEL,
-                        () -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().isEnabled(),
-                        v -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().setEnabled(v),
-                        () -> com.killer560.hub.mining.scanner.StructureScannerConfig.getInstance().save());
-            }
             ModuleKeybinds.addExtra(ModuleKeybinds.MAP_CYCLER_RUN_ID, "Map Cycler", "Cycle Keybind",
                     () -> com.killer560.hub.mapcycler.MapCyclerFeature.isRunning(),
                     v -> com.killer560.hub.mapcycler.MapCyclerFeature.setRunning(v), () -> { });
@@ -163,6 +155,7 @@ final class LegacyAutoHooks {
         }
 
         reportLines();
+        com.killer560.hub.scoreboard.ReportLines.install();
     }
 
     /** automation.txt of a bug report; core's own lines sit at 20 and 40. */

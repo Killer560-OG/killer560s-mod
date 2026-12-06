@@ -2,28 +2,28 @@ package com.killer560.hub.gui.tab;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
- * The Mining category's tabs, in three titled runs of cards: Commissions and Mithril, Powder Mining and General. A group's cheat-only
+ * The Mining category's cards, in three titled runs of cards: Commissions and Mithril, Powder Mining and General. A group's cheat-only
  * cards follow its legit ones under a red "Cheat" header; a cheat card of no group (Swap To Drill On Pigeon) sits in the category's
- * one cheat block. {@link MenuCategories} puts them under "Mining".
+ * one cheat block. The Mining module registers each as a card of "Mining".
  */
-public class MiningQolTab extends FolderTab {
+public final class MiningQolTab {
 
-    public MiningQolTab() {
-        super("Mining", tabs());
+    private MiningQolTab() {
     }
 
-    private static List<BaseTab> tabs() {
-        List<BaseTab> t = new ArrayList<>(List.of(new CommissionsMithrilGroup(), new DwarvenGlaciteGroup(),
-                new PowderMiningGroup(), new CrystalHollowsGroup(), new MiningGeneralGroup()));
+    public static List<Supplier<BaseTab>> cards() {
+        List<Supplier<BaseTab>> t = new ArrayList<>(List.<Supplier<BaseTab>>of(CommissionsMithrilGroup::new, DwarvenGlaciteGroup::new,
+                PowderMiningGroup::new, CrystalHollowsGroup::new, MiningGeneralGroup::new));
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            t.add(new MiningPigeonDrillTab());
-            t.add(new PowderChestTriggerbotTab());
+            t.add(MiningPigeonDrillTab::new);
+            t.add(PowderChestTriggerbotTab::new);
             // Draws through walls. (The Structure Scanner is in the Crystal Hollows group.)
-            t.add(new GhostEspTab());
+            t.add(GhostEspTab::new);
             // A stub with no switch (the macro itself is on staging-mining-3).
-            t.add(new AutoNucleusRunTab());
+            t.add(AutoNucleusRunTab::new);
         }
         return t;
     }
@@ -59,10 +59,9 @@ public class MiningQolTab extends FolderTab {
         }
 
         private static List<BaseTab> tabs() {
-            List<BaseTab> t = new ArrayList<>(List.of(new CrystalHollowsMapTab(), new CrystalTrackerTab(),
+            return new ArrayList<>(List.of(new CrystalHollowsMapTab(), new CrystalTrackerTab(),
                     new WishingCompassTab(), new MetalDetectorTab(), new WormAlertTab(), new LobbyTrackerTab(),
                     new NucleusRunProfitTab()));
-            return t;
         }
     }
 

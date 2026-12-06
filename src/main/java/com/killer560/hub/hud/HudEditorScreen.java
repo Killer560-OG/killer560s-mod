@@ -2,9 +2,6 @@ package com.killer560.hub.hud;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.playerstats.PlayerStatsConfig;
-import com.killer560.hub.playerstats.StatElements;
-import com.killer560.hub.playerstats.StatLayout;
 import com.killer560.hub.util.KeyUtil;
 import com.mojang.blaze3d.platform.cursor.CursorType;
 import com.mojang.blaze3d.platform.cursor.CursorTypes;
@@ -31,7 +28,7 @@ import com.killer560.hub.compat.McCompat;
  * grace reference because nothing draws while a screen is open.
  * <p>
  * Every box resizes from its corners (scale, shape kept); a {@link ResizableHudElement} also has edge handles that
- * change width and height. Health and Mana Bars' Predefined readouts are placed by {@link StatLayout} areas instead.
+ * change width and height. Health and Mana Bars' Predefined readouts are placed by the stat layout areas instead.
  */
 public class HudEditorScreen extends Screen implements com.killer560.hub.gui.MenuThemedScreen {
 
@@ -81,13 +78,13 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     private final List<HudSnap.Guide> guides = new ArrayList<>();
     /** While a Predefined stat readout is dragged: the areas it can go to (laid out without it), and where it would
      *  land now (null = nowhere: a drop puts it back). */
-    private StatLayout.Layout dragZones;
-    private StatLayout.Target dragTarget;
+    private final StatsHud st = StatsHud.get();
+    private StatsHud.Drag areaDrag;
 
     /** Edit Bars: true lists ONLY Health and Mana Bars' readouts, false every other element. */
     private final boolean barsMode;
     /** Edit Bars only: the bar settings beside the boxes; null in Edit HUD. */
-    private final BarsSettingsPanel panel;
+    private final StatsHud.Panel panel;
     /** The panel's widgets now on screen (its side button first). */
     private List<net.minecraft.client.gui.components.AbstractWidget> panelWidgets = List.of();
     /** A panel row changed something: re-list the boxes and lay the panel out again on the next tick. */
@@ -140,7 +137,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         super(Component.literal(barsMode ? "Edit Bars" : "Edit HUD Positions"));
         this.parent = parent;
         this.barsMode = barsMode;
-        this.panel = barsMode ? new BarsSettingsPanel() : null;
+        this.panel = barsMode ? st.panel() : null;
     }
 
     /** Edit Bars: only Health and Mana Bars' readouts (Predefined areas included). */
@@ -200,7 +197,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     /** Predefined readouts share PlayerStatsConfig's scale, which the wheel and the panel's Bar Size change. */
     private void refreshManagedScales() {
         for (HudElement e : shown) {
-            if (StatLayout.manages(e)) {
+            if (st.manages(e)) {
                 liveScales.put(e.id(), HudElementRegistry.elementScale(e));
             }
         }
@@ -283,9 +280,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         boolean showUnseen = HudConfig.getInstance().isEditorShowAll();
         int disabled = 0;
         for (HudElement element : HudElementRegistry.all()) {
-            if (StatElements.isStatElementId(element.id()) != barsMode) {
+            if (st.isStatElementId(element.id()) != barsMode) {
                 // Edit HUD never lists a bar; Edit Bars lists nothing else (Edit HUD shows switched-on bars as fixedBars).
-                if (!barsMode && HudElementRegistry.isEnabledInSettings(element) && !isHiddenReadout(element)) {
+                if (!barsMode && HudElementRegistry.isEnabledInSettings(element) && !st.isHidden(element)) {
                     fixedBars.add(element);
                 }
                 continue;
@@ -296,7 +293,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                 continue;
             }
             // A Predefined readout in Hidden never draws, so it is listed in the tray regardless or it could not be dragged back out.
-            boolean hiddenReadout = isHiddenReadout(element);
+            boolean hiddenReadout = st.isHidden(element);
             // Edit Bars lists every bar that is switched on: it is opened from the menu, often where no bar has drawn.
             boolean seen = HudSeen.drawnWithinGrace(element.id(), asOfMs);
             // A container-only overlay is listed only when it drew in the last 10 s, Show Unseen or not.
@@ -316,7 +313,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        StatLayout.newFrame();
+        st.newFrame();
         drawParentContainer(graphics, partialTick);
         graphics.fill(0, 0, this.width, this.height, 0x33000000);
         MenuStyle.use();
@@ -332,7 +329,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         // Predefined stat readouts go where their layout puts them, every frame (it moves as others are dragged).
         boolean anyAnchored = false;
         for (HudElement e : shown) {
-            if (StatLayout.manages(e)) {
+            if (st.manages(e)) {
                 anyAnchored = true;
                 if (!e.id().equals(draggingId)) {
                     livePositions.put(e.id(), HudElementRegistry.resolvePosition(e));
@@ -389,7 +386,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             graphics.outline(x - BOX_PAD, y - BOX_PAD, scaledW + 2 * BOX_PAD, scaledH + 2 * BOX_PAD, boxOutline());
             // The name above the box is cut to the box's own width so side-by-side boxes' names never run into
             // each other ("Health Bar (1.0x, 100x8)" over "Mana Bar"); the one being hovered or dragged shows in full.
-            boolean anchored = StatLayout.manages(element);
+            boolean anchored = st.manages(element);
             if (anchored && !dragging && element != hover) {
                 // Laid-out readouts sit a few pixels apart in rows and columns, so a name over each would cover the
                 // next row; the area says what they are, and hovering one names it.
@@ -427,46 +424,13 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
     }
 
-    /** The Hidden tray, always; while a Predefined readout is dragged, every area it can go to, the target strongest. */
     private void drawAreas(GuiGraphicsExtractor g) {
-        StatLayout.Layout now = StatLayout.current();
-        StatLayout.Zone tray = now == null ? null : now.zone(StatLayout.Area.HIDDEN);
-        if (dragZones != null) {
-            for (StatLayout.Zone z : dragZones.zones) {
-                boolean target = dragTarget != null && dragTarget.area() == z.area();
-                g.fill(z.x0(), z.y0(), z.x1(), z.y1(), zone(target ? 0x55 : 0x33));
-                g.outline(z.x0(), z.y0(), z.x1() - z.x0(), z.y1() - z.y0(), zone(target ? 0xFF : 0xCC));
-                if (z.area() == StatLayout.Area.HIDDEN) {
-                    tray = null;
-                    g.text(this.font, "§6Hidden", z.x0() + 3, z.y0() + 2, 0xFFFFFFFF);
-                }
-            }
-            String where = dragTarget == null ? "§7Not on an area: it goes back" : "§6" + dragTarget.area().label;
-            int[] p = livePositions.get(draggingId);
-            if (p != null) {
-                g.text(this.font, where, p[0], Math.max(0, p[1] - 22), 0xFFFFFFFF);
-            }
-        }
-        if (tray != null) {
-            g.fill(tray.x0(), tray.y0(), tray.x1(), tray.y1(), TRAY_FILL);
-            g.outline(tray.x0(), tray.y0(), tray.x1() - tray.x0(), tray.y1() - tray.y0(), zone(0xCC));
-            g.text(this.font, "§6Hidden", tray.x0() + 3, tray.y0() + 2, 0xFFFFFFFF);
-        }
-    }
-
-    /** Whether {@code element} is a Predefined stat readout sitting in Hidden. */
-    private static boolean isHiddenReadout(HudElement element) {
-        if (!StatLayout.manages(element)) {
-            return false;
-        }
-        var r = StatLayout.readout(element.id());
-        return r != null && PlayerStatsConfig.getInstance().getArea(r) == StatLayout.Area.HIDDEN;
+        st.drawAreas(g, this.font, areaDrag, livePositions.get(draggingId));
     }
 
     private void endAreaDrag() {
-        dragZones = null;
-        dragTarget = null;
-        StatLayout.clearPreview();
+        areaDrag = null;
+        st.clearPreview();
     }
 
     /** "(1.0x)", and for a resizable element its size in its own units too while it can be resized: "(1.0x, 100x8)". */
@@ -552,7 +516,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     private void hintChip(GuiGraphicsExtractor g, String line, int y) {
         int w = this.font.width(line);
         // Beside a Left settings panel, not under it.
-        int x = panel != null && panel.w > 0 && panel.x < this.width / 2 ? panel.x + panel.w + 3 : 1;
+        int x = panel != null && panel.w() > 0 && panel.x() < this.width / 2 ? panel.x() + panel.w() + 3 : 1;
         themedBounds = new int[]{x, y - 3, w + 7, 15};
         ScreenChrome.card(g, x, y - 3, w + 7, 15, false);
         ScreenChrome.text(g, line, x + 3, y, MenuStyle.TXT);
@@ -560,7 +524,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     /** A hint cut to the window's width, so a small window never shows half a word at its edge. */
     private String fit(String... variants) {
-        int room = this.width - 8 - (panel != null && panel.w > 0 ? panel.w + 4 : 0);
+        int room = this.width - 8 - (panel != null && panel.w() > 0 ? panel.w() + 4 : 0);
         for (String v : variants) {
             if (this.font.width(v) <= room) {
                 return v;
@@ -630,7 +594,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
      * {@link #HANDLE_OUT} outside the outline to {@link #HANDLE_IN} inside it.
      */
     int handleAt(HudElement element, double mx, double my) {
-        if (StatLayout.manages(element)) {
+        if (st.manages(element)) {
             return 0;
         }
         HudSnap.Box b = box(element);
@@ -741,13 +705,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                     pressH = r.resizeHeight();
                 }
                 guides.clear();
-                if (StatLayout.manages(element)) {
-                    var readout = StatLayout.readout(element.id());
-                    dragZones = StatLayout.zonesWithout(readout);
-                    dragTarget = StatLayout.targetAt(dragZones, event.x(), event.y());
-                    StatLayout.setPreview(readout, dragTarget == null ? null : dragTarget.area(),
-                            dragTarget == null ? 0 : dragTarget.index());
-                }
+                areaDrag = st.startDrag(element, event.x(), event.y());
                 return true;
             }
         }
@@ -768,11 +726,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             }
             int newX = (int) Math.round(event.x() - dragOffsetX);
             int newY = (int) Math.round(event.y() - dragOffsetY);
-            if (dragZones != null) {
+            if (areaDrag != null) {
                 // A Predefined readout follows the mouse freely; where it lands is the area under the mouse.
-                dragTarget = StatLayout.targetAt(dragZones, event.x(), event.y());
-                StatLayout.setPreview(StatLayout.readout(draggingId), dragTarget == null ? null : dragTarget.area(),
-                        dragTarget == null ? 0 : dragTarget.index());
+                areaDrag.update(draggingId, event.x(), event.y());
                 livePositions.put(draggingId, new int[]{newX, newY});
                 return true;
             }
@@ -896,14 +852,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        if (draggingId != null && dragZones != null) {
+        if (draggingId != null && areaDrag != null) {
             // A Predefined readout: into the area it was dropped on, at that place. Its own position is not touched.
-            var readout = StatLayout.readout(draggingId);
-            if (dragTarget != null && readout != null) {
-                PlayerStatsConfig cfg = PlayerStatsConfig.getInstance();
-                cfg.moveTo(readout, dragTarget.area(), StatLayout.beforeOf(dragZones, dragTarget));
-                cfg.save();
-            }
+            areaDrag.commit(draggingId);
             endAreaDrag();
             HudElement e = byId(draggingId);
             if (e != null) {
@@ -966,11 +917,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         // Prefer whatever's actively being dragged, otherwise resize whatever's under the cursor.
         String targetId = draggingId != null ? draggingId : (elementAt(mouseX, mouseY) != null ? elementAt(mouseX, mouseY).id() : null);
         HudElement scrolled = targetId == null ? null : byId(targetId);
-        if (scrolled != null && scrollY != 0 && StatLayout.manages(scrolled)) {
+        if (scrolled != null && scrollY != 0 && st.manages(scrolled)) {
             // Predefined Health and Mana Bars share one scale: scrolling any of them scales them all.
-            PlayerStatsConfig ps = PlayerStatsConfig.getInstance();
-            ps.setPredefinedScale(Math.max(MIN_SCALE, ps.getPredefinedScale() + (scrollY > 0 ? SCALE_STEP : -SCALE_STEP)));
-            ps.save();
+            st.scaleBy(scrollY > 0 ? SCALE_STEP : -SCALE_STEP, MIN_SCALE);
             refreshManagedScales();
             return true;
         }

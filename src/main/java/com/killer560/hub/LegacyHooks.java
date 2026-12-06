@@ -22,6 +22,7 @@ final class LegacyHooks {
     static void install() {
         LegacyActivities.install();
         LegacyAutoHooks.install();
+        com.killer560.hub.playerstats.StatsHudImpl.install();
         UiHooks.fontVersion = () -> com.killer560.hub.fonts.FontConfig.version();
         UiHooks.glyphGeneration = () -> com.killer560.hub.livemap.MapDrawCache.fontGeneration();
         UiHooks.hidesCheatUi = () -> com.killer560.hub.streamer.StreamerMode.hidesCheatUi();

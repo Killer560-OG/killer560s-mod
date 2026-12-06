@@ -28,16 +28,12 @@ public abstract class LocatorTrailMixin {
         }
         // The Wishing Compass Solver (Mining) reads the same happy-villager trails in the Crystal Hollows.
         try {
-            if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-                com.killer560.hub.mining.compass.WishingCompassSolver.onParticlePacket(packet, now);
-            }
+            com.killer560.hub.util.MiningHooks.compassParticle.read(packet, now);
         } catch (RuntimeException e) {
             // Same: never disconnect over a particle.
         }
         try {
-            if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-                com.killer560.hub.foraging.InvisibugHighlight.onParticlePacket(packet);
-            }
+            com.killer560.hub.util.ForagingHooks.invisibugParticle.accept(packet);
         } catch (RuntimeException e) {
             // Same.
         }

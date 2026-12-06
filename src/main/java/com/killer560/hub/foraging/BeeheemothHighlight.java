@@ -3,7 +3,6 @@ package com.killer560.hub.foraging;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.islands.IslandConfig;
-import com.killer560.hub.miningqol.GoldenGoblin;
 import com.killer560.hub.pathfinding.IslandDetector;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureBits;
@@ -92,7 +91,7 @@ public final class BeeheemothHighlight {
             if (plain == null || !plain.toLowerCase(java.util.Locale.ROOT).contains("beeheemoth")) {
                 continue;
             }
-            LivingEntity mob = e instanceof ArmorStand stand ? GoldenGoblin.mobUnder(mc, stand) : e instanceof LivingEntity l ? l : null;
+            LivingEntity mob = e instanceof ArmorStand stand ? com.killer560.hub.util.NameTagMobs.mobUnder(mc, stand) : e instanceof LivingEntity l ? l : null;
             Entity target = mob != null ? mob : e;
             if (target.isRemoved() || (KNOWN.size() >= MAX_KNOWN && !KNOWN.contains(target.getId()))) {
                 continue;
@@ -107,7 +106,7 @@ public final class BeeheemothHighlight {
             Entity e = mc.level.getEntity(it.next());
             if (e == null || e.isRemoved() || !e.isAlive()) {
                 it.remove();
-            } else if (walls || !(e instanceof LivingEntity l) || GoldenGoblin.visible(mc, eye, l)) {
+            } else if (walls || !(e instanceof LivingEntity l) || com.killer560.hub.util.NameTagMobs.visible(mc, eye, l)) {
                 found.add(e.getId());
             }
         }

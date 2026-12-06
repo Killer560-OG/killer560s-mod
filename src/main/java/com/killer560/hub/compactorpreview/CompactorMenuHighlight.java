@@ -1,7 +1,7 @@
 package com.killer560.hub.compactorpreview;
 
 import com.killer560.hub.croesus.DungeonChestValuer;
-import com.killer560.hub.miningqol.CommissionMenuHighlight;
+import com.killer560.hub.util.SlotBox;
 import com.killer560.hub.util.SkyblockGate;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -76,9 +76,9 @@ public final class CompactorMenuHighlight {
         int s = state(screen, slot);
         if (s == 0) return;
         if (s > 0) {
-            CommissionMenuHighlight.drawGreen(graphics, slot.x, slot.y, GREEN_FILL, GREEN_BORDER);
+            SlotBox.draw(graphics, slot.x, slot.y, GREEN_FILL, GREEN_BORDER);
         } else {
-            CommissionMenuHighlight.drawGreen(graphics, slot.x, slot.y, RED_FILL, RED_BORDER);
+            SlotBox.draw(graphics, slot.x, slot.y, RED_FILL, RED_BORDER);
         }
         drawn++;
     }

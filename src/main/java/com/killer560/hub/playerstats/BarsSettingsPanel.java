@@ -1,4 +1,4 @@
-package com.killer560.hub.hud;
+package com.killer560.hub.playerstats;
 
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ModScreen;
@@ -8,7 +8,7 @@ import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.gui.tab.HealthAndManaBarsTab;
 import com.killer560.hub.gui.tab.MenuCategories;
-import com.killer560.hub.playerstats.PlayerStatsConfig;
+import com.killer560.hub.hud.StatsHud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -24,7 +24,7 @@ import java.util.List;
  * the screen that share its columns and starts below those in the upper half, and sits Right, Left or Hidden
  * ({@code PlayerStatsConfig.editorPanel}).
  */
-final class BarsSettingsPanel {
+public final class BarsSettingsPanel implements StatsHud.Panel {
 
     private static final String[] SIDES = {"Right", "Left", "Hidden"};
     private static final int PAD = 5;
@@ -34,10 +34,10 @@ final class BarsSettingsPanel {
     private final HealthAndManaBarsTab bars;
     private final String category;
     /** The panel's box as last laid out; {@code w == 0} while Hidden (only its side button shows). */
-    int x;
-    int y;
-    int w;
-    int h;
+    private int x;
+    private int y;
+    private int w;
+    private int h;
     private int scroll;
     private int contentH;
     private int viewH;
@@ -45,7 +45,7 @@ final class BarsSettingsPanel {
     private long tipSinceMs;
     private List<FormattedCharSequence> tipLines;
 
-    BarsSettingsPanel() {
+    public BarsSettingsPanel() {
         HealthAndManaBarsTab found = null;
         for (BaseTab leaf : ModScreen.allLeaves()) {
             if (leaf instanceof HealthAndManaBarsTab t) {
@@ -57,6 +57,16 @@ final class BarsSettingsPanel {
         category = found != null ? MenuCategories.legacyCategory(found) : null;
     }
 
+    @Override
+    public int x() {
+        return x;
+    }
+
+    @Override
+    public int w() {
+        return w;
+    }
+
     private static Component sideText(int side) {
         return Component.literal("Settings Panel: §6" + SIDES[side]);
     }
@@ -66,7 +76,8 @@ final class BarsSettingsPanel {
      * view. {@code avoid} are the bars' boxes {x0, y0, x1, y1}: one under the panel's columns in the lower half ends
      * the panel above it, one in the upper half starts it below, so it covers a bar only when no room is left.
      */
-    List<AbstractWidget> layout(int sw, int sh, List<int[]> avoid, Runnable rebuild) {
+    @Override
+    public List<AbstractWidget> layout(int sw, int sh, List<int[]> avoid, Runnable rebuild) {
         PlayerStatsConfig ps = PlayerStatsConfig.getInstance();
         int side = ps.getEditorPanel();
         w = Math.max(SIDE_W + 2 * PAD, Math.min(260, sw / 2 - 8));
@@ -114,12 +125,14 @@ final class BarsSettingsPanel {
         return out;
     }
 
-    boolean contains(double mx, double my) {
+    @Override
+    public boolean contains(double mx, double my) {
         return w > 0 && mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     /** One wheel notch moves a row; true when the panel took it (the caller lays it out again). */
-    boolean scroll(double mx, double my, double dy) {
+    @Override
+    public boolean scroll(double mx, double my, double dy) {
         if (!contains(mx, my) || dy == 0) {
             return false;
         }
@@ -128,7 +141,8 @@ final class BarsSettingsPanel {
     }
 
     /** The panel and its scroll bar, under its widgets. */
-    void drawBackground(GuiGraphicsExtractor g) {
+    @Override
+    public void drawBackground(GuiGraphicsExtractor g) {
         if (w == 0) {
             return;
         }
@@ -142,7 +156,8 @@ final class BarsSettingsPanel {
     }
 
     /** The hovered row's menu description after the menu's delay; its lines are split once per row. */
-    void drawTooltip(GuiGraphicsExtractor g, List<? extends AbstractWidget> widgets, int mx, int my, int sw, int sh) {
+    @Override
+    public void drawTooltip(GuiGraphicsExtractor g, List<? extends AbstractWidget> widgets, int mx, int my, int sw, int sh) {
         AbstractWidget hovered = null;
         for (AbstractWidget a : widgets) {
             if (a.visible && mx >= a.getX() && mx < a.getX() + a.getWidth() && my >= a.getY()

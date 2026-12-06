@@ -3,7 +3,7 @@ package com.killer560.hub.relay;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.killer560.hub.relay.mixin.MinecraftProfileKeysAccessor;
+import com.killer560.hub.util.mixin.MinecraftProfileKeysAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;

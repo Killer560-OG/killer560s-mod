@@ -140,13 +140,11 @@ public final class ChatTidy {
         if (com.killer560.hub.partyinvites.GuildListRequest.hides(ChatObserver.strip(message))) {
             return true; // the reply to the mod's own /guild list (already read by Auto Accept Invites)
         }
-        if (com.killer560.hub.util.RemoveFor20.ACTIVE && com.killer560.hub.foraging.TreeGiftHider.CFG.isEnabledRaw()) {
-            var verdict = com.killer560.hub.foraging.TreeGiftHider.next(ChatObserver.strip(message), System.currentTimeMillis());
-            if (verdict != com.killer560.hub.foraging.TreeGiftHider.Verdict.SHOW) {
-                retract = verdict == com.killer560.hub.foraging.TreeGiftHider.Verdict.HIDE_AND_RETRACT;
-                hidden++;
-                return true;
-            }
+        int verdict = com.killer560.hub.util.ForagingHooks.gifts.verdict(ChatObserver.strip(message), System.currentTimeMillis());
+        if (verdict != 0) {
+            retract = verdict == 2;
+            hidden++;
+            return true;
         }
         ChatTidyConfig cfg = ChatTidyConfig.getInstance();
         boolean damage = cfg.isHideDamageMessages();
@@ -154,7 +152,7 @@ public final class ChatTidy {
         boolean mining = cfg.isHideMiningReminders();
         boolean sacks = cfg.isHideSackMessages();
         boolean looted = cfg.isHideAlreadyLooted();
-        boolean uncovered = com.killer560.hub.powdermining.PowderMiningConfig.getInstance().isHideTreasureUncovered();
+        boolean uncovered = com.killer560.hub.util.MiningHooks.hideTreasureUncovered.getAsBoolean();
         boolean useless = cfg.isHideUselessMessages();
         boolean custom = cfg.hidesAnyCustom();
         if (!damage && !dungeon && !mining && !sacks && !uncovered && !looted && !useless && !custom) {

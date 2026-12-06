@@ -48,6 +48,8 @@ Who owns what (`modules/pack/ModuleSet`): a class by a descriptor's `owns.classe
 claim (subpackages included), else the `"*"` module; a mixin config by the package its mixins live in; any other file by
 a descriptor's `assets` globs or `jars` name prefixes (`"jna"` owns `META-INF/jars/jna-<version>.jar`), else core. So
 core holds every asset and bundled library until a feature module claims its own.
+`modules/core.json` keeps one `owns` entry per line, sorted: every module move edits that list, and wrapped lines made
+two branches that touched different entries conflict on merge.
 Core also claims one single class that sits in a feature package, `routes/AsyncFileWriter` (ProfileManager's background save): it names nothing but
 core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
 
@@ -148,6 +150,35 @@ Still naming features from core after 3c: the menu tables and `gui/tab` (Phase C
 Health and Mana Bars layout (`playerstats`, its own interface), the relay calls of the crash, ban and bug reports
 (lib-social), `ReportSnapshot`'s sidebar and state files (scoreboard and DungeonState: the libraries), and `ModBoot`'s one
 line that runs `Killer560ModClient`.
+
+## Feature modules: Mining, Foraging, Garden Plot Menu (modsplit-mining-1206)
+
+The first feature modules (descriptors `modules/mining.json`, `foraging.json`, `gardenplotmenu.json`, categories Mining, Foraging and
+Items, `omitFrom: ["testing"]`, so a testing jar leaves them out and `RemoveFor20.ACTIVE` stays the switch for everything else).
+Each module's entry class (`mining/MiningModule`, `foraging/ForagingModule`, `gardenplotmenu/GardenPlotMenuModule`) holds what
+`Killer560ModClient`, `ProfileManager`, `MenuCategories`, `ItemsTab` and `LegacyAutoHooks` used to hold for it: the feature
+`register()` calls, the config reloads (`ctx.config`), the cards (`ctx.card`; the group and tab lists stay in
+`gui/tab/MiningQolTab.cards()` and `ForagingTab.cards()`), the Structure Scanner key (`ctx.keybindExtra`) and Mining's two profit
+sources. `MenuCategories` adds the Mining and Foraging category only when a module supplies cards.
+
+- Tab classes in `gui/tab` and the two profit screens are claimed by class name in the descriptor (no file moved);
+  `miningqol/BlockScan` is claimed by core (Foraging uses it). Mineshaft and Commission Block Colors are part of Mining.
+- Other features reach them through `util/MiningHooks` and `util/ForagingHooks` (no-op defaults, set by the module): Auto Routes'
+  treasure chest dig and use, Chat Tidy's tree gift filter and treasure line, Commission Mobs' glow (the Wither glow mixins),
+  the particle packets (Wishing Compass, Invisibug), the Powder Break Sound swap in Click Sounds, the Beacon Tuner sound
+  packet, Mod Chat's lobby room for Crystal Hollows sharing and the Metal Detector's action bar line. The Fiesta Flask use hook
+  (`AutoHooks.useSent`) is set by the Mining module. Shared helpers went to core: `util/NameTagMobs` (the mob under a name tag,
+  Golden Goblin and Beeheemoth) and `util/SlotBox` (the green slot box of the commission menu and the compactor preview).
+- Hover texts and card blurbs of the tabs only these modules own live in `assets/killer560smod/modules/<id>/menu.json`
+  (`{"tooltips": {key: text}, "blurbs": {tab class: text}}`), read the first time a hover is asked (`ctx.menu(resource)`; a
+  `ctx.tooltip` call wins over it). Moved by script from `SettingTooltipsData`, `SettingTooltipsMining3` and `CardBlurbsData`.
+- The three modules still `require` legacy: modcheck `mining -> legacy` is 50 classes naming 90 (islands, pathfinding, scoreboard,
+  rngmeter, auction, dungeonalerts/SecretSound, relay...), `foraging -> legacy` 10/20, `gardenplotmenu -> legacy` 1/2; they fall
+  away with the libraries. Nothing in core or legacy names them any more. The config file prefix rows in `ModPaths` and the HUD
+  ids in `HudInGameRenderer` stay central (data only; the paths must be known at the early config migration).
+- Registration now happens at the end of boot (after every legacy feature), not in the middle of `Killer560ModClient`.
+- Testkit 1206-logic-feature-modules (module present = category, hooks and hover text present; absent = none); the jar without
+  all three is the testing jar.
 
 ## Feature modules (modsplit-leaves-b-1206)
 

@@ -25,8 +25,8 @@ public final class ModuleContext {
     final Map<String, List<Supplier<BaseTab>>> cards = new LinkedHashMap<>();
     final List<Runnable> configs = new ArrayList<>();
     final List<Runnable> derived = new ArrayList<>();
-    final Map<String, String> tooltips = new LinkedHashMap<>();
-    final Map<String, String> blurbs = new LinkedHashMap<>();
+    private final Map<String, String> tooltips = new LinkedHashMap<>();
+    private final Map<String, String> blurbs = new LinkedHashMap<>();
     final Map<String, String> aliases = new LinkedHashMap<>();
     final Map<String, String> commands = new LinkedHashMap<>();
     final Map<String, String> paths = new LinkedHashMap<>();

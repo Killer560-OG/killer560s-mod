@@ -1,4 +1,4 @@
-package com.killer560.hub.relay.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ProfileKeyPairManager;

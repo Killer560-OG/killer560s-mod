@@ -11,7 +11,7 @@
     "except": "core",
     "classes": ["gui/CapeDesignerScreen", "gui/profit/ProfitSources", "gui/profit/FloorRates",
                 "gui/profit/BestFloorProfitScreen", "gui/profit/ExperimentsProfitScreen",
-                "gui/profit/BazaarFlipProfitScreen", "gui/profit/MiningProfitScreen", "gui/profit/NucleusProfitScreen"]
+                "gui/profit/BazaarFlipProfitScreen"]
   },
   "requires": ["core"]
 }

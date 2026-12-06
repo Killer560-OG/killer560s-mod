@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.util.RemoveFor20;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -44,14 +43,7 @@ public final class MenuCategories {
         FolderTab hud = new HudElementsTab();
         FolderTab helpers = new HelpersTab();
         FolderTab dungeon = new DungeonTab();
-        // Not in a testing jar (RemoveFor20): no Mining or Foraging category, no card.
-        List<FolderTab> folders = new ArrayList<>(List.of(general, display, chat, social, cosmetics, items, hud, helpers, dungeon));
-        FolderTab mining = RemoveFor20.ACTIVE ? new MiningQolTab() : null;
-        FolderTab foraging = RemoveFor20.ACTIVE ? new ForagingTab() : null;
-        if (RemoveFor20.ACTIVE) {
-            folders.add(mining);
-            folders.add(foraging);
-        }
+        List<FolderTab> folders = List.of(general, display, chat, social, cosmetics, items, hud, helpers, dungeon);
         remember(home, home.name);
         remember(profiles, profiles.name);
         for (FolderTab t : folders) {
@@ -66,8 +58,6 @@ public final class MenuCategories {
         }
 
         List<BaseTab> dungeons = take(pool, dungeon.subTabs());
-        List<BaseTab> miningList = RemoveFor20.ACTIVE ? take(pool, mining.subTabs()) : List.of();
-        List<BaseTab> foragingList = RemoveFor20.ACTIVE ? take(pool, foraging.subTabs()) : List.of();
         List<BaseTab> hudList = new ArrayList<>();
         // Gather the HUD tabs; the order they are shown in is the alphabetical one cheatLast gives every category.
         for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class, StorageOverlayTab.class,
@@ -95,9 +85,12 @@ public final class MenuCategories {
         List<BaseTab> top = new ArrayList<>();
         top.add(home);
         top.add(new CategoryTab("Dungeons", "⚔", cheatLast(withModules(dungeons, "Dungeons"))));
-        if (RemoveFor20.ACTIVE) {
-            top.add(new CategoryTab("Mining", "⛏", cheatLast(withModules(miningList, "Mining"))));
-            top.add(new CategoryTab("Foraging", "☘", cheatLast(withModules(foragingList, "Foraging"))));
+        // Mining and Foraging exist only while their modules supply cards.
+        for (String[] c : new String[][]{{"Mining", "⛏"}, {"Foraging", "☘"}}) {
+            List<BaseTab> cards = withModules(List.of(), c[0]);
+            if (!cards.isEmpty()) {
+                top.add(new CategoryTab(c[0], c[1], cheatLast(cards)));
+            }
         }
         top.add(new CategoryTab("HUD", "▣", cheatLast(withModules(hudList, "HUD"))));
         top.add(new CategoryTab("Chat", "✉", cheatLast(withModules(chatList, "Chat"))));

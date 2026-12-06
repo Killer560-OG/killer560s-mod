@@ -93,17 +93,8 @@ public final class CommissionMenuHighlight {
 
     public static void drawSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (!highlighted(screen, slot)) return;
-        drawGreen(graphics, slot.x, slot.y, FILL, BORDER);
+        com.killer560.hub.util.SlotBox.draw(graphics, slot.x, slot.y, FILL, BORDER);
         drawn++;
-    }
-
-    /** A filled 16x16 slot with a 1 px border inside it (shared with the loadout highlight). */
-    public static void drawGreen(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
-        graphics.fill(x, y, x + 16, y + 16, fill);
-        graphics.fill(x, y, x + 16, y + 1, border);
-        graphics.fill(x, y + 15, x + 16, y + 16, border);
-        graphics.fill(x, y + 1, x + 1, y + 15, border);
-        graphics.fill(x + 15, y + 1, x + 16, y + 15, border);
     }
 
     private static long drawn;

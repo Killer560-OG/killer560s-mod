@@ -1,0 +1,37 @@
+{
+  "id": "foraging",
+  "name": "Foraging",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Foraging",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "foraging"
+    ],
+    "classes": [
+      "gui/tab/AgathaContestOverlayTab",
+      "gui/tab/BeaconReadyAlertTab",
+      "gui/tab/BeaconTunerTab",
+      "gui/tab/BeeheemothHighlightTab",
+      "gui/tab/ForagingTab",
+      "gui/tab/InvisibugHighlightTab",
+      "gui/tab/SweepOptimalTab",
+      "gui/tab/SweepOverlayTab",
+      "gui/tab/TreeGiftMessagesTab",
+      "gui/tab/TreeRegenTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/foraging/**"
+  ],
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.foraging.ForagingModule",
+  "omitFrom": [
+    "testing"
+  ]
+}

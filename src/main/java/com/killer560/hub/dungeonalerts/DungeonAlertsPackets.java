@@ -40,9 +40,7 @@ public final class DungeonAlertsPackets {
         for (Consumer<ClientboundSoundPacket> reader : com.killer560.hub.util.ReaderHooks.SOUND) {
             guard("sound/reader", reader, packet);
         }
-        if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-            guard("sound/beacontuner", com.killer560.hub.foraging.BeaconTuner::onSoundPacket, packet);
-        }
+        guard("sound/beacontuner", com.killer560.hub.util.ForagingHooks.beaconSound, packet);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             guard("sound/harp", com.killer560.hub.islands.AutoHarpFeature::onSound, packet);
         }

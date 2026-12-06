@@ -1,0 +1,28 @@
+{
+  "id": "gardenplotmenu",
+  "name": "Garden Plot Menu",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "gardenplotmenu"
+    ],
+    "classes": [
+      "gui/tab/GardenPlotMenuTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/gardenplotmenu/**"
+  ],
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.gardenplotmenu.GardenPlotMenuModule",
+  "omitFrom": [
+    "testing"
+  ]
+}
