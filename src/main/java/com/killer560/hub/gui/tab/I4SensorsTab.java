@@ -24,7 +24,7 @@ public class I4SensorsTab extends BaseTab {
     /** ON while any of its features is, OFF only when all are: the Solver, Auto i4 and I4 Leap are separate features. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, "Solver", "Auto i4", "I4 Leap");
+        return switchRows(built, "Solver", "I4 Solved Popup", "Auto i4", "I4 Leap");
     }
 
     @Override
@@ -61,7 +61,17 @@ public class I4SensorsTab extends BaseTab {
                         cfg.save();
                     }));
                 }).bounds(col2bX, y, col2W, 18).build());
-        y += 28;
+        y += 22;
+
+        widgets.add(onOffButton("I4 Solved Popup", cfg::isSolvedPopup, cfg::setSolvedPopup, cfg::save,
+                requestRebuild, col2aX, y, col2W, 18));
+        y += 22;
+        if (cfg.isSolvedPopup() || isSearchScan()) {
+            widgets.add(onOffButton("Bers Only", cfg::isSolvedPopupBersOnly, cfg::setSolvedPopupBersOnly, cfg::save,
+                    null, col2aX, y, col2W, 18));
+            y += 22;
+        }
+        y += 6;
 
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return widgets;

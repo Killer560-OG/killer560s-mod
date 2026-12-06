@@ -2318,6 +2318,8 @@ final class SettingTooltipsData {
         d.put("held item transform/y rotation", "Turns the held item left or right, -180 to 180 degrees.");
         d.put("held item transform/z rotation", "Rolls the held item sideways, -180 to 180 degrees.");
         d.put("held item transform/reset to defaults", "Puts every slider and option on this page back to normal.");
+        d.put("sharp shooter (i4)/i4 solved popup", "Shows a title on screen when the i4 device is completed.");
+        d.put("sharp shooter (i4)/bers only", "Shows the I4 Solved popup only when you play the Berserker class.");
         d.put("sharp shooter (i4)/solver", "Highlights the i4 blocks you have hit, in Hit Color.");
         d.put("sharp shooter (i4)/mode", "Rotate turns your camera to each target before shooting; No Rotate only sends the aim with the shot (cheat build only).");
         d.put("sharp shooter (i4)/weapon", "Which bow Auto i4 uses: Terminator or Machine Gun Shortbow (cheat build only).");

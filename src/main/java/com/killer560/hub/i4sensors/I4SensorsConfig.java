@@ -85,6 +85,8 @@ public final class I4SensorsConfig {
     public static final int DEFAULT_HIT_COLOR = 0xFFFF8000;
     private int solverHitColor = DEFAULT_HIT_COLOR;
     private boolean solverShowPredictions = false;
+    private boolean solvedPopup = false;
+    private boolean solvedPopupBersOnly = false;
     private boolean autoI4Enabled = false;
     // Same Rotate / No Rotate split as Simon Says: Rotate turns the
     // real camera to each target before shooting; No Rotate aims server-side only for the shot.
@@ -145,6 +147,8 @@ public final class I4SensorsConfig {
         }
         cfg.solverHitColor = ConfigJson.getInt(obj, "solverHitColor", DEFAULT_HIT_COLOR);
         cfg.solverShowPredictions = ConfigJson.getBool(obj, "solverShowPredictions", false);
+        cfg.solvedPopup = ConfigJson.getBool(obj, "solvedPopup", false);
+        cfg.solvedPopupBersOnly = ConfigJson.getBool(obj, "solvedPopupBersOnly", false);
         cfg.autoI4Enabled = ConfigJson.getBool(obj, "autoI4Enabled", false);
         cfg.autoI4Rotate = ConfigJson.getBool(obj, "autoI4Rotate", true);
         cfg.setAutoI4RotationTimeMs(ConfigJson.getInt(obj, "autoI4RotationTimeMs", 170));
@@ -178,6 +182,8 @@ public final class I4SensorsConfig {
         obj.addProperty("solverColor", solverColor);
         obj.addProperty("solverHitColor", solverHitColor);
         obj.addProperty("solverShowPredictions", solverShowPredictions);
+        obj.addProperty("solvedPopup", solvedPopup);
+        obj.addProperty("solvedPopupBersOnly", solvedPopupBersOnly);
         obj.addProperty("autoI4Enabled", autoI4Enabled);
         obj.addProperty("autoI4Rotate", autoI4Rotate);
         obj.addProperty("autoI4RotationTimeMs", autoI4RotationTimeMs);
@@ -245,6 +251,22 @@ public final class I4SensorsConfig {
 
     public void setSolverShowPredictions(boolean on) {
         this.solverShowPredictions = on;
+    }
+
+    public boolean isSolvedPopup() {
+        return solvedPopup && com.killer560.hub.util.SkyblockGate.allows();
+    }
+
+    public void setSolvedPopup(boolean on) {
+        this.solvedPopup = on;
+    }
+
+    public boolean isSolvedPopupBersOnly() {
+        return solvedPopupBersOnly;
+    }
+
+    public void setSolvedPopupBersOnly(boolean on) {
+        this.solvedPopupBersOnly = on;
     }
 
     public void setSolverEnabled(boolean solverEnabled) {

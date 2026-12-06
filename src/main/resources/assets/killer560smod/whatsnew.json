@@ -15,7 +15,8 @@
      "Menu cleanup under the hood: Chat History, Peek Chat, Screenshot Copy, Click Translate, Chat Tabs, Chat Channel and Voice To Text now load as their own modules; nothing changes in the game.",
      "Menu search ignores spaces and dashes in names (auto pilot finds Autopilot) and finds features and settings you misspell by a letter or two, listed after exact matches.",
      "Auto Routes warps and Zero Ping Etherwarp Aimed Warps no longer risk an anticheat flag when a warp's aim turn repeats the turn before a recent click: the aim is moved a few hundredths of a degree before the use is sent and stays on its block. An Auto Routes warp also waits a tick for your own queued right click instead of going out before it.",
-     "Blood Camp Trigger Bot sends no attack while you hold an ability item (Ice Spray Wand, Last Breath, Ragnarok Axe, Gyrokinetic Wand, staffs, any bow that is not a shortbow), and Best Weapon does not swap away from it."
+     "Blood Camp Trigger Bot sends no attack while you hold an ability item (Ice Spray Wand, Last Breath, Ragnarok Axe, Gyrokinetic Wand, staffs, any bow that is not a shortbow), and Best Weapon does not swap away from it.",
+     "Sharp Shooter (i4) has a new I4 Solved Popup switch, off by default, that shows a title when the i4 device is completed, and a Bers Only switch that shows it only when you play Berserker."
     ]
    }
   ]

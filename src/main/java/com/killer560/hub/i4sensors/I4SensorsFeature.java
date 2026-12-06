@@ -18,6 +18,8 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * "I4" (the F7/M7 P3 section-4 arrow device right before Necron's P4) shared state: whether the player is near
@@ -42,6 +44,8 @@ public final class I4SensorsFeature {
     /** Storm's death line to Goldor's (P3's start): 64 server ticks, shared with Tick Timers' Goldor "Start:". */
     static final long STORM_TO_GOLDOR_MS = com.killer560.hub.ticktimers.TickTimersFeature.GOLDOR_START_TICKS * 50L;
 
+    private static final Pattern DEVICE_DONE = Pattern.compile("^([A-Za-z0-9_]{1,16}) completed a device! \\(\\d/\\d\\)(?:\\s.*)?$");
+    private static int solvedPopups;
     private static boolean near = false;
 
     // Timeline: persists across sessions within a world, reset on world change.
@@ -70,6 +74,7 @@ public final class I4SensorsFeature {
         if (!isOnDungeonServer(client)) {
             return;
         }
+        onDeviceLine(client, plain);
         if (plain.equals(STORM_DEATH_LINE)) {
             stormDeathAtMs = System.currentTimeMillis();
             stormDeathClientTick = clientTick;
@@ -79,6 +84,35 @@ public final class I4SensorsFeature {
         if (plain.equals(GOLDOR_START_LINE) && stormDeathClientTick >= 0) {
             goldorLineClientTick = clientTick;
         }
+    }
+
+    /** "I4 Solved Popup": a "name completed a device!" line from a player standing on the i4 pad is the i4 device (the other devices are elsewhere). */
+    public static void onDeviceLine(Minecraft client, String plain) {
+        I4SensorsConfig cfg = I4SensorsConfig.getInstance();
+        if (!cfg.isSolvedPopup() || client.level == null || !plain.endsWith(")") || !plain.contains(" completed a device! (")) {
+            return;
+        }
+        Matcher m = DEVICE_DONE.matcher(plain);
+        if (!m.matches()) {
+            return;
+        }
+        if (cfg.isSolvedPopupBersOnly() && com.killer560.hub.leapmenu.PartyTracker.selfClass() != com.killer560.hub.dungeonclass.DungeonClass.BERSERKER) {
+            return;
+        }
+        for (net.minecraft.world.entity.player.Player p : client.level.players()) {
+            if (p.getGameProfile().name().equals(m.group(1))) {
+                if (isOnDevice(p.position())) {
+                    solvedPopups++;
+                    com.killer560.hub.dungeonalerts.DungeonAlertsFeature.showTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
+                }
+                return;
+            }
+        }
+    }
+
+    /** For the testkit: popups shown since the client started. */
+    public static int solvedPopups() {
+        return solvedPopups;
     }
 
     private static void tick() {
