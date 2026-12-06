@@ -1280,6 +1280,20 @@ public final class AutoClearFeature {
         return true;
     }
 
+    /** The target died: counted once, before anything else reads the room (the map's clear can come on that same tick). */
+    private static void countTargetKill(Minecraft client) {
+        if (targetId >= 0) {
+            Entity previous = client.level.getEntity(targetId);
+            if (previous == null || !previous.isAlive()) {
+                mobsKilled++;
+                killsInRoom++;
+                RoomClock.kill();
+                LOGGER.info("[AutoClear] {} in {} is dead ({} starred kill(s) this run)", targetName, roomName, mobsKilled);
+                targetId = -1;
+            }
+        }
+    }
+
     private static void decide(Minecraft client, LocalPlayer player) {
         bodyWanted = false;
         DungeonLayout layout = DungeonLayout.capture();
@@ -1297,6 +1311,7 @@ public final class AutoClearFeature {
 
         int room = AutoClearTargets.roomByName(layout, roomName);
         if (room >= 0 && AutoClearTargets.isCleared(layout, room) && !princeHolds(client, layout, room)) {
+            countTargetKill(client);
             roomsCleared++;
             RoomClock.end("cleared");
             LOGGER.info("[AutoClear] room cleared: {}{}", roomName, AutoClearTargets.isClearedOnMap(layout, room) ? ""
@@ -1340,16 +1355,7 @@ public final class AutoClearFeature {
             return;
         }
 
-        if (targetId >= 0) {
-            Entity previous = client.level.getEntity(targetId);
-            if (previous == null || !previous.isAlive()) {
-                mobsKilled++;
-                killsInRoom++;
-                RoomClock.kill();
-                LOGGER.info("[AutoClear] {} in {} is dead ({} starred kill(s) this run)", targetName, roomName, mobsKilled);
-                targetId = -1;
-            }
-        }
+        countTargetKill(client);
         if (oneTapStep(client, player)) {
             return;
         }

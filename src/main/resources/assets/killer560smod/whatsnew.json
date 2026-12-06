@@ -20,7 +20,8 @@
      "Under the hood: Quiver Display, Real Time, Custom Crosshair and Advanced Position are now separate modules that register themselves, a step toward picking your own features; nothing changes in game.",
      "Under the hood: Dark Mode, Freelook, Video Browser, Zoom and Session Recorder are now separate modules that register themselves, a step toward picking your own features; nothing changes in game.",
      "Under the hood: Ability Cooldowns and Performance HUD are now separate modules that register themselves, a step toward picking your own features; nothing changes in game.",
-     "Under the hood: Mining, Foraging and Garden Plot Menu are now their own modules and can be left out of a build; nothing changes for players. Contains modsplit-3d-1206 and modsplit-3c-1205."
+     "Under the hood: Mining, Foraging and Garden Plot Menu are now their own modules and can be left out of a build; nothing changes for players. Contains modsplit-3d-1206 and modsplit-3c-1205.",
+     "Auto Clear counts the starred kill whose death clears the room on the same tick, so the room time line no longer reads one kill short."
     ]
    }
   ]
