@@ -19,6 +19,25 @@ final class BloodWeapon {
     private BloodWeapon() {
     }
 
+    /**
+     * Items held for their ability, never to hit blood mobs with (killer560, 2026-12-04: "will not attack the things if I
+     * am holding things like Ice Spray, Last Breath, Ragnarok Axe, a gyro"): Trigger Bot sends no attack while one is in
+     * hand. By SkyBlock id ("STARRED_" stripped); any bow that is not a shortbow is held back too (its click is no melee hit).
+     */
+    private static final java.util.Set<String> UTILITY = java.util.Set.of("ICE_SPRAY_WAND", "LAST_BREATH", "RAGNAROCK_AXE",
+            "GYROKINETIC_WAND", "BONZO_STAFF", "JERRY_STAFF", "FIRE_VEIL_WAND", "FIRE_FREEZE_STAFF");
+
+    static boolean isUtility(ItemStack s) {
+        if (s == null || s.isEmpty()) {
+            return false;
+        }
+        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(s);
+        if (id != null && UTILITY.contains(id.startsWith("STARRED_") ? id.substring(8) : id)) {
+            return true;
+        }
+        return (s.is(Items.BOW) || s.is(Items.CROSSBOW)) && !com.killer560.hub.util.AttackCooldown.isShortbow(s);
+    }
+
     /** The hotbar slot to hold (the held one on a tie), or -1 when no slot holds a weapon. */
     static int bestSlot(Player player) {
         int held = player.getInventory().getSelectedSlot();

@@ -842,7 +842,8 @@ public final class BloodCampFeature {
         double clickBelow = triggerTargetTicks(cfg, client);
         hitSound(cfg, now, clickBelow, killTimerOpen);
         boolean triggerBotUsable = cfg.isTriggerBotEnabled() && inRoom
-                && !com.killer560.hub.util.ActionGate.containerScreenOpen(client);
+                && !com.killer560.hub.util.ActionGate.containerScreenOpen(client)
+                && !BloodWeapon.isUtility(client.player.getMainHandItem());
         lastTriggerUsable = triggerBotUsable;
         if (triggerBotUsable != lastTriggerUsableLogged) {
             lastTriggerUsableLogged = triggerBotUsable;
@@ -1930,6 +1931,9 @@ public final class BloodCampFeature {
         }
         weaponLastHeld = held;
         int best = BloodWeapon.bestSlot(client.player);
+        if (BloodWeapon.isUtility(client.player.getMainHandItem())) {
+            return; // an ability item in hand stays in hand
+        }
         if (now < weaponYieldUntil || best < 0 || best == held || com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             return;
         }
