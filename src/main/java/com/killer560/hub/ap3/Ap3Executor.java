@@ -5458,7 +5458,7 @@ public final class Ap3Executor {
                     stepTicks, com.killer560.hub.blink.BlinkCharge.settling() ? "Blink settles after a teleport"
                             : !player.onGround() ? "in the air" : "moving or acting");
         }
-        if (bank >= want) {
+        if (bank >= want || terminalDoneBehind(node)) {
             Vec3 v = player.getDeltaMovement();
             LOGGER.info("[AP3] blinkcharge #{}: charged - {} tick(s) banked after {} tick(s) on the node, at {}, velocity "
                     + "({}, {}, {}){}; the route moves on with the bank kept", number(node), bank, stepTicks,
@@ -5506,6 +5506,18 @@ public final class Ap3Executor {
                 }
             }
         }
+    }
+
+    /**
+     * The terminal this charge sits beside is done (Term Aura's, the TERMINAL node follows): the charge ends with what it
+     * holds, so the release behind the terminal goes the tick it completes, never after a wait for a full bank (killer560,
+     * 2026-12-03: "if the terminal finishes, the tick that it finishes, it will blink out of the terminal, even if the charge
+     * isn't full").
+     */
+    private static boolean terminalDoneBehind(Ap3Node node) {
+        int i = chain == null ? -1 : chain.nodes().indexOf(node);
+        return i >= 0 && i + 1 < chain.nodes().size() && chain.nodes().get(i + 1).type == Ap3Node.Type.TERMINAL
+                && termAuraOpenedAt >= 0 && selfCompletions > termAuraOpenedAt;
     }
 
     /** A wait is queued behind this charge: momentum cannot be kept into a wait, so the charge brakes first and he waits where it banked. */

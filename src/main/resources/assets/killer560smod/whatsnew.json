@@ -25,7 +25,8 @@
      "Party Commands: your own !reinv while someone else leads now always leaves the party and accepts that leader's next invite; the Leave And Rejoin When Not Leader switch and Reparty's Leave On !reinv are gone. A !reinv with the leader unknown logs why nothing happened.",
      "Party Interop: Odin's map sync connection. Teammates' found secrets and room places reach you from the start of a run on every floor, and your own room and found-secrets count go out the same way (with Party Dungeon Data sharing on).",
      "Interactive Map: fixed size (no scroll zoom), a Player row showing your own head or arrow, plain-word controls with your real binds in aligned columns, S+ secrets beside its label",
-     "Auto Routes: when a server push breaks a chain of etherwarps, the warp that never landed fires again from where you were put instead of the route standing still."
+     "Auto Routes: when a server push breaks a chain of etherwarps, the warp that never landed fires again from where you were put instead of the route standing still.",
+     "AP3: a Blink Charge behind a terminal now ends and releases the tick the terminal is done, with whatever it has banked, instead of waiting for a full bank."
     ]
    }
   ]
