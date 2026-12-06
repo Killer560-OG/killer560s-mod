@@ -147,8 +147,11 @@ public class ModScreen extends Screen {
     private final List<Result> results = new ArrayList<>();
     private int paletteSel = 0;
     private int paletteScroll = 0;
+    /** How many of {@link #results} are features (they come first); the rest are settings (searchsplit-1202). */
+    private int palFeatures = 0;
     private int palX, palY, palW, palRowsY, palRows;
     private static final int PAL_ROW = 16;
+    private static final int PAL_HEAD_FEATURES = -1, PAL_HEAD_SETTINGS = -2;
 
     // ---- links (the ones the mod already publishes) -----------------------------------------------------------------
     public static final String DISCORD_URL = "https://discord.gg/hkQMF5fE84";
@@ -1270,7 +1273,7 @@ public class ModScreen extends Screen {
             layoutPalette();
         }
         if (paletteOpen && inside(mouseX, mouseY, palX, palY, palW, palRowsY + palRows * PAL_ROW - palY + 4)) {
-            int max = Math.max(0, results.size() - palRows);
+            int max = Math.max(0, palRowCount() - palRows);
             paletteScroll = Math.max(0, Math.min(max, paletteScroll - (int) Math.signum(scrollY)));
             return true;
         }
@@ -1346,10 +1349,12 @@ public class ModScreen extends Screen {
     }
 
     private void keepPaletteSelVisible() {
-        if (paletteSel < paletteScroll) {
-            paletteScroll = paletteSel;
-        } else if (palRows > 0 && paletteSel >= paletteScroll + palRows) {
-            paletteScroll = paletteSel - palRows + 1;
+        int row = palRowOf(paletteSel);
+        int top = paletteSel == 0 || paletteSel == palFeatures ? row - 1 : row; // keep the group header in view
+        if (top < paletteScroll) {
+            paletteScroll = top;
+        } else if (palRows > 0 && row >= paletteScroll + palRows) {
+            paletteScroll = row - palRows + 1;
         }
     }
 
@@ -1906,6 +1911,7 @@ public class ModScreen extends Screen {
      *  once per search and kept, so a keystroke does not rebuild every tab. */
     private void computeResults() {
         results.clear();
+        palFeatures = 0;
         FeatureCards.invalidate();
         if (searchQuery.isBlank()) {
             MenuSearch.invalidate();
@@ -1914,7 +1920,36 @@ public class ModScreen extends Screen {
         for (MenuSearch.Hit h : MenuSearch.search(searchQuery, allLeaves(), ModScreen::hiddenByStreamer)) {
             results.add(new Result(h.tab(), h.label(), h.feature(),
                     h.feature() ? where(h.tab()) : where(h.tab()) + " › " + h.tab().name));
+            if (h.feature()) {
+                palFeatures++; // MenuSearch lists every feature before the first setting
+            }
         }
+    }
+
+    // The palette shows "Features", then "Settings inside features"; a header shows only with rows under it. Display
+    // rows are derived from the counts, so nothing is built per frame (searchsplit-1202).
+    private int palRowCount() {
+        int ns = results.size() - palFeatures;
+        return (palFeatures > 0 ? 1 + palFeatures : 0) + (ns > 0 ? 1 + ns : 0);
+    }
+
+    /** The result on display row d, {@link #PAL_HEAD_FEATURES} or {@link #PAL_HEAD_SETTINGS} for a header. */
+    private int palResultAt(int d) {
+        if (palFeatures > 0) {
+            if (d == 0) {
+                return PAL_HEAD_FEATURES;
+            }
+            d--;
+        }
+        if (d < palFeatures) {
+            return d;
+        }
+        d -= palFeatures;
+        return d == 0 ? PAL_HEAD_SETTINGS : palFeatures + d - 1;
+    }
+
+    private int palRowOf(int idx) {
+        return (palFeatures > 0 ? 1 : 0) + idx + (idx >= palFeatures ? 1 : 0);
     }
 
     private static String where(BaseTab leaf) {
@@ -1946,9 +1981,10 @@ public class ModScreen extends Screen {
         if (my < palRowsY) {
             return true;
         }
-        int i = paletteScroll + (int) ((my - palRowsY) / PAL_ROW);
+        int d = paletteScroll + (int) ((my - palRowsY) / PAL_ROW);
+        int i = d < palRowCount() ? palResultAt(d) : PAL_HEAD_FEATURES;
         if (i < 0 || i >= results.size()) {
-            return true;
+            return true; // a header or empty space
         }
         Result r = results.get(i);
         clickSound();
@@ -2652,7 +2688,7 @@ public class ModScreen extends Screen {
         palX = panelX + (panelW - palW) / 2;
         palY = headerY + headerH + 3;
         int maxRows = Math.max(3, (panelY + panelH - 20 - (palY + 20)) / PAL_ROW);
-        palRows = Math.min(maxRows, Math.max(1, results.size()));
+        palRows = Math.min(maxRows, Math.max(1, palRowCount()));
         palRowsY = palY + 18;
     }
 
@@ -2675,10 +2711,18 @@ public class ModScreen extends Screen {
         MenuStyle.bevel(r, palX, palY, palW, palH, MenuStyle.DRAWER_TOP, MenuStyle.DRAWER_BOTTOM);
         r.fill(palX + 1, palY + 1, palX + palW - 1, palY + 16, MenuStyle.WELL_DEEP);
         r.fill(palX + 1, palY + 16, palX + palW - 1, palY + 17, MenuStyle.BLACK);
-        int shown = Math.min(palRows, results.size() - paletteScroll);
+        int shown = Math.min(palRows, palRowCount() - paletteScroll);
         for (int i = 0; i < shown; i++) {
-            int idx = paletteScroll + i;
+            int idx = palResultAt(paletteScroll + i);
             int ry = palRowsY + i * PAL_ROW;
+            if (idx < 0) {
+                r.fill(palX + 1, ry, palX + palW - 1, ry + PAL_ROW, MenuStyle.WELL_DEEP);
+                r.fill(palX + 1, ry + PAL_ROW - 1, palX + palW - 1, ry + PAL_ROW, MenuStyle.BLACK);
+                if (idx == PAL_HEAD_SETTINGS && paletteScroll + i > 0) {
+                    r.fill(palX + 1, ry, palX + palW - 1, ry + 2, MenuStyle.OR);
+                }
+                continue;
+            }
             boolean hover = inside(mouseX, mouseY, palX, ry, palW, PAL_ROW);
             if (hover && mouseMoved) {
                 paletteSel = idx;
@@ -2695,27 +2739,36 @@ public class ModScreen extends Screen {
             }
         }
         MenuStyle.scrollbar(r, palX + palW - 5, palRowsY, palRows * PAL_ROW, paletteScroll,
-                Math.max(0, results.size() - palRows), palRows);
+                Math.max(0, palRowCount() - palRows), palRows);
         r.submit();
         String head = results.isEmpty() ? "No features or settings match \"" + searchQuery + "\""
                 : results.size() + " result" + (results.size() == 1 ? "" : "s") + " for \"" + searchQuery + "\"";
         MenuStyle.text(g, MenuStyle.ellipsize(head, palW - 120), palX + 8, palY + 5, MenuStyle.DIM);
         MenuStyle.flat(g, "↑↓  Enter opens", palX + palW - 8 - font.width("↑↓  Enter opens"), palY + 5, MenuStyle.DIM2);
         for (int i = 0; i < shown; i++) {
-            int idx = paletteScroll + i;
+            int idx = palResultAt(paletteScroll + i);
             int ry = palRowsY + i * PAL_ROW;
+            if (idx < 0) {
+                boolean feat = idx == PAL_HEAD_FEATURES;
+                String hn = feat ? "Features" : "Settings inside features";
+                String cnt = String.valueOf(feat ? palFeatures : results.size() - palFeatures);
+                MenuStyle.text(g, hn, palX + 8, ry + 4, feat ? MenuStyle.OR2 : MenuStyle.DIM);
+                MenuStyle.flat(g, cnt, palX + palW - 12 - font.width(cnt), ry + 4, MenuStyle.DIM2);
+                continue;
+            }
             Result res = results.get(idx);
             boolean sel = idx == paletteSel;
+            int ind = res.feature() ? 0 : 12; // settings sit indented under their header, dimmer, with no switch
             int right = palX + palW - 8 - (res.feature() && FeatureCards.state(res.tab()) != null ? MenuStyle.SWITCH_W + 8 : 0);
             String where = res.where();
             int whereW = Math.min(font.width(where), palW / 3);
             where = MenuStyle.ellipsize(where, whereW);
             MenuStyle.flat(g, where, right - font.width(where), ry + 4, MenuStyle.DIM2);
-            MenuStyle.text(g, res.feature() ? "★" : "⚙", palX + 8, ry + 4, res.feature() ? MenuStyle.OR2 : MenuStyle.DIM2);
+            MenuStyle.text(g, res.feature() ? "★" : "⚙", palX + 8 + ind, ry + 4, res.feature() ? MenuStyle.OR2 : MenuStyle.DIM2);
             int nameColour = res.tab().isCheatOnly() && res.feature() ? MenuStyle.RED_TITLE
-                    : (sel ? MenuStyle.OR : MenuStyle.TXT);
-            String label = MenuStyle.ellipsize(res.label(), right - font.width(where) - 10 - (palX + 22));
-            MenuStyle.text(g, label, palX + 22, ry + 4, nameColour);
+                    : (sel ? MenuStyle.OR : res.feature() ? MenuStyle.TXT : MenuStyle.DIM);
+            String label = MenuStyle.ellipsize(res.label(), right - font.width(where) - 10 - (palX + 22 + ind));
+            MenuStyle.text(g, label, palX + 22 + ind, ry + 4, nameColour);
         }
     }
 

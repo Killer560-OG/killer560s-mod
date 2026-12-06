@@ -45,7 +45,8 @@
      "Dungeon Autopilot no longer picks a trap room route that needs an item missing from your hotbar, and says once which item; Auto Routes sends a refused etherwarp once more for a node with no recorded landing",
      "Inventory Equipment: four slots beside your own inventory show the equipment you wear; a click sends /stats (off by default, Items)",
      "Water Board: after the sim builds a new board the solver waits a second before reading it, so it no longer pairs the new marker with the old board's wool.",
-     "Zero Ping Etherwarp: new Mana Gate (no predicted landing for a warp your mana cannot pay for), Camera Delay (0 to 100 ms before the view jumps to the predicted landing) and Show Player At Landing (your own model drawn at the predicted landing in third person); all off by default."
+     "Zero Ping Etherwarp: new Mana Gate (no predicted landing for a warp your mana cannot pay for), Camera Delay (0 to 100 ms before the view jumps to the predicted landing) and Show Player At Landing (your own model drawn at the predicted landing in third person); all off by default.",
+     "Mod menu search: results are split into a Features group (with their switches) and a Settings inside features group, each under its own header, with the settings indented, dimmer and without a switch."
     ]
    }
   ]
