@@ -37,7 +37,8 @@
      "Testkit: the Split Timers layout case sets the lag count the way the mod now keeps it.",
      "Dungeons Autopilot (Solo) no longer calls its plan used up when a key room's key has not shown yet: it waits a moment for the key instead of taking a crypt trip and then sweeping every room behind the wither door",
      "Blood Rush Helper: new Dungeon Map Mini Boss switch (off by default) marks on the Dungeon Map and the Interactive Map where the miniboss of a big room will stand, in the room's real rotation; never ordinary mobs, and gone once the room is cleared or the miniboss is dead.",
-     "Testkit: the AH Price Buttons cases say that nothing was checked on a machine whose clipboard cannot be written, instead of failing."
+     "Testkit: the AH Price Buttons cases say that nothing was checked on a machine whose clipboard cannot be written, instead of failing.",
+     "Testkit: the Auto Clear arrival wait case skips rooms behind a keyless wither door and counts trips that stand by a room's spawn spots"
     ]
    }
   ]
