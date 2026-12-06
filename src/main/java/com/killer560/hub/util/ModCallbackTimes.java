@@ -1,11 +1,11 @@
-package com.killer560.hub.lagdisplay;
+package com.killer560.hub.util;
 
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
  * The mod's own share of one frame, per callback: an always-on fixed-array cousin of {@code perfprobe/PerfProbe}. Only
- * while {@link FrameStats} is measuring ({@link #active}), every tick handler wrapped by {@code util/FeatureGuard} and
+ * while {@code FrameStats} is measuring ({@link #active}), every tick handler wrapped by {@code util/FeatureGuard} and
  * every HUD element drawn by {@code HudElementRegistry.drawAt} adds its wall time to a slot.
  *
  * <p>Two nanoTime calls and an array add per call, no allocation; inactive: one boolean read. Render thread only.
@@ -13,7 +13,7 @@ import java.util.Map;
  */
 public final class ModCallbackTimes {
 
-    /** Set by {@link FrameStats} at each frame start; read by every wrapper first. */
+    /** Set by {@code FrameStats} at each frame start; read by every wrapper first. */
     public static boolean active;
 
     private static final int MAX_SLOTS = 1024;
@@ -30,7 +30,7 @@ public final class ModCallbackTimes {
     private ModCallbackTimes() {
     }
 
-    static String ms(long ns) {
+    public static String ms(long ns) {
         long tenths = (ns + 50_000L) / 100_000L;
         return tenths / 10 + "." + tenths % 10 + " ms";
     }
@@ -74,7 +74,7 @@ public final class ModCallbackTimes {
     }
 
     /** Frame start (render thread): forget the last frame's slots. */
-    static void beginFrame(boolean on) {
+    public static void beginFrame(boolean on) {
         renderThread = Thread.currentThread();
         for (int i = 0; i < touchedCount; i++) {
             int s = TOUCHED[i];
@@ -86,7 +86,7 @@ public final class ModCallbackTimes {
     }
 
     /** The {@code n} slowest callbacks of the frame now ending, as "name 12.3 ms" (allocates; stutter frames only). */
-    static String top(int n) {
+    public static String top(int n) {
         StringBuilder sb = new StringBuilder();
         long total = 0;
         boolean[] used = new boolean[touchedCount];

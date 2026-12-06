@@ -1,0 +1,21 @@
+{
+  "id": "lagdisplay",
+  "name": "Performance HUD",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "lagdisplay"
+    ],
+    "classes": [
+      "gui/tab/LagDisplayTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.lagdisplay.LagDisplayModule"
+}

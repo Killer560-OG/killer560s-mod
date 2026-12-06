@@ -29,6 +29,9 @@ public final class WindowModeFeature {
 
     private static boolean appliedStartupState = false;
 
+    /** What the real window is currently set to; a profile apply compares the reloaded config with it. */
+    private static boolean borderless;
+
     private WindowModeFeature() {
     }
 
@@ -48,11 +51,11 @@ public final class WindowModeFeature {
      *  a different borderless setting, puts the real window into that state so the next toggle doesn't go
      *  the wrong way. Before the first tick has applied the startup state this does nothing - that tick
      *  reads the freshly loaded config itself. */
-    public static void applyConfigAfterReload(boolean wasEnabled) {
+    public static void applyConfigAfterReload() {
         if (!appliedStartupState) return;
         Minecraft client = Minecraft.getInstance();
         boolean nowEnabled = WindowModeConfig.getInstance().isBorderlessFullscreenEnabled();
-        if (nowEnabled == wasEnabled) return;
+        if (nowEnabled == borderless) return;
         if (nowEnabled) {
             enable(client, false);
         } else {
@@ -77,6 +80,7 @@ public final class WindowModeFeature {
     /** @param fromStartup true when re-applying the saved state on the first tick after boot. The window
      *  at that point is just Minecraft's default startup window, so it must not replace already-saved windowed bounds. */
     private static void enable(Minecraft client, boolean fromStartup) {
+        borderless = true;
         Window window = client.getWindow();
         WindowModeConfig cfg = WindowModeConfig.getInstance();
 
@@ -105,6 +109,7 @@ public final class WindowModeFeature {
     }
 
     private static void disable(Minecraft client) {
+        borderless = false;
         Window window = client.getWindow();
         WindowModeConfig cfg = WindowModeConfig.getInstance();
 

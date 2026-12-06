@@ -347,9 +347,8 @@ public final class ProfileManager {
      * new killer560smod-*.json config means adding its load() here.
      */
     static void reloadAllConfigs() {
-        boolean borderlessBefore = com.killer560.hub.window.WindowModeConfig.getInstance().isBorderlessFullscreenEnabled();
         int failed = reloadConfigsOnly();
-        failed += refreshDerivedState(borderlessBefore, true);
+        failed += refreshDerivedState();
         LOGGER.info("[Profiles] Reloaded every config after applying a profile ({} failure(s))", failed);
     }
 
@@ -374,7 +373,6 @@ public final class ProfileManager {
                 com.killer560.hub.crashreport.CrashReportConfig::load,
                 com.killer560.hub.sharesite.ShareToWebsiteConfig::load,
                 com.killer560.hub.intro.IntroConfig::load,
-                com.killer560.hub.sessionrecorder.SessionRecorderConfig::load,
                 com.killer560.hub.invsort.InventorySorterConfig::load,
                 // The Mining category's features.
                 com.killer560.hub.mining.profit.MiningProfitConfig::load,
@@ -406,8 +404,6 @@ public final class ProfileManager {
                 com.killer560.hub.autocorrect.AutoCorrectConfig::load,
                 com.killer560.hub.trail.TrailConfig::load,
                 com.killer560.hub.trail.RibbonTrailConfig::load,
-                com.killer560.hub.crosshair.CustomCrosshairConfig::load,
-                com.killer560.hub.position.PositionConfig::load,
                 com.killer560.hub.social.BestFriendsConfig::load,
                 com.killer560.hub.social.FriendsListConfig::load,
                 com.killer560.hub.petwheel.PetWheelConfig::load,
@@ -421,19 +417,15 @@ public final class ProfileManager {
                 com.killer560.hub.automeow.AutoMeowConfig::load,
                 com.killer560.hub.architect.ArchitectDraftConfig::load,
                 com.killer560.hub.autopuzzles.AutoPuzzlesConfig::load,
-                com.killer560.hub.motionblur.MotionBlurConfig::load,
-                com.killer560.hub.darkmode.DarkModeConfig::load,
                 com.killer560.hub.discordrpc.DiscordRpcConfig::load,
                 com.killer560.hub.arrowalign.ArrowAlignConfig::load,
                 com.killer560.hub.secrettrigger.SecretTriggerbotConfig::load,
                 com.killer560.hub.doorhelpers.DoorHelpersConfig::load,
-                com.killer560.hub.realtime.RealTimeConfig::load,
                 com.killer560.hub.hud.HudTextStyle::load,
                 com.killer560.hub.spotify.SpotifyHudConfig::load,
                 com.killer560.hub.spotify.SpotifyControlsConfig::load,
                 com.killer560.hub.scoreboard.CustomScoreboardConfig::load,
                 com.killer560.hub.profileviewer.ProfileViewerConfig::load,
-                com.killer560.hub.windowlayout.WindowLayoutConfig::load,
                 com.killer560.hub.util.SkyblockGate::reload,
                 com.killer560.hub.bloodcamp.BloodCampConfig::load,
                 com.killer560.hub.boss.LividSolverConfig::load,
@@ -460,7 +452,6 @@ public final class ProfileManager {
                 com.killer560.hub.dungeoninfo.DungeonInfoConfig::load,
                 com.killer560.hub.dungeonqueue.DungeonQueueConfig::load,
                 com.killer560.hub.creationcooldown.CreationCooldownConfig::load,
-                com.killer560.hub.kickrejoin.KickRejoinConfig::load,
                 com.killer560.hub.qol.CalculatorConfig::load,
                 com.killer560.hub.qol.WikiLookupConfig::load,
                 com.killer560.hub.qol.MentionAlertConfig::load,
@@ -481,7 +472,6 @@ public final class ProfileManager {
                 com.killer560.hub.etherwarpoverlay.EtherwarpOverlayConfig::load,
                 com.killer560.hub.autosuperboom.AutoSuperboomConfig::load,
                 com.killer560.hub.smoothtp.SmoothTeleportConfig::load,
-                com.killer560.hub.freelook.FreelookConfig::load,
                 com.killer560.hub.terminatorclicker.TerminatorClickerConfig::load,
                 com.killer560.hub.blink.BlinkConfig::load,
                 com.killer560.hub.invwalk.InventoryWalkConfig::load,
@@ -505,7 +495,6 @@ public final class ProfileManager {
                 com.killer560.hub.autoreclaim.AutoReclaimConfig::load,
                 com.killer560.hub.inventorytheme.InventoryThemeConfig::load,
                 com.killer560.hub.hideeffects.HideEffectsConfig::load,
-                com.killer560.hub.modlist.ModListConfig::load,
                 com.killer560.hub.itembrowser.ItemBrowserConfig::load,
                 com.killer560.hub.itemprotect.ItemProtectConfig::load,
                 com.killer560.hub.itemrarity.ItemRarityConfig::load,
@@ -530,8 +519,6 @@ public final class ProfileManager {
                 com.killer560.hub.nofire.NoFireConfig::load,
                 com.killer560.hub.autosprint.AutoSprintConfig::load,
                 com.killer560.hub.objecthider.ObjectHiderConfig::load,
-                com.killer560.hub.lagdisplay.LagDisplayConfig::load,
-                com.killer560.hub.abilitycooldown.AbilityCooldownConfig::load,
                 com.killer560.hub.terminals.TerminalQolConfig::load,
                 com.killer560.hub.p4platform.P4PlatformHighlightConfig::load,
                 com.killer560.hub.partydata.PartyDataConfig::load,
@@ -551,14 +538,12 @@ public final class ProfileManager {
                 com.killer560.hub.puzzlesolvers.SolverEspConfig::load,
                 com.killer560.hub.puzzlesolvers.WaterSolverConfig::load,
                 com.killer560.hub.puzzlesolvers.WeirdosSolverConfig::load,
-                com.killer560.hub.quiver.QuiverDisplayConfig::load,
                 com.killer560.hub.revertmasterstars.RevertMasterStarsConfig::load,
                 com.killer560.hub.reforge.ReforgeHelperConfig::load,
                 com.killer560.hub.rngmeter.RngMeterConfig::load,
                 com.killer560.hub.routes.WaypointRoutesConfig::load,
                 com.killer560.hub.secrets.SecretsConfig::load,
                 com.killer560.hub.secretwaypoints.SecretWaypointsConfig::load,
-                com.killer560.hub.shorts.ShortsConfig::load,
                 com.killer560.hub.simonsays.SimonSaysConfig::load,
                 com.killer560.hub.slotbinds.SlotBindsConfig::load,
                 com.killer560.hub.spiritleap.SpiritLeapOverlayConfig::load,
@@ -608,12 +593,9 @@ public final class ProfileManager {
                 com.killer560.hub.witherdragons.WitherDragonsConfig::load,
                 com.killer560.hub.scorecalc.ScoreCalculatorConfig::load,
                 com.killer560.hub.translate.TranslateConfig::load,
-                com.killer560.hub.window.WindowModeConfig::load,
-                com.killer560.hub.window.ConfineMouseConfig::load,
                 // Own file and enabled switch, and no *Config class for the blank profile's walk to find.
                 com.killer560.hub.autotrap.AutoTrap::load,
                 // Each wrote their files, and the next save put the old in-memory values back.
-                com.killer560.hub.zoom.ZoomConfig::load,
                 com.killer560.hub.modusers.ModUserConfig::load,
                 com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load,
                 // Each read its file once per session or was never listed, so a profile's value stayed until a restart and the next save wrote the old one back.
@@ -639,7 +621,7 @@ public final class ProfileManager {
     }
 
     /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
-    private static int refreshDerivedState(boolean borderlessBefore, boolean window) {
+    private static int refreshDerivedState() {
         int failed = 0;
         Runnable[] refreshers = {
                 // Loaded GIF textures + their HUD elements are synced to GifPlayerConfig's enabled files.
@@ -661,12 +643,6 @@ public final class ProfileManager {
                 // Imported fonts ride in profiles (killer560smod-fonts/): list them again and rebuild the chosen one.
                 com.killer560.hub.fonts.FontChoices::rescan,
                 com.killer560.hub.fonts.CustomFonts::markDirty,
-                // Borderless is applied to the real window once; follow a changed setting.
-                () -> {
-                    if (window) {
-                        com.killer560.hub.window.WindowModeFeature.applyConfigAfterReload(borderlessBefore);
-                    }
-                },
         };
         for (Runnable refresher : refreshers) {
             try {
@@ -757,7 +733,7 @@ public final class ProfileManager {
                         backup, e);
             }
             reloadConfigsOnly();
-            refreshDerivedState(false, false);
+            refreshDerivedState();
             deleteFolderQuietly(backup);
         }
         if (!result.success()) return result;

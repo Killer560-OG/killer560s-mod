@@ -1,0 +1,21 @@
+{
+  "id": "crosshair",
+  "name": "Custom Crosshair",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "crosshair"
+    ],
+    "classes": [
+      "gui/tab/CrosshairTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.crosshair.CrosshairModule"
+}

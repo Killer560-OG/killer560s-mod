@@ -1,0 +1,21 @@
+{
+  "id": "sessionrecorder",
+  "name": "Session Recorder",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "sessionrecorder"
+    ],
+    "classes": [
+      "gui/tab/SessionRecorderTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.sessionrecorder.SessionRecorderModule"
+}

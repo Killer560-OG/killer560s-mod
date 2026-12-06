@@ -16,12 +16,8 @@ public class HudElementsTab extends FolderTab {
                 new HidePlayersTab(),
                 new StorageOverlayTab(),
                 // The README's HUD features.
-                new AbilityCooldownTab(),
-                new QuiverDisplayTab(),
                 new SpringBootsTab(),
                 new CustomScoreboardTab(),
-                new LagDisplayTab(),
-                new PositionTab(),
                 new PickupLogTab()
         ));
     }

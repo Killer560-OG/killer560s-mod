@@ -199,7 +199,7 @@ public final class HudElementRegistry {
             com.killer560.hub.perfprobe.PerfProbe.enterHud(); // debug-only per-element timer
         }
         // Stutter attribution (Performance HUD): this element's share of the frame, only while measured.
-        long stutterT0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+        long stutterT0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
         int[] pos = resolvePosition(element);
         float scale = resolveScale(element);
         graphics.pose().pushMatrix();
@@ -216,8 +216,8 @@ public final class HudElementRegistry {
                 com.killer560.hub.perfprobe.PerfProbe.exitHud(element, element.id());
             }
             if (stutterT0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(
-                        com.killer560.hub.lagdisplay.ModCallbackTimes.hudSlot(element, element.id()), stutterT0);
+                com.killer560.hub.util.ModCallbackTimes.add(
+                        com.killer560.hub.util.ModCallbackTimes.hudSlot(element, element.id()), stutterT0);
             }
         }
     }

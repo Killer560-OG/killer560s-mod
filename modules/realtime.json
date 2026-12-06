@@ -1,0 +1,21 @@
+{
+  "id": "realtime",
+  "name": "Real Time",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "realtime"
+    ],
+    "classes": [
+      "gui/tab/RealTimeTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.realtime.RealTimeModule"
+}

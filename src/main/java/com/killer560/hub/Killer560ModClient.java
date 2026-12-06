@@ -42,7 +42,6 @@ import com.killer560.hub.ticktimers.TickTimersFeature;
 import com.killer560.hub.termism.TermismMenuScreen;
 import com.killer560.hub.translate.TranslateConfig;
 import com.killer560.hub.translate.TranslateLanguages;
-import com.killer560.hub.window.WindowModeFeature;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -313,11 +312,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.util.CommandTreeRefresh.watch(() -> com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabledRaw());
         // Seven always-on overlays (HUD layers, not Gui mixins, which crashed 26.2 at startup; see GuiOverlays).
         com.killer560.hub.hud.GuiOverlays.register();
-        // Session Recorder: records feature log lines to a file while switched on; never acts on the game.
-        com.killer560.hub.sessionrecorder.SessionRecorder.register();
         com.killer560.hub.gui.MenuCloseFade.register();
-        // Custom Crosshair wraps vanilla's crosshair HUD layer (no Gui mixin, so nothing to break on 26.2).
-        com.killer560.hub.crosshair.CustomCrosshairFeature.register();
         com.killer560.hub.ap3.Ap3Keybinds.register();
         com.killer560.hub.leapcounter.LeapCounterFeature.register();
         com.killer560.hub.kitcheck.KitCheckFeature.register();
@@ -327,7 +322,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.tooltipscroll.TooltipScrollFeature.register();
         com.killer560.hub.enchantcolors.EnchantColorsFeature.register();
         com.killer560.hub.missingenchants.MissingEnchantsFeature.register();
-        com.killer560.hub.shorts.ShortsFeature.register();
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.register();
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.hudElements().forEach(HudElementRegistry::register);
         com.killer560.hub.namechanger.NameChangerFeature.register();
@@ -374,8 +368,6 @@ public class Killer560ModClient implements ClientModInitializer {
             com.killer560.hub.mapcycler.MapCyclerFeature.register();
         }
         HudElementRegistry.register(com.killer560.hub.creationcooldown.CreationCooldownFeature.HUD);
-        com.killer560.hub.kickrejoin.KickRejoinFeature.register();
-        HudElementRegistry.register(com.killer560.hub.kickrejoin.KickRejoinFeature.HUD);
         com.killer560.hub.qol.CalculatorFeature.register();
         com.killer560.hub.qol.WikiLookupFeature.register();
         com.killer560.hub.qol.MentionAlertFeature.register();
@@ -388,10 +380,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.gyrooverlay.GyroOverlayFeature.register();
         com.killer560.hub.itemalerts.ItemAlertsFeature.register();
         HudElementRegistry.register(com.killer560.hub.instaclearwarning.InstaClearWarningFeature.HUD);
-        com.killer560.hub.motionblur.MotionBlurFeature.register();
         com.killer560.hub.discordrpc.DiscordRpcFeature.register();
-        com.killer560.hub.windowlayout.WindowLayoutFeature.register();
-        com.killer560.hub.window.ConfineMouseFeature.register();
         com.killer560.hub.puzzlesolvers.WaterSolverFeature.register();
         com.killer560.hub.puzzlesolvers.BeamsSolverFeature.register();
         com.killer560.hub.puzzlesolvers.BlazeSolverFeature.register();
@@ -401,16 +390,12 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.boss.LividSolverFeature.register();
         com.killer560.hub.boss.AutoM5Feature.register();
         HudElementRegistry.register(new com.killer560.hub.boss.LividSolverFeature.InvulnTimerHudElement());
-        com.killer560.hub.quiver.QuiverDisplayFeature.register();
-        HudElementRegistry.register(new com.killer560.hub.quiver.QuiverDisplayFeature.QuiverHudElement());
         com.killer560.hub.inventoryhud.InventoryHudFeature.register();
         HudElementRegistry.register(com.killer560.hub.inventoryhud.InventoryHudFeature.InventoryHudElement.INSTANCE);
         // Armor HUD: worn armor and the cached Skyblock equipment.
         com.killer560.hub.armorhud.ArmorHudFeature.register();
         HudElementRegistry.register(com.killer560.hub.armorhud.ArmorHudFeature.Element.INSTANCE);
-        HudElementRegistry.register(com.killer560.hub.realtime.RealTimeFeature.RealTimeHudElement.INSTANCE);
         HudElementRegistry.register(com.killer560.hub.spotify.SpotifyHud.INSTANCE);
-        HudElementRegistry.register(com.killer560.hub.position.PositionFeature.PositionHudElement.INSTANCE);
         com.killer560.hub.scoreboard.CustomScoreboardFeature.register();
         com.killer560.hub.profileviewer.ProfileViewerFeature.register();
         com.killer560.hub.arrowalign.ArrowAlignFeature.register();
@@ -425,7 +410,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.leapmenu.LeapRunMemory.register();
         com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.register();
         com.killer560.hub.smoothtp.SmoothTeleport.register();
-        com.killer560.hub.freelook.FreelookFeature.register();
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             com.killer560.hub.terminatorclicker.TerminatorClickerFeature.register();
         }
@@ -461,8 +445,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.objecthider.ObjectHiderFeature.register();
         com.killer560.hub.chattidy.ChatTidy.register();
         com.killer560.hub.endernodes.EnderNodes.register();
-        com.killer560.hub.abilitycooldown.AbilityCooldownFeature.register();
-        HudElementRegistry.register(new com.killer560.hub.abilitycooldown.AbilityCooldownFeature.CooldownHudElement());
         if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
             // Commission HUD, Pickobulus Estimate, Ability Ready Alert, Carpet Highlighter, Mithril As Stone,
             // Titanium Highlight, Raffle Ticket Highlight.
@@ -471,8 +453,6 @@ public class Killer560ModClient implements ClientModInitializer {
             com.killer560.hub.powdermining.PowderMiningFeatures.register();
         }
         com.killer560.hub.collectiontracker.CollectionTracker.register();
-        com.killer560.hub.lagdisplay.LagDisplayFeature.register();
-        HudElementRegistry.register(new com.killer560.hub.lagdisplay.LagDisplayFeature.LagHudElement());
         com.killer560.hub.terminals.TerminalQolFeature.register();
         com.killer560.hub.itembrowser.ItemBrowserFeature.register();
         I4SensorsFeature.register();
@@ -510,7 +490,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.terminals.FakeCursor.register();
         com.killer560.hub.terminals.HoldToClickFeature.register();
         com.killer560.hub.terminals.TerminalExtras.register();
-        com.killer560.hub.zoom.ZoomFeature.register();
         com.killer560.hub.imagepreview.ImagePreviewFeature.register();
         com.killer560.hub.gfs.LegitGfs.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
@@ -537,13 +516,11 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.bazaarflip.BazaarFlipCommands.register();
         com.killer560.hub.ahflip.AhFlipper.register();
 
-        // Three back-to-back END handlers as one listener, same order, each still guarded under its own name.
+        // Two back-to-back END handlers as one listener, same order, each still guarded under its own name.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.endAll(
-                new String[]{"Killer560ModClient.checkHudEditKeybind", "SweatMode.tick",
-                        "WindowModeFeature.tickApplyOnce"},
+                new String[]{"Killer560ModClient.checkHudEditKeybind", "SweatMode.tick"},
                 Killer560ModClient::checkHudEditKeybind,
-                c -> com.killer560.hub.util.SweatMode.tick(),
-                WindowModeFeature::tickApplyOnce));
+                c -> com.killer560.hub.util.SweatMode.tick()));
 
         // "/ew waypoint add|remove|undo|redo|clear": remove deletes the closest, undo undoes the last.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->

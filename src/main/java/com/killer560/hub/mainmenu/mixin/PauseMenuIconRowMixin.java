@@ -57,7 +57,7 @@ public abstract class PauseMenuIconRowMixin {
         killer560smod$pendingMods = null;
         LayoutElement out = hide ? element : original.call(helper, element, span, settings);
         try {
-            if (com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()
+            if (com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()
                     && (!FabricLoader.getInstance().isModLoaded("modmenu") || hide && holdsModMenu(element))) {
                 Screen self = (Screen) (Object) this;
                 Optional<? extends Holder<Dialog>> extra = getCustomAdditions();

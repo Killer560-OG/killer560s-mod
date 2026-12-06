@@ -22,6 +22,8 @@ import java.util.Locale;
  * are cached per decimal count and lines rebuilt only when a tracked input changes (render thread only).
  */
 public final class PositionFeature {
+    /** AP3 lives in the legacy module; a jar without it has no AP3 camera to show. */
+    private static final boolean AP3 = com.killer560.hub.modules.Modules.installed("legacy");
 
     public static final String HUD_ID = "advanced_position";
 
@@ -95,11 +97,11 @@ public final class PositionFeature {
         float bodyPitch = player.getXRot();
         float heldYaw = ViewFreeze.viewYaw();
         float heldPitch = ViewFreeze.viewPitch();
-        if (com.killer560.hub.ap3.Ap3FreezeState.isFrozen()) {
+        if (AP3 && com.killer560.hub.ap3.Ap3FreezeState.isFrozen()) {
             // Freeze State keeps its own free camera (Ap3FreezeState.turnView); its view is what /ap3 add records.
             heldYaw = com.killer560.hub.ap3.Ap3FreezeState.viewYaw();
             heldPitch = com.killer560.hub.ap3.Ap3FreezeState.viewPitch();
-        } else if (Float.isNaN(heldYaw)) {
+        } else if (AP3 && Float.isNaN(heldYaw)) {
             // AP3's own free camera while a walk or align turns the real body (Ap3Executor.frozenViewYaw/Pitch).
             float apYaw = com.killer560.hub.ap3.Ap3Executor.frozenViewYaw();
             float apPitch = com.killer560.hub.ap3.Ap3Executor.frozenViewPitch();

@@ -74,7 +74,7 @@ public final class KitCheckFeature {
         item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), count(inv, "SUPERBOOM_TNT"));
         item(missing, refill, "Decoy", null, cfg.getDecoys(), count(inv, "DECOY"));
         if (cfg.getArrows() > 0) {
-            item(missing, refill, "Arrows", null, cfg.getArrows(), Math.max(0, QuiverDisplayFeature.arrowCount(client.player)));
+            item(missing, refill, "Arrows", null, cfg.getArrows(), com.killer560.hub.modules.Modules.installed("quiver") ? Math.max(0, QuiverDisplayFeature.arrowCount(client.player)) : 0);
         }
         String footer = BoosterCookie.footer(client);
         if (cfg.isGodPotion() && footer != null && (footer.contains("Active Effects") || footer.contains("No effects active"))

@@ -1,0 +1,21 @@
+{
+  "id": "zoom",
+  "name": "Zoom",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "zoom"
+    ],
+    "classes": [
+      "gui/tab/ZoomTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.zoom.ZoomModule"
+}

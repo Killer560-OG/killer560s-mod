@@ -1,0 +1,21 @@
+{
+  "id": "freelook",
+  "name": "Freelook",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "freelook"
+    ],
+    "classes": [
+      "gui/tab/FreelookTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.freelook.FreelookModule"
+}

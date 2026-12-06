@@ -171,8 +171,6 @@ final class LegacyAutoHooks {
         ReportSnapshot.line(10, "Dungeon floor", () -> com.killer560.hub.secrets.DungeonState.getFloor());
         ReportSnapshot.line(10, "F7/M7 boss phase", () -> com.killer560.hub.secrets.DungeonState.isBossPhaseActive());
         ReportSnapshot.line(10, "Dungeon run", () -> com.killer560.hub.secrets.DungeonRun.describe());
-        ReportSnapshot.line(30, "Server TPS estimate (-1 = unknown)", () -> String.format(java.util.Locale.US, "%.1f",
-                com.killer560.hub.lagdisplay.LagDisplayFeature.tps()));
         ReportSnapshot.line(50, "Sim active", () -> com.killer560.hub.roomsim.SimState.isActive());
         ReportSnapshot.line(50, "Sim run running", () -> com.killer560.hub.roomsim.SimRun.isRunning());
         ReportSnapshot.line(50, "Sim co-op host", () -> com.killer560.hub.roomsim.SimHost.status());

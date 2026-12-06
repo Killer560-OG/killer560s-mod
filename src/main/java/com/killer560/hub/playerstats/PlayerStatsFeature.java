@@ -193,10 +193,12 @@ public final class PlayerStatsFeature {
     }
 
     /** Reads one action-bar line at {@code Gui.setOverlayMessage} HEAD (every action-bar path ends there). Read-only; see {@link #actionBarReplacement}. */
-    private static final java.util.List<java.util.function.Consumer<String>> BAR_READERS = java.util.List.of(
-            com.killer560.hub.livemap.LiveMapFeature::onActionBar,
-            com.killer560.hub.abilitycooldown.AbilityCooldownState::onActionBar,
-            com.killer560.hub.mining.metaldetector.MetalDetectorFeature::onActionBar);
+    private static final java.util.List<java.util.function.Consumer<String>> BAR_READERS = com.killer560.hub.util.ReaderHooks.ACTION_BAR;
+
+    static {
+        BAR_READERS.add(com.killer560.hub.livemap.LiveMapFeature::onActionBar);
+        BAR_READERS.add(com.killer560.hub.mining.metaldetector.MetalDetectorFeature::onActionBar);
+    }
 
     public static void onActionBar(Component message) {
         if (message == null || message == lastRead) return;

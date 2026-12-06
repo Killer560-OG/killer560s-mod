@@ -39,17 +39,17 @@ public final class FeatureGuard {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
         // The try is written out here, not a shared run(Runnable): that allocated a lambda per handler per tick and
         // added a megamorphic call in front of every guarded handler.
-        int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
+        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
         return client -> {
             if (anyDisabled && DISABLED.contains(name)) return;
-            long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+            long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onStartTick(client);
             } catch (Throwable t) {
                 failed(name, t);
             }
             if (t0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(slot, t0);
+                com.killer560.hub.util.ModCallbackTimes.add(slot, t0);
             }
         };
     }
@@ -57,17 +57,17 @@ public final class FeatureGuard {
     /** Wraps an END_CLIENT_TICK handler. */
     public static ClientTickEvents.EndTick end(String name, ClientTickEvents.EndTick guarded) {
         ClientTickEvents.EndTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.EndTick.class, guarded);
-        int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
+        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
         return client -> {
             if (anyDisabled && DISABLED.contains(name)) return;
-            long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+            long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onEndTick(client);
             } catch (Throwable t) {
                 failed(name, t);
             }
             if (t0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(slot, t0);
+                com.killer560.hub.util.ModCallbackTimes.add(slot, t0);
             }
         };
     }
@@ -83,7 +83,7 @@ public final class FeatureGuard {
     public static ClientTickEvents.StartTick start(String name, int bit, ClientTickEvents.StartTick guarded) {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
         boolean[] ranOn = {true};
-        int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
+        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
         return client -> {
             if (!FeatureBits.on(bit)) {
                 if (!ranOn[0]) {
@@ -95,14 +95,14 @@ public final class FeatureGuard {
                 ranOn[0] = true;
             }
             if (anyDisabled && DISABLED.contains(name)) return;
-            long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+            long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onStartTick(client);
             } catch (Throwable t) {
                 failed(name, t);
             }
             if (t0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(slot, t0);
+                com.killer560.hub.util.ModCallbackTimes.add(slot, t0);
             }
         };
     }
@@ -112,7 +112,7 @@ public final class FeatureGuard {
     public static ClientTickEvents.EndTick end(String name, int bit, ClientTickEvents.EndTick guarded) {
         ClientTickEvents.EndTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.EndTick.class, guarded);
         boolean[] ranOn = {true};
-        int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
+        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
         return client -> {
             if (!FeatureBits.on(bit)) {
                 if (!ranOn[0]) {
@@ -124,14 +124,14 @@ public final class FeatureGuard {
                 ranOn[0] = true;
             }
             if (anyDisabled && DISABLED.contains(name)) return;
-            long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+            long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onEndTick(client);
             } catch (Throwable t) {
                 failed(name, t);
             }
             if (t0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(slot, t0);
+                com.killer560.hub.util.ModCallbackTimes.add(slot, t0);
             }
         };
     }
@@ -224,19 +224,19 @@ public final class FeatureGuard {
         String[] ns = names.clone();
         int[] slots = new int[ns.length];
         for (int i = 0; i < ns.length; i++) {
-            slots[i] = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(ns[i]);
+            slots[i] = com.killer560.hub.util.ModCallbackTimes.slot(ns[i]);
         }
         return client -> {
             for (int i = 0; i < handlers.length; i++) {
                 if (anyDisabled && DISABLED.contains(ns[i])) continue;
-                long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+                long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
                 try {
                     handlers[i].onEndTick(client);
                 } catch (Throwable t) {
                     failed(ns[i], t);
                 }
                 if (t0 != 0L) {
-                    com.killer560.hub.lagdisplay.ModCallbackTimes.add(slots[i], t0);
+                    com.killer560.hub.util.ModCallbackTimes.add(slots[i], t0);
                 }
             }
         };
@@ -251,9 +251,9 @@ public final class FeatureGuard {
      */
     public static ClientTickEvents.StartTick criticalStart(String name, ClientTickEvents.StartTick guarded) {
         ClientTickEvents.StartTick handler = com.killer560.hub.perfprobe.PerfProbe.wrapListener(ClientTickEvents.StartTick.class, guarded);
-        int slot = com.killer560.hub.lagdisplay.ModCallbackTimes.slot(name);
+        int slot = com.killer560.hub.util.ModCallbackTimes.slot(name);
         return client -> {
-            long t0 = com.killer560.hub.lagdisplay.ModCallbackTimes.active ? System.nanoTime() : 0L;
+            long t0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
             try {
                 handler.onStartTick(client);
             } catch (Throwable t) {
@@ -268,7 +268,7 @@ public final class FeatureGuard {
                 }
             }
             if (t0 != 0L) {
-                com.killer560.hub.lagdisplay.ModCallbackTimes.add(slot, t0);
+                com.killer560.hub.util.ModCallbackTimes.add(slot, t0);
             }
         };
     }

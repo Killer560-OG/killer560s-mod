@@ -1,0 +1,21 @@
+{
+  "id": "position",
+  "name": "Advanced Position",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "position"
+    ],
+    "classes": [
+      "gui/tab/PositionTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.position.PositionModule"
+}

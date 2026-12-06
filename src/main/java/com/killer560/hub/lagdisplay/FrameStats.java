@@ -2,6 +2,7 @@ package com.killer560.hub.lagdisplay;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.util.ModCallbackTimes;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.client.Minecraft;
@@ -332,7 +333,7 @@ public final class FrameStats {
         sb.append(" | screen ").append(screen == null ? "none" : screen.getClass().getSimpleName());
         sb.append(", world ").append(mc.level == null ? "none" : mc.level.dimension().identifier().toString());
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            boolean blink = com.killer560.hub.blink.BlinkFeature.isHolding()
+            boolean blink = com.killer560.hub.modules.Modules.installed("legacy") && com.killer560.hub.blink.BlinkFeature.isHolding()
                     || Activities.isRunning("blinkcharge");
             sb.append(" | Blink ").append(onOff(blink))
                     .append(", Auto Routes ").append(onOff(Activities.isRunning("autoroutes")))

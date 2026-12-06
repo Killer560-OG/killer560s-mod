@@ -1,0 +1,21 @@
+{
+  "id": "modlist",
+  "name": "Mods Screen",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "modlist"
+    ],
+    "classes": [
+      "gui/tab/ModsScreenTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.modlist.ModListModule"
+}

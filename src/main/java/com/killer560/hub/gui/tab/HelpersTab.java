@@ -25,7 +25,6 @@ public class HelpersTab extends FolderTab {
                 // Ender Nodes (The End): in Misc, not Mining.
                 new EnderNodesTab(),
                 // The Kick Duration: the wait to rejoin SkyBlock after a kick.
-                new KickRejoinTab(),
                 new CalculatorTab(),
                 new RemindersTab()
         ));

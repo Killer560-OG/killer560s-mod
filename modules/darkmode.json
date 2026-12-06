@@ -1,0 +1,21 @@
+{
+  "id": "darkmode",
+  "name": "Dark Mode",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "darkmode"
+    ],
+    "classes": [
+      "gui/tab/DarkModeTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.darkmode.DarkModeModule"
+}

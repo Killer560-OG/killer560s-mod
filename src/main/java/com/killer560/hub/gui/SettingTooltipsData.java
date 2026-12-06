@@ -42,10 +42,6 @@ final class SettingTooltipsData {
         d.put("rush style", "Compact is one row a room; Detailed lists each room's door down, last mob, pickup, opened and room total.");
         d.put("rush to chat", "When the Blood door opens, sends you the rush's room times as one chat line (only you see it).");
         d.put("kick rejoin timer", "Kicked out of SkyBlock into a Hypixel lobby, Hypixel makes you wait 60 seconds to rejoin: a HUD counts it down and a title says when you can.");
-        d.put("rejoin title", "Shows a 'Rejoin SkyBlock now!' title when the 60 second wait is over.");
-        d.put("rejoin sound", "Plays a ping when the 60 second wait is over.");
-        d.put("kick party message", "Once per kick it sends /pl to see whether you are in a party (the reply is hidden from your chat), and only if you are, sends your text below to party chat. Off by default.");
-        d.put("kick party message text", "The party line sent on a kick (at most 100 characters; color codes and line breaks are left out). Empty puts the default back.");
         d.put("map cycler", "Re-rolls the dungeon (/joininstance, as its creator) until Blood is at most Max Rooms Before Blood rooms from the Entrance, then stops with a sound. It works only in the Entrance room before the run starts, and stops for good once the run starts. Start or stop it with /roomcycle or Cycle Keybind (cheat build only).");
         d.put("map cycler/max rooms before blood", "Keep a map once the rooms you must open to reach Blood are at most this: the rooms on the door path from the Entrance to Blood, not counting the Entrance, the Fairy or Blood (a 2x2 or L room is one room). While part of the map is unseen, a map is kept when what it shows proves Blood can be no farther than this; a map not proven within this by the end of the creation cooldown is re-rolled 1 s after it ends, unless Keep Chance keeps it (F7).");
         d.put("map cycler/keep chance (f7)", "An F7 map not proven within Max Rooms Before Blood by the end of the creation cooldown is kept when it is at least this likely to be within it, else re-rolled. The chance comes from 454 real F7 floors: how many rooms before Blood each had, by the wither and blood doors the map showed before the start, kept to what this map proves. On those floors at 90% and a limit of 5, about 1 kept map in 11 turned out longer. 100% keeps only proven maps. Other floors have too few floors for an estimate yet: there an unproven map is always re-rolled.");
@@ -1089,12 +1085,6 @@ final class SettingTooltipsData {
         d.put("home/skyblock only", "Pauses every feature while you're not on Hypixel Skyblock or p3sim.");
         d.put("skyblock only", "Limits this feature to Hypixel Skyblock and p3sim.");
         d.put("video browser", "Shows YouTube Shorts in a small window pinned over Minecraft (Windows only).");
-        d.put("launch browser", "Starts the Shorts browser window.");
-        d.put("relaunch browser", "Closes and restarts the Shorts browser window.");
-        d.put("close browser", "Closes the Shorts browser window.");
-        d.put("hide unfocused", "Hides the Shorts window while Minecraft isn't focused.");
-        d.put("pause when hidden", "Pauses the video whenever the Shorts window is hidden.");
-        d.put("show/hide", "Keybind that shows or hides the Shorts window.");
         d.put("play/pause", "Keybind that plays or pauses the current Short.");
         d.put("shadow assassin alert", "Shows a title and plays a sound when a Shadow Assassin teleports behind you.");
         d.put("dungeon alerts/alert color", "Color of the Shadow Assassin alert title.");
@@ -1194,18 +1184,11 @@ final class SettingTooltipsData {
         d.put("pb mode", "Which personal best to show in tooltips: S, S+ or Both. Both shows S+, else S, else the fastest clear at any score in gray.");
         d.put("rank name colors", "Colors member names by Hypixel rank instead of dungeon class.");
         d.put("custom style", "Type the member line format for Custom style, using placeholders and & color codes.");
-        d.put("motion blur", "Blends each frame with the previous ones for a motion blur effect.");
         d.put("freelook", "F5 cycles to the backward view and back in one press; hold the Pan Key to swing the camera without turning you.");
         d.put("freelook/mode", "Hold: the backward view lasts while F5 is held. Toggle: each F5 press switches it on or off. F5 is whatever key is bound to Toggle Perspective in Controls.");
         d.put("freelook/pan key", "Key or mouse button to hold to pan the camera around you with the mouse. Works in any view; from first person it shows the normal third-person view while held. Esc while binding clears it.");
         d.put("strength", "How much of the previous frame is kept (0-100%); higher means longer trails.");
-        d.put("blur gui", "Also blurs the HUD and open menus.");
-        d.put("dark mode", "Darkens literally everything with one black tint drawn last: the world, HUD, chat, inventory, every menu and container, the title screen and this mod's screens, all at the same level.");
         d.put("dark mode/opacity", "How dark the tint is, from 1% (barely darker) to 80%.");
-        d.put("open layout picker", "Opens a monitor preview; click a cell to move and resize this window into it.");
-        d.put("windows per monitor", "How many equal slots (1-9) the picker splits the monitor into.");
-        d.put("respect taskbar", "Keeps windows inside the monitor's work area so they do not cover the taskbar.");
-        d.put("restore on launch", "Moves this window back into the last slot you picked when the game starts.");
         d.put("mask invincibility", "HUD timers for Spirit Mask, Bonzo's Mask and Phoenix pet invincibility and cooldowns.");
         d.put("spirit", "Shows the Spirit Mask timer on the HUD.");
         d.put("bonzo", "Shows the Bonzo's Mask timer on the HUD.");
@@ -1257,13 +1240,6 @@ final class SettingTooltipsData {
         d.put("arrows at least", "Warns if your quiver holds fewer arrows than this (Off = not checked).");
         d.put("check god potion", "Warns if the tab list shows effects but no God Potion among them. Nothing is said while the tab list has not loaded.");
         d.put("check booster cookie", "Warns if the tab list says your Booster Cookie is not active.");
-        d.put("quiver display", "Shows how many arrows you have left in a HUD line.");
-        d.put("quiver text color", "Color of the Quiver Display's HUD line.");
-        d.put("low arrow alert", "Shows a title on screen once your arrows drop below the threshold.");
-        d.put("low arrow sound", "Plays a sound with the low arrow alert.");
-        d.put("low arrow threshold", "The alert fires when your arrows drop below this many (20 to 200).");
-        d.put("low arrow text", "The low arrow title. & color codes work, and {count} is the arrows left.");
-        d.put("show item name", "Shows the arrow's name in front of the count.");
         d.put("inventory hud", "Shows your main inventory as a HUD panel.");
         d.put("mini mode", "Draws the panel at half size with smaller item icons.");
         d.put("item counts", "Shows stack size numbers on items.");
@@ -1271,20 +1247,14 @@ final class SettingTooltipsData {
         d.put("pickup animation", "Plays the vanilla pop animation on an item when it is picked up.");
         d.put("hide when empty", "Hides the panel while all 27 main inventory slots are empty.");
         d.put("hide in screens", "Hides the panel while a menu or container is open.");
-        d.put("real time", "Shows a HUD clock with your real-world time.");
         d.put("format", "Switches the clock between 12 Hour (with AM/PM) and 24 Hour time.");
-        d.put("show seconds", "Adds seconds to the clock.");
         d.put("label", "Puts 'Real Time: ' in front of the clock.");
-        d.put("zone abbreviation", "Adds the short time zone name after the time, such as EDT or CET.");
     }
 
     private static void part2(Map<String, String> d) {
         d.put("text color", "Opens a color picker for the clock text.");
         d.put("text shadow", "Draws a drop shadow behind the text.");
-        d.put("time zone", "Uses your computer's time zone, or pick a custom one below.");
         d.put("region", "Filters the time zone list to one region.");
-        d.put("search zones", "Type part of a zone or city name to jump to the best match.");
-        d.put("zone", "The time zone the clock shows.");
         d.put("<", "Steps back to the previous region or time zone in the list.");
         d.put(">", "Steps forward to the next region or time zone in the list.");
         d.put("custom scoreboard", "Replaces the sidebar with a custom styled scoreboard.");
@@ -1479,8 +1449,6 @@ final class SettingTooltipsData {
         d.put("edit hud keybind", "Key that opens the HUD editor, over any screen (a chest, Croesus, this menu) so its overlays can be placed where they sit. It does nothing while you are typing: chat, a rename, a sign or book, any search box.");
         d.put("correction alarm", "Plays a siren when the server corrects your position during an automation. Nothing is stopped; the mod carries on from the corrected position.");
         d.put("alarm volume", "How loud the Correction Alarm plays, 0-100%.");
-        d.put("session recorder", "Records what the dungeon features do to one file per session in config/killer560/diagnostics, for analysis; it never clicks or moves anything (off by default).");
-        d.put("open diagnostics folder", "Opens the folder the session files are saved in.");
         d.put("hud scale", "Scales everything this mod draws at once, 5% to 300%: HUD elements, this menu and the mod's other screens.");
         d.put("edit bars", "Opens the bar editor: drag, resize and scale Health and Mana Bars' bars and texts (and in the Predefined layout, drop them on the areas round the hotbar). Edit HUD Positions does not show them.");
         d.put("mod & hud/snapping", "While dragging in Edit HUD or Edit Bars, boxes snap to line up with the things switched on below. Hold Alt while dragging to place freely.");
@@ -1512,7 +1480,6 @@ final class SettingTooltipsData {
         d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors.");
         d.put("hide pause menu icons", "Removes the row of small icon buttons (Report Bugs, Give Feedback, Friends, Player Reporting) from the pause menu and closes the gap. Turn it off to get them back.");
         d.put("mods screen", "Lists every mod you have loaded, like Mod Menu: icon, name, version, authors, description and links, with a search box and Configure for mods that have a settings screen.");
-        d.put("open mods screen", "Opens the Mods screen: every mod you have loaded, searchable, with Configure and links.");
         d.put("themed main menu", "Draws the title screen in the mod's themes (animated background, framed button column). Off: Minecraft's own title screen. The style and scene rows in Menu Theme show only while it is on and keep their values.");
         d.put("auto join skyblock", "Runs /skyblock each time you join Hypixel, unless you send a command first.");
         d.put("profile name", "Name for a new settings profile.");
@@ -1726,7 +1693,6 @@ final class SettingTooltipsData {
         d.put("m7 necron drop-down", "Prompts you to rag after Necron's entry line so the buff is up when he lands.");
         d.put("m7 storm (p2)", "Prompts you to rag after Storm's entry line so the buff is up when P2 starts.");
         d.put("f5/m5 livid", "Prompts you to rag near the end of Livid's invulnerability so the buff is up when he can be hit.");
-        d.put("full monitor borderless", "Puts the window in borderless fullscreen on the monitor when using Full Monitor.");
 
         // Discord Rich Presence
         d.put("discord rich presence", "Shows Killer560's Mod on your Discord profile while the game is open.");
@@ -2041,15 +2007,6 @@ final class SettingTooltipsData {
         d.put("goldor frenzy/show total", "Shows how long Phase 3 has been running instead of the countdown.");
 
         // Ability cooldowns + lag display
-        d.put("ability cooldowns", "Detects the abilities you use and counts down their real cooldowns.");
-        d.put("dungeon abilities only", "Only times abilities that matter in dungeons.");
-        d.put("text only", "Draws the cooldown list as plain colored text without the color swatch.");
-        d.put("show when ready", "Keeps an ability on the list as READY once its cooldown ends.");
-        d.put("color by remaining", "Turns a countdown orange under 3s and red under 1s.");
-        d.put("max lines", "How many cooldown lines show at once, 1-12.");
-        d.put("sound detection", "Starts cooldown timers from the ability's own sound.");
-        d.put("action bar detection", "Starts cooldown timers from the ability message in the action bar.");
-        d.put("click window", "How soon after clicking an item a heard ability sound counts as yours.");
         d.put("mage reduction", "Shortens cooldowns by the Mage class reduction while you play Mage in a dungeon.");
         d.put("unique class", "Turn on if you are the only Mage in the party (50% reduction instead of 25%).");
         d.put("mage class level", "Your Mage class level, used for the extra cooldown reduction.");
@@ -2058,12 +2015,9 @@ final class SettingTooltipsData {
         d.put("performance hud/bad color", "Color of a value that is poor, with Color By Value on.");
         d.put("performance hud/awful color", "Color of a value that is very bad, with Color By Value on.");
         d.put("performance hud/text color", "Color of every line when Color By Value is off, and of the CPS line.");
-        d.put("performance hud", "Shows TPS, ping, FPS, frame times and a click counter in one movable HUD element.");
         d.put("tps", "Shows the server's ticks per second, capped at 20.");
         d.put("ping", "Shows your ping, colored: green under 100 ms, yellow under 150, orange under 200, red from 200.");
         d.put("fps", "Shows your current frames per second.");
-        d.put("cps counter", "Shows your left and right clicks per second.");
-        d.put("color by value", "Colors the TPS, ping and FPS numbers by how good they are.");
         d.put("performance hud/frame time", "Shows the longest frame of the last 5 seconds and how many stutters there were"
                 + " in the last minute. FPS is a count per second, so one long freeze barely moves it; this catches it.");
         d.put("performance hud/1% low fps", "Shows the FPS of your slowest 1% of frames over the last 5 seconds.");
@@ -3386,7 +3340,6 @@ final class SettingTooltipsData {
     private static void crosshair(Map<String, String> d) {
         // Keyed by the sub-tab name "Custom Crosshair" (a section of General since 2026-10-07; it was the top-level
         // "Crosshair" tab). The bare key is its accordion header in General.
-        d.put("custom crosshair", "Replaces the vanilla crosshair with one you design here, with a live preview (both builds).");
         d.put("custom crosshair/custom crosshair", "Replaces the vanilla crosshair with the one you design here (both builds).");
         d.put("custom crosshair/crosshair preview", "Your crosshair at its real in-game size. Click for another background, right click to go back; the strip below previews movement spread, recoil and target colors.");
         d.put("custom crosshair/style", "Cross, T-Shape (no top arm), X (the cross turned 45 degrees), Dot, Circle, or Cross + Circle. Right click goes back.");
@@ -3503,12 +3456,6 @@ final class SettingTooltipsData {
         d.put("legit gfs/inflatable jerry", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("friends list/open friends list (/flcustom)", "Opens this mod's Friends List now. /flcustom does the same from chat.");
         d.put("best friends/open best friends (/bestfriends)", "Opens the Best Friends list now. /bestfriends does the same from chat.");
-        d.put("zoom key", "The key you hold to zoom. Click, then press the key. Backspace clears it.");
-        d.put("zoom level", "How far the view zooms in while the zoom key is held. Drag the slider.");
-        d.put("scroll while zoomed", "While zoomed, the mouse wheel changes the zoom level.");
-        d.put("scroll step", "How much each mouse wheel step changes the zoom.");
-        d.put("smooth glide", "While the zoom key is held, the view keeps gliding after you stop moving the mouse and slowly slows to a stop, like the cinematic camera. Good for lining up an exact angle. Letting go of zoom ends it at once.");
-        d.put("zoom style", "How the zoom eases in and out: Smooth or Instant. Left click goes to the next, right click back.");
         d.put("hide players", "Hides other players' models. Render only; nothing is sent to the server.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. 0 means no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");

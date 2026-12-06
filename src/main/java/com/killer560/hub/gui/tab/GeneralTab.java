@@ -12,9 +12,7 @@ public class GeneralTab extends FolderTab {
                 // Visual-only camera glide on teleports, beside the other teleport visual.
                 new SmoothTeleportTab(),
                 new AutoSprintTab(),
-                new CrosshairTab(),
                 // Writes what the dungeon features log to a per-session file. Recorder only.
-                new SessionRecorderTab(),
                 // Replaces game sounds (arrow and attack hits, block hits, mob deaths, block breaks), none of which one feature owns,
                 // so it is a Misc card of its own.
                 new SoundEffectsTab(),

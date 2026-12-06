@@ -1,0 +1,22 @@
+{
+  "id": "windowlayout",
+  "name": "Window",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "windowlayout",
+      "window"
+    ],
+    "classes": [
+      "gui/tab/WindowLayoutTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.windowlayout.WindowLayoutModule"
+}

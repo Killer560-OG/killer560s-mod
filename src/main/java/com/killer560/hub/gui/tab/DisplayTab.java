@@ -9,15 +9,7 @@ public class DisplayTab extends FolderTab {
         super("Display", List.of(
                 new DisplayOptionsTab(),
                 new PackDisablerTab(),
-                new FreelookTab(),
-                new ZoomTab(),
-                new WindowLayoutTab(),
-                new ModsScreenTab(),
-                new ItemRarityTab(),
-                new MotionBlurTab(),
-                new DarkModeTab(),
-                new RealTimeTab(),
-                new ShortsTab()
+                new ItemRarityTab()
         ));
     }
 }

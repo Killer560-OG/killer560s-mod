@@ -71,8 +71,7 @@ public final class MenuCategories {
         List<BaseTab> hudList = new ArrayList<>();
         // Gather the HUD tabs; the order they are shown in is the alphabetical one cheatLast gives every category.
         for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class, StorageOverlayTab.class,
-                AbilityCooldownTab.class, QuiverDisplayTab.class, SpringBootsTab.class, LagDisplayTab.class,
-                PositionTab.class, RealTimeTab.class, CrosshairTab.class, HidePlayersTab.class, ObjectHiderTab.class,
+                SpringBootsTab.class, HidePlayersTab.class, ObjectHiderTab.class,
                 GifPlayerTab.class, DvdTab.class)) {
             BaseTab t = pool.remove(c);
             if (t != null) {

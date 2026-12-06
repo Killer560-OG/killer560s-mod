@@ -1,0 +1,21 @@
+{
+  "id": "quiver",
+  "name": "Quiver Display",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "quiver"
+    ],
+    "classes": [
+      "gui/tab/QuiverDisplayTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.quiver.QuiverModule"
+}

@@ -32,25 +32,28 @@ public class DisplayOptionsTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        widgets.add(SettingsButtonWidget.builder(borderlessText(), btn -> {
-                    WindowModeFeature.toggle();
-                    btn.setMessage(borderlessText());
-                }).bounds(contentX, y, 220, 20).build());
-        y += 22;
+        if (com.killer560.hub.modules.Modules.installed("windowlayout")) {
+            widgets.add(SettingsButtonWidget.builder(borderlessText(), btn -> {
+                        WindowModeFeature.toggle();
+                        btn.setMessage(borderlessText());
+                    }).bounds(contentX, y, 220, 20).build());
+            y += 22;
 
-        // Confine Mouse In Menus: only acts in borderless fullscreen; its default follows that switch.
-        widgets.add(SettingsButtonWidget.builder(confineMouseText(), btn -> {
-                    ConfineMouseConfig cfg = ConfineMouseConfig.getInstance();
-                    cfg.setEnabled(!cfg.isEnabled());
-                    cfg.save();
-                    btn.setMessage(confineMouseText());
-                }).bounds(contentX, y, 220, 20).build());
-        y += 22;
-        // Only In Dungeons: confine only during a Catacombs run.
-        widgets.add(onOffButton("Only In Dungeons", () -> ConfineMouseConfig.getInstance().isOnlyInDungeons(),
-                v -> ConfineMouseConfig.getInstance().setOnlyInDungeons(v), () -> ConfineMouseConfig.getInstance().save(),
-                null, contentX + 12, y, 208, 20));
-        y += 22;
+            // Confine Mouse In Menus: only acts in borderless fullscreen; its default follows that switch.
+            widgets.add(SettingsButtonWidget.builder(confineMouseText(), btn -> {
+                        ConfineMouseConfig cfg = ConfineMouseConfig.getInstance();
+                        cfg.setEnabled(!cfg.isEnabled());
+                        cfg.save();
+                        btn.setMessage(confineMouseText());
+                    }).bounds(contentX, y, 220, 20).build());
+            y += 22;
+            // Only In Dungeons: confine only during a Catacombs run.
+            widgets.add(onOffButton("Only In Dungeons", () -> ConfineMouseConfig.getInstance().isOnlyInDungeons(),
+                    v -> ConfineMouseConfig.getInstance().setOnlyInDungeons(v), () -> ConfineMouseConfig.getInstance().save(),
+                    null, contentX + 12, y, 208, 20));
+            y += 22;
+
+        }
 
         widgets.add(SettingsButtonWidget.builder(fullbrightText(), btn -> {
                     FullbrightConfig cfg = FullbrightConfig.getInstance();

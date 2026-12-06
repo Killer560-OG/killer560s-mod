@@ -10,7 +10,6 @@ final class CardBlurbsData {
 
     static void register(Map<String, String> d) {
         d.put("SecretClickedTab", "Boxes clicked secrets; mutes.");
-        d.put("ZoomTab", "Hold a key to zoom in.");
         d.put("SecretTab", "Secret sound, boxes and HUD.");
         // doc-rng-1101 and doc-mining-1101 cards: their tooltips were cut to fit (testkit 1060, uifix-1102).
         d.put("LuckTab", "Your drops against the odds.");
@@ -60,7 +59,6 @@ final class CardBlurbsData {
         d.put("MiningTitaniumTab", "Outlines Titanium blocks.");
         d.put("BreakerChargesTab", "Dungeon Breaker charges HUD.");
         d.put("CreationCooldownTab", "Dungeon join timer.");
-        d.put("KickRejoinTab", "Rejoin wait after a kick.");
         d.put("CalculatorTab", "/calc and sums on signs.");
         d.put("RemindersTab", "/remind 10m and a note.");
         d.put("MentionAlertTab", "Ping when named in chat.");
@@ -193,18 +191,12 @@ final class CardBlurbsData {
         d.put("TerminalAuraTab", "Opens terminals in range.");
         d.put("TerminalTriggerbotTab", "Opens the aimed terminal.");
         d.put("RelicHelpersTab", "M7 relic click and look.");
-        d.put("AbilityCooldownTab", "Real ability cooldowns.");
-        d.put("PositionTab", "Exact X, Y and Z HUD.");
-        d.put("CrosshairTab", "Design your own crosshair.");
         d.put("CustomScoreboardTab", "A styled sidebar.");
         d.put("DvdTab", "Bouncing DVD text or GIF boxes.");
         d.put("GifPlayerTab", "Looping GIFs as HUD overlays.");
         d.put("HealthAndManaBarsTab", "Health and mana bars.");
         d.put("HidePlayersTab", "Hides other players by rule.");
         d.put("ObjectHiderTab", "Hides screen and world clutter.");
-        d.put("LagDisplayTab", "TPS, ping, FPS and stutter HUD.");
-        d.put("QuiverDisplayTab", "Arrows left, as a HUD.");
-        d.put("RealTimeTab", "A HUD clock of real time.");
         d.put("SpringBootsTab", "Spring Boots jump height.");
         d.put("StorageOverlayTab", "Ender Chests in a grid.");
         d.put("AutoCorrectTab", "Fixes typos in your chat.");
@@ -272,20 +264,14 @@ final class CardBlurbsData {
         d.put("ExperimentsTab", "Solves Experiments, tracks profit.");
         d.put("PathfindingTab", "Waypoints and a route to missing souls.");
         d.put("GeneralMainTab", "Runs /skyblock when you join.");
-        d.put("MotionBlurTab", "Blends frames for motion blur.");
-        d.put("DarkModeTab", "Darkens the screen with a black tint.");
         d.put("AutoSprintTab", "Sprints when you walk forward.");
-        d.put("FreelookTab", "F5 rear view; hold a key to pan.");
         d.put("BlinkTab", "Charge ticks standing still, then shoot ahead.");
         d.put("TerminatorClickerTab", "Auto-clicks any shortbow.");
         d.put("InventoryWalkTab", "Keep walking while a menu is open.");
         d.put("ZeroPingEtherwarpTab", "Instant etherwarp view.");
         d.put("SmoothTeleportTab", "Glides the camera.");
-        d.put("SessionRecorderTab", "Logs what features do.");
         d.put("TrajectoriesTab", "Bow, shortbow and pearl flight paths.");
-        d.put("ShortsTab", "Shorts in a window.");
         d.put("WaypointRoutesTab", "Ordered area waypoints.");
-        d.put("WindowLayoutTab", "Tiles Minecraft windows.");
         d.put("AutoChocolateFactoryTab", "Clicks the factory.");
         d.put("AutoExperimentsTab", "Plays Experiments.");
         d.put("AutoFairySoulsTab", "Walks to and clicks every soul.");

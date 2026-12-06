@@ -48,9 +48,8 @@ Who owns what (`modules/pack/ModuleSet`): a class by a descriptor's `owns.classe
 claim (subpackages included), else the `"*"` module; a mixin config by the package its mixins live in; any other file by
 a descriptor's `assets` globs or `jars` name prefixes (`"jna"` owns `META-INF/jars/jna-<version>.jar`), else core. So
 core holds every asset and bundled library until a feature module claims its own.
-Core also claims two single classes that sit in feature packages, `lagdisplay/ModCallbackTimes` (FeatureGuard times
-every callback through it) and `routes/AsyncFileWriter` (ProfileManager's background save): both name nothing but
-core, and a class claim costs no file move.
+Core also claims one single class that sits in a feature package, `routes/AsyncFileWriter` (ProfileManager's background save): it names nothing but
+core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
 
 Flags: `-Pmodules=core` (or `core,x`) builds a jar of exactly those modules plus what they require, named
 `...-<variant>-only-core.jar` so it can never pass for a full jar; `-PnoAssemble=true` keeps the plain jar. The proof
@@ -149,3 +148,28 @@ Still naming features from core after 3c: the menu tables and `gui/tab` (Phase C
 Health and Mana Bars layout (`playerstats`, its own interface), the relay calls of the crash, ban and bug reports
 (lib-social), `ReportSnapshot`'s sidebar and state files (scoreboard and DungeonState: the libraries), and `ModBoot`'s one
 line that runs `Killer560ModClient`.
+
+## Feature modules (modsplit-leaves-b-1206)
+
+How a small feature becomes a module (done for quiver, realtime, crosshair, position; darkmode, freelook, shorts, zoom and
+sessionrecorder follow): `modules/<id>.json` (kind feature, its menu category, `owns` the package plus the tab class that
+still sits in `gui/tab`, `requires core`, `entry`), a `<Name>Module` class in the package, and these rows moved into its
+`register`: the `X.register()` and `HudElementRegistry.register` lines from `Killer560ModClient`, the config's `load` from
+`ProfileManager`, `ctx.card(category, Tab::new)`, `ctx.blurb` and `ctx.tooltip` for the keys only that tab uses. The rows
+come out of `MenuCategories`, the folder tab (`HudElementsTab`, `DisplayTab`, `GeneralTab`), `CardBlurbsData` and
+`SettingTooltipsData` in the same change. A tooltip key another tab also builds stays in core.
+
+- `ModPaths` rows stay in core: `migrateAll` runs before any module registers, so a module's `ctx.path` would miss the
+  first move of an old root file.
+- The HUD elements and listeners of a module register after every legacy feature's (the entrypoints run last), so their
+  order among independent features changes; none of these reads another's state.
+- A legacy class that names a module's class guards the call with `Modules.installed("<id>")` (KitCheckFeature asks
+  Quiver Display); a module that names AP3 (Advanced Position, Zoom) guards with `Modules.installed("legacy")` until AP3 is a module.
+  `modcheck` still lists these as `legacy -> quiver` / `position -> legacy` lines.
+- Not moved yet, on purpose: a feature whose package other legacy code uses without a guard-able call (Motion Blur's
+  accessors are used by Held Outline, Window and Window Layout feed ProfileManager's borderless re-apply, Ability
+  Cooldowns, Storage Overlay, Health and Mana Bars, Object Hider, Custom Scoreboard, Performance HUD, GIF Player and DVD
+  are used by other features or by core).
+- `compare-jars.py` accepts a different `fabric.mod.json` only when it equals the plain one without the
+  `killer560smod:module` entrypoints. Testkit `1206-module-alone` boots a `-Pmodules=core,<id>` jar and builds its cards
+  (SKIP on a full jar).
