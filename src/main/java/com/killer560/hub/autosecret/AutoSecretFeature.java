@@ -19,6 +19,7 @@ import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -439,19 +440,19 @@ public final class AutoSecretFeature {
         if (phase == Phase.IDLE) {
             return true;
         }
-        if (ClearExecutor.warpInFlight() || RouteExecutor.isRunning() || phase == Phase.ROUTE || phase == Phase.ICE_FILL
+        if (ClearExecutor.warpInFlight() || Activities.isRunning("autoroutes") || phase == Phase.ROUTE || phase == Phase.ICE_FILL
                 || phase == Phase.PUZZLE_WAIT || phase == Phase.QUIZ || phase == Phase.DOOR
-                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+                || Activities.isRunning("autopuzzles")) {
             return false;
         }
         if (phase == Phase.TRAVEL) {
-            if (ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
+            if (Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
             }
             ClearExecutor.setExternalOwner(false);
         }
-        if (phase == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
-            AutoClearFeature.cancel();
+        if (phase == Phase.AUTO_CLEAR && Activities.isRunning("autoclear")) {
+            Activities.stop("autoclear", "");
         }
         if (leaveWaitRoom != null) {
             leaveWaitRoom = null;
@@ -513,14 +514,14 @@ public final class AutoSecretFeature {
     /** The trip, route or clear of phase {@code was}: stopped when {@code cancelOurs}, and the map's runner handed back. */
     private static void cancelStep(Phase was, boolean cancelOurs, String why) {
         if (cancelOurs) {
-            if (was == Phase.TRAVEL && ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
+            if (was == Phase.TRAVEL && Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
             }
-            if (RouteExecutor.isRunning() && (was == Phase.ROUTE || was == Phase.AWAIT_ROUTE)) {
-                RouteExecutor.stop(why);
+            if (Activities.isRunning("autoroutes") && (was == Phase.ROUTE || was == Phase.AWAIT_ROUTE)) {
+                Activities.stop("autoroutes", why);
             }
-            if (was == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
-                AutoClearFeature.cancel();
+            if (was == Phase.AUTO_CLEAR && Activities.isRunning("autoclear")) {
+                Activities.stop("autoclear", "");
             }
         }
         if (was == Phase.TRAVEL) {
@@ -630,14 +631,14 @@ public final class AutoSecretFeature {
             case AUTO_CLEAR -> {
                 // Auto Clear calls back. It waits while a route runs, so a route that armed under him meanwhile (a node
                 // he was put on) is stopped - the clear is what this step is for.
-                if (RouteExecutor.isRunning()) {
+                if (Activities.isRunning("autoroutes")) {
                     LOGGER.info("[AutoSecret] a route started under him while Auto Clear clears {} - stopping it", target);
                     AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
                 }
                 if (pilot && Autopilot.badRoomTry(target) && badRoomMissed()) {
                     LOGGER.info("[AutoSecret] insta clear of {} missed: still uncleared {} ticks after he stood in it - leaving"
                             + " it to the Mode", target, BAD_ROOM_GIVE_UP_TICKS);
-                    AutoClearFeature.cancel();
+                    Activities.stop("autoclear", "");
                     setPhase(Phase.DECIDE);
                 }
             }
@@ -660,15 +661,15 @@ public final class AutoSecretFeature {
 
     /** Stops the room's step under way ({@link #inStep}) and decides again this tick. */
     private static void stopStep(String why) {
-        if (RouteExecutor.isRunning()) {
-            RouteExecutor.stop(why);
+        if (Activities.isRunning("autoroutes")) {
+            Activities.stop("autoroutes", why);
         }
-        if (phase == Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
-            AutoClearFeature.cancel();
+        if (phase == Phase.AUTO_CLEAR && Activities.isRunning("autoclear")) {
+            Activities.stop("autoclear", "");
         }
         if (phase == Phase.TRAVEL) {
-            if (ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
+            if (Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
             }
             ClearExecutor.setExternalOwner(false);
         }
@@ -685,7 +686,7 @@ public final class AutoSecretFeature {
      * node left that the bonus still pays for runs on; a trap room's Auto Trap route always does.
      */
     private static void stopAtSecretNeed() {
-        if (!pilot || phase != Phase.ROUTE || !RouteExecutor.isRunning()
+        if (!pilot || phase != Phase.ROUTE || !Activities.isRunning("autoroutes")
                 || AutoSecretConfig.getInstance().getRunMode() == AutoSecretConfig.RunMode.PARTY
                 || !Autopilot.currentIsSecretRoute()) {
             needStopHeld = false;
@@ -695,7 +696,7 @@ public final class AutoSecretFeature {
             if (routeMayStopHere("the S+ needs no more secrets")) {
                 needStopHeld = false;
                 LOGGER.info("[AutoSecret] out of the pocket - stopping the route in {} for the secrets found", target);
-                RouteExecutor.stop("Auto Secret: secrets for 300 found");
+                Activities.stop("autoroutes", "Auto Secret: secrets for 300 found");
                 Autopilot.notePaused();
                 setPhase(Phase.DECIDE);
             }
@@ -717,7 +718,7 @@ public final class AutoSecretFeature {
         }
         LOGGER.info("[AutoSecret] the S+ needs no more secrets ({} found, score {}) - stopping the route in {}",
                 s.secretsFound(), s.currentTotal(), target);
-        RouteExecutor.stop("Auto Secret: secrets for 300 found");
+        Activities.stop("autoroutes", "Auto Secret: secrets for 300 found");
         Autopilot.notePaused();
         setPhase(Phase.DECIDE);
     }
@@ -738,7 +739,7 @@ public final class AutoSecretFeature {
      * the same way, so only route phases are held.
      */
     private static boolean routeMayStopHere(String why) {
-        if (phase != Phase.ROUTE && phase != Phase.AWAIT_ROUTE || !RouteExecutor.isRunning()) {
+        if (phase != Phase.ROUTE && phase != Phase.AWAIT_ROUTE || !Activities.isRunning("autoroutes")) {
             escapeHeld = false;
             return true;
         }
@@ -838,7 +839,7 @@ public final class AutoSecretFeature {
         if (leaveWaitRoom != null) {
             tickLeaveWait();
         }
-        if (routeJustCompleted() && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+        if (routeJustCompleted() && !Activities.isRunning("autopuzzles")) {
             onRouteDone(client);
         }
         if (phase == Phase.DECIDE && decideEnd != endTicks && !stopChecks(client) && !holdForPuzzle() && !holdForMimic()) {
@@ -853,7 +854,7 @@ public final class AutoSecretFeature {
     private static boolean routeJustCompleted() {
         boolean waiting = phase == Phase.ROUTE || phase == Phase.AWAIT_ROUTE
                 || phase == Phase.TRAVEL && (trip == Trip.START_NODE || trip == Trip.WALK_NODE);
-        return waiting && !RouteExecutor.isRunning() && RouteExecutor.completions() != routeCompletionsSeen
+        return waiting && !Activities.isRunning("autoroutes") && RouteExecutor.completions() != routeCompletionsSeen
                 && target != null && target.equals(RouteExecutor.lastCompletedRoom());
     }
 
@@ -1035,7 +1036,7 @@ public final class AutoSecretFeature {
         // The mimic of a trapped chest just opened here (Kill Mimic fighting it): the chest counts on the click, but its
         // +2 needs the kill, and warping away left the sceptre firing at the floor of the next room for its whole 5 s
         // (fullclear-1016 run 008, Arrow Trap). Waited like a secret still being taken.
-        if (com.killer560.hub.autoroutes.MimicKiller.isBusy()) {
+        if (Activities.isRunning("autoroutes.mimic")) {
             return "the mimic (Kill Mimic is fighting it)";
         }
         boolean all = counted == null || counted[0] >= counted[1];
@@ -1193,9 +1194,9 @@ public final class AutoSecretFeature {
         if (pilot && (tttGapRoom != null || phase == Phase.PUZZLE_WAIT && gapLeave())) {
             return false;
         }
-        if (!com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()
+        if (!Activities.isRunning("autopuzzles")
                 || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
-            if (puzzleHoldSaid != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+            if (puzzleHoldSaid != null && !Activities.isRunning("autopuzzles")) {
                 LOGGER.info("[AutoSecret] {} is done - carrying on ({})", puzzleHoldSaid, phase);
                 if (leftOnSentStep == null) {   // held outside the puzzle wait: still come back if the step misses
                     leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.pendingRoom();
@@ -1204,7 +1205,7 @@ public final class AutoSecretFeature {
             }
             return false;
         }
-        String puzzle = com.killer560.hub.autopuzzles.AutoPuzzleActivity.what();
+        String puzzle = Activities.label("autopuzzles");
         status = "Waiting: " + puzzle + " is working";
         if (!java.util.Objects.equals(target, puzzleHoldRoom)) {
             puzzleHoldRoom = target;
@@ -1232,9 +1233,9 @@ public final class AutoSecretFeature {
      * standing behind it. A trip or route already under way, and Auto Clear, are left alone (as for a puzzle).
      */
     private static boolean holdForMimic() {
-        if (!com.killer560.hub.autoroutes.MimicKiller.isBusy()
+        if (!Activities.isRunning("autoroutes.mimic")
                 || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
-            if (mimicHoldSaid && !com.killer560.hub.autoroutes.MimicKiller.isBusy()) {
+            if (mimicHoldSaid && !Activities.isRunning("autoroutes.mimic")) {
                 LOGGER.info("[AutoSecret] Kill Mimic is done - carrying on ({})", phase);
                 mimicHoldSaid = false;
             }
@@ -1330,7 +1331,7 @@ public final class AutoSecretFeature {
             }
         }
         // A route the player stopped himself ("you moved", the camera, /ar stop) is him taking over too.
-        if (phase == Phase.ROUTE && !RouteExecutor.isRunning() && RouteExecutor.wasStoppedByUser()) {
+        if (phase == Phase.ROUTE && !Activities.isRunning("autoroutes") && RouteExecutor.wasStoppedByUser()) {
             stop("you took over the route (" + RouteExecutor.stopReason() + ")", false);
             return true;
         }
@@ -1365,9 +1366,9 @@ public final class AutoSecretFeature {
      * nothing of ours was moving him. Both are said in chat with where he is, the alarm sounds, and the run re-plans.
      */
     private static void watchCorrections(Minecraft client) {
-        boolean busy = ClearExecutor.isBusy() || RouteExecutor.isRunning() || phase == Phase.ICE_FILL
+        boolean busy = Activities.isRunning("mapwarps") || Activities.isRunning("autoroutes") || phase == Phase.ICE_FILL
                 || phase == Phase.PUZZLE_WAIT || phase == Phase.AUTO_CLEAR
-                || com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking();
+                || Activities.isRunning("autopuzzles");
         quietTicks = busy ? 0 : quietTicks + 1;
         int corrections = ClearExecutor.serverCorrections();
         if (corrections != seenCorrections) {
@@ -3933,8 +3934,8 @@ public final class AutoSecretFeature {
                 AutoSecretConfig.getInstance().keyPickupRange(), com.killer560.hub.doorkeys.DungeonKeys.witherKeys(),
                 com.killer560.hub.doorkeys.DungeonKeys.bloodKey(), line));
         note(ModChat.good(keyTarget.blood() ? "Blood Key" : "Wither Key"), ModChat.dim(" picked up"));
-        if (phase == Phase.TRAVEL && ClearExecutor.isBusy()) {
-            ClearExecutor.cancel();
+        if (phase == Phase.TRAVEL && Activities.isRunning("mapwarps")) {
+            Activities.stop("mapwarps", "");
         }
         ClearExecutor.setExternalOwner(false);
         keyTarget = null;
@@ -5008,8 +5009,8 @@ public final class AutoSecretFeature {
         if (trip == Trip.QUIZ && !tripQuizStarted && com.killer560.hub.puzzlesolvers.QuizState.started()) {
             // Walking in started the countdown (killer560, 2026-10-18): out again at once - the rest of the trip, onto the
             // answer spot, is for when a question opens.
-            if (ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
+            if (Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
             }
             ClearExecutor.setExternalOwner(false);
             tripFailures.remove(target);
@@ -5018,7 +5019,7 @@ public final class AutoSecretFeature {
             setPhase(Phase.DECIDE);
             return;
         }
-        if ((trip == Trip.START_NODE || trip == Trip.WALK_NODE) && RouteExecutor.isRunning()) {
+        if ((trip == Trip.START_NODE || trip == Trip.WALK_NODE) && Activities.isRunning("autoroutes")) {
             // Already standing on it (the warp had nothing to do) and the route armed at once.
             beginRoute();
             return;
@@ -5027,9 +5028,9 @@ public final class AutoSecretFeature {
             onRouteDone(client);   // it armed and ran to its end before the trip's arrival was seen
             return;
         }
-        busySeen |= ClearExecutor.isBusy();
+        busySeen |= Activities.isRunning("mapwarps");
         ClearExecutor.finishArrivalEarly(client);
-        boolean busy = ClearExecutor.isBusy();
+        boolean busy = Activities.isRunning("mapwarps");
         if (busy && (phaseTicks < TRAVEL_TIMEOUT_TICKS || ClearExecutor.waitingForGate())) {
             // Never timed out while the trip waits for the run to start (the entrance gate, ClearExecutor's pre-run hold):
             // the countdown before a run can be long, and the trip goes the tick the gate opens.
@@ -5039,7 +5040,7 @@ public final class AutoSecretFeature {
             return;
         }
         if (busy) {
-            ClearExecutor.cancel();
+            Activities.stop("mapwarps", "");
             ClearExecutor.setExternalOwner(false);
             tripFailed("the trip took over " + TRAVEL_TIMEOUT_TICKS / 20 + " s");
             return;
@@ -5454,7 +5455,7 @@ public final class AutoSecretFeature {
             onRouteDone(Minecraft.getInstance());
             return;
         }
-        if (RouteExecutor.isRunning()) {
+        if (Activities.isRunning("autoroutes")) {
             beginRoute();
             return;
         }
@@ -5544,7 +5545,7 @@ public final class AutoSecretFeature {
     }
 
     private static void tickRoute() {
-        if (RouteExecutor.isRunning()) {
+        if (Activities.isRunning("autoroutes")) {
             int actions = RouteExecutor.actionsBegun();
             if (actions != routeActions) {
                 routeActions = actions;
@@ -5573,7 +5574,7 @@ public final class AutoSecretFeature {
                     beginTravel(Trip.WALK_NODE);
                     return;
                 }
-                RouteExecutor.stop(walk ? "Auto Secret: the next node needs a walk"
+                Activities.stop("autoroutes", walk ? "Auto Secret: the next node needs a walk"
                         : "Auto Secret: no node for " + AutoSecretConfig.getInstance().getRouteStallSeconds() + " s");
                 secreted.add(target);
                 LOGGER.info("[AutoSecret] route {} {} - moving on", target,
@@ -5585,7 +5586,7 @@ public final class AutoSecretFeature {
                 // The node waits for a secret that Secret Aura has in reach but cannot click (no look reaches it): nothing
                 // will change while he stands there, so the run goes on elsewhere instead of standing until Route Stall
                 // (ap-solo293-1122: Solo stood 166 ticks at 293 on Lava Ravine's first node).
-                RouteExecutor.stop("Auto Secret: Secret Aura cannot reach the secret this node waits for");
+                Activities.stop("autoroutes", "Auto Secret: Secret Aura cannot reach the secret this node waits for");
                 secreted.add(target);
                 LOGGER.info("[AutoSecret] route {}: its secret await cannot be met by Secret Aura from here - moving on",
                         target);
@@ -5600,7 +5601,7 @@ public final class AutoSecretFeature {
             }
             return;
         }
-        if (routeJustCompleted() && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+        if (routeJustCompleted() && !Activities.isRunning("autopuzzles")) {
             onRouteDone(Minecraft.getInstance());   // normally seen at START already (tickStart)
             return;
         }
@@ -5667,7 +5668,7 @@ public final class AutoSecretFeature {
 
     private static void tickIceFill() {
         String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther("Ice Fill");
-        if (holder != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+        if (holder != null && !Activities.isRunning("autopuzzles")) {
             LOGGER.info("[AutoSecret] Ice Fill: {} was in it first - leaving it to them", holder);
             permitLeaveHere();
             setPhase(Phase.DECIDE);
@@ -5698,7 +5699,7 @@ public final class AutoSecretFeature {
         status = "At the puzzle " + target;
         // A teammate was in it first and it is theirs (PartyOccupancy, built in): its auto never starts, so leave it to them.
         String holder = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(target);
-        if (holder != null && !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+        if (holder != null && !Activities.isRunning("autopuzzles")) {
             LOGGER.info("[AutoSecret] puzzle {}: {} was in it first - leaving it to them", target, holder);
             permitLeaveHere();
             setPhase(Phase.DECIDE);

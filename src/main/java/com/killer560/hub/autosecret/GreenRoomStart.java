@@ -7,6 +7,7 @@ import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.BodyAim;
@@ -189,7 +190,7 @@ public final class GreenRoomStart {
         }
         if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             if (walking) {
-                ShortWalk.stop("a screen opened");
+                Activities.stop("shortwalk", "a screen opened");
                 walking = false;
                 BODY.giveBack(p);
                 retryIn = 10;
@@ -210,7 +211,7 @@ public final class GreenRoomStart {
             String why = s.name().toLowerCase(java.util.Locale.ROOT);
             LOGGER.info("[GreenRoomStart] the walk went {} at {} - planning it again from here ({} of {})", why,
                     p.blockPosition().toShortString(), replans, MAX_REPLANS);
-            ShortWalk.stop(why + ", planned again");
+            Activities.stop("shortwalk", why + ", planned again");
             walking = false;
             retryIn = 0;
         } else if (s != ShortWalk.Status.WALKING) {
@@ -229,7 +230,7 @@ public final class GreenRoomStart {
             waiting("not on the ground yet");
             return;
         }
-        if (ShortWalk.isActive()) {
+        if (Activities.isRunning("shortwalk")) {
             waiting("another walk is running");
             return;
         }
@@ -286,7 +287,7 @@ public final class GreenRoomStart {
             LOGGER.info("[GreenRoomStart] no warp to the gate (no etherwarp item in the hotbar) - walking");
             return false;
         }
-        if (ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             waiting("the map's warp runner is busy");   // asked again in four ticks, not a reason to walk
             return true;
         }
@@ -346,11 +347,11 @@ public final class GreenRoomStart {
     /** The warp's tick: once its queue is over it landed by the gate (done) or the walk takes over at once. */
     private static void tickWarp(Minecraft client, LocalPlayer p) {
         ClearExecutor.finishArrivalEarly(client);
-        if (ClearExecutor.isBusy() && ++warpTicks <= warpBudget) {
+        if (Activities.isRunning("mapwarps") && ++warpTicks <= warpBudget) {
             return;
         }
-        if (ClearExecutor.isBusy()) {
-            ClearExecutor.cancel();   // a missed hop is re-planned there, and before the start that is a gate hold: walk
+        if (Activities.isRunning("mapwarps")) {
+            Activities.stop("mapwarps", "");   // a missed hop is re-planned there, and before the start that is a gate hold: walk
         }
         warping = false;
         ClearExecutor.setExternalOwner(false);
@@ -455,12 +456,12 @@ public final class GreenRoomStart {
         if (warping) {
             warping = false;
             if (!"the run started".equals(why)) {
-                ClearExecutor.cancel();   // his keys or switched off; at the start it lands and the run's trip follows
+                Activities.stop("mapwarps", "");   // his keys or switched off; at the start it lands and the run's trip follows
             }
             ClearExecutor.setExternalOwner(false);
         }
         if (walking) {
-            ShortWalk.stop(why);
+            Activities.stop("shortwalk", why);
             walking = false;
         }
         BODY.giveBack(p);

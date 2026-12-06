@@ -1,11 +1,10 @@
 package com.killer560.hub.witherdragons;
 
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.autoroutes.MimicKiller;
-import com.killer560.hub.autoroutes.RouteExecutor;
 import com.killer560.hub.autoroutes.RouteRotation;
 import com.killer560.hub.cheatutils.CheatUtilsConfig;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.BlockHits;
@@ -180,7 +179,7 @@ public final class RelicHelpersFeature {
 
 
     private static void tickLook(Minecraft client, LocalPlayer player, RelicHelpersConfig cfg, KingRelic held) {
-        if (RouteExecutor.isRunning() || MimicKiller.isBusy() || com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+        if (Activities.isRunning("autoroutes") || Activities.isRunning("autoroutes.mimic") || Activities.isRunning("ap3")) {
             looking = false; // theirs now; never clear() a rotation another executor owns
             lookTarget = null;
             return;
@@ -224,7 +223,7 @@ public final class RelicHelpersFeature {
             looksStarted++;
             LOGGER.info("[RelicHelpers] look: turning to {} (yaw {} pitch {}), tick {}", target, String.format(Locale.ROOT, "%.1f", yaw),
                     String.format(Locale.ROOT, "%.1f", pitch), ActionGate.currentTick());
-        } else if (RouteRotation.settled(1.0f) || !RouteRotation.isActive()) {
+        } else if (RouteRotation.settled(1.0f) || !Activities.isRunning("autoroutes.rotation")) {
             RouteRotation.follow(yaw, pitch); // he walks toward it: keep the aim on it, no fresh randomness
         }
     }
@@ -233,7 +232,7 @@ public final class RelicHelpersFeature {
         if (!looking) return;
         looking = false;
         lookTarget = null;
-        if (!RouteExecutor.isRunning() && !MimicKiller.isBusy() && !com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+        if (!Activities.isRunning("autoroutes") && !Activities.isRunning("autoroutes.mimic") && !Activities.isRunning("ap3")) {
             RouteRotation.clear();
         }
         LOGGER.info("[RelicHelpers] look released: {}", why);
@@ -241,7 +240,7 @@ public final class RelicHelpersFeature {
 
     /** Per render frame: the smooth camera step, while the look owns RouteRotation (Auto Routes steps its own). */
     private static void frame() {
-        if (looking && !RouteExecutor.isRunning() && !MimicKiller.isBusy() && !com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+        if (looking && !Activities.isRunning("autoroutes") && !Activities.isRunning("autoroutes.mimic") && !Activities.isRunning("ap3")) {
             RouteRotation.frame();
         }
     }

@@ -6,6 +6,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.invwalk.InventoryWalkFeature;
 import com.killer560.hub.itemprotect.ItemProtect;
 import com.killer560.hub.itemprotect.ItemProtectConfig;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -442,7 +443,7 @@ public final class InventorySorterExecutor {
             }
             return;
         }
-        if (com.killer560.hub.loadoutkeybinds.LoadoutSwapper.isBusy()) {
+        if (Activities.isRunning("loadoutswap")) {
             if (stateTicks > LOADOUT_TIMEOUT_TICKS) {
                 stop("the loadout swap took too long");
             }
@@ -723,7 +724,7 @@ public final class InventorySorterExecutor {
 
     private static void stop(String reason) {
         if (state == State.LOADOUT) {
-            com.killer560.hub.loadoutkeybinds.LoadoutSwapper.cancel(Minecraft.getInstance());
+            Activities.stop("loadoutswap", "");
         }
         ModChat.send(InventorySorterCommands.FEATURE, ModChat.bad("Stopped: "), ModChat.text(reason));
         LOGGER.info("[InvSort] Stopped: {} ({} clicks)", reason, clicksSent);

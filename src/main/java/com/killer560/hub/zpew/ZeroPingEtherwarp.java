@@ -3,6 +3,7 @@ package com.killer560.hub.zpew;
 import com.killer560.hub.compat.McPackets;
 import com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -375,7 +376,7 @@ public final class ZeroPingEtherwarp {
      * Blink Charge's covered bank when that is more (banked ticks are real time, so they cost no GrimAC Timer).
      */
     public static int chainMax() {
-        int bank = com.killer560.hub.blink.BlinkCharge.isActive() && com.killer560.hub.blink.BlinkCharge.shotCovered()
+        int bank = Activities.isRunning("blinkcharge") && com.killer560.hub.blink.BlinkCharge.shotCovered()
                 ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
         // No Blink (multiwarp-1130): a chain goes as far as the mode's cap (10), one use each, no bank needed.
         ZeroPingEtherwarpConfig zc = ZeroPingEtherwarpConfig.getInstance();
@@ -654,7 +655,7 @@ public final class ZeroPingEtherwarp {
             return; // one look: vanilla sends them (and Warps Per Tick adds to them)
         }
         if (held("Aimed Warps: a burst of " + CLICKS.size() + " press(es) (left to vanilla)")) return;
-        int bank = com.killer560.hub.blink.BlinkCharge.isActive() ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
+        int bank = Activities.isRunning("blinkcharge") ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
         if (bank < 1) {
             aimedUnfunded++;
             LOGGER.info("[ZPEW] Aimed Warps: {} presses at different looks this tick but no Blink Charge bank - left to "
@@ -710,7 +711,7 @@ public final class ZeroPingEtherwarp {
                 && !com.killer560.hub.macrostop.MacroStop.emergencyHeld()
                 && !com.killer560.hub.streamer.StreamerMode.disablesCheats()
                 && ZeroPingEtherwarpConfig.getInstance().effectiveAimedWarps()
-                && com.killer560.hub.blink.BlinkCharge.isActive() && com.killer560.hub.blink.BlinkCharge.banked() >= 1
+                && Activities.isRunning("blinkcharge") && com.killer560.hub.blink.BlinkCharge.banked() >= 1
                 && etherwarpRange(player.getItemInHand(InteractionHand.MAIN_HAND)) > 0 && player.getLastSentInput().shift()
                 && mc.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
         if (!stillOk || System.currentTimeMillis() - pendingAtMs > AIMED_WAIT_MAX_MS) {

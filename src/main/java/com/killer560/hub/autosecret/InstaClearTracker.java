@@ -5,6 +5,7 @@ import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.autoroutes.RouteCoords;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
@@ -591,12 +592,12 @@ public final class InstaClearTracker {
         if (System.currentTimeMillis() < automatedUntilMs && automatedBy != null) {
             return automatedBy;
         }
-        if (com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
+        if (Activities.isRunning("autoroutes")) {
             return "autoroutes";
         }
         // isBusy, not isActive: isActive drops two ticks after the last hop is SENT, before its landing comes back
         // (any real ping), while isBusy holds through the arrival sync.
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
+        if (Activities.isRunning("mapwarps")
                 || com.killer560.hub.livemap.autoclear.ClearExecutor.isActive()) {
             return "interactivemap";
         }

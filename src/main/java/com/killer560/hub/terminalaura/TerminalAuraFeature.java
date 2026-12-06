@@ -1,5 +1,6 @@
 package com.killer560.hub.terminalaura;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.fastleap.Floor7Tracker;
@@ -132,7 +133,7 @@ public final class TerminalAuraFeature {
         logGate(null);
         boolean keys = com.killer560.hub.util.PacketLook.keysHeld(player);
         String how = t.lookHits() ? "its own look" : "a one-packet look";
-        if (!t.lookHits() && (keys || com.killer560.hub.ap3.Ap3Executor.isRunning())) {
+        if (!t.lookHits() && (keys || Activities.isRunning("ap3"))) {
             // An AP3 route or the player walks by this body: no turn. The aim rides one movement packet
             // (util/PacketLook) and the click goes the tick after; a full aim must be grounded (airborne drew Hitboxes).
             net.minecraft.world.phys.AABB box = t.stand().getBoundingBox();
@@ -162,7 +163,7 @@ public final class TerminalAuraFeature {
                 how = m == com.killer560.hub.util.PacketLook.Moving.CLICK ? "a pitch-only look" : "no look (keys held)";
             }
         }
-        if (!t.lookHits() && cfg.isTurnToTerminal() && !keys && !com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+        if (!t.lookHits() && cfg.isTurnToTerminal() && !keys && !Activities.isRunning("ap3")) {
             // Turn now, click next tick, after this tick's movement packet reports the turned look.
             float[] aim = aimAt(player, t.stand());
             AIM.turnTo(player, aim[0], aim[1]);

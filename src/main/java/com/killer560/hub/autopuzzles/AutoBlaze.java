@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.puzzlesolvers.BlazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.BlazeSolverFeature;
@@ -467,14 +468,14 @@ final class AutoBlaze {
             // but the spot the final volley left from had a clean shot at this very blaze moments ago, and the walk
             // out came from there - so go back to it.
             if (AutoPuzzleUtil.at(player, returnTo) || returnPathIssued
-                    && !com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
+                    && !Activities.isRunning("mapwarps")
                     || System.currentTimeMillis() - returnStartMs > SECRET_WALK_TIMEOUT_MS) {
                 LOGGER.info("[AutoPuzzles] Blaze: return to {} over - {} after {} ms", AutoPuzzleUtil.fmt(returnTo),
                         AutoPuzzleUtil.at(player, returnTo) ? "standing on it"
                                 : System.currentTimeMillis() - returnStartMs > SECRET_WALK_TIMEOUT_MS ? "timed out"
                                 : "the map walk ended elsewhere", System.currentTimeMillis() - returnStartMs);
                 returnTo = null; // there, or the walk back is over - from here on the usual reposition decides
-            } else if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+            } else if (Activities.isRunning("mapwarps")) {
                 say("waiting: the Interactive Map is walking him back to " + AutoPuzzleUtil.fmt(returnTo));
                 return; // the Interactive Map is walking him back
             } else {
@@ -929,7 +930,7 @@ final class AutoBlaze {
             movedAhead = true;
             return;
         }
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             return;
         }
         List<Entity> rest = new ArrayList<>(blazes);
@@ -947,7 +948,7 @@ final class AutoBlaze {
         cyclePosition(client, player, rest, cr, higher, false);
         // Not marked done: a route of two warps (the first onto a link spot) takes its second hop on the tick after the
         // first landing, still under the volley, not after its result (93-solve-lowerblaze-timing, 2026-10-16: 4 ticks).
-        if ((REPOSITION.isActive() || com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) && !movedAheadSaid) {
+        if ((REPOSITION.isActive() || Activities.isRunning("mapwarps")) && !movedAheadSaid) {
             movedAheadSaid = true;
             LOGGER.info("[AutoPuzzles] Blaze: no clean shot at the next blaze '{}' from here - moving while the volley "
                     + "at '{}' flies ({} tick(s) after the shot)", nameOf(rest.get(0)), nameOf(currentTarget),
@@ -1092,7 +1093,7 @@ final class AutoBlaze {
         if (REPOSITION.isActive() || blazes.isEmpty()) {
             return;
         }
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             // The Interactive Map is moving him (a path this asked for): a warp of our own on top of its warps never sees
             // its own landing and times out 40 ticks later (93-solve-blazemiss-lower-timing, 2026-10-15: landing to the
             // next shot 41 ticks, on main too). Pick the next spot once he is where the map put him.
@@ -1235,7 +1236,7 @@ final class AutoBlaze {
                         farSpots.size(), hopIdx, searchSpots.size());
                 return; // the two-warp search is still going
             }
-            if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+            if (Activities.isRunning("mapwarps")) {
                 return;
             }
             for (BlockPos far : farSpots) {
@@ -1282,7 +1283,7 @@ final class AutoBlaze {
         // for the landing when a walk is found, or the reposition warps on before a walk is ever looked at.
         boolean landing = !player.onGround() && player.getY() - feet.getY() <= 0.06
                 && !AutoPuzzleUtil.isPassable(client.level.getBlockState(feet.below()));
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !player.onGround() && !landing || ShortWalk.isActive()
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !player.onGround() && !landing || Activities.isRunning("shortwalk")
                 || !ShortWalk.mixinApplied() || !com.killer560.hub.autoclear.AutoClearConfig.getInstance().isWalkWhenFaster()) {
             return false;
         }
@@ -1370,8 +1371,8 @@ final class AutoBlaze {
     }
 
     private static void endWalk(String why) {
-        if (ShortWalk.isActive()) {
-            ShortWalk.stop(why);
+        if (Activities.isRunning("shortwalk")) {
+            Activities.stop("shortwalk", why);
             LOGGER.info("[AutoPuzzles] Blaze: walk ended - {} (visit tick {})", why, ticks);
         }
         walkDone = null;
@@ -1738,7 +1739,7 @@ final class AutoBlaze {
             // Landed: the camera is handed back by tickSecret unless the chest click is next (see below).
         }
         BlockPos goal = standGoal();
-        boolean busy = com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy();
+        boolean busy = Activities.isRunning("mapwarps");
         boolean inReach = secretIsChest && !busy && com.killer560.hub.util.BlockHits.boxDistanceSq(
                 player.getEyePosition(), secretReal) <= AURA_REACH_SQ;
         if (AutoPuzzleUtil.at(player, goal) || inReach) {
@@ -1746,7 +1747,7 @@ final class AutoBlaze {
             if (busy) {
                 // On the block while the walk is still settling (an "off the plan" re-plan warped him off it again
                 // after the chest was taken, 93-solve-blazemiss-higher): he is where he needs to be, so it is over.
-                com.killer560.hub.livemap.autoclear.ClearExecutor.cancel();
+                Activities.stop("mapwarps", "");
             }
             LOGGER.info("[AutoPuzzles] Blaze: at {} for the secret at {} (tick {})", fmt(player.position()),
                     AutoPuzzleUtil.fmt(secretReal), ticks);

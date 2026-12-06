@@ -13,6 +13,7 @@ import java.lang.ref.WeakReference;
 import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.modules.Activities;
 
 /**
  * One global gate that every automated interaction in the mod passes through.
@@ -701,7 +702,7 @@ public final class ActionGate {
                 // A terminal click while the server still holds his movement input or sprint is GrimAC MultiActionsC; the walk
                 // AP3 carries on under a Term Aura terminal (ap3-openclick-input-1203), so the click waits until it has stopped.
                 if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && actor == Actor.TERMINAL_SOLVER
-                        && (com.killer560.hub.ap3.Ap3Executor.isDriving() || !com.killer560.hub.invwalk.InventoryWalkFeature.serverHasStillInput())) {
+                        && (Activities.isDriving("ap3") || !com.killer560.hub.invwalk.InventoryWalkFeature.serverHasStillInput())) {
                     return deny(actor, "the server still has his movement input");
                 }
                 if (armed && tick - lastWorldTick < CROSS_CLASS_TICKS && !sameFlow(actor, lastWorldActor)) {

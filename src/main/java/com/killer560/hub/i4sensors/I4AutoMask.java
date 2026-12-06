@@ -1,5 +1,6 @@
 package com.killer560.hub.i4sensors;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.i4sensors.I4SensorsConfig.DeathItem;
 import com.killer560.hub.maskinvincibility.MaskSwapper;
@@ -70,7 +71,7 @@ public final class I4AutoMask {
 
     /** A swap is in progress (the shared swapper's state); Auto i4 doesn't hotbar-swap meanwhile. */
     static boolean isBusy() {
-        return MaskSwapper.isBusy();
+        return Activities.isRunning("maskswap");
     }
 
     // Pops
@@ -194,7 +195,7 @@ public final class I4AutoMask {
         }
         // A swap already running is a wait, not a skip: MaskSwapper.request would refuse and refusals are never retried.
         String deferReason = AutoI4Feature.isAbilityHoldActive() ? "Rapid Fire still active"
-                : MaskSwapper.isBusy() ? "another swap is already running"
+                : Activities.isRunning("maskswap") ? "another swap is already running"
                 : ActionGate.containerScreenOpen(client)
                         ? "a container menu is open (\"" + McCompat.screen(client).getTitle().getString() + "\")" : null;
         if (!I4SensorsFeature.isOnDevice(player.position()) || AutoI4Feature.isDeviceCompleted()) {

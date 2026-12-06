@@ -3,6 +3,7 @@ package com.killer560.hub.autoclear;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -87,7 +88,7 @@ public final class ChestClearRule {
             return;
         }
         boolean clear = AutoClearFeature.isBusy();
-        boolean secret = com.killer560.hub.autosecret.AutoSecretFeature.isRunning();
+        boolean secret = Activities.isRunning("autosecret");
         if (!clear && !secret) {
             return;
         }

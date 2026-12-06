@@ -1,7 +1,7 @@
 package com.killer560.hub.autoclear;
 
-import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.TurnFirst;
@@ -171,7 +171,7 @@ public final class DefendMelee {
         lastSaid = null;
         LOGGER.info(String.format(Locale.US, "[AutoClear] melee %s %s (id %d) at %.2f blocks - %s (tick %d)", leap ? "the"
                         : "a mob hitting him:", target.getName().getString(), target.getId(), Math.sqrt(boxDistSq(p, box)),
-                leap ? "its leap refuses every right click" : com.killer560.hub.autopuzzles.AutoPuzzleActivity.what()
+                leap ? "its leap refuses every right click" : Activities.label("autopuzzles")
                         + " is waiting", com.killer560.hub.util.SessionRecorderSink.tick()));
     }
 
@@ -190,9 +190,9 @@ public final class DefendMelee {
      * while the puzzle is quiet (nothing moving him, no move of its own known).
      */
     private static Entity puzzleAttacker(Minecraft client, LocalPlayer p) {
-        if (tick - lastHurtTick > HURT_WINDOW_TICKS || !com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()
-                || !(standIn || AutoClearFeature.isBusy() || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())
-                || ClearExecutor.isBusy() || com.killer560.hub.autoroutes.RouteExecutor.isRunning()
+        if (tick - lastHurtTick > HURT_WINDOW_TICKS || !Activities.isRunning("autopuzzles")
+                || !(standIn || AutoClearFeature.isBusy() || Activities.isRunning("autosecret"))
+                || Activities.isRunning("mapwarps") || Activities.isRunning("autoroutes")
                 || moving(client, p) || puzzleMoveKnown()) {
             return null;
         }

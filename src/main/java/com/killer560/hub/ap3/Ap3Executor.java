@@ -9,6 +9,7 @@ import com.killer560.hub.fastleap.FastLeapConfig.LeapTarget;
 import com.killer560.hub.fastleap.LeapManager;
 import com.killer560.hub.fastleap.PosmsgTargets;
 import com.killer560.hub.fastleap.Teammates;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.HeldKeys;
@@ -752,7 +753,7 @@ public final class Ap3Executor {
         if (player == null) {
             return false;
         }
-        if (!RouteRotation.isActive() && (Math.abs(Mth.wrapDegrees(player.getYRot() - lookYaw)) > 0.05f
+        if (!Activities.isRunning("autoroutes.rotation") && (Math.abs(Mth.wrapDegrees(player.getYRot() - lookYaw)) > 0.05f
                 || Math.abs(player.getXRot() - lookPitch) > 0.05f)) {
             lookHeld = false;
             return false;
@@ -837,7 +838,7 @@ public final class Ap3Executor {
      * never reports settled - so a LOOK can neither spin nor stay armed.
      */
     static void tickFrame() {
-        if (RouteRotation.isActive() && activeNode != null && activeNode.type == Ap3Node.Type.LOOK) {
+        if (Activities.isRunning("autoroutes.rotation") && activeNode != null && activeNode.type == Ap3Node.Type.LOOK) {
             long now = System.nanoTime();
             if (now - lastFrameStepNanos >= MIN_FRAME_STEP_NANOS) {
                 lastFrameStepNanos = now;
@@ -934,7 +935,7 @@ public final class Ap3Executor {
         }
         if (cameraGraceTicks > 0) {
             cameraGraceTicks--;
-        } else if (RouteRotation.isActive() && RouteRotation.userMovedCamera(player)) {
+        } else if (Activities.isRunning("autoroutes.rotation") && RouteRotation.userMovedCamera(player)) {
             stop("you moved the camera");
             return;
         }
@@ -1327,7 +1328,7 @@ public final class Ap3Executor {
         // The terminal GUI is the whole point of a TERMINAL node; the leap menu may show while LeapManager clicks it;
         // a close-gated node is waiting for exactly a GUI to open and close.
         return activeNode.type == Ap3Node.Type.TERMINAL
-                || (activeNode.type == Ap3Node.Type.LEAP && LeapManager.isBusy())
+                || (activeNode.type == Ap3Node.Type.LEAP && Activities.isRunning("leap"))
                 || step == Step.GATE;
     }
 
@@ -4373,7 +4374,7 @@ public final class Ap3Executor {
             viewYaw = Float.NaN;
             return;
         }
-        if (RouteRotation.isActive()) {
+        if (Activities.isRunning("autoroutes.rotation")) {
             // A LOOK turns the real camera to an absolute angle - show it; the view simply rejoins the real yaw.
             releaseView(player, 0f);
             return;
@@ -4836,7 +4837,7 @@ public final class Ap3Executor {
                     RouteRotation.rebase();
                     cameraGraceTicks = 3;
                     finishNode();
-                } else if (!clicked && !LeapManager.isBusy() && stepTicks > LEAP_FAIL_GRACE) {
+                } else if (!clicked && !Activities.isRunning("leap") && stepTicks > LEAP_FAIL_GRACE) {
                     leapFailed(node, "leap failed (see the Fast Leap message)");
                 } else if (stepTicks > LEAP_TIMEOUT) {
                     leapFailed(node, "leap timed out");
@@ -5066,7 +5067,7 @@ public final class Ap3Executor {
      */
     private static void chargeUnderTerminal(LocalPlayer player, Ap3Node terminal) {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !com.killer560.hub.blink.BlinkConfig.getInstance().isEnabled()
-                || (com.killer560.hub.blink.BlinkCharge.isActive() && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner()))) {
+                || (Activities.isRunning("blinkcharge") && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner()))) {
             return;
         }
         for (Ap3Node n : queue) {
@@ -5097,7 +5098,7 @@ public final class Ap3Executor {
         }
         underTerminalCharge = null;
         queue.remove(n);
-        if (com.killer560.hub.blink.BlinkCharge.isActive() && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner())) {
+        if (Activities.isRunning("blinkcharge") && BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner())) {
             com.killer560.hub.blink.BlinkCharge.endFor(BLINK_OWNER, "left the box of #" + number(n) + " it charged under");
         }
         LOGGER.info("[AP3] blinkcharge #{}: you left its box - the charge begun under the terminal ended, #{} charges only on its box",
@@ -5423,7 +5424,7 @@ public final class Ap3Executor {
             step = Step.CONFIRM;
             stepTicks = 0;
         }
-        if (!com.killer560.hub.blink.BlinkCharge.isActive()
+        if (!Activities.isRunning("blinkcharge")
                 || !BLINK_OWNER.equals(com.killer560.hub.blink.BlinkCharge.owner())) {
             // Blink ended the charge under the node (switched off, a world change, his Hold key): start it again.
             LOGGER.info("[AP3] blinkcharge #{}: the charge was ended under the node - starting it again", number(node));
@@ -5559,11 +5560,11 @@ public final class Ap3Executor {
             if (com.killer560.hub.blink.BlinkCharge.shotPending()) {
                 return; // the last release is still running (split over two ticks)
             }
-            int bank = com.killer560.hub.blink.BlinkCharge.isActive() ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
+            int bank = Activities.isRunning("blinkcharge") ? com.killer560.hub.blink.BlinkCharge.banked() : 0;
             String asked = node.blinkTicks > 0 ? node.blinkTicks + " tick(s)" : "everything";
             if (bank <= 0) {
                 LOGGER.info("[AP3] blinkrelease #{}: release asked for {} - nothing fired: {}", number(node), asked,
-                        !com.killer560.hub.blink.BlinkCharge.isActive() ? "Blink is not charging"
+                        !Activities.isRunning("blinkcharge") ? "Blink is not charging"
                                 : "nothing is banked");
                 if (Ap3Config.getInstance().isChatFeedback()) {
                     chat(ModChat.value("#" + number(node) + " Blink Release"), ModChat.dim(" - nothing banked, nothing fired"));
@@ -5657,7 +5658,7 @@ public final class Ap3Executor {
         }
         // Waiting to resume after a node that needed the server.
         int left = com.killer560.hub.blink.BlinkCharge.banked();
-        if (left <= 0 || !com.killer560.hub.blink.BlinkCharge.isActive()) {
+        if (left <= 0 || !Activities.isRunning("blinkcharge")) {
             LOGGER.info("[AP3] blinkrelease #{}: not resumed - nothing banked any more", number(node));
             endReleaseWatch(left);
             return;

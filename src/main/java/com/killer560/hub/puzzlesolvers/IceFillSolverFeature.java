@@ -1,5 +1,6 @@
 package com.killer560.hub.puzzlesolvers;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.roomdatabase.RoomEntry;
@@ -254,7 +255,7 @@ public final class IceFillSolverFeature {
                 || client.level == null || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
             return false;
         }
-        if (com.killer560.hub.autoroutes.RouteExecutor.isRunning() || com.killer560.hub.autoclear.AutoClearFeature.isBusy()) {
+        if (Activities.isRunning("autoroutes") || Activities.isRunning("autoclear")) {
             return false;
         }
         double distance = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.etherwarpDistance(client.player);

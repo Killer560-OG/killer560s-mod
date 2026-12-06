@@ -1,15 +1,14 @@
 package com.killer560.hub.autosecret;
 
-import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.autoroutes.RouteExecutor;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.BeforeMove;
 import com.killer560.hub.util.BodyAim;
@@ -134,7 +133,7 @@ public final class HideWhenLow {
                 return false;
             }
             boolean let = running == Part.RUSH
-                    ? !ClearExecutor.warpInFlight() && (!AutoClearFeature.isBusy() || cancelRush())
+                    ? !ClearExecutor.warpInFlight() && (!Activities.isRunning("autoclear") || cancelRush())
                     : AutoSecretFeature.yieldForHide();
             if (!let) {
                 if (!unsafeSaid) {
@@ -154,15 +153,15 @@ public final class HideWhenLow {
             return false;
         }
         ticks++;
-        if (RouteExecutor.isRunning()) {
+        if (Activities.isRunning("autoroutes")) {
             AutoRoutesFeature.cancelForInteractiveMap("Hide When Low");   // a start node he stands on armed
         }
         switch (state) {
             case GO -> go(p);
             case TRAVEL -> {
-                if (!ClearExecutor.isBusy() || ticks > TRAVEL_TICKS) {
-                    if (ClearExecutor.isBusy()) {
-                        ClearExecutor.cancel();
+                if (!Activities.isRunning("mapwarps") || ticks > TRAVEL_TICKS) {
+                    if (Activities.isRunning("mapwarps")) {
+                        Activities.stop("mapwarps", "");
                     }
                     ClearExecutor.setExternalOwner(false);
                     wait(p);
@@ -192,7 +191,7 @@ public final class HideWhenLow {
 
     /** The Blood Rush part's Auto Clear lets go between warps; it starts again after the wait. */
     private static boolean cancelRush() {
-        AutoClearFeature.cancel();
+        Activities.stop("autoclear", "");
         rushResume = true;
         return true;
     }
@@ -413,8 +412,8 @@ public final class HideWhenLow {
             return;
         }
         LOGGER.info("{} canceled in state {}: {}", WHO, state, why);
-        if (state == State.TRAVEL && ClearExecutor.isBusy()) {
-            ClearExecutor.cancel();
+        if (state == State.TRAVEL && Activities.isRunning("mapwarps")) {
+            Activities.stop("mapwarps", "");
         }
         if (state == State.TRAVEL) {
             ClearExecutor.setExternalOwner(false);

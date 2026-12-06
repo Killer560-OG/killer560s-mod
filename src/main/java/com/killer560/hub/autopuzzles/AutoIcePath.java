@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.IcePathSolverConfig;
 import com.killer560.hub.puzzlesolvers.IcePathSolverFeature;
 import com.killer560.hub.util.AttackCooldown;
@@ -269,7 +270,7 @@ final class AutoIcePath {
      * Each refusal names itself once, so a stall says which of the three ran out.
      */
     private static void getOnto(Minecraft client, LocalPlayer player, BlockPos currSpot, boolean reposition) {
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             say("waiting: a map walk is under way toward " + AutoPuzzleUtil.fmt(currSpot));
             return; // a walk this started is still under way
         }

@@ -1,5 +1,6 @@
 package com.killer560.hub.arrowalign;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
@@ -676,7 +677,7 @@ public final class ArrowAlignFeature {
     /** Frames are clicked with the look as it is, never a body turn: while an AP3 route runs or he holds a movement key. */
     private static boolean noLook() {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
-        return com.killer560.hub.ap3.Ap3Executor.isRunning() || p != null && com.killer560.hub.util.PacketLook.keysHeld(p);
+        return Activities.isRunning("ap3") || p != null && com.killer560.hub.util.PacketLook.keysHeld(p);
     }
 
     private static boolean isAuraClickable(int index, Vec3 eye, double rangeSq) {

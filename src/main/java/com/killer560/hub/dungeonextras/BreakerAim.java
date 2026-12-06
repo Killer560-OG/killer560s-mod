@@ -1,5 +1,6 @@
 package com.killer560.hub.dungeonextras;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.DigAim;
 import com.killer560.hub.util.ModLog;
@@ -69,7 +70,7 @@ public final class BreakerAim {
 
     private static boolean routeRunning() {
         try {
-            return com.killer560.hub.autoroutes.RouteExecutor.isRunning();
+            return Activities.isRunning("autoroutes");
         } catch (Throwable t) {
             return false;
         }
@@ -302,7 +303,7 @@ public final class BreakerAim {
 
     private static boolean ap3Drives() {
         return com.killer560.hub.ap3.Ap3Executor.isSessionActive()
-                && (com.killer560.hub.ap3.Ap3Executor.isDriving() || com.killer560.hub.ap3.Ap3Executor.isInputOverridden());
+                && (Activities.isDriving("ap3") || com.killer560.hub.ap3.Ap3Executor.isInputOverridden());
     }
 
     /** Keys (forward -1..1, left -1..1) that push along the same world direction at a yaw {@code k} x 45 degrees on. */

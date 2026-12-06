@@ -11,6 +11,7 @@ import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.mobesp.MobEspFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.BodyAim;
@@ -835,8 +836,8 @@ public final class AutoClearFeature {
         releaseUse(client);
         roomMobs = List.of();   // no entity of an old world is kept
         endWalk("Auto Clear stopped");
-        if (phase == Phase.TRAVEL && ClearExecutor.isBusy()) {
-            ClearExecutor.cancel();
+        if (phase == Phase.TRAVEL && Activities.isRunning("mapwarps")) {
+            Activities.stop("mapwarps", "");
         }
         ClearExecutor.setExternalOwner(false);
         if (client.player != null && slotBefore >= 0 && slotBefore <= 8) {
@@ -902,24 +903,24 @@ public final class AutoClearFeature {
         } catch (RuntimeException e) {
             LOGGER.warn("[AutoClear] watching the room's mobs failed", e);
         }
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || Activities.isRunning("autoroutes")) {
             // A screen (chat, a chest) or an Auto Routes route: wait, holding nothing.
             releaseUse(client);
             abandonWalk(com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "Auto Routes started");
             action = com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
             RoomClock.tick("waiting", false);
-            if (com.killer560.hub.autoroutes.RouteExecutor.isRunning()) {
+            if (Activities.isRunning("autoroutes")) {
                 // The route's own warps are its business (it judges their landings itself), not corrections of ours.
                 positionPacketsSeen = positionPackets;
             }
             return;
         }
-        if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
+        if (Activities.isRunning("autopuzzles")) {
             // An auto puzzle is moving him (killer560, 2026-10-14): wait, holding nothing, and start no trip until it
             // is done. Its warps and teleports are its own, not corrections of ours.
             releaseUse(client);
-            abandonWalk(com.killer560.hub.autopuzzles.AutoPuzzleActivity.what() + " is working");
-            action = "waiting (" + com.killer560.hub.autopuzzles.AutoPuzzleActivity.what() + " is working)";
+            abandonWalk(Activities.label("autopuzzles") + " is working");
+            action = "waiting (" + Activities.label("autopuzzles") + " is working)";
             positionPacketsSeen = positionPackets;
             RoomClock.tick("waiting", false);
             return;
@@ -1036,7 +1037,7 @@ public final class AutoClearFeature {
         if (phase == Phase.TRAVEL) {
             // Auto Clear's own trips (etherPathFast) end on the tick the server confirms the last landing, not ~9 ticks
             // later: Auto Routes asks this too, and whichever asks first ends it.
-            if (ClearExecutor.isBusy() && !ClearExecutor.finishArrivalEarly(client) || ClearExecutor.isBusy()) {
+            if (Activities.isRunning("mapwarps") && !ClearExecutor.finishArrivalEarly(client) || Activities.isRunning("mapwarps")) {
                 aimForLanding(client, player);
                 return;
             }
@@ -2164,7 +2165,7 @@ public final class AutoClearFeature {
      */
     private static boolean quizWanted() {
         com.killer560.hub.autopuzzles.AutoPuzzlesConfig a = com.killer560.hub.autopuzzles.AutoPuzzlesConfig.getInstance();
-        return singleRoom == null && !quizGaveUp && !com.killer560.hub.autosecret.AutoSecretFeature.isRunning()
+        return singleRoom == null && !quizGaveUp && !Activities.isRunning("autosecret")
                 && com.killer560.hub.autosecret.AutoSecretConfig.getInstance().isQuizFirst()
                 && a.isAutoQuizEnabled() && a.isAutoPuzzlesMasterEnabled()
                 && com.killer560.hub.puzzlesolvers.QuizSolverConfig.getInstance().isEnabled();
@@ -5590,7 +5591,7 @@ public final class AutoClearFeature {
      * @return true while the walk owns this tick
      */
     private static boolean stepWalk(Minecraft client, LocalPlayer player) {
-        if (!ShortWalk.isActive()) {
+        if (!Activities.isRunning("shortwalk")) {
             phase = Phase.IDLE;
             planKey = Long.MIN_VALUE;
             return false;
@@ -5703,8 +5704,8 @@ public final class AutoClearFeature {
     }
 
     private static void endWalk(String why) {
-        if (ShortWalk.isActive()) {
-            ShortWalk.stop(why);
+        if (Activities.isRunning("shortwalk")) {
+            Activities.stop("shortwalk", why);
         }
     }
 
@@ -6750,7 +6751,7 @@ public final class AutoClearFeature {
      * gone; under a route, {@code RouteExecutor.secretAuraMayClick} decides as always.
      */
     public static boolean holdsSecretClicks() {
-        return running && !com.killer560.hub.autoroutes.RouteExecutor.isRunning();
+        return running && !Activities.isRunning("autoroutes");
     }
 
     /** From {@code LiveMapPacketListenerMixin}, on the client thread, before vanilla applies the position. */
@@ -6782,7 +6783,7 @@ public final class AutoClearFeature {
             return;
         }
         positionPacketsSeen = packets;
-        if (ClearExecutor.isBusy() || ClearExecutor.lastFastArrivalTick() == ClearExecutor.clientTick()) {
+        if (Activities.isRunning("mapwarps") || ClearExecutor.lastFastArrivalTick() == ClearExecutor.clientTick()) {
             // The trip's own landings, or a correction it judges itself (above). A trip that ended on its confirmed
             // landing THIS tick (finishArrivalEarly, asked by Auto Routes before this ran) is not busy any more, but the
             // packet just counted is still that landing, not a correction.

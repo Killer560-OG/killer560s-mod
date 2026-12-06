@@ -4,6 +4,7 @@ import com.killer560.hub.autoclear.AutoClearConfig;
 import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.livemap.LiveMapConfig;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -137,7 +138,7 @@ public final class DungeonsAutopilot {
         if (AutoSecretFeature.isRunning()) {
             AutoSecretFeature.stop(why, true);
         }
-        AutoClearFeature.cancel();
+        Activities.stop("autoclear", "");
         HideWhenLow.cancel(Minecraft.getInstance(), why);
         if (was) {
             LOGGER.info("[DungeonsAutopilot] off: {}", why);
@@ -197,7 +198,7 @@ public final class DungeonsAutopilot {
             case RUSH -> {
                 if (HideWhenLow.takeRushResume() && rushStep != null) {
                     rushStep.run();
-                } else if (!AutoClearFeature.isBusy()) {
+                } else if (!Activities.isRunning("autoclear")) {
                     stop("Auto Clear was canceled");
                 }
             }

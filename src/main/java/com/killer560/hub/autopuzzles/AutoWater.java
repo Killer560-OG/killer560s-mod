@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
 import com.killer560.hub.puzzlesolvers.WaterSolverFeature;
@@ -163,7 +164,7 @@ public final class AutoWater {
                 startAreaAttempted = true;
             }
         }
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             waitFor("the Interactive Map is moving him (start-area walk or another)");
             return; // still walking to the start area (ours or someone else's) - the levers can wait
         }

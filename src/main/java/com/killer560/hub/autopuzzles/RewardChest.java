@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
@@ -289,7 +290,7 @@ final class RewardChest {
                     return;
                 }
             }
-            if (!com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+            if (!Activities.isRunning("mapwarps")) {
                 List<BlockPos> spots = AutoPuzzleUtil.reachSpots(client, List.of(target), REACH, false, player.position());
                 if (!spots.isEmpty() && AutoPuzzleUtil.pathIfMapOn(spots.get(0), null, true)) {
                     note("walking to " + AutoPuzzleUtil.fmt(spots.get(0)) + " for the reward chest");

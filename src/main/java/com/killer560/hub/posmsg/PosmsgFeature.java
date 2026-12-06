@@ -1,5 +1,6 @@
 package com.killer560.hub.posmsg;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.OutgoingChat;
@@ -83,7 +84,7 @@ public final class PosmsgFeature {
         }
         long now = nowMs();
         // A Fast/Auto Leap opens the menu headless (no screen), so a leap of its own in progress counts too.
-        if (isLeapMenu(McCompat.screen(client)) || com.killer560.hub.fastleap.LeapManager.isBusy()) {
+        if (isLeapMenu(McCompat.screen(client)) || Activities.isRunning("leap")) {
             leapMenuSeenMs = now;
         }
         boolean inDungeonNow = DungeonState.isInDungeon();

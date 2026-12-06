@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
@@ -411,7 +412,7 @@ public final class AutoPuzzlesFeature {
         // one nearest his eye: a pillar has four, and the answer spot reaches the one on each pillar's inner side.
         BlockPos quizClick = QuizSolverFeature.getCorrectAnswerButton(client.level, client.player.getEyePosition());
         String blocker = null;
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             blocker = "an Interactive Map trip is moving him";
         } else if (client.player.isShiftKeyDown()) {
             blocker = "sneaking";

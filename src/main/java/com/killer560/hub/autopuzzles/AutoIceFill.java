@@ -1,6 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.IceFillSolverConfig;
 import com.killer560.hub.puzzlesolvers.IceFillSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -671,7 +672,7 @@ final class AutoIceFill {
             return;
         }
         if (mapWalkOurs) {
-            if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+            if (Activities.isRunning("mapwarps")) {
                 note("retwalking" + s, "recovery: map walk back to section {}'s start under way", s + 1);
                 return;
             }
@@ -733,7 +734,7 @@ final class AutoIceFill {
         AutoReposition.releaseSneak(client);
         if (mapWalkOurs) {
             mapWalkOurs = false;
-            com.killer560.hub.livemap.autoclear.ClearExecutor.cancel();
+            Activities.stop("mapwarps", "");
         }
     }
 

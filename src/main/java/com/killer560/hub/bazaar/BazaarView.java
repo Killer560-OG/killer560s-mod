@@ -11,6 +11,7 @@ import com.killer560.hub.auction.BoosterCookie;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.hud.GuiRects;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ServerCommands;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
@@ -829,7 +830,7 @@ public final class BazaarView {
             bx += bw + gap;
         }
         // While the cheat build's Bazaar flipper drives the real menu under this view, say so where the hint goes.
-        boolean flipping = com.killer560.hub.bazaarflip.BazaarFlipFeature.isRunning();
+        boolean flipping = Activities.isRunning("bazaarflip");
         String hint = flipping ? "Bazaar Flipper running - Escape stops it" : cp != null ? vanillaHint() : "";
         int hw = font.width(hint);
         if (!hint.isEmpty() && x + w - hw > bx + 6) {

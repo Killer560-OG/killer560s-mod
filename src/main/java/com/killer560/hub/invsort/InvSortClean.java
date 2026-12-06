@@ -4,6 +4,7 @@ import com.killer560.hub.autosell.AutoSellConfig;
 import com.killer560.hub.autosell.AutoSellFeature;
 import com.killer560.hub.autosell.QuickDropFeature;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
@@ -79,7 +80,7 @@ final class InvSortClean {
                 }
             }
             case SELL_WAIT -> {
-                boolean running = AutoSellFeature.isRunning();
+                boolean running = Activities.isRunning("autosell");
                 seenRunning |= running;
                 quiet = running ? 0 : quiet + 1;
                 if (!(screen instanceof AbstractContainerScreen<?>) || quiet >= (seenRunning ? 10 : 30) || ticks > SELL_TICKS) {

@@ -2,6 +2,7 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
 import com.killer560.hub.util.BlockHits;
@@ -519,7 +520,7 @@ final class AutoWeirdos {
             moveFor = key;
             moves = 0;
         }
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             waitFor(what + " - the Interactive Map is still moving him");
             return;
         }

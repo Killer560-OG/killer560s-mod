@@ -3,6 +3,7 @@ package com.killer560.hub.storageoverlay;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.storageoverlay.mixin.ScreenWidgetInvoker;
 import com.killer560.hub.storageoverlay.mixin.SlotClickInvoker;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -629,15 +630,15 @@ public final class StorageOverlayFeature {
 
     /** "Scan All", or while a scan runs "Stop" and its progress ("..." until the Storage menu is read). */
     public static String scanButtonLabel() {
-        if (!com.killer560.hub.storagesearch.StorageScanAll.isRunning()) return "Scan All";
+        if (!Activities.isRunning("storagescan")) return "Scan All";
         int total = com.killer560.hub.storagesearch.StorageScanAll.pagesTotal();
         return total < 0 ? "Stop ..." : "Stop " + com.killer560.hub.storagesearch.StorageScanAll.pagesDone() + "/" + total;
     }
 
     /** The Scan All button's press: starts a storage-only scan, or stops the running one. */
     public static void pressScanAll() {
-        if (com.killer560.hub.storagesearch.StorageScanAll.isRunning()) {
-            com.killer560.hub.storagesearch.StorageScanAll.stop("stopped from the Storage Overlay");
+        if (Activities.isRunning("storagescan")) {
+            Activities.stop("storagescan", "stopped from the Storage Overlay");
             return;
         }
         Minecraft client = Minecraft.getInstance();

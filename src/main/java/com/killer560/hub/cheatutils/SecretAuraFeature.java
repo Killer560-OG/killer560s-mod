@@ -1,6 +1,7 @@
 package com.killer560.hub.cheatutils;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
@@ -230,7 +231,7 @@ public final class SecretAuraFeature {
      */
     public static void turnAhead(Minecraft client) {
         if (com.killer560.hub.util.TurnFirst.anyTurnOut() || com.killer560.hub.util.PacketLook.keysHeld(client.player)
-                || com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+                || Activities.isRunning("ap3")) {
             return;
         }
         lookOnly = true;
@@ -362,7 +363,7 @@ public final class SecretAuraFeature {
         boolean routeWaits = com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
         // A boss lever while an AP3 route runs has no time for the click delay (it is in reach for about three ticks);
         // ActionGate's one interaction a tick and the attempt retry still pace it.
-        boolean ap3Running = inBoss && com.killer560.hub.ap3.Ap3Executor.isRunning();
+        boolean ap3Running = inBoss && Activities.isRunning("ap3");
         // Ask each chunk section under the cube whether it can hold anything classify() answers for; one that cannot is
         // skipped, so the pick (and its tie-break) is unchanged while ~1,300 block reads a tick become a few palette checks.
         ScanCube cube = new ScanCube(client.level, min, max);
@@ -449,13 +450,13 @@ public final class SecretAuraFeature {
         // secret comes into range, so etherwarping across a room would leave a route half done. Placed here so the
         // bookkeeping above still runs. A trip held at its start (Auto Secret's last-node wait) has not moved him, so
         // it does not stand down.
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
+        if (Activities.isRunning("mapwarps")
                 && !com.killer560.hub.livemap.autoclear.ClearExecutor.heldAtStart()) {
             logHeld("mapTravel", "interactive map trip running target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
         // Nor while Auto Routes' Kill Mimic is at work: it aims the camera straight down and the aura's turn would move it.
-        if (com.killer560.hub.autoroutes.MimicKiller.isBusy()) {
+        if (Activities.isRunning("autoroutes.mimic")) {
             logHeld("mimic", "Kill Mimic is busy target=" + bestKind + "@" + xyz(bestPos));
             return;
         }

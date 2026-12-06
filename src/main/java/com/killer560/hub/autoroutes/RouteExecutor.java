@@ -1,6 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.ap3.Ap3TrapWalk;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import net.minecraft.client.Minecraft;
@@ -1979,7 +1980,7 @@ public final class RouteExecutor {
         }
         // Not under a Blink charge: Blink banks and replays the movement packets, so what the send tap saw is not the
         // server's tick (62-argrim-1025-chargechain is PacketOrderE-clean without this hold, and held it lost its count).
-        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !com.killer560.hub.blink.BlinkCharge.isActive()
+        if (com.killer560.hub.util.HotbarSelect.swapWouldFlag() && !Activities.isRunning("blinkcharge")
                 && !com.killer560.hub.blink.BlinkCharge.inNoBlink()) {
             // A use, block click, attack or command already left in this server tick (his own click outside a tick,
             // another feature's): a node acting now would put its hotbar swap after it - GrimAC PacketOrderE, an order
@@ -2283,7 +2284,7 @@ public final class RouteExecutor {
      * Autopilot drives (their chain stays in order) and not for the node that just fired while he still stands in it.
      */
     private static boolean steppedOntoOther(LocalPlayer player, AutoRoutesConfig cfg) {
-        if (com.killer560.hub.autosecret.AutoSecretFeature.isRunning() || com.killer560.hub.autoclear.AutoClearFeature.isBusy()) {
+        if (Activities.isRunning("autosecret") || Activities.isRunning("autoclear")) {
             return false;
         }
         net.minecraft.world.phys.AABB box = feetBox(player);
@@ -3500,7 +3501,7 @@ public final class RouteExecutor {
             step = Step.PREP;
             stepTicks = 0;
         } else if (waitBegins && awaitsSecretClick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()
-                && !com.killer560.hub.blink.BlinkCharge.isActive()) {
+                && !Activities.isRunning("blinkcharge")) {
             com.killer560.hub.cheatutils.SecretAuraFeature.turnAhead(client);
         }
     }
@@ -3536,7 +3537,7 @@ public final class RouteExecutor {
     private static boolean nothingInReachLetGo(Minecraft client, LocalPlayer player, RouteNode node, int have, long waitedMs) {
         long ticks = waitedMs / 50L;
         if (letGoTooSoon(ticks)
-                || !(autoSecretDrivesForTest || com.killer560.hub.autosecret.AutoSecretFeature.isRunning())) {
+                || !(autoSecretDrivesForTest || Activities.isRunning("autosecret"))) {
             return false;
         }
         String item = itemLetGo(client, player, ticks);

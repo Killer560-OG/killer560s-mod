@@ -1,5 +1,6 @@
 package com.killer560.hub.dungeonextras;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -964,7 +965,7 @@ public final class BreakerAuraFeature {
             boolean vanillaInstant = level.getBlockState(pos).getDestroyProgress(player, level, pos) >= 1.0f;
             boolean predict = cfg.isBreakerAuraZeroPing() || stands || vanillaInstant
                     || com.killer560.hub.blink.BlinkCharge.inShot();
-            if (predict && com.killer560.hub.blink.BlinkCharge.isActive()
+            if (predict && Activities.isRunning("blinkcharge")
                     && level.getBlockState(pos).getDestroyProgress(player, level, pos) < 1.0f) {
                 // While Blink Charge holds the ping answers, never predict a break GrimAC does not predict: only an instant break by
                 // vanilla rules is set to air at once; a Dungeon Breaker on stone bricks is Hypixel's instant break, not vanilla's,

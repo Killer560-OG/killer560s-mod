@@ -2,7 +2,6 @@ package com.killer560.hub.autosecret;
 
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoclear.AutoClearFeature;
-import com.killer560.hub.autopuzzles.AutoPuzzleActivity;
 import com.killer560.hub.autoroutes.RunPlan;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.OverlayPalette;
@@ -13,6 +12,7 @@ import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.HudVisibility;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -137,7 +137,7 @@ public final class AutoStatusHud {
         s.reset();
         boolean slow = tickCount++ % SLOW_TICKS == 0;
         boolean secretRun = AutoSecretFeature.isRunning();
-        boolean clearRun = AutoClearFeature.isBusy();
+        boolean clearRun = Activities.isRunning("autoclear");
         if (!secretRun && !clearRun) {
             slowLeft = -1;
             slowRoom = null;
@@ -150,7 +150,7 @@ public final class AutoStatusHud {
             }
             return;
         }
-        boolean puzzle = AutoPuzzleActivity.isWorking();
+        boolean puzzle = Activities.isRunning("autopuzzles");
         if (!secretRun) {
             s.clear = true;
             s.clearActive = true;
@@ -198,7 +198,7 @@ public final class AutoStatusHud {
             }
             s.cLeft = slowLeft;
             if (clearActive) {
-                if (phase == AutoSecretFeature.Phase.AUTO_CLEAR && AutoClearFeature.isBusy()) {
+                if (phase == AutoSecretFeature.Phase.AUTO_CLEAR && Activities.isRunning("autoclear")) {
                     s.cRoom = AutoClearFeature.hudRoom();
                     s.cDoing = puzzle ? "waiting: puzzle"
                             : clearDoing(AutoClearFeature.hudAction(), AutoClearFeature.hudPathFailures());

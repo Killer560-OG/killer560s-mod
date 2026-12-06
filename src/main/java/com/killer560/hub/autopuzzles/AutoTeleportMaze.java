@@ -2,6 +2,7 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature;
@@ -421,9 +422,9 @@ final class AutoTeleportMaze {
                 consumedArrival = arrival; // too old to act on
                 return;
             }
-            if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy() || !player.onGround()) {
+            if (Activities.isRunning("mapwarps") || !player.onGround()) {
                 logHeld("arrivalSettle", "map arrival " + arrival + " not settled yet (mapBusy="
-                        + com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy() + " onGround=" + player.onGround()
+                        + Activities.isRunning("mapwarps") + " onGround=" + player.onGround()
                         + ")");
                 return; // not settled yet - the 3 s window allows for it
             }
@@ -523,7 +524,7 @@ final class AutoTeleportMaze {
             why = "not on the ground";
         } else if (idleTicks < ENTRANCE_IDLE_TICKS) {
             why = "his movement keys are down";
-        } else if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        } else if (Activities.isRunning("mapwarps")) {
             why = "the Interactive Map is moving him";
         } else if (!TeleportMazeSolverConfig.getInstance().isEnabled()) {
             GUARD.solverOn(false);

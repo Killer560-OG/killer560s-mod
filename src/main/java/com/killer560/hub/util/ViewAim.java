@@ -1,6 +1,7 @@
 package com.killer560.hub.util;
 
 import com.killer560.hub.autoroutes.RouteRotation;
+import com.killer560.hub.modules.Activities;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
@@ -44,7 +45,7 @@ public final class ViewAim {
     }
 
     private static boolean routeRunning() {
-        return com.killer560.hub.autoroutes.RouteExecutor.isRunning() || com.killer560.hub.ap3.Ap3Executor.isRunning();
+        return Activities.isRunning("autoroutes") || Activities.isRunning("ap3");
     }
 
     /** Yaw and pitch from the eye to {@code point}; yaw as a delta on the running yaw (never wrapped). */

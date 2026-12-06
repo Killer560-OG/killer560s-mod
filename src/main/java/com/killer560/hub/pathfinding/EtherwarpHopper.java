@@ -5,6 +5,7 @@ import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.ClearNode;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -75,7 +76,7 @@ public final class EtherwarpHopper {
         return com.killer560.hub.util.ItemNbt.view(stack);
     }
 
-    public static boolean isBusy() { return planning || ClearExecutor.isBusy(); }
+    public static boolean isBusy() { return planning || Activities.isRunning("mapwarps"); }
 
     /** Whether {@code node} is one of this hopper's own hops (Zero Ping Etherwarp's Works For asks). */
     public static boolean owns(ClearNode node) { return node instanceof PathEtherNode; }
@@ -86,7 +87,7 @@ public final class EtherwarpHopper {
         generation++;
         planning = false;
         expectedLanding = null;
-        ClearExecutor.cancel();
+        Activities.stop("mapwarps", "");
         ClearExecutor.setExternalOwner(false);
     }
 

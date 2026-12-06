@@ -1,5 +1,7 @@
 package com.killer560.hub.util;
 
+import com.killer560.hub.modules.Activities;
+
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -315,7 +317,7 @@ public final class TurnFirst {
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
         boolean keys = aura && PacketLook.keysHeld(player);
-        if (keys || com.killer560.hub.ap3.Ap3Executor.isRunning()) {
+        if (keys || Activities.isRunning("ap3")) {
             // An AP3 route walks this body, or he does: never turn it. The look rides one movement packet
             // (util/PacketLook); with keys held an aura uses a pitch-only look or no look.
             if (keys && keysRay != ray) {

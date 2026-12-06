@@ -1,6 +1,7 @@
 package com.killer560.hub.lagdisplay;
 
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.client.Minecraft;
@@ -332,10 +333,10 @@ public final class FrameStats {
         sb.append(", world ").append(mc.level == null ? "none" : mc.level.dimension().identifier().toString());
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             boolean blink = com.killer560.hub.blink.BlinkFeature.isHolding()
-                    || com.killer560.hub.blink.BlinkCharge.isActive();
+                    || Activities.isRunning("blinkcharge");
             sb.append(" | Blink ").append(onOff(blink))
-                    .append(", Auto Routes ").append(onOff(com.killer560.hub.autoroutes.RouteExecutor.isRunning()))
-                    .append(", AP3 ").append(onOff(com.killer560.hub.ap3.Ap3Executor.isRunning()));
+                    .append(", Auto Routes ").append(onOff(Activities.isRunning("autoroutes")))
+                    .append(", AP3 ").append(onOff(Activities.isRunning("ap3")));
         }
         String text = sb.toString();
         LocalDateTime t = LocalDateTime.now();

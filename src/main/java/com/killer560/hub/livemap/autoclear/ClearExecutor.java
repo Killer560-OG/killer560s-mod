@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap.autoclear;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.livemap.DungeonLayout;
@@ -770,7 +771,7 @@ public final class ClearExecutor {
                     goalComplete = null;
                     net.minecraft.network.chat.Component[] line = {ModChat.bad("Failed"), ModChat.dim(" after "),
                             ModChat.value(took + "ms"), ModChat.dim(refused == null ? "" : ": " + refused)};
-                    if (com.killer560.hub.autosecret.AutoSecretFeature.isRunning()) {
+                    if (Activities.isRunning("autosecret")) {
                         ModChat.log(CHAT, line);
                     } else {
                         ModChat.send(CHAT, line);
@@ -1585,7 +1586,7 @@ public final class ClearExecutor {
         // the AOTV back and turned the body to the first warp, so every sceptre use went out as an AOTV use at the warp's
         // pitch and the mimic never died (fullclear-1016 run 010, Cage).
         active = current.get(0) instanceof ClearNode.EtherNode && !screen && holdSneak
-                && !com.killer560.hub.autoroutes.MimicKiller.isBusy();
+                && !Activities.isRunning("autoroutes.mimic");
         if (active && inHand && !holdingAny(AOTV) && !hasSwappedThisTick && swapById(AOTV)) {
             swappedOnTick = clientTicks;
         }
@@ -2227,7 +2228,7 @@ public final class ClearExecutor {
         // Keep the floor-wide etherwarp graph warm while he is in a dungeon, so a click only has to search it.
         // Auto Clear and a running Auto Secret plan the same trips with the map itself off (rlfe-searchtime-door-warm:
         // every warm-up then ran inside a trip's own search, 46-49 standing ticks a blood rush).
-        if ((cfg.isInteractiveMapEnabled() || com.killer560.hub.autosecret.AutoSecretFeature.isRunning()
+        if ((cfg.isInteractiveMapEnabled() || Activities.isRunning("autosecret")
                 || com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabled())
                 && client.level != null && DungeonLayout.current().roomCount() > 0) {
             EtherwarpPathfinder.tickWarm(PLANNER, () -> pathPending || tripQueued || externalPlans.get() > 0, hopRange());
@@ -2328,7 +2329,7 @@ public final class ClearExecutor {
         int fired = 0;
         int idle = 0;
         int bank0 = com.killer560.hub.blink.BlinkCharge.banked();
-        if ((bank0 < 1 || !com.killer560.hub.blink.BlinkCharge.isActive() || !com.killer560.hub.blink.BlinkCharge.shotCovered())
+        if ((bank0 < 1 || !Activities.isRunning("blinkcharge") || !com.killer560.hub.blink.BlinkCharge.shotCovered())
                 && !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()
                 && nodes.size() > 1 && nodes.get(0) instanceof ClearNode.EtherNode && nodes.get(1) instanceof ClearNode.EtherNode) {
             // Two warps in a row and no covered bank: they go one a tick, and the log says why (once per chain).
@@ -3299,10 +3300,10 @@ public final class ClearExecutor {
         if (com.killer560.hub.pathfinding.EtherwarpHopper.owns(activeNode)) {
             return com.killer560.hub.zpew.ZpewSource.PATHFINDING;
         }
-        if (com.killer560.hub.autosecret.AutoSecretFeature.isRunning()) {
+        if (Activities.isRunning("autosecret")) {
             return com.killer560.hub.zpew.ZpewSource.AUTO_SECRET;
         }
-        if (com.killer560.hub.autoclear.AutoClearFeature.isBusy()) {
+        if (Activities.isRunning("autoclear")) {
             return com.killer560.hub.zpew.ZpewSource.AUTO_CLEAR;
         }
         return com.killer560.hub.zpew.ZpewSource.INTERACTIVE_MAP;

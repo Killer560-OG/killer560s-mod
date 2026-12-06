@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-06",
+  "summary": "Under the hood: features now ask whether another feature is ",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Under the hood: features now ask whether another feature is running through one shared registry instead of naming it, a step toward picking your own features; nothing changes in game."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-05",
   "summary": "Quick Drop: \"You cannot drop items yet!\" right after joining",
   "sections": [

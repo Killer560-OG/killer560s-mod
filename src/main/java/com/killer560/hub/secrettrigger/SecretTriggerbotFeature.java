@@ -1,5 +1,6 @@
 package com.killer560.hub.secrettrigger;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
@@ -176,7 +177,7 @@ public final class SecretTriggerbotFeature {
 
     /** Stands down while the map trip or Auto Clear runs (a swap would fight the executor's hotbar), and while Auto Clear's held use aims the crosshair. */
     private static boolean standsDown() {
-        return com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()
+        return Activities.isRunning("mapwarps")
                 || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks();
     }
 

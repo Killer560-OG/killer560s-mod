@@ -1,5 +1,6 @@
 package com.killer560.hub.autosecret;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.BodyAim;
 import com.killer560.hub.util.ModLog;
@@ -56,7 +57,7 @@ final class WalkOut {
     static boolean begin(Minecraft mc) {
         LocalPlayer p = mc.player;
         Level level = mc.level;
-        if (p == null || level == null || active || ShortWalk.isActive() || !ShortWalk.mixinApplied() || !p.onGround()) {
+        if (p == null || level == null || active || Activities.isRunning("shortwalk") || !ShortWalk.mixinApplied() || !p.onGround()) {
             return false;
         }
         if (standsOpen(level, p)) {
@@ -110,7 +111,7 @@ final class WalkOut {
         if (resting >= 0 || standsOpen(mc.level, p)) {
             // keys go at once, the warp waits for the stop: a warp aimed while he still slides lands off his spot
             if (resting < 0) {
-                ShortWalk.stop("open");
+                Activities.stop("shortwalk", "open");
             }
             Vec3 v = p.getDeltaMovement();
             if (v.x * v.x + v.z * v.z < 1.0E-4 || ++resting > REST_TICKS) {
@@ -141,7 +142,7 @@ final class WalkOut {
             return;
         }
         active = false;
-        ShortWalk.stop(why);
+        Activities.stop("shortwalk", why);
         if (p != null) {
             BODY.giveBack(p);
         }

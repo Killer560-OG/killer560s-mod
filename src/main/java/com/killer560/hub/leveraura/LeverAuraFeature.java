@@ -1,5 +1,6 @@
 package com.killer560.hub.leveraura;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.fastleap.Floor7Tracker;
@@ -250,7 +251,7 @@ public final class LeverAuraFeature {
             return true; // No Rotate: nothing is turned or asked of a packet
         }
         BlockHitResult hit = bestHit(client, pos, eyeNext);
-        if (hit != null && (com.killer560.hub.ap3.Ap3Executor.isRunning()
+        if (hit != null && (Activities.isRunning("ap3")
                 || com.killer560.hub.util.PacketLook.keysHeld(client.player))) {
             // The walk owns the body: no turn, but the look rides this tick's packet so the flick can go next tick.
             TURN.preLook(client.player, pos, hit.getLocation(), eyeNext, eyeNext.distanceTo(hit.getLocation()) + 1.0);
@@ -260,7 +261,7 @@ public final class LeverAuraFeature {
         }
         // Already turned (a slow approach): keep that hold; asking again would read "hits" and give the body back early.
         // Never while AP3 runs or he holds a movement key: an aura never turns the walking body.
-        if (hit != null && !TURN.isTurned() && !com.killer560.hub.ap3.Ap3Executor.isRunning()
+        if (hit != null && !TURN.isTurned() && !Activities.isRunning("ap3")
                 && !com.killer560.hub.util.PacketLook.keysHeld(client.player)
                 && !TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), eyeNext.distanceTo(hit.getLocation()) + 1.0)) {
             LOGGER.info("[LeverAura] turning body to lever {} a tick before it is in reach tick={}", pos.toShortString(),
@@ -288,7 +289,7 @@ public final class LeverAuraFeature {
         double reach = eye.distanceTo(hit.getLocation()) + 1.0;
         if (!com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().auraSkipsTurn()
                 && !TURN.readyBlock(client.player, client.level, pos, hit.getLocation(), reach)) {
-            boolean packetLook = com.killer560.hub.ap3.Ap3Executor.isRunning() || com.killer560.hub.util.PacketLook.keysHeld(client.player);
+            boolean packetLook = Activities.isRunning("ap3") || com.killer560.hub.util.PacketLook.keysHeld(client.player);
             // No turn while AP3 runs or he walks: the aim rides one movement packet (util/PacketLook). A lever out of
             // reach next tick, or a tick that carries his use (a look in it is BadPacketsJ), has no packet to ride: it is
             // clicked now on the heard look (accepted: the one RotationPlace that may draw), else it was missed.

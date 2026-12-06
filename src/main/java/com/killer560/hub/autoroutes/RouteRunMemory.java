@@ -1,6 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -161,7 +162,7 @@ public final class RouteRunMemory {
                             + " Auto Clear running={})", what, key,
                     String.format(Locale.ROOT, "%.1f,%.1f,%.1f", pos.x, pos.y, pos.z), g.room() == null ? "?" : g.room(),
                     AwaitEvents.now(), got.size(), RouteExecutor.isRunning(),
-                    com.killer560.hub.autoclear.AutoClearFeature.isBusy());
+                    Activities.isRunning("autoclear"));
             if (what != null && what.startsWith("chest")) {
                 // A mob room whose secret chest was grabbed counts as cleared a few seconds later.
                 com.killer560.hub.autoclear.ChestClearRule.noteChest(pos, what);

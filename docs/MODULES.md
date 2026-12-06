@@ -96,3 +96,25 @@ Mode. `autoupdate` is out of core's packages (core keeps only `autoupdate/BuildI
 name). Still to invert: ActionGate's `StreamerMode.disablesCheats` (with the automation interfaces), the Menu Theme box
 inside ModScreen (core must draw Amber without the module), the hud editor's Health and Mana Bars code
 (`playerstats`), `bugreport/ReportSnapshot`, the relay calls of the crash, ban and bug reports, `ServerTickClock`.
+
+## Activities (modsplit-3b-1205)
+
+"Is that feature busy" and "stop it" across packages go through `modules/Activities` by id, never the other feature's
+executor class: `Activities.isRunning("autoroutes")`, `isDriving("ap3")` (it holds his movement keys this tick),
+`label("autopuzzles")` (its name for chat lines), `stop("shortwalk", why)` (always handed on, as the direct call was;
+`stop(id)` only stops one that is running). An id nobody registered reads as not running, with an empty label. A call
+inside the feature's own package stays a direct call.
+
+Ids (`LegacyActivities`, legacy, called from `LegacyHooks.install()`; each is a lambda, so nothing loads at boot):
+`ap3`, `autoroutes`, `autoroutes.rotation`, `autoroutes.mimic`, `autoclear`, `autosecret` (Auto Secret / Secret Aura),
+`mapwarps` (Interactive Map's ClearExecutor), `blinkcharge`, `shortwalk`, `bazaarflip`, `autosell`, `storagescan`,
+`loadoutswap`, `maskswap`, `leap`, and the auto puzzles: `autopuzzles` (any of them, what Auto Clear and Autopilot wait
+on) plus one each, `autopuzzles.beams`, `.blaze`, `.boulder`, `.icefill`, `.icepath`, `.quiz`, `.teleportmaze`,
+`.tictactoe`, `.water`, `.weirdos`. Auto Clear, Auto Secret and each auto puzzle stay separate ids so they can become
+separate modules. A feature that becomes a module moves its line into `ctx.activity`. Testkit 1205-modules-activities.
+
+`macrostop` (the stop keys and the Emergency Cancel hold, its config and two mixins) is a core package: ActionGate,
+ViewAim and every macro register with or ask it. Not routed here on purpose: Auto Sprint's `modDriving` (it needs AP3's
+session and input questions too), the bug report snapshot, `RouteExecutor.stopReason`, `cancelForInteractiveMap`, and the
+auto puzzles' result questions (`solvedByHim`, `endedSince`...), which are data and become a service with the automation
+interfaces (3c).

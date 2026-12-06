@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap.autoclear;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.zpew.ZeroPingEtherwarpConfig;
 import com.killer560.hub.zpew.ZpewSource;
 
@@ -29,7 +30,7 @@ public final class WarpPace {
         if (c.effectiveNoBlink()) {
             return com.killer560.hub.zpew.ZeroPingEtherwarp.oneUsePerTick() ? 1 : 10;
         }
-        return com.killer560.hub.blink.BlinkCharge.isActive() || c.wantsAutoCharge()
+        return Activities.isRunning("blinkcharge") || c.wantsAutoCharge()
                 ? Math.max(1, com.killer560.hub.blink.BlinkCharge.cap()) : 1;
     }
 

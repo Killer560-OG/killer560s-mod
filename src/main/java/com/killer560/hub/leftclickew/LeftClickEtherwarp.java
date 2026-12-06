@@ -3,6 +3,7 @@ package com.killer560.hub.leftclickew;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.leftclickew.mixin.LeftClickUseInvoker;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -73,8 +74,8 @@ public final class LeftClickEtherwarp {
                 || !com.killer560.hub.util.SkyblockGate.allows()) {
             return false;
         }
-        return !com.killer560.hub.autoroutes.RouteExecutor.isRunning()
-                && !com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy();
+        return !Activities.isRunning("autoroutes")
+                && !Activities.isRunning("mapwarps");
     }
 
     /**

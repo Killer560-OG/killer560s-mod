@@ -10,6 +10,7 @@ import com.killer560.hub.autoroutes.RouteNode;
 import com.killer560.hub.autoroutes.RouteStore;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
@@ -207,7 +208,7 @@ public final class AutoTrap {
             // walking through a trap by hand with nothing playing changes nothing in Auto Routes.
             boolean ours = isEnabled() && left.equals(RouteExecutor.runningRoom());
             if (ours) {
-                RouteExecutor.stop("left the trap room");
+                Activities.stop("autoroutes", "left the trap room");
                 RouteExecutor.clearJustFinished();
                 RouteExecutor.clearStoppedByUser();
             }

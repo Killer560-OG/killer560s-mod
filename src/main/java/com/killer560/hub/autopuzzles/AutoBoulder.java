@@ -5,6 +5,7 @@ import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.BoulderSolverConfig;
 import com.killer560.hub.puzzlesolvers.BoulderSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -265,7 +266,7 @@ public final class AutoBoulder {
                     waitFor("the live map has no rotation for the room yet");
                     return false;
                 }
-                if (ClearExecutor.isBusy()) {
+                if (Activities.isRunning("mapwarps")) {
                     waitFor("the Interactive Map is moving him");
                     return false;
                 }
@@ -318,7 +319,7 @@ public final class AutoBoulder {
             waitFor("a screen is open (stage " + stage + (sawContainer ? ", counted as the chest's window" : "") + ")");
             return true;
         }
-        if (ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             releaseKeys(client);
             waitFor("the Interactive Map is moving him");
             return true;
@@ -418,9 +419,9 @@ public final class AutoBoulder {
         if (now > doorCheckUntilMs) {
             return null;
         }
-        if (ClearExecutor.isBusy() || !player.onGround()) {
+        if (Activities.isRunning("mapwarps") || !player.onGround()) {
             LOGGER.debug("[AutoPuzzles] Boulder: door check - not settled yet (map busy {}, on ground {})",
-                    ClearExecutor.isBusy(), player.onGround());
+                    Activities.isRunning("mapwarps"), player.onGround());
             return null; // not settled yet - the 3 s window allows for it
         }
         int[] c = boulderClayRotation();

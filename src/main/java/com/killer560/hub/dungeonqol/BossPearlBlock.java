@@ -1,5 +1,6 @@
 package com.killer560.hub.dungeonqol;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.item.ItemStack;
@@ -20,8 +21,8 @@ public final class BossPearlBlock {
         }
         boolean pearl = plainPearl(mc.player.getMainHandItem())
                 || mc.player.getMainHandItem().isEmpty() && plainPearl(mc.player.getOffhandItem());
-        if (!pearl || com.killer560.hub.autoroutes.RouteExecutor.isRunning()
-                || com.killer560.hub.autoclear.AutoClearFeature.isBusy()) {
+        if (!pearl || Activities.isRunning("autoroutes")
+                || Activities.isRunning("autoclear")) {
             return false;
         }
         return true;

@@ -6,6 +6,7 @@ import com.killer560.hub.bloodcamp.BloodCampAim;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.loadoutkeybinds.LoadoutSwapper;
 import com.killer560.hub.macrostop.MacroStop;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.AttackCooldown;
@@ -151,7 +152,7 @@ public final class AutoM5Feature {
         if (status != ShortWalk.Status.ARRIVED) {
             ModChat.log("[Auto M5] walk to mid ended: " + status.name().toLowerCase(java.util.Locale.ROOT));
         }
-        ShortWalk.stop("Auto M5 " + status.name().toLowerCase(java.util.Locale.ROOT));
+        Activities.stop("shortwalk", "Auto M5 " + status.name().toLowerCase(java.util.Locale.ROOT));
         next(Phase.LOADOUT);
     }
 
@@ -165,7 +166,7 @@ public final class AutoM5Feature {
             } else {
                 next(Phase.BUFF);
             }
-        } else if (!LoadoutSwapper.isBusy() || ++stepTicks > 200) {
+        } else if (!Activities.isRunning("loadoutswap") || ++stepTicks > 200) {
             next(Phase.BUFF);
         }
     }
@@ -271,7 +272,7 @@ public final class AutoM5Feature {
 
     private static void end(Minecraft client, String why) {
         if (phase == Phase.WALK) {
-            ShortWalk.stop("Auto M5 ended");
+            Activities.stop("shortwalk", "Auto M5 ended");
         }
         if (running() && why != null) {
             ModChat.log("[Auto M5] " + why);

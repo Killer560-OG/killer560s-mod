@@ -1,5 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ViewFreeze;
 import net.minecraft.ChatFormatting;
@@ -536,7 +537,7 @@ public final class AutoPuzzleUtil {
             }
             return false;
         }
-        if (com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             if (mayLog("path-busy")) {
                 LOGGER.info("[PuzzleUtil] map walk held: the Interactive Map is already moving him - target {} tick={}",
                         fmt(target), logTick());
@@ -820,7 +821,7 @@ public final class AutoPuzzleUtil {
             // A trip asked of the Interactive Map lands him where the auto wanted him, so the gate's 6-tick teleport settle must not
             // hold the auto's next shot or warp. Renewed every tick of the trip and once on its last.
             com.killer560.hub.util.ActionGate.expectSelfTeleport(ActionGate.Actor.PUZZLE_WORLD, ActionGate.TELEPORT_SETTLE_TICKS);
-            if (!com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy()) {
+            if (!Activities.isRunning("mapwarps")) {
                 mapTripOurs = false;
             }
         }

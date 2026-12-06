@@ -1,5 +1,6 @@
 package com.killer560.hub.autoroutes;
 
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.InteractiveMapFeature;
@@ -486,7 +487,7 @@ public final class AutoRoutesFeature {
             chatBad("Stop recording first (/ar stop record) - a warp would be recorded into the route.");
             return false;
         }
-        if (ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             LOGGER.info("[AutoRoutes] Go To #{} refused: map warp busy", number);
             chatBad("An Interactive Map warp is already running - let it finish, then press Go To again.");
             return false;
@@ -1105,8 +1106,8 @@ public final class AutoRoutesFeature {
         ClearExecutor.finishArrivalEarly(client);
         // Interlock 5: Blood Rush (or any Interactive Map teleport in flight) -> inert.
         // isSteering() covers the ticks a map goal spends QUEUED behind a canceled path, where isBusy() is false and a node underfoot would arm against the coming warp.
-        if (ClearExecutor.isBusy() || InteractiveMapFeature.isSteering()) {
-            gate("inert: " + (ClearExecutor.isBusy() ? "Interactive Map teleport in flight" : "Interactive Map steering"));
+        if (Activities.isRunning("mapwarps") || InteractiveMapFeature.isSteering()) {
+            gate("inert: " + (Activities.isRunning("mapwarps") ? "Interactive Map teleport in flight" : "Interactive Map steering"));
             if (RouteExecutor.isRunning()) {
                 RouteExecutor.stop("Interactive Map teleport");
             }
@@ -1118,8 +1119,8 @@ public final class AutoRoutesFeature {
             return;
         }
         // Interlock 6: an auto puzzle is working -> inert; a node the puzzle walks or warps him through must not arm and warp him off it.
-        if (com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking()) {
-            String puzzle = com.killer560.hub.autopuzzles.AutoPuzzleActivity.what();
+        if (Activities.isRunning("autopuzzles")) {
+            String puzzle = Activities.label("autopuzzles");
             gate("inert: " + puzzle + " is working");
             if (RouteExecutor.isRunning()) {
                 RouteExecutor.stop(puzzle + " is working");

@@ -4,6 +4,7 @@ import com.killer560.hub.auction.AuctionConfig;
 import com.killer560.hub.auction.BazaarOrderParser;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.croesus.DungeonChestValuer;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.KeyUtil;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -143,7 +144,7 @@ public final class BazaarReskin {
             if (!hiding(state)) {
                 return true;
             }
-            if (com.killer560.hub.bazaarflip.BazaarFlipFeature.isRunning()) {
+            if (Activities.isRunning("bazaarflip")) {
                 // Only Escape and the Emergency Cancel Key stop the flipper (macrostop/MacroStop, raw, before this hook);
                 // every other key is kept off the menu it drives. Escape still closes the menu.
                 return event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE;
@@ -335,7 +336,7 @@ public final class BazaarReskin {
         if (!hiding(st)) {
             return true;
         }
-        if (com.killer560.hub.bazaarflip.BazaarFlipFeature.isRunning()) {
+        if (Activities.isRunning("bazaarflip")) {
             // A press while the flipper drives this menu is never a click on its page.
             return false;
         }

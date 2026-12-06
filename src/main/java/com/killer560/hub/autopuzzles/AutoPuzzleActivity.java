@@ -321,6 +321,11 @@ public final class AutoPuzzleActivity {
         return ticks - lastMark <= GRACE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(markLag);
     }
 
+    /** Whether the working spell is {@code puzzle}'s (its free camera's tag: "IceFill"; its chest step counts). */
+    public static boolean isWorking(String puzzle) {
+        return isWorking() && what.replace(" ", "").startsWith(puzzle);
+    }
+
     /** The auto that marked last, for chat and log lines ("Auto Water"). */
     public static String what() {
         // The free cameras' log tags are run together ("IcePath", "TicTacToe"); a chat line spells the name out.

@@ -1,6 +1,7 @@
 package com.killer560.hub.invwalk;
 
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
@@ -558,7 +559,7 @@ public final class InventoryWalkFeature {
         }
         if (walkHeld.isEmpty()) {
             Input in = p.getLastSentInput();
-            if (!com.killer560.hub.pathfinding.ShortWalk.isDriving() || !(in.forward() || in.backward() || in.left()
+            if (!Activities.isDriving("shortwalk") || !(in.forward() || in.backward() || in.left()
                     || in.right() || in.jump() || ((com.killer560.hub.util.mixin.BlinkReminderAccessor) p).killer560$wasSprinting())) {
                 return false;
             }
@@ -589,7 +590,7 @@ public final class InventoryWalkFeature {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || mc.player == null || !mc.isSameThread()) {
             return false;
         }
-        if (!heldClicks.isEmpty() || (com.killer560.hub.autoroutes.RouteExecutor.isRunning()
+        if (!heldClicks.isEmpty() || (Activities.isRunning("autoroutes")
                 && mc.player.getLastSentInput().shift())) {
             // Auto Routes' etherwarp sneak is at the server: his click or close in a menu now is GrimAC MultiActionsC /
             // MultiActionsD, Inventory Walk on or off. The route lets the sneak go while one is held

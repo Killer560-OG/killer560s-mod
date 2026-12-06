@@ -3,6 +3,7 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
+import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature;
@@ -148,7 +149,7 @@ public final class AutoTicTacToe {
                 CAMERA.release(client.player);
             }
         }
-        if (!roomSpotAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client) && !ClearExecutor.isBusy()) {
+        if (!roomSpotAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client) && !Activities.isRunning("mapwarps")) {
             // Right in front of the board: the standable block nearest the Interactive Map's spot from which every square is in
             // reach: one etherwarp of the auto's own when there is a line onto it, else the Interactive Map. Once per visit.
             if (allSquaresInReach(client.player.getEyePosition(), cr)) {
@@ -188,7 +189,7 @@ public final class AutoTicTacToe {
             tickChest(client, client.player, cr);
             return; // the click logic below waits its turn until the side trip is over
         }
-        if (ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             stopApproach(client, "the Interactive Map is moving him");
             return; // walking (room spot, or our own chest trip's ClearExecutor leg)
         }
@@ -491,8 +492,8 @@ public final class AutoTicTacToe {
                             + " {} path(s), {} hop(s), player at {})", chestStage, WALK_TIMEOUT_MS,
                     chestReal == null ? "unknown" : AutoPuzzleUtil.fmt(chestReal), chestAuraAttempts, legPaths, hops,
                     AutoPuzzleUtil.fmt(player.blockPosition()));
-            if (ClearExecutor.isBusy()) {
-                ClearExecutor.cancel();
+            if (Activities.isRunning("mapwarps")) {
+                Activities.stop("mapwarps", "");
             }
             advanceChest(chestStage == ChestStage.WALK_BACK ? ChestStage.DONE : ChestStage.WALK_BACK, "timed out");
             return;
@@ -549,7 +550,7 @@ public final class AutoTicTacToe {
                     advanceChest(ChestStage.DONE, "on the board spot");
                     return;
                 }
-                if (ClearExecutor.isBusy()) {
+                if (Activities.isRunning("mapwarps")) {
                     chestHold("the Interactive Map is walking him back to " + AutoPuzzleUtil.fmt(spot));
                     return;
                 }
@@ -578,7 +579,7 @@ public final class AutoTicTacToe {
     /** One etherwarp onto the best block that has {@code target} in reach and in sight; the Interactive Map when none
      *  has a line from here. */
     private static void warpNear(Minecraft client, LocalPlayer player, BlockPos target, String label) {
-        if (ClearExecutor.isBusy()) {
+        if (Activities.isRunning("mapwarps")) {
             chestHold("the Interactive Map is walking him toward " + label);
             return;
         }
