@@ -41,7 +41,6 @@ public final class RepartyFeature {
     private static final List<String> LAST_MEMBERS = new ArrayList<>();
     private static List<String> formerMembers = List.of();
     private static long disbandedAtMs;
-    private static boolean leavePending;
     private static String acceptName;
     private static long acceptUntilMs;
     private static String leader;
@@ -69,7 +68,6 @@ public final class RepartyFeature {
     public static synchronized void reset() {
         phase = Phase.IDLE;
         acceptName = null;
-        leavePending = false;
         formerMembers = List.of();
         LAST_MEMBERS.clear();
         disbandedAtMs = 0L;
@@ -98,18 +96,6 @@ public final class RepartyFeature {
         for (String line : plain.split("\n")) {
             onOneLine(line.trim(), now);
         }
-    }
-
-    /** The member's own {@code !reinv}: leave the party and expect the invite back. No-op when Leave On !reinv is off. */
-    public static synchronized void selfReinv(long now) {
-        RepartyConfig cfg = RepartyConfig.getInstance();
-        List<String> members = PartyTracker.teammates();
-        if (!cfg.isEnabled() || !cfg.isLeaveOnReinv() || members.isEmpty()) {
-            return;
-        }
-        arm(members, null, now);
-        leavePending = true;
-        startedMs = now;
     }
 
     private static void arm(List<String> members, String extra, long now) {
@@ -172,11 +158,6 @@ public final class RepartyFeature {
 
     /** One tick of the job; public so the testkit can pass exact times. */
     public static synchronized void step(long now) {
-        if (leavePending && OutgoingChat.standingStill()) {
-            leavePending = false;
-            OutgoingChat.command("party leave");
-            ModChat.log("Reparty", ModChat.text("Left the party for !reinv; expecting an invite back."));
-        }
         if (acceptName != null) {
             if (now > acceptUntilMs) {
                 acceptName = null;

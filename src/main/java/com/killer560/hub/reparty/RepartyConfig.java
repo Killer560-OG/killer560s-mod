@@ -23,14 +23,12 @@ public final class RepartyConfig {
     private double inviteDelay = DEFAULT_DELAY;
     private int rejoinWindow = DEFAULT_WINDOW;
     private boolean rejoinOnKick = false;
-    private boolean leaveOnReinv = false;
     private int reinvDelay = DEFAULT_REINV;
 
     private static final BoolFields<RepartyConfig> BOOLS = new BoolFields<RepartyConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("autoRejoin", false, c -> c.autoRejoin, (c, v) -> c.autoRejoin = v)
-            .add("rejoinOnKick", false, c -> c.rejoinOnKick, (c, v) -> c.rejoinOnKick = v)
-            .add("leaveOnReinv", false, c -> c.leaveOnReinv, (c, v) -> c.leaveOnReinv = v);
+            .add("rejoinOnKick", false, c -> c.rejoinOnKick, (c, v) -> c.rejoinOnKick = v);
 
     private RepartyConfig() {
     }
@@ -88,10 +86,7 @@ public final class RepartyConfig {
 
     public void setRejoinOnKick(boolean v) { rejoinOnKick = v; }
 
-    public boolean isLeaveOnReinv() { return leaveOnReinv; }
-
-    public void setLeaveOnReinv(boolean v) { leaveOnReinv = v; }
-
+    /** Seconds the leader waits after a member's !reinv before inviting them back. */
     public int getReinvDelay() { return reinvDelay; }
 
     public void setReinvDelay(int v) { reinvDelay = Math.max(MIN_REINV, Math.min(MAX_REINV, v)); }

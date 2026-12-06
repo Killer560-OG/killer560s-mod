@@ -1815,7 +1815,6 @@ final class SettingTooltipsData {
         d.put("party commands/invite", "!invite <name> invites that player; a !invite sent to you in a DM invites whoever sent it.");
         d.put("party commands/kick", "!kick <name> removes that player from the party.");
         d.put("party commands/reinvite", "!reinv kicks the teammate who typed it and invites them back 5 seconds later.");
-        d.put("party commands/leave and rejoin when not leader", "When you type !reinv in party chat and someone else leads: waits 0.25 s for their kick, else leaves once and accepts that leader's next invite within 60 s. Not in a run, and not when the leader runs this mod.");
         d.put("party commands/demote", "!demote applies to the teammate who typed it.");
         d.put("party commands/promote", "!promote applies to the teammate who typed it.");
         d.put("party commands/boop", "!boop <name> sends /boop to that player.");
@@ -1989,7 +1988,6 @@ final class SettingTooltipsData {
         d.put("invite delay", "Seconds between disbanding the party and inviting everyone back, 0 to 10 in half seconds.");
         d.put("auto rejoin", "Accepts the invite when another player disbands the party and invites you back within the Rejoin Window.");
         d.put("rejoin after kick", "Accepts the invite when you are kicked from a party, or leave it with !reinv, and the leader or a member of that party invites you back within the Rejoin Window.");
-        d.put("leave on !reinv", "When you type !reinv in party chat and are not the leader, leaves the party and rejoins on the invite. Needs the Reinvite party command on.");
         d.put("reinv delay", "Seconds the leader waits before inviting a member back after their !reinv (1 to 15). Used by the Reinvite party command.");
         d.put("rejoin window", "How many seconds after the disband an invite from a former member is accepted.");
         d.put("carry tracker", "Counts every finished dungeon run that a client on your list was in and shows them in a HUD with done/total runs. Alerts once when a client reaches the runs you set. Counts are saved for your account and shared by every instance.");

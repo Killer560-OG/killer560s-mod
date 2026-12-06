@@ -21,7 +21,8 @@
      "Under the hood: Dark Mode, Freelook, Video Browser, Zoom and Session Recorder are now separate modules that register themselves, a step toward picking your own features; nothing changes in game.",
      "Under the hood: Ability Cooldowns and Performance HUD are now separate modules that register themselves, a step toward picking your own features; nothing changes in game.",
      "Under the hood: Mining, Foraging and Garden Plot Menu are now their own modules and can be left out of a build; nothing changes for players. Contains modsplit-3d-1206 and modsplit-3c-1205.",
-     "Auto Clear counts the starred kill whose death clears the room on the same tick, so the room time line no longer reads one kill short."
+     "Auto Clear counts the starred kill whose death clears the room on the same tick, so the room time line no longer reads one kill short.",
+     "Party Commands: your own !reinv while someone else leads now always leaves the party and accepts that leader's next invite; the Leave And Rejoin When Not Leader switch and Reparty's Leave On !reinv are gone. A !reinv with the leader unknown logs why nothing happened."
     ]
    }
   ]

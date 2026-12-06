@@ -73,16 +73,6 @@ public class PartyCommandsTab extends BaseTab {
                 y += 22;
             }
             left = !left;
-            if (command == Command.REINVITE) {
-                // Under !reinv's row: a full row of its own, then the grid carries on from the left column.
-                if (!left) {
-                    y += 22;
-                }
-                widgets.add(onOffButton("Leave And Rejoin When Not Leader", cfg::isLeaveWhenNotLeader, cfg::setLeaveWhenNotLeader,
-                        cfg::save, null, colAX, y, contentWidth, 18));
-                y += 22;
-                left = true;
-            }
         }
         return widgets;
     }

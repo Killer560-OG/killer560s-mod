@@ -33,7 +33,6 @@ public class RepartyTab extends BaseTab {
         }
         y += 24;
         widgets.add(onOffButton("Rejoin After Kick", cfg::isRejoinOnKick, cfg::setRejoinOnKick, cfg::save, requestRebuild, contentX, y, colW, 18));
-        widgets.add(onOffButton("Leave On !reinv", cfg::isLeaveOnReinv, cfg::setLeaveOnReinv, cfg::save, requestRebuild, contentX + colW + 8, y, colW, 18));
         y += 24;
         widgets.add(steppedSlider(contentX, y, contentWidth, 18, reinvLabel(cfg), RepartyConfig.MIN_REINV, RepartyConfig.MAX_REINV,
                 cfg.getReinvDelay(), 1, v -> cfg.setReinvDelay((int) v), () -> reinvLabel(cfg), cfg::save));

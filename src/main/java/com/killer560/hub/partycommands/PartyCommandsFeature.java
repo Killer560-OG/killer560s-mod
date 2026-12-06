@@ -167,13 +167,11 @@ public final class PartyCommandsFeature {
         Minecraft selfClient = Minecraft.getInstance();
         String selfName = selfClient.player == null ? null : selfClient.player.getGameProfile().name();
         if (command == Command.REINVITE && channel == Channel.PARTY && selfName != null && selfName.equalsIgnoreCase(sender)) {
-            // My own !reinv: a member leaves (Reparty), the leader does nothing (it would kick itself).
+            // My own !reinv: a member leaves and accepts the leader's invite; the leader does nothing (it would kick itself).
             if (PartyTracker.knownNotLeader()) {
-                if (cfg.isLeaveWhenNotLeader()) {
-                    leaveForReinv();
-                } else {
-                    com.killer560.hub.reparty.RepartyFeature.selfReinv(System.currentTimeMillis());
-                }
+                leaveForReinv();
+            } else if (PartyTracker.leader() == null) {
+                LOGGER.info("[PartyCommands] Your own \"!reinv\" did nothing - the party leader is not known yet");
             }
             return false;
         }
@@ -415,7 +413,7 @@ public final class PartyCommandsFeature {
 
     /**
      * {@code !reinv} / {@code !reinvite}: kick the teammate who asked, then invite them back Reparty's Reinv Delay
-     * (default 5 s) later. A member whose own client already left (Reparty's Leave On !reinv) is not kicked, only invited back. The gap is a scheduled tick entry, re-validated when due ({@link #reinviteStillValid}) and kept even if the party disbands.
+     * (default 5 s) later. A member whose own client already left (own !reinv) is not kicked, only invited back. The gap is a scheduled tick entry, re-validated when due ({@link #reinviteStillValid}) and kept even if the party disbands.
      */
     private static void reinvite(String sender) {
         String key = REINVITE_KEY + sender.toLowerCase(Locale.US);
@@ -443,8 +441,9 @@ public final class PartyCommandsFeature {
     }
 
     /**
-     * My own {@code !reinv} while another player leads: wait a moment for the leader's kick, else {@code /p leave} once
-     * and accept that leader's next invite within a minute. Never in a run or when the leader's mod answers via the relay room.
+     * My own {@code !reinv} while another player leads : wait a moment for the leader's
+     * kick, else {@code /p leave} once and accept that leader's next invite within a minute. Never in a run, and not when
+     * the leader is in my relay room (their mod answers the !reinv).
      */
     private static void leaveForReinv() {
         String leader = PartyTracker.leader();

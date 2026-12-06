@@ -135,7 +135,6 @@ public final class PartyCommandsConfig {
     private static PartyCommandsConfig instance;
 
     private boolean enabled = false;
-    private boolean leaveWhenNotLeader = false;
     private final EnumMap<Channel, Boolean> channels = new EnumMap<>(Channel.class);
     private final EnumMap<Command, Boolean> commands = new EnumMap<>(Command.class);
 
@@ -163,7 +162,6 @@ public final class PartyCommandsConfig {
         boolean current = obj != null && obj.has("version");
         if (current) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-            cfg.leaveWhenNotLeader = ConfigJson.getBool(obj, "leaveWhenNotLeader", false);
             for (Channel ch : Channel.values()) {
                 cfg.channels.put(ch, ConfigJson.getBool(obj, ch.key(), ch.defaultOn));
             }
@@ -218,7 +216,6 @@ public final class PartyCommandsConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("version", VERSION);
         obj.addProperty("enabled", enabled);
-        obj.addProperty("leaveWhenNotLeader", leaveWhenNotLeader);
         for (Channel ch : Channel.values()) {
             obj.addProperty(ch.key(), channels.getOrDefault(ch, ch.defaultOn));
         }
@@ -235,11 +232,6 @@ public final class PartyCommandsConfig {
     public boolean isEnabledRaw() { return enabled; }
 
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
-
-    /** Your own !reinv while someone else leads: leave the party and accept that leader's next invite (default off). */
-    public boolean isLeaveWhenNotLeader() { return leaveWhenNotLeader; }
-
-    public void setLeaveWhenNotLeader(boolean v) { leaveWhenNotLeader = v; }
 
     public boolean isChannelOn(Channel channel) { return channel != null && Boolean.TRUE.equals(channels.get(channel)); }
 
