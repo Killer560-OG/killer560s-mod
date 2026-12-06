@@ -19,6 +19,7 @@ public final class ZeroPingEtherwarpConfig {
 
     public static final int MIN_TIMEOUT_MS = 250;
     public static final int MAX_TIMEOUT_MS = 3000;
+    public static final int MAX_CAMERA_DELAY_MS = 100;
     /** Warps Per Tick: 1 = off, up to this many etherwarps sent in one client tick per use (20 tested clean, 1027/1111). */
     public static final int MAX_WARPS_PER_TICK = 20;
     /** Most warps one tick may carry under No Blink (killer560 12-03: "The max no blink warps should be 10 and blink is 20"). */
@@ -35,6 +36,12 @@ public final class ZeroPingEtherwarpConfig {
     private boolean chain = true;
     /** The Etherwarp Overlay highlights from the predicted landing while a warp is pending. */
     private boolean overlayFromPrediction = true;
+    /** Mana Gate: no camera prediction for a warp the mana left cannot pay for (the view would only wait out Give Up After). */
+    private boolean manaGate = false;
+    /** Camera Delay: the view moves to the predicted landing this many ms after the use. 0 = at once. */
+    private int cameraDelayMs = 0;
+    /** Show Player At Landing: in third person the own model is drawn at the predicted landing. */
+    private boolean showPlayerAtLanding = false;
     /** Warps Per Tick: each of his own etherwarps becomes this many in the same tick, at the same look. 1 = off. */
     private int warpsPerTick = 1;
     /** Aimed Warps: several clicks of his inside one tick, each at its own look, go out in that tick (Blink Charge bank). */
@@ -83,6 +90,9 @@ public final class ZeroPingEtherwarpConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
             cfg.setTimeoutMs(ConfigJson.getInt(obj, "timeoutMs", cfg.timeoutMs));
             cfg.chain = ConfigJson.getBool(obj, "chain", cfg.chain);
+            cfg.manaGate = ConfigJson.getBool(obj, "manaGate", cfg.manaGate);
+            cfg.setCameraDelayMs(ConfigJson.getInt(obj, "cameraDelayMs", cfg.cameraDelayMs));
+            cfg.showPlayerAtLanding = ConfigJson.getBool(obj, "showPlayerAtLanding", cfg.showPlayerAtLanding);
             cfg.overlayFromPrediction = ConfigJson.getBool(obj, "overlayFromPrediction", cfg.overlayFromPrediction);
             cfg.setWarpsPerTick(ConfigJson.getInt(obj, "warpsPerTick", cfg.warpsPerTick));
             cfg.aimedWarps = ConfigJson.getBool(obj, "aimedWarps", cfg.aimedWarps);
@@ -156,6 +166,9 @@ public final class ZeroPingEtherwarpConfig {
         obj.addProperty("enabled", enabled);
         obj.addProperty("timeoutMs", timeoutMs);
         obj.addProperty("chain", chain);
+        obj.addProperty("manaGate", manaGate);
+        obj.addProperty("cameraDelayMs", cameraDelayMs);
+        obj.addProperty("showPlayerAtLanding", showPlayerAtLanding);
         obj.addProperty("overlayFromPrediction", overlayFromPrediction);
         obj.addProperty("warpsPerTick", warpsPerTick);
         obj.addProperty("aimedWarps", aimedWarps);
@@ -181,6 +194,18 @@ public final class ZeroPingEtherwarpConfig {
     public int getTimeoutMs() { return timeoutMs; }
 
     public void setTimeoutMs(int timeoutMs) { this.timeoutMs = Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, timeoutMs)); }
+
+    public boolean isManaGate() { return manaGate; }
+
+    public void setManaGate(boolean manaGate) { this.manaGate = manaGate; }
+
+    public int getCameraDelayMs() { return cameraDelayMs; }
+
+    public void setCameraDelayMs(int ms) { this.cameraDelayMs = Math.max(0, Math.min(MAX_CAMERA_DELAY_MS, ms)); }
+
+    public boolean isShowPlayerAtLanding() { return showPlayerAtLanding; }
+
+    public void setShowPlayerAtLanding(boolean on) { this.showPlayerAtLanding = on; }
 
     public boolean isChain() { return chain; }
 

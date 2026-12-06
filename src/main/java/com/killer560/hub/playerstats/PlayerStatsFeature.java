@@ -320,6 +320,9 @@ public final class PlayerStatsFeature {
     /** The mana the action bar last showed, HUD on or off: 0 while NOT ENOUGH MANA, -1 before any figure. */
     public static long manaNow() { return manaSeen; }
 
+    /** True while the action bar reads NOT ENOUGH MANA. */
+    public static boolean manaShortNow() { return manaShort; }
+
     /** The maximum mana the action bar last showed, -1 before any figure. */
     public static long manaMaxNow() { return manaSeenMax; }
 

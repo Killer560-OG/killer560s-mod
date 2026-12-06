@@ -80,6 +80,25 @@ public class ZeroPingEtherwarpTab extends BaseTab {
                     saveOnRelease(() -> cfg.save());
                 }
             });
+            y += ROW + 4;
+            w.add(onOffButton("Mana Gate", cfg::isManaGate, cfg::setManaGate, cfg::save, null, contentX, y, contentWidth, ROW));
+            y += ROW + 4;
+            w.add(new ThemedSliderButton(contentX, y, contentWidth, ROW, delayText(cfg),
+                    (double) cfg.getCameraDelayMs() / ZeroPingEtherwarpConfig.MAX_CAMERA_DELAY_MS) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(delayText(cfg));
+                }
+
+                @Override
+                protected void applyValue() {
+                    cfg.setCameraDelayMs((int) Math.round(this.value * ZeroPingEtherwarpConfig.MAX_CAMERA_DELAY_MS));
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+            y += ROW + 4;
+            w.add(onOffButton("Show Player At Landing", cfg::isShowPlayerAtLanding, cfg::setShowPlayerAtLanding, cfg::save, null,
+                    contentX, y, contentWidth, ROW));
             y += ROW + 6;
             // Works For: camera only; Auto Routes' warps chain a tick apart with or without it.
             w.add(SectionHeaders.row(contentX, y, contentWidth, "Works For", true));
@@ -160,6 +179,10 @@ public class ZeroPingEtherwarpTab extends BaseTab {
             }
         }
         return col == 0 ? y : y + ROW + 2;
+    }
+
+    private static Component delayText(ZeroPingEtherwarpConfig cfg) {
+        return Component.literal("Camera Delay: " + cfg.getCameraDelayMs() + " ms");
     }
 
     private static Component timeoutText(ZeroPingEtherwarpConfig cfg) {

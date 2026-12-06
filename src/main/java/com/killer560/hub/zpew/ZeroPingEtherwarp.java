@@ -7,6 +7,7 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import com.killer560.hub.playerstats.PlayerStatsFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -304,13 +305,16 @@ public final class ZeroPingEtherwarp {
         ZpewSource source = current == null ? ZpewSource.MANUAL : current;
         SEEN[source.ordinal()]++;
         ZeroPingEtherwarpConfig zc = ZeroPingEtherwarpConfig.getInstance();
-        boolean camera = on() && zc.worksFor(source);
+        boolean poor = on() && zc.isManaGate()
+                && !affordable(PlayerStatsFeature.manaNow(), PlayerStatsFeature.manaShortNow(),
+                        PlayerStatsFeature.abilityCost(held, true), pending());
+        boolean camera = on() && zc.worksFor(source) && !poor;
         // Multi Warps casts its extras from this landing, with or without the camera (Zero Ping Etherwarp may be off).
         boolean multi = extraSending || source.group() == ZpewSource.Group.MANUAL && zc.effectiveWarpsPerTick() > 1;
         if (!camera && !multi) {
             SKIPPED[source.ordinal()]++;
             LOGGER.info("[ZPEW] etherwarp use by {} - not predicted ({})", source.label(), source.group() == null
-                    ? "no Works For switch covers it" : on() ? "Works For: " + source.group().label() + " is off"
+                    ? "no Works For switch covers it" : poor ? "Mana Gate: not enough mana left" : on() ? "Works For: " + source.group().label() + " is off"
                     : "Zero Ping Etherwarp is off");
             return;
         }
@@ -369,6 +373,16 @@ public final class ZeroPingEtherwarp {
                 owedTick = clientTick;
             }
         }
+    }
+
+    /** Mana Gate: whether {@code mana} (-1 = no figure seen yet) pays {@code cost} (0 = no lore cost) once more behind {@code pending} unanswered warps. */
+    static boolean affordable(long mana, boolean barSaysShort, long cost, int pending) {
+        return !barSaysShort && (mana < 0 || mana >= (cost > 0 ? cost : PlayerStatsFeature.AOTV_MANA) * (pending + 1L));
+    }
+
+    /** Camera Delay: the view stays on the player until {@code delayMs} after the (last) use. */
+    static boolean cameraHeld(long sentMs, long nowMs, int delayMs) {
+        return delayMs > 0 && nowMs - sentMs < delayMs;
     }
 
     /**
@@ -947,10 +961,22 @@ public final class ZeroPingEtherwarp {
             last = PENDING.peekLast();
         }
         if (last == null || !last.camera()) return vanilla;
+        if (cameraHeld(last.sentMs(), System.currentTimeMillis(), ZeroPingEtherwarpConfig.getInstance().getCameraDelayMs())) {
+            return vanilla;
+        }
         cameraFrames++;
         // The eye at the predicted landing, at his current eye height (sneaking or not).
         Vec3 landing = last.landing();
         return new Vec3(landing.x, landing.y + player.getEyeHeight(), landing.z);
+    }
+
+    /** Show Player At Landing ({@code mixin/ZpewModelMixin}, render thread): where to draw the own model, or null. */
+    public static Vec3 modelLanding() {
+        if (!on() || !ZeroPingEtherwarpConfig.getInstance().isShowPlayerAtLanding()) return null;
+        synchronized (PENDING) {
+            Prediction last = PENDING.peekLast();
+            return last == null || !last.camera() ? null : last.landing();
+        }
     }
 
     /** Where the player will be once every pending warp lands, or null with nothing pending (for the overlay). */
