@@ -88,6 +88,7 @@ public final class DungeonExtrasConfig {
      * Break) are never both on: each setter turns the other off, and a file with both on loads as Burst.
      */
     private boolean breakerAuraBurstMultiBreak = false;
+    private boolean breakerAuraTriggerbot = false;
      /**
       * Edit Mode: show the picked blocks and let him change them, but break NOTHING.
       */
@@ -214,6 +215,7 @@ public final class DungeonExtrasConfig {
                                     + " tab for one block per break cycle.");
                 }
                 cfg.breakerAuraBurstMultiBreak = bool(o, "breakerAuraBurstMultiBreak", false);
+                cfg.breakerAuraTriggerbot = bool(o, "breakerAuraTriggerbot", false);
                 if (cfg.breakerAuraBurstMultiBreak) {
                     cfg.breakerAuraMultiBreak = false; // breaker3-1110: Burst and Legit Multi Break are one or the other
                 }
@@ -255,6 +257,7 @@ public final class DungeonExtrasConfig {
             o.addProperty("breakerAuraMultiBreak", breakerAuraMultiBreak);
             o.addProperty("breakerAuraMultiBreakDefaulted", breakerAuraMultiBreakDefaulted);
             o.addProperty("breakerAuraBurstMultiBreak", breakerAuraBurstMultiBreak);
+            o.addProperty("breakerAuraTriggerbot", breakerAuraTriggerbot);
             o.addProperty("breakerAuraBlocksPerCycle", breakerAuraBlocksPerCycle);
             o.addProperty("breakerAuraSelectKey", breakerAuraSelectKey);
             com.google.gson.JsonArray sel = new com.google.gson.JsonArray();
@@ -351,6 +354,10 @@ public final class DungeonExtrasConfig {
     public void setBreakerAuraEditMode(boolean v) { breakerAuraEditMode = v; }
     public boolean isBreakerAuraMultiBreak() { return breakerAuraMultiBreak; }
     /** The switch itself (the menu row). */
+    public boolean isBreakerAuraTriggerbotRaw() { return breakerAuraTriggerbot; }
+    public void setBreakerAuraTriggerbot(boolean v) { breakerAuraTriggerbot = v; }
+    /** Cheat build only: break a picked block only while the crosshair is on it. */
+    public boolean isBreakerAuraTriggerbot() { return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && breakerAuraTriggerbot; }
     public boolean isBreakerAuraBurstMultiBreakRaw() { return breakerAuraBurstMultiBreak; }
     public void setBreakerAuraBurstMultiBreak(boolean v) {
         breakerAuraBurstMultiBreak = v;

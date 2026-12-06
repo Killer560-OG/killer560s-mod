@@ -889,6 +889,7 @@ public final class BreakerAuraFeature {
         // walk when no walk-keeping look reaches it.
         // Burst digs every pick in reach on whatever look he has, as before d2da5856.
         boolean urgent = !burst && urgent(order, feet, dirX, dirZ);
+        boolean trigger = cfg.isBreakerAuraTriggerbot();
         if (!burst && !order.isEmpty()) {
             BlockPos ready = null;
             for (BlockPos p : order) {
@@ -896,6 +897,11 @@ public final class BreakerAuraFeature {
                     ready = p;
                     break;
                 }
+            }
+            if (ready == null && trigger) {
+                skip("Triggerbot: the look the server has is not on the block");
+                census("aim");
+                return;
             }
             if (ready == null) {
                 String how = null;
@@ -1178,7 +1184,16 @@ public final class BreakerAuraFeature {
         List<BlockPos> out = new ArrayList<>();
         Vec3 eye = player.getEyePosition();
         double reachSq = reach * reach;
+        BlockPos looked = null;
+        boolean trigger = DungeonExtrasConfig.getInstance().isBreakerAuraTriggerbot();
+        if (trigger && Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult bhr
+                && bhr.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            looked = bhr.getBlockPos();
+        }
         for (BlockPos pos : selectedBlocks()) {
+            if (trigger && !pos.equals(looked)) {
+                continue;
+            }
             // Reach first: plain arithmetic, so a few thousand saved picks across the floor cost no world lookups
             // on a tick (this runs every tick, twice while the hand is being armed).
             if (eyeToBlockSq(eye, pos) > reachSq) {

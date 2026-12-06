@@ -186,6 +186,9 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Burst Multi Break (flags Grim)", cfg::isBreakerAuraBurstMultiBreakRaw,
                 cfg::setBreakerAuraBurstMultiBreak, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 20;
+        widgets.add(onOffButton("Triggerbot", cfg::isBreakerAuraTriggerbotRaw, cfg::setBreakerAuraTriggerbot, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
 
         // How the picks are drawn: Highlight (depth-tested) or Waypoint (through walls, out to render distance), each as Outline / Fill / Filled Outline.
         widgets.add(SettingsButtonWidget.cycleEnum(() -> displayText(cfg), cfg::getBreakerAuraDisplay, cfg::setBreakerAuraDisplay, cfg::save).bounds(contentX, y, col2W, 18).build());
