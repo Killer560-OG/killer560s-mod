@@ -80,6 +80,11 @@ public final class P3SectionTracker {
         return running() && section == 1 && !sectionDone(1);
     }
 
+    /** True while P3 has started and section 1 or 2 is the active, unfinished section. I4 Leap's window (with standing at SS). */
+    public static boolean s1OrS2Active() {
+        return running() && (section == 1 || section == 2) && !sectionDone(section);
+    }
+
     /** Whether "The gate has been destroyed!" was seen in the current section. */
     public static boolean gateDestroyed() {
         return sectionGate;

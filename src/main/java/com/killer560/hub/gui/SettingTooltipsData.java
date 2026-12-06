@@ -2111,10 +2111,11 @@ final class SettingTooltipsData {
             leapCells(d, s[0], s[1]);
         }
         leapCells(d, "i3 leap", "the I3 Leap (standing anywhere in section 3 while section 1 is active (P3 started, S1 not finished): a Fast Leap click goes there, and on Auto it leaps there when you complete the section 3 device; None = the S3 to S4 pick is used)");
+        leapCells(d, "i4 leap", "the I4 Leap (standing at the Simon Says device while section 1 or 2 is active (P3 started, that section not finished): a Fast Leap click goes there, and on Auto it leaps there when you complete the Simon Says device; None = the S1 to S2 pick is used)");
         String[] p3 = {"s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
-        String[] p3Spots = {"i3 leap", "s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
+        String[] p3Spots = {"i3 leap", "i4 leap", "s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
         for (String r : p3Spots) {
-            d.put("fast/auto leap/" + r + (r.endsWith("leap") ? "" : " leap"), "Fast/Auto column: this P3 leap alone. Off: it never leaps, whatever the other P3 rows do (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. I3 Leap Off means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick. Left click forward, right click back (cheat build only).");
+            d.put("fast/auto leap/" + r + (r.endsWith("leap") ? "" : " leap"), "Fast/Auto column: this P3 leap alone. Off: it never leaps, whatever the other P3 rows do (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. I3 Leap Off means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick; I4 Leap Off means no leap at the Simon Says device in section 1 or 2. Left click forward, right click back (cheat build only).");
         }
         for (int sec = 0; sec < 4; sec++) {
             leapCells(d, p3[sec], "the P3 leap while you stand in section " + (sec + 1));

@@ -46,6 +46,7 @@ public final class FastLeapFeature {
 
     private static long lastClick = 0L;
     private static long lastI3Leap = 0L;
+    private static long lastI4Leap = 0L;
     private static int arghCount = 0;
     private static int oofCount = 0;
     private static boolean pickedUpRelic = false;
@@ -94,6 +95,9 @@ public final class FastLeapFeature {
             if (section == 3 && "device".equals(kind) && mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())
                     && cfg.isEnabled() && cfg.isLeapAuto(LeapGroup.P3) && Floor7Tracker.inPhaseAt(Phase.P3)) {
                 handleP3Leap(Stage.S3, isEarlyI3(Floor7Tracker.getStageAt()), LeapMode.AUTO);
+            } else if (section == 1 && "device".equals(kind) && mc.player != null && name.equalsIgnoreCase(mc.player.getName().getString())
+                    && cfg.isEnabled() && cfg.isLeapAuto(LeapGroup.P3) && Floor7Tracker.inPhaseAt(Phase.P3)) {
+                handleP3Leap(Stage.S1, false, LeapMode.AUTO);
             }
         });
         LeapClassCommands.register();
@@ -390,10 +394,22 @@ public final class FastLeapFeature {
         return at == Stage.S3 && P3SectionTracker.s1Active();
     }
 
-    private static boolean i3PickSet(FastLeapConfig cfg) {
-        return cfg.getTargetMode(LeapTarget.I3) == FastLeapConfig.TargetMode.POSMSG || cfg.getTargetClass(LeapTarget.I3) != null
-                || !cfg.getTargetName(LeapTarget.I3).isBlank()
-                || cfg.isUseClassTargets() && cfg.getClassTarget(LeapTarget.I3, com.killer560.hub.leapmenu.PartyTracker.selfClass()) != null;
+    /** The Simon Says device's standing spot in Goldor's phase (the sim's "ss" spot): within this many blocks counts as at SS. */
+    private static final double SS_AT_RADIUS_SQ = 6.0 * 6.0;
+    private static final Vec3 SS_AT = new Vec3(108.0, 120.0, 94.0);
+
+    /** I4 Leap: P3 has started, section 1 or 2 is active and you stand at the Simon Says device. */
+    private static boolean isEarlyI4(Stage at) {
+        P3SectionTracker.register();
+        P3SectionTracker.poll(Minecraft.getInstance());
+        Minecraft mc = Minecraft.getInstance();
+        return at == Stage.S1 && P3SectionTracker.s1OrS2Active() && mc.player != null && mc.player.position().distanceToSqr(SS_AT) <= SS_AT_RADIUS_SQ;
+    }
+
+    private static boolean pickSet(FastLeapConfig cfg, LeapTarget t) {
+        return cfg.getTargetMode(t) == FastLeapConfig.TargetMode.POSMSG || cfg.getTargetClass(t) != null
+                || !cfg.getTargetName(t).isBlank()
+                || cfg.isUseClassTargets() && cfg.getClassTarget(t, com.killer560.hub.leapmenu.PartyTracker.selfClass()) != null;
     }
 
     private static void handleP3Leap(Stage completedStage, boolean earlyI3, LeapMode need) {
@@ -402,7 +418,7 @@ public final class FastLeapFeature {
         // Each row has its own switch and mode: a row that is not on in `need` never leaps.
         // Early I3 needs I3's own switch; its fallback to the S3 pick does not depend on S3's.
         LeapTarget row = switch (currentStage) {
-            case S1 -> LeapTarget.S1;
+            case S1 -> isEarlyI4(currentStage) ? LeapTarget.I4 : System.currentTimeMillis() - lastI4Leap < 2000L ? null : LeapTarget.S1;
             case S2 -> LeapTarget.S2;
             case S3 -> earlyI3 ? LeapTarget.I3 : LeapTarget.S3;
             case S4 -> LeapTarget.S4;
@@ -411,7 +427,14 @@ public final class FastLeapFeature {
         if (row == null || !cfg.isRowLeap(row, need)) {
             return;
         }
-        LeapTarget target = row == LeapTarget.I3 && !i3PickSet(cfg) ? LeapTarget.S3 : row;
+        LeapTarget target = row == LeapTarget.I3 && !pickSet(cfg, row) ? LeapTarget.S3 : row == LeapTarget.I4 && !pickSet(cfg, row) ? LeapTarget.S1 : row;
+        if (row == LeapTarget.I4) {
+            long now = System.currentTimeMillis();
+            if (now - lastI4Leap < 2000L) {
+                return;
+            }
+            lastI4Leap = now;
+        }
         if (target == LeapTarget.I3) {
             long now = System.currentTimeMillis();
             if (now - lastI3Leap < 2000L) {

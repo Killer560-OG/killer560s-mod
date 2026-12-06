@@ -30,7 +30,8 @@
      "Auto Clear: etherwarp trips no longer stall while you click in your inventory every few ticks, and a starred mob that wandered into a done neighbor room is killed before the room counts as done",
      "Full Block has a new Ignore Useless Blocks switch (levers and buttons that need no click, such as dummy levers, buttons in clear rooms except puzzle rooms and boss buttons except Simon Says, keep their normal shape, plus your own list with /fullblock ignore) and a Lights Device: Solve Levers Only switch.",
      "Breaker Aura has a cheat-only Triggerbot switch (default off): it breaks a picked block only while your crosshair is on it, never turning your view.",
-     "Testkit: the map fit and Stream Safe map cases draw floors whose every room can be reached from the Entrance"
+     "Testkit: the map fit and Stream Safe map cases draw floors whose every room can be reached from the Entrance",
+     "Fast/Auto Leap: new I4 Leap row below I3 Leap. While section 1 or 2 is active and you stand at the Simon Says device, a Fast Leap click goes to I4 Leap's target, and on Auto you leap to it when you complete the Simon Says device; None keeps using S1 to S2's target."
     ]
    }
   ]
