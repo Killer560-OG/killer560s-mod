@@ -2545,12 +2545,23 @@ public final class BlinkCharge {
      */
     public static int cap() {
         String o = owner;
-        return o != null ? ownerCap : handedBackCap > 0 ? handedBackCap : settingsCap();
+        return limit(o != null ? ownerCap : handedBackCap > 0 ? handedBackCap : settingsCap());
+    }
+
+    /**
+     * The most a charge banks on hypixel.net. At 20 banked ticks his moves are a full second behind and Hypixel re-syncs
+     * him with a teleport that sets the shot back (and again each time the bank refills to 20); 18 lands.
+     */
+    static final int HYPIXEL_MAX_TICKS = 18;
+
+    /** {@code ticks} cut to what this server lets a charge bank: every bank size goes through here. */
+    public static int limit(int ticks) {
+        return onHypixel() ? Math.min(ticks, HYPIXEL_MAX_TICKS) : ticks;
     }
 
     /** The Charge Ticks setting (1-20): the bank a charge with no number of its own fills. */
     public static int settingsCap() {
-        return Math.clamp(BlinkConfig.getInstance().getChargeTicks(), 1, MAX_TICKS);
+        return limit(Math.clamp(BlinkConfig.getInstance().getChargeTicks(), 1, MAX_TICKS));
     }
 
     /** The most a charge banks whoever drives it (Hypixel sets a longer shot back, killer560 2026-10-25). */
@@ -2596,7 +2607,7 @@ public final class BlinkCharge {
         if (listener == null || client.player == null || !listener.getConnection().isConnected()) {
             return "no connection";
         }
-        int cap = ticks <= 0 ? settingsCap() : Math.min(MAX_TICKS, ticks);
+        int cap = ticks <= 0 ? settingsCap() : limit(Math.min(MAX_TICKS, ticks));
         handedBackCap = 0;
         handedBackBy = null;
         String was = owner;

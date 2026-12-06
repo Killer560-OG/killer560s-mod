@@ -44,7 +44,8 @@
      "Bug reports now include your selected AP3 route, Breaker Aura config, Auto Routes, Waypoint Routes and etherwarp waypoint files (secrets removed), so a report has what is needed to fix a route bug.",
      "Auto Routes trap rooms: after the fall in New Trap the walk to the exit no longer runs into the wall or stands still; a saved walk is checked from where you really landed and lined up once when it would not fit",
      "Custom Items: a look you make on an item now stays on that exact item; Applies To: Every Copy puts it on every copy, and looks already saved for every copy keep working.",
-     "Multi Warp No Blink: on a server that runs only the first etherwarp of a tick, the first chain answered that way switches the chains to one warp a tick until you disconnect, instead of every chain stopping after its first warp and planning again."
+     "Multi Warp No Blink: on a server that runs only the first etherwarp of a tick, the first chain answered that way switches the chains to one warp a tick until you disconnect, instead of every chain stopping after its first warp and planning again.",
+     "Blink Charge: on Hypixel a charge now banks at most 18 ticks, because a full 20-tick bank was pulled back there. AP3 Blink Charge nodes follow the same limit."
     ]
    }
   ]

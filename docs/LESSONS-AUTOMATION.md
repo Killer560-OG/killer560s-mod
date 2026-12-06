@@ -1488,3 +1488,12 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
   unmeasured). Lever Aura and AP3 never write a held key: the aim rides one movement packet (util/PacketLook, pitch-only while a key is held)
   and keys come only from Ap3Executor's own drive and Ap3InputMixin (testkit 1115-ap3-leverturn-states, 1117-leverplace-held).
 - Multi Warp Mode is Blink or No Blink (flags) (mwnoblink-remove-1201, killer560 2026-12-01: "one that works with blink and one that works without blink"): Burst is gone (a saved Burst or Tick Split loads as Blink, Blink = the old Tick Split, never flags). Auto Routes PATH hops never went in one tick before (RouteExecutor.chargedChainReady only passed bare etherwarp nodes: 501 PATH hops and no AutoRoutes Charged Chain line in his 12-01 log), so No Blink looked like it was not multi-warping on routes with PATH nodes; testkit 62-argrim-1201-nbpath / -blinkpath.
+- A full 20-tick Charge bank is pulled back on Hypixel (blinkbreak-1205, owner log 2026-12-05, F7 P3): with 20 ticks banked
+  his moves are a full second behind, and each time the bank reached 20 Hypixel sent an in-place re-sync teleport 100-400 ms
+  later (77 in 2.5 minutes; each confirm cut the bank, it refilled, and the next came). All 4 key shots of 20 ticks and all 3
+  releases of a 20-tick AP3 charge node were set back; shots of 18, 16, 15 and 9 ticks landed. It had never shown before
+  because until blinkone-1105 a Hypixel shot was split into parts of 12, and every shot from 12-01 to 12-05 was in the sim.
+  `BlinkCharge.limit` caps every bank at `HYPIXEL_MAX_TICKS` (18) on hypixel.net only; GrimAC accepts 20, so the testkit and
+  the sim still bank 20 and no Grim case can show the pullback itself. 19 was never measured. A new bank size goes through
+  `limit`, and anything that waits for a bank (AP3's charge node) compares with the limited number or it never finishes.
+  Testkit 1205-blink-hypcap-same-* and 1205-ap3-blink-hypcap-20/-max (Hypixel forced by `hypixelForTest`).
