@@ -3380,7 +3380,34 @@ public final class ClearExecutor {
         return tag.getStringOr("id", null);
     }
 
+    /** His slot the last swap to a trip item went from (kept past a trip), or -1. */
+    private static int hisSlot = -1;
+
+    /**
+     * The hand holds one of {@code ids} as far as the SERVER knows: an item in his own slot (where a swap went from) with
+     * another one elsewhere is a GrimAC resync's write after a refused click of his, so the real one is swapped to.
+     */
     static boolean holdingAny(String[] ids) {
+        if (!heldIsAny(ids)) {
+            return false;
+        }
+        LocalPlayer player = Minecraft.getInstance().player;
+        int sel = player.getInventory().getSelectedSlot();
+        if (sel != hisSlot) {
+            return true;
+        }
+        for (int i = 0; i <= 8; i++) {
+            String id = i == sel ? null : skyblockId(player.getInventory().getItem(i));
+            for (String s : ids) {
+                if (s.equalsIgnoreCase(id)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean heldIsAny(String[] ids) {
         LocalPlayer player = Minecraft.getInstance().player;
         String id = player == null ? null : skyblockId(player.getMainHandItem());
         if (id == null) {
@@ -3429,7 +3456,7 @@ public final class ClearExecutor {
             return false;
         }
         for (int i = 0; i <= 8; i++) {
-            String id = skyblockId(player.getInventory().getItem(i));
+            String id = i == hisSlot && player.getInventory().getSelectedSlot() == i ? null : skyblockId(player.getInventory().getItem(i));
             if (id == null) {
                 continue;
             }
@@ -3449,6 +3476,9 @@ public final class ClearExecutor {
                         waitReason = "letting his right click go first (with his own item)";
                         swapHeldOn = clientTicks;
                         return false;
+                    }
+                    if (!heldIsAny(ids)) {
+                        hisSlot = player.getInventory().getSelectedSlot();
                     }
                     if (handBefore < 0) {
                         handBefore = player.getInventory().getSelectedSlot();
