@@ -778,7 +778,8 @@ public final class BlinkCharge {
                     rebackPosTicks++;
                 }
                 boolean route = routeRunning();
-                boolean bank = !busy && banked < cap() && still && shotLeft == 0 && !settling && !stalled && posInTime && !route;
+                boolean bank = !busy && banked < cap() && still && shotLeft == 0 && !settling && !stalled && posInTime && !route
+                        && (owner != null || !BlinkConfig.getInstance().isChargeNodesOnly()); // Charge Only On Charge Nodes
                 // Ticks of a kept bank GrimAC no longer backs (the waiting answers went out early: a hold, a configuration
                 // phase) are backed again first, by withholding still ticks without counting them (campaign-blink-1027).
                 boolean reback = !busy && unbacked > 0 && still && shotLeft == 0 && !settling && !stalled && posInTime

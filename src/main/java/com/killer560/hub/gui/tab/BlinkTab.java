@@ -110,6 +110,7 @@ public class BlinkTab extends BaseTab implements KeyCaptureTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> modeText(cfg), cfg::getChargeMode, cfg::setChargeMode, cfg::save).bounds(contentX, y, contentWidth, ROW).build());
         y += ROW + 4;
         y = slider(w, contentX, y, contentWidth, "Charge Ticks", cfg::getChargeTicks, cfg::setChargeTicks, cfg);
+        y = toggle(w, contentX, y, contentWidth, "Charge Only On Charge Nodes", cfg::isChargeNodesOnly, v -> cfg.setChargeNodesOnly(v), cfg);
         y += 6;
 
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Hold", true));

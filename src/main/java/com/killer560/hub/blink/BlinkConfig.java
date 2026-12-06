@@ -63,6 +63,8 @@ public final class BlinkConfig {
     private boolean showHud = true;
     private boolean showServerBox = true;
     private boolean chatMessages = false;
+    /** Charge banks only under a route's Blink Charge node, never on his key's or Auto Charge's charge. */
+    private boolean chargeNodesOnly = false;
     /** A release jar writes Blink's log lines only while this is on (dev and cheat jars always do). */
     private boolean debugLog = false;
     private HudStyle hudStyle = HudStyle.BOTH;
@@ -105,6 +107,7 @@ public final class BlinkConfig {
             cfg.showHud = ConfigJson.getBool(obj, "showHud", cfg.showHud);
             cfg.showServerBox = ConfigJson.getBool(obj, "showServerBox", cfg.showServerBox);
             cfg.chatMessages = ConfigJson.getBool(obj, "chatMessages", cfg.chatMessages);
+            cfg.chargeNodesOnly = ConfigJson.getBool(obj, "chargeNodesOnly", cfg.chargeNodesOnly);
             cfg.debugLog = ConfigJson.getBool(obj, "debugLog", cfg.debugLog);
             cfg.hudStyle = ConfigJson.getEnum(obj, "hudStyle", HudStyle.class, cfg.hudStyle);
         }
@@ -122,6 +125,7 @@ public final class BlinkConfig {
         obj.addProperty("showHud", showHud);
         obj.addProperty("showServerBox", showServerBox);
         obj.addProperty("chatMessages", chatMessages);
+        obj.addProperty("chargeNodesOnly", chargeNodesOnly);
         obj.addProperty("debugLog", debugLog);
         obj.addProperty("hudStyle", hudStyle.name());
         ConfigJson.write(CONFIG_PATH, obj);
@@ -201,6 +205,14 @@ public final class BlinkConfig {
 
     public void setChatMessages(boolean chatMessages) {
         this.chatMessages = chatMessages;
+    }
+
+    public boolean isChargeNodesOnly() {
+        return chargeNodesOnly;
+    }
+
+    public void setChargeNodesOnly(boolean chargeNodesOnly) {
+        this.chargeNodesOnly = chargeNodesOnly;
     }
 
     public HudStyle getHudStyle() {

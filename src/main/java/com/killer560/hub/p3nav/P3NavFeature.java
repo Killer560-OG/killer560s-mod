@@ -236,8 +236,13 @@ public final class P3NavFeature {
     }
 
     private static int sectionAt(Vec3 pos) {
+        return sectionAt(pos.x, pos.y, pos.z);
+    }
+
+    /** The P3 section (1-4) whose box holds the point, 0 for none. */
+    public static int sectionAt(double x, double y, double z) {
         for (int i = 0; i < SECTION_BOXES.length; i++) {
-            if (SECTION_BOXES[i].contains(pos)) return i + 1;
+            if (SECTION_BOXES[i].contains(x, y, z)) return i + 1;
         }
         return 0;
     }

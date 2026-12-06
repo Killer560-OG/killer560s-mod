@@ -974,6 +974,9 @@ public final class Ap3Executor {
                 waitUntilMs = 0L;
             }
             tickLeapGate(client, player);
+            if (canAct && leapGate != null) {
+                chargeUnderTerminal(player, leapGate); // he stands still for the wait: a charge queued behind it banks meanwhile
+            }
             endStrayTerminalCharge(player);
             dropLeftTerminal(client, player);
             if (canAct && leapGate == null) {
@@ -1447,7 +1450,7 @@ public final class Ap3Executor {
      * modifier always takes the normal path (its gate is the point), and so does everything behind a {@code wait:}.
      */
     private static boolean gated(Ap3Node node) {
-        return ((node.closeGate || node.sectionDone > 0 || node.crystalWait > 0 || node.phaseWait) && !testMode)
+        return ((node.closeGate || node.sectionDone > 0 || node.crystalWait > 0 || phaseWaits(node)) && !testMode)
                 || (node.leapCounter > 0 && !leapCleared.contains(node));
     }
 
@@ -1757,7 +1760,7 @@ public final class Ap3Executor {
             return null;
         }
         Ap3Node next = queue.remove(0);
-        if ((next.leapCounter > 0 || ((next.closeGate || next.sectionDone > 0 || next.crystalWait > 0 || next.phaseWait) && !testMode)) && !leapCleared.remove(next)) {
+        if ((next.leapCounter > 0 || ((next.closeGate || next.sectionDone > 0 || next.crystalWait > 0 || phaseWaits(next)) && !testMode)) && !leapCleared.remove(next)) {
             engageLeapGate(next, player);
             // A wait already met as he arrives (the section already done, a terminal already closed in the box) goes on
             // this tick, not the next: the owner's "if section N is already complete when he steps on the node, fire at
@@ -1789,6 +1792,16 @@ public final class Ap3Executor {
 
     /** The phase suffix: {@link #phasesFinished()} when the gate engaged; any rise releases (a left click on the wait sets it too). */
     private static int gatePhaseBase;
+
+    /** A phase wait on a node inside a P3 section that has already begun has nothing left to wait for: the node is plain. */
+    private static boolean phaseWaits(Ap3Node node) {
+        if (!node.phaseWait) {
+            return false;
+        }
+        int s = com.killer560.hub.p3nav.P3NavFeature.sectionAt(node.x, node.y, node.z);
+        int now = com.killer560.hub.leveraura.P3SectionTracker.section();
+        return s == 0 || now < s || !(now > 4 || com.killer560.hub.leveraura.P3SectionTracker.running());
+    }
 
     private static boolean phaseOk(Ap3Node node) {
         return !node.phaseWait || gateCrystalSkipped || testMode || phasesFinished() > gatePhaseBase;
@@ -5075,8 +5088,9 @@ public final class Ap3Executor {
                 String why = com.killer560.hub.blink.BlinkCharge.beginFor(BLINK_OWNER, blinkChargeTarget(n));
                 if (why == null) {
                     underTerminalCharge = n;
-                    LOGGER.info("[AP3] blinkcharge #{}: charge started under terminal #{} - banking while the terminal is done",
-                            number(n), number(terminal));
+                    LOGGER.info("[AP3] blinkcharge #{}: charge started under {} #{} - banking while the {}", number(n),
+                            terminal == leapGate ? "the wait of" : "terminal", number(terminal),
+                            terminal == leapGate ? "route waits" : "terminal is done");
                 }
                 return;
             }
@@ -5362,13 +5376,15 @@ public final class Ap3Executor {
             underTerminalCharge = null; // the node runs now: the charge is its own, in its box or not
         }
         blinkFreezeNext = false;
-        blinkHoldPaused = false;
-        if (node.blinkStop) {
-            // The plain stop: the walk was ended when it began, and nothing is pressed (Blink banks only still ticks).
-            clearMovement();
-        }
         if (step == Step.PREP && stepTicks == 1) {
             blinkWaitSaid = false;
+            blinkWaitStop = !node.blinkStop && waitQueued();
+        }
+        boolean stop = node.blinkStop || blinkWaitStop;
+        blinkHoldPaused = blinkWaitStop;
+        if (stop) {
+            // The plain stop: the walk was ended when it began, and nothing is pressed (Blink banks only still ticks).
+            clearMovement();
         }
         if (!blinkReady(node)) {
             step = Step.PREP;
@@ -5418,7 +5434,7 @@ public final class Ap3Executor {
             LOGGER.info("[AP3] blinkcharge #{}: charge started - banking {} tick(s){} at {}, velocity ({}, {}, {}), {}, "
                             + "bank {}", number(node), want, node.blinkTicks > 0 ? "" : " (the Charge Ticks setting)",
                     fmtPos(player.position()), String.format(Locale.ROOT, "%.5f", v.x), String.format(Locale.ROOT, "%.5f", v.y),
-                    String.format(Locale.ROOT, "%.5f", v.z), node.blinkStop ? "plain stop: banking starts once he has stopped"
+                    String.format(Locale.ROOT, "%.5f", v.z), stop ? "plain stop: banking starts once he has stopped"
                             : "momentum frozen: his physics pauses while each tick banks, " + (player.onGround() ? "on the ground"
                             : "in the air") + (player.isSprinting() ? ", sprinting" : ""), blinkLastBank);
             step = Step.CONFIRM;
@@ -5447,7 +5463,7 @@ public final class Ap3Executor {
             LOGGER.info("[AP3] blinkcharge #{}: charged - {} tick(s) banked after {} tick(s) on the node, at {}, velocity "
                     + "({}, {}, {}){}; the route moves on with the bank kept", number(node), bank, stepTicks,
                     fmtPos(player.position()), String.format(Locale.ROOT, "%.5f", v.x), String.format(Locale.ROOT, "%.5f", v.y),
-                    String.format(Locale.ROOT, "%.5f", v.z), node.blinkStop ? "" : " (momentum kept: "
+                    String.format(Locale.ROOT, "%.5f", v.z), stop ? "" : " (momentum kept: "
                             + blinkFrozenTicks + " tick(s) of his physics paused)");
             if (Ap3Config.getInstance().isChatFeedback()) {
                 chat(ModChat.good("Charged "), ModChat.value(bank + (bank == 1 ? " tick" : " ticks")),
@@ -5458,7 +5474,7 @@ public final class Ap3Executor {
             walkOnAfterTerminal(player);
             return;
         }
-        if (!node.blinkStop) {
+        if (!stop) {
             // Momentum kept (killer560, 2026-10-27): his next tick's physics is skipped (Ap3FreezeMixin) and the tick
             // banks, so neither he nor the server's copy of him moves, and the run goes on afterwards from the same
             // velocity. Only when that tick will bank: a skipped tick that went out would tell the server he stood still
@@ -5490,6 +5506,19 @@ public final class Ap3Executor {
                 }
             }
         }
+    }
+
+    /** A wait is queued behind this charge: momentum cannot be kept into a wait, so the charge brakes first and he waits where it banked. */
+    private static boolean blinkWaitStop;
+
+    private static boolean waitQueued() {
+        for (int i = 0; i < queue.size(); i++) {
+            Ap3Node n = queue.get(i);
+            if (gated(n) && !leapCleared.contains(n)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A Blink Charge finished in this END's tickNode: tick() gives the queue a second pass in the same END. */

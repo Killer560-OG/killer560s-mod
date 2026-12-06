@@ -9,7 +9,8 @@
     "items": [
      "Under the hood: features now ask whether another feature is running through one shared registry instead of naming it, a step toward picking your own features; nothing changes in game.",
      "Party Commands has a new !catfact reply that answers with a random fact about cats, on by default with the other info commands.",
-     "Under the hood: the click, dig and aim plumbing now asks optional features through hooks instead of naming them, another step toward picking your own features; nothing changes in game."
+     "Under the hood: the click, dig and aim plumbing now asks optional features through hooks instead of naming them, another step toward picking your own features; nothing changes in game.",
+     "AP3: a node with the phase suffix inside a P3 section that has already begun no longer waits. A Blink Charge with a wait in the same block now stops you on the spot, fills its bank while you stand and keeps you there until the wait ends, then fires the whole shot. New Blink setting Charge Only On Charge Nodes (off by default)."
     ]
    }
   ]
