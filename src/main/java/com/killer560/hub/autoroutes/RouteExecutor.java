@@ -3539,7 +3539,8 @@ public final class RouteExecutor {
         if (item == null && awaitItemPending) {
             return false;
         }
-        if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null) {
+        if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null
+                || com.killer560.hub.autosecret.AutoSecretFeature.chestNotThereYet(client, ticks) != null) {
             return false;
         }
         // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.

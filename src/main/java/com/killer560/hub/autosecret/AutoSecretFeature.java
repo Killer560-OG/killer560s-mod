@@ -979,6 +979,35 @@ public final class AutoSecretFeature {
     /** Ticks an item secret by his feet is waited for before it has appeared (it appears after 5 in range). */
     public static final int ITEM_APPEAR_TICKS = 15;
 
+    /** For the testkit: the room database's chest spots (a sim arena has none); null reads the real ones. */
+    private static java.util.List<net.minecraft.core.BlockPos> chestSpotsForTest;
+    public static void chestSpotsForTest(java.util.List<net.minecraft.core.BlockPos> spots) { chestSpotsForTest = spots; }
+
+    /**
+     * A database chest in Secret Aura's reach that is still air, while {@code waited} is under {@link #ITEM_APPEAR_TICKS}, or
+     * null: a secret chest spawns in once he has been near it a moment, as a bat does, so right after a landing the aura
+     * has nothing to see (two of five were left behind at a route's end; his Pit #8 await let go 1 tick after landing).
+     */
+    public static String chestNotThereYet(Minecraft client, long waited) {
+        com.killer560.hub.cheatutils.CheatUtilsConfig cfg = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance();
+        if (waited >= ITEM_APPEAR_TICKS || !cfg.isSecretAuraEnabled() || !cfg.isAuraChests() || client.level == null) {
+            return null;
+        }
+        net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
+        double reachSq = cfg.getAuraRange() * cfg.getAuraRange();
+        for (net.minecraft.core.BlockPos at : chestSpotsForTest != null ? chestSpotsForTest
+                : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomChestSecrets()) {
+            if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at) > reachSq || !client.level.isLoaded(at)) {
+                continue;
+            }
+            net.minecraft.world.level.block.Block b = client.level.getBlockState(at).getBlock();
+            if (b != net.minecraft.world.level.block.Blocks.CHEST && b != net.minecraft.world.level.block.Blocks.TRAPPED_CHEST) {
+                return "the chest at " + at.toShortString() + " (not there yet)";
+            }
+        }
+        return null;
+    }
+
     /** Squared distance from his body box to a block (0 when they touch). */
     public static double bodyDistanceSq(net.minecraft.world.phys.AABB body, net.minecraft.core.BlockPos at) {
         double dx = Math.max(0, Math.max(at.getX() - body.maxX, body.minX - (at.getX() + 1)));
@@ -1034,26 +1063,9 @@ public final class AutoSecretFeature {
         if (fallingOntoSecret(client.player)) {
             return "you (still falling onto a secret)";
         }
-        // A secret chest in Secret Aura's reach that has not appeared yet: it spawns in once he has been near it a moment,
-        // as a secret bat does (killer560, 2026-10-18), so at a route's end it can still be air while the aura has
-        // nothing to see. Waited for as long as it takes to appear (ITEM_APPEAR_TICKS); once there, the aura's own scan
-        // above holds the warp until it is opened. (147, 2026-10-20: with the warp going at once when nothing was close,
-        // two of five such chests were left behind.)
-        com.killer560.hub.cheatutils.CheatUtilsConfig aura2 = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance();
-        if (waited < ITEM_APPEAR_TICKS && aura2.isSecretAuraEnabled() && aura2.isAuraChests() && client.level != null) {
-            net.minecraft.world.phys.Vec3 eye = client.player.getEyePosition();
-            double reachSq = aura2.getAuraRange() * aura2.getAuraRange();
-            for (net.minecraft.core.BlockPos at : com.killer560.hub.secretwaypoints.SecretWaypointsFeature
-                    .currentRoomChestSecrets()) {
-                if (com.killer560.hub.util.BlockHits.boxDistanceSq(eye, at) > reachSq || !client.level.isLoaded(at)) {
-                    continue;
-                }
-                net.minecraft.world.level.block.Block b = client.level.getBlockState(at).getBlock();
-                if (b != net.minecraft.world.level.block.Blocks.CHEST
-                        && b != net.minecraft.world.level.block.Blocks.TRAPPED_CHEST) {
-                    return "the chest at " + at.toShortString() + " (not there yet)";
-                }
-            }
+        String chest = chestNotThereYet(client, waited);
+        if (chest != null) {
+            return chest;
         }
         net.minecraft.world.phys.AABB body = client.player.getBoundingBox();
         for (net.minecraft.core.BlockPos at : com.killer560.hub.secretwaypoints.SecretWaypointsFeature
