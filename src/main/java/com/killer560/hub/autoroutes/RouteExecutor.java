@@ -235,6 +235,22 @@ public final class RouteExecutor {
         return zpBroken;
     }
 
+    /**
+     * landcast-1201: a warp that is not this route's (a start-node trip's last one) is in flight to {@code landing}: the
+     * route starts from there, as after any chained warp, and the server's packet for it is answered like one.
+     * Called just before {@link #start}; {@code node} is the start node.
+     */
+    static void adoptLanding(RouteNode node, List<Vec3> landings, long ageTicks) {
+        inFlight.clear();
+        for (Vec3 landing : landings) {
+            inFlight.addLast(new InFlight(node, landing, null, -ageTicks));
+        }
+        Vec3 landing = landings.get(landings.size() - 1);
+        zpFeet = landing;
+        zpChained++;
+        LOGGER.info("[AutoRoutes] Start on the landing in flight {} ({} tick(s) after its warp)", fmt(landing), ageTicks);
+    }
+
     /** His feet as the next node must see them: the predicted landing of the warps in flight, else where he is. */
     private static Vec3 feet(LocalPlayer player) {
         return zpFeet != null ? zpFeet : player.position();
@@ -1116,8 +1132,9 @@ public final class RouteExecutor {
         handsLatched = true;
         trapExitSaid = false;
         RouteRunMemory.noteProgress(r.roomName(), nextNode, ordered.size());
-        LOGGER.info("[AutoRoutes] Started \"{}\" from node {} ({}) at sample {} of {}", r.roomName(),
-                r.indexOf(startNode), startNode.type, cursor, r.path().size());
+        LOGGER.info("[AutoRoutes] Started \"{}\" from node {} ({}) at sample {} of {}, {} tick(s) after the last warp sent", r.roomName(),
+                r.indexOf(startNode), startNode.type, cursor, r.path().size(),
+                com.killer560.hub.livemap.autoclear.ClearExecutor.ticksSinceLastWarp());
         lastHoldKey = null;
         lastHoldTick = 0;
         AutoRoutesConfig startCfg = AutoRoutesConfig.getInstance();

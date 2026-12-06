@@ -32,7 +32,8 @@
      "Breaker Aura has a cheat-only Triggerbot switch (default off): it breaks a picked block only while your crosshair is on it, never turning your view.",
      "Testkit: the map fit and Stream Safe map cases draw floors whose every room can be reached from the Entrance",
      "Fast/Auto Leap: new I4 Leap row below I3 Leap. While section 1 or 2 is active and you stand at the Simon Says device, a Fast Leap click goes to I4 Leap's target, and on Auto you leap to it when you complete the Simon Says device; None keeps using S1 to S2's target.",
-     "Testkit: the Shoot Cooldown same-tick cases skip on a legit jar instead of going missing."
+     "Testkit: the Shoot Cooldown same-tick cases skip on a legit jar instead of going missing.",
+     "Auto Routes: new Start On Predicted Landing switch (cheat, default off): Dungeon Autopilot's route starts on its start-node trip's last warp while the server has not answered the landing; a held start warp is no longer sent twice."
     ]
    }
   ]

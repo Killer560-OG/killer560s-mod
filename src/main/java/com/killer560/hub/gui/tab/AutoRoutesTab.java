@@ -137,6 +137,10 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
                 v -> cfg.setMimicTimeoutTicks((int) Math.round(AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS
                         + v * (AutoRoutesConfig.MAX_MIMIC_TIMEOUT_TICKS - AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS))));
         y[0] += 24;
+        // A start-node trip's last warp, still in flight, already starts the route (2 to 3 ticks a trip).
+        toggleCell(w, contentX, y[0], half, "Start On Predicted Landing", cfg::isStartOnLanding,
+                cfg::setStartOnLanding, null);
+        y[0] += 24;
         // What a crypt node attacks with.
         w.add(SettingsButtonWidget.cycleEnum(() -> cryptWeaponText(cfg), cfg::getCryptWeapon, cfg::setCryptWeapon, cfg::save).bounds(contentX, y[0], half, 20).build());
         // How long a crypt node attacks before moving on.

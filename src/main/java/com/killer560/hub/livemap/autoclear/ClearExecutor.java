@@ -2502,6 +2502,46 @@ public final class ClearExecutor {
         return true;
     }
 
+    /** Trips ended on a landing still in flight ({@link #finishArrivalAhead}), ever - for the testkit. */
+    private static int arrivalsAhead = 0;
+
+    public static int arrivalsAhead() {
+        return arrivalsAhead;
+    }
+
+    /**
+     * landcast-1201: ends a fast trip NOW on the landing its last warp is still in flight to ({@link #landingAhead}: as
+     * certain as every hop the trip chained from), so what starts on it (a route's start node) need not wait the 2 to 3
+     * ticks of the server's answer. Only a position is judged here, never moved to: the caller aims from the returned
+     * landing and the server, which answers in order, has him there when its first packet arrives. A landing that turns
+     * out wrong is a correction the caller's chain reports and carries on from, as always.
+     * @return that landing, or null when the trip is not in that state (nothing ended)
+     */
+    public static Vec3 finishArrivalAhead(Minecraft client) {
+        Vec3 land = landingAhead();
+        if (land == null || client.player == null) {
+            return null;
+        }
+        LOGGER.info("[Path] arrived on the landing in flight {} - {} tick(s) after the last warp, the server has not answered",
+                fmt(land), clientTicks - lastIssueTick);
+        arrivalsAhead++;
+        lastGood = land;
+        lastFastArrivalTick = clientTicks;
+        BODY.tick(client.player, false);
+        completeArrival(client, true);
+        return land;
+    }
+
+    /** Every landing sent and not yet answered, oldest first (the warps in flight when {@link #finishArrivalAhead} ends a trip). */
+    public static List<Vec3> landingsInFlight() {
+        return List.copyOf(issued.subList(Math.min(confirmed, issued.size()), issued.size()));
+    }
+
+    /** Ticks since the last warp went out (for a landing in flight). */
+    public static long ticksSinceLastWarp() {
+        return clientTicks - lastIssueTick;
+    }
+
     /** Uses sent from a trip's last landing before the server answered it ({@link #useAhead}), ever - for the testkit. */
     private static int usesAhead = 0;
 
@@ -3235,6 +3275,9 @@ public final class ClearExecutor {
             }
         }
         pendingInteract = null;
+        if (pendingHeldTicks > 0) {
+            ticksSinceProgress = 0; // a held hop leaves only now: its landing wait starts here, not at the first hold
+        }
         pendingHeldTicks = 0;
         // Never a hop from inside a trap room (killer560, 2026-10-06: "it shouldn't be able to etherwarp in trap - just
         // to enter it"): a path may land him in one, but the next hop does not go out from there.

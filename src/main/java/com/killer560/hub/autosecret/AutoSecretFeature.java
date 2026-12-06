@@ -850,6 +850,11 @@ public final class AutoSecretFeature {
         }
     }
 
+    /** True while Dungeon Autopilot's trip onto a route's start node is under way (landcast-1201). */
+    public static boolean startNodeTripActive() {
+        return phase == Phase.TRAVEL && trip == Trip.START_NODE;
+    }
+
     /** The target's route ran to its end since its trip began (on its arming tick too, for a one-node route). */
     private static boolean routeJustCompleted() {
         boolean waiting = phase == Phase.ROUTE || phase == Phase.AWAIT_ROUTE

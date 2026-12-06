@@ -1104,6 +1104,11 @@ public final class AutoRoutesFeature {
 
         // A start-node trip whose last landing the server has just confirmed ends now, so the node can arm this tick.
         ClearExecutor.finishArrivalEarly(client);
+        // landcast-1201: a start-node trip whose last warp is still in flight starts the route on that landing.
+        if (ClearExecutor.isBusy() && !RouteExecutor.isRunning() && AutoRoutesConfig.getInstance().isStartOnLanding()
+                && startOnLanding(client, player)) {
+            return;
+        }
         // Interlock 5: Blood Rush (or any Interactive Map teleport in flight) -> inert.
         // isSteering() covers the ticks a map goal spends QUEUED behind a canceled path, where isBusy() is false and a node underfoot would arm against the coming warp.
         if (Activities.isRunning("mapwarps") || InteractiveMapFeature.isSteering()) {
@@ -1247,7 +1252,22 @@ public final class AutoRoutesFeature {
         if (tickAddedNode(client, player, frame, cfg)) {
             return;
         }
-        arm(client, player, frame, cfg);
+        arm(client, player, frame, cfg, null);
+    }
+
+    /**
+     * landcast-1201: the trip's last landing is as certain as its chained hops ({@link ClearExecutor#landingAhead}) and
+     * a bare etherwarp start node of this room's route holds it: the trip ends and the route starts now, from there.
+     * @return true when the route started
+     */
+    private static boolean startOnLanding(Minecraft client, LocalPlayer player) {
+        Vec3 land = com.killer560.hub.autosecret.AutoSecretFeature.startNodeTripActive() ? ClearExecutor.landingAhead() : null;
+        RouteCoords.Frame frame = land == null || LiveMapFeature.isInBoss() ? null : RouteCoords.Frame.current();
+        if (frame == null) {
+            return false;
+        }
+        arm(client, player, frame, AutoRoutesConfig.getInstance(), land);
+        return RouteExecutor.isRunning();
     }
 
     /**
@@ -1367,8 +1387,12 @@ public final class AutoRoutesFeature {
     }
 
     /** Starts the room's route when the player stands in its START node (or, when allowed, any node). */
-    private static void arm(Minecraft client, LocalPlayer player, RouteCoords.Frame frame, AutoRoutesConfig cfg) {
+    /** @param ahead null, or the landing a start-node trip's last warp is in flight to: arms from there (landcast-1201) */
+    private static void arm(Minecraft client, LocalPlayer player, RouteCoords.Frame frame, AutoRoutesConfig cfg, Vec3 ahead) {
         Route route = RouteStore.getInstance().forRoom(frame.roomName());
+        if (ahead != null && (route == null || route.nodes().isEmpty() || !route.path().isEmpty() || screenBlocks(client))) {
+            return;
+        }
         if (route == null || route.nodes().isEmpty()) {
             gate(noRouteGate(frame.roomName()));
             latchedNode = null;
@@ -1380,7 +1404,7 @@ public final class AutoRoutesFeature {
             // Nothing arms under a screen, but the latch is kept: clearing it undid /ar add's latch while the chat was open.
             return;
         }
-        AABB playerBox = player.getBoundingBox();
+        AABB playerBox = ahead == null ? player.getBoundingBox() : player.getBoundingBox().move(ahead.subtract(player.position()));
         double height = cfg.getHeight();
         // "Start node only" applies only to a route that HAS a start node; without one every node arms.
         List<RouteNode> nodes = route.nodes();
@@ -1403,6 +1427,12 @@ public final class AutoRoutesFeature {
             if ((inside == null || node.pathIndex < inside.pathIndex) && node.containsIn(frame, height, playerBox)) {
                 inside = node;
             }
+        }
+        if (ahead != null && (inside == null || !inside.start || inside.type != RouteNode.Type.ETHERWARP
+                || inside.awaitEnabled || route.stackOf(inside).size() != 1 || inside == latchedNode
+                || inside.sameTile(latchedNode) || RouteExecutor.justFinished() || RouteExecutor.wasStoppedByUser()
+                || RouteExecutor.jumpCooldownLeft(inside) > 0)) {
+            return;   // only a bare etherwarp start node starts on a landing not yet answered: anything else waits for it
         }
         if (inside == null) {
             ringNode = null;
@@ -1489,6 +1519,11 @@ public final class AutoRoutesFeature {
                 String.format(java.util.Locale.ROOT, "%.2f,%.2f,%.2f", player.getX(), player.getY(), player.getZ()),
                 startOnly, cfg.isStartFromStartNodeOnly(), guardBefore, mapArrivalGuard, hasStartNode,
                 previousLatch == null ? "none" : "#" + (route.indexOf(previousLatch) + 1), AwaitEvents.now());
+        if (ahead != null) {
+            // The trip ends on the landing in flight and the route's first warp aims from it, as a chained warp does.
+            RouteExecutor.adoptLanding(inside, ClearExecutor.landingsInFlight(), ClearExecutor.ticksSinceLastWarp());
+            ClearExecutor.finishArrivalAhead(client);
+        }
         RouteExecutor.start(route, frame, inside);
     }
 
