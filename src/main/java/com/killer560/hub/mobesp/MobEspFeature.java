@@ -593,10 +593,17 @@ public final class MobEspFeature {
     /** Miniboss entity id -> the room it was first seen in (its own: it spawns there). Cleared with the level. */
     private static final Map<Integer, String> MINI_HOME = new java.util.HashMap<>();
 
+    private static final int[][] PROBES = {{0, 0}, {2, 0}, {-2, 0}, {0, 2}, {0, -2}, {4, 0}, {-4, 0}, {0, 4}, {0, -4}};
+
     /** The room this miniboss belongs to: where it was first seen, so one that walks into another room keeps its own. */
     private static String homeRoom(Player p) {
         String home = MINI_HOME.get(p.getId());
-        if (home == null && (home = com.killer560.hub.livemap.LiveMapFeature.roomNameAt(p.getX(), p.getZ())) != null) {
+        // Standing on a tile edge or in a connector the map has no room for: the room is the nearest one within a few blocks
+        // (a miniboss spawns inside its room), never "none", or an ignored room's miniboss is listed.
+        for (int i = 0; home == null && i < PROBES.length; i++) {
+            home = com.killer560.hub.livemap.LiveMapFeature.roomNameAt(p.getX() + PROBES[i][0], p.getZ() + PROBES[i][1]);
+        }
+        if (home != null) {
             MINI_HOME.put(p.getId(), home);
         }
         return home;
