@@ -1,5 +1,7 @@
 package com.killer560.hub.slotbinds;
 
+import com.killer560.hub.invsort.InventoryLayout;
+import com.killer560.hub.invsort.InventoryLayoutStore;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -37,12 +39,17 @@ public final class SlotBindsConfig {
 
     private boolean enabled = false;
     private int bindKey = -1;
-    /** Every bind as {slotA, slotB} (container slots 5-44, one end in the hotbar 36-44), in the order made. A slot
-     *  may be in several binds, a pair of slots in only one. */
+    /** The binds with no Inventory Sorter layout active (and a pre-layout file's binds until the first layout takes them),
+     *  as {slotA, slotB} (container slots 5-44, one end in the hotbar 36-44), in the order made. A slot may be in
+     *  several binds, a pair of slots in only one. With a layout active its own binds are used ({@link #pairs}). */
     private final List<int[]> pairs = new ArrayList<>();
     private final List<int[]> pairsView = Collections.unmodifiableList(pairs);
     /** Container slot -&gt; the slot it last swapped with through a bind (0 = none yet). Not saved. */
     private final int[] lastPartner = new int[45];
+    /** The Inventory Sorter layout whose binds are in force (selected, saved or applied last), or null. */
+    private String activeLayout;
+    /** The global binds were moved into a layout once. */
+    private boolean migrated;
     private OverlayMode overlayMode = OverlayMode.ALWAYS;
     // Amber, SectionHeaders.LEGIT_COLOR.
     private int overlayColor = 0xFFFFAA00;
@@ -63,6 +70,7 @@ public final class SlotBindsConfig {
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.bindKey = ConfigJson.getInt(obj, "bindKey", -1);
+            cfg.migrated = ConfigJson.getBool(obj, "migrated", false);
             cfg.overlayMode = ConfigJson.getEnum(obj, "overlayMode", OverlayMode.class, OverlayMode.ALWAYS);
             cfg.overlayColor = ConfigJson.getInt(obj, "overlayColor", 0xFFFFAA00);
             JsonArray saved = ConfigJson.getArray(obj, "pairs");
@@ -84,6 +92,8 @@ public final class SlotBindsConfig {
                     }
                 }
             }
+            // After the global binds above: addBind goes to the active layout once it is set.
+            cfg.activeLayout = ConfigJson.getString(obj, "activeLayout", null);
         }
         instance = cfg;
     }
@@ -92,6 +102,8 @@ public final class SlotBindsConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("bindKey", bindKey);
+        if (activeLayout != null) obj.addProperty("activeLayout", activeLayout);
+        obj.addProperty("migrated", migrated);
         obj.addProperty("overlayMode", overlayMode.name());
         obj.addProperty("overlayColor", overlayColor);
         JsonArray saved = new JsonArray();
@@ -113,8 +125,72 @@ public final class SlotBindsConfig {
 
     public void setBindKey(int bindKey) { this.bindKey = bindKey; }
 
-    /** Every bind as {slotA, slotB}, read-only. */
-    public List<int[]> pairs() { return pairsView; }
+    /** Every bind in force as {slotA, slotB}, read-only: the active layout's, else the global ones. */
+    public List<int[]> pairs() {
+        InventoryLayout l = layout();
+        return l == null ? pairsView : l.binds();
+    }
+
+    /** The active layout, or null when none is set or it no longer exists. */
+    private InventoryLayout layout() {
+        return activeLayout == null ? null : InventoryLayoutStore.getInstance().get(activeLayout);
+    }
+
+    public String getActiveLayout() { return layout() == null ? null : layout().name(); }
+
+    /** Makes {@code name}'s binds the ones in force (null: the global ones). The first layout activated takes the
+     *  global binds a pre-layout file held, after a backup copy of that file. */
+    public void setActiveLayout(String name) {
+        if (migrated && name != null && name.equals(activeLayout)) return;
+        activeLayout = name;
+        InventoryLayout l = layout();
+        if (l != null) {
+            activeLayout = l.name();
+            if (!migrated && !pairs.isEmpty()) {
+                try {
+                    java.nio.file.Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".bak"),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (Exception ignored) {
+                    // no old file to back up
+                }
+                List<int[]> all = new ArrayList<>(l.binds());
+                for (int[] p : pairs) {
+                    if (all.stream().noneMatch(o -> o[0] == p[0] && o[1] == p[1] || o[0] == p[1] && o[1] == p[0])) all.add(p);
+                }
+                InventoryLayoutStore.getInstance().save(l.withBinds(all));
+                pairs.clear();
+            }
+            migrated = true;
+        }
+        save();
+    }
+
+    /** A layout was renamed: its binds go with it (they are in its file), and it stays the active one. */
+    public void layoutRenamed(String from, String to) {
+        if (activeLayout != null && activeLayout.equalsIgnoreCase(from)) {
+            activeLayout = to;
+            save();
+        }
+    }
+
+    /** A layout was deleted along with its binds. */
+    public void layoutDeleted(String name) {
+        if (activeLayout != null && activeLayout.equalsIgnoreCase(name)) {
+            activeLayout = null;
+            save();
+        }
+    }
+
+    /** Runs {@code change} on a copy of the binds in force and stores the result (the active layout's file, else the
+     *  global list); true when it changed them. */
+    private boolean edit(java.util.function.Predicate<List<int[]>> change) {
+        InventoryLayout l = layout();
+        if (l == null) return change.test(pairs);
+        List<int[]> copy = new ArrayList<>(l.binds());
+        if (!change.test(copy)) return false;
+        InventoryLayoutStore.getInstance().save(l.withBinds(copy));
+        return true;
+    }
 
     public OverlayMode getOverlayMode() { return overlayMode; }
 
@@ -134,14 +210,14 @@ public final class SlotBindsConfig {
     }
 
     public boolean hasBind(int slotA, int slotB) {
-        for (int[] pair : pairs) {
+        for (int[] pair : pairs()) {
             if ((pair[0] == slotA && pair[1] == slotB) || (pair[0] == slotB && pair[1] == slotA)) return true;
         }
         return false;
     }
 
     public boolean isBound(int slot) {
-        for (int[] pair : pairs) {
+        for (int[] pair : pairs()) {
             if (pair[0] == slot || pair[1] == slot) return true;
         }
         return false;
@@ -151,28 +227,27 @@ public final class SlotBindsConfig {
      *  {@link #legal} or is bound already. */
     public boolean addBind(int slotA, int slotB) {
         if (!legal(slotA, slotB) || hasBind(slotA, slotB)) return false;
-        pairs.add(new int[]{slotA, slotB});
-        return true;
+        return edit(l -> l.add(new int[]{slotA, slotB}));
     }
 
     /** Removes the one bind between the two slots. */
     public boolean removeBind(int slotA, int slotB) {
-        return pairs.removeIf(pair -> (pair[0] == slotA && pair[1] == slotB) || (pair[0] == slotB && pair[1] == slotA));
+        return edit(l -> l.removeIf(pair -> (pair[0] == slotA && pair[1] == slotB) || (pair[0] == slotB && pair[1] == slotA)));
     }
 
     /** Removes every bind this slot is in. */
     public boolean removeBind(int slot) {
-        return pairs.removeIf(pair -> pair[0] == slot || pair[1] == slot);
+        return edit(l -> l.removeIf(pair -> pair[0] == slot || pair[1] == slot));
     }
 
-    public void clearBinds() { pairs.clear(); }
+    public void clearBinds() { edit(l -> { boolean had = !l.isEmpty(); l.clear(); return had; }); }
 
     /** The slot a shift-click on {@code slot} swaps with, or -1 when it has no bind. A slot with several binds goes
      *  back to the one it swapped with last (so a second click undoes the first), else to its first bind. */
     public int partnerOf(int slot) {
         int first = -1;
         int last = slot >= 0 && slot < lastPartner.length ? lastPartner[slot] : 0;
-        for (int[] pair : pairs) {
+        for (int[] pair : pairs()) {
             if (pair[0] != slot && pair[1] != slot) continue;
             int other = pair[0] == slot ? pair[1] : pair[0];
             if (other == last) return other;

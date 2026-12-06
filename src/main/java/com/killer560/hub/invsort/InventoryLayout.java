@@ -1,6 +1,7 @@
 package com.killer560.hub.invsort;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,6 +39,8 @@ public final class InventoryLayout {
     private final String dumpPage;
     /** The Hypixel loadout (1..{@link #MAX_LOADOUT}) applying the layout selects first, or 0 for none. */
     private final int loadout;
+    /** Slot Binds of this layout, {slotA, slotB} container slots ({@code SlotBindsConfig.legal}), in the order made. */
+    private final java.util.List<int[]> binds = new java.util.ArrayList<>();
 
     /** Any /loadouts page, as far as Loadout Keybinds can page. */
     public static final int MAX_LOADOUT = com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature.MAX_LOADOUT;
@@ -76,6 +79,19 @@ public final class InventoryLayout {
     public InventoryLayout(String name, Map<Integer, String> slotIdentities, Map<Integer, String> slotIcons,
                            Map<Integer, String> slotExact, Set<Integer> freeSlots, boolean fetchFromStorage,
                            String dumpPage, int loadout, Map<Integer, Integer> slotCounts, Map<Integer, String> looks) {
+        this(name, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, loadout, slotCounts, looks, List.of());
+    }
+
+    public InventoryLayout(String name, Map<Integer, String> slotIdentities, Map<Integer, String> slotIcons,
+                           Map<Integer, String> slotExact, Set<Integer> freeSlots, boolean fetchFromStorage,
+                           String dumpPage, int loadout, Map<Integer, Integer> slotCounts, Map<Integer, String> looks,
+                           List<int[]> binds) {
+        for (int[] b : binds) {
+            if (b.length == 2 && com.killer560.hub.slotbinds.SlotBindsConfig.legal(b[0], b[1])
+                    && this.binds.stream().noneMatch(o -> o[0] == b[0] && o[1] == b[1] || o[0] == b[1] && o[1] == b[0])) {
+                this.binds.add(new int[]{b[0], b[1]});
+            }
+        }
         this.slotCounts = new LinkedHashMap<>();
         slotCounts.forEach((k, v) -> {
             if (v != null && v > 0 && v <= 64 && slotIdentities.containsKey(k)) {
@@ -114,17 +130,27 @@ public final class InventoryLayout {
 
     /** The same slots under another name. */
     public InventoryLayout renamed(String newName) {
-        return new InventoryLayout(newName, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, loadout, slotCounts, slotLooks);
+        return new InventoryLayout(newName, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, loadout, slotCounts, slotLooks, binds);
     }
 
     /** The same slots with other storage-mode settings. */
     public InventoryLayout withStorage(boolean fetch, String dump) {
-        return new InventoryLayout(name, slotIdentities, slotIcons, slotExact, freeSlots, fetch, dump, loadout, slotCounts, slotLooks);
+        return new InventoryLayout(name, slotIdentities, slotIcons, slotExact, freeSlots, fetch, dump, loadout, slotCounts, slotLooks, binds);
+    }
+
+    /** The same layout with these Slot Binds. */
+    public InventoryLayout withBinds(List<int[]> newBinds) {
+        return new InventoryLayout(name, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, loadout, slotCounts, slotLooks, newBinds);
+    }
+
+    /** This layout's Slot Binds, read-only. */
+    public List<int[]> binds() {
+        return java.util.Collections.unmodifiableList(binds);
     }
 
     /** The same layout selecting Hypixel loadout {@code n} (1..12) when applied; 0 for none. */
     public InventoryLayout withLoadout(int n) {
-        return new InventoryLayout(name, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, n, slotCounts, slotLooks);
+        return new InventoryLayout(name, slotIdentities, slotIcons, slotExact, freeSlots, fetchFromStorage, dumpPage, n, slotCounts, slotLooks, binds);
     }
 
     /** The Hypixel loadout applying this layout selects first (1..12), or 0 for none. */

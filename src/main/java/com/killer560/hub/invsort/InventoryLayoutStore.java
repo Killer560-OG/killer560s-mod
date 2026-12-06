@@ -298,7 +298,18 @@ public final class InventoryLayoutStore {
             dump = null;
         }
         int loadout = ConfigJson.getInt(root, "loadout", 0);
-        return new InventoryLayout(name, slots, icons, exact, free, fetch, dump, loadout, counts, looks);
+        List<int[]> binds = new ArrayList<>();
+        com.google.gson.JsonArray bindsArr = ConfigJson.getArray(root, "binds");
+        if (bindsArr != null) {
+            for (com.google.gson.JsonElement el : bindsArr) {
+                try {
+                    binds.add(new int[]{el.getAsJsonArray().get(0).getAsInt(), el.getAsJsonArray().get(1).getAsInt()});
+                } catch (RuntimeException ignored) {
+                    // one malformed bind is skipped
+                }
+            }
+        }
+        return new InventoryLayout(name, slots, icons, exact, free, fetch, dump, loadout, counts, looks, binds);
     }
 
     /** {@code enderchest_1}-{@code enderchest_9} or {@code backpack_1}-{@code backpack_18}. */
@@ -351,6 +362,16 @@ public final class InventoryLayoutStore {
         }
         if (layout.loadout() > 0) {
             root.addProperty("loadout", layout.loadout());
+        }
+        if (!layout.binds().isEmpty()) {
+            com.google.gson.JsonArray arr = new com.google.gson.JsonArray();
+            for (int[] b : layout.binds()) {
+                com.google.gson.JsonArray one = new com.google.gson.JsonArray();
+                one.add(b[0]);
+                one.add(b[1]);
+                arr.add(one);
+            }
+            root.add("binds", arr);
         }
         return root;
     }

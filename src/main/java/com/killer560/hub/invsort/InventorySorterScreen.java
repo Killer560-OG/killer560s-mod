@@ -529,7 +529,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         InventoryLayout layout = toLayout(name);
         InventoryLayout existing = InventoryLayoutStore.getInstance().get(name);
         layout = existing != null ? layout.withStorage(existing.fetchFromStorage(), existing.dumpPage())
-                .withLoadout(existing.loadout()) : layout.withStorage(true, null);
+                .withLoadout(existing.loadout()).withBinds(existing.binds()) : layout.withStorage(true, null);
         if (layout.isEmpty()) {
             say("Nothing to save - the grid is empty.", true);
             return;
@@ -540,6 +540,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             return;
         }
         selected = layout.name();
+        com.killer560.hub.slotbinds.SlotBindsConfig.getInstance().setActiveLayout(selected);
         refreshStorageLabels();
         say("Saved " + layout.name() + " (" + layout.size() + " slots" + (layout.freeSlots().isEmpty() ? ""
                 : ", " + layout.freeSlots().size() + " free") + ").", false);
@@ -552,6 +553,8 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             return;
         }
         selected = layout.name();
+        com.killer560.hub.slotbinds.SlotBindsConfig.getInstance().setActiveLayout(selected);
+        bindSel = -1;
         capturingKey = false;
         loadLayout(layout);
         if (nameBox != null) {
@@ -588,6 +591,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         cfg.renameLayoutKey(selected, to);
         cfg.renameInOrder(selected, to);
         cfg.save();
+        com.killer560.hub.slotbinds.SlotBindsConfig.getInstance().layoutRenamed(selected, to);
         say("Renamed " + selected + " to " + to + ".", false);
         selected = to;
     }
@@ -604,6 +608,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             cfg.setLayoutKey(name, KeyUtil.NONE);
             cfg.removeFromOrder(name);
             cfg.save();
+            com.killer560.hub.slotbinds.SlotBindsConfig.getInstance().layoutDeleted(name);
             say("Deleted " + name + ".", false);
         }
         selected = null;

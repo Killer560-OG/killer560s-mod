@@ -328,6 +328,7 @@ public final class InventorySorterExecutor {
             ModChat.send(InventorySorterCommands.FEATURE, ModChat.bad("Couldn't start - no player, or a run is already going."));
             return;
         }
+        com.killer560.hub.slotbinds.SlotBindsConfig.getInstance().setActiveLayout(layout.name());
         ModChat.send(InventorySorterCommands.FEATURE, ModChat.good("Sorting to "), ModChat.value(layout.name()),
                 ModChat.dim(" (" + layout.size() + " slot" + (layout.size() == 1 ? "" : "s")
                         + (layout.loadout() > 0 ? ", loadout " + layout.loadout() + " first" : "") + ")"));
