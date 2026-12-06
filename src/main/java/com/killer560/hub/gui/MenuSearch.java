@@ -28,6 +28,7 @@ import java.util.function.Predicate;
  * Highlight row, "effects" a Potion one); a word of four letters or more inside a longer word counts a little. The phrase
  * aliases of {@link SearchAliases} still apply. Features rank by where their words were found: a card name equal to the
  * query first, then names that start with it or hold every word, then descriptions; settings follow, best first.
+ * Spaces and separators are ignored ("auto pilot" finds Autopilot), and when no card matched, words a typo away are listed last.
  * <p>
  * Fast: the text of every tab is read once per search (the first keystroke after the box was empty), kept, and matched
  * from memory on every later keystroke; nothing is rebuilt per key. {@link #lastIndexNanos} and {@link #lastQueryNanos}
@@ -212,14 +213,103 @@ public final class MenuSearch {
         return best;
     }
 
-    private record Row(String label, String labelNorm, String[][] labelWords, String[][] tipWords) {
+    private record Row(String label, String labelNorm, String labelSq, String[][] labelWords, String[][] tipWords) {
+    }
+
+    /** The words joined with no separator, so "auto pilot", "auto-pilot" and "autopilot" read the same. */
+    private static String squash(String norm) {
+        return norm.replace(" ", "");
+    }
+
+    /** Typos allowed in a word of this length: none under 4 letters, 1 up to 8, 2 beyond. */
+    private static int allowed(int len) {
+        return len < 4 ? 0 : len <= 8 ? 1 : 2;
+    }
+
+    /** Edit distance (insert, delete, change, swap of neighbors) of a and b, or max + 1 once it passes max. */
+    static int distance(String a, String b, int max) {
+        int la = a.length();
+        int lb = b.length();
+        if (Math.abs(la - lb) > max) {
+            return max + 1;
+        }
+        int[] prev2 = new int[lb + 1];
+        int[] prev = new int[lb + 1];
+        int[] cur = new int[lb + 1];
+        for (int j = 0; j <= lb; j++) {
+            prev[j] = j;
+        }
+        for (int i = 1; i <= la; i++) {
+            cur[0] = i;
+            int rowMin = i;
+            for (int j = 1; j <= lb; j++) {
+                int v = Math.min(Math.min(prev[j] + 1, cur[j - 1] + 1), prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                if (i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1)) {
+                    v = Math.min(v, prev2[j - 2] + 1);
+                }
+                cur[j] = v;
+                rowMin = Math.min(rowMin, v);
+            }
+            if (rowMin > max) {
+                return max + 1;
+            }
+            int[] t = prev2;
+            prev2 = prev;
+            prev = cur;
+            cur = t;
+        }
+        return prev[lb];
+    }
+
+    /** Distance of typed {@code q} to {@code t} or to the start of {@code t} (a typo while typing), over the allowance: -1. */
+    private static int near(String q, String t) {
+        int k = allowed(q.length());
+        if (k == 0) {
+            return -1;
+        }
+        int d = distance(q, t, k);
+        for (int n = q.length() - 1; n <= q.length() + 1 && d > 0; n++) {
+            if (n < t.length()) {
+                d = Math.min(d, distance(q, t.substring(0, n), k));
+            }
+        }
+        return d <= k ? d : -1;
+    }
+
+    /** Cost of typed word {@code q} against {@code text}'s words: 0 for a word it starts, else its typos; -1 when absent. */
+    private static int wordTypos(String q, String[][] text) {
+        int best = -1;
+        for (String[] t : text) {
+            int d = t[0].startsWith(q) ? 0 : near(q, t[0]);
+            if (d >= 0 && (best < 0 || d < best)) {
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    /** Typo cost of every typed word found in either word list, or -1 when one is found in neither. */
+    private static int allTypos(String[][] qw, String[][] a, String[][] b) {
+        int sum = 0;
+        for (String[] w : qw) {
+            int x = wordTypos(w[0], a);
+            int y = b == null ? -1 : wordTypos(w[0], b);
+            int d = x < 0 ? y : y < 0 ? x : Math.min(x, y);
+            if (d < 0) {
+                return -1;
+            }
+            sum += d;
+        }
+        return sum;
     }
 
     private static final class Doc {
         final BaseTab tab;
         final String name;
         final String[][] nameWords;
+        final String nameSq;
         String[][] descWords;
+        String descSq = "";
         final List<Row> rows = new ArrayList<>();
         /** The chat commands this card owns ({@link SearchCommands}), lower case, no "/". */
         final List<String> commands = new ArrayList<>();
@@ -228,6 +318,7 @@ public final class MenuSearch {
             this.tab = tab;
             this.name = tab.name;
             this.nameWords = words(tab.name);
+            this.nameSq = squash(norm(nameWords));
         }
     }
 
@@ -309,6 +400,7 @@ public final class MenuSearch {
             addRow(d, extra, null, category, seen, desc);
         }
         d.descWords = words(desc.toString());
+        d.descSq = squash(norm(d.descWords));
         return d;
     }
 
@@ -339,7 +431,8 @@ public final class MenuSearch {
             tip = SettingTooltips.describeScoped(scope != null ? scope : d.name, category, text);
         } catch (RuntimeException ignored) {
         }
-        d.rows.add(new Row(label, norm(words(label)), words(text), words(tip)));
+        String labelNorm = norm(words(label));
+        d.rows.add(new Row(label, labelNorm, squash(labelNorm), words(text), words(tip)));
     }
 
     private static void append(StringBuilder sb, String s) {
@@ -368,6 +461,7 @@ public final class MenuSearch {
             }
             List<List<Form>> qf = java.util.Arrays.stream(qw).map(w -> forms(w[0])).toList();
             String norm = norm(qw);
+            String sq = squash(norm);
             for (BaseTab leaf : leaves) {
                 if (hidden.test(leaf)) {
                     continue;
@@ -376,12 +470,12 @@ public final class MenuSearch {
                 if (d == null) {
                     continue;
                 }
-                double f = Math.max(featureScore(d, qf, norm), commandScore(d, qw));
+                double f = Math.max(Math.max(featureScore(d, qf, norm), commandScore(d, qw)), squashFeature(d, sq));
                 if (f > 0) {
                     featureScore.merge(leaf, f, Math::max);
                 }
                 for (Row r : d.rows) {
-                    double s = rowScore(d, r, qf, norm);
+                    double s = Math.max(rowScore(d, r, qf, norm), squashRow(r, sq));
                     if (s > 0) {
                         rowScore.computeIfAbsent(leaf, k -> new LinkedHashMap<>()).merge(r.label, s, Math::max);
                     }
@@ -445,8 +539,84 @@ public final class MenuSearch {
         List<Hit> out = new ArrayList<>(features.size() + settings.size());
         out.addAll(features);
         out.addAll(settings);
+        if (features.isEmpty()) {
+            fuzzy(query, leaves, hidden, out, best);
+        }
         lastQueryNanos = System.nanoTime() - t0;
         return out;
+    }
+
+    /** A card whose name has the typed letters with the separators dropped ("autopilot" for "Auto Pilot"). */
+    private static double squashFeature(Doc d, String sq) {
+        if (sq.length() < 4) {
+            return 0;
+        }
+        if (d.nameSq.equals(sq)) {
+            return 1010;
+        }
+        if (d.nameSq.startsWith(sq)) {
+            return 210;
+        }
+        if (sq.length() >= 5 && d.nameSq.contains(sq)) {
+            return 110;
+        }
+        return sq.length() >= 5 && d.descSq.contains(sq) ? 8 : 0;
+    }
+
+    private static double squashRow(Row r, String sq) {
+        if (sq.length() < 4) {
+            return 0;
+        }
+        if (r.labelSq.equals(sq)) {
+            return 60;
+        }
+        if (r.labelSq.startsWith(sq)) {
+            return 25;
+        }
+        return sq.length() >= 5 && r.labelSq.contains(sq) ? 12 : 0;
+    }
+
+    /** Last resort, only when nothing matched a card: cards and rows whose words the query nearly spells, fewest typos
+     *  first, appended after every exact hit. */
+    private static void fuzzy(String query, List<BaseTab> leaves, Predicate<BaseTab> hidden, List<Hit> out, Comparator<Hit> best) {
+        String[][] qw = words(query);
+        if (qw.length == 0) {
+            return;
+        }
+        String sq = squash(norm(qw));
+        List<Hit> feats = new ArrayList<>();
+        List<Hit> sets = new ArrayList<>();
+        for (BaseTab leaf : leaves) {
+            Doc d = hidden.test(leaf) ? null : INDEX.get(leaf);
+            if (d == null) {
+                continue;
+            }
+            int cost = allTypos(qw, d.nameWords, null);
+            int whole = near(sq, d.nameSq);
+            if (whole >= 0 && (cost < 0 || whole < cost)) {
+                cost = whole;
+            }
+            if (cost >= 0) {
+                feats.add(new Hit(leaf, leaf.name, true, 10 - cost));
+            }
+            List<Hit> rows = new ArrayList<>();
+            for (Row r : d.rows) {
+                int c = allTypos(qw, r.labelWords, null);
+                int w = near(sq, r.labelSq);
+                if (w >= 0 && (c < 0 || w < c)) {
+                    c = w;
+                }
+                if (c >= 0) {
+                    rows.add(new Hit(leaf, r.label, false, 10 - c));
+                }
+            }
+            rows.sort(best);
+            sets.addAll(rows.subList(0, Math.min(3, rows.size())));
+        }
+        feats.sort(best);
+        sets.sort(best);
+        out.addAll(feats);
+        out.addAll(sets);
     }
 
     /** A feature card's score: every word in its name or description, 0 when one is missing from both. */
