@@ -31,7 +31,8 @@
      "Breaker Aura no longer draws anticheat flags while it breaks walls during a Blink Charge: its aim is sent instead of banked, it never re-digs a block whose break is still held, and a wall it breaks more than 3 blocks away is held until the anticheat has it, so the charge shot no longer runs into it and gets set back.",
      "Auto Clear: when a block has no way out, every block that shares its dead end is skipped at once instead of being refused one by one (2 ticks each), and a way-out check on a busy PC no longer counts as a way out and lands you in a closed pocket.",
      "Dungeons Autopilot: going back for a missed secret whose node stands where no etherwarp can land (a pocket the route digs or warps into) now starts at the nodes just before it and reaches it the route's own way, and Auto Secret leaves a route whose warp has had no landing look for 3 s instead of standing until Route Stall.",
-     "Autopilot: the room order now prices every trip between rooms before it decides, so its order no longer changes with how far the background search had got"
+     "Autopilot: the room order now prices every trip between rooms before it decides, so its order no longer changes with how far the background search had got",
+     "Secret Aura and Lever Aura hold a click until the block's edge is within 4.48 blocks (a click at exactly 4.50 could draw an anticheat flag), and Secret Aura's Skull Range is now measured from your eyes to the edge of the block like every other aura range (2.1 to 4.5, default 4.5; your old setting carries over)."
     ]
    }
   ]

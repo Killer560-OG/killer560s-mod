@@ -31,13 +31,25 @@ public final class CheatUtilsConfig {
     /** 3.0 blocks for an ENTITY (vanilla's entity limit): GrimAC draws {@code Reach} from about 3.26. */
     public static final double MEASURED_MAX_ENTITY_REACH = 3.0;
 
+    /**
+     * The farthest edge distance a block-click aura (Secret Aura, Lever Aura, and every aura through TurnFirst.readyBlock)
+     * SENDS a click from, 0.02 inside {@link #MEASURED_MAX_REACH}: GrimAC's RotationPlace flagged a level/above click at
+     * exactly 4.50 (clean at 4.48). The sliders still end at 4.5; this is where a click is held back.
+     */
+    public static final double CLICK_REACH = MEASURED_MAX_REACH - 0.02;
+
+    /** {@code range} held to {@link #CLICK_REACH}. */
+    public static double clickRange(double range) {
+        return Math.min(range, CLICK_REACH);
+    }
+
     public static final double MIN_AURA_RANGE = 2.1;
     public static final double MAX_AURA_RANGE = MEASURED_MAX_REACH;
     /**
-     * Skull range is measured from the eye to the block's CENTER, not its box like every other aura range: 4.7 to the
-     * center is 3.8-4.2 to the box, always inside the 4.5-to-the-box cap ({@link #MEASURED_MAX_REACH}).
+     * Skull Range is measured like every other aura range, eye to the block's edge. An old center-measured
+     * "auraSkullRange" is read once by {@link #skullFromCenterRange}.
      */
-    public static final double MAX_AURA_SKULL_RANGE = 4.7;
+    public static final double MAX_AURA_SKULL_RANGE = MEASURED_MAX_REACH;
     public static final int MIN_AURA_COOLDOWN_MS = 50;
     public static final int MAX_AURA_COOLDOWN_MS = 2000;
 
@@ -54,7 +66,7 @@ public final class CheatUtilsConfig {
     private boolean auraBossLevers = false;
     // Capped at the measured maximum: past 4.5 the server refuses the click.
     private double auraRange = MEASURED_MAX_REACH;
-    private double auraSkullRange = MAX_AURA_SKULL_RANGE;  // eye to block center
+    private double auraSkullRange = MAX_AURA_SKULL_RANGE;  // eye to the block's edge
     private int auraCooldownMs = 150;
     private boolean auraSwing = true;
     /** Secret and Lever Aura never turn for a click (flags Grim); default OFF = turn first (zero flags). */
@@ -119,6 +131,11 @@ public final class CheatUtilsConfig {
         return instance;
     }
 
+    /** The old Skull Range (eye to block CENTER, default 4.7) as an edge range: untouched 4.7 is the new default, a lowered one loses the 0.5 from center to edge. */
+    static double skullFromCenterRange(double old) {
+        return old >= 4.7 - 1e-9 ? MAX_AURA_SKULL_RANGE : old - 0.5;
+    }
+
     public static void load() {
         CheatUtilsConfig cfg = new CheatUtilsConfig();
         if (Files.exists(CONFIG_PATH)) {
@@ -133,7 +150,8 @@ public final class CheatUtilsConfig {
                 cfg.auraPlaceRedstoneKey = bool(o, "auraPlaceRedstoneKey", true);
                 cfg.auraBossLevers = bool(o, "auraBossLevers", false);
                 cfg.setAuraRange(ConfigJson.getDouble(o, "auraRange", 6.2));
-                cfg.setAuraSkullRange(ConfigJson.getDouble(o, "auraSkullRange", 4.7));
+                cfg.setAuraSkullRange(o.has("auraSkullEdgeRange") ? ConfigJson.getDouble(o, "auraSkullEdgeRange", MAX_AURA_SKULL_RANGE)
+                        : skullFromCenterRange(ConfigJson.getDouble(o, "auraSkullRange", 4.7)));
                 cfg.setAuraCooldownMs(integer(o, "auraCooldownMs", 150));
                 cfg.auraSwing = bool(o, "auraSwing", true);
                 cfg.auraNoRotate = bool(o, "auraNoRotate", false);
@@ -192,7 +210,7 @@ public final class CheatUtilsConfig {
         o.addProperty("auraPlaceRedstoneKey", auraPlaceRedstoneKey);
         o.addProperty("auraBossLevers", auraBossLevers);
         o.addProperty("auraRange", auraRange);
-        o.addProperty("auraSkullRange", auraSkullRange);
+        o.addProperty("auraSkullEdgeRange", auraSkullRange);
         o.addProperty("auraCooldownMs", auraCooldownMs);
         o.addProperty("auraSwing", auraSwing);
         o.addProperty("auraNoRotate", auraNoRotate);

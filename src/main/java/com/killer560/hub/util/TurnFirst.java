@@ -235,7 +235,7 @@ public final class TurnFirst {
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(look(player).scale(reach));
         AABB cube = new AABB(pos);
-        double range = player.blockInteractionRange();
+        double range = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(player.blockInteractionRange());
         // The look must also meet the block's full cube within the interaction range, as GrimAC's RotationPlace judges it.
         java.util.function.BiPredicate<Vec3, Vec3> ray = (a, b) -> (shape.isEmpty() ? cube.clip(a, b).isPresent()
                 : shape.clip(a, b, pos) != null)
@@ -270,7 +270,7 @@ public final class TurnFirst {
         }
         if (aura && PacketLook.keysHeld(player)) {
             AABB cube = new AABB(pos);
-            PacketLook.whileMoving(player, aimPoint, cubeRay(cube, player.blockInteractionRange()), reach, cube, eyeNext);
+            PacketLook.whileMoving(player, aimPoint, cubeRay(cube, com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(player.blockInteractionRange())), reach, cube, eyeNext);
             return;
         }
         Vec3 d = aimPoint.subtract(eyeNext);

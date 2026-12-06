@@ -1435,7 +1435,7 @@ final class SettingTooltipsData {
         d.put("in boss", "Cheat build: the F7/M7 P3 boss levers - turns on the S2 Section Levers options below, and with Secret Aura on lets it click the other P3 levers too.");
         d.put("swing hand", "Swings your arm each time Secret Aura clicks something.");
         d.put("pause while sneaking", "Stops Secret Aura while you hold sneak.");
-        d.put("skull range", "How close a Wither Essence skull must be to be clicked, 2.1 to 4.7 blocks from your eyes (default 4.7).");
+        d.put("skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block (default 4.5).");
         d.put("click cooldown", "Minimum time between Secret Aura clicks, 50-2000 ms.");
         d.put("auto gfs", "Runs /gfs to refill dungeon items from your sacks when you run low, asking only for what tops the stack off (cheat build only).");
         d.put("spirit leaps", "Lets Auto GFS refill Spirit Leaps (up to 16).");
@@ -1477,7 +1477,7 @@ final class SettingTooltipsData {
         d.put("highlight frames", "Boxes every Arrow Align frame that still needs clicking.");
         d.put("crouch to override", "While Prevent Misclicks is on, sneaking lets a blocked click go through anyway.");
         d.put("solve time", "Posts how long Arrow Align took in chat when you finish.");
-        d.put("aura range", "How far in blocks Aura can click a frame.");
+        d.put("aura range", "How far Aura can click a frame, in blocks from your eyes to the edge of the frame.");
         d.put("secret triggerbot", "Right-clicks a dungeon secret as soon as your crosshair is on it (cheat build only).");
         d.put("left click opens secrets", "In a dungeon, a left click on a chest, lever, Wither Essence or Redstone Key right-clicks it instead of mining it, whatever you hold (cheat build only).");
         d.put("swap to slot", "Switches to a chosen hotbar slot right before clicking a secret.");
@@ -1553,7 +1553,7 @@ final class SettingTooltipsData {
         d.put("lights device/lights aura", "Flicks the F7/M7 P3 S2 Lights device's six levers for you when they are in range, each at most once a run. Its own feature: Secret Aura and In Boss never touch these levers (cheat build only).");
         d.put("lights device/pre-flick before s2", "Before S2 opens, flicks each unlit Lights lever once in range, so the device is lit when the section opens.");
         d.put("lights device/finish when s2 opens", "After S1 is cleared, flicks an unlit Lights lever (the last one completes the device), or, with all six already lit, one lever to make the device register.");
-        d.put("lights device/aura range", "How far the Aura reaches, eyes to the lever's nearest point, 2.1-4.5 blocks. Checked again the moment each flick is sent.");
+        d.put("lights device/aura range", "How far the Aura reaches, 2.1-4.5 blocks from your eyes to the edge of the lever. Checked again the moment each flick is sent.");
         d.put("lights device/aura cooldown", "Least time between two Aura flicks, 50-1000 ms (50 ms is one a game tick). Each gap varies a little, the average is what you set; a lever must also be in range for one gap before its first flick.");
         d.put("lights device/aura swing hand", "Plays your arm swing each time the Aura flicks a lever.");
         d.put("lights device/chat feedback", "Posts a local chat line for every lever the Aura flicks.");
@@ -2235,7 +2235,7 @@ final class SettingTooltipsData {
         d.put("items", "Inventory, storage, item, pet, auction house and bazaar features.");
         d.put("chat", "Chat options: translation, typo fixing, emotes, copying messages, voice to text, Spotify and the /cringe and meow replies.");
         d.put("auto door opener/mode", "Cheat build only. Triggerbot clicks locked doors you aim at; Aura clicks the nearest locked door in range.");
-        d.put("auto door opener/range", "Cheat build only. How close a locked door must be before Aura clicks it, 2.0-4.5 blocks.");
+        d.put("auto door opener/range", "Cheat build only. How close a locked door must be before Aura clicks it, 2.0-4.5 blocks from your eyes to the edge of the door.");
         d.put("auto door opener/swing hand", "Cheat build only. Swings your arm each time a door is clicked.");
         d.put("door keys/show tracer", "Draws a line from your eyes to the highlighted key.");
         d.put("dungeon alerts/room cleared", "Alerts when a room's objective is cleared, for any room on the map.");
@@ -2397,7 +2397,7 @@ final class SettingTooltipsData {
         d.put("leap order class", "Cycles this player's class override (None, Mage, Tank, Healer, Archer, Berserker). Right click goes back.");
         d.put("leap menu/set", "Saves the leap message typed in the box to the left.");
         d.put("leap menu/scale", "Size of the custom leap menu's four teammate boxes, 50% to 400%.");
-        d.put("secret aura/boss lever range", "Maximum distance in blocks the boss-lever flicking reaches.");
+        d.put("secret aura/boss lever range", "How close a boss lever must be to be flicked, in blocks from your eyes to the edge of the lever.");
         d.put("secret aura/boss lever swing hand", "Plays your arm swing each time a boss lever is flicked here (cheat build only).");
         d.put("maxor's crystals/respawn timer", "Shows a countdown to the next crystal spawning.");
         d.put("maxor's crystals/place timer", "Times how long you take to place a crystal and remembers your best.");
@@ -2500,7 +2500,7 @@ final class SettingTooltipsData {
         d.put("teammate highlight/line width", "Thickness of the box outline, 1-10.");
         d.put("teammate highlight/range", "Only teammates within this many blocks (5-128) are highlighted.");
         d.put("teammate highlight/through walls", "Cheat build: highlights teammates through walls.");
-        d.put("terminal aura/range", "Cheat build: how close a terminal must be to be opened, 0.5 to 4.5 blocks; red past 3.0, the furthest measured without a Reach flag.");
+        d.put("terminal aura/range", "Cheat build: how close a terminal must be to be opened, 0.5 to 4.5 blocks from your eyes to the edge of its hitbox; red past 3.0, the furthest measured without a Reach flag.");
         d.put("terminal aura/delay", "Cheat build: minimum time between two terminal opens, 0-2000 ms.");
         d.put("terminal aura/turn to terminal", "Cheat build, on by default: turns your body (never your camera) to a terminal you are not looking at for the one tick it clicks.");
         d.put("terminal aura/aura fov", "Cheat build: only terminals within this angle of where you look are opened, 10 to 360 degrees (Any).");
@@ -2684,7 +2684,7 @@ final class SettingTooltipsData {
         d.put("custom mage beam/fade color", "The color the beam fades to at its far end in the Fade color mode.");
         d.put("auto dialogue/delay", "How long Auto Dialogue waits before clicking the option, 0-40 ticks (cheat build only).");
         d.put("echoes of the lost", "Dungeon Sim only: charges each secret gives back to the Dungeon Breaker (0 is off; default is the maxed perk, 5).");
-        d.put("breaker aura/reach", "How far from your eyes a picked block can be and still be broken, 1.0 up to the measured limit (cheat build only).");
+        d.put("breaker aura/reach", "How far a picked block can be and still be broken, in blocks from your eyes to the edge of the block, 1.0 up to the measured limit (cheat build only).");
         d.put("breaker aura/zero ping", "Broken blocks vanish on your screen instantly instead of waiting for the server (cheat build only).");
         d.put("breaker aura/cooldown", "How long Breaker Aura waits between breaks, 0-20 ticks (cheat build only).");
         d.put("breaker aura/auto swap", "Lets Breaker Aura switch to your Dungeon Breaker by itself (cheat build only).");
@@ -2803,8 +2803,8 @@ final class SettingTooltipsData {
         d.put("secret aura/pause while sneaking", "Stops Secret Aura while you hold sneak.");
         d.put("secret aura/no rotate (flags grim)", "Off: Secret Aura and Lever Aura turn your body to a block before clicking it, which draws no flags. On: they never turn and click on the look the server already has, so a block you are not facing flags GrimAC.");
         d.put("secret aura/only in boss", "No Rotate applies only in the boss. In rooms the auras turn to the block first.");
-        d.put("secret aura/range", "Maximum distance in blocks this feature reaches.");
-        d.put("secret aura/skull range", "How close a Wither Essence skull must be to be clicked, 2.1 to 4.7 blocks from your eyes. Default 4.7.");
+        d.put("secret aura/range", "How close a chest or lever must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block.");
+        d.put("secret aura/skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block. Default 4.5.");
         d.put("secret aura/click cooldown", "Minimum time between Secret Aura clicks, in ms (50-2000).");
         d.put("secret aura/boss lever cooldown", "Cheat build only. The wait in ms between boss lever flicks, 50-1000 (50 is one a game tick). An unflicked lever in range goes as soon as the wait since the last flick is over; nothing is sent while none is waiting. Each wait varies a little.");
         d.put("stat bars", "Draws your own bars and text; the vanilla bars you pick under Hide are hidden while it is on.");

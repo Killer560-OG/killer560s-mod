@@ -149,8 +149,9 @@ public final class LeverAuraFeature {
 
         boolean s2Open = section == 2;
         Vec3 eye = client.player.getEyePosition();
-        double rangeSq = cfg.getRange() * cfg.getRange();
-        double approachSq = (cfg.getRange() - 0.05) * (cfg.getRange() - 0.05);
+        double range = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(cfg.getRange());
+        double rangeSq = range * range;
+        double approachSq = (range - 0.05) * (range - 0.05);
         // An AP3 walk can carry him through a lever's reach in 2 ticks or fewer, so a lever in reach from next tick's eye
         // (this tick's step, the fall counting in the air) has the body turned now and is flicked in its first tick in reach.
         Vec3 v = client.player.getDeltaMovement();
@@ -293,7 +294,7 @@ public final class LeverAuraFeature {
             // clicked now on the heard look (accepted: the one RotationPlace that may draw), else it was missed.
             Vec3 v = client.player.getDeltaMovement();
             Vec3 eyeNext = new Vec3(eye.x + v.x, eye.y + (client.player.onGround() ? 0.0 : v.y), eye.z + v.z);
-            double r = cfg.getRange();
+            double r = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(cfg.getRange());
             // A look asked for last tick that did not land (his use or dig took that packet) is not asked again: the
             // lever may be in reach this one tick only.
             boolean asked = askedPos == pos.asLong() && askedTick == ActionGate.currentTick() - 1;
@@ -357,7 +358,7 @@ public final class LeverAuraFeature {
         BlockHitResult hit = com.killer560.hub.util.BlockHits.best(client.level, pos, eye);
         if (hit == null) return null;
         double entry = com.killer560.hub.util.BlockHits.entry(pos, eye, hit);
-        if (entry > client.player.blockInteractionRange()) {
+        if (entry > com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(client.player.blockInteractionRange())) {
             logHeld("entry", "lever " + pos.toShortString() + ": best look enters its block at "
                     + String.format(java.util.Locale.ROOT, "%.3f", entry) + " > " + client.player.blockInteractionRange());
             return null;

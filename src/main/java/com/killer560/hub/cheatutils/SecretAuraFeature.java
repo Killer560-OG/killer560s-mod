@@ -34,8 +34,8 @@ import com.killer560.hub.compat.McCompat;
  * <li>Candidates: CHEST / TRAPPED_CHEST, LEVER, and skulls that {@link SecretsFeature#isWitherEssence} or
  * {@link SecretsFeature#isRedstoneKey} confirms by skin profile id; and, once a key skull in reach has gone (picked up),
  * the room's REDSTONE_BLOCK once, to put the key on it (Place Redstone Key).
- * <li>Nearest candidate within range: chests and levers 4.5 eye to block BOX; essence skulls 4.7 eye to block CENTER, never
- * past the 4.5 box cap. Every click also waits out ActionGate's 20-tick world-change settle.
+ * <li>Nearest candidate within range: chests, levers and skulls, all eye to the block's edge, at most the 4.5 box cap.
+ * Every click also waits out ActionGate's 20-tick world-change settle.
  * <li>Click delay: a block must have been in range for the cooldown before its first click; a global cooldown also spaces
  * clicks. One retry after 1s if the click didn't take, then the block is done for the run.
  * <li>Done detection: chest open-ness &gt; 0, lever POWERED changed (incl. by a teammate), skull removed. Everything resets
@@ -338,9 +338,10 @@ public final class SecretAuraFeature {
         // The blaze rooms' chest waits for the puzzle too.
         boolean chestsAllowed = cfg.isAuraChests() && !puzzleOpen;
         Vec3 eye = client.player.getEyePosition();
-        double range = cfg.getAuraRange();
+        double range = CheatUtilsConfig.clickRange(cfg.getAuraRange());
         double rangeSq = range * range;
-        double skullRangeSq = cfg.getAuraSkullRange() * cfg.getAuraSkullRange();
+        double skullRange = CheatUtilsConfig.clickRange(cfg.getAuraSkullRange());
+        double skullRangeSq = skullRange * skullRange;
         double capSq = CheatUtilsConfig.MEASURED_MAX_REACH * CheatUtilsConfig.MEASURED_MAX_REACH;
         double maxRange = Math.max(range, cfg.getAuraSkullRange());
         BlockPos min = BlockPos.containing(eye.x - maxRange, eye.y - maxRange, eye.z - maxRange);
@@ -389,11 +390,10 @@ public final class SecretAuraFeature {
             // To the block's nearest point, not its center - the measure the server uses (BlockHits.boxDistanceSq).
             double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
             if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
-                // A skull goes by its CENTER, the 4.7 (see CheatUtilsConfig.MAX_AURA_SKULL_RANGE), and still never
-                // past the 4.5-to-the-box cap every click has.
-                if (Vec3.atCenterOf(pos).distanceToSqr(eye) > skullRangeSq || distSq > capSq) {
+                // A skull goes by the block's edge like every other secret (Skull Range), never past the cap every click has.
+                if (distSq > skullRangeSq) { // Skull Range is capped at MEASURED_MAX_REACH by its setter
                     if (distSq <= capSq * 2.0) {
-                        logCand(key, "outOfRange", kind, pos, distSq, "skull center limit=" + fmt(cfg.getAuraSkullRange())
+                        logCand(key, "outOfRange", kind, pos, distSq, "skull edge limit=" + fmt(cfg.getAuraSkullRange())
                                 + " boxCap=" + fmt(CheatUtilsConfig.MEASURED_MAX_REACH));
                     }
                     continue;
@@ -498,7 +498,7 @@ public final class SecretAuraFeature {
         // The click's look must also enter the block's full cube within the interaction range (TurnFirst.readyBlock). The
         // aim at the middle can miss that while the box is in reach, so then the ray that enters soonest (BlockHits.best),
         // or nothing turned while even that is beyond.
-        double reachCap = client.player.blockInteractionRange();
+        double reachCap = CheatUtilsConfig.clickRange(client.player.blockInteractionRange());
         if (!node && hit != null && com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
             hit = com.killer560.hub.util.BlockHits.best(client.level, bestPos, client.player.getEyePosition());
             if (hit == null || com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
@@ -862,9 +862,10 @@ public final class SecretAuraFeature {
         boolean leversAllowed = cfg.isAuraLevers() && (roomName == null || !NO_LEVER_ROOMS.contains(roomName));
         boolean chestsAllowed = cfg.isAuraChests() && !puzzleOpen;
         Vec3 eye = client.player.getEyePosition();
-        double rangeSq = cfg.getAuraRange() * cfg.getAuraRange();
-        double skullRangeSq = cfg.getAuraSkullRange() * cfg.getAuraSkullRange();
-        double capSq = CheatUtilsConfig.MEASURED_MAX_REACH * CheatUtilsConfig.MEASURED_MAX_REACH;
+        double rangeSq = CheatUtilsConfig.clickRange(cfg.getAuraRange());
+        rangeSq *= rangeSq;
+        double skullRangeSq = CheatUtilsConfig.clickRange(cfg.getAuraSkullRange());
+        skullRangeSq *= skullRangeSq;
         double maxRange = Math.max(cfg.getAuraRange(), cfg.getAuraSkullRange());
         long now = com.killer560.hub.blink.BlinkCharge.nowMs();
         String best = null;
@@ -903,7 +904,7 @@ public final class SecretAuraFeature {
             double distSq = com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos);
             // The redstone node too, once a key is found (the placing is the room's key secret); the tick's own skull measure.
             if ("essence".equals(kind) || "redstoneKey".equals(kind) || "redstoneNode".equals(kind)) {
-                if (Vec3.atCenterOf(pos).distanceToSqr(eye) > skullRangeSq || distSq > capSq) {
+                if (distSq > skullRangeSq) {
                     continue;
                 }
             } else if (distSq > rangeSq) {
