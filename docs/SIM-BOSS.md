@@ -29,6 +29,8 @@ block capture of Hypixel's boss room (box x -8..143, y 0..255, z -8..159) and is
 
 ## The room
 
+Maxor's middle section (killer560, 2026-12-03 8:53 PM: one block thick, nothing below the top block, thick around it, then bedrock) is exactly what his P1 capture holds: x 68-78, z 32-49 is one block at y 220 over air down to 213, a ring of cyan terracotta (y 213-219) around it, and bedrock layers (213-215, 217-218) under the rest of the floor; the plan fallback has none of the ring or bedrock and is used only if the capture cannot be read (testkit 1204-boss-maxor-middle).
+
 `BossArena`: his capture, BUNDLED in the jar and always used since coopnet-1110 (`assets/killer560smod/sim-boss/sim-bossarena.bin`
 for P1, `sim-bossarena-p3.bin` for P3; no file on disk is read, there is no override; the `/simbosscapture` command was removed
 2026-11-05; each capture was taken in its boss phase (Floor7Tracker), format K5BA v2 = v1 plus the phase after the version; v1: gzip, box,
