@@ -3583,6 +3583,10 @@ public final class AutoSecretFeature {
             // the old known-entry warp here (decideInstaClear) stays for Auto Secret alone.
             o = Autopilot.decide(layout, rooms, dist, secreted, clearsDone, puzzlesDone);
         }
+        if (o == Autopilot.WAIT_KEY) {
+            setPhase(Phase.SETTLE);
+            return;
+        }
         if (o.type() == Autopilot.Type.DOOR_FIRST) {
             if (doorFirst(layout, rooms, dist, o.why())) {
                 return;

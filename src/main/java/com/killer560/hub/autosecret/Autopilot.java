@@ -538,6 +538,12 @@ final class Autopilot {
             }
         }
         if (!party && !AutopilotScore.sweeping() && s.currentTotal() >= 0) {
+            // The plan goes on behind a shut wither door and the room just cleared may still be dropping its key: wait for
+            // the key's stand instead of latching the sweep one tick before the key shows.
+            if (!laterWork.isEmpty() && finishHoldUntilMs != 0 && System.currentTimeMillis() <= finishHoldUntilMs
+                    && DungeonKeys.pickups() == pickupsAtClear && !keyStandShows(Minecraft.getInstance())) {
+                return WAIT_KEY;
+            }
             // Short of 300 with the plan used up: its need formula assumed work that is not there. Every secret left now
             // counts (rooms skipped or left partly done, never a trap again), then the finish.
             sweepLatch = true;
@@ -616,6 +622,9 @@ final class Autopilot {
     static boolean bloodInPlan(AutoSecretConfig.Mode mode, boolean bloodFirst) {
         return bloodFirst || mode != AutoSecretConfig.Mode.SOLO_300;
     }
+
+    /** Not an order: decide again next tick, the cleared room's key has not shown yet. Compared by identity. */
+    static final Order WAIT_KEY = new Order(Type.FINISH, null, -1, false, false, false, "waiting for the cleared room's key", null);
 
     /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
     private static boolean sweepLatch;
