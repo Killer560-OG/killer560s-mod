@@ -52,6 +52,11 @@ final class OdinAdapter extends SocketAdapter {
 
     @Override
     protected CompletableFuture<WebSocket> openSocket(String target, WebSocket.Listener listener) {
+        return openLobby(target, listener);
+    }
+
+    /** Both Odin sockets (Melody and map sync) are the same: {@code wss://ws.odtheking.com/<server code>}. */
+    static CompletableFuture<WebSocket> openLobby(String target, WebSocket.Listener listener) {
         URI uri = OdinCodec.socketUri(target);
         if (uri == null) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("not a server code"));

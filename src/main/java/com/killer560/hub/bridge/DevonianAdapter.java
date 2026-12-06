@@ -17,7 +17,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Devonian's party socket. Groups by the sum of the party members' UUID hashes, so it connects only when every
+ * Devonian's party socket. Groups by the SHA-256 of the sorted party member UUIDs, so it connects only when every
  * member resolves to a real UUID (in a dungeon run); unknown means do not connect, never guess. Sign-in is Mojang
  * joinServer then Authenticate; with no acknowledgment, the connection counts as signed in after {@link #VERIFY_MS} open.
  */
@@ -121,7 +121,7 @@ final class DevonianAdapter extends SocketAdapter {
     }
 
     private void announce(String target, boolean leaveFirst) {
-        Integer hash = hashOf(target);
+        String hash = hashOf(target);
         if (hash == null) {
             return;
         }
@@ -144,7 +144,7 @@ final class DevonianAdapter extends SocketAdapter {
                 lastReannounceMs = now;
                 sendNow(DevonianCodec.PARTY_LEAVE);
                 String target = currentTarget();
-                Integer hash = hashOf(target);
+                String hash = hashOf(target);
                 if (hash != null) {
                     sendNow(DevonianCodec.party(hash));
                 }
@@ -196,14 +196,8 @@ final class DevonianAdapter extends SocketAdapter {
         }
     }
 
-    private static Integer hashOf(String target) {
-        if (target == null || !target.startsWith(TARGET_PREFIX)) {
-            return null;
-        }
-        try {
-            return Integer.parseInt(target.substring(TARGET_PREFIX.length()));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+    private static String hashOf(String target) {
+        String hash = target == null || !target.startsWith(TARGET_PREFIX) ? null : target.substring(TARGET_PREFIX.length());
+        return DevonianCodec.isPartyHash(hash) ? hash : null;
     }
 }

@@ -17,8 +17,9 @@ import java.util.Map;
  * <p>
  * What we read, per mod:
  * <ul>
- * <li><b>NoammAddons</b> {@code utils.dungeons.map.handlers.ScoreCalculation} (Kotlin {@code object}):
- * {@code getMimicKilled()}, {@code getPrinceKilled()}, {@code getBatKilled()}, {@code getFoundSecrets()},
+ * <li><b>NoammAddons</b> {@code utils.dungeons.map.handlers.ScoreTracker} (Kotlin {@code object}; named
+ * {@code ScoreCalculation} before its 1.3.x releases, re-read 2026-12-02): {@code getMimicKilled()},
+ * {@code getPrinceKilled()}, {@code getBatCount()} (above 0 = a bat was killed), {@code getFoundSecrets()},
  * {@code getCryptsCount()}, {@code getDeathCount()}. And {@code ...handlers.DungeonScanner.getUniqueRooms()},
  * a {@code Map<String, UniqueRoom>}, for each room's {@code getFoundSecrets()} against its
  * {@code getData().getSecrets()} maximum. Nothing else.</li>
@@ -30,7 +31,7 @@ import java.util.Map;
  */
 public final class LocalModBridge {
 
-    private static final String NOAMM_SCORE = "com.github.noamm9.utils.dungeons.map.handlers.ScoreCalculation";
+    private static final String NOAMM_SCORE = "com.github.noamm9.utils.dungeons.map.handlers.ScoreTracker";
     private static final String NOAMM_SCANNER = "com.github.noamm9.utils.dungeons.map.handlers.DungeonScanner";
     private static final String ODIN_DUNGEON = "com.odtheking.odin.utils.skyblock.dungeon.DungeonUtils";
 
@@ -69,7 +70,8 @@ public final class LocalModBridge {
         if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getPrinceKilled").readBoolean())) {
             PartyInteropState.offerFlag(PartyInteropState.Flag.PRINCE_KILLED, InteropSource.BRIDGE, who);
         }
-        if (Boolean.TRUE.equals(ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getBatKilled").readBoolean())) {
+        Integer bats = ReadOnlyReflect.objectGetter(NOAMM_SCORE, "getBatCount").readInt();
+        if (bats != null && bats > 0) {
             PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.BRIDGE, who);
         }
         offerCounter(PartyInteropState.Counter.SECRETS_FOUND, NOAMM_SCORE, "getFoundSecrets", who);

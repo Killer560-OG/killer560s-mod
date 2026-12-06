@@ -5,7 +5,9 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collection;
+import java.util.HexFormat;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -51,16 +53,28 @@ public final class DevonianCodec {
         return "Authenticate[" + ign + ", " + r + "]";
     }
 
-    /** Wrapping int sum of every party member's {@link UUID#hashCode()}, the local player included. */
-    public static int partyHash(Collection<UUID> members) {
-        int sum = 0;
-        for (UUID id : members) {
-            sum += id.hashCode();
+    /**
+     * Devonian's {@code Party.hashParty()} (Party.kt, since 2026-09-01, every Modrinth release from 1.33.9 on): the
+     * lowercase hex SHA-256 of the distinct member UUIDs, sorted by {@link UUID#compareTo}, as canonical dashed text
+     * joined with ",", members = the Hypixel party's UUIDs INCLUDING the local player. (Before that it was the int
+     * sum of {@code hashCode()}, spec 1.3: a bridge still sending that sits alone in a room.)
+     */
+    public static String partyHash(Collection<UUID> members) {
+        try {
+            String joined = members.stream().distinct().sorted().map(UUID::toString).collect(Collectors.joining(","));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(joined.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
         }
-        return sum;
     }
 
-    public static String party(int partyHash) {
+    /** True for a hash {@link #partyHash} could have made (64 lowercase hex characters). */
+    static boolean isPartyHash(String s) {
+        return s != null && s.matches("[0-9a-f]{64}");
+    }
+
+    /** Spec 1.3 ({@code WebsocketClient.kt}, {@code "Party[${Party.partyHash}]"}). */
+    public static String party(String partyHash) {
         return "Party[" + partyHash + "]";
     }
 

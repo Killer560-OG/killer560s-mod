@@ -2945,7 +2945,7 @@ final class SettingTooltipsData {
         d.put("party interop/share dungeon data with party", "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay.");
         d.put("party interop/cross-mod bridge", "Shares dungeon data both ways with users of Devonian and Odin.");
         d.put("party interop/devonian bridge", "Shares room secret counts with Devonian users in your dungeon party.");
-        d.put("party interop/odin bridge", "Shows Odin users' Melody progress in F7/M7 P3, and shares yours if Share My Progress is on.");
+        d.put("party interop/odin bridge", "Shows Odin users' Melody progress in F7/M7 P3 (and shares yours if Share My Progress is on), and swaps found secrets and room places with Odin users' map sync for the whole run, yours only if Party Dungeon Data sharing is on.");
         d.put("dungeon map/mark reported rooms", "Marks rooms and doors your party shared that you haven't seen yourself.");
         d.put("dungeon map/player heads", "Draws you and your teammates as their skin faces, turned to face the way they look.");
         d.put("team melody/team melody hud", "Shows each teammate's Melody terminal during Phase 3: their board (target, moving pane, rows done) for a teammate on this mod or Odin, a progress bar for one who only calls it in party chat. A finished Melody reads 100%; a player drops off when the section ends or after 15 s with no update.");

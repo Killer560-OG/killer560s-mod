@@ -25,7 +25,7 @@ import java.util.UUID;
  * @param runEpoch        bumps every time a run starts - adapters reset their "already sent" state on change
  */
 public record BridgeContext(boolean active, boolean onHypixel, boolean inDungeon, String floor,
-                            String selfName, UUID selfUuid, List<String> teammates, Integer devonianPartyHash,
+                            String selfName, UUID selfUuid, List<String> teammates, String devonianPartyHash,
                             String serverCode, List<PartyDataFeature.SelfFact> selfFacts,
                             boolean p3Active, int runEpoch) {
 

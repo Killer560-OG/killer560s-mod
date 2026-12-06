@@ -93,7 +93,24 @@ public final class PartyDataFeature {
     private static double tokens = 8.0;
     private static long lastRefillMs = System.currentTimeMillis();
 
+    // ---- per-run packet counters by kind (no names, no contents), logged once when the run ends ----
+    private static final Map<String, int[]> PACKETS_IN = new java.util.TreeMap<>();
+    private static final Map<String, int[]> PACKETS_OUT = new java.util.TreeMap<>();
+    private static int packetsRejected;
+
     private PartyDataFeature() {
+    }
+
+    private static void count(Map<String, int[]> by, String key) {
+        if (key.length() <= 24 && (by.size() < 16 || by.containsKey(key))) {
+            by.computeIfAbsent(key, k -> new int[1])[0]++;
+        }
+    }
+
+    private static String counts(Map<String, int[]> by) {
+        StringBuilder sb = new StringBuilder();
+        by.forEach((k, v) -> sb.append(sb.isEmpty() ? "" : ", ").append(k).append('=').append(v[0]));
+        return sb.isEmpty() ? "none" : sb.toString();
     }
 
     public static void register() {
@@ -118,6 +135,13 @@ public final class PartyDataFeature {
         boolean inDungeon = DungeonState.isInDungeon();
         if (inDungeon != wasInDungeon) {
             wasInDungeon = inDungeon;
+            if (!inDungeon && (!PACKETS_IN.isEmpty() || !PACKETS_OUT.isEmpty() || packetsRejected > 0)) {
+                LOGGER.info("[PartyData] run ended: packets in {} (rejected {}), out {}",
+                        counts(PACKETS_IN), packetsRejected, counts(PACKETS_OUT));
+            }
+            PACKETS_IN.clear();
+            PACKETS_OUT.clear();
+            packetsRejected = 0;
             resetRun();
         }
         drainQueue();
@@ -394,6 +418,7 @@ public final class PartyDataFeature {
             JsonElement payload = packet.get("payload");
             if (RelayClient.sendData(key, payload)) {
                 tokens -= 1.0;
+                count(PACKETS_OUT, key);
             } else {
                 // Not actually connected after all (e.g. dropped between the gate check and here) - stop
                 // for this tick rather than spin through the rest of the queue failing the same way.
@@ -425,16 +450,26 @@ public final class PartyDataFeature {
         boolean melody = PartyDataProtocol.KEY_MELODY.equals(key);
         // Party Inner Loop is received on its own switch only (PartyLoop.offer checks it), like it is sent.
         boolean own = melody || PartyDataProtocol.KEY_LOOP.equals(key);
-        if ((!own && (!cfg.isEnabled() || !cfg.isRelayData())) || !DungeonState.isInDungeon()) return;
+        if ((!own && (!cfg.isEnabled() || !cfg.isRelayData())) || !DungeonState.isInDungeon()) {
+            packetsRejected++;
+            return;
+        }
         // The relay only ever delivers a packet to sockets already in the room it broadcasts to, so being
         // here already proves the sender shares our room - this is a second, cheap check that the room
         // itself is a party (never a lobby-wide) one, per the class doc.
-        if (!inPartyRoom()) return;
+        if (!inPartyRoom()) {
+            packetsRejected++;
+            return;
+        }
         // The party room is a hash of the members' public names, so anyone who knows them can join it (security
         // audit 2026-10-24). The relay's verified sender must also be on HIS team as this client knows it (Hypixel's
         // party list or the dungeon tab list), or the packet is dropped. The relay's own "online" list is not used:
         // it lists whoever joined the room, an intruder included.
-        if (!com.killer560.hub.partycommands.PartyCommandsFeature.isTeammate(from)) return;
+        if (!com.killer560.hub.partycommands.PartyCommandsFeature.isTeammate(from)) {
+            packetsRejected++;
+            return;
+        }
+        count(PACKETS_IN, key);
         switch (key) {
             case PartyDataProtocol.KEY_FLAG -> {
                 PartyInteropState.Flag flag = PartyDataProtocol.readFlag(value);

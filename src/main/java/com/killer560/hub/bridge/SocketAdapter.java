@@ -101,6 +101,9 @@ abstract class SocketAdapter {
     private String connectedTarget;
     private boolean connecting;
     private boolean ready;
+    /** Worker only: data frames this connection took in and sent out, logged on disconnect (the only trace of whether a bridge carried anything). */
+    private int framesIn;
+    private int framesOut;
     private volatile long generation;
     private int failures;
     private int authFailures;
@@ -385,6 +388,8 @@ abstract class SocketAdapter {
 
     private void markReady(String target) {
         ready = true;
+        framesIn = 0;
+        framesOut = 0;
         failures = 0;
         authFailures = 0;
         tokens = BURST;
@@ -457,7 +462,7 @@ abstract class SocketAdapter {
         closing.exceptionally(e -> null);
         // A server that never answers the close must not keep the TCP connection around.
         worker.schedule(ws::abort, 3, TimeUnit.SECONDS);
-        log.info("[Bridge] {} disconnected", displayName);
+        log.info("[Bridge] {} disconnected ({} in, {} out)", displayName, framesIn, framesOut);
     }
 
     /** Worker: send a control frame outside the rate bucket, never data. Serialized: the JDK forbids overlapping sendText. */
@@ -499,6 +504,7 @@ abstract class SocketAdapter {
             }
             outboxSize.decrementAndGet();
             chainSend(socket, frame);
+            framesOut++;
             tokens -= 1.0;
         }
     }
@@ -583,6 +589,7 @@ abstract class SocketAdapter {
                     worker.execute(() -> {
                         if (gen == generation && socket != null) {
                             try {
+                                framesIn++;
                                 onMessage(text);
                             } catch (Throwable t) {
                                 log.debug("[Bridge] {} bad message: {}", displayName, t.toString());

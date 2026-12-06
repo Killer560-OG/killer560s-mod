@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.scores.PlayerTeam;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -55,7 +56,7 @@ public final class BridgeFeature {
 
     private static final DevonianAdapter DEVONIAN = new DevonianAdapter();
     private static final OdinAdapter ODIN = new OdinAdapter();
-    private static final List<SocketAdapter> ADAPTERS = List.of(DEVONIAN, ODIN);
+    private static final List<SocketAdapter> ADAPTERS = List.of(DEVONIAN, ODIN, new OdinMapAdapter());
 
     private static int tickCounter;
     private static int serverCodeCounter;
@@ -173,7 +174,7 @@ public final class BridgeFeature {
             }
         }
 
-        Integer partyHash = inDungeon && onHypixel ? devonianPartyHash(client, selfUuid, teammates) : null;
+        String partyHash = inDungeon && onHypixel ? devonianPartyHash(client, selfUuid, teammates) : null;
 
         List<PartyDataFeature.SelfFact> selfFacts = inDungeon && active && onHypixel && DEVONIAN.isReady()
                 ? PartyDataFeature.selfFactSnapshot() : List.of();
@@ -192,7 +193,7 @@ public final class BridgeFeature {
      * resolved from the player list. Unresolvable -> null -> do not connect. Hypixel's fake tab entries use version-2 UUIDs;
      * a real account is always version 4, so only those count.
      */
-    static Integer devonianPartyHash(Minecraft client, UUID self, List<String> teammates) {
+    static String devonianPartyHash(Minecraft client, UUID self, List<String> teammates) {
         ClientPacketListener connection = client.getConnection();
         if (self == null || connection == null || teammates.isEmpty() || teammates.size() > 4) {
             return null;
@@ -270,7 +271,7 @@ public final class BridgeFeature {
         if (target == null || teammates.isEmpty()) {
             return false;
         }
-        Integer hash = devonianPartyHash(client, selfUuid(client), teammates);
+        String hash = devonianPartyHash(client, selfUuid(client), teammates);
         return hash != null && target.equals(DevonianAdapter.TARGET_PREFIX + hash);
     }
 
@@ -329,6 +330,55 @@ public final class BridgeFeature {
         if (teammate != null) {
             MelodyIntel.offer(teammate, update.type(), update.slot());
         }
+    }
+
+    /**
+     * An Odin map sync frame (room entered / found secrets): from a current teammate only, never ourselves. A room our
+     * own scan also has must match its tiles (as Odin requires), else the frame is dropped. Secrets go to
+     * {@link PartyInteropState} (a count never goes down, and never above the room's maximum, checked in the codec);
+     * the tiles go to {@link PartyRoomIntel}, which the live map draws as a reported room where it has none of its own.
+     */
+    static void applyOdinMap(OdinMapCodec.Frame frame) {
+        String teammate = acceptInbound() ? teammate(frame.player()) : null;
+        BridgeTables.Room known = teammate == null ? null : BridgeTables.room(frame.room());
+        if (known == null) {
+            return;
+        }
+        DungeonLayout layout = DungeonLayout.current();
+        boolean ours = false;
+        boolean same = false;
+        for (int r = 0; r < layout.roomCount(); r++) {
+            if (frame.room().equals(layout.name(r))) {
+                ours = true;
+                same |= sameTiles(layout.tiles(r), frame.tiles());
+            }
+        }
+        if (ours && !same) {
+            return;
+        }
+        PartyInteropState.Fact<PartyInteropState.RoomSecrets> held = PartyInteropState.roomSecrets(frame.room());
+        if (frame.found() != null && (held == null || frame.found() >= held.value().found())) {
+            PartyInteropState.offerRoomSecrets(frame.room(), frame.found(), known.secrets(), InteropSource.SOCKET, "Odin");
+        }
+        for (int t : frame.tiles()) {
+            int col = t % OdinMapCodec.GRID * 2;
+            int row = t / OdinMapCodec.GRID * 2;
+            BlockPos at = DungeonLayout.cellCenter(col, row);
+            PartyRoomIntel.offerRoom(frame.room(), at.getX(), at.getZ(), col, row, teammate);
+        }
+    }
+
+    /** Our room's tile cells (11x11 grid, even cells are tiles) against a frame's sorted {@code z * 6 + x} tiles. */
+    private static boolean sameTiles(int[] cells, int[] tiles) {
+        if (cells.length != tiles.length) {
+            return false;
+        }
+        int[] mine = new int[cells.length];
+        for (int i = 0; i < cells.length; i++) {
+            mine[i] = cells[i] / DungeonLayout.GRID / 2 * OdinMapCodec.GRID + cells[i] % DungeonLayout.GRID / 2;
+        }
+        java.util.Arrays.sort(mine);
+        return java.util.Arrays.equals(mine, tiles);
     }
 
     /** @return the party list's spelling of this name if it is a current teammate (not us), else null. */
