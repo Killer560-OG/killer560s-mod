@@ -3159,7 +3159,11 @@ public final class ClearExecutor {
         // At sneak age 2 a standing-eye cast that lands far from the plan (his 12-04 Pit warp: 5 blocks past, a 24 block
         // correction) is worth the one tick; a near one still goes as planned (the 409 -> 437 cost above).
         boolean farStanding = both == null && pendingBlock != null && standingMissBlocks(aimFeet, yaw1, pitch1, pendingBlock) > 3.0;
-        if (both == null && pendingBlock != null && (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh() || farStanding)
+        // Fresh because his menu click stood him up: his next click would stand him up again before the sneak ages, so the
+        // wait would starve the trip; the hop goes as planned.
+        boolean menuRenewed = menuStoodTick >= clientTicks - 4;
+        if (both == null && pendingBlock != null && !menuRenewed
+                && (com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh() || farStanding)
                 && com.killer560.hub.zpew.ZeroPingEtherwarp.sneakFresh(2)) {
             waitReason = "the sneak reaching the server (no look lands on the block from both the standing and the crouched eye)";
             pendingHeldTicks++;

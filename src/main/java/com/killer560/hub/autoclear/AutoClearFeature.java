@@ -1741,6 +1741,9 @@ public final class AutoClearFeature {
             // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way)
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
         }
+        if (adoptStrays(client, layout, room) > 0) {
+            return heldAtLastDeath("a starred mob of the room stands in a neighbor");
+        }
         if (!inSightNow) {
             sightSeenLeaves++;
         }
