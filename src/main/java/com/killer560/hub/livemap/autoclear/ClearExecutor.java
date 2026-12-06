@@ -1968,6 +1968,25 @@ public final class ClearExecutor {
         return issued.size() - (pendingInteract != null ? 1 : 0);
     }
 
+    /** The No Blink uses that left in one tick with the hop now judged lost, when the only one answered was the first of
+     *  them (a server that runs one use a tick; the hop itself is fine); else 0. */
+    private static int sameTickLost() {
+        int size = hopSendTicks.size();
+        int at = size - sentHops() + confirmed;
+        if (at < 1 || at >= size || !com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
+            return 0;
+        }
+        long tick = hopSendTicks.get(at);
+        if (hopSendTicks.get(at - 1) != tick || at > 1 && hopSendTicks.get(at - 2) == tick) {
+            return 0;
+        }
+        int uses = 2;
+        while (at + uses - 1 < size && hopSendTicks.get(at + uses - 1) == tick) {
+            uses++;
+        }
+        return uses;
+    }
+
     /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
     private static boolean hopWentThisTick() {
         return !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) == clientTicks;
@@ -2658,7 +2677,10 @@ public final class ClearExecutor {
             return true;
         }
         if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
-            if (inFlight && lastGood != null && !noMana) {
+            int sameTick = inFlight ? sameTickLost() : 0;
+            if (sameTick > 0) {
+                com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(hopSource(), sameTick);
+            } else if (inFlight && lastGood != null && !noMana) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again
             }
             offPath(inFlight ? "warp " + (confirmed + 1) + " never landed"

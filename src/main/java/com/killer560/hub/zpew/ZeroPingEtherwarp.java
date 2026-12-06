@@ -210,6 +210,8 @@ public final class ZeroPingEtherwarp {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             deferredClicks = 0;
             fallbackSaid = false;
+            oneUsePerTick = false;
+            sameTickStrikes = 0;
             shiftSent = false;
             synchronized (PENDING) {
                 PENDING.clear();
@@ -378,9 +380,31 @@ public final class ZeroPingEtherwarp {
         // No Blink (multiwarp-1130): a chain goes as far as the mode's cap (10), one use each, no bank needed.
         ZeroPingEtherwarpConfig zc = ZeroPingEtherwarpConfig.getInstance();
         if (zc.effectiveNoBlink()) {
+            if (oneUsePerTick) {
+                return 1;
+            }
             bank = ZeroPingEtherwarpConfig.NO_BLINK_MAX_WARPS;
         }
         return Math.max(zc.cappedWarpsPerTick(), bank);
+    }
+
+    /** This server runs only the first etherwarp use of a tick (Hypixel main; alpha runs them all): until he disconnects,
+     *  No Blink chains go one warp a tick. */
+    private static boolean oneUsePerTick;
+    private static int sameTickStrikes;
+
+    public static boolean oneUsePerTick() { return oneUsePerTick; }
+
+    /**
+     * A No Blink chain of {@code uses} warps left in one tick and the server answered only the first. Three or more is
+     * proof at once (a refused second warp still lets a third land); a pair counts the second time.
+     */
+    public static void sameTickLost(ZpewSource source, int uses) {
+        if (oneUsePerTick || uses < 3 && ++sameTickStrikes < 2) return;
+        oneUsePerTick = true;
+        com.killer560.hub.util.ModChat.log("ZPEW", com.killer560.hub.util.ModChat.text("Multi Warps: " + source.label()
+                + " chain, this server ran only the first of " + uses + " warps sent in one tick (No Blink): chains go one"
+                + " warp a tick until you disconnect"));
     }
 
     /**
@@ -464,6 +488,7 @@ public final class ZeroPingEtherwarp {
      * chain (again only after 2 s without one, or when the source or the reason changes). Called every tick the chain waits.
      */
     public static void chainWentSingle(ZpewSource source) {
+        if (oneUsePerTick && ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) return; // sameTickLost said why
         String why = com.killer560.hub.blink.BlinkCharge.noBankReason();
         boolean news = source != singleSource || !why.equals(singleWhy) || clientTick - singleTick > 40;
         singleTick = clientTick;

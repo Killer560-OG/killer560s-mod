@@ -627,6 +627,7 @@ and Auto Clear are in [LESSONS-AUTOCLEAR.md](LESSONS-AUTOCLEAR.md). Problem, the
   sim never showed it. A secret got while the previous node was acting, in its last `AwaitEvents.CARRY_TICKS` (10), within
   6 blocks and unclaimed, counts for the next node; the sim picks up on the teleport step
   (`SimSecretItems.pickupOnLanding`), and the testkit's `HypixelOrder` forces that order on any jar (96-ar-1015-landpickup).
+- **Hypixel MAIN runs only the first etherwarp use of a client tick; ALPHA runs them all** (mwbreak-1205: his 12-05 7:02 PM wire, 3 or 10 `use_item` in one tick, one teleport; every earlier No Blink chain had been on alpha). An alpha result is not proof for main. A No Blink chain whose only answer was its first use sets `ZeroPingEtherwarp.oneUsePerTick` (until disconnect): `chainMax()` is 1 and the hop is not banned in TripCache. Blink mode chains (a move and tick end per warp) are unproven on main. Testkit 1205-sim-mw-oneuse-noblink (`WarpDrop.onePerTick`).
 - **A secret got under a node with no await belongs to the next await, however many await-less nodes come between**
   (fullclear-1016 run 004, his Double Diamond #4 PATH / #5 breaker / #6 etherwarp, #7 awaiting the item the breaker opened:
   the Magnetic Talisman range picked it up while #4/#5 acted and #7 waited 20 s). `finishAction` keeps the carry a node

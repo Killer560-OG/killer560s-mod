@@ -27,7 +27,7 @@ public final class WarpPace {
             return 1;
         }
         if (c.effectiveNoBlink()) {
-            return 10;
+            return com.killer560.hub.zpew.ZeroPingEtherwarp.oneUsePerTick() ? 1 : 10;
         }
         return com.killer560.hub.blink.BlinkCharge.isActive() || c.wantsAutoCharge()
                 ? Math.max(1, com.killer560.hub.blink.BlinkCharge.cap()) : 1;

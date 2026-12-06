@@ -201,6 +201,10 @@ public final class RouteExecutor {
     private static int replanStamp;
     // ---- Zero Ping Chain (AutoRoutesConfig.isZeroPingChain) ----
     /** An etherwarp sent and taken as landed on its PREDICTED landing; the server's teleport for it has not come yet. */
+    /** The tick of the last chain warp the server answered, and how many of that tick's it has answered. */
+    private static long answeredAt = Long.MIN_VALUE;
+    private static int answeredRun;
+
     private record InFlight(RouteNode node, Vec3 landing, BlockPos target, long sentAt) {
     }
     /** Real client ticks since the warp went out (a Charged Chain burst runs several executor ticks in one: {@link #execTicks} would time a landing out early). */
@@ -8306,6 +8310,8 @@ public final class RouteExecutor {
         if (match >= 0) {
             for (int i = 0; i <= match; i++) {
                 InFlight f = inFlight.pollFirst();
+                answeredRun = f.sentAt() == answeredAt ? answeredRun + 1 : 1;
+                answeredAt = f.sentAt();
                 zpConfirmed++;
                 if (i == match) {
                     noteLandingTicks((int) (warpAge(f)));
@@ -8477,6 +8483,14 @@ public final class RouteExecutor {
             return;
         }
         zpBroken++;
+        if (head.sentAt() == answeredAt && answeredRun == 1
+                && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
+            int uses = 1;
+            for (InFlight f : inFlight) {
+                if (f.sentAt() == answeredAt) uses++;
+            }
+            com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES, uses);
+        }
         ServerCorrections.reportEvent("Auto Routes", String.format(Locale.US, "etherwarp chain: %s never landed (%d ticks) - "
                 + "carrying on from here", nodeTag(head.node()), warpAge(head)));
         clearZeroPing("a warp in flight never landed");
