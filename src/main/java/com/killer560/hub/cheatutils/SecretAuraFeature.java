@@ -837,7 +837,15 @@ public final class SecretAuraFeature {
      * momentary ones (a container, sneaking, the map's warp held at the start) pass.
      */
     public static String takingInReach(Minecraft client, boolean clickedOnly) {
-        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, false);
+        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, false, true);
+    }
+
+    /**
+     * {@link #takingInReach} for the running route's own await: the route's gate is not asked, because a met count
+     * closes it and the route is deciding whether to open it again for this click.
+     */
+    public static String takingForRouteAwait(Minecraft client) {
+        return scanTaking(client, Taking.ANY, false, false);
     }
 
     /**
@@ -845,7 +853,7 @@ public final class SecretAuraFeature {
      * the skull about 1.1 s after the click wherever he stands, so the count catches up on its own).
      */
     public static String takingBeforeLeaving(Minecraft client, boolean clickedOnly) {
-        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, true);
+        return scanTaking(client, clickedOnly ? Taking.CLICKED : Taking.ANY, true, true);
     }
 
     /**
@@ -854,7 +862,7 @@ public final class SecretAuraFeature {
      * START of a tick, before that tick's input packet, so it is the sneak already sent that it would be made with.
      */
     public static boolean clickDue(Minecraft client) {
-        return scanTaking(client, Taking.DUE, false) != null;
+        return scanTaking(client, Taking.DUE, false, true) != null;
     }
 
     private enum Taking { ANY, CLICKED, DUE }
@@ -862,13 +870,13 @@ public final class SecretAuraFeature {
     /** How long before a re-try {@link #clickDue} counts it as coming: two ticks for the sneak to be let up first. */
     private static final long RETRY_SOON_MS = 150;
 
-    private static String scanTaking(Minecraft client, Taking mode, boolean clickedEssenceTaken) {
+    private static String scanTaking(Minecraft client, Taking mode, boolean clickedEssenceTaken, boolean routeGate) {
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         if (!cfg.isSecretAuraEnabled() || client.level == null || client.player == null
                 || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || !CheatUtils.isOnDungeonServer(client) && !inSim(client)
                 || heldItemPaused(cfg, client.player.getMainHandItem())
-                || !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
+                || routeGate && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
                 || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks()) {
             return null;   // the last two: a route's non-await node, or Auto Clear killing (tick's same gates)
         }

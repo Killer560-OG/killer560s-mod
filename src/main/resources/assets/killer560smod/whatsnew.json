@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-07",
+  "summary": "Auto Routes: a secret wait met only by a bat no longer leave",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Routes: a secret wait met only by a bat no longer leaves a chest, lever or skull Secret Aura has picked and is about to click; it holds up to 5 ticks for that click"
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-06",
   "summary": "Under the hood: features now ask whether another feature is ",
   "sections": [

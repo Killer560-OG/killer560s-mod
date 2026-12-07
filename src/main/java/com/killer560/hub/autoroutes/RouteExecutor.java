@@ -3472,6 +3472,7 @@ public final class RouteExecutor {
             awaitLogSecond = 0;
             awaitGaveUpBase = com.killer560.hub.cheatutils.SecretAuraFeature.gaveUpCount();
             awaitItemSpots = null;
+            awaitHeldTicks = 0;
             step = Step.CONFIRM;
             LOGGER.info("[AutoRoutes] secret wait start: node #{} {} waits for {} {} (window {} so far, {} remembered{}) - "
                             + "counts your chest/lever/skull clicks, your item pickups, a secret bat appearing within {} "
@@ -3490,6 +3491,17 @@ public final class RouteExecutor {
             // node's own count. The room's "x/y Secrets" bar is not read: a teammate's secret raises it too.
             int have = AwaitEvents.secrets() + awaitRemembered.size();
             done = have >= Math.max(1, node.awaitAmount);
+            if (done && awaitHeldTicks < AWAIT_CLICK_HOLD_TICKS && onlyBatsMet()
+                    && com.killer560.hub.cheatutils.SecretAuraFeature.takingForRouteAwait(client) != null) {
+                // Met by a bat while Secret Aura has a secret picked in reach: its click goes first (bounded).
+                awaitHeldTicks++;
+                if (awaitHeldTicks == 1) {
+                    LOGGER.info("[AutoRoutes] Node #{} {}: await met by a bat only while Secret Aura has a secret in reach - "
+                            + "holding up to {} tick(s) for its click", route.indexOf(node) + 1, node.type,
+                            AWAIT_CLICK_HOLD_TICKS);
+                }
+                done = false;
+            }
             if (done) {
                 LOGGER.info("[AutoRoutes] Node #{} {}: await {}/{} secrets met{}", route.indexOf(node) + 1, node.type,
                         have, Math.max(1, node.awaitAmount), awaitRemembered.isEmpty() ? ""
@@ -3497,6 +3509,16 @@ public final class RouteExecutor {
                 RouteTrace.awaitMet(traceIndex(node), node.type, have, Math.max(1, node.awaitAmount),
                         awaitRemembered.size(), (int) ((System.currentTimeMillis() - awaitStartMs) / 50L));
                 java.util.Set<String> used = AwaitEvents.windowSecrets();
+                if (awaitHeldTicks > 0) {
+                    // The click met it: claim that, and leave the bat for a later node that waits for it.
+                    java.util.Set<String> clicks = new java.util.HashSet<>(used);
+                    clicks.removeIf(k -> k.startsWith("bat "));
+                    if (!clicks.isEmpty()) {
+                        LOGGER.info("[AutoRoutes] the held click met this await - the bat's credit is left for a later node");
+                        used = clicks;
+                    }
+                    awaitHeldTicks = 0;
+                }
                 for (RouteRunMemory.Got g : awaitRemembered) {
                     used.add(g.key());
                 }
@@ -3547,6 +3569,16 @@ public final class RouteExecutor {
     private static long useBorderHoldSinceMs = -1;
     /** An await of this route run was let go on a refused click: its completion does not mark the room fully secreted. */
     private static boolean secretLeftThisRun;
+    /** Ticks an await met only by a bat waits for Secret Aura's picked click, and how long this await has waited. */
+    static final int AWAIT_CLICK_HOLD_TICKS = 5;
+    private static int awaitHeldTicks;
+
+    /** Whether everything counted toward the open await (this window and remembered) is a secret bat. */
+    private static boolean onlyBatsMet() {
+        java.util.Set<String> w = AwaitEvents.windowSecrets();
+        return !w.isEmpty() && w.stream().allMatch(k -> k.startsWith("bat "))
+                && awaitRemembered.stream().allMatch(r -> r.key().startsWith("bat "));
+    }
     /** Secret Aura's give-up count when the active await began (its give-ups since are this await's). */
     private static int awaitGaveUpBase;
     /** His own refused secret clicks (no Secret Aura retry coming) after which a waiting await lets go. */
@@ -5752,7 +5784,8 @@ public final class RouteExecutor {
         if (node == null || awaitPhaseDone || node.awaitCondition == RouteNode.AwaitCondition.DELAY) {
             return false;
         }
-        return AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
+        // awaitHeldTicks: a count met by a bat alone keeps the aura clicking while the await holds for its click
+        return awaitHeldTicks > 0 || AwaitEvents.secrets() + awaitRemembered.size() < Math.max(1, node.awaitAmount);
     }
 
     /**
