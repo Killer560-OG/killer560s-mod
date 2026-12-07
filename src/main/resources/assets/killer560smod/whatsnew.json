@@ -12,7 +12,8 @@
      "Auto Restart Failed Puzzles no longer gives up on a failed puzzle when a teammate was in the puzzle room first.",
      "Lever Aura (cheat build): P3 Levers now flicks every P3 lever, S1 to S4 (two each), as soon as it is in reach, instead of only the two in S2. A lever already activated is never clicked again, and with it on Secret Aura leaves all eight levers to it. The S2 option is now called S2 Levers Early.",
      "Bug reports now always include your AP3 route: it was left out when the route and your Breaker Aura config had the same file name (both are default.json until renamed).",
-     "Enchant Colors: enchants on a comma-separated line (each in its own styled run, like the Hyperion's lore) are colored again instead of staying plain blue."
+     "Enchant Colors: enchants on a comma-separated line (each in its own styled run, like the Hyperion's lore) are colored again instead of staying plain blue.",
+     "Auto Routes, AP3 and Breaker Aura: the game no longer overwrites route changes made outside it; a save merges onto the changed file (the game's own changes win, its deletions stay)."
     ]
    }
   ]

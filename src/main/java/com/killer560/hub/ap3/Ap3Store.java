@@ -8,6 +8,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ConfigJson;
 import net.minecraft.core.Direction;
 import org.slf4j.Logger;
@@ -18,6 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -96,6 +98,10 @@ public final class Ap3Store {
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds
      *  or the user explicitly makes a change (which starts from the recovered/empty state they can see). */
     private boolean parseFailed;
+    /** File hash and each chain's JSON as of the last load or save: a save merges onto a file changed outside the game
+     *  (this game's changed chains win, a chain it deleted stays deleted, the rest take the disk's version). */
+    private Integer diskHash;
+    private final Map<String, String> baseline = new HashMap<>();
     /** One line per node the version-1 migration changed or dropped; shown once in chat, then cleared. */
     private final List<String> migrationNotes = new ArrayList<>();
 
@@ -330,6 +336,7 @@ public final class Ap3Store {
     }
 
     public static void load() {
+        SharedWriter.drain(3000); // a save queued just before (reload, profile apply) is on disk first
         migrateLegacyFile();
         Ap3Store store = new Ap3Store();
         Path file = file();
@@ -337,7 +344,9 @@ public final class Ap3Store {
         String fileName = file.getFileName().toString();
         if (Files.exists(file)) {
             try {
-                JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                store.diskHash = text.hashCode();
+                JsonObject root = JsonParser.parseString(text).getAsJsonObject();
                 int version = ConfigJson.getInt(root, "version", 1);
                 JsonObject chainsObj = ConfigJson.getObject(root, "chains");
                 if (chainsObj != null) {
@@ -371,6 +380,7 @@ public final class Ap3Store {
                     }
                 }
                 LOGGER.info("[AP3] Loaded {} chain(s) from {} (file version {})", store.chains.size(), fileName, version);
+                store.snapshot();
                 for (String note : store.migrationNotes) {
                     LOGGER.warn("[AP3] Migration: {}", note);
                 }
@@ -409,17 +419,88 @@ public final class Ap3Store {
             LOGGER.warn("[AP3] Not saving {}: the file on disk could not be parsed (see {})", fileName, brokenName(fileName));
             return;
         }
+        Map<String, String> snap = new LinkedHashMap<>();
+        chains.forEach((k, c) -> snap.put(k, writeChain(c).toString()));
+        SharedWriter.submit(() -> persist(file, snap));
+    }
+
+    private void snapshot() {
+        baseline.clear();
+        chains.forEach((k, c) -> baseline.put(k, writeChain(c).toString()));
+    }
+
+    /** Writer thread (the file read, merge and write never run on the client thread). When the file changed outside the
+     *  game since this store last read or wrote it: chains this game changed win, one it deleted stays deleted, every
+     *  other chain takes the disk's version (put into memory by {@link #adopt}; a running chain is not stopped). */
+    private synchronized void persist(Path file, Map<String, String> snap) {
         try {
             Files.createDirectories(file.getParent());
+            Map<String, String> merged = new LinkedHashMap<>(snap);
+            Map<String, String> adopted = new LinkedHashMap<>();
+            List<String> removed = new ArrayList<>();
+            int version = 1;
+            String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+            if (text != null && (diskHash == null || diskHash != text.hashCode())) {
+                JsonObject diskRoot = JsonParser.parseString(text).getAsJsonObject();
+                version = ConfigJson.getInt(diskRoot, "version", 1);
+                JsonObject disk = ConfigJson.getObject(diskRoot, "chains");
+                if (disk != null) {
+                    for (String key : disk.keySet()) {
+                        JsonObject obj = ConfigJson.getObject(disk, key);
+                        boolean mine = snap.containsKey(key);
+                        if (obj == null || (mine ? !snap.get(key).equals(baseline.get(key))
+                                : baseline.containsKey(key) || merged.size() >= MAX_CHAINS)) {
+                            continue; // changed here, or deleted here: this game's version stands
+                        }
+                        String json = obj.toString();
+                        if (!json.equals(snap.get(key))) {
+                            merged.put(key, json);
+                            adopted.put(key, json);
+                        }
+                    }
+                    for (Map.Entry<String, String> e : snap.entrySet()) {
+                        if (!disk.has(e.getKey()) && e.getValue().equals(baseline.get(e.getKey()))) {
+                            merged.remove(e.getKey()); // untouched here, deleted outside the game
+                            removed.add(e.getKey());
+                        }
+                    }
+                }
+            }
             JsonObject root = emptyRoot();
             JsonObject chainsObj = new JsonObject();
-            for (Ap3Chain chain : chains.values()) {
-                chainsObj.add(chain.key(), writeChain(chain));
-            }
+            merged.forEach((k, v) -> chainsObj.add(k, JsonParser.parseString(v)));
             root.add("chains", chainsObj);
-            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+            String out = GSON.toJson(root);
+            Files.writeString(file, out, StandardCharsets.UTF_8);
+            diskHash = out.hashCode();
+            baseline.clear();
+            baseline.putAll(merged);
+            if (!adopted.isEmpty() || !removed.isEmpty()) {
+                LOGGER.info("[AP3] the file changed outside the game: merged {} chain(s) in, {} out", adopted.size(), removed.size());
+                int v = version;
+                net.minecraft.client.Minecraft.getInstance().execute(() -> adopt(snap, adopted, removed, v));
+            }
         } catch (Exception e) {
-            LOGGER.warn("[AP3] Failed to save {}", fileName, e);
+            LOGGER.warn("[AP3] Failed to save {}", file.getFileName(), e);
+        }
+    }
+
+    /** Client thread: puts the disk's chains into memory unless this game changed that chain since the snapshot. */
+    private void adopt(Map<String, String> snap, Map<String, String> adopted, List<String> removed, int version) {
+        adopted.forEach((k, json) -> {
+            Ap3Chain cur = chains.get(k);
+            if (cur == null ? !snap.containsKey(k) : writeChain(cur).toString().equals(snap.get(k))) {
+                Ap3Chain c = readChain(k, JsonParser.parseString(json).getAsJsonObject(), version);
+                if (c != null && !c.isEmpty()) {
+                    chains.put(c.key(), c);
+                }
+            }
+        });
+        for (String k : removed) {
+            Ap3Chain cur = chains.get(k);
+            if (cur != null && writeChain(cur).toString().equals(snap.get(k))) {
+                chains.remove(k);
+            }
         }
     }
 

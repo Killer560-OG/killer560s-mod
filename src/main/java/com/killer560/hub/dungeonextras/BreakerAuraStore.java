@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ConfigJson;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -60,6 +61,9 @@ public final class BreakerAuraStore {
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds or the
      *  user explicitly picks/unpicks a block. */
     private boolean parseFailed;
+    /** File hash and the picks as of the last load or save: a save merges onto a file changed outside the game. */
+    private Integer diskHash;
+    private final java.util.Set<String> baseline = new java.util.HashSet<>();
     /** Bumped on every load, select and pick/unpick/clear: the renderer and the planner cache off this rather than the Set's
      *  identity, since a config switch reloads INTO the same Set. See {@code BreakerAuraFeature#selectedBlocks}. */
     private static int version;
@@ -301,6 +305,7 @@ public final class BreakerAuraStore {
     }
 
     public static void load() {
+        SharedWriter.drain(3000); // a save queued just before (reload, profile apply) is on disk first
         migrateLegacyPicks();
         BreakerAuraStore store = new BreakerAuraStore();
         Path file = file();
@@ -312,7 +317,9 @@ public final class BreakerAuraStore {
         }
         if (Files.exists(file)) {
             try {
-                JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                store.diskHash = text.hashCode();
+                JsonObject root = JsonParser.parseString(text).getAsJsonObject();
                 JsonArray arr = ConfigJson.getArray(root, "picked");
                 int skippedBad = 0;
                 int entries = arr != null ? arr.size() : 0;
@@ -338,6 +345,7 @@ public final class BreakerAuraStore {
                     }
                 }
                 LOGGER.info("[BreakerAura] Loaded {} pick(s) from {}", store.picked.size(), fileName);
+                store.baseline.addAll(store.picked);
                 LOGGER.info("[BreakerStore] load: file={} entries={} loaded={} malformed/out-of-range skipped={}"
                         + " duplicates/over-cap={}", fileName, entries, store.picked.size(), skippedBad,
                         Math.max(0, entries - skippedBad - store.picked.size()));
@@ -375,18 +383,57 @@ public final class BreakerAuraStore {
             LOGGER.warn("[BreakerAura] Not saving {}: the file on disk could not be parsed (see {})", fileName, brokenName(fileName));
             return;
         }
+        LinkedHashSet<String> snap = new LinkedHashSet<>(picked);
+        SharedWriter.submit(() -> persist(file, snap));
+    }
+
+    /** Writer thread (the file read, merge and write never run on the client thread). When the file changed outside the
+     *  game since this store last read or wrote it, the picks are the disk's, minus what this game removed, plus what it
+     *  added; {@link #adopt} puts them into memory. */
+    private synchronized void persist(Path file, LinkedHashSet<String> snap) {
         try {
             Files.createDirectories(file.getParent());
-            JsonObject root = emptyRoot();
-            JsonArray arr = new JsonArray();
-            for (String k : picked) {
-                arr.add(k);
+            LinkedHashSet<String> merged = snap;
+            String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+            if (text != null && (diskHash == null || diskHash != text.hashCode())) {
+                JsonArray arr = ConfigJson.getArray(JsonParser.parseString(text).getAsJsonObject(), "picked");
+                if (arr != null) {
+                    merged = new LinkedHashSet<>();
+                    for (JsonElement el : arr) {
+                        String k = el != null && el.isJsonPrimitive() ? validateKey(el.getAsString()) : null;
+                        if (k != null && (snap.contains(k) || !baseline.contains(k)) && merged.size() < MAX_PICKED) {
+                            merged.add(k);
+                        }
+                    }
+                    for (String k : snap) {
+                        if (!baseline.contains(k) && merged.size() < MAX_PICKED) {
+                            merged.add(k);
+                        }
+                    }
+                }
             }
-            root.add("picked", arr);
-            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
-            LOGGER.info("[BreakerStore] saved: file={} picks={}", fileName, picked.size());
+            JsonObject root = emptyRoot();
+            JsonArray out = new JsonArray();
+            merged.forEach(out::add);
+            root.add("picked", out);
+            String text2 = GSON.toJson(root);
+            Files.writeString(file, text2, StandardCharsets.UTF_8);
+            diskHash = text2.hashCode();
+            baseline.clear();
+            baseline.addAll(merged);
+            LOGGER.info("[BreakerStore] saved: file={} picks={}", file.getFileName(), merged.size());
+            if (!merged.equals(snap)) {
+                LOGGER.info("[BreakerStore] the file changed outside the game: merged");
+                LinkedHashSet<String> m = merged;
+                net.minecraft.client.Minecraft.getInstance().execute(() -> {
+                    if (picked.equals(snap)) {
+                        picked.clear();
+                        picked.addAll(m);
+                    }
+                });
+            }
         } catch (Exception e) {
-            LOGGER.warn("[BreakerAura] Failed to save {}", fileName, e);
+            LOGGER.warn("[BreakerAura] Failed to save {}", file.getFileName(), e);
         }
     }
 

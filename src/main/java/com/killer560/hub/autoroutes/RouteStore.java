@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.core.BlockPos;
@@ -69,6 +70,10 @@ public final class RouteStore {
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds
      *  or the user explicitly makes a change (which starts from the recovered/empty state they can see). */
     private boolean parseFailed;
+    /** The file's content hash and each route's JSON as of the last load or save: a save merges onto a file that changed
+     *  outside the game (a hand edit, another instance) instead of overwriting it. */
+    private Integer diskHash;
+    private final Map<String, String> baseline = new java.util.HashMap<>();
 
     private RouteStore() {
     }
@@ -105,12 +110,15 @@ public final class RouteStore {
     }
 
     public static void load() {
+        SharedWriter.drain(3000); // a save queued just before (reload, profile apply) is on disk first
         RouteStore store = new RouteStore();
         Path file = routesFile();
         int migratedTotal = 0;
         if (Files.exists(file)) {
             try {
-                JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+                String text = Files.readString(file, StandardCharsets.UTF_8);
+                store.diskHash = text.hashCode();
+                JsonObject root = JsonParser.parseString(text).getAsJsonObject();
                 JsonObject routesObj = ConfigJson.getObject(root, "routes");
                 if (routesObj != null) {
                     for (String roomName : routesObj.keySet()) {
@@ -142,6 +150,7 @@ public final class RouteStore {
                     }
                 }
                 LOGGER.info("[AutoRoutes] Loaded {} route(s) from {}", store.routes.size(), FILE_NAME);
+                store.routes.forEach((k, r) -> store.baseline.put(k, writeRoute(r).toString()));
                 if (migratedTotal > 0) {
                     LOGGER.info("[AutoRoutes] Migrated {} legacy start/await node(s) to modifiers - resaving {}",
                             migratedTotal, FILE_NAME);
@@ -170,27 +179,92 @@ public final class RouteStore {
     }
 
     /** Writes every route. Refuses while the file on disk failed to parse and nothing has been changed since, so a
-     *  half-downloaded file from a friend can't be replaced by an empty one behind the user's back. */
+     *  half-downloaded file from a friend can't be replaced by an empty one behind the user's back. The JSON snapshot is
+     *  built here; the file read, merge and write run on {@link SharedWriter}, never on the calling (client) thread. */
     public void save() {
         if (parseFailed) {
             LOGGER.warn("[AutoRoutes] Not saving {}: the file on disk could not be parsed (see the .broken backup)", FILE_NAME);
             return;
         }
+        Map<String, String> snap = new LinkedHashMap<>();
+        routes.forEach((k, r) -> snap.put(k, writeRoute(r).toString()));
+        Path file = routesFile();
+        SharedWriter.submit(() -> persist(file, snap));
+    }
+
+    /** Writer thread. When the file changed outside the game since this store last read or wrote it, routes this game
+     *  changed win, a route it deleted stays deleted, every other route takes the disk's version (put into memory by
+     *  {@link #adopt}, in place, so a running route is not stopped). */
+    private synchronized void persist(Path file, Map<String, String> snap) {
         try {
-            Path file = routesFile();
             Files.createDirectories(file.getParent());
+            Map<String, String> merged = new LinkedHashMap<>(snap);
+            Map<String, String> adopted = new LinkedHashMap<>();
+            java.util.List<String> removed = new ArrayList<>();
+            String text = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
+            if (text != null && (diskHash == null || diskHash != text.hashCode())) {
+                JsonObject disk = ConfigJson.getObject(JsonParser.parseString(text).getAsJsonObject(), "routes");
+                if (disk != null) {
+                    for (String key : disk.keySet()) {
+                        String name = cleanString(key, MAX_ROOM_NAME);
+                        JsonObject obj = ConfigJson.getObject(disk, key);
+                        boolean mine = snap.containsKey(name);
+                        if (name == null || obj == null || (mine ? !snap.get(name).equals(baseline.get(name))
+                                : baseline.containsKey(name) || merged.size() >= MAX_ROUTES)) {
+                            continue; // changed here, or deleted here: this game's version stands
+                        }
+                        Route r = routeFromJson(name, obj);
+                        String json = r == null ? null : writeRoute(r).toString();
+                        if (json != null && !json.equals(snap.get(name))) {
+                            merged.put(name, json);
+                            adopted.put(name, json);
+                        }
+                    }
+                    for (Map.Entry<String, String> e : snap.entrySet()) {
+                        if (!disk.has(e.getKey()) && e.getValue().equals(baseline.get(e.getKey()))) {
+                            merged.remove(e.getKey()); // untouched here, deleted outside the game
+                            removed.add(e.getKey());
+                        }
+                    }
+                }
+            }
             JsonObject root = new JsonObject();
             root.addProperty("version", FORMAT_VERSION);
             root.addProperty("note", "Auto Routes - one route per dungeon room, room-relative coordinates. Edit the nodes, then /ar reload.");
             JsonObject routesObj = new JsonObject();
-            for (Route route : routes.values()) {
-                routesObj.add(route.roomName(), writeRoute(route));
-            }
+            merged.forEach((k, v) -> routesObj.add(k, JsonParser.parseString(v)));
             root.add("routes", routesObj);
-            Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
-            LOGGER.info("[RouteStore] saved {} route(s) to {}", routes.size(), FILE_NAME);
+            String out = GSON.toJson(root);
+            Files.writeString(file, out, StandardCharsets.UTF_8);
+            diskHash = out.hashCode();
+            baseline.clear();
+            baseline.putAll(merged);
+            LOGGER.info("[RouteStore] saved {} route(s) to {}{}", merged.size(), FILE_NAME,
+                    adopted.isEmpty() && removed.isEmpty() ? "" : " (file changed outside the game: merged " + adopted.size() + " in, " + removed.size() + " out)");
+            if (!adopted.isEmpty() || !removed.isEmpty()) {
+                net.minecraft.client.Minecraft.getInstance().execute(() -> adopt(snap, adopted, removed));
+            }
         } catch (Exception e) {
             LOGGER.warn("[AutoRoutes] Failed to save {}", FILE_NAME, e);
+        }
+    }
+
+    /** Client thread: puts the disk's routes into memory unless this game changed that route since the snapshot. */
+    private void adopt(Map<String, String> snap, Map<String, String> adopted, java.util.List<String> removed) {
+        adopted.forEach((k, json) -> {
+            Route cur = routes.get(k);
+            if (cur == null ? !snap.containsKey(k) : writeRoute(cur).toString().equals(snap.get(k))) {
+                Route r = routeFromJson(k, JsonParser.parseString(json).getAsJsonObject());
+                if (r != null) {
+                    routes.put(k, r);
+                }
+            }
+        });
+        for (String k : removed) {
+            Route cur = routes.get(k);
+            if (cur != null && writeRoute(cur).toString().equals(snap.get(k))) {
+                routes.remove(k);
+            }
         }
     }
 
