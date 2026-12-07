@@ -27,6 +27,20 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
         return null;
     }
 
+    /** Rows a feature adds to the Mod section, each 20 high and 26 apart from {@code y} down: slot 0 above Skyblock Only,
+     *  1 below it, 2 at the section's end. */
+    public interface Rows {
+        List<AbstractWidget> at(int slot, int x, int y, int width);
+    }
+
+    public static Rows rows = (slot, x, y, width) -> List.of();
+
+    private static int addRows(List<AbstractWidget> widgets, int slot, int x, int y, int width) {
+        List<AbstractWidget> extra = rows.at(slot, x, y, width);
+        widgets.addAll(extra);
+        return y + 26 * extra.size();
+    }
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
@@ -38,13 +52,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Mod", false));
         y += 16;
 
-        widgets.add(SettingsButtonWidget.builder(updateNotifyText(), btn -> {
-                    var ucfg = com.killer560.hub.updatecheck.UpdateCheckConfig.getInstance();
-                    ucfg.setNotifyOnStart(!ucfg.isNotifyOnStart());
-                    ucfg.save();
-                    btn.setMessage(updateNotifyText());
-                }).bounds(contentX, y, contentWidth, 20).build());
-        y += 26;
+        y = addRows(widgets, 0, contentX, y, contentWidth);
 
         widgets.add(SettingsButtonWidget.builder(skyblockOnlyText(), btn -> {
                     com.killer560.hub.util.SkyblockGate.setEnabled(!com.killer560.hub.util.SkyblockGate.isEnabled());
@@ -52,9 +60,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // Themed Main Menu switch (also Menu Theme's Main Menu section).
-        widgets.add(com.killer560.hub.mainmenu.MainMenuSettings.themedSwitch(contentX, y, contentWidth, () -> { }));
-        y += 26;
+        y = addRows(widgets, 1, contentX, y, contentWidth);
 
         // Open Menu key: backslash by default; click, then press a key (Esc unbinds).
         widgets.add(SettingsButtonWidget.builder(listening == 2 ? Component.literal("Press any key...") : openMenuText(),
@@ -73,20 +79,7 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 26;
 
-        // The first-launch tour again.
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Replay Intro"), btn ->
-                        com.killer560.hub.intro.IntroLauncher.replay(com.killer560.hub.compat.McCompat.screen(
-                                net.minecraft.client.Minecraft.getInstance())))
-                .bounds(contentX, y, contentWidth, 20).build());
-        y += 26;
-
-        // What's New also opens from here, so it is reachable with the custom title screen off.
-        widgets.add(SettingsButtonWidget.builder(Component.literal("What's New"), btn ->
-                        com.killer560.hub.compat.McCompat.setScreen(net.minecraft.client.Minecraft.getInstance(),
-                                new com.killer560.hub.whatsnew.WhatsNewScreen(com.killer560.hub.compat.McCompat.screen(
-                                        net.minecraft.client.Minecraft.getInstance()))))
-                .bounds(contentX, y, contentWidth, 20).build());
-        y += 26;
+        y = addRows(widgets, 2, contentX, y, contentWidth);
 
         // Sweat Mode is the button at the top of Home only, not a row in Mod or HUD.
         y += 4;
@@ -192,11 +185,6 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
 
     private static Component globalScaleText() {
         return Component.literal("HUD Scale: §b" + Math.round(HudConfig.getInstance().getGlobalScale() * 100) + "%");
-    }
-
-    private static Component updateNotifyText() {
-        return Component.literal("Notify Me Of Updates: "
-                + (com.killer560.hub.updatecheck.UpdateCheckConfig.getInstance().isNotifyOnStart() ? "§aON" : "§cOFF"));
     }
 
     private static Component skyblockOnlyText() {

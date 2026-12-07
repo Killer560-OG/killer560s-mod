@@ -21,8 +21,11 @@ final class SettingTooltipsData {
                 + " in the Keywords box under the row)." + dim);
     }
 
+    /** Rows built from a feature's enum exist only in a jar that holds the feature. */
+    private static final boolean LEGACY = com.killer560.hub.modules.Modules.installed("legacy");
+
     static void register(Map<String, String> d) {
-        for (com.killer560.hub.clicksound.SoundEffect e : com.killer560.hub.clicksound.SoundEffect.values()) {
+        if (LEGACY) for (com.killer560.hub.clicksound.SoundEffect e : com.killer560.hub.clicksound.SoundEffect.values()) {
             d.put("sound effects/" + e.label.toLowerCase(java.util.Locale.ROOT), "Plays the sound you pick instead of the game's for "
                     + e.covers + ". Off by default; Default keeps the game's sound. Click the sound to step forward, right-click back.");
             d.put("sound effects/" + e.label.toLowerCase(java.util.Locale.ROOT) + " volume", "How loud the sound you picked is for "
@@ -216,7 +219,7 @@ final class SettingTooltipsData {
         d.put("slot text/show", "Always shows the text, only while the key is held, or hides it while the key is held. Left click goes forward, right click back.");
         d.put("slot text/key", "The key (or mouse button) for the Show setting. Click, then press the key. Backspace clears it.");
         d.put("slot text/skyblock only", "Only draw slot text on Hypixel Skyblock.");
-        for (com.killer560.hub.slottext.SlotTextType t : com.killer560.hub.slottext.SlotTextType.values()) {
+        if (LEGACY) for (com.killer560.hub.slottext.SlotTextType t : com.killer560.hub.slottext.SlotTextType.values()) {
             d.put("slot text/" + t.label.toLowerCase(java.util.Locale.ROOT), t.description);
         }
         d.put("compactor preview", "Hover a Personal Deletor and its tooltip shows a grid of the items it deletes. No need to open it.");
@@ -285,7 +288,7 @@ final class SettingTooltipsData {
         d.put("sound disabler/rain and thunder", "Rain (weather.rain) and lightning (entity.lightning_bolt.*).");
         d.put("sound disabler/skyblock weather", "On Skyblock only: the island weather Hypixel added in 2026 (Thunderstorm, Acid Rain, Hellstorm, Blizzard and the rest). Mutes every sound in the game's Weather category plus rain and lightning. Off by default. If a weather sound still plays, turn on Show Sound IDs, click its id in chat to copy it, and paste it into Custom Sound IDs. Hypixel's own Weather Menu (Professor Wynd, The Hub) also has a Weather Audio & Visuals toggle.");
         d.put("sound disabler/volume sliders", "Gives every sound row below a volume slider from 0% to 200% (100% is the game's own volume). A row that is switched on still mutes outright; the slider only matters while its row is off. Turning this off hides the sliders but keeps their values, and they apply only while it is on. Above 100% the sound plays as two copies at once: about twice the amplitude of the game's loudest single sound, still scaled by the game's own volume sliders, so it cannot go louder than two sources stacked (about 6 dB) and a quiet category volume stays quiet. Off by default.");
-        for (com.killer560.hub.sounddisabler.MutedSound s : com.killer560.hub.sounddisabler.MutedSound.values()) {
+        if (LEGACY) for (com.killer560.hub.sounddisabler.MutedSound s : com.killer560.hub.sounddisabler.MutedSound.values()) {
             d.put("sound disabler/" + s.label.toLowerCase(java.util.Locale.ROOT) + " volume", "The volume of this row's sounds, 0% to 200% in steps of 5 (0% plays nothing, 100% is untouched). Shown only while Volume Sliders is on; the value is kept while it is off. Above 100% the sound plays as two copies, so 200% is about twice the amplitude, not more.");
         }
         d.put("sound disabler/custom sounds", "Opens a list of every sound in the game (plus any sound the server played this session that the game does not know): search it, then mute a sound or set its volume from 0% to 200% (above 100% plays two copies, about twice the amplitude at most). Changed only shows the sounds you changed, Reset all clears every change (click twice). Applies only while Sound Disabler is on.");
@@ -1608,13 +1611,13 @@ final class SettingTooltipsData {
         // The Add dropdown's "+ <name>" buttons. Purse, Bits and the other currencies are both a line and a Chunked Stat,
         // so one wording that is right on either page.
         java.util.List<String> names = new java.util.ArrayList<>();
-        for (com.killer560.hub.scoreboard.ScoreboardEntry e : com.killer560.hub.scoreboard.ScoreboardEntry.values()) {
+        if (LEGACY) for (com.killer560.hub.scoreboard.ScoreboardEntry e : com.killer560.hub.scoreboard.ScoreboardEntry.values()) {
             names.add(e.label);
         }
-        for (com.killer560.hub.scoreboard.ScoreboardEvent e : com.killer560.hub.scoreboard.ScoreboardEvent.values()) {
+        if (LEGACY) for (com.killer560.hub.scoreboard.ScoreboardEvent e : com.killer560.hub.scoreboard.ScoreboardEvent.values()) {
             names.add(e.label);
         }
-        for (com.killer560.hub.scoreboard.ChunkedStat s : com.killer560.hub.scoreboard.ChunkedStat.values()) {
+        if (LEGACY) for (com.killer560.hub.scoreboard.ChunkedStat s : com.killer560.hub.scoreboard.ChunkedStat.values()) {
             names.add(s.label);
         }
         for (String n : names) {
@@ -2844,7 +2847,7 @@ final class SettingTooltipsData {
         d.put("chat keybinds/burning", "Adds a shortcut that queues the Burning Kuudra tier.");
         d.put("chat keybinds/fiery", "Adds a shortcut that queues the Fiery Kuudra tier.");
         d.put("chat keybinds/infernal", "Adds a shortcut that queues the Infernal Kuudra tier.");
-        for (com.killer560.hub.commandshortcuts.CommandShortcutsFeature.Group g
+        if (LEGACY) for (com.killer560.hub.commandshortcuts.CommandShortcutsFeature.Group g
                 : com.killer560.hub.commandshortcuts.CommandShortcutsFeature.Group.values()) {
             String k = "chat keybinds/" + SettingTooltips.key(g.label);
             StringBuilder sends = new StringBuilder();
@@ -3148,7 +3151,7 @@ final class SettingTooltipsData {
         d.put("auto kick/floor source", "Where the queued floor comes from. Detect Queued reads the floor and Master Mode you queue in Party Finder (only Party Finder); until you have queued one it uses Last Run. Last Run is the floor of the last run you were in. Fixed uses Fixed Floor.");
         d.put("auto kick/fixed floor", "The floor Auto Kick judges joiners on while Floor Source is Fixed.");
         d.put("auto kick/populate my times from api", "Sets each floor's limit to your S+ PB on it + 20 s, rounded to the slider's step; floors you have no PB on and the floor switches are left alone. /autokick populate <name> uses someone else's.");
-        for (com.killer560.hub.autokick.AutoKickConfig.Floor f : com.killer560.hub.autokick.AutoKickConfig.Floor.values()) {
+        if (LEGACY) for (com.killer560.hub.autokick.AutoKickConfig.Floor f : com.killer560.hub.autokick.AutoKickConfig.Floor.values()) {
             d.put("auto kick/" + f.label().toLowerCase(java.util.Locale.ROOT), "The slowest time (S+ or S, per Judge By) on "
                     + f.label() + " a Party Finder joiner may have; slower, or none at all, is kicked.");
             d.put("auto kick/" + f.name().toLowerCase(java.util.Locale.ROOT), "Whether Auto Kick judges joiners on "

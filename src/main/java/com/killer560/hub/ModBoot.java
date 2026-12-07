@@ -74,6 +74,10 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.compat.McRender.registerTextWidths();
         if (Modules.installed("legacy")) {
             new Killer560ModClient().onInitializeClient();
+        } else {
+            // The feature set polls the Open Menu key in its own tick handler; without it core does.
+            ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ModScreen.checkOpenKey",
+                    com.killer560.hub.gui.ModScreen::checkOpenKey));
         }
         // Modules last: their registration order is Fabric's entrypoint order, after every feature (docs/MODULES.md).
         Modules.loadEntrypoints();

@@ -26,6 +26,10 @@ final class LegacyHooks {
         LegacyActivities.install();
         LegacyAutoHooks.install();
         com.killer560.hub.playerstats.StatsHudImpl.install();
+        com.killer560.hub.gui.tab.MenuCategories.legacyCards = out -> com.killer560.hub.gui.tab.LegacyMenu.categories(out);
+        com.killer560.hub.gui.tab.HomeTab.extraCards = cards -> com.killer560.hub.gui.tab.LegacyMenu.homeCards(cards);
+        com.killer560.hub.gui.tab.HomeMainTab.rows = (slot, x, y, width) ->
+                com.killer560.hub.gui.tab.LegacyMenu.homeRows(slot, x, y, width);
         UiHooks.fontVersion = () -> com.killer560.hub.fonts.FontConfig.version();
         UiHooks.glyphGeneration = () -> com.killer560.hub.livemap.MapDrawCache.fontGeneration();
         UiHooks.hidesCheatUi = () -> com.killer560.hub.streamer.StreamerMode.hidesCheatUi();

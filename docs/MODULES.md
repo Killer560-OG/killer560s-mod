@@ -277,3 +277,28 @@ come out of `MenuCategories`, the folder tab (`HudElementsTab`, `DisplayTab`, `G
 - `compare-jars.py` accepts a different `fabric.mod.json` only when it equals the plain one without the
   `killer560smod:module` entrypoints. Testkit `1206-module-alone` boots a `-Pmodules=core,<id>` jar and builds its cards
   (SKIP on a full jar).
+
+## The menu without the feature set (modsplit-coremenu-1206)
+
+Core's menu names no feature tab, so a jar without legacy opens it (`-Pmodules=core` shows Home and Profiles). Ownership:
+legacy claims the package `gui/tab` (a longer claim than core's `gui`), and core claims its own tabs there by class name
+(`BaseTab`, `FolderTab`, `CategoryTab`, `CollapsibleSection`, `KeyCaptureTab`, `MenuCategories`, `HomeTab`, `HomeMainTab`,
+`DescriptionsTab`, `BanReportTab`, `CrashReportTab`, `CorrectionAlarmTab`, `ModulesTab`, `ProfilesTab`). A feature module
+still claims its tab class in its own descriptor, which wins over both. A new tab in `gui/tab` is legacy's unless a
+descriptor claims it; a core tab that names a feature class shows up as `core -> legacy` in modcheck.
+
+- `MenuCategories.build()` makes Home, then each category that has a card from `MenuCategories.legacyCards` or from a
+  module's `ctx.card`, then Profiles. A category nobody fills is left out (in a full jar all are filled).
+- `gui/tab/LegacyMenu` (legacy) holds what `MenuCategories` used to: the old folders regrouped into categories
+  (`categories`), Home's feature cards (`homeCards`, by position; `HomeTab.buildTabs` lists every position) and the
+  feature rows of Home's Mod section (`homeRows` through `HomeMainTab.rows`: Notify Me Of Updates, Themed Main Menu,
+  Replay Intro, What's New). `LegacyHooks.install()` sets the three hooks with lambdas. A Home feature that becomes a
+  module (Click Sounds, Discord Rich Presence, Auto Update, Menu Theme, Streamer Mode) takes its `homeCards` line along.
+- `BaseTab.isMenuThemePage()` replaces ModScreen's `instanceof MenuThemeTab`. The Open Menu key's poll is
+  `ModScreen.checkOpenKey`; the feature set calls it from its tick handler as before, and `ModBoot` registers it only in
+  a jar without legacy.
+- Home shows a Modules card (`ModulesTab`, the module ids in the jar) only when `Modules.full()` is false, so a full
+  jar and a testing jar are unchanged.
+
+Still missing in a jar without legacy: the `/killer560` command (Command Prefix is a feature), the Edit HUD key, and
+the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme page). Testkit 1206-core-menu.

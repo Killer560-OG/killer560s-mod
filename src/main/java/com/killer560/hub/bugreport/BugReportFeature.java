@@ -282,9 +282,11 @@ public final class BugReportFeature {
     private static void addContent(java.util.Map<String, String> files) {
         List<Path> content = new ArrayList<>();
         try {
-            content.add(com.killer560.hub.ap3.Ap3Store.file());
-            content.add(com.killer560.hub.dungeonextras.BreakerAuraStore.file());
-            content.add(com.killer560.hub.autoroutes.RouteStore.routesFile());
+            if (com.killer560.hub.modules.Modules.installed("legacy")) {
+                content.add(com.killer560.hub.ap3.Ap3Store.file());
+                content.add(com.killer560.hub.dungeonextras.BreakerAuraStore.file());
+                content.add(com.killer560.hub.autoroutes.RouteStore.routesFile());
+            }
             content.add(ModPaths.config("killer560smod-waypointroutes-routes.json"));
             content.add(ModPaths.config("killer560smod-etherwarp-waypoints.json"));
         } catch (Exception e) {

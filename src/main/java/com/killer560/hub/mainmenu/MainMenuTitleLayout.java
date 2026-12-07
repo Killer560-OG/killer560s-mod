@@ -347,8 +347,7 @@ public final class MainMenuTitleLayout {
                     && com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()) {
                 if (modsList == null) {
                     modsList = new ModsButton(cx - COLUMN_WIDTH / 2, oldRowY, COLUMN_WIDTH, ROW_HEIGHT,
-                            Component.literal("Mods"), btn -> McCompat.setScreen(Minecraft.getInstance(),
-                                    new com.killer560.hub.modlist.ModsScreen(screen)));
+                            Component.literal("Mods"), btn -> com.killer560.hub.modlist.ModsScreen.open(screen));
                     widgets.add(widgets.indexOf(modSettings) + 1, modsList);
                 }
                 modsList.visible = true;
@@ -520,7 +519,7 @@ public final class MainMenuTitleLayout {
             Button sim = vanillaButton("Dungeon Sim", btn -> McCompat.setScreen(mc, com.killer560.hub.roomsim.SimMenuScreen.open(parent)));
             Button settings = vanillaButton("Mod Settings", btn -> McCompat.setScreen(mc, new com.killer560.hub.gui.ModScreen(parent)));
             Button news = vanillaButton("What's New", btn -> McCompat.setScreen(mc, new com.killer560.hub.whatsnew.WhatsNewScreen(parent)));
-            Button mods = modMenu || !(com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()) ? null : vanillaButton("Mods", btn -> McCompat.setScreen(mc, new com.killer560.hub.modlist.ModsScreen(parent)));
+            Button mods = modMenu || !(com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()) ? null : vanillaButton("Mods", btn -> com.killer560.hub.modlist.ModsScreen.open(parent));
             Button swap = vanillaButton(swapLabel(mc.font), btn -> McCompat.setScreen(mc,
                     new com.killer560.hub.accounts.gui.AccountSwitcherScreen(parent)));
             if (swap.getMessage().getString().equals("Swap Accounts")) {

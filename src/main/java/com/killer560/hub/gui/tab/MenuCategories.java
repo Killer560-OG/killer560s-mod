@@ -1,8 +1,8 @@
 package com.killer560.hub.gui.tab;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -10,9 +10,9 @@ import java.util.Map;
  * The Option A menu's categories: Home, Dungeons, Mining, Foraging, HUD, Chat, Items, Social, Cosmetics, Misc, then Profiles.
  * Favorites sits after Home in the sidebar but is not a category.
  *
- * <p>The feature tabs are still made by the old category folders ({@link DungeonTab}, {@link HudElementsTab}, ...), which keep every
- * {@code CHEAT_FEATURES_ENABLED} gate; this class only regroups them. Each leaf remembers its old category ({@link #legacyCategory})
- * because category-scoped tooltip keys ("dungeon/mode", "hud elements/scale") use those names.
+ * <p>This class names no feature tab: the cards come from {@link #legacyCards} (the feature set, {@code LegacyMenu}) and from
+ * modules, and a category nobody fills is left out. Each leaf remembers its old category ({@link #legacyCategory}) because
+ * category-scoped tooltip keys ("dungeon/mode", "hud elements/scale") use those names.
  *
  * <p>Inside a category legit sections come first, then cheat-only ones, each run alphabetical ({@link #cheatLast}).
  */
@@ -29,75 +29,31 @@ public final class MenuCategories {
     public static final String HOME = "Home";
     public static final String PROFILES = "Profiles";
 
-    /** The top-level list: Home, the eight categories, Profiles. */
+    /** The categories after Home with their sidebar icons. One is shown only while something supplies a card for it. */
+    private static final String[][] CATEGORIES = {{"Dungeons", "⚔"}, {"Mining", "⛏"}, {"Foraging", "☘"},
+            {"HUD", "▣"}, {"Chat", "✉"}, {"Items", "◆"}, {"Social", "☺"}, {"Cosmetics", "✦"}, {"Misc", "⚙"}};
+
+    /** The feature set's cards per category (it records their old folder names through {@link #remember}). */
+    public static java.util.function.Consumer<Map<String, List<BaseTab>>> legacyCards = byCategory -> { };
+
+    /** The top-level list: Home, every category that has a card, Profiles. */
     public static List<BaseTab> build() {
         LEGACY.clear();
         HomeTab home = new HomeTab();
         ProfilesTab profiles = new ProfilesTab();
-        FolderTab general = new GeneralTab();
-        FolderTab display = new DisplayTab();
-        FolderTab chat = new ChatTab();
-        FolderTab social = new SocialTab();
-        FolderTab cosmetics = new CosmeticsCategoryTab();
-        FolderTab items = new ItemsTab();
-        FolderTab hud = new HudElementsTab();
-        FolderTab helpers = new HelpersTab();
-        FolderTab dungeon = new DungeonTab();
-        List<FolderTab> folders = List.of(general, display, chat, social, cosmetics, items, hud, helpers, dungeon);
         remember(home, home.name);
         remember(profiles, profiles.name);
-        for (FolderTab t : folders) {
-            remember(t, t.name);
-        }
-
-        Map<Class<?>, BaseTab> pool = new LinkedHashMap<>();
-        for (FolderTab f : folders) {
-            for (BaseTab sub : f.subTabs()) {
-                pool.put(sub.getClass(), sub);
-            }
-        }
-
-        List<BaseTab> dungeons = take(pool, dungeon.subTabs());
-        List<BaseTab> hudList = new ArrayList<>();
-        // Gather the HUD tabs; the order they are shown in is the alphabetical one cheatLast gives every category.
-        for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class, StorageOverlayTab.class,
-                SpringBootsTab.class, HidePlayersTab.class, ObjectHiderTab.class,
-                GifPlayerTab.class, DvdTab.class)) {
-            BaseTab t = pool.remove(c);
-            if (t != null) {
-                hudList.add(t);
-            }
-        }
-        hudList.addAll(take(pool, hud.subTabs()));
-        List<BaseTab> chatList = take(pool, chat.subTabs());
-        List<BaseTab> itemsList = take(pool, items.subTabs());
-        BaseTab rarity = pool.remove(ItemRarityTab.class);
-        if (rarity != null) {
-            itemsList.add(rarity);
-        }
-        List<BaseTab> socialList = take(pool, social.subTabs());
-        List<BaseTab> cosmeticsList = take(pool, cosmetics.subTabs());
-        List<BaseTab> misc = new ArrayList<>();
-        misc.addAll(take(pool, general.subTabs()));
-        misc.addAll(take(pool, display.subTabs()));
-        misc.addAll(take(pool, helpers.subTabs()));
+        Map<String, List<BaseTab>> legacy = new HashMap<>();
+        legacyCards.accept(legacy);
 
         List<BaseTab> top = new ArrayList<>();
         top.add(home);
-        top.add(new CategoryTab("Dungeons", "⚔", cheatLast(withModules(dungeons, "Dungeons"))));
-        // Mining and Foraging exist only while their modules supply cards.
-        for (String[] c : new String[][]{{"Mining", "⛏"}, {"Foraging", "☘"}}) {
-            List<BaseTab> cards = withModules(List.of(), c[0]);
+        for (String[] c : CATEGORIES) {
+            List<BaseTab> cards = withModules(legacy.getOrDefault(c[0], List.of()), c[0]);
             if (!cards.isEmpty()) {
                 top.add(new CategoryTab(c[0], c[1], cheatLast(cards)));
             }
         }
-        top.add(new CategoryTab("HUD", "▣", cheatLast(withModules(hudList, "HUD"))));
-        top.add(new CategoryTab("Chat", "✉", cheatLast(withModules(chatList, "Chat"))));
-        top.add(new CategoryTab("Items", "◆", cheatLast(withModules(itemsList, "Items"))));
-        top.add(new CategoryTab("Social", "☺", cheatLast(withModules(socialList, "Social"))));
-        top.add(new CategoryTab("Cosmetics", "✦", cheatLast(withModules(cosmeticsList, "Cosmetics"))));
-        top.add(new CategoryTab("Misc", "⚙", cheatLast(withModules(misc, "Misc"))));
         top.add(profiles);
         relink(top);
         return top;
@@ -153,23 +109,13 @@ public final class MenuCategories {
         return s != null ? s : category(tab).name;
     }
 
-    private static void remember(BaseTab tab, String category) {
+    static void remember(BaseTab tab, String category) {
         LEGACY.putIfAbsent(tab, category);
         if (tab instanceof FolderTab f) {
             for (BaseTab sub : f.subTabs()) {
                 remember(sub, category);
             }
         }
-    }
-
-    private static List<BaseTab> take(Map<Class<?>, BaseTab> pool, List<BaseTab> order) {
-        List<BaseTab> out = new ArrayList<>();
-        for (BaseTab t : order) {
-            if (pool.remove(t.getClass()) != null) {
-                out.add(t);
-            }
-        }
-        return out;
     }
 
     /** The one ordering rule: in a category legit tabs first, then cheat-only, each run alphabetical by display name ignoring case. */

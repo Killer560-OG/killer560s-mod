@@ -264,6 +264,29 @@ public class ModScreen extends Screen {
         }
     }
 
+    private static boolean openKeyWasDown;
+    private static boolean openKeyTypingLastTick;
+
+    /** The Open Menu key (backslash by default), polled each tick: opens the menu in game with no screen open and not
+     *  while typing (the same typing rule as the Edit HUD key). */
+    public static void checkOpenKey(Minecraft client) {
+        int code = com.killer560.hub.hud.HudConfig.getInstance().getOpenMenuKeyCode();
+        if (code == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
+            openKeyWasDown = false;
+            return;
+        }
+        boolean down = com.killer560.hub.util.KeyUtil.isKeyDown(client.getWindow(), code);
+        boolean typing = com.killer560.hub.util.TypingDetector.isTyping(client);
+        boolean typedLastTick = openKeyTypingLastTick;
+        openKeyTypingLastTick = typing;
+        if (down && !openKeyWasDown && McCompat.screen(client) == null && !typing && !typedLastTick && client.level != null) {
+            client.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
+            McCompat.setScreen(client, new ModScreen(null));
+        }
+        openKeyWasDown = down;
+    }
+
     private static void ensureTabs() {
         if (tabs == null) {
             FeatureCards.clear();
@@ -1116,7 +1139,7 @@ public class ModScreen extends Screen {
         List<BaseTab> legit = new ArrayList<>();
         List<BaseTab> cheat = new ArrayList<>();
         for (BaseTab s : folder.subTabs()) {
-            if (cat instanceof HomeTab && s instanceof com.killer560.hub.gui.tab.MenuThemeTab) {
+            if (cat instanceof HomeTab && s.isMenuThemePage()) {
                 continue; // killer560, 2026-10-13: set from Home's Menu Theme row; Customize... still opens its drawer
             }
             if (hiddenByStreamer(s)) {
@@ -3293,7 +3316,7 @@ public class ModScreen extends Screen {
                     rebuild();
                 } else {
                     for (BaseTab leaf : allLeaves()) {
-                        if (leaf instanceof com.killer560.hub.gui.tab.MenuThemeTab) {
+                        if (leaf.isMenuThemePage()) {
                             openFeature = leaf;
                             scrollOffset = 0;
                             rebuild();

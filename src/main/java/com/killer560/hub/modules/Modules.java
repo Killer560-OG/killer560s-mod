@@ -52,17 +52,31 @@ public final class Modules {
         return Installed.IDS == null || Installed.IDS.contains(id);
     }
 
+    /** False only in a jar assembled from a pick of modules. */
+    public static boolean full() {
+        return Installed.IDS == null || Installed.FULL;
+    }
+
+    /** The module ids in this jar; empty in a jar the assembler did not write. */
+    public static java.util.Set<String> installedIds() {
+        return Installed.IDS == null ? java.util.Set.of() : Installed.IDS;
+    }
+
     /** The assembler's module list, read on first use. */
     private static final class Installed {
-        static final java.util.Set<String> IDS = read();
+        static final com.google.gson.JsonObject JSON = read();
+        static final java.util.Set<String> IDS = JSON == null ? null : JSON.getAsJsonObject("modules").keySet();
+        static final boolean FULL = JSON != null && JSON.has("full") && JSON.get("full").getAsBoolean();
 
-        private static java.util.Set<String> read() {
+        private static com.google.gson.JsonObject read() {
             try (java.io.InputStream in = Modules.class.getResourceAsStream("/" + com.killer560.hub.modules.pack.ModulePack.INSTALLED)) {
                 if (in == null) {
                     return null;
                 }
-                return com.google.gson.JsonParser.parseString(new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
-                        .getAsJsonObject().getAsJsonObject("modules").keySet();
+                com.google.gson.JsonObject o = com.google.gson.JsonParser.parseString(
+                        new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                o.getAsJsonObject("modules").keySet();
+                return o;
             } catch (java.io.IOException | RuntimeException e) {
                 LOGGER.error("Could not read the installed module list; treating every module as installed", e);
                 return null;

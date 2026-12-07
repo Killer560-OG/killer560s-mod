@@ -355,6 +355,44 @@ public final class ProfileManager {
     /** Every config's {@code load()}, nothing else. Returns the failures. */
     private static int reloadConfigsOnly() {
         Runnable[] loaders = {
+                com.killer560.hub.util.CorrectionAlarmConfig::load,
+                com.killer560.hub.macrostop.MacroStopConfig::load,
+                com.killer560.hub.bugreport.BugReportConfig::load,
+                com.killer560.hub.banreport.BanReportConfig::load,
+                com.killer560.hub.crashreport.CrashReportConfig::load,
+                com.killer560.hub.gui.MenuConfig::load,
+                com.killer560.hub.gui.ModuleKeybinds::load,
+                com.killer560.hub.gui.DescriptionConfig::load,
+                com.killer560.hub.gui.RecentColours::load,
+                com.killer560.hub.gui.ScreenThemes::load,
+                com.killer560.hub.hud.HudTextStyle::load,
+                com.killer560.hub.util.SkyblockGate::reload,
+                com.killer560.hub.hud.HudConfig::load,
+        };
+        int failed = run(loaders, "A config failed to reload after applying a profile");
+        if (com.killer560.hub.modules.Modules.installed("legacy")) {
+            failed += run(legacyLoaders(), "A config failed to reload after applying a profile");
+        }
+        return failed + com.killer560.hub.modules.Modules.runConfigLoaders();
+    }
+
+    private static int run(Runnable[] steps, String warning) {
+        int failed = 0;
+        for (Runnable step : steps) {
+            try {
+                step.run();
+            } catch (Throwable t) {
+                failed++;
+                LOGGER.warn("[Profiles] " + warning, t);
+            }
+        }
+        return failed;
+    }
+
+    /** The loaders of features outside core. Its own method: a method reference to a class the jar lacks fails
+     *  where the array is built, so a jar without legacy never runs this. */
+    private static Runnable[] legacyLoaders() {
+        return new Runnable[]{
                 com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig::load,
                 com.killer560.hub.autokick.AutoKickConfig::load,
                 com.killer560.hub.autoclosechest.AutoCloseChestConfig::load,
@@ -364,13 +402,8 @@ public final class ProfileManager {
                 com.killer560.hub.autoanvil.AutoAnvilConfig::load,
                 com.killer560.hub.autoclear.AutoClearConfig::load,
                 com.killer560.hub.autosecret.AutoSecretConfig::load,
-                com.killer560.hub.util.CorrectionAlarmConfig::load,
-                com.killer560.hub.macrostop.MacroStopConfig::load,
                 com.killer560.hub.bazaarflip.BazaarFlipConfig::load,
                 com.killer560.hub.ahflip.AhFlipConfig::load,
-                com.killer560.hub.bugreport.BugReportConfig::load,
-                com.killer560.hub.banreport.BanReportConfig::load,
-                com.killer560.hub.crashreport.CrashReportConfig::load,
                 com.killer560.hub.sharesite.ShareToWebsiteConfig::load,
                 com.killer560.hub.intro.IntroConfig::load,
                 com.killer560.hub.invsort.InventorySorterConfig::load,
@@ -378,15 +411,10 @@ public final class ProfileManager {
                 com.killer560.hub.updatecheck.UpdateCheckConfig::load,
                 com.killer560.hub.autoupdate.AutoUpdateConfig::load,
                 com.killer560.hub.cringe.CringeConfig::load,
-                com.killer560.hub.gui.MenuConfig::load,
-                com.killer560.hub.gui.ModuleKeybinds::load,
                 com.killer560.hub.clicksound.ClickSoundConfig::load,
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
                 com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
                 com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
-                com.killer560.hub.gui.DescriptionConfig::load,
-                com.killer560.hub.gui.RecentColours::load,
-                com.killer560.hub.gui.ScreenThemes::load,
                 // The Themes tab's Font setting.
                 com.killer560.hub.fonts.FontConfig::load,
                 // Each menu theme's music, font and main menu background.
@@ -411,12 +439,10 @@ public final class ProfileManager {
                 com.killer560.hub.arrowalign.ArrowAlignConfig::load,
                 com.killer560.hub.secrettrigger.SecretTriggerbotConfig::load,
                 com.killer560.hub.doorhelpers.DoorHelpersConfig::load,
-                com.killer560.hub.hud.HudTextStyle::load,
                 com.killer560.hub.spotify.SpotifyHudConfig::load,
                 com.killer560.hub.spotify.SpotifyControlsConfig::load,
                 com.killer560.hub.scoreboard.CustomScoreboardConfig::load,
                 com.killer560.hub.profileviewer.ProfileViewerConfig::load,
-                com.killer560.hub.util.SkyblockGate::reload,
                 com.killer560.hub.bloodcamp.BloodCampConfig::load,
                 com.killer560.hub.boss.LividSolverConfig::load,
                 com.killer560.hub.partycommands.PartyCommandsConfig::load,
@@ -474,7 +500,6 @@ public final class ProfileManager {
                 com.killer560.hub.packdisabler.PackDisablerConfig::load,
                 com.killer560.hub.gifplayer.GifPlayerConfig::load,
                 com.killer560.hub.helditem.HeldItemConfig::load,
-                com.killer560.hub.hud.HudConfig::load,
                 com.killer560.hub.i4sensors.I4SensorsConfig::load,
                 com.killer560.hub.inventoryhud.InventoryHudConfig::load,
                 com.killer560.hub.armorhud.ArmorHudConfig::load,
@@ -595,22 +620,17 @@ public final class ProfileManager {
                 com.killer560.hub.roomsim.SimRoomFilters::reloadAll,
                 com.killer560.hub.bosssim.BossStartScreen::reload,
         };
-        int failed = 0;
-        for (Runnable loader : loaders) {
-            try {
-                loader.run();
-            } catch (Throwable t) {
-                failed++;
-                LOGGER.warn("[Profiles] A config failed to reload after applying a profile", t);
-            }
-        }
-        return failed + com.killer560.hub.modules.Modules.runConfigLoaders();
     }
 
     /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
     private static int refreshDerivedState() {
-        int failed = 0;
-        Runnable[] refreshers = {
+        int failed = com.killer560.hub.modules.Modules.installed("legacy")
+                ? run(legacyRefreshers(), "A feature failed to refresh after applying a profile") : 0;
+        return failed + com.killer560.hub.modules.Modules.runDerived();
+    }
+
+    private static Runnable[] legacyRefreshers() {
+        return new Runnable[]{
                 // Loaded GIF textures + their HUD elements are synced to GifPlayerConfig's enabled files.
                 com.killer560.hub.gifplayer.GifPlayerFeature::reload,
                 // A theme's imported main menu background (killer560smod-menu-themebackgrounds) is read again when next drawn.
@@ -631,15 +651,6 @@ public final class ProfileManager {
                 com.killer560.hub.fonts.FontChoices::rescan,
                 com.killer560.hub.fonts.CustomFonts::markDirty,
         };
-        for (Runnable refresher : refreshers) {
-            try {
-                refresher.run();
-            } catch (Throwable t) {
-                failed++;
-                LOGGER.warn("[Profiles] A feature failed to refresh after applying a profile", t);
-            }
-        }
-        return failed + com.killer560.hub.modules.Modules.runDerived();
     }
 
 
@@ -1184,7 +1195,7 @@ public final class ProfileManager {
         if (autoSaveExecutor != null) return;
         // Once per instance (a marker file after): every profile's old copy of shared content joins the live files, and
         // the stores that may already hold the old live copy read again.
-        if (SharedContent.mergeOnce(PROFILES_DIR) > 0) {
+        if (SharedContent.mergeOnce(PROFILES_DIR) > 0 && com.killer560.hub.modules.Modules.installed("legacy")) {
             runOnClientThread(() -> {
                 for (Runnable r : new Runnable[]{com.killer560.hub.ap3.Ap3Store::reload,
                         com.killer560.hub.dungeonextras.BreakerAuraStore::reload,

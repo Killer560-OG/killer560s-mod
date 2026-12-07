@@ -1,6 +1,6 @@
 {
   "id": "kickrejoin",
-  "name": "Kick Rejoin",
+  "name": "Kick Rejoin Timer",
   "kind": "feature",
   "cheat": false,
   "category": "Misc",

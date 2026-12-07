@@ -133,6 +133,11 @@ public abstract class BaseTab {
     public abstract List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth,
                                                         Runnable requestRebuild);
 
+    /** True for the Menu Theme page: Home shows it as its own row instead of a card, and that row's Customize opens it. */
+    public boolean isMenuThemePage() {
+        return false;
+    }
+
     /** Whether the tab exists only in the cheat jar; its title is drawn red. Override to return true. */
     public boolean isCheatOnly() {
         return false;

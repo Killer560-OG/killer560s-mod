@@ -7,7 +7,7 @@
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": ["*"],
+    "packages": ["*", "gui/tab"],
     "except": "core",
     "classes": ["gui/CapeDesignerScreen", "gui/profit/ProfitSources", "gui/profit/FloorRates",
                 "gui/profit/BestFloorProfitScreen", "gui/profit/ExperimentsProfitScreen",

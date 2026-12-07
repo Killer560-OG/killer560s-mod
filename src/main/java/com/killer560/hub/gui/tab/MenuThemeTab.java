@@ -34,6 +34,11 @@ public class MenuThemeTab extends BaseTab {
     }
 
     @Override
+    public boolean isMenuThemePage() {
+        return true;
+    }
+
+    @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         MenuConfig cfg = MenuConfig.getInstance();

@@ -63,7 +63,7 @@ public abstract class PauseMenuIconRowMixin {
                 Optional<? extends Holder<Dialog>> extra = getCustomAdditions();
                 boolean links = extra.isPresent() && extra.get().is(Dialogs.SERVER_LINKS);
                 Button mods = Button.builder(Component.literal("Mods"),
-                        b -> McCompat.setScreen(Minecraft.getInstance(), new ModsScreen(self))).width(links ? 98 : 204).build();
+                        b -> ModsScreen.open(self)).width(links ? 98 : 204).build();
                 if (links) {
                     killer560smod$pendingMods = mods;
                 } else {

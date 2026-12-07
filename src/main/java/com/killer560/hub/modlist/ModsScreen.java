@@ -84,6 +84,12 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
     /** The selected mod's name, version, id and authors lines, fitted once per selection. */
     private FormattedCharSequence[] head = new FormattedCharSequence[0];
 
+    /** Opens the list over {@code parent}. Other modules call this, never the constructor: a class that hands a new
+     *  ModsScreen on as a Screen is verified against this class, so it cannot load in a jar without the module. */
+    public static void open(Screen parent) {
+        McCompat.setScreen(Minecraft.getInstance(), new ModsScreen(parent));
+    }
+
     public ModsScreen(Screen parent) {
         super(Component.literal("Mods"));
         this.parent = parent;

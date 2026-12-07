@@ -72,7 +72,8 @@ public final class ConfineMouseFeature {
         Screen screen = McCompat.screen(client);
         return decide(cfg.isEnabled(), isBorderless(client), client.isWindowActive(),
                 client.level != null && client.player != null, cfg.isOnlyInDungeons(),
-                cfg.isOnlyInDungeons() && com.killer560.hub.secrets.DungeonState.isInDungeon(),
+                cfg.isOnlyInDungeons() && com.killer560.hub.modules.Modules.installed("legacy")
+                        && com.killer560.hub.secrets.DungeonState.isInDungeon(),
                 screen != null, screen instanceof ChatScreen);
     }
 
