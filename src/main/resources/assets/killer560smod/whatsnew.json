@@ -50,7 +50,8 @@
      "AP3: a Blink Charge begun under a terminal now always keeps its bank for the release behind it (about 1 run in 30 dropped the full bank and the release fired nothing). Blink Charge: a paused tick that cannot bank (a full bank, an in-place server re-sync) goes out as a bare tick instead of moving you, and a turn back to the look the server already has no longer repeats the look.",
      "Secret Aura and other block-clicking automation no longer draw an anticheat flag for a repeated turn after a teleport while you right click every tick",
      "Interactive Map: with Ticks Between Etherwarps above 1, a hop that left a tick late no longer lets the next one follow a tick too soon. Dungeon sim /help lists /loadouts and /class",
-     "Auto Clear no longer stands still for good in an unsolved Teleport Maze or Boulder room (it walks out through the door), and it no longer picks a kill spot or a Hyperion hop landing inside a trap room or the Teleport Maze."
+     "Auto Clear no longer stands still for good in an unsolved Teleport Maze or Boulder room (it walks out through the door), and it no longer picks a kill spot or a Hyperion hop landing inside a trap room or the Teleport Maze.",
+     "Testkit: the Secret Aura same-tick lever cases clear the aura's run memory first, and the lost warp case accepts a retry that lands on another block of the same tile"
     ]
    }
   ]
