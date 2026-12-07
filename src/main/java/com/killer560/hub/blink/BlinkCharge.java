@@ -1228,6 +1228,14 @@ public final class BlinkCharge {
         }
     }
 
+    /**
+     * How far a full bank can carry him, plus 3 blocks: a change inside it shown before GrimAC has it puts the shot
+     * through blocks GrimAC still has. Sprint-jump pace (3.6 blocks a tick per point of movement speed).
+     */
+    public static double shotReach(LocalPlayer player) {
+        return 3.0 + 20 * 3.6 * player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+    }
+
     /** Whether a block change near him waits for its ping's answer (Charge holding answers, no teleport hold). */
     public static boolean deferBlocks() {
         // Nothing to wait for when no answer is held: GrimAC has the ping before the change answered already.

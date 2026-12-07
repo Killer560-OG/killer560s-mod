@@ -266,7 +266,7 @@ public abstract class BlinkPacketListenerMixin {
         }
     }
 
-    /** Within 3 blocks of his box, and its collision changes from what the client has there now. */
+    /** Within a shot's reach of his box, and its collision changes from what the client has there now. */
     @Unique
     private static boolean killer560smod$blink$bumps(net.minecraft.core.BlockPos pos,
             net.minecraft.world.level.block.state.BlockState next) {
@@ -274,7 +274,8 @@ public abstract class BlinkPacketListenerMixin {
         if (player == null || pos == null || next == null || player.level() == null) {
             return false;
         }
-        if (!player.getBoundingBox().inflate(3.0).intersects(new net.minecraft.world.phys.AABB(pos))) {
+        if (!player.getBoundingBox().inflate(com.killer560.hub.blink.BlinkCharge.shotReach(player))
+                .intersects(new net.minecraft.world.phys.AABB(pos))) {
             return false;
         }
         var level = player.level();
