@@ -145,6 +145,8 @@ public final class SimHelp {
                 Line.cmd("/simitem", "Open the item toolkit (also /item, /items).", true, "simitem", "item", "items"),
                 Line.cmd("/wardrobe", "Armor sets: click one to wear it (also /wd).", true, "wardrobe", "wd"),
                 Line.cmd("/stats", "Your equipment and numbers (also /equipment, /eq).", true, "stats", "equipment", "eq"),
+                Line.cmd("/loadouts", "Your loadouts menu.", true, "loadouts"),
+                Line.cmd("/class [name]", "Pick your dungeon class: healer, mage, berserk, archer or tank.", true, "class"),
                 Line.cmd("/simloadout [save|apply|clear|auto]", "Save, restore or clear your hotbar.", true, "simloadout"),
                 Line.head("Mobs, puzzles and score"),
                 Line.cmd("/summon <mob>", "Spawn a zombie, skeleton, fel, bat or miniboss on you.", false, "summon"),

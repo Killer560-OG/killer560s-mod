@@ -1823,6 +1823,7 @@ public final class ClearExecutor {
         pendingFrom = from;
         pendingBlock = block;
         pendingHeldTicks = 0;
+        pendingQueuedTick = clientTicks;
     }
 
     private static Vec3 pendingFrom;
@@ -1871,6 +1872,7 @@ public final class ClearExecutor {
     }
     /** Ticks the queued hop has waited for the server to hear its look (util/RightClick). */
     private static int pendingHeldTicks;
+    private static long pendingQueuedTick;
 
     /**
      * A hop whose use util/RightClick judged the server would take as an unpaired block click's second half (its 1.8 ray
@@ -3275,6 +3277,12 @@ public final class ClearExecutor {
             }
         }
         pendingInteract = null;
+        // A hop that left a tick or more after it was queued: Ticks Between Etherwarps counts from the tick it went.
+        // One more than the gap, because this tick's updateDelays still runs after a held hop's send.
+        int tickGap = LiveMapConfig.getInstance().getEtherwarpTickGap();
+        if (tickGap > 1 && pendingBlock != null && clientTicks != pendingQueuedTick) {
+            globalDelay = tickGap + 1;
+        }
         if (pendingHeldTicks > 0) {
             ticksSinceProgress = 0; // a held hop leaves only now: its landing wait starts here, not at the first hold
         }
