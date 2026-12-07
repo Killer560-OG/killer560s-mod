@@ -542,6 +542,37 @@ public final class BlinkCharge {
         frozenTick = true;
     }
 
+    private static long rolledTicks;
+    private static int rollRun;
+
+    /**
+     * A paused tick that cannot bank (a full bank, an in-place re-sync): the tick-end goes out bare, as one real tick of a
+     * player who did not move, so the lag stays at the bank and his kept velocity is never checked against a still spot.
+     * Its same-spot move (a reminder, a turn) is dropped for the same reason. Lock held; false = not a plain roll, send as usual.
+     */
+    private static boolean rollTick() {
+        if (busy && !tpOnly || shotLeft != 0) {
+            rollRun = 0;
+            return false;
+        }
+        busy = tpOnly = false; // an in-place re-sync's answer went out on its own: his physics stays paused
+        dropStash(); // a same-spot move: a turn is owed and goes later, as a banked tick's does
+        flushPreLocked();
+        rolledTicks++;
+        if (rollRun++ == 0) {
+            BlinkLog.event("charge: bank full (%d) under a held tick - rolling: each held tick goes out bare, the bank stays", banked);
+        }
+        return true;
+    }
+
+    /** Only a teleport confirm and its answer went out this tick. */
+    private static boolean tpOnly;
+
+    /** Held ticks that went out bare on a full bank ({@link #rollTick}), for the testkit. */
+    public static long rolledTicks() {
+        return rolledTicks;
+    }
+
     /** Frozen ticks that could not be banked and went out (a mismatch the server may see), for the log and the testkit. */
     public static long frozenTicksSent() {
         return frozenTicksSent;
@@ -604,7 +635,7 @@ public final class BlinkCharge {
             // the server keeps the old look and every tick of the next shot runs the wrong way for GrimAC
             // (Simulation 0.13-0.34 on each of 20 ticks after a 180 turn, testkit 1025-blink-charge 2026-10-25).
             rotationOwed = false;
-            if (!move.hasRotation()) {
+            if (!move.hasRotation() && !(owedYaw == wireYaw && owedPitch == wirePitch)) { // the server's look already: a repeat is AimDuplicateLook
                 Packet<?> withLook = move.hasPosition()
                         ? new ServerboundMovePlayerPacket.PosRot(move.getX(0), move.getY(0), move.getZ(0), owedYaw,
                         owedPitch, move.isOnGround(), move.horizontalCollision())
@@ -612,6 +643,14 @@ public final class BlinkCharge {
                         move.horizontalCollision());
                 rotationsCarried++;
                 c.send(withLook, listener, flush);
+                return true;
+            }
+            if (move.hasRotation() && move.getYRot(0f) == wireYaw && move.getXRot(0f) == wirePitch) {
+                // Turned back to the look the server still has (the turn away was banked): a repeated look is AimDuplicateLook.
+                c.send(move.hasPosition()
+                        ? new ServerboundMovePlayerPacket.Pos(move.getX(0), move.getY(0), move.getZ(0), move.isOnGround(),
+                        move.horizontalCollision())
+                        : new ServerboundMovePlayerPacket.StatusOnly(move.isOnGround(), move.horizontalCollision()), listener, flush);
                 return true;
             }
         }
@@ -801,12 +840,15 @@ public final class BlinkCharge {
                     }
                     return true;
                 }
+                if (frozen && !bank && rollTick()) {
+                    return false;
+                }
                 if (frozen && !bank) {
                     frozenTicksSent++;
                     BlinkLog.event("charge: a tick with his physics skipped could not be banked (%s) - sent as it was",
                             busy ? "an action went out in it" : "the bank is full");
                 }
-                busy = false;
+                busy = tpOnly = false;
                 if (bank) {
                     dropStash();
                     banked++;
@@ -844,11 +886,13 @@ public final class BlinkCharge {
                 // The move vanilla sends right behind the confirm goes live too (teleportMoveNext), and this tick is not
                 // banked: an action went in it.
                 teleportMoveNext = true;
+                tpOnly = !busy || tpOnly;
                 busy = true;
                 return false;
             }
             if (checkedAgainstLook(packet)) {
                 busy = true;
+                tpOnly = false;
                 flushPreLocked();
                 if (stash != null) {
                     sendLocked(stash);
@@ -2291,6 +2335,7 @@ public final class BlinkCharge {
         if (active) {
             synchronized (LOCK) {
                 busy = true;
+                tpOnly = false;
             }
         }
     }

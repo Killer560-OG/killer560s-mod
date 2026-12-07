@@ -5059,6 +5059,9 @@ public final class Ap3Executor {
             }
             finishNode();
             lastTerminalDone = node;
+            // The charge begun under this terminal runs its node in this same END, on the spot it banked on: a live
+            // tick in between can carry him out of the charge's box, and the bank was dropped.
+            chargeDoneThisTick |= underTerminalCharge != null;
             walkOnAfterTerminal(player);
             return;
         }
@@ -5066,6 +5069,9 @@ public final class Ap3Executor {
             LOGGER.info("[AP3] Terminal #{}: the terminal here is already solved, nothing to wait for", number(node));
             finishNode();
             lastTerminalDone = node;
+            // The charge begun under this terminal runs its node in this same END, on the spot it banked on: a live
+            // tick in between can carry him out of the charge's box, and the bank was dropped.
+            chargeDoneThisTick |= underTerminalCharge != null;
             walkOnAfterTerminal(player);
             return;
         }
