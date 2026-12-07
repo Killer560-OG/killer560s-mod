@@ -1088,6 +1088,11 @@ public final class AutoRoutesFeature {
                 editMode = false;
             }
             hidden = true;
+            // Kill Mimic also serves Auto Clear's trapped-chest clicks with Auto Routes off.
+            if (MimicKiller.worksWithoutRoutes() && player != null && client.level != null) {
+                AwaitEvents.tick(client);
+                MimicKiller.tick(client);
+            }
             return;
         }
         if (player == null || client.level == null) {

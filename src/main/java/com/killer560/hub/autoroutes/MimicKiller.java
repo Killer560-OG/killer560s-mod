@@ -56,6 +56,11 @@ public final class MimicKiller {
     private MimicKiller() {
     }
 
+    /** Auto Clear (its Secret Aura clicks the trapped chest) needs no Auto Routes switch to have the mimic killed. */
+    static boolean worksWithoutRoutes() {
+        return state != State.IDLE || com.killer560.hub.autoclear.AutoClearFeature.isAvailable();
+    }
+
     public static boolean isBusy() {
         return state != State.IDLE;
     }
@@ -72,7 +77,7 @@ public final class MimicKiller {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         AutoRoutesConfig.KillMimic m = cfg.getKillMimic();
         LocalPlayer player = client.player;
-        if (m == AutoRoutesConfig.KillMimic.OFF || state != State.IDLE || player == null || !cfg.isEnabled()
+        if (m == AutoRoutesConfig.KillMimic.OFF || state != State.IDLE || player == null || !(cfg.isEnabled() || worksWithoutRoutes())
                 || !com.killer560.hub.secrets.DungeonState.isInDungeon()) {
             LOGGER.info("[Mimic] trapped chest at {} not acted on: mode={} state={} player null={} enabled={} inDungeon={}",
                     chest.toShortString(), m, state, player == null, cfg.isEnabled(),
