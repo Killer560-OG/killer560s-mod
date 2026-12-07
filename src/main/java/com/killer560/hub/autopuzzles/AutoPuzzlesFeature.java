@@ -289,6 +289,7 @@ public final class AutoPuzzlesFeature {
         boolean inBoss = DungeonModel.isInBoss();
         RoomEntry room = inDungeon && !inBoss ? DungeonModel.currentRoomEntry() : null;
         String roomName = room != null ? room.name : null;
+        String standingIn = roomName; // a restart is his own fail: a teammate holding the room does not end it
         if (inDungeon && !inBoss) {
             observeParty(roomName);
             // A teammate was in this puzzle first (PartyOccupancy): its auto is handed no room, so it never starts there.
@@ -298,7 +299,7 @@ public final class AutoPuzzlesFeature {
             }
         }
         noteDispatch(inDungeon, inBoss, roomName);
-        PuzzleRestart.tick(client, roomName);
+        PuzzleRestart.tick(client, standingIn);
         tickQuiz(client, QUIZ_ROOM.equals(roomName));
         AutoWeirdos.tick(client, WEIRDOS_ROOM.equals(roomName));
         // The reference puzzle autos (each gates on its own toggle + room name and never acts on pre-world solver data).
