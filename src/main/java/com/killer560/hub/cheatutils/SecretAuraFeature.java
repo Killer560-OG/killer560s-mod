@@ -58,12 +58,6 @@ public final class SecretAuraFeature {
     private static final long RETRY_AFTER_MS = 1000;
     private static final int MAX_ATTEMPTS = 2;
 
-    //  - F7 P3 levers. The device levers (the S2 Lights device) are the Lights Device's.
-    private static final Set<BlockPos> BOSS_LEVERS = Set.of(
-            new BlockPos(94, 124, 113), new BlockPos(106, 124, 113), new BlockPos(27, 124, 127),
-            new BlockPos(23, 132, 138), new BlockPos(14, 122, 55), new BlockPos(2, 122, 55),
-            new BlockPos(86, 128, 46), new BlockPos(84, 121, 34));
-
     private static final Set<String> SKIP_ROOMS = Set.of("Three Weirdos", "Teleport Maze", "Ice Path", "Ice Fill");
     private static final Set<String> NO_LEVER_ROOMS = Set.of("Water Board", "Tic Tac Toe");
     /** Puzzle rooms whose chest is the puzzle's reward: no chest is clicked there until the puzzle is over. */
@@ -785,8 +779,8 @@ public final class SecretAuraFeature {
 
     /** A boss block: P3 lever with a "Not Activated" stand above (the Lights levers never reach here). */
     private static boolean isBossLeverClickable(Minecraft client, BlockPos pos, BlockState state) {
-        // In Boss's own lever clicking owns S2's two section levers while its Section Levers option is on: never double-click them.
-        if (com.killer560.hub.leveraura.LeverAuraFeature.owns(pos) || !BOSS_LEVERS.contains(pos)) {
+        // In Boss's own lever clicking owns every P3 lever while its P3 Levers option is on: never double-click them.
+        if (com.killer560.hub.leveraura.LeverAuraFeature.owns(pos) || !com.killer560.hub.leveraura.LeverAuraFeature.isP3Lever(pos)) {
             return false;
         }
         Vec3 above = Vec3.atCenterOf(pos.above());

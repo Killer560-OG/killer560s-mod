@@ -28,13 +28,14 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * In Boss's own lever clicking (the Secret Aura tab's "In Boss") for F7/M7 P3 Section 2's two section levers, cheat build
- * only. The Lights device is its own feature ({@code lightsdevice.LightsDeviceFeature}); nothing here touches its levers.
+ * In Boss's own lever clicking (the Secret Aura tab's "In Boss") for every F7/M7 P3 lever of sections 1 to 4 (two each),
+ * cheat build only. The Lights device is its own feature ({@code lightsdevice.LightsDeviceFeature}); nothing here touches
+ * its levers.
  * <p>
- * S2's levers (27,124,127) and (23,132,138) are {@code SecretAuraFeature#BOSS_LEVERS}, inside Floor7Tracker's S2 box. Each
- * is flicked while its "Not Activated" stand is above it: once after S2 opens, optionally once more beforehand ("early");
- * the stand check stops any re-click after they activated. Section progress is {@link P3SectionTracker}'s, shared with
- * the Lights Device; everything resets on a new run, and nothing happens past S2.
+ * The levers are {@link #P3_LEVERS}. Each is flicked while its "Not Activated" stand is above it, never once that stand
+ * reads Activated. Only S2's two also have an early flick, before S2 opens ("S2 Levers Early"); every other lever counts
+ * as open from the start, so a tracker stuck on section 1 changes nothing. Section progress is {@link P3SectionTracker}'s,
+ * shared with the Lights Device; everything resets on a new run.
  * <p>
  * Click is {@code SecretAuraFeature}'s: {@code gameMode.useItemOn} with a surface hit clipped from the eye, box range, no
  * line-of-sight check, never with a container open; a lever the reported look does not reach gets the body (never the
@@ -46,14 +47,21 @@ public final class LeverAuraFeature {
     private static final Logger LOGGER = ModLog.get("killer560smod-leveraura");
     private static final String CHAT_TAG = "In Boss";
 
-    /**  boss levers inside Section 2. */
-    private static final List<BlockPos> S2_SECTION_LEVERS = List.of(
-            new BlockPos(27, 124, 127), new BlockPos(23, 132, 138));
+    /** A P3 lever and its section (1-4). */
+    private record P3Lever(BlockPos pos, int section) {
+    }
 
-    /** Levers clicked before S2 opened (per run). */
+    /** Every Goldor P3 lever, two a section (Hypixel captures, bosssim/BossStations). */
+    private static final List<P3Lever> P3_LEVERS = List.of(
+            new P3Lever(new BlockPos(106, 124, 113), 1), new P3Lever(new BlockPos(94, 124, 113), 1),
+            new P3Lever(new BlockPos(27, 124, 127), 2), new P3Lever(new BlockPos(23, 132, 138), 2),
+            new P3Lever(new BlockPos(2, 122, 55), 3), new P3Lever(new BlockPos(14, 122, 55), 3),
+            new P3Lever(new BlockPos(84, 121, 34), 4), new P3Lever(new BlockPos(86, 128, 46), 4));
+
+    /** S2's levers clicked before S2 opened (per run). */
     private static final Set<Long> clickedEarly = new HashSet<>();
-    /** Levers clicked after S2 opened (per run). */
-    private static final Set<Long> clickedS2 = new HashSet<>();
+    /** Levers clicked once open (per run). */
+    private static final Set<Long> clickedOpen = new HashSet<>();
     /** Per lever (two at most), its last flick: {tick sent, powered then (1/0), retries so far}; cleared each run. */
     private static final Map<Long, long[]> sentFlicks = new HashMap<>();
     private static final int MAX_RETRIES = 3;
@@ -71,10 +79,6 @@ public final class LeverAuraFeature {
     private static final Map<Long, String> leverStateLogged = new HashMap<>();
     private static String lastHeldKey;
     private static long lastHeldTick;
-
-    private static String reasonFor(boolean s2Open) {
-        return s2Open ? "S2 section lever" : "S2 section lever (early)";
-    }
 
     private static void logLever(BlockPos pos, String code, String detail, double distSq) {
         if (code.equals(leverStateLogged.get(pos.asLong()))) {
@@ -134,8 +138,6 @@ public final class LeverAuraFeature {
             gate = "not in F7/M7 boss";
         } else if (Floor7Tracker.getPhaseAt() != Floor7Tracker.Phase.P3) {
             gate = "not in P3 area";
-        } else if (section > 2) {
-            gate = "past S2 (section " + section + ")";
         } else if (com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             gate = "a container screen is open";
         }
@@ -148,7 +150,6 @@ public final class LeverAuraFeature {
             return;
         }
 
-        boolean s2Open = section == 2;
         Vec3 eye = client.player.getEyePosition();
         double range = com.killer560.hub.cheatutils.CheatUtilsConfig.clickRange(cfg.getRange());
         double rangeSq = range * range;
@@ -161,11 +162,17 @@ public final class LeverAuraFeature {
         BlockPos target = null;
         String reason = null;
         boolean approach = false;
+        boolean early = false;
 
-        boolean sectionWanted = s2Open ? cfg.isSectionLevers() : cfg.isSectionLeversEarly();
-        if (sectionWanted) {
+        if (cfg.isSectionLevers()) {
             double best = Double.MAX_VALUE;
-            for (BlockPos pos : S2_SECTION_LEVERS) {
+            for (P3Lever lv : P3_LEVERS) {
+                BlockPos pos = lv.pos();
+                boolean isEarly = lv.section() == 2 && section < 2;
+                if (isEarly && !cfg.isSectionLeversEarly()) {
+                    continue;
+                }
+                Set<Long> clickedSet = isEarly ? clickedEarly : clickedOpen;
                 BlockState st = client.level.getBlockState(pos);
                 if (st.getBlock() != Blocks.LEVER) {
                     logLever(pos, "notLever", "no lever block there (chunk not loaded or replaced)", -1);
@@ -181,22 +188,22 @@ public final class LeverAuraFeature {
                     continue;
                 }
                 long key = pos.asLong();
-                boolean wasClicked = (s2Open ? clickedS2 : clickedEarly).contains(key)
-                        && !notTaken(client, pos, st, s2Open ? clickedS2 : clickedEarly);
+                boolean wasClicked = clickedSet.contains(key) && !notTaken(client, pos, st, clickedSet);
                 // An activated lever gets nothing: no aura turns the body while AP3 runs.
                 if (wasClicked || !hasNotActivatedStand(client, pos)) {
                     logLever(pos, wasClicked ? "clicked" : "activated", wasClicked ? "already flicked this run"
                             : "no Not Activated stand above (already activated)", d);
                     continue;
                 }
-                logLever(pos, next ? "approach" : "eligible", next ? "in range next tick: turn first" : reasonFor(s2Open), d);
+                logLever(pos, next ? "approach" : "eligible", next ? "in range next tick: turn first" : "S" + lv.section() + " lever", d);
                 // One in reach now goes before one only due next tick.
                 double rank = next ? 1e9 + d : d;
                 if (rank < best) {
                     best = rank;
                     target = pos;
                     approach = next;
-                    reason = s2Open ? "S2 section lever" : "S2 section lever (early)";
+                    early = isEarly;
+                    reason = "S" + lv.section() + " lever" + (isEarly ? " (early)" : "");
                 }
             }
         }
@@ -222,7 +229,7 @@ public final class LeverAuraFeature {
             return;
         }
         if (approach ? preTurn(client, target, eyeNext)
-                : !click(client, cfg, target, reason, s2Open)) {
+                : !click(client, cfg, target, reason, early)) {
             // The body was turned to it this tick (or no hit yet): the flick goes next tick.
             if (turnStartTick < 0) {
                 turnStartTick = tick;
@@ -272,7 +279,7 @@ public final class LeverAuraFeature {
 
     /** False when nothing went out this tick (no hit yet, or the body was turned to the lever first; while AP3 runs,
      *  the aim waiting for a still tick's packet, util/PacketLook). */
-    private static boolean click(Minecraft client, LeverAuraConfig cfg, BlockPos pos, String reason, boolean s2Open) {
+    private static boolean click(Minecraft client, LeverAuraConfig cfg, BlockPos pos, String reason, boolean early) {
         // A surface hit from the eye, not the block's center: a point INSIDE the block is what GrimAC flagged
         // (PositionPlace). The best spot on the outline is the ray that enters the full cube soonest, which RotationPlace
         // measures against 4.5. See BlockHits.
@@ -326,7 +333,7 @@ public final class LeverAuraFeature {
         if (onLook != null) {
             hit = onLook;
         }
-        (s2Open ? clickedS2 : clickedEarly).add(pos.asLong());
+        (early ? clickedEarly : clickedOpen).add(pos.asLong());
         BlockState before = client.level.getBlockState(pos);
         long[] prev = sentFlicks.get(pos.asLong());
         sentFlicks.put(pos.asLong(), new long[]{ActionGate.currentTick(),
@@ -409,23 +416,32 @@ public final class LeverAuraFeature {
     }
 
     private static void resetRun() {
-        LOGGER.info("[LeverAura] new run (generation {}): clickedEarly={} clickedS2={} cleared", P3SectionTracker.generation(),
-                clickedEarly.size(), clickedS2.size());
+        LOGGER.info("[LeverAura] new run (generation {}): clickedEarly={} clickedOpen={} cleared", P3SectionTracker.generation(),
+                clickedEarly.size(), clickedOpen.size());
         leverStateLogged.clear();
         lastHeldKey = null;
         clickedEarly.clear();
-        clickedS2.clear();
+        clickedOpen.clear();
         sentFlicks.clear();
         nextClickDueTick = 0.0;
         turnStartTick = -1L;
         lastSection = P3SectionTracker.section();
     }
 
-    /** True while In Boss is on and owns {@code pos} (its click-once rules): S2's two section levers while Section
-     *  Levers is on. {@code SecretAuraFeature} skips these so the two can't both click the same lever inside the same
-     *  second. The Lights levers are the Lights Device's, which Secret Aura leaves alone on its own rule. */
+    /** True for any of the eight P3 levers. */
+    public static boolean isP3Lever(BlockPos pos) {
+        for (P3Lever lv : P3_LEVERS) {
+            if (lv.pos().equals(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** True while In Boss is on and owns {@code pos} (its click-once rules): every P3 lever while P3 Levers is on.
+     *  {@code SecretAuraFeature} skips these so the two can't both click the same lever. The Lights levers are the
+     *  Lights Device's, which Secret Aura leaves alone on its own rule. */
     public static boolean owns(BlockPos pos) {
-        LeverAuraConfig cfg = LeverAuraConfig.getInstance();
-        return cfg.isSectionLevers() && S2_SECTION_LEVERS.contains(pos);
+        return LeverAuraConfig.getInstance().isSectionLevers() && isP3Lever(pos);
     }
 }

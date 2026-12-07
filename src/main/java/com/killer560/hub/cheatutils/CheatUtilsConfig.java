@@ -62,7 +62,7 @@ public final class CheatUtilsConfig {
     /** Once a Redstone Key is found, put it on the room's redstone block. */
     private boolean auraPlaceRedstoneKey = true;
     /** "In Boss" in the Secret Aura tab: with Secret Aura on, the aura also clicks the other F7 P3 levers. The Lever Aura
-     *  (Lights Device, S2 section levers) works whenever it is on; its old switch migrates here (see LeverAuraConfig). */
+     *  (Lights Device, every P3 lever) works whenever it is on; its old switch migrates here (see LeverAuraConfig). */
     private boolean auraBossLevers = false;
     // Capped at the measured maximum: past 4.5 the server refuses the click.
     private double auraRange = MEASURED_MAX_REACH;

@@ -143,7 +143,7 @@ final class CardBlurbsData {
         d.put("InteractiveMapTab", "Full-screen map pathing.");
         d.put("FullBlockTab", "Bigger click boxes for secrets.");
         d.put("LeftClickSecretsTab", "Left click opens a secret.");
-        d.put("LeverAuraTab", "Flicks the P3 Lights levers.");
+        d.put("LeverAuraTab", "Flicks every P3 lever (S1 to S4).");
         d.put("SecretAuraTab", "Clicks nearby secrets for you.");
         d.put("TerminalAuraTab", "Opens terminals in range.");
         d.put("TerminalTriggerbotTab", "Opens the aimed terminal.");

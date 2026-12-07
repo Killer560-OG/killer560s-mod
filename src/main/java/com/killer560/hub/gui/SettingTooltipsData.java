@@ -1263,7 +1263,7 @@ final class SettingTooltipsData {
         d.put("chest open delay", "Delay before Auto Three Weirdos opens the chest, 0-2000 ms. Default 0: the chest is clicked the tick it is known and in reach.");
         d.put("talk to npcs", "Also right-clicks the three Weirdo NPCs so they speak.");
         d.put("secret aura", "Clicks nearby dungeon secrets for you (cheat build only).");
-        d.put("in boss", "Cheat build: the F7/M7 P3 boss levers - turns on the S2 Section Levers options below, and with Secret Aura on lets it click the other P3 levers too.");
+        d.put("in boss", "Cheat build: the F7/M7 P3 boss levers - turns on the P3 Levers options below, and with Secret Aura on it also clicks the P3 levers when P3 Levers is off.");
         d.put("swing hand", "Swings your arm each time Secret Aura clicks something.");
         d.put("pause while sneaking", "Stops Secret Aura while you hold sneak.");
         d.put("skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block (default 4.5).");
@@ -1373,9 +1373,9 @@ final class SettingTooltipsData {
         d.put("import profile (open folder)", "Opens the import folder. Drop a profile .zip in and it is imported within a couple of seconds, named after the file.");
 
         // Lever Aura (the In Boss part of the Secret Aura tab since 2026-10-15)
-        d.put("s2 section levers", "Flicks S2's two section levers once after S2 opens.");
-        d.put("s2 section levers early", "Also flicks S2's section levers before S2 opens.");
-        d.put("secret aura/boss lever chat feedback", "Posts a local chat line for every S2 section lever flicked here.");
+        d.put("p3 levers", "Flicks every P3 lever (S1 to S4, two each) once, as soon as it is in reach.");
+        d.put("s2 levers early", "Also flicks S2's two levers before S2 opens.");
+        d.put("secret aura/boss lever chat feedback", "Posts a local chat line for every P3 lever flicked here.");
         // Lights Device (its own cheat tab since 2026-10-15, out of In Boss)
         d.put("lights device/lights aura", "Flicks the F7/M7 P3 S2 Lights device's six levers for you when they are in range, each at most once a run. Its own feature: Secret Aura and In Boss never touch these levers (cheat build only).");
         d.put("lights device/pre-flick before s2", "Before S2 opens, flicks each unlit Lights lever once in range, so the device is lit when the section opens.");

@@ -93,9 +93,9 @@ public class SecretAuraTab extends BaseTab {
         LeverAuraConfig lever = LeverAuraConfig.getInstance();
         Runnable saveLever = lever::save;
         header(w, contentX, y, contentWidth, "Section Levers");
-        toggle(w, contentX, y, "S2 Section Levers", lever::isSectionLeversRaw, lever::setSectionLevers, requestRebuild, saveLever);
+        toggle(w, contentX, y, "P3 Levers", lever::isSectionLeversRaw, lever::setSectionLevers, requestRebuild, saveLever);
         if (lever.isSectionLeversRaw()) {
-            toggle(w, contentX, y, "S2 Section Levers Early", lever::isSectionLeversEarlyRaw, lever::setSectionLeversEarly, null, saveLever);
+            toggle(w, contentX, y, "S2 Levers Early", lever::isSectionLeversEarlyRaw, lever::setSectionLeversEarly, null, saveLever);
         }
 
         toggle(w, contentX, y, "No-Look Lever Click (flags Grim)", lever::isNoLookClick, lever::setNoLookClick, null, saveLever);
