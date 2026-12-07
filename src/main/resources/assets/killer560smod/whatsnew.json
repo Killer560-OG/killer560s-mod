@@ -51,7 +51,8 @@
      "Secret Aura and other block-clicking automation no longer draw an anticheat flag for a repeated turn after a teleport while you right click every tick",
      "Interactive Map: with Ticks Between Etherwarps above 1, a hop that left a tick late no longer lets the next one follow a tick too soon. Dungeon sim /help lists /loadouts and /class",
      "Auto Clear no longer stands still for good in an unsolved Teleport Maze or Boulder room (it walks out through the door), and it no longer picks a kill spot or a Hyperion hop landing inside a trap room or the Teleport Maze.",
-     "Testkit: the Secret Aura same-tick lever cases clear the aura's run memory first, and the lost warp case accepts a retry that lands on another block of the same tile"
+     "Testkit: the Secret Aura same-tick lever cases clear the aura's run memory first, and the lost warp case accepts a retry that lands on another block of the same tile",
+     "Auto Clear: a tick that already carries the Multi Warp mode's cap of warps sends no further hop, and a hop held for your right click starts its landing wait when it is sent."
     ]
    }
   ]

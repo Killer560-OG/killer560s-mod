@@ -2277,6 +2277,10 @@ public final class ClearExecutor {
                 return;
             }
         }
+        if (warpCapReached()) {
+            waitReason = "this tick already carries the mode's cap of warps";
+            return;
+        }
         handleQueue(position, nodes);
         // With a block click unpaired too (util/RightClick; held a tick until arwarp20-1202): doInteract asks for the turn
         // from the landing the server will have him on, this tick rather than next.
@@ -2337,7 +2341,8 @@ public final class ClearExecutor {
             // Two warps in a row and no covered bank: they go one a tick, and the log says why (once per chain).
             com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());
         }
-        while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1) {
+        while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1
+                && !warpCapReached()) {
             int uses = com.killer560.hub.util.RightClick.itemUsesSent();
             if (!com.killer560.hub.blink.BlinkCharge.splitTick(() -> spentHop(client))) {
                 if (spent == 0) {
@@ -2364,6 +2369,12 @@ public final class ClearExecutor {
             if (fired > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.chainSent(hopSource(), fired, bank0);
         }
         return false;
+    }
+
+    /** The uses already sent in this wire tick fill the Multi Warp mode's cap: a No Blink burst plus one more would pass it. */
+    private static boolean warpCapReached() {
+        return com.killer560.hub.util.HotbarSelect.usesInWireTick()
+                >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().warpCap();
     }
 
     /** One banked tick's hop (inside {@code BlinkCharge.spendTick}): a whole tick for the server, so its own use. */
