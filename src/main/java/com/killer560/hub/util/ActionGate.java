@@ -440,6 +440,14 @@ public final class ActionGate {
         return key instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k && k.killer560smod$getClickCount() > 0;
     }
 
+    /** Sets {@code key}'s queued presses to {@code n}; returns how many it had. */
+    public static int setClicks(net.minecraft.client.KeyMapping key, int n) {
+        if (!(key instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k)) return 0;
+        int was = k.killer560smod$getClickCount();
+        k.killer560smod$setClickCount(n);
+        return was;
+    }
+
     /** His attack or a hotbar key goes out in this tick's handleKeybinds, after us: vanilla sends neither after a use or
      *  a release in one tick, so an act of ours that is one waits a tick (Storm Bow, Auto M5). */
     public static boolean hisAttackOrSwapQueued(Minecraft client) {

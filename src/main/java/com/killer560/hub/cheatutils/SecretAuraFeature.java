@@ -242,10 +242,22 @@ public final class SecretAuraFeature {
         }
     }
 
+    /** His right-click presses moved off the tick this aura clicked a block in ({@link #holdsHisUse}); queued again next tick. */
+    private static int heldUse;
+    private static long heldUseTick = -1L;
+
+    /** His own use must not go now: this aura's block click has this tick ({@code LeftClickEtherwarpMinecraftMixin}). */
+    public static boolean holdsHisUse() { return heldUseTick == com.killer560.hub.util.ActionGate.currentTick(); }
+
     static void tick(Minecraft client) {
         // First, always: a body turned for a click is held for it and given back the tick after, whatever gates below.
         if (!lookOnly) {
             TURN.tick(client.player);
+        }
+        if (heldUse > 0) {
+            com.killer560.hub.util.ActionGate.setClicks(client.options.keyUse,
+                    com.killer560.hub.util.ActionGate.setClicks(client.options.keyUse, 0) + heldUse);
+            heldUse = 0;
         }
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         // A NEW RUN, not only a new world: the done-set is keyed by block position and a rebuilt room (the sim) puts its
@@ -556,6 +568,12 @@ public final class SecretAuraFeature {
         }
         if (safeSlot >= 0) {
             com.killer560.hub.util.HotbarSelect.select(client, client.player, safeSlot);
+        }
+        // His own block click in this tick would be a second place beside this one (GrimAC MultiPlace): it goes next tick.
+        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)
+                && client.hitResult instanceof BlockHitResult his && his.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            heldUse += com.killer560.hub.util.ActionGate.setClicks(client.options.keyUse, 0);
+            heldUseTick = com.killer560.hub.util.ActionGate.currentTick();
         }
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
