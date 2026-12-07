@@ -169,6 +169,10 @@ public final class ActionGate {
         SIMON_SAYS(Kind.WORLD),
         /** Auto Puzzles / the boulder + water solvers clicking in the world. */
         PUZZLE_WORLD(Kind.WORLD),
+        /** Auto Quiz's button press (quiz-1tick-1130): waives the teleport settle like Secret Aura. It re-picks its button from this
+         *  tick's eye, so nothing is stale after a landing; the quiet tick after a server position stays (a use beside the accept is
+         *  RotationPlace). The settle held the press 6 ticks after every warp into the room. */
+        QUIZ_PRESS(Kind.WORLD),
         /** Auto Puzzles clicking inside a puzzle GUI. NOT WIRED (2026-09-21 audit): no puzzle auto in this mod
          *  clicks inside a GUI yet - every one of them is a world interact through {@code PUZZLE_WORLD}. Kept
          *  because the slot is reserved, not because anything is covered by it. */
@@ -739,7 +743,8 @@ public final class ActionGate {
         // eye, so nothing is stale; the quiet tick after a server position below still holds its block click (RotationPlace).
         // The settle held every route await's chest, lever and essence 3-4 ticks after the landing (379 ticks in 9 runs).
         if (armed && tick < teleportSettleUntilTick && actor.kind != Kind.HOTBAR && !actor.freshEachTick
-                && actor != Actor.SECRET_AURA && !(actor == selfTeleportActor && tick <= selfTeleportUntilTick)) {
+                && actor != Actor.SECRET_AURA && actor != Actor.QUIZ_PRESS
+                && !(actor == selfTeleportActor && tick <= selfTeleportUntilTick)) {
             return deny(actor, "settling after a teleport");
         }
         // Lever Aura waives the position-packet quiet (leverflake-1121): it picks its lever from this tick's eye, and the

@@ -1109,6 +1109,22 @@ lost, which is why the 11-29 TTT gap job left it out. Leave Puzzle Waits calls `
 before it leaves; the board then survives the change away and the one back (its clock runs on in the dungeon). The wait
 is exact (`AutoWater.leverDueIn()`: opened + time*20 - now), so the gap is strict: visit + trip back + 20 ticks must fit,
 and `gapRecall` cuts a visit that runs long (stopStep, shared with Solo's 300 stop) so the lever is never late.
+## Insta clears need the map read first; the Quiz answer spot; 300 mid-step (ac-instaclear-quiz-1129, his 11-29 F7 runs)
+
+- An insta clear is credited only to a room the dungeon map still shows as undiscovered (`Autopilot.unshown`, from
+  `LiveMapFeature.mapStateAt`, -1 before the map is calibrated). In three of his six 11-29 Autopilot starts the first
+  decision ran before "Dungeon map calibrated", so no room read as unshown and the 17:05 Quiz First trip went through Pit
+  (26 stars, PASS_THROUGH) without insta clearing it; the 17:08 start, map read first, picked "insta clear Default first".
+  `Autopilot.waitForMap` now holds the first decision until `LiveMapFeature.hasRoomStates()` (at most 60 decide calls,
+  ~3 s; only with Allow Insta Clearing on). Sim: `SimKeyRoom.holdMapForTest`. Testkit 1129-sim-instacost-quiz-mapwait.
+- Walking into the Quiz does not always start Oruo on Hypixel: at 17:05 the trip (answer spot unknown at the decision, so
+  `pathToRoom`) ended 2.5 blocks inside the room's edge and Oruo began only 218 ticks later after he moved; the retry
+  ("0 room(s) away") waited again in place. `tickQuiz` now warps onto `AutoPuzzlesFeature.quizAnswerSpot()` after 20
+  ticks off it with Oruo not begun (twice at most). Testkit 1129-sim-acquiz-offspot (the sim's walk-in area shrunk).
+- Solo's 300 check ran only at decisions, so a route or clear that crossed 300 ran to its end (17:09 Cathedral route
+  283 -> 303, up to ~6.6 s). `AutoSecretFeature.finishAt300` checks every tick during ROUTE, AWAIT_ROUTE, AUTO_CLEAR and
+  a trip to a room step, stops it (RouteExecutor.stop / AutoClearFeature.cancel / ClearExecutor.cancel) and decides the
+  finish the same tick. Testkit 1129-sim-autopilot-300-midstep.
 ## Melee when right clicks are refused or a puzzle waits (ac-defend-1129, his 11-29 F7 runs)
 - A Shadow Assassin's leap moves the CLIENT's world border off him, and vanilla `useItemOn` then returns FAIL for every
   block outside it, so Auto Clear's Hyperion casts did nothing for ~2 s (11-29 Flags 17:13:05, 51 ticks; Pit 17:00:56,

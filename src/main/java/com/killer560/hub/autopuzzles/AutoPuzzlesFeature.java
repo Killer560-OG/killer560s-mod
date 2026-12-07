@@ -15,8 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -31,8 +29,8 @@ import com.killer560.hub.compat.McCompat;
  * Automation ({@code puzzlesolvers/impl/Quiz.kt} + {@code ThreeWeirdos.kt} "Auto"; the reference
  * 26.1.2 has no auto for either):
  * <ul>
- *   <li>Quiz: once the correct option is known AND the answer holograms are up (an ArmorStand named with "ⓒ"
- *   within 20 blocks), no-rotate interact the correct option's block (the solver's option pos, the same pos
+ *   <li>Quiz: once the correct option is known (from chat and the room's pillars; the answer holograms are not waited
+ *   for, 11-29), no-rotate interact the correct option's block (the solver's option pos, the same pos
  *   the reference clicks) when eye-to-center distance² &lt;= 36. The reference re-clicks every 500ms; this clicks ONCE per
  *   question, re-armed only by Oruo's "answered Question #" line / the solver clearing the answer.</li>
  *   <li>Three Weirdos ({@link AutoWeirdos}): once the solver has the correct chest and both wrong chests (the
@@ -58,8 +56,6 @@ public final class AutoPuzzlesFeature {
     // The reference Quiz: player.eyePosition.distanceToSqr(answerPos.vec3) > 36 -> skip.
     /** Measured block reach, squared - was 36.0 (6.0 blocks) to the center. */
     private static final double QUIZ_REACH_SQ = AutoPuzzleUtil.BLOCK_REACH_SQ;
-    // The reference Quiz: getEntities<ArmorStand>(20.0) { "ⓒ" in name }.
-    private static final double QUIZ_HOLOGRAM_RADIUS_SQ = 20.0 * 20.0;
 
     private static boolean quizActed = false;
     private static BlockPos quizPendingPos = null;
@@ -417,8 +413,6 @@ public final class AutoPuzzlesFeature {
             blocker = "an Interactive Map trip is moving him";
         } else if (client.player.isShiftKeyDown()) {
             blocker = "sneaking";
-        } else if (!answerHologramsUp(client)) {
-            blocker = "answer holograms (ⓒ stand) not up yet";
         } else if (com.killer560.hub.util.BlockHits.boxDistanceSq(client.player.getEyePosition(), quizClick) > QUIZ_REACH_SQ) {
             // To the BOX of the block the click goes to (the button) - see the note in AutoWater. Pairing a
             // box-measured limit with a center-measured distance refuses blocks the server would accept.
@@ -447,7 +441,7 @@ public final class AutoPuzzlesFeature {
             return;
         }
         quizBlockerLogged = null;
-        if (!AutoPuzzleUtil.gateWorldClick(client, quizClick)) {
+        if (!AutoPuzzleUtil.gateWorldClick(client, quizClick, com.killer560.hub.util.ActionGate.Actor.QUIZ_PRESS)) {
             return; // gate held this tick back (or the body was turned to it) - not marked acted, clicked later
         }
         quizActed = true; // once per question, even if the click itself can't be built
@@ -473,6 +467,12 @@ public final class AutoPuzzlesFeature {
                         client.player.getEyePosition(), click))), now - quizPendingSinceMs, nowTick());
         ModChat.log(CHAT, ModChat.text("Quiz: clicked the "), ModChat.good("correct answer"), ModChat.text("."));
         releaseQuizCamera();
+    }
+
+    /** testkit (a Grim session, no Quiz room): one press of {@code button} through Auto Quiz's own gate and click; true when it went. */
+    public static boolean quizPressForTest(BlockPos button) {
+        Minecraft client = Minecraft.getInstance();
+        return AutoPuzzleUtil.gateWorldClick(client, button, com.killer560.hub.util.ActionGate.Actor.QUIZ_PRESS) && AutoPuzzleUtil.interactBlock(client, button);
     }
 
     /** Auto Quiz's free camera: held only for the tick it turns the body onto a button ahead of the cooldown's end. */
@@ -566,16 +566,6 @@ public final class AutoPuzzlesFeature {
             LOGGER.debug("[AutoPuzzles] Quiz: move onto {} for button {} not started this tick (see PuzzleUtil)",
                     spots.get(0).toShortString(), button.toShortString());
         }
-    }
-
-    private static boolean answerHologramsUp(Minecraft client) {
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (entity instanceof ArmorStand && entity.distanceToSqr(client.player) <= QUIZ_HOLOGRAM_RADIUS_SQ
-                    && entity.getName().getString().contains("ⓒ")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private static void resetQuiz() {

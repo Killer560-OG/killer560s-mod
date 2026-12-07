@@ -793,11 +793,15 @@ public final class AutoPuzzleUtil {
      *  {@code interactBlock} because that returns false for "no shape", a permanent failure.
      *  @return true at most once per client tick, mod-wide */
     public static boolean gateWorldClick() {
+        return gateWorldClick(ActionGate.Actor.PUZZLE_WORLD);
+    }
+
+    private static boolean gateWorldClick(ActionGate.Actor actor) {
         // His right click goes out in this tick's handleKeybinds, after us: two block clicks in one tick (GrimAC MultiPlace).
         if (ActionGate.hisUseGoesThisTick(Minecraft.getInstance())) {
             return false;
         }
-        if (!ActionGate.tryAct(ActionGate.Actor.PUZZLE_WORLD)) {
+        if (!ActionGate.tryAct(actor)) {
             if (mayLog("click-gate")) {
                 LOGGER.info("[PuzzleUtil] click held: ActionGate denied this tick (another action or a teleport settle)"
                         + " tick={}", logTick());
@@ -832,7 +836,12 @@ public final class AutoPuzzleUtil {
      * case the body was turned to it this tick and the click goes later. A block use the reported look misses draws GrimAC RotationPlace.
      */
     public static boolean gateWorldClick(Minecraft client, BlockPos pos) {
-        if (!gateWorldClick()) {
+        return gateWorldClick(client, pos, ActionGate.Actor.PUZZLE_WORLD);
+    }
+
+    /** As above for an actor of its own (Auto Quiz's {@code QUIZ_PRESS}). */
+    public static boolean gateWorldClick(Minecraft client, BlockPos pos, ActionGate.Actor actor) {
+        if (!gateWorldClick(actor)) {
             return false;
         }
         if (pos == null) {
