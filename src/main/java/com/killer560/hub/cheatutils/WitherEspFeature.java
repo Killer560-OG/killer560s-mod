@@ -1,6 +1,6 @@
 package com.killer560.hub.cheatutils;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -36,7 +36,7 @@ public final class WitherEspFeature {
     /** F7/M7 boss room, P1-P4 (not the Wither King phase). */
     public static boolean isWitherBossActive(Minecraft client) {
         return client.level != null && client.player != null && DungeonState.isF7OrM7()
-                && LiveMapFeature.isInBoss() && !witherKingPhase;
+                && DungeonModel.isInBoss() && !witherKingPhase;
     }
 
     static void onChat(String plain) {

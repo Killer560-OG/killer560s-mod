@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -452,8 +452,8 @@ final class AutoTeleportMaze {
             BlockPos door = roomBlock(AutoClearUtils.roomOverride(ROOM), cr).above();
             BlockPos feet = player.blockPosition();
             boolean atDoor = Math.abs(feet.getX() - door.getX()) <= 3 && Math.abs(feet.getZ() - door.getZ()) <= 3;
-            boolean inMaze = ROOM.equals(LiveMapFeature.currentRoomEntry() == null ? null
-                    : LiveMapFeature.currentRoomEntry().name);
+            boolean inMaze = ROOM.equals(DungeonModel.currentRoomEntry() == null ? null
+                    : DungeonModel.currentRoomEntry().name);
             if (!atDoor && !inMaze) {
                 LOGGER.debug("[AutoPuzzles] TeleportMaze: map arrival {} elsewhere - feet {} door {}", arrival,
                         AutoPuzzleUtil.fmt(feet), AutoPuzzleUtil.fmt(door));
@@ -505,7 +505,7 @@ final class AutoTeleportMaze {
                 || client.options.keyLeft.isDown() || client.options.keyRight.isDown()
                 || client.options.keyJump.isDown() || AutoPuzzleUtil.userMoving(client);
         idleTicks = ownKeys ? 0 : idleTicks + 1;
-        com.killer560.hub.roomdatabase.RoomEntry here = LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry here = DungeonModel.currentRoomEntry();
         if (here == null || !ROOM.equals(here.name)) {
             entranceTried = false;
             entranceWait = null;
@@ -532,7 +532,7 @@ final class AutoTeleportMaze {
         } else if (!GUARD.fresh()) {
             why = "the solver's data predates this world";
         }
-        int[] cr = why == null ? LiveMapFeature.currentRoomClayAndRotation() : null;
+        int[] cr = why == null ? DungeonModel.currentRoomClayAndRotation() : null;
         if (why == null && cr == null) {
             why = "the room's rotation is not known yet";
         }
@@ -606,7 +606,7 @@ final class AutoTeleportMaze {
     }
 
     private static boolean isAtEndPad(Vec3 pos) {
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (cr == null) {
             return false;
         }
@@ -644,7 +644,7 @@ final class AutoTeleportMaze {
             case CHEST -> tickChest(client, player);
             case STEP_ON_END_PAD -> stepOnEndPad(client, player);
             case WALK_OUT -> {
-                int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+                int[] cr = DungeonModel.currentRoomClayAndRotation();
                 int[] outsideRel = AutoClearUtils.roomOverride(ROOM);
                 BlockPos outside = cr == null || outsideRel == null ? null
                         : PuzzleCoords.real(outsideRel[0], outsideRel[1], outsideRel[2], cr);
@@ -693,7 +693,7 @@ final class AutoTeleportMaze {
                 ModChat.text("."));
         forward(client, false);
         walking = false;
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         BlockPos pad = cr == null ? null
                 : PuzzleCoords.real(END_PAD_RELATIVE[0], END_PAD_RELATIVE[1], END_PAD_RELATIVE[2], cr);
         LOGGER.info("[AutoPuzzles] TeleportMaze: walking to the only pad in the center cell, the end pad at {}",
@@ -732,7 +732,7 @@ final class AutoTeleportMaze {
             finishStage = FinishStage.DONE;
             return;
         }
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (finishChest == null && cr != null) {
             List<BlockPos> chests = AutoPuzzleUtil.chestsInRoom(client.level, cr,
                     CENTRE_MIN_RELATIVE[0], CENTRE_MIN_RELATIVE[1], CENTRE_MIN_RELATIVE[2],
@@ -818,7 +818,7 @@ final class AutoTeleportMaze {
 
     /** Walks back onto the end pad until it sends him out (a jump of more than six blocks), or times out. */
     private static void stepOnEndPad(Minecraft client, LocalPlayer player) {
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         BlockPos pad = cr == null ? null
                 : PuzzleCoords.real(END_PAD_RELATIVE[0], END_PAD_RELATIVE[1], END_PAD_RELATIVE[2], cr);
         // A jump of more than a block and a half in one tick is the pad's teleport, however near the pad it lands: the exit can

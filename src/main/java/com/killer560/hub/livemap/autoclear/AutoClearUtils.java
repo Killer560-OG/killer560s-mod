@@ -165,7 +165,7 @@ public final class AutoClearUtils {
         int[] tiles = layout.tiles(room);
         if (tiles != null) {
             for (int t : tiles) {
-                if (com.killer560.hub.livemap.LiveMapFeature.isRoomCleared(t)) {
+                if (com.killer560.hub.dungeon.DungeonModel.isRoomCleared(t)) {
                     return true;
                 }
             }

@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.util.ModLog;
@@ -231,7 +231,7 @@ final class RewardChest {
             // Landed this tick: the camera stays held while the body turns onto the chest; the click goes next tick.
             landed = true;
         }
-        int[] cr = fixedTarget ? null : LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = fixedTarget ? null : DungeonModel.currentRoomClayAndRotation();
         if ((cr == null && !fixedTarget) || client.level == null) {
             note("the room's rotation is not known - waiting");
             return;

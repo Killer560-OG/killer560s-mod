@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.puzzlesolvers.BlazeSolverConfig;
@@ -387,7 +387,7 @@ final class AutoBlaze {
             stepWalk(client, player);
             return;
         }
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         boolean reposition = cfg.isEtherwarpReposition() && cr != null;
         boolean higher = HIGHER.equals(roomName);
 
@@ -1469,8 +1469,8 @@ final class AutoBlaze {
 
     private static List<BlockPos> candidates(Minecraft client, Entity target, boolean higher) {
         List<BlockPos> out = new ArrayList<>();
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         if (bounds == null || client.level == null) {
             return out;
         }
@@ -1517,8 +1517,8 @@ final class AutoBlaze {
         if (CAMERA.isEngaged()) {
             return;
         }
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         if (bounds == null || PuzzleRestart.takeKeepView()) {
             CAMERA.engage(player);
             return;
@@ -1567,8 +1567,8 @@ final class AutoBlaze {
     }
 
     private static void findSecret(Minecraft client, LocalPlayer player) {
-        RoomEntry entry = LiveMapFeature.currentRoomEntry();
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        RoomEntry entry = DungeonModel.currentRoomEntry();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (entry == null || cr == null) {
             held("secretfind", "secret: " + (entry == null ? "the room has no database entry yet"
                     : "the live map has no clay corner/rotation yet"));
@@ -1638,8 +1638,8 @@ final class AutoBlaze {
         if (client.level == null) {
             return out;
         }
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         Vec3 exit = exitPoint(player);
         Vec3 chestCentre = Vec3.atCenterOf(chest);
         int r = (int) Math.ceil(Math.sqrt(AURA_REACH_SQ)) + 1;
@@ -1688,7 +1688,7 @@ final class AutoBlaze {
      */
     private static Vec3 exitPoint(LocalPlayer player) {
         Vec3 from = entryPos != null ? entryPos : player.position();
-        int idx = LiveMapFeature.currentRoomIndex();
+        int idx = DungeonModel.currentRoomIndex();
         if (idx < 0) {
             return from;
         }

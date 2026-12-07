@@ -2,7 +2,7 @@ package com.killer560.hub.maskinvincibility;
 
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
@@ -79,7 +79,7 @@ public final class MaskKeybind {
             decide("blocked: Dungeons Only");
             return true;
         }
-        if (cfg.isMaskKeyBossOnly() && !LiveMapFeature.isInBoss()) {
+        if (cfg.isMaskKeyBossOnly() && !DungeonModel.isInBoss()) {
             decide("blocked: Boss Only");
             return true;
         }

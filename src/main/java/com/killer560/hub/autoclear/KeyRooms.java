@@ -3,6 +3,7 @@ package com.killer560.hub.autoclear;
 import com.killer560.hub.instaclearwarning.BlockInstaClear;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -40,16 +41,16 @@ public final class KeyRooms {
 
     /** Every client tick, in a dungeon: the room he stands in counts as entered from now on. Cheap (a cached layout). */
     public static void observe(Minecraft client) {
-        if (client.level != stoodLevel || LiveMapFeature.resetGeneration() != stoodGeneration) {
+        if (client.level != stoodLevel || DungeonModel.resetGeneration() != stoodGeneration) {
             // A new run (a new world, or a new floor in the same one - the sim's) has its own rooms.
             stoodLevel = client.level;
-            stoodGeneration = LiveMapFeature.resetGeneration();
+            stoodGeneration = DungeonModel.resetGeneration();
             STOOD_IN.clear();
             DOOR_WATCH.clear();
             lostAtDoor = null;
         }
         observeTick++;
-        if (client.player == null || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (client.player == null || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             return;
         }
         DungeonLayout layout = DungeonLayout.current();

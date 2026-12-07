@@ -1,7 +1,7 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
@@ -56,7 +56,7 @@ public final class ChestClearRule {
 
     private static void check() {
         Minecraft client = Minecraft.getInstance();
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         if (client.level != level || gen != generation) {
             if (!rooms.isEmpty()) {
                 LOGGER.info("[AutoClear] chest rule: new run - forgetting {} room(s)", rooms.size());
@@ -75,7 +75,7 @@ public final class ChestClearRule {
         returnsDue.clear();
         comeBacksTaken.clear();
         level = Minecraft.getInstance().level;
-        generation = LiveMapFeature.resetGeneration();
+        generation = DungeonModel.resetGeneration();
     }
 
     /**

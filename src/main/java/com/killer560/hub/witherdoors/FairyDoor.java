@@ -2,7 +2,7 @@ package com.killer560.hub.witherdoors;
 
 import com.killer560.hub.chunkcache.ChunkCacheManager;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.LiveMapReads;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.util.ModLog;
@@ -79,7 +79,7 @@ public final class FairyDoor {
 
     /** Client tick, only while Wither Doors may render and the Fairy Door option is on. */
     static void tick(Minecraft client) {
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         if (gen != generation || client.level != level) {
             generation = gen;
             level = client.level;

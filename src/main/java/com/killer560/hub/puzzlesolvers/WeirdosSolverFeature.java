@@ -1,7 +1,7 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -80,9 +80,9 @@ public final class WeirdosSolverFeature {
         // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(WeirdosSolverFeature::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WeirdosSolverFeature", com.killer560.hub.util.FeatureBits.register("Weirdos Solver tick", () -> WeirdosSolverConfig.getInstance().isEnabledRaw()), client -> {
-            boolean inBoss = LiveMapFeature.isInBoss();
+            boolean inBoss = DungeonModel.isInBoss();
             // The room INSTANCE, like every other solver here (keyed on it, not the name: a floor can hold two rooms of the same name).
-            com.killer560.hub.roomdatabase.RoomEntry room = LiveMapFeature.currentRoomEntry();
+            com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();
             if (room != lastRoomEntry) {
                 if (hasState()) {
                     LOGGER.info("[WeirdosSolver] room changed to {}: dropping answer {} wrong={} heard={} refusals={}",
@@ -91,7 +91,7 @@ public final class WeirdosSolverFeature {
                             heardNpcs.size(), refusals);
                 }
                 if (room != null && "Three Weirdos".equals(room.name)) {
-                    int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+                    int[] cr = DungeonModel.currentRoomClayAndRotation();
                     LOGGER.info("[WeirdosSolver] Three Weirdos entered: clay/rotation {}",
                             cr == null ? "not known yet" : cr[0] + "," + cr[1] + " rot " + cr[2]);
                 } else if (lastRoomEntry != null && "Three Weirdos".equals(lastRoomEntry.name)) {
@@ -115,9 +115,9 @@ public final class WeirdosSolverFeature {
     private static com.killer560.hub.roomdatabase.RoomEntry lastRoomEntry;
 
     private static void onMessage(Component message) {
-        if (!WeirdosSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) return;
+        if (!WeirdosSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
         // Same room gate the render uses: an "[NPC] ..." line heard anywhere else must not mark chests here.
-        com.killer560.hub.roomdatabase.RoomEntry room = LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();
         if (room == null || !"Three Weirdos".equals(room.name)) {
             // Logging only: say so when a weirdo-shaped line is dropped because the map does not put him in the room.
             String p = ChatFormatting.stripFormatting(message.getString());
@@ -192,7 +192,7 @@ public final class WeirdosSolverFeature {
      */
     private static void deduceThirdChest() {
         Minecraft client = Minecraft.getInstance();
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (client.level == null || cr == null) {
             LOGGER.info("[WeirdosSolver] cannot deduce the third chest: level={} clay/rotation known={}",
                     client.level != null, cr != null);
@@ -229,11 +229,11 @@ public final class WeirdosSolverFeature {
     private static BlockPos findChestPos(String npcName) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return null;
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
             // Said out loud: without the room's clay/rotation an NPC gets no chest.
             LOGGER.info("[WeirdosSolver] No chest for \"{}\" - the room's clay/rotation is not resolved yet"
-                    + " (LiveMapFeature.currentRoomClayAndRotation() == null)", npcName);
+                    + " (DungeonModel.currentRoomClayAndRotation() == null)", npcName);
             return null;
         }
         // npcName is color-stripped, so strip the raw entity name too.
@@ -276,7 +276,7 @@ public final class WeirdosSolverFeature {
     private static void onWorldRender(LevelRenderContext context) {
         WeirdosSolverConfig cfg = WeirdosSolverConfig.getInstance();
         if (!cfg.isEnabled()) return;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current == null || !"Three Weirdos".equals(current.name)) return;
         if (correctPos != null) {
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WEIRDOS, 0, context, new AABB(correctPos), 0.2f, 1.0f, 0.3f, 2f);

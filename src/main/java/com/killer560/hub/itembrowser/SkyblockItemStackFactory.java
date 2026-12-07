@@ -1,11 +1,9 @@
 package com.killer560.hub.itembrowser;
 
 import com.killer560.hub.packdisabler.ItemLooks;
-import com.killer560.hub.packdisabler.PackDisabler;
 import com.google.common.collect.HashMultimap;
 import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
-import com.killer560.hub.interop.DetectedMods;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
 import net.minecraft.core.component.DataComponents;
@@ -99,9 +97,16 @@ public final class SkyblockItemStackFactory {
      *  is cached instead of building a fresh {@code GameProfile}/{@code UUID.randomUUID()} per frame. */
     private static final Map<VisualKey, ItemStack> BUILD_CACHE = new ConcurrentHashMap<>();
 
+    /** A pack disabler (ours or another mod's) is on, so items show their plain looks (set by Pack Disabler). */
+    private static java.util.function.BooleanSupplier packsOff = () -> false;
+
+    public static void packsOff(java.util.function.BooleanSupplier off) {
+        packsOff = off;
+    }
+
     public static ItemStack build(SkyblockItemEntry entry) {
         VisualKey key = new VisualKey(entry.skinValue(), entry.skinSignature(), entry.material(), entry.itemModel(),
-                entry.itemModel() != null && (DetectedMods.isPackDisablerActive() || PackDisabler.isActive()),
+                entry.itemModel() != null && packsOff.getAsBoolean(),
                 entry.dyeColor());
         ItemStack cached = BUILD_CACHE.get(key);
         if (cached != null) {
@@ -140,7 +145,7 @@ public final class SkyblockItemStackFactory {
 
         // With a pack disabler active Hypixel's pack never loads, so tagging item_model would show a broken model; skip
         // the tag and use the item's pre-pack look from the shared table, the same answer the game and the Bazaar give.
-        if (entry.itemModel() != null && (DetectedMods.isPackDisablerActive() || PackDisabler.isActive())) {
+        if (entry.itemModel() != null && packsOff.getAsBoolean()) {
             ItemLooks.applyLook(stack, entry.id());
         } else if (entry.itemModel() != null) {
             Identifier modelId = Identifier.tryParse(entry.itemModel());

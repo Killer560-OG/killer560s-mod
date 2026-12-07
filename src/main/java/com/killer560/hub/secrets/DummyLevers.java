@@ -1,7 +1,7 @@
 package com.killer560.hub.secrets;
 
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import net.minecraft.core.BlockPos;
@@ -86,7 +86,7 @@ public final class DummyLevers {
             return s;
         }
         long now = System.currentTimeMillis();
-        int generation = LiveMapFeature.resetGeneration();
+        int generation = DungeonModel.resetGeneration();
         if (!s.sim() && s.generation() == generation && now - s.atMs() < LIVE_REFRESH_MS) return s;
         s = new Snapshot(fromLiveMap(0), false, -1, 0, generation, now);
         snapshot = s;
@@ -96,8 +96,8 @@ public final class DummyLevers {
     /** The dummies of every room the live map has identified with its rotation (Hypixel's source). Client thread. */
     private static Set<Long> fromLiveMap(int shift) {
         Set<Long> world = new HashSet<>();
-        for (int[] room : LiveMapFeature.identifiedRoomsWithRotation()) {
-            RoomEntry entry = LiveMapFeature.roomEntryAt(room[0]);
+        for (int[] room : DungeonModel.identifiedRoomsWithRotation()) {
+            RoomEntry entry = DungeonModel.roomEntryAt(room[0]);
             if (entry != null) {
                 add(world, entry.name, room[1], room[2], room[3], shift);
             }

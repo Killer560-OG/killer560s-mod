@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
 import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
@@ -56,7 +56,7 @@ public final class AutoWater {
             return gates;
         }
         return com.killer560.hub.scorecalc.ScoreCalculatorFeature.estimateWanted()
-                || LiveMapFeature.hasRoomStates() ? Boolean.FALSE : null;
+                || DungeonModel.hasRoomStates() ? Boolean.FALSE : null;
     }
 
     public static void setUnlockForTest(Boolean unlocked) {
@@ -144,7 +144,7 @@ public final class AutoWater {
             return; // out on a Leave Puzzle Waits gap: marking the room's activity again would hold the clear
         }
         CAMERA.keep(client.player);
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (!startAreaAttempted && cr != null && com.killer560.hub.util.ModScreens.automationMayRun(client)) {
             // Pure navigation, tried once per room visit regardless of the solver state below.
             BlockPos start = START_SPOT_RELATIVE == null ? null

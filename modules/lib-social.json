@@ -1,0 +1,26 @@
+{
+  "id": "lib-social",
+  "name": "Social Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["relay", "players", "interop", "modchat", "profileviewer/api", "profileviewer/data"],
+    "classes": [
+      "profileviewer/item/PetIcons",
+      "profileviewer/ProfileViewerConfig",
+      "partydata/PartyDataConfig",
+      "accadvisor/AccessoryCatalog",
+      "accadvisor/AccessoryRanker",
+      "accadvisor/AccessoryAdvisorConfig"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items"
+  ],
+  "strict": true
+}

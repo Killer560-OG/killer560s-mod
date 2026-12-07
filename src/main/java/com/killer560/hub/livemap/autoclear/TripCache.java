@@ -2,7 +2,7 @@ package com.killer560.hub.livemap.autoclear;
 
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapConfig;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -592,7 +592,7 @@ public final class TripCache {
             }
         }
         LocalPlayer player = client.player;
-        if (player == null || !DungeonState.isInDungeon() || !enabledNow() || LiveMapFeature.isInBoss()) {
+        if (player == null || !DungeonState.isInDungeon() || !enabledNow() || DungeonModel.isInBoss()) {
             if (holding()) {
                 clear();
             }

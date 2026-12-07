@@ -60,7 +60,7 @@ final class MapDoors {
 
     /** The doors to draw now. Client thread, from the Wither Doors rebuild (every 500 ms). */
     static List<Door> doors(Minecraft client) {
-        int gen = com.killer560.hub.livemap.LiveMapFeature.resetGeneration();
+        int gen = com.killer560.hub.dungeon.DungeonModel.resetGeneration();
         if (gen != generation || client.level != level) {
             generation = gen;
             level = client.level;

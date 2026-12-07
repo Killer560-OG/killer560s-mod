@@ -575,7 +575,7 @@ public final class SlotTextFeature {
     public static String abbreviate(String enchantId) {
         String lower = enchantId.toLowerCase(Locale.ROOT);
         boolean ultimate = lower.startsWith("ultimate_");
-        String id = com.killer560.hub.enchantcolors.EnchantColorsFeature.shownId(ultimate ? lower.substring("ultimate_".length()) : lower);
+        String id = com.killer560.hub.enchantcolors.EnchantNames.shownId(ultimate ? lower.substring("ultimate_".length()) : lower);
         String known = ultimate ? ULTIMATE_ABBREVIATIONS.get(id) : ABBREVIATIONS.get(id);
         if (known != null) return known;
         List<String> words = new ArrayList<>();

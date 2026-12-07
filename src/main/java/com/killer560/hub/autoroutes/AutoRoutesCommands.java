@@ -1,7 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.google.gson.JsonParser;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.util.ModChat;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -706,7 +706,7 @@ public final class AutoRoutesCommands {
     /** Current room's name for messages, or "this room" when the live map hasn't identified one. */
     public static String roomName() {
         try {
-            RoomEntry room = LiveMapFeature.currentRoomEntry();
+            RoomEntry room = DungeonModel.currentRoomEntry();
             if (room != null && room.name != null && !room.name.isBlank()) {
                 return room.name;
             }

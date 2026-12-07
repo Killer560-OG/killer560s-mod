@@ -4,7 +4,7 @@ import com.killer560.hub.compat.McPackets;
 import com.killer560.hub.fastleap.Floor7Tracker;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.PlayerKind;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.objecthider.mixin.AbstractArrowInGroundAccessor;
 import com.killer560.hub.objecthider.mixin.ImageButtonSpritesAccessor;
 import com.killer560.hub.secrets.DungeonState;
@@ -363,7 +363,7 @@ public final class ObjectHiderFeature {
         if (entity instanceof RemotePlayer && PlayerKind.isRealPlayer(entity) && cfg.isHidePlayers()
                 && (!cfg.isHidePlayersDungeonOnly() || inDungeon)
                 && (!cfg.isHidePlayersPhases() || inChosenPhase(cfg, client))
-                && (!cfg.isHidePlayersBossOnly() || LiveMapFeature.isInBoss())
+                && (!cfg.isHidePlayersBossOnly() || DungeonModel.isInBoss())
                 && withinHidePlayersDistance(entity, cfg, client)) {
             return true;
         }
@@ -384,7 +384,7 @@ public final class ObjectHiderFeature {
         if (cfg.isHideSoulweaverSkulls() && hasSkullProfile(stand, EquipmentSlot.HEAD, SOULWEAVER_SKULL)) return true;
         if (cfg.isHideHealerOrbs() && isOrbStand(stand) && !isKeptOrb(stand, cfg)) return true;
         if (cfg.isHideWitherKing() && isWitherKingArea(stand.getY(), stand.getZ()) && isMasterSeven()) return true;
-        return cfg.isHideBossDamageSplash() && LiveMapFeature.isInBoss() && isDamageSplash(stand);
+        return cfg.isHideBossDamageSplash() && DungeonModel.isInBoss() && isDamageSplash(stand);
     }
 
     /** Clean End render check: boss dead, hide everything but the local player. */

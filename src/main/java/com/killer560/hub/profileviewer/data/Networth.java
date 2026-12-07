@@ -36,27 +36,16 @@ public final class Networth {
     public record Result(long total, List<Category> categories, int bazaarPrices, int binPrices, boolean museumIncluded,
                          long totalNonCosmetic, List<Category> categoriesNonCosmetic, boolean calcReady,
                          long totalNonSoulbound, List<Category> categoriesNonSoulbound) {
-        public long total(boolean nonCosmetic) { return total(nonCosmetic ? View.NON_COSMETIC : View.ALL); }
+        public long total(boolean nonCosmetic) { return total(nonCosmetic ? NetworthView.NON_COSMETIC : NetworthView.ALL); }
 
-        public List<Category> categories(boolean nonCosmetic) { return categories(nonCosmetic ? View.NON_COSMETIC : View.ALL); }
+        public List<Category> categories(boolean nonCosmetic) { return categories(nonCosmetic ? NetworthView.NON_COSMETIC : NetworthView.ALL); }
 
-        public long total(View v) {
-            return v == View.NON_COSMETIC ? totalNonCosmetic : v == View.NON_SOULBOUND ? totalNonSoulbound : total;
+        public long total(NetworthView v) {
+            return v == NetworthView.NON_COSMETIC ? totalNonCosmetic : v == NetworthView.NON_SOULBOUND ? totalNonSoulbound : total;
         }
 
-        public List<Category> categories(View v) {
-            return v == View.NON_COSMETIC ? categoriesNonCosmetic : v == View.NON_SOULBOUND ? categoriesNonSoulbound : categories;
-        }
-    }
-
-    /** Which total the page and the Basic Info line show. Non-Soulbound leaves out what cannot be traded: Soulbound / Co-op Soulbound items, donated items and the Museum category. */
-    public enum View {
-        ALL("All Value"), NON_COSMETIC("Non-Cosmetic"), NON_SOULBOUND("Non-Soulbound");
-
-        public final String label;
-
-        View(String label) {
-            this.label = label;
+        public List<Category> categories(NetworthView v) {
+            return v == NetworthView.NON_COSMETIC ? categoriesNonCosmetic : v == NetworthView.NON_SOULBOUND ? categoriesNonSoulbound : categories;
         }
     }
 

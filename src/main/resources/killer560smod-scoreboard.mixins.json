@@ -5,8 +5,7 @@
 	"package": "com.killer560.hub.scoreboard.mixin",
 	"client": [
 		"CustomScoreboardBlurMixin",
-		"CustomScoreboardGuiMixin",
-		"CustomScoreboardTabOverlayAccessor"
+		"CustomScoreboardGuiMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

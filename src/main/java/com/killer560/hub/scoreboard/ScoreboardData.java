@@ -1,6 +1,6 @@
 package com.killer560.hub.scoreboard;
 
-import com.killer560.hub.scoreboard.mixin.CustomScoreboardTabOverlayAccessor;
+import com.killer560.hub.util.mixin.CustomScoreboardTabOverlayAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ChatColors;
 import net.minecraft.ChatFormatting;

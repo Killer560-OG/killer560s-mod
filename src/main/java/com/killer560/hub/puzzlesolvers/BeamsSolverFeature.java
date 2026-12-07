@@ -2,7 +2,7 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.reflect.TypeToken;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -107,10 +107,10 @@ public final class BeamsSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!BeamsSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!BeamsSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BeamsSolverConfig.getInstance().isEnabled()
-                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss()
+                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - highlights cleared");
             }
             if (!activePairs.isEmpty()) {
@@ -119,7 +119,7 @@ public final class BeamsSolverFeature {
             lastRoomEntry = null;
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             activePairs = new ArrayList<>();
@@ -135,7 +135,7 @@ public final class BeamsSolverFeature {
             }
             return;
         }
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         Level level = client.level;
         if (clayAndRotation == null || level == null) {
             LOG.room("wait", "in Creeper Beams but not solving: clay/rotation known=" + (clayAndRotation != null)
@@ -338,7 +338,7 @@ public final class BeamsSolverFeature {
     private static void onWorldRender(LevelRenderContext context) {
         BeamsSolverConfig cfg = BeamsSolverConfig.getInstance();
         if (!cfg.isEnabled() || activePairs.isEmpty()) return;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current == null || !"Creeper Beams".equals(current.name)) return;
         Minecraft client = Minecraft.getInstance();
         Vec3 eye = client.player == null ? null : client.player.getEyePosition();

@@ -2,7 +2,7 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.reflect.TypeToken;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -68,16 +68,16 @@ public final class BoulderSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!BoulderSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!BoulderSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BoulderSolverConfig.getInstance().isEnabled()
-                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss()
+                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - solution cleared");
             }
             reset();
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             scannedThisRoom = false;
@@ -92,7 +92,7 @@ public final class BoulderSolverFeature {
         }
         if (current == null || !"Boulder".equals(current.name)) return;
         if (scannedThisRoom && currentPositions.size() != matchedClicks) return;
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
             LOG.room("wait", "in Boulder but not scanning: clay/rotation not known yet - waiting for the map");
             return;

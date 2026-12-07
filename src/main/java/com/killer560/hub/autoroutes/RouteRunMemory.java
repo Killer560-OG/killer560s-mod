@@ -1,6 +1,7 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,7 @@ public final class RouteRunMemory {
      *  identified room it was got in ({@link LiveMapFeature#roomNameAt}), or null when the map did not know. */
     record Got(String key, Vec3 pos, int tick, String what, String room) {
         Got(String key, Vec3 pos, int tick, String what) {
-            this(key, pos, tick, what, pos == null ? null : LiveMapFeature.roomNameAt(pos.x, pos.z));
+            this(key, pos, tick, what, pos == null ? null : DungeonModel.roomNameAt(pos.x, pos.z));
         }
     }
 
@@ -68,7 +69,7 @@ public final class RouteRunMemory {
     /** Forgets everything when the run changed. Called before every read and write. */
     private static void check() {
         Minecraft client = Minecraft.getInstance();
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         if (client.level != level || gen != generation) {
             boolean had = !got.isEmpty() || !metNodes.isEmpty() || !routedRooms.isEmpty();
             boolean levelChanged = client.level != level;
@@ -145,7 +146,7 @@ public final class RouteRunMemory {
         clearAll();
         Minecraft client = Minecraft.getInstance();
         level = client.level;
-        generation = LiveMapFeature.resetGeneration();
+        generation = DungeonModel.resetGeneration();
     }
 
     /** A secret of his, by {@link AwaitEvents}' key ("block 123", "item 45", "bat 67", "mimic 89"). Once per key. */

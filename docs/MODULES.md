@@ -96,7 +96,7 @@ Never core, always their own optional module: Click Sounds, Discord Rich Presenc
 Mode. `autoupdate` is out of core's packages (core keeps only `autoupdate/BuildInfo`, which also holds the repository
 name). Still to invert: the Menu Theme box
 inside ModScreen (core must draw Amber without the module), the hud editor's Health and Mana Bars code
-(`playerstats`), `bugreport/ReportSnapshot`, the relay calls of the crash, ban and bug reports, `ServerTickClock`.
+(`playerstats`), `bugreport/ReportSnapshot`, `ServerTickClock`.
 
 ## Activities (modsplit-3b-1205)
 
@@ -147,9 +147,70 @@ a new activity id is not free (`Activities.stopAll` and `anyDriving` walk every 
 `modDriving` still asks AP3, Auto Routes, the walker and Short Walk directly (it leaves with lib-movement).
 
 Still naming features from core after 3c: the menu tables and `gui/tab` (Phase C), the hud editor and in-game renderer's
-Health and Mana Bars layout (`playerstats`, its own interface), the relay calls of the crash, ban and bug reports
-(lib-social), `ReportSnapshot`'s sidebar and state files (scoreboard and DungeonState: the libraries), and `ModBoot`'s one
+Health and Mana Bars layout (`playerstats`, its own interface), `ReportSnapshot`'s sidebar and state files (scoreboard and DungeonState: the libraries), and `ModBoot`'s one
 line that runs `Killer560ModClient`.
+
+## Dungeon library (lib-dungeon, libdungeon-1206)
+
+`modules/lib-dungeon.json` (kind `library`, `strict`: a reference from it to any module but core fails the build) claims the
+`dungeon`, `roomdatabase` and `dungeonclass` packages and, as single classes, DungeonState, DungeonRun, PartyTracker,
+Floor7Tracker, ScoreboardData, ScoreboardPattern, P5State, WitherDragon, TerminalType, DungeonKeys, P3SectionTracker,
+ScoreCalculator and IslandDetector. Legacy requires it. What the library asks a feature goes through a hook set in
+`LegacyDungeonHooks.install()` (legacy, first line of `LegacyHooks.install()`):
+
+- `dungeon/DungeonModel`: the room and boss questions (`isInBoss`, `currentRoomIndex`, `currentRoomEntry`,
+  `currentRoomClayAndRotation`, `resetGeneration`, `roomEntryAt`, `roomWorldBounds`, `identifiedRoomsWithRotation`,
+  `hasRoomStates`, `isRoomCleared`, `roomNameAt`, `currentRoomType`, `START_X/START_Z`). Every caller outside `livemap/`
+  asks it; the map's scanner answers through `livemap/LiveMapRooms`. Without the map: boss = DungeonState's boss phase, no room.
+- `dungeonclass/PartyStore` through `ClassOverrides.install/store()`: class picks, his last class and the last leap order,
+  kept in the Leap Order's file (`leapmenu/LeapPartyStore`).
+- `PartyTracker.simClasses` (the sim's teammate classes), `P5State.classOverride` and `WitherDragon.typeNames` (Wither
+  Dragons' settings), `util/CachedChunks` (core: loaded or held by the Chunk Cache), `DungeonState.simYOffset` (the sim's
+  floor height; `SimAltitude` stores it there).
+
+Not in the library yet: the room scanner (LiveMapFeature's grid and room groups, DungeonMapScanner, PartyMapIntel) and what
+is built from it (`DungeonLayout`, `DummyLevers`), `SimState`, and ChunkCacheManager (a feature). A feature that needs the
+real room answers needs the map module until the scanner moves into the library. The library's trackers keep their old
+registration calls (DungeonState and PartyTracker from the client entrypoint, P3SectionTracker from each feature
+using it behind its own once-guard, DungeonKeys from Door Keys only: a module that needs keys without Door Keys must
+register it, and its `register` has no guard yet). Testkit 1206-modules-libdungeon, 1206-libdungeon-only-boot (`-Pmodules=lib-dungeon`).
+
+## Item library (lib-items, libitems-1206)
+
+`modules/lib-items.json` (library, strict, requires core and lib-dungeon) owns what many features read about items: item ids
+(`ItemIdentity`, `ItemKeys`), the item repository and its stacks, rarity, Bazaar data (`BazaarApi`, `BazaarProduct`,
+`BazaarCatalog`, `BazaarOrderLevel`), market and RNG item prices, item looks and icons, Container Cover and Item Protect's
+checks, and the settings those read (Price Tooltip, RNG Meter, Item Protect, Item Browser). Two hooks keep it free of
+features: the price settings stamp lives in `PriceTooltipConfig` (`PriceTooltipFeature.invalidate` forwards to it), and
+`SkyblockItemStackFactory.packsOff` is set by `LegacyItemHooks` from Pack Disabler. Left out on purpose: the Profile
+Viewer's data and API (`profileviewer/api`, `profileviewer/data`, `PetIcons`: they go with the social library),
+`ItemValueCalc` (it reads the Auction House market) and `DungeonChestValuer` (Croesus and RNG Meter). core still names the
+four settings classes from its tabs and `ProfileManager` (Phase C).
+
+## Social library (lib-social, libsocial-1206)
+
+`modules/lib-social.json` (library, strict, requires core, lib-dungeon and lib-items) owns the `relay`, `players`,
+`interop`, `modchat`, `profileviewer/api` and `profileviewer/data` packages and, as single classes, PetIcons, the Profile
+Viewer's and Party Data's settings, and the accessory data (`accadvisor/AccessoryCatalog`: the item catalog and NEU upgrade
+families the Advisor and the Profile Viewer's bag share; `AccessoryRanker`, `AccessoryAdvisorConfig`). Mod Chat is in it
+whole: `ModChatFeature` is what keeps the relay connected for every relay user (party data, Song Tag, Crystal Hollows
+sharing). Core claims `relay/RelayAuth`, `relay/RelayEndpoint` and `relay/mixin`, so the crash, ban and bug reports reach
+the relay with no library. lib-items gained `enchantcolors/EnchantNames` (enchant id to lore name, from
+EnchantColorsFeature) and `EnchantColorsDefaults`; `scorecalc/ScoreCalculator` (lib-dungeon) holds the Prince and Bat
+bonus lines (`ScoreCalculatorFeature`'s fields point at them).
+
+Hooks, set in `LegacySocialHooks.install()` (legacy, called from `LegacyHooks.install()`), each a no-op without it:
+`RelayClient.modUsers` / `modPresence` (Mod Tag's user table and presence), `RelayClient.uuidData` (a data packet that
+needs the relay-stamped uuid, Song Tag; true = taken), `RelayTap.hello` / `lobbyEvent` (the lobby socket's hello and its
+welcome/join/leave), `HypixelLocation.simGuest`, and in `ModChatFeature`: `partyRoomData` (Team Melody, Party Inner Loop; the lobby room question is core's `MiningHooks.wantsLobbyRoom`),
+`songs` (Song Tag wants the relay) and `lineListeners` (Party Commands and Auto
+Meow read a Mod Chat line).
+
+Left in legacy on purpose: `partydata` (its payloads name Team Melody, Party Inner Loop and the map's rooms; the Party
+Data feature), `Networth` (it prices through the Auction House market: lib-market) with `AccessoryBagView` (the Profile
+Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` (they name feature settings).
+`Networth.View` is now `profileviewer/data/NetworthView`. Testkit 1206-modules-libsocial, 1206-libsocial-only-boot
+(`-Pmodules=lib-social`).
 
 ## Feature modules: Mining, Foraging, Garden Plot Menu (modsplit-mining-1206)
 

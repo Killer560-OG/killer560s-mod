@@ -20,7 +20,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Price Tooltip: appends price lines to a Skyblock item's tooltip, hooked at the RETURN of getTooltipFromItem and
@@ -29,7 +28,6 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class PriceTooltipFeature {
 
-    private static final AtomicLong SETTINGS_STAMP = new AtomicLong();
     private static volatile Boolean shiftOverride = null;
 
     private record Entry(CompoundTag tag, int count, boolean shift, long gen, long stamp, List<Component> lines) {
@@ -43,7 +41,7 @@ public final class PriceTooltipFeature {
     }
 
     /** Settings or the museum changed: every cached tooltip is rebuilt on its next frame. */
-    public static void invalidate() { SETTINGS_STAMP.incrementAndGet(); }
+    public static void invalidate() { PriceTooltipConfig.invalidate(); }
 
     /** {@code lines} with this feature's lines appended, or null to leave the tooltip as it is. */
     public static List<Component> append(ItemStack stack, List<Component> lines) {
@@ -87,7 +85,7 @@ public final class PriceTooltipFeature {
     public static List<Component> linesFor(ItemStack stack, CompoundTag tag) {
         boolean shift = shiftDown();
         long gen = PriceData.generation();
-        long stamp = SETTINGS_STAMP.get();
+        long stamp = PriceTooltipConfig.stamp();
         int count = stack.getCount();
         synchronized (CACHE) {
             for (Entry e : CACHE) {

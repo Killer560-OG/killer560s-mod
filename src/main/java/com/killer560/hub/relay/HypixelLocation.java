@@ -25,6 +25,9 @@ public final class HypixelLocation {
     /** A new ClientLevel (compared by reference) drops the old id. */
     private static Object lastLevel;
 
+    /** A guest in another player's sim (set by the sim): no lobby read there. */
+    public static volatile java.util.function.Predicate<Minecraft> simGuest = client -> false;
+
     private HypixelLocation() {
     }
 
@@ -42,7 +45,7 @@ public final class HypixelLocation {
     /** Called from ModChatFeature's tick; reads the sidebar when a lobby room could use it. */
     public static void tick(Minecraft client, boolean lobbyModeNeeded) {
         if (!lobbyModeNeeded || client.player == null || client.getConnection() == null || isP3Sim(client)
-                || com.killer560.hub.roomsim.SimState.isGuest(client) || client.getSingleplayerServer() != null) return;
+                || simGuest.test(client) || client.getSingleplayerServer() != null) return;
         if (client.level != lastLevel) {
             lastLevel = client.level;
             serverId = null;

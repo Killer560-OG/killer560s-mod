@@ -32,6 +32,13 @@ public final class ModChatFeature {
 
     private static int tickCounter;
 
+    /** Set by legacy: other party data that needs the party room (Team Melody, Party Inner Loop),
+     *  Song Tag wanting the relay, and the features that read a Mod Chat line (Party Commands,
+     *  Auto Meow). Each answers false or does nothing without them. */
+    public static volatile java.util.function.BooleanSupplier partyRoomData = () -> false;
+    public static volatile java.util.function.BooleanSupplier songs = () -> false;
+    public static volatile java.util.function.BiConsumer<String, String> lineListeners = (from, message) -> { };
+
     private ModChatFeature() {
     }
 
@@ -53,8 +60,7 @@ public final class ModChatFeature {
         boolean dataOn = (com.killer560.hub.interop.InteropConfig.getInstance().isEnabled()
                 && com.killer560.hub.interop.InteropConfig.getInstance().isRelayData()
                 && com.killer560.hub.partydata.PartyDataConfig.getInstance().isShareEnabled())
-                || com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()
-                || com.killer560.hub.autosecret.PartyLoop.on();
+                || partyRoomData.getAsBoolean();
         // Crystal Hollows structure sharing ("ch.v1.find", the Crystal Hollows Map's sharing) needs a LOBBY room: a find
         // only means anything to someone on the same server, since Hypixel lays that world out differently on each.
         boolean chNeedsLobby = com.killer560.hub.util.MiningHooks.wantsLobbyRoom.getAsBoolean();
@@ -108,8 +114,7 @@ public final class ModChatFeature {
 
     /** Song Tag needs the relay: you share your song, or you want to see other players'. */
     static boolean songTagWantsRelay() {
-        com.killer560.hub.spotify.SongShareConfig tag = com.killer560.hub.spotify.SongShareConfig.getInstance();
-        return tag.isShareSong() || tag.isShowOthers();
+        return songs.getAsBoolean();
     }
 
     /** For {@code /kc <message>} and plain chat while the channel is Mod Chat ({@link ModChatChannel}).
@@ -222,11 +227,10 @@ public final class ModChatFeature {
                     // Overlay only: showing your own echo there would wipe the "Sent to N" line you just got.
                     ModOverlayMessage.show("[ModChat] " + from + ": " + message, 4000);
                 }
-                // Mod Chat is one of Party Commands' channels ("kc"). The sender name was stamped by the relay from
+                // The sender name was stamped by the relay from
                 // a Mojang-verified login, never taken from the message text.
-                com.killer560.hub.partycommands.PartyCommandsFeature.onModChat(from, message);
-                // Auto Meow answers a Mod Chat meow in Mod Chat, from the same relay-verified sender name.
-                com.killer560.hub.automeow.AutoMeowFeature.onModChat(from, message);
+                // Party Commands (its "kc" channel) and Auto Meow read the line.
+                lineListeners.accept(from, message);
             });
         }
 

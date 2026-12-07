@@ -1,7 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
@@ -137,7 +137,7 @@ final class AutoWeirdos {
             }
             return;
         }
-        com.killer560.hub.roomdatabase.RoomEntry room = LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry room = DungeonModel.currentRoomEntry();
         if (room != lastRoom) {
             // The weirdos talked to belong to ONE room: entity ids are not reused across rooms.
             LOGGER.info("[AutoPuzzles] Weirdos: room changed to {} - talked set ({}) cleared, tick={}",
@@ -348,8 +348,8 @@ final class AutoWeirdos {
 
     /** Every un-talked "CLICK" stand of this room: inside the live map's bounds for it, or within {@link #NPC_SCAN}. */
     private static List<Entity> untalkedStands(Minecraft client, LocalPlayer player) {
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         Vec3 eye = player.getEyePosition();
         List<Entity> out = new ArrayList<>();
         for (Entity entity : client.level.entitiesForRendering()) {
@@ -449,8 +449,8 @@ final class AutoWeirdos {
         if (boxes.isEmpty()) {
             return out;
         }
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         AABB all = boxes.get(0);
         for (AABB b : boxes) {
             all = all.minmax(b);

@@ -1,7 +1,7 @@
 package com.killer560.hub.mobesp;
 
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
@@ -118,7 +118,7 @@ public final class GhostMobs {
         if (now % SCAN_EVERY != 0) {
             return;
         }
-        boolean judge = noteClearedRooms() && !LiveMapFeature.isInBoss();
+        boolean judge = noteClearedRooms() && !DungeonModel.isInBoss();
         for (Entity e : client.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity) || e == client.player || e.isPassenger()
                     || e instanceof Player p && p.getUUID().version() != 2) {

@@ -1,6 +1,6 @@
 package com.killer560.hub.autosecret;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.macrostop.MacroStop;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModChat;
@@ -41,7 +41,7 @@ public final class ArmedStart {
             ModChat.send(name, ModChat.dim("Disarmed"));
             return true;
         }
-        if (WitherDoorsFeature.runStarted() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (WitherDoorsFeature.runStarted() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             return false;
         }
         register();

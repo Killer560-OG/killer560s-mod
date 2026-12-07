@@ -321,7 +321,7 @@ public final class BloodCampStats {
             return out;
         }
         // Gone once the boss is entered (DungeonState's F7/M7 boss phase, the map's boss room for other floors); the stats and party message are untouched.
-        if (phase == Phase.IDLE || com.killer560.hub.livemap.LiveMapFeature.isInBoss()) {
+        if (phase == Phase.IDLE || com.killer560.hub.dungeon.DungeonModel.isInBoss()) {
             return out;
         }
         Minecraft client = Minecraft.getInstance();

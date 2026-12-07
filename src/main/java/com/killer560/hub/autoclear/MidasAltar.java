@@ -1,5 +1,6 @@
 package com.killer560.hub.autoclear;
 
+import com.killer560.hub.dungeon.DungeonModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
@@ -37,7 +38,7 @@ final class MidasAltar {
     }
 
     /**
-     * The altar's lid inside {@code bounds} ({@code [minX, minZ, maxX, maxZ]}, LiveMapFeature.roomWorldBounds), or null
+     * The altar's lid inside {@code bounds} ({@code [minX, minZ, maxX, maxZ]}, DungeonModel.roomWorldBounds), or null
      * when there is none standing. Only chunk sections whose palette can hold a smooth stone slab are read.
      */
     static List<BlockPos> find(Level level, int[] bounds) {

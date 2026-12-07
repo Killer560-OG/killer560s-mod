@@ -1,6 +1,6 @@
 package com.killer560.hub.cheatutils;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
@@ -78,8 +78,8 @@ public final class SecretAuraFeature {
         if (tab == '✔' || tab == '✖') {
             return true;
         }
-        int idx = LiveMapFeature.currentRoomIndex();
-        return idx >= 0 && LiveMapFeature.isRoomCleared(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        return idx >= 0 && DungeonModel.isRoomCleared(idx);
     }
 
     private record Attempt(int count, long lastMs, Boolean leverPoweredAtClick) {
@@ -262,7 +262,7 @@ public final class SecretAuraFeature {
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         // A NEW RUN, not only a new world: the done-set is keyed by block position and a rebuilt room (the sim) puts its
         // secrets back on the same blocks. The live map's reset generation is the run boundary.
-        int generation = LiveMapFeature.resetGeneration();
+        int generation = DungeonModel.resetGeneration();
         if (RUN.newRun(client.level)) {
             lastGeneration = generation;
             reset("world change");
@@ -321,8 +321,8 @@ public final class SecretAuraFeature {
             }
             return;
         }
-        boolean inBoss = LiveMapFeature.isInBoss();
-        RoomEntry room = inBoss ? null : LiveMapFeature.currentRoomEntry();
+        boolean inBoss = DungeonModel.isInBoss();
+        RoomEntry room = inBoss ? null : DungeonModel.currentRoomEntry();
         String roomName = room == null ? null : room.name;
         if (!java.util.Objects.equals(roomName, lastRoomLogged) || inBoss != lastBossLogged) {
             LOGGER.info("[SecretAura] room: {} -> {} inBoss={} tick={}", lastRoomLogged, roomName, inBoss, tickNow());
@@ -865,14 +865,14 @@ public final class SecretAuraFeature {
     private static String scanTaking(Minecraft client, Taking mode, boolean clickedEssenceTaken) {
         CheatUtilsConfig cfg = CheatUtilsConfig.getInstance();
         if (!cfg.isSecretAuraEnabled() || client.level == null || client.player == null
-                || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()
+                || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || !CheatUtils.isOnDungeonServer(client) && !inSim(client)
                 || heldItemPaused(cfg, client.player.getMainHandItem())
                 || !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
                 || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks()) {
             return null;   // the last two: a route's non-await node, or Auto Clear killing (tick's same gates)
         }
-        RoomEntry room = LiveMapFeature.currentRoomEntry();
+        RoomEntry room = DungeonModel.currentRoomEntry();
         String roomName = room == null ? null : room.name;
         boolean puzzleOpen = roomName != null && CHESTS_AFTER_SOLVE_ROOMS.contains(roomName) && !puzzleDone(roomName);
         if (roomName != null && SKIP_ROOMS.contains(roomName) || puzzleOpen && "Water Board".equals(roomName)) {

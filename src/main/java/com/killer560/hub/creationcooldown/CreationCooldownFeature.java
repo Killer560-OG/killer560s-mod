@@ -7,7 +7,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
@@ -170,7 +170,7 @@ public final class CreationCooldownFeature {
 
     /** In the Entrance (green) room, or before the map knows any room (where a run starts). Also Map Cycler's gate. */
     public static boolean inEntrance() {
-        if (LiveMapFeature.isInBoss()) {
+        if (DungeonModel.isInBoss()) {
             return false;
         }
         DungeonLayout layout = DungeonLayout.current();

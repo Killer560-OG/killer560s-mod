@@ -13,7 +13,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.interop.InteropFeature;
 import com.killer560.hub.interop.InteropSource;
 import com.killer560.hub.interop.PartyInteropState;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.scoreboard.ScoreboardExtraData;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.DungeonRun;
@@ -82,8 +82,8 @@ public final class ScoreCalculatorFeature {
     private static final Pattern SIDEBAR_ELAPSED = Pattern.compile("Time Elapsed: (?:(\\d+)h ?)?(?:(\\d+)m ?)?(?:(\\d+)s)?");
 
     /** Public for Auto Routes' crypt node, which counts a prince kill of its own by the same line. */
-    public static final Pattern PRINCE_KILLED = Pattern.compile("^A Prince falls\\. \\+1 Bonus Score$");
-    public static final Pattern BAT_KILLED = Pattern.compile("^A Bat has been slain\\. \\+1 Bonus Score$");
+    public static final Pattern PRINCE_KILLED = ScoreCalculator.PRINCE_KILLED;
+    public static final Pattern BAT_KILLED = ScoreCalculator.BAT_KILLED;
     private static final Pattern WATCHER_DONE = Pattern.compile("^\\[BOSS] The Watcher: You have proven yourself\\. You may pass\\.");
     public static final Pattern RUN_START = Pattern.compile("^\\[NPC] Mort: Here, I found this map when I first entered the dungeon\\.$");
     private static final Pattern PARTY_MESSAGE = Pattern.compile("^Party > .*?: (.+)$");
@@ -256,7 +256,7 @@ public final class ScoreCalculatorFeature {
         if (runTicks < 40) {
             return;
         }
-        if (LiveMapFeature.isInBoss()) {
+        if (DungeonModel.isInBoss()) {
             setInBoss("livemap");
             return;
         }

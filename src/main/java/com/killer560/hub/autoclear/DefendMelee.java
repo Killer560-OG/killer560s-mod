@@ -232,7 +232,7 @@ public final class DefendMelee {
 
     /** The waiting puzzle already knows its next click (Tic Tac Toe's square, the Quiz's answer): its turn comes first. */
     private static boolean puzzleMoveKnown() {
-        var room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        var room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         String name = room == null ? "" : String.valueOf(room.name);
         return "Tic Tac Toe".equals(name) && com.killer560.hub.puzzlesolvers.TicTacToeSolverFeature.getBestMove() != null
                 || "Quiz".equals(name) && com.killer560.hub.puzzlesolvers.QuizSolverFeature.getCorrectAnswerPos() != null;

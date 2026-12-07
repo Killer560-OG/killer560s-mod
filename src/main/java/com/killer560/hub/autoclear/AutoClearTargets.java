@@ -1,7 +1,7 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.roomdatabase.RoomEntry;
 
@@ -59,7 +59,7 @@ public final class AutoClearTargets {
             return false;
         }
         for (int t : tiles) {
-            if (LiveMapFeature.isRoomCleared(t)) {
+            if (DungeonModel.isRoomCleared(t)) {
                 return true;
             }
         }
@@ -440,8 +440,8 @@ public final class AutoClearTargets {
         if (room < 0 || p == null) {
             return -1;
         }
-        int ix = Math.max(0, Math.min(5, (int) Math.round((p.getX() - 0.5 - LiveMapFeature.START_X) / 32.0)));
-        int iz = Math.max(0, Math.min(5, (int) Math.round((p.getZ() - 0.5 - LiveMapFeature.START_Z) / 32.0)));
+        int ix = Math.max(0, Math.min(5, (int) Math.round((p.getX() - 0.5 - DungeonModel.START_X) / 32.0)));
+        int iz = Math.max(0, Math.min(5, (int) Math.round((p.getZ() - 0.5 - DungeonModel.START_Z) / 32.0)));
         int t = iz * 6 + ix;
         return layout.roomOfCell(iz * 2 * DungeonLayout.GRID + ix * 2) == room ? t : cellTile(layout.tiles(room)[0]);
     }

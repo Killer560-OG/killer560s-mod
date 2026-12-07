@@ -102,9 +102,9 @@ public final class SimScore {
         if (at == null) return null;
         int grid = com.killer560.hub.livemap.DungeonLayout.GRID;
         int gx = Math.max(0, Math.min(grid - 1, (int) Math.round((at.getX()
-                - com.killer560.hub.livemap.LiveMapFeature.START_X) / 32.0) * 2));
+                - com.killer560.hub.dungeon.DungeonModel.START_X) / 32.0) * 2));
         int gz = Math.max(0, Math.min(grid - 1, (int) Math.round((at.getZ()
-                - com.killer560.hub.livemap.LiveMapFeature.START_Z) / 32.0) * 2));
+                - com.killer560.hub.dungeon.DungeonModel.START_Z) / 32.0) * 2));
         return SimRoomIndex.nameAtCell(gz * grid + gx);
     }
 

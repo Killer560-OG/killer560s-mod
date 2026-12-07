@@ -302,7 +302,7 @@ final class AutoIcePath {
      * it clear - the same read {@link IcePathSolverFeature} makes.
      */
     private static BlockPos hopToward(Minecraft client, LocalPlayer player, BlockPos target) {
-        int[] cr = com.killer560.hub.livemap.LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = com.killer560.hub.dungeon.DungeonModel.currentRoomClayAndRotation();
         if (cr == null || client.level == null) {
             return null;
         }

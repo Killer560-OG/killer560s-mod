@@ -29,8 +29,6 @@ import java.util.regex.Pattern;
  */
 public final class EnchantColorsFeature {
 
-    private static final Pattern WHITESPACE_RUN = Pattern.compile("\\s+");
-
     /** The Perfect tier's chroma: a waterfall from top left to bottom right. A Perfect segment is styled with this spec's color, and {@code ChromaGlyphColorMixin} colors
      *  each glyph from its own screen position as the tooltip is drawn, so every enchant line of a tooltip is one
      *  diagonal waterfall and the cached components never need rebuilding to animate. Speed and size follow the
@@ -55,10 +53,6 @@ public final class EnchantColorsFeature {
     private static final Map<String, String> ULTIMATE_ID_ALIASES = Map.of(
             "reiterate", "duplex",
             "bobbin_time", "bobbin' time");
-
-    /** NBT enchant id (lowercase) -&gt; the lore-normalized name Hypixel prints, for every id whose display name doesn't match the
-     *  "id with underscores as spaces" guess (e.g. {@code dragon_hunter} prints as "Gravity"), from the repo constants. */
-    static final Map<String, String> ID_TO_LORE_NAME = buildIdAliases();
 
     /** NBT ids that stayed *_mana while Hypixel's lore renamed them: the id's level is kept under this name too. */
     private static final Map<String, String> VITALITY_LORE_NAMES = Map.of(
@@ -92,50 +86,6 @@ public final class EnchantColorsFeature {
 
     public static void clearCache() {
         clearRequested = true;
-    }
-
-    /** "  §9Bane of Arthropods " -&gt; "bane of arthropods". Lower-cased and whitespace-collapsed so a hand-typed
-     *  override, a config key and a lore hit all land on the same string. */
-    public static String normalize(String name) {
-        if (name == null) {
-            return "";
-        }
-        String stripped = net.minecraft.ChatFormatting.stripFormatting(name);
-        if (stripped == null) {
-            stripped = name;
-        }
-        String collapsed = stripped.trim();
-        // Pattern hoisted: String.replaceAll compiles its regex on every call, and this runs for every lore line
-        // of every tooltip, every frame that tooltip is on screen.
-        return WHITESPACE_RUN.matcher(collapsed).replaceAll(" ").toLowerCase(Locale.ROOT);
-    }
-
-    /** The id of the name Hypixel shows for an enchant id ("syphon" -> "drain", "arcane" -> "woodsplitter"); other ids come back as given. */
-    public static String shownId(String id) {
-        String shown = ID_TO_LORE_NAME.get(id);
-        return shown == null ? id : shown.replace(' ', '_').replace('-', '_');
-    }
-
-    /** The lower-case name Hypixel prints for an enchant id ("syphon" -> "drain", "bane_of_arthropods" -> "bane of arthropods"). */
-    public static String loreName(String id) {
-        String lore = ID_TO_LORE_NAME.get(id);
-        return lore != null ? lore : id.startsWith("turbo_") ? "turbo-" + id.substring(6) : normalize(id.replace('_', ' '));
-    }
-
-    private static Map<String, String> buildIdAliases() {
-        Map<String, String> m = new HashMap<>();
-        m.put("counter_strike", "counter-strike");
-        m.put("aiming", "dragon tracer");
-        m.put("syphon", "drain");
-        m.put("dragon_hunter", "gravity");
-        m.put("pristine", "prismatic");
-        m.put("magmarizer", "pyroclasm");
-        m.put("looting_new", "looting");
-        m.put("triple_strike", "triple-strike");
-        m.put("turbo_cactus", "turbo-cacti");
-        m.put("turbo_coco", "turbo-cocoa");
-        m.put("arcane", "woodsplitter");
-        return m;
     }
 
     /**
@@ -195,7 +145,7 @@ public final class EnchantColorsFeature {
 
         // Lore name -> NBT level, for every enchant on the item (both the plain and, for ultimates, the
         // "ultimate ..." spelling Hypixel actually prints). Keyed by the REAL printed name via
-        // ID_TO_LORE_NAME, not a guess - see that field's doc.
+        // EnchantNames.ID_TO_LORE_NAME, not a guess - see EnchantNames.
         Map<String, Integer> levels = new HashMap<>();
         Map<String, Boolean> isUltimate = new HashMap<>();
         for (String id : enchants.keySet()) {
@@ -204,17 +154,17 @@ public final class EnchantColorsFeature {
             if (bare.startsWith("ultimate_")) {
                 String rest = bare.substring("ultimate_".length());
                 String alias = ULTIMATE_ID_ALIASES.get(rest);
-                String spaced = alias != null ? alias : normalize(rest.replace('_', ' '));
+                String spaced = alias != null ? alias : EnchantNames.normalize(rest.replace('_', ' '));
                 putName(levels, isUltimate, spaced, level, true);
                 putName(levels, isUltimate, "ultimate " + spaced, level, true);
             } else {
-                String lore = ID_TO_LORE_NAME.get(bare);
+                String lore = EnchantNames.ID_TO_LORE_NAME.get(bare);
                 if (lore == null && bare.startsWith("turbo_")) {
                     // Every Turbo-Crop prints hyphenated ("Turbo-Wheat"), so the underscore-as-space guess below
                     // missed all but the two aliased above, so Turbo VII never got chroma.
                     lore = "turbo-" + bare.substring("turbo_".length());
                 }
-                String spaced = lore != null ? lore : normalize(bare.replace('_', ' '));
+                String spaced = lore != null ? lore : EnchantNames.normalize(bare.replace('_', ' '));
                 putName(levels, isUltimate, spaced, level, false);
                 // Hypixel now prints the four *_mana ids as Vitality names; old lore still says Mana: store both.
                 putName(levels, isUltimate, VITALITY_LORE_NAMES.get(bare), level, false);
@@ -288,7 +238,7 @@ public final class EnchantColorsFeature {
     /** The line holds exactly one enchant (plus an optional counter) and the item's data has it. */
     private static boolean singleKnown(String legacy, Map<String, Integer> levels) {
         Matcher m = ENCHANT.matcher(legacy);
-        if (!m.find() || !levels.containsKey(normalize(m.group("enchant")))) {
+        if (!m.find() || !levels.containsKey(EnchantNames.normalize(m.group("enchant")))) {
             return false;
         }
         return !m.find();
@@ -314,7 +264,7 @@ public final class EnchantColorsFeature {
         boolean changed = false;
 
         while (m.find()) {
-            String name = normalize(m.group("enchant"));
+            String name = EnchantNames.normalize(m.group("enchant"));
             Integer nbtLevel = levels.get(name);
             // Primary detection is the ultimate_ NBT id prefix (isUltimate); EnchantColorsDefaults.ULTIMATES is a name-based
             // safety net for a future Hypixel rename the id-to-lore guess doesn't know.

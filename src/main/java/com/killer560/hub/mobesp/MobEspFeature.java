@@ -3,7 +3,7 @@ package com.killer560.hub.mobesp;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.WitherEspFeature;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.WorldRenderUtils;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -182,7 +182,7 @@ public final class MobEspFeature {
             return;
         }
         boolean inDungeon = DungeonState.isInDungeon();
-        boolean inBoss = LiveMapFeature.isInBoss();
+        boolean inBoss = DungeonModel.isInBoss();
         boolean wantStars = cfg.isStarredMobsEnabled() && inDungeon && !inBoss;
         boolean wantBats = cfg.isBatsEnabled() && inDungeon && !inBoss;
         boolean wantFels = cfg.isFelSkullsEnabled() && inDungeon && !inBoss;
@@ -601,7 +601,7 @@ public final class MobEspFeature {
         // Standing on a tile edge or in a connector the map has no room for: the room is the nearest one within a few blocks
         // (a miniboss spawns inside its room), never "none", or an ignored room's miniboss is listed.
         for (int i = 0; home == null && i < PROBES.length; i++) {
-            home = com.killer560.hub.livemap.LiveMapFeature.roomNameAt(p.getX() + PROBES[i][0], p.getZ() + PROBES[i][1]);
+            home = com.killer560.hub.dungeon.DungeonModel.roomNameAt(p.getX() + PROBES[i][0], p.getZ() + PROBES[i][1]);
         }
         if (home != null) {
             MINI_HOME.put(p.getId(), home);
@@ -890,8 +890,8 @@ public final class MobEspFeature {
     static long roomKey(double x, double z) {
         int room = DungeonLayout.current().roomAtWorld(x, z);
         if (room >= 0) return room;
-        long tx = Math.round((x - LiveMapFeature.START_X) / 32.0);
-        long tz = Math.round((z - LiveMapFeature.START_Z) / 32.0);
+        long tx = Math.round((x - DungeonModel.START_X) / 32.0);
+        long tz = Math.round((z - DungeonModel.START_Z) / 32.0);
         return -1_000_000L - ((tx + 500L) * 2000L + (tz + 500L));
     }
 
@@ -901,7 +901,7 @@ public final class MobEspFeature {
         int[] tiles = key < layout.roomCount() ? layout.tiles((int) key) : null;
         if (tiles == null) return false;
         for (int tile : tiles) {
-            if (LiveMapFeature.isRoomCleared(tile)) return true;
+            if (DungeonModel.isRoomCleared(tile)) return true;
         }
         return false;
     }

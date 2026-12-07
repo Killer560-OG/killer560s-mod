@@ -3,7 +3,7 @@ package com.killer560.hub.autoclear;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.WarpPace;
@@ -581,7 +581,7 @@ public final class AutoClearFeature {
     /** Whether Auto Clear can take a room right now: cheat build, switched on, in a dungeon's clear (not the boss). */
     public static boolean isAvailable() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && AutoClearConfig.getInstance().isEnabled()
-                && DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
+                && DungeonState.isInDungeon() && !DungeonModel.isInBoss();
     }
 
     /**
@@ -660,7 +660,7 @@ public final class AutoClearFeature {
             say(ModChat.bad("Switch Dungeons Autopilot on first"));
             return;
         }
-        if (!DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             say(ModChat.bad("Only in a dungeon's clear (not outside one, not in the boss)"));
             return;
         }
@@ -893,7 +893,7 @@ public final class AutoClearFeature {
             stop("left the dungeon");
             return;
         }
-        if (LiveMapFeature.isInBoss()) {
+        if (DungeonModel.isInBoss()) {
             stop("the boss was entered");
             return;
         }
@@ -1406,7 +1406,7 @@ public final class AutoClearFeature {
                     noMobLag = com.killer560.hub.util.ServerLag.mark();
                 }
                 long lag = com.killer560.hub.util.ServerLag.ticksSince(noMobLag);
-                boolean doneWithoutMap = killsInRoom > 0 && !LiveMapFeature.hasRoomStates();
+                boolean doneWithoutMap = killsInRoom > 0 && !DungeonModel.hasRoomStates();
                 boolean roamedAny = roamSpotsTried > 0 || roamKnownTried > 0;
                 List<Known> known = roamDone || roamKnownTried >= ROAM_KNOWN_MAX ? List.of()
                         : knownMobs(client, layout, room);
@@ -1579,7 +1579,7 @@ public final class AutoClearFeature {
             action = "waiting to land before the trip to a Fel";
             return true;
         }
-        BlockPos stand = com.killer560.hub.doorkeys.DungeonKeys.standWithin(at, reach - 0.5, player.position());
+        BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(at, reach - 0.5, player.position());
         if (stand == null) {
             stand = TeleportUtils.nearestEtherwarpable(fel.blockPosition());
         }
@@ -1709,7 +1709,7 @@ public final class AutoClearFeature {
      * @return true when the room was left
      */
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
-        if (!LiveMapFeature.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
+        if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
                 || princeHolds(client, layout, room) || singleRoom != null && KeyRooms.guardOf(layout, room) != null) {
             return false;
         }
@@ -2909,7 +2909,7 @@ public final class AutoClearFeature {
     /**
      * Goes for a Wither Key lying within {@link #KEY_SEARCH_RANGE}: Auto Secret's key trip ({@code goKey}) - an
      * Interactive Map etherwarp onto the block nearest to him within the pickup range
-     * ({@link com.killer560.hub.doorkeys.DungeonKeys#standWithin}, Key Base Range + 5 less a margin), then standing there
+     * ({@link com.killer560.hub.livemap.autoclear.TeleportUtils#standWithin}, Key Base Range + 5 less a margin), then standing there
      * until the server picks it up. The key is taken when the team's count goes up
      * ({@link com.killer560.hub.doorkeys.DungeonKeys#witherKeys}: sidebar, else the pickup chat lines) or the stand goes
      * while he is near it. Bounded: one trip, {@link #KEY_WAIT_TICKS} in range, then the key is left for this run.
@@ -2975,7 +2975,7 @@ public final class AutoClearFeature {
         releaseUse(client);
         Entity stand = client.level.getEntity(keyId);
         Vec3 keyPos = stand.position();
-        double reach = Math.max(1.0, range - com.killer560.hub.doorkeys.DungeonKeys.STAND_MARGIN);
+        double reach = Math.max(1.0, range - com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN);
         if (keyLastDist <= reach) {
             action = "waiting for the Wither Key pickup";
             if (++keyWaitTicks == 1) {
@@ -2997,7 +2997,7 @@ public final class AutoClearFeature {
         if ((keyTripDone || keyStandsFailed.size() >= KEY_STAND_TRIES) && !keyWalkTried) {
             // The etherwarps get no closer (a key on a ledge the warp graph cannot land on, doc-sim-1101): walk to it once.
             keyWalkTried = true;
-            BlockPos walkTo = com.killer560.hub.doorkeys.DungeonKeys.standWithin(keyPos, reach, player.position());
+            BlockPos walkTo = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position());
             final double keyReach = reach;
             targetId = keyId;
             targetName = "Wither Key";
@@ -3020,7 +3020,7 @@ public final class AutoClearFeature {
             action = "waiting to land before the trip to the Wither Key";
             return true;
         }
-        BlockPos goal = com.killer560.hub.doorkeys.DungeonKeys.standWithin(keyPos, reach, player.position(), keyStandsFailed);
+        BlockPos goal = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(keyPos, reach, player.position(), keyStandsFailed);
         if (goal == null && keyStandsFailed.isEmpty()) {
             goal = TeleportUtils.nearestEtherwarpable(BlockPos.containing(keyPos));
         }
@@ -3800,7 +3800,7 @@ public final class AutoClearFeature {
         }
         if (midasLid == null) {
             for (int tile : layout.tiles(room)) {
-                List<BlockPos> lid = MidasAltar.find(client.level, LiveMapFeature.roomWorldBounds(tile));
+                List<BlockPos> lid = MidasAltar.find(client.level, DungeonModel.roomWorldBounds(tile));
                 if (lid != null && (midasLid == null || lid.size() > midasLid.size())) {
                     midasLid = lid;
                 }
@@ -4142,7 +4142,7 @@ public final class AutoClearFeature {
         com.killer560.hub.secretwaypoints.CryptScanner.Found best = null;
         double bestSq = Double.MAX_VALUE;
         for (int tile : layout.tiles(room)) {
-            int[] b = LiveMapFeature.roomWorldBounds(tile);
+            int[] b = DungeonModel.roomWorldBounds(tile);
             if (b == null) {
                 continue;
             }

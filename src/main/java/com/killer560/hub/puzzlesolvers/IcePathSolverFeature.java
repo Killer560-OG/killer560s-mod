@@ -1,7 +1,7 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -92,13 +92,13 @@ public final class IcePathSolverFeature {
     }
 
     private static void tickInner(Minecraft client) {
-        if (!IcePathSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()
+        if (!IcePathSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || client.level == null) {
             if (!"none".equals(roomLogKey)) {
                 roomLogKey = "none";
                 lastSaid = null;
                 sayOnce("solver idle: enabled=" + IcePathSolverConfig.getInstance().isEnabled() + " inDungeon="
-                        + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss() + " level="
+                        + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss() + " level="
                         + (client.level != null) + " - path cleared");
             }
             if (lastRoomEntry != null) {
@@ -107,7 +107,7 @@ public final class IcePathSolverFeature {
             lastRoomEntry = null;
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             reset();
@@ -120,7 +120,7 @@ public final class IcePathSolverFeature {
             }
             return;
         }
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (cr == null) {
             sayOnce("the room is Ice Path but its clay corner / rotation is not resolved, so there is nothing"
                     + " to measure the board against");

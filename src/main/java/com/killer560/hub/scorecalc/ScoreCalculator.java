@@ -12,6 +12,9 @@ package com.killer560.hub.scorecalc;
  */
 public final class ScoreCalculator {
 
+    public static final java.util.regex.Pattern PRINCE_KILLED = java.util.regex.Pattern.compile("^A Prince falls\\. \\+1 Bonus Score$");
+    public static final java.util.regex.Pattern BAT_KILLED = java.util.regex.Pattern.compile("^A Bat has been slain\\. \\+1 Bonus Score$");
+
     private ScoreCalculator() {
     }
 

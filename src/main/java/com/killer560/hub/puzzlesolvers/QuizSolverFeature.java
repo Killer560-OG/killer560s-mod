@@ -3,7 +3,7 @@ package com.killer560.hub.puzzlesolvers;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
 import com.google.gson.reflect.TypeToken;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
@@ -188,17 +188,17 @@ public final class QuizSolverFeature {
     public static boolean noKnownAnswer() { return noAnswer; }
 
     private static void onTick() {
-        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (lastRoomEntry != null || triviaAnswers != null || options[0].blockPos != null) {
                 LOGGER.info("[QuizSolver] solver idle: enabled={} inDungeon={} inBoss={} - question and positions cleared",
-                        QuizSolverConfig.getInstance().isEnabled(), DungeonState.isInDungeon(), LiveMapFeature.isInBoss());
+                        QuizSolverConfig.getInstance().isEnabled(), DungeonState.isInDungeon(), DungeonModel.isInBoss());
                 LOG.roomKey = "none";
                 lastRoomEntry = null;
                 reset();
             }
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             if (QuizState.inProgress()) {
@@ -217,7 +217,7 @@ public final class QuizSolverFeature {
             LOG.room("none", "left Quiz: now in " + (current == null ? "no known room" : current.name));
         }
         if (current == null || !"Quiz".equals(current.name) || options[0].blockPos != null) return;
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         if (clayAndRotation == null) {
             LOG.room("wait", "in Quiz but clay/rotation not known yet - answer pillars not placed, waiting for the map");
             return;
@@ -238,7 +238,7 @@ public final class QuizSolverFeature {
     }
 
     private static void onMessage(Component message) {
-        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) return;
+        if (!QuizSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) return;
         handleLine(ChatObserver.strip(message), onAlpha());
     }
 
@@ -476,7 +476,7 @@ public final class QuizSolverFeature {
 
     /** The text the Quiz Timer shows now, or null when there is nothing to time (no Quiz in progress). */
     public static String timerText() {
-        if (!QuizState.inProgress() || LiveMapFeature.isInBoss()) return null;
+        if (!QuizState.inProgress() || DungeonModel.isInBoss()) return null;
         int q = QuizState.nextQuestion();
         if (QuizState.answerable()) return "\u00a7aQuiz " + q + "/3: answer now";
         long t = QuizState.ticksUntilAnswerable();

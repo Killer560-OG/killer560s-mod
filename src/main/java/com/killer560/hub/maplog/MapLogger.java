@@ -2,7 +2,7 @@ package com.killer560.hub.maplog;
 
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomsim.RoomLibrary;
 import com.killer560.hub.util.ClientChunks;
 import com.killer560.hub.util.ModLog;
@@ -101,8 +101,8 @@ public final class MapLogger {
         int sizeX = tilesX * (RoomLibrary.TILE + 1) + 1;
         int sizeZ = tilesZ * (RoomLibrary.TILE + 1) + 1;
         // The same window a room capture reads: one tile half and the wall margin out from the first tile's center.
-        int originX = LiveMapFeature.START_X + minGx * 16 - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
-        int originZ = LiveMapFeature.START_Z + minGz * 16 - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
+        int originX = DungeonModel.START_X + minGx * 16 - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
+        int originZ = DungeonModel.START_Z + minGz * 16 - RoomLibrary.TILE / 2 - RoomLibrary.WALL_MARGIN;
         String key = name + "@" + originX + "," + originZ;
         int yOffset = DungeonLayout.simYOffset();
 

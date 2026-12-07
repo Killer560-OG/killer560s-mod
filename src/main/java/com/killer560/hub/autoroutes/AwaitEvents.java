@@ -544,7 +544,7 @@ public final class AwaitEvents {
 
     /** Forgets the key state on a new run (world change, dungeon entered, sim floor published). */
     private static void checkKeyRun(Minecraft client) {
-        int gen = com.killer560.hub.livemap.LiveMapFeature.resetGeneration();
+        int gen = com.killer560.hub.dungeon.DungeonModel.resetGeneration();
         if (client.level != keyLevel || gen != keyGeneration) {
             keyLevel = client.level;
             keyGeneration = gen;

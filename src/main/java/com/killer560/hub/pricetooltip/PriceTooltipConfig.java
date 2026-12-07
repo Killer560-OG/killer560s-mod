@@ -16,6 +16,13 @@ import java.nio.file.Path;
  */
 public final class PriceTooltipConfig {
 
+    /** Bumped on any change that alters a price line, so the tooltip cache rebuilds. */
+    private static final java.util.concurrent.atomic.AtomicLong SETTINGS_STAMP = new java.util.concurrent.atomic.AtomicLong();
+
+    public static void invalidate() { SETTINGS_STAMP.incrementAndGet(); }
+
+    public static long stamp() { return SETTINGS_STAMP.get(); }
+
     /** When a stack's prices are multiplied by its count, or the Est. Item Value breakdown is listed. */
     public enum When {
         SHIFT("Hold Shift"), ALWAYS("Always"), NEVER("Never");
@@ -95,7 +102,7 @@ public final class PriceTooltipConfig {
                 // Defaults stand.
             }
             instance = cfg;
-            PriceTooltipFeature.invalidate();
+            invalidate();
             return;
         }
         try {
@@ -119,7 +126,7 @@ public final class PriceTooltipConfig {
             cfg = new PriceTooltipConfig();
         }
         instance = cfg;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public void save() {
@@ -139,7 +146,7 @@ public final class PriceTooltipConfig {
         obj.addProperty("numberFormat", numberFormat.name());
         obj.addProperty("refreshMinutes", refreshMinutes);
         ConfigJson.write(CONFIG_PATH, obj);
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     private static int clampMinutes(int v) { return Math.max(MIN_REFRESH_MINUTES, Math.min(MAX_REFRESH_MINUTES, v)); }
@@ -154,90 +161,90 @@ public final class PriceTooltipConfig {
 
     public void setEnabled(boolean v) {
         enabled = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isNpcPrice() { return npcPrice; }
 
     public void setNpcPrice(boolean v) {
         npcPrice = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isLowestBin() { return lowestBin; }
 
     public void setLowestBin(boolean v) {
         lowestBin = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isAverageBin() { return averageBin; }
 
     public void setAverageBin(boolean v) {
         averageBin = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public int getAverageDays() { return averageDays; }
 
     public void setAverageDays(int v) {
         averageDays = clampDays(v);
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isBazaar() { return bazaar; }
 
     public void setBazaar(boolean v) {
         bazaar = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isEstimatedValue() { return estimatedValue; }
 
     public void setEstimatedValue(boolean v) {
         estimatedValue = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isObtained() { return obtained; }
 
     public void setObtained(boolean v) {
         obtained = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public boolean isMuseum() { return museum; }
 
     public void setMuseum(boolean v) {
         museum = v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public When getBreakdown() { return breakdown; }
 
     public void setBreakdown(When v) {
         breakdown = v == null ? When.SHIFT : v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public ValueMode getValueMode() { return valueMode; }
 
     public void setValueMode(ValueMode v) {
         valueMode = v == null ? ValueMode.FULL : v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public NumberFormat getNumberFormat() { return numberFormat; }
 
     public void setNumberFormat(NumberFormat v) {
         numberFormat = v == null ? NumberFormat.EXACT : v;
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 
     public int getRefreshMinutes() { return refreshMinutes; }
 
     public void setRefreshMinutes(int v) {
         refreshMinutes = clampMinutes(v);
-        PriceTooltipFeature.invalidate();
+        invalidate();
     }
 }

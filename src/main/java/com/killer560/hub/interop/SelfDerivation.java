@@ -1,6 +1,6 @@
 package com.killer560.hub.interop;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
@@ -80,9 +80,9 @@ public final class SelfDerivation {
             PartyInteropState.offerFlag(PartyInteropState.Flag.BLOOD_OPENED, InteropSource.SELF, null);
         } else if (WATCHER_DONE.matcher(plain).matches()) {
             PartyInteropState.offerFlag(PartyInteropState.Flag.BLOOD_DONE, InteropSource.SELF, null);
-        } else if (com.killer560.hub.scorecalc.ScoreCalculatorFeature.PRINCE_KILLED.matcher(plain).matches()) {
+        } else if (com.killer560.hub.scorecalc.ScoreCalculator.PRINCE_KILLED.matcher(plain).matches()) {
             PartyInteropState.offerFlag(PartyInteropState.Flag.PRINCE_KILLED, InteropSource.SELF, null);
-        } else if (com.killer560.hub.scorecalc.ScoreCalculatorFeature.BAT_KILLED.matcher(plain).matches()) {
+        } else if (com.killer560.hub.scorecalc.ScoreCalculator.BAT_KILLED.matcher(plain).matches()) {
             PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.SELF, null);
         }
     }
@@ -104,7 +104,7 @@ public final class SelfDerivation {
         if (found < 0 || total <= 0) {
             return;
         }
-        RoomEntry room = LiveMapFeature.currentRoomEntry();
+        RoomEntry room = DungeonModel.currentRoomEntry();
         String name = room == null || room.name == null ? "" : room.name;
         if (name.isEmpty()) {
             return; // a count with no room to attach it to tells us nothing another feature can use

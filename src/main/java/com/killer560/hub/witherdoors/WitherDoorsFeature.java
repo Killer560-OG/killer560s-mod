@@ -142,7 +142,7 @@ public final class WitherDoorsFeature {
     }
 
     private static void tick(Minecraft client) {
-        int generation = com.killer560.hub.livemap.LiveMapFeature.resetGeneration();
+        int generation = com.killer560.hub.dungeon.DungeonModel.resetGeneration();
         if (client.level != lastLevel || generation != lastGeneration) {
             lastLevel = client.level;
             lastGeneration = generation;

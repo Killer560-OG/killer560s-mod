@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
  */
 public final class Floor7Tracker {
 
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-fastleap");
+
     public enum Phase {
         UNKNOWN, P1, P2, P3, P4, P5
     }
@@ -212,7 +214,7 @@ public final class Floor7Tracker {
         Stage.resetAll();
         phase = Phase.P3;
         stage = at.number >= 1 && at.number <= 4 ? at : Stage.S1;
-        FastLeapFeature.LOGGER.info("[FastLeap] No Goldor line seen - inferred P3 {} from {}", stage, why);
+        LOGGER.info("[FastLeap] No Goldor line seen - inferred P3 {} from {}", stage, why);
     }
 
     /** Ticks in a row the player has stood in the P3 band while the chat phase still said before P3. */
@@ -251,7 +253,7 @@ public final class Floor7Tracker {
             phase = Phase.UNKNOWN;
             stage = Stage.UNKNOWN;
         }
-        FastLeapFeature.LOGGER.info("[FastLeap] p3sim {} line = sim (re)start -> phase={} stage={}", who, phase, stage);
+        LOGGER.info("[FastLeap] p3sim {} line = sim (re)start -> phase={} stage={}", who, phase, stage);
     }
 
     /** How many p3sim (re)starts have been heard since the mod loaded, so a feature (a running AP3 chain must stop on a restart) can notice one without a listener. */

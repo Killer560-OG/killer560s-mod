@@ -180,10 +180,10 @@ public final class SimMobs {
     private static void markEnteredRoomCleared(double x, double z) {
         if (!clearRoomsOnEntry) return;
         // roomAtWorld clamps to the grid's edge, so a position outside the 6x6 grid (the boss room) must not count.
-        int min = com.killer560.hub.livemap.LiveMapFeature.START_X - 16;
-        int max = com.killer560.hub.livemap.LiveMapFeature.START_X + 6 * 32 - 16;
-        int minZ = com.killer560.hub.livemap.LiveMapFeature.START_Z - 16;
-        int maxZ = com.killer560.hub.livemap.LiveMapFeature.START_Z + 6 * 32 - 16;
+        int min = com.killer560.hub.dungeon.DungeonModel.START_X - 16;
+        int max = com.killer560.hub.dungeon.DungeonModel.START_X + 6 * 32 - 16;
+        int minZ = com.killer560.hub.dungeon.DungeonModel.START_Z - 16;
+        int maxZ = com.killer560.hub.dungeon.DungeonModel.START_Z + 6 * 32 - 16;
         if (x < min || x >= max || z < minZ || z >= maxZ) return;
         com.killer560.hub.livemap.DungeonLayout layout = com.killer560.hub.livemap.DungeonLayout.current();
         int room = layout.roomAtWorld(x, z);

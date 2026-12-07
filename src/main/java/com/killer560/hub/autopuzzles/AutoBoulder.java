@@ -3,7 +3,7 @@ package com.killer560.hub.autopuzzles;
 import com.killer560.hub.cheatutils.CheatUtilsConfig;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.BoulderSolverConfig;
@@ -261,7 +261,7 @@ public final class AutoBoulder {
         boolean inRoom = ROOM.equals(roomName);
         if (!engaged) {
             if (inRoom) {
-                int[] c = LiveMapFeature.currentRoomClayAndRotation();
+                int[] c = DungeonModel.currentRoomClayAndRotation();
                 if (c == null) {
                     waitFor("the live map has no rotation for the room yet");
                     return false;
@@ -478,7 +478,7 @@ public final class AutoBoulder {
     }
 
     private static void findChest(Minecraft client, LocalPlayer player) {
-        RoomEntry entry = LiveMapFeature.currentRoomEntry();
+        RoomEntry entry = DungeonModel.currentRoomEntry();
         RoomEntry.Pos chestRel = null;
         String source = null;
         var chests = entry == null || !ROOM.equals(entry.name) || entry.secretCoords == null ? null
@@ -706,7 +706,7 @@ public final class AutoBoulder {
                 advance(Stage.TO_CHEST, "no solver");
                 return;
             }
-            RoomEntry here = LiveMapFeature.currentRoomEntry();
+            RoomEntry here = DungeonModel.currentRoomEntry();
             if (!sawSolution && (here == null || !ROOM.equals(here.name)) && rel(player).getZ() < 1) {
                 // The solver only reads the boxes from inside the room, but the map can put him on the doorway spot, which it files
                 // under the next tile. He walks in first (the nearest spot inside the tile) and the solver's wait starts there.

@@ -4,7 +4,7 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.cheatutils.SecretAuraFeature;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.SecretsFeature;
@@ -74,7 +74,7 @@ public final class SecretTriggerbotFeature {
 
     private static void tick(Minecraft client) {
         // A new run resets too: positions repeat when the same room is rebuilt.
-        int generation = LiveMapFeature.resetGeneration();
+        int generation = DungeonModel.resetGeneration();
         if (client.level != lastLevel) {
             lastLevel = client.level;
             lastGeneration = generation;
@@ -103,10 +103,10 @@ public final class SecretTriggerbotFeature {
             gate = "not in dungeon";
         } else if (com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             gate = "a container screen is open";
-        } else if (LiveMapFeature.isInBoss()) {
+        } else if (DungeonModel.isInBoss()) {
             gate = "in boss";
         }
-        RoomEntry room = gate == null ? LiveMapFeature.currentRoomEntry() : null;
+        RoomEntry room = gate == null ? DungeonModel.currentRoomEntry() : null;
         String roomName = room == null ? null : room.name;
         if (gate == null && roomName != null && SKIP_ROOMS.contains(roomName)) {
             gate = "skipped room " + roomName;

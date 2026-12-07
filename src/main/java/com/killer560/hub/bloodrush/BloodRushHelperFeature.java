@@ -5,7 +5,7 @@ import com.killer560.hub.autoroutes.RouteCoords;
 import com.killer560.hub.compat.McRender;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.HeldMap;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
@@ -374,7 +374,7 @@ public final class BloodRushHelperFeature {
 
     private static void tickBody(Minecraft client) {
         clock++;
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         boolean newRun = RUN.newRun(client.level);
         if (client.level != level || gen != generation || newRun) {
             if (newRun) {
@@ -427,8 +427,8 @@ public final class BloodRushHelperFeature {
     }
 
     private static int tileAt(double x, double z) {
-        int tx = Math.floorDiv((int) Math.floor(x) - (LiveMapFeature.START_X - 16), 32);
-        int tz = Math.floorDiv((int) Math.floor(z) - (LiveMapFeature.START_Z - 16), 32);
+        int tx = Math.floorDiv((int) Math.floor(x) - (DungeonModel.START_X - 16), 32);
+        int tz = Math.floorDiv((int) Math.floor(z) - (DungeonModel.START_Z - 16), 32);
         return tx < 0 || tz < 0 || tx > 5 || tz > 5 ? -1 : tx + tz * 6;
     }
 
@@ -465,8 +465,8 @@ public final class BloodRushHelperFeature {
         if (a < 0 || b < 0 || a == b || dx + dz != 1) {
             return;
         }
-        double x = LiveMapFeature.START_X + 16.0 * ((was % 6) + (t % 6)) + 0.5;
-        double z = LiveMapFeature.START_Z + 16.0 * ((was / 6) + (t / 6)) + 0.5;
+        double x = DungeonModel.START_X + 16.0 * ((was % 6) + (t % 6)) + 0.5;
+        double z = DungeonModel.START_Z + 16.0 * ((was / 6) + (t / 6)) + 0.5;
         WALKED_IN.put(b, new double[]{x, z});
     }
 

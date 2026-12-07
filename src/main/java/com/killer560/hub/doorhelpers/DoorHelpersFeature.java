@@ -3,7 +3,7 @@ package com.killer560.hub.doorhelpers;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.leapmenu.PartyTracker;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -83,7 +83,7 @@ public final class DoorHelpersFeature {
         if (!DungeonState.isInDungeon()) {
             return "not in dungeon";
         }
-        return LiveMapFeature.isInBoss() ? "in boss" : null;
+        return DungeonModel.isInBoss() ? "in boss" : null;
     }
 
     /** The reference {@code Dungeon.isDead}: the tab list shows you as DEAD, or hotbar slot 1 is the ghost "Haunt" item. */

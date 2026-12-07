@@ -3,9 +3,6 @@ package com.killer560.hub.relay;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.killer560.hub.modusers.ModUserConfig;
-import com.killer560.hub.spotify.RemoteSongs;
-import com.killer560.hub.spotify.SongShare;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import org.slf4j.Logger;
@@ -38,6 +35,11 @@ public final class RelayTap {
     private static ScheduledFuture<?> retry;
     private static ScheduledFuture<?> keepAlive;
     private static CompletableFuture<Void> sendChain = CompletableFuture.completedFuture(null);
+
+    /** The hello sent on the lobby welcome (null: none), then every lobby event ("welcome", "join", "leave") with the
+     *  player's name. Set by legacy (Mod Tag, Song Tag). */
+    public static volatile java.util.function.Supplier<JsonObject> hello = () -> null;
+    public static volatile java.util.function.BiConsumer<String, String> lobbyEvent = (event, name) -> { };
 
     private RelayTap() {
     }
@@ -183,31 +185,22 @@ public final class RelayTap {
         switch (RelayClient.str(packet, "type")) {
             case "welcome" -> {
                 online = RelayClient.names(packet);
-                ModUserConfig cfg = ModUserConfig.getInstance();
-                JsonObject hello = new JsonObject();
-                hello.addProperty("type", "hello");
-                hello.addProperty("variant", ModUserConfig.ownVariant());
-                hello.addProperty("share", cfg.isShare());
-                hello.addProperty("shareAs", cfg.getShareAs());
-                send(hello);
-                SongShare.resendSoon();
+                JsonObject hi = hello.get();
+                if (hi != null) {
+                    send(hi);
+                }
+                lobbyEvent.accept("welcome", name);
             }
             case "presence" -> {
                 String event = RelayClient.str(packet, "event");
                 if (packet.has("online")) {
                     online = RelayClient.names(packet);
                 }
-                if ("join".equals(event)) {
-                    SongShare.resendSoon();
-                } else if ("leave".equals(event) && !stillHere(name)) {
-                    RemoteSongs.forget(name);
-                }
+                lobbyEvent.accept(event, name);
             }
             case "data" -> {
-                if (RemoteSongs.KEY.equals(RelayClient.str(packet, "key"))) {
-                    RemoteSongs.onRelayData(RelayClient.str(packet, "from"), RelayClient.str(packet, "uuid"),
-                            packet.get("value"));
-                }
+                RelayClient.uuidData.take(RelayClient.str(packet, "from"), RelayClient.str(packet, "uuid"),
+                        RelayClient.str(packet, "key"), packet.get("value"));
             }
             default -> {
             }

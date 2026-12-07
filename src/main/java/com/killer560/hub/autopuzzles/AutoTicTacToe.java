@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.modules.Activities;
@@ -123,7 +123,7 @@ public final class AutoTicTacToe {
         if (approaching || chestStage != ChestStage.NONE && chestStage != ChestStage.DONE) {
             AutoPuzzleActivity.note("Tic Tac Toe");
         }
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         CAMERA.keep(client.player);
         if (WARP.isActive()) {
             WARP.tick(client);
@@ -349,7 +349,7 @@ public final class AutoTicTacToe {
             return false;
         }
         approachTries++;
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         BlockPos front = cr == null ? null : boardSpot(client, cr);
         if (approachTries == 1 && front != null && !AutoPuzzleUtil.at(player, front)
                 && AutoPuzzlesConfig.getInstance().isEtherwarpReposition()
@@ -662,7 +662,7 @@ public final class AutoTicTacToe {
 
     /** @return false if it isn't resolved yet and the caller should just retry next tick. */
     private static boolean findChest(int[] cr) {
-        RoomEntry entry = LiveMapFeature.currentRoomEntry();
+        RoomEntry entry = DungeonModel.currentRoomEntry();
         if (entry == null || cr == null) {
             return false;
         }
@@ -744,7 +744,7 @@ public final class AutoTicTacToe {
     private static void auraChest(Minecraft client, LocalPlayer player) {
         if (chestTaken(client)) {
             advanceChest(ChestStage.WALK_BACK, "the chest is open");
-            tickChest(client, player, LiveMapFeature.currentRoomClayAndRotation()); // the warp back starts this tick
+            tickChest(client, player, DungeonModel.currentRoomClayAndRotation()); // the warp back starts this tick
             return;
         }
         if (noChestAt(client)) {

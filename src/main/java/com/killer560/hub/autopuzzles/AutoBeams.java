@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.puzzlesolvers.BeamsSolverConfig;
 import com.killer560.hub.puzzlesolvers.BeamsSolverFeature;
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
@@ -189,7 +189,7 @@ public final class AutoBeams {
         }
 
         LocalPlayer player = client.player;
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (!GUARD.fresh()) {
             return; // AutoGuard logs this one itself
         }
@@ -1190,8 +1190,8 @@ public final class AutoBeams {
     /** Standable, landable blocks in the live map's room within {@code horiz} of {@code lantern} and between the two
      *  heights, nearest the lantern first (the same test as {@link #meleeSpots}). */
     private static List<BlockPos> standables(Minecraft client, BlockPos lantern, int horiz, int minY, int maxY) {
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         List<BlockPos> out = new java.util.ArrayList<>();
         for (int x = lantern.getX() - horiz; x <= lantern.getX() + horiz; x++) {
             for (int z = lantern.getZ() - horiz; z <= lantern.getZ() + horiz; z++) {
@@ -1366,8 +1366,8 @@ public final class AutoBeams {
         if (cached != null) {
             return cached;
         }
-        int idx = LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int idx = DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         List<BlockPos> near = new java.util.ArrayList<>();
         List<BlockPos> far = new java.util.ArrayList<>();
         int standable = 0;

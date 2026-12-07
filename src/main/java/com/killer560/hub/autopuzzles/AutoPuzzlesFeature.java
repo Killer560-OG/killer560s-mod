@@ -2,7 +2,7 @@ package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
 import com.killer560.hub.puzzlesolvers.QuizSolverFeature;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverFeature;
@@ -286,8 +286,8 @@ public final class AutoPuzzlesFeature {
             return;
         }
         boolean inDungeon = DungeonState.isInDungeon();
-        boolean inBoss = LiveMapFeature.isInBoss();
-        RoomEntry room = inDungeon && !inBoss ? LiveMapFeature.currentRoomEntry() : null;
+        boolean inBoss = DungeonModel.isInBoss();
+        RoomEntry room = inDungeon && !inBoss ? DungeonModel.currentRoomEntry() : null;
         String roomName = room != null ? room.name : null;
         if (inDungeon && !inBoss) {
             observeParty(roomName);

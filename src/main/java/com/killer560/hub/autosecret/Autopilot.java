@@ -1958,7 +1958,7 @@ final class Autopilot {
     /** The map can say which rooms are not shown yet: the map item is read, or (sim) the sim's map is not held back. */
     static boolean mapRead() {
         return com.killer560.hub.roomsim.SimState.isActive() ? !com.killer560.hub.roomsim.SimKeyRoom.mapHeldForTest()
-                : com.killer560.hub.livemap.LiveMapFeature.hasRoomStates();
+                : com.killer560.hub.dungeon.DungeonModel.hasRoomStates();
     }
 
     private static final Set<String> instaSaid = new HashSet<>();

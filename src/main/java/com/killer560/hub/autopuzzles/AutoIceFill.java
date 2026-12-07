@@ -1,6 +1,6 @@
 package com.killer560.hub.autopuzzles;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.puzzlesolvers.IceFillSolverConfig;
 import com.killer560.hub.puzzlesolvers.IceFillSolverFeature;
@@ -201,7 +201,7 @@ final class AutoIceFill {
                     raw.size(), path.size(), path.get(0), path.get(path.size() - 1), sectionTiles.size(),
                     java.util.Arrays.toString(sectionStart));
         }
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
         if (cr == null) {
             note("noroom", "waiting: the live map has no clay corner/rotation for this room yet");
             return;

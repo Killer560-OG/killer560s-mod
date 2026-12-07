@@ -2,6 +2,7 @@ package com.killer560.hub.secretwaypoints;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonRun;
@@ -302,7 +303,7 @@ public final class SecretWaypointsFeature {
     private static void tick() {
         boolean inDungeon = DungeonState.isInDungeon();
         // A new run without leaving also resets: a sim rebuild puts secrets back on the same blocks.
-        int generation = LiveMapFeature.resetGeneration();
+        int generation = DungeonModel.resetGeneration();
         boolean newRun = generation != lastGeneration;
         lastGeneration = generation;
         if ((!inDungeon && wasInDungeon && !DungeonRun.holding()) || newRun) {
@@ -320,7 +321,7 @@ public final class SecretWaypointsFeature {
         }
         wasInDungeon = inDungeon;
         // A new room rebuilds at once, so the room just left stops drawing.
-        int roomNow = inDungeon ? LiveMapFeature.currentRoomIndex() : -1;
+        int roomNow = inDungeon ? DungeonModel.currentRoomIndex() : -1;
         boolean roomChanged = roomNow != lastRoomIdx;
         int roomBefore = lastRoomIdx;
         if (roomChanged) {
@@ -353,7 +354,7 @@ public final class SecretWaypointsFeature {
         try {
             String name = com.killer560.hub.roomsim.SimState.isActive()
                     ? com.killer560.hub.roomsim.SimRoomIndex.nameAtCell(idx)
-                    : java.util.Optional.ofNullable(LiveMapFeature.roomEntryAt(idx)).map(e -> e.name).orElse(null);
+                    : java.util.Optional.ofNullable(DungeonModel.roomEntryAt(idx)).map(e -> e.name).orElse(null);
             return name == null ? "unidentified" : name;
         } catch (RuntimeException e) {
             return "unknown";
@@ -363,7 +364,7 @@ public final class SecretWaypointsFeature {
     /** Waypoints in the snapshot whose box center lies outside room {@code idx}'s world bounds (none when it has none). */
     private static List<Waypoint> outsideRoom(int idx) {
         List<Waypoint> out = new ArrayList<>();
-        int[] b = idx < 0 ? null : LiveMapFeature.roomWorldBounds(idx);
+        int[] b = idx < 0 ? null : DungeonModel.roomWorldBounds(idx);
         for (Waypoint w : CACHED) {
             if (b == null || w.centerX() < b[0] - 1 || w.centerX() > b[2] + 2 || w.centerZ() < b[1] - 1
                     || w.centerZ() > b[3] + 2) {
@@ -440,7 +441,7 @@ public final class SecretWaypointsFeature {
         for (Waypoint w : CACHED) {
             byKind[w.kind().ordinal()]++;
         }
-        String counts = "room=" + LiveMapFeature.currentRoomIndex() + " chest=" + byKind[Kind.CHEST.ordinal()]
+        String counts = "room=" + DungeonModel.currentRoomIndex() + " chest=" + byKind[Kind.CHEST.ordinal()]
                 + " item=" + byKind[Kind.ITEM.ordinal()] + " bat=" + byKind[Kind.BAT.ordinal()]
                 + " wither=" + byKind[Kind.WITHER.ordinal()] + " lever=" + byKind[Kind.LEVER.ordinal()]
                 + " crypt=" + byKind[Kind.CRYPT.ordinal()] + " prince=" + byKind[Kind.PRINCE.ordinal()]
@@ -455,7 +456,7 @@ public final class SecretWaypointsFeature {
         routeLines = List.of();
         // Only the room you stand in, by instance not name (a run can hold two rooms of one template). Rooms
         // spanning several tiles are listed once per tile, so duplicate positions are skipped.
-        int currentIdx = LiveMapFeature.currentRoomIndex();
+        int currentIdx = DungeonModel.currentRoomIndex();
         if (changed("currentRoom", String.valueOf(currentIdx))) {
             LOGGER.debug("[SecretWaypoints] current room index now {}{}", currentIdx,
                     currentIdx < 0 ? " - not in a known room (boss, corridor or unmapped cell): no waypoints" : "");
@@ -466,12 +467,12 @@ public final class SecretWaypointsFeature {
         boolean sim = com.killer560.hub.roomsim.SimState.isActive();
         java.util.List<int[]> rooms = sim
                 ? com.killer560.hub.roomsim.SimRoomIndex.identifiedRoomsWithRotation()
-                : LiveMapFeature.identifiedRoomsWithRotation();
+                : DungeonModel.identifiedRoomsWithRotation();
         boolean anyCell = false;
         for (int[] room : rooms) {
             RoomEntry entry = sim
                     ? com.killer560.hub.roomsim.SimRoomIndex.roomEntryAt(room[0])
-                    : LiveMapFeature.roomEntryAt(room[0]);
+                    : DungeonModel.roomEntryAt(room[0]);
             boolean hasCell = sim
                     ? com.killer560.hub.roomsim.SimRoomIndex.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
@@ -565,7 +566,7 @@ public final class SecretWaypointsFeature {
             }
             return;
         }
-        int[] bounds = LiveMapFeature.roomWorldBounds(currentIdx);
+        int[] bounds = DungeonModel.roomWorldBounds(currentIdx);
         if (bounds == null) {
             if (changed("crypts", "nobounds:" + currentIdx)) {
                 LOGGER.info("[SecretWaypoints] crypt scan skipped: room {} has no world bounds yet", currentIdx);
@@ -744,17 +745,17 @@ public final class SecretWaypointsFeature {
     private static List<BlockPos> currentRoomSecrets(
             java.util.function.Function<RoomEntry.SecretCoords, List<RoomEntry.Pos>> kind, boolean items) {
         List<BlockPos> out = new ArrayList<>();
-        int currentIdx = LiveMapFeature.currentRoomIndex();
+        int currentIdx = DungeonModel.currentRoomIndex();
         if (currentIdx < 0) return out;
         boolean sim = com.killer560.hub.roomsim.SimState.isActive();
         int shift = sim ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
         java.util.List<int[]> rooms = sim
                 ? com.killer560.hub.roomsim.SimRoomIndex.identifiedRoomsWithRotation()
-                : LiveMapFeature.identifiedRoomsWithRotation();
+                : DungeonModel.identifiedRoomsWithRotation();
         for (int[] room : rooms) {
             RoomEntry entry = sim
                     ? com.killer560.hub.roomsim.SimRoomIndex.roomEntryAt(room[0])
-                    : LiveMapFeature.roomEntryAt(room[0]);
+                    : DungeonModel.roomEntryAt(room[0]);
             boolean hasCell = sim
                     ? com.killer560.hub.roomsim.SimRoomIndex.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
@@ -812,11 +813,11 @@ public final class SecretWaypointsFeature {
     private static void scanLevers(SecretWaypointsConfig cfg, int currentIdx, java.util.Set<BlockPos> seen) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
-        int[] bounds = LiveMapFeature.roomWorldBounds(currentIdx);
+        int[] bounds = DungeonModel.roomWorldBounds(currentIdx);
         if (bounds == null) return;
         String roomName = com.killer560.hub.roomsim.SimState.isActive()
                 ? com.killer560.hub.roomsim.SimRoomIndex.nameAtCell(currentIdx)
-                : java.util.Optional.ofNullable(LiveMapFeature.roomEntryAt(currentIdx)).map(e -> e.name).orElse(null);
+                : java.util.Optional.ofNullable(DungeonModel.roomEntryAt(currentIdx)).map(e -> e.name).orElse(null);
         if (roomName != null && NO_LEVER_ROOMS.contains(roomName)) { // Set.of throws on contains(null)
             if (changed("leverRoom:" + currentIdx, roomName)) {
                 LOGGER.info("[SecretWaypoints] lever scan skipped: {} has no lever secrets", roomName);

@@ -1,6 +1,6 @@
 package com.killer560.hub.etherwarp;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -51,8 +51,8 @@ public final class EtherwarpFeature {
     }
 
     public static RoomContext currentRoomContext() {
-        RoomEntry room = LiveMapFeature.currentRoomEntry();
-        int[] clayRot = LiveMapFeature.currentRoomClayAndRotation();
+        RoomEntry room = DungeonModel.currentRoomEntry();
+        int[] clayRot = DungeonModel.currentRoomClayAndRotation();
         if (room == null || room.name == null || clayRot == null) {
             return null;
         }

@@ -1,12 +1,13 @@
 package com.killer560.hub.puzzlesolvers;
 
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import net.minecraft.core.BlockPos;
 
 /** Room-relative <-> real coordinate shorthands on top of
  *  {@link RoomDatabase#toRealCoord}/{@link RoomDatabase#toRelativeCoord}, the same transform every existing solver
- *  uses. {@code clayAndRotation} is {@code LiveMapFeature.currentRoomClayAndRotation()}. */
+ *  uses. {@code clayAndRotation} is {@code DungeonModel.currentRoomClayAndRotation()}. */
 public final class PuzzleCoords {
 
     private PuzzleCoords() {
@@ -27,7 +28,7 @@ public final class PuzzleCoords {
     /** A single room's own measured vertical correction on top of the floor's shift (published by {@code SimRoomPuzzles}; almost always zero). */
     private static int simRoomNudge() {
         if (!com.killer560.hub.roomsim.SimState.isActive()) return 0;
-        RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         return room == null ? 0 : com.killer560.hub.roomsim.SimRoomPuzzles.dyFor(room.name);
     }
 

@@ -15,6 +15,7 @@ import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
 import com.killer560.hub.livemap.DoorPredictor;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.RoomStatus;
 import com.killer560.hub.livemap.autoclear.AutoClearUtils;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
@@ -347,7 +348,7 @@ public final class AutoSecretFeature {
             say(ModChat.bad("Not in a dungeon."));
             return false;
         }
-        if (LiveMapFeature.isInBoss()) {
+        if (DungeonModel.isInBoss()) {
             say(ModChat.bad("Not in the boss."));
             return false;
         }
@@ -1268,7 +1269,7 @@ public final class AutoSecretFeature {
             stop("the run ended", true);
             return true;
         }
-        if (LiveMapFeature.isInBoss()) {
+        if (DungeonModel.isInBoss()) {
             stop("the boss was entered", true);
             return true;
         }
@@ -3891,10 +3892,10 @@ public final class AutoSecretFeature {
     }
 
     /** Stay this far inside the pickup range: the landing is a block, the range a measurement of feet. */
-    private static final double KEY_RANGE_MARGIN = com.killer560.hub.doorkeys.DungeonKeys.STAND_MARGIN;
+    private static final double KEY_RANGE_MARGIN = com.killer560.hub.livemap.autoclear.TeleportUtils.STAND_MARGIN;
 
     private static BlockPos standWithin(net.minecraft.world.phys.Vec3 key, double reach, net.minecraft.world.phys.Vec3 from) {
-        return com.killer560.hub.doorkeys.DungeonKeys.standWithin(key, reach, from);
+        return com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(key, reach, from);
     }
 
     private static void beginKeyWait() {
@@ -4356,7 +4357,7 @@ public final class AutoSecretFeature {
      * Solo from 300, at the end of a route in a room the map still shows short (afterblood-1203): the nearest secret of
      * the room that still lies there - an item on the floor (his Staircase item 5 blocks from its stand, picked up by hand
      * after the stop), a shut secret chest or an essence skull Secret Aura has not seen taken - is gone to, a warp onto the
-     * nearest stand in reach (the key trip's {@link com.killer560.hub.doorkeys.DungeonKeys#standWithin}) or none when it is
+     * nearest stand in reach (the key trip's {@link com.killer560.hub.livemap.autoclear.TeleportUtils#standWithin}) or none when it is
      * already in reach, and the pickup or Secret Aura takes it ({@link Phase#FETCH_WAIT}). Each spot once a run, never a
      * stand outside the room. False when nothing is left to fetch.
      */
@@ -4425,7 +4426,7 @@ public final class AutoSecretFeature {
             setPhase(Phase.FETCH_WAIT);
             return true;
         }
-        BlockPos stand = com.killer560.hub.doorkeys.DungeonKeys.standWithin(bestAt, reach, feet);
+        BlockPos stand = com.killer560.hub.livemap.autoclear.TeleportUtils.standWithin(bestAt, reach, feet);
         if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != r.room()) {
             LOGGER.info("[AutoSecret] sweep: no stand in {} within {} of the secret at {} - left", room, reach,
                     best.toShortString());

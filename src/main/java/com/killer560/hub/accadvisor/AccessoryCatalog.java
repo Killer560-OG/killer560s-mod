@@ -1,0 +1,173 @@
+package com.killer560.hub.accadvisor;
+
+import com.google.gson.JsonElement;
+import com.killer560.hub.pricetooltip.PriceData;
+import com.killer560.hub.profileviewer.api.ProfileViewerApi;
+import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ModNet;
+import org.slf4j.Logger;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The accessory data the Accessory Advisor and the Profile Viewer's bag view share: every accessory in the
+ * items resource ({@link PriceData}), the upgrade families and never-suggested ids from the NEU repo's
+ * {@code constants/misc.json}.
+ */
+public final class AccessoryCatalog {
+
+    private static final Logger LOGGER = ModLog.get("killer560smod-accadvisor");
+    static final String MISC_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/misc.json";
+    private static final long FAMILY_RETRY_MS = 60_000L;
+
+    // Upgrade families (NEU misc.json); replaced whole off-thread.
+    private static volatile Map<String, String> familyOf = Map.of();
+    private static volatile Set<String> ignored = Set.of();
+    private static volatile boolean familiesLoaded;
+    private static volatile int familiesVersion;
+    private static volatile long familiesTriedAt;
+    private static volatile boolean familiesLoading;
+
+    // The catalog, rebuilt only when PriceData swaps its items map.
+    private static Map<String, PriceData.ItemInfo> catalogFrom;
+    private static Map<String, AccessoryRanker.Acc> catalog = Map.of();
+    private static Map<String, AccessoryRanker.Acc> testCatalog;
+
+    private AccessoryCatalog() {
+    }
+
+    /** Every accessory in the items resource (id -> name and tier); empty until it loaded. Render thread. */
+    public static Map<String, AccessoryRanker.Acc> catalogView() {
+        if (testCatalog != null) {
+            return testCatalog;
+        }
+        Map<String, PriceData.ItemInfo> items = PriceData.items();
+        if (items != catalogFrom) {
+            Map<String, AccessoryRanker.Acc> out = new HashMap<>();
+            for (Map.Entry<String, PriceData.ItemInfo> e : items.entrySet()) {
+                PriceData.Accessory a = e.getValue().accessory();
+                if (a != null) {
+                    out.put(e.getKey(), new AccessoryRanker.Acc(e.getKey(), a.name(), a.tier()));
+                }
+            }
+            catalog = Map.copyOf(out);
+            catalogFrom = items;
+        }
+        return catalog;
+    }
+
+    /** The upgrade family an accessory belongs to (its own id when it has none). Starts the family download once. */
+    public static String familyKey(String id) {
+        loadFamilies();
+        return familyOf.getOrDefault(id, id);
+    }
+
+    /** Id -> family key as loaded so far (no download started). */
+    public static Map<String, String> families() {
+        return familyOf;
+    }
+
+    /** Ids the upgrade table marks as not real bag accessories. */
+    public static boolean isIgnored(String id) {
+        return ignored.contains(id);
+    }
+
+    public static Set<String> ignored() {
+        return ignored;
+    }
+
+    public static boolean familiesLoaded() {
+        return familiesLoaded;
+    }
+
+    /** Bumped every time the families change, so a view built from them knows to rebuild. */
+    public static int familiesVersion() {
+        return familiesVersion;
+    }
+
+    /** Fetches the upgrade families once (retried after a minute on failure), off the render thread. */
+    public static void loadFamilies() {
+        long now = System.currentTimeMillis();
+        if (familiesLoaded || familiesLoading || now - familiesTriedAt < FAMILY_RETRY_MS) {
+            return;
+        }
+        familiesLoading = true;
+        familiesTriedAt = now;
+        ProfileViewerApi.getKeylessJson(ModNet.url("github-raw", MISC_URL)).thenAcceptAsync(json -> {
+            try {
+                if (json != null && json.has("talisman_upgrades") && json.get("talisman_upgrades").isJsonObject()) {
+                    Map<String, List<String>> upgrades = new HashMap<>();
+                    for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("talisman_upgrades").entrySet()) {
+                        List<String> to = new ArrayList<>();
+                        if (e.getValue().isJsonArray()) {
+                            e.getValue().getAsJsonArray().forEach(x -> to.add(x.getAsString()));
+                        }
+                        upgrades.put(e.getKey(), to);
+                    }
+                    Set<String> skip = new HashSet<>();
+                    if (json.has("ignored_talisman") && json.get("ignored_talisman").isJsonArray()) {
+                        json.getAsJsonArray("ignored_talisman").forEach(x -> skip.add(x.getAsString()));
+                    }
+                    setFamilies(upgrades, skip);
+                } else {
+                    LOGGER.warn("[AccessoryAdvisor] upgrade families unavailable, retrying in a minute");
+                }
+            } finally {
+                familiesLoading = false;
+            }
+        }, ProfileViewerApi.EXECUTOR);
+    }
+
+    /** Joins every id with the ids it upgrades into (union-find), so a family key is shared by the whole chain. */
+    public static void setFamilies(Map<String, List<String>> upgrades, Set<String> skip) {
+        Map<String, String> parent = new HashMap<>();
+        for (Map.Entry<String, List<String>> e : upgrades.entrySet()) {
+            for (String to : e.getValue()) {
+                String a = root(parent, e.getKey());
+                String b = root(parent, to);
+                if (!a.equals(b)) {
+                    parent.put(b, a);
+                }
+            }
+        }
+        Map<String, String> fam = new HashMap<>();
+        for (String id : new ArrayList<>(parent.keySet())) {
+            fam.put(id, root(parent, id));
+        }
+        familyOf = Map.copyOf(fam);
+        ignored = Set.copyOf(skip);
+        familiesLoaded = true;
+        familiesVersion++;
+    }
+
+    private static String root(Map<String, String> parent, String id) {
+        String r = id;
+        for (String p = parent.get(r); p != null && !p.equals(r); p = parent.get(r)) {
+            r = p;
+        }
+        parent.putIfAbsent(id, r);
+        if (!r.equals(id)) {
+            parent.put(id, r);
+        }
+        return r;
+    }
+
+    /** Replaces the accessory list with "ID" -> "Name|TIER" entries (null puts the real list back). */
+    public static void catalogForTest(Map<String, String> entries) {
+        if (entries == null) {
+            testCatalog = null;
+        } else {
+            Map<String, AccessoryRanker.Acc> out = new HashMap<>();
+            entries.forEach((id, v) -> {
+                int bar = v.indexOf('|');
+                out.put(id, new AccessoryRanker.Acc(id, v.substring(0, bar), v.substring(bar + 1)));
+            });
+            testCatalog = Map.copyOf(out);
+        }
+    }
+}

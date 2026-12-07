@@ -2,7 +2,7 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.reflect.TypeToken;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -148,10 +148,10 @@ public final class WaterSolverFeature {
     }
 
     private static void tickInner(Minecraft client) {
-        if (!WaterSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!WaterSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + WaterSolverConfig.getInstance().isEnabled()
-                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss()
+                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - timings and click counts cleared (" + getCountedClicks() + " clicks counted)");
             }
             reset();
@@ -160,7 +160,7 @@ public final class WaterSolverFeature {
             return;
         }
         tickCounter++;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             boolean back = current != null && "Water Board".equals(current.name);
             if (boardKept && patternIdentifier != -1) {
@@ -195,7 +195,7 @@ public final class WaterSolverFeature {
 
     private static void scan(Minecraft client) {
         Level level = client.level;
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         if (level == null || clayAndRotation == null) {
             LOG.room("wait", "in Water Board but not scanning: clay/rotation known=" + (clayAndRotation != null)
                     + " level=" + (level != null) + " - waiting for the map to resolve the room");
@@ -354,7 +354,7 @@ public final class WaterSolverFeature {
     }
 
     private static BlockPos leverRealPos(LeverBlock lever) {
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         if (clayAndRotation == null) return BlockPos.ZERO;
         return realPos(lever.x, lever.y, lever.z, clayAndRotation);
     }
@@ -378,14 +378,14 @@ public final class WaterSolverFeature {
                 }
             }
         }
-        if (bestLever == null || LiveMapFeature.currentRoomClayAndRotation() == null) return null;
+        if (bestLever == null || DungeonModel.currentRoomClayAndRotation() == null) return null;
         return new NextClick(bestLever == LeverBlock.WATER, leverRealPos(bestLever), bestLever.z, bestTime);
     }
 
     /** Every remaining click, soonest first, in {@link #nextClick}'s order; Auto Water reads the ones after the next to pick a standing spot. */
     public static List<NextClick> upcomingClicks() {
         List<NextClick> out = new ArrayList<>();
-        if (patternIdentifier == -1 || solutions.isEmpty() || LiveMapFeature.currentRoomClayAndRotation() == null) return out;
+        if (patternIdentifier == -1 || solutions.isEmpty() || DungeonModel.currentRoomClayAndRotation() == null) return out;
         List<Map.Entry<LeverBlock, Double>> flat = new ArrayList<>();
         for (Map.Entry<LeverBlock, List<Double>> entry : solutions.entrySet()) {
             List<Double> times = entry.getValue();
@@ -480,7 +480,7 @@ public final class WaterSolverFeature {
     private static void onWorldRender(LevelRenderContext context) {
         WaterSolverConfig cfg = WaterSolverConfig.getInstance();
         if (!cfg.isEnabled() || solutions.isEmpty()) return;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current == null || !"Water Board".equals(current.name)) return;
 
         List<Map.Entry<LeverBlock, Double>> flat = remainingClicks();
@@ -667,8 +667,8 @@ public final class WaterSolverFeature {
     private static void recoveryTick(Minecraft client) {
         if (lastBoard != null && lastBoard.level() != client.level) lastBoard = null; // no old world held
         if (patternIdentifier == -1 || boardTimes == null || client.level == null) return;
-        int[] cr = LiveMapFeature.currentRoomClayAndRotation();
-        RoomEntry room = LiveMapFeature.currentRoomEntry();
+        int[] cr = DungeonModel.currentRoomClayAndRotation();
+        RoomEntry room = DungeonModel.currentRoomEntry();
         if (cr == null || room == null || !"Water Board".equals(room.name)) return;
         switch (phase) {
             case SOLVING -> {

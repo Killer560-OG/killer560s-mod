@@ -11,7 +11,9 @@
     "except": "core",
     "classes": ["gui/CapeDesignerScreen", "gui/profit/ProfitSources", "gui/profit/FloorRates",
                 "gui/profit/BestFloorProfitScreen", "gui/profit/ExperimentsProfitScreen",
-                "gui/profit/BazaarFlipProfitScreen"]
+                "gui/profit/BazaarFlipProfitScreen",
+                "interop/ModConflictWarnings", "interop/SharingDefaults", "profileviewer/data/AccessoryBagView",
+                "profileviewer/data/Networth"]
   },
-  "requires": ["core"]
+  "requires": ["core", "lib-dungeon", "lib-items", "lib-social", "modlist", "quiver", "windowlayout"]
 }

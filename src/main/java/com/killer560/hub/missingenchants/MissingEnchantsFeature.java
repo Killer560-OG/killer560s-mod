@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.enchantcolors.EnchantColorsDefaults;
 import com.killer560.hub.enchantcolors.EnchantColorsFeature;
+import com.killer560.hub.enchantcolors.EnchantNames;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.reforge.ReforgeMenu;
 import com.killer560.hub.util.KeyUtil;
@@ -139,7 +140,7 @@ public final class MissingEnchantsFeature {
         List<String> below = new ArrayList<>();
         if (belowMax) {
             mine.forEach((id, lvl) -> {
-                int[] tier = id.startsWith("ultimate_") ? null : EnchantColorsDefaults.TIERS.get(EnchantColorsFeature.loreName(id));
+                int[] tier = id.startsWith("ultimate_") ? null : EnchantColorsDefaults.TIERS.get(EnchantNames.loreName(id));
                 // good level 0 with a top of 10 is a stacking enchant (Champion, Compact): its level is a counter, not a tier
                 if (tier != null && lvl < tier[1] && !(tier[0] == 0 && tier[1] >= 10)) {
                     below.add(name(id) + " " + lvl + " -> " + tier[1]);
@@ -167,7 +168,7 @@ public final class MissingEnchantsFeature {
     private static String name(String id) {
         StringBuilder sb = new StringBuilder();
         boolean up = true;
-        for (char ch : EnchantColorsFeature.loreName(id).toCharArray()) {
+        for (char ch : EnchantNames.loreName(id).toCharArray()) {
             sb.append(up ? Character.toUpperCase(ch) : ch);
             up = ch == ' ' || ch == '-';
         }

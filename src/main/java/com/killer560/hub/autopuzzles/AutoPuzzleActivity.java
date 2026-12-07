@@ -85,7 +85,7 @@ public final class AutoPuzzleActivity {
      * any server stall since) the end is taken back and {@link #takeRevoked} says so, so the puzzle is gone back to.
      */
     static void endedPending(java.util.function.BooleanSupplier confirmed, int window) {
-        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         pendingRoom = room == null ? null : room.name;
         pendingConfirm = pendingRoom == null ? null : confirmed;
         pendingSince = ticks;
@@ -130,7 +130,7 @@ public final class AutoPuzzleActivity {
         String failer = com.killer560.hub.architect.ArchitectDraftFeature.failer(text);
         if (failer != null) {
             Minecraft mc = Minecraft.getInstance();
-            com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+            com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
             if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name()) && in != null) {
                 puzzleFailed(mc, in.name);
             } else if (mc.player != null && failer.equalsIgnoreCase(mc.player.getGameProfile().name())) {
@@ -152,7 +152,7 @@ public final class AutoPuzzleActivity {
                     ? "not the server's line shape" : client.player == null ? "no player" : "solved by another player");
             return;
         }
-        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         if (room != null && room.name != null) {
             solvedRooms.put(room.name, ticks);
             failedRooms.remove(room.name);
@@ -195,7 +195,7 @@ public final class AutoPuzzleActivity {
     }
 
     private static void handReset() {
-        com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry in = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         if (in != null && in.name != null) {
             reset(in.name);
             PuzzleRestart.handReset(in.name);
@@ -289,7 +289,7 @@ public final class AutoPuzzleActivity {
                     + " (spell of {} tick(s))", what(), ticks - spellStart);
         }
         release(null);
-        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+        com.killer560.hub.roomdatabase.RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
         if (room != null && room.name != null) {
             endedRooms.put(room.name, ticks);
         }

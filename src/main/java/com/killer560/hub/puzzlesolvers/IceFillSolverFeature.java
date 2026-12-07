@@ -2,7 +2,7 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -61,16 +61,16 @@ public final class IceFillSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
-        if (!IceFillSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!IceFillSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + IceFillSolverConfig.getInstance().isEnabled()
-                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss()
+                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - path cleared");
             }
             reset();
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         inIceFill = current != null && "Ice Fill".equals(current.name);
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
@@ -83,7 +83,7 @@ public final class IceFillSolverFeature {
             currentPath.clear();
         }
         if (current == null || !"Ice Fill".equals(current.name) || !currentPath.isEmpty()) return;
-        int[] clayAndRotation = LiveMapFeature.currentRoomClayAndRotation();
+        int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         Level level = client.level;
         if (clayAndRotation == null || level == null) {
             LOG.room("wait", "in Ice Fill but not scanning: clay/rotation known=" + (clayAndRotation != null)
@@ -152,7 +152,7 @@ public final class IceFillSolverFeature {
 
     private static void onWorldRender(LevelRenderContext context) {
         if (!IceFillSolverConfig.getInstance().isEnabled() || currentPath.isEmpty()) return;
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current == null || !"Ice Fill".equals(current.name)) return;
         int argb = IceFillSolverConfig.getInstance().getLineColorArgb();
         float a = ((argb >>> 24) & 0xFF) / 255f;
@@ -252,7 +252,7 @@ public final class IceFillSolverFeature {
     public static boolean shouldBlockRightClick(Minecraft client) {
         IceFillSolverConfig cfg = IceFillSolverConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isEtherwarpProtection() || !inIceFill || client.player == null
-                || client.level == null || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+                || client.level == null || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             return false;
         }
         if (Activities.isRunning("autoroutes") || Activities.isRunning("autoclear")) {

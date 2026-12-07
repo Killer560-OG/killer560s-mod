@@ -4,7 +4,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.modules.Activities;
@@ -161,7 +161,7 @@ public final class GreenRoomStart {
             return;
         }
         LocalPlayer p = client.player;
-        if (p == null || client.level == null || !armed() || WitherDoorsFeature.runStarted() || LiveMapFeature.isInBoss()) {
+        if (p == null || client.level == null || !armed() || WitherDoorsFeature.runStarted() || DungeonModel.isInBoss()) {
             end(p, armed() ? "the run started" : "switched off");
             return;
         }

@@ -2,7 +2,7 @@ package com.killer560.hub.profileviewer;
 
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.pricetooltip.PriceData;
-import com.killer560.hub.profileviewer.data.Networth;
+import com.killer560.hub.profileviewer.data.NetworthView;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -86,7 +86,7 @@ public final class ProfileViewerConfig {
     /** While false the mod leaves /pv to the server (the node's requires fails, so the text is sent on). */
     private boolean pvCommand = true;
     /** Networth page and Basic Info line show the total without cosmetic value. */
-    private Networth.View networthView = Networth.View.ALL;
+    private NetworthView networthView = NetworthView.ALL;
     /** How the Networth page prices items. */
     private PriceData.Pricing networthPricing = PriceData.Pricing.ITEM_VALUE;
     private Style style = Style.DEFAULT;
@@ -120,8 +120,8 @@ public final class ProfileViewerConfig {
                 cfg.lastPage = ConfigJson.getInt(obj, "lastPage", 0);
                 cfg.showSkin = ConfigJson.getBool(obj, "showSkin", true);
                 cfg.pvCommand = ConfigJson.getBool(obj, "pvCommand", true);
-                cfg.networthView = ConfigJson.getEnum(obj, "networthView", Networth.View.class,
-                        ConfigJson.getBool(obj, "nonCosmeticNetworth", false) ? Networth.View.NON_COSMETIC : Networth.View.ALL);
+                cfg.networthView = ConfigJson.getEnum(obj, "networthView", NetworthView.class,
+                        ConfigJson.getBool(obj, "nonCosmeticNetworth", false) ? NetworthView.NON_COSMETIC : NetworthView.ALL);
                 cfg.networthPricing = ConfigJson.getEnum(obj, "networthPricing", PriceData.Pricing.class, PriceData.Pricing.ITEM_VALUE);
                 cfg.style = ConfigJson.getEnum(obj, "style", Style.class, Style.DEFAULT);
                 JsonArray recent = ConfigJson.getArray(obj, "recentViews");
@@ -221,16 +221,16 @@ public final class ProfileViewerConfig {
 
     public synchronized void setShowSkin(boolean showSkin) { this.showSkin = showSkin; }
 
-    public synchronized boolean isNonCosmeticNetworth() { return networthView == Networth.View.NON_COSMETIC; }
+    public synchronized boolean isNonCosmeticNetworth() { return networthView == NetworthView.NON_COSMETIC; }
 
     /** The settings switch: on = Non-Cosmetic, off = All Value (a Non-Soulbound view reads as off). */
     public synchronized void setNonCosmeticNetworth(boolean nonCosmeticNetworth) {
-        this.networthView = nonCosmeticNetworth ? Networth.View.NON_COSMETIC : Networth.View.ALL;
+        this.networthView = nonCosmeticNetworth ? NetworthView.NON_COSMETIC : NetworthView.ALL;
     }
 
-    public synchronized Networth.View getNetworthView() { return networthView; }
+    public synchronized NetworthView getNetworthView() { return networthView; }
 
-    public synchronized void setNetworthView(Networth.View v) { networthView = v == null ? Networth.View.ALL : v; }
+    public synchronized void setNetworthView(NetworthView v) { networthView = v == null ? NetworthView.ALL : v; }
 
     public synchronized PriceData.Pricing getNetworthPricing() { return networthPricing; }
 

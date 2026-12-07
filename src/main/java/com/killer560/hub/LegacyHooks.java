@@ -20,6 +20,9 @@ final class LegacyHooks {
     }
 
     static void install() {
+        LegacyDungeonHooks.install();
+        LegacyItemHooks.install();
+        LegacySocialHooks.install();
         LegacyActivities.install();
         LegacyAutoHooks.install();
         com.killer560.hub.playerstats.StatsHudImpl.install();

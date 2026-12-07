@@ -310,7 +310,7 @@ public final class CheatUtilsConfig {
     /** True when an aura click goes on the look the server already has (no turn): No Rotate, in the boss only if asked. */
     public boolean auraSkipsTurn() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && auraNoRotate
-                && (!auraNoRotateBossOnly || com.killer560.hub.livemap.LiveMapFeature.isInBoss());
+                && (!auraNoRotateBossOnly || com.killer560.hub.dungeon.DungeonModel.isInBoss());
     }
     public boolean isAuraPauseWhileSneaking() { return auraPauseWhileSneaking; }
     public void setAuraPauseWhileSneaking(boolean v) { auraPauseWhileSneaking = v; }

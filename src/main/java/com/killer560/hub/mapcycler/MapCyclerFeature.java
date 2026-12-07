@@ -4,7 +4,7 @@ import com.killer560.hub.creationcooldown.CreationCooldownFeature;
 import com.killer560.hub.doorkeys.DungeonKeys;
 import com.killer560.hub.instaclearwarning.InstaClearWarningFeature;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.macrostop.MacroStop;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import com.killer560.hub.secrets.DungeonState;
@@ -166,11 +166,11 @@ public final class MapCyclerFeature {
         }
         String line = plain.trim();
         if (DungeonKeys.BLOOD_DOOR_OPENED.matcher(line).matches()) {
-            bloodOpenGen = LiveMapFeature.resetGeneration();
+            bloodOpenGen = DungeonModel.resetGeneration();
             return;
         }
         if (ScoreCalculatorFeature.RUN_START.matcher(line).matches()) {
-            runStartedGen = LiveMapFeature.resetGeneration();
+            runStartedGen = DungeonModel.resetGeneration();
             return;
         }
         if (!running) {
@@ -202,7 +202,7 @@ public final class MapCyclerFeature {
         if (!cfg.isEnabled()) {
             return;
         }
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         long now = System.currentTimeMillis();
         if (gen != seenGen) {
             seenGen = gen;

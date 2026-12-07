@@ -100,6 +100,17 @@ public final class RelayClient {
     private static ScheduledFuture<?> keepAlive;
     private static CompletableFuture<Void> sendChain = CompletableFuture.completedFuture(null);
 
+    /** Mod Tag's answer to the welcome's mod-user table (null when absent) and to a player's mod presence (shared variant,
+     *  null when he left); data that needs the relay-stamped uuid (Song Tag) is taken by {@link #uuidData}. Set by legacy. */
+    public static volatile java.util.function.Consumer<JsonObject> modUsers = m -> { };
+    public static volatile java.util.function.BiConsumer<String, String> modPresence = (name, shared) -> { };
+    public static volatile UuidData uuidData = (from, uuid, key, value) -> false;
+
+    public interface UuidData {
+        /** @return true when the packet was taken, so no listener sees it */
+        boolean take(String from, String uuid, String key, JsonElement value);
+    }
+
     private RelayClient() {
     }
 
@@ -466,8 +477,7 @@ public final class RelayClient {
                 List<String> names = names(packet);
                 online = names;
                 JsonElement mods = packet.get("mods");
-                com.killer560.hub.modusers.ModUsers.onWelcome(mods != null && mods.isJsonObject() ? mods.getAsJsonObject() : null);
-                com.killer560.hub.modusers.ModUsers.announce();
+                modUsers.accept(mods != null && mods.isJsonObject() ? mods.getAsJsonObject() : null);
                 target.onConnected(activeRoom, names);
                 for (RelayListener extra : extraListeners) {
                     extra.onConnected(activeRoom, names);
@@ -485,10 +495,10 @@ public final class RelayClient {
                 String event = str(packet, "event");
                 if ("mod".equals(event)) {
                     JsonElement shared = packet.get("shareAs");
-                    com.killer560.hub.modusers.ModUsers.onPresence(str(packet, "name"),
+                    modPresence.accept(str(packet, "name"),
                             shared != null && shared.isJsonPrimitive() ? shared.getAsString() : null);
                 } else if ("leave".equals(event)) {
-                    com.killer560.hub.modusers.ModUsers.onPresence(str(packet, "name"), null);
+                    modPresence.accept(str(packet, "name"), null);
                 }
                 target.onPresence(str(packet, "event"), str(packet, "name"), names);
                 for (RelayListener extra : extraListeners) {
@@ -496,10 +506,8 @@ public final class RelayClient {
                 }
             }
             case "data" -> {
-                if (com.killer560.hub.spotify.RemoteSongs.KEY.equals(str(packet, "key"))) {
-                    // Needs the relay-stamped uuid, which RelayListener.onData does not carry.
-                    com.killer560.hub.spotify.RemoteSongs.onRelayData(str(packet, "from"), str(packet, "uuid"),
-                            packet.get("value"));
+                // Needs the relay-stamped uuid, which RelayListener.onData does not carry.
+                if (uuidData.take(str(packet, "from"), str(packet, "uuid"), str(packet, "key"), packet.get("value"))) {
                     return;
                 }
                 target.onData(str(packet, "from"), str(packet, "key"), packet.get("value"));

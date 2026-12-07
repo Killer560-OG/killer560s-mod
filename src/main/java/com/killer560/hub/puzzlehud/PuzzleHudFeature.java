@@ -274,7 +274,7 @@ public final class PuzzleHudFeature {
      *  hub), and not in a boss phase while Hide In Boss is on. */
     private static Block drawn() {
         return DungeonState.isInDungeon() && !(PuzzleHudConfig.getInstance().isHideInBoss()
-                && com.killer560.hub.livemap.LiveMapFeature.isInBoss()) ? current : null;
+                && com.killer560.hub.dungeon.DungeonModel.isInBoss()) ? current : null;
     }
 
     /** The rows actually drawn now, for the testkit. */

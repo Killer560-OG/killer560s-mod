@@ -1,6 +1,7 @@
 package com.killer560.hub.profileviewer.screen;
 
 import com.killer560.hub.profileviewer.data.Networth;
+import com.killer560.hub.profileviewer.data.NetworthView;
 import com.killer560.hub.profileviewer.ProfileViewerConfig;
 import com.killer560.hub.profileviewer.ProfileViewerFeature;
 import com.killer560.hub.profileviewer.api.ProfileViewerApi;
@@ -2104,7 +2105,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         // A line below the bank saying the networth: the same estimate as the Networth page (shared cache); a click opens that page.
         ExtraPages.NetworthState nw = extraPages.networthState(p);
         int ny = y;
-        Networth.View nonCos = com.killer560.hub.profileviewer.ProfileViewerConfig.getInstance().getNetworthView();
+        NetworthView nonCos = com.killer560.hub.profileviewer.ProfileViewerConfig.getInstance().getNetworthView();
         lastBasicNetworth = nw.result() == null ? null : nw.result().total(nonCos);
         y = stat2(g, lx, y, sw, "Networth", nw.result() != null ? shorten(nw.result().total(nonCos)) : nw.failed() ? "-" : "...");
         if (inside(mx, my, lx, ny, sw, 10) && !dropdownOpen) {

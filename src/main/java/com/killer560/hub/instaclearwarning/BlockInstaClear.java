@@ -5,7 +5,7 @@ import com.killer560.hub.autoclear.AutoClearTargets;
 import com.killer560.hub.autoclear.KeyRooms;
 import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ServerLag;
@@ -72,13 +72,13 @@ public final class BlockInstaClear {
     }
 
     private static boolean inClear() {
-        return DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
+        return DungeonState.isInDungeon() && !DungeonModel.isInBoss();
     }
 
     private static void tick(Minecraft client) {
-        if (client.level != lastLevel || LiveMapFeature.resetGeneration() != lastGeneration) {
+        if (client.level != lastLevel || DungeonModel.resetGeneration() != lastGeneration) {
             lastLevel = client.level;
-            lastGeneration = LiveMapFeature.resetGeneration();
+            lastGeneration = DungeonModel.resetGeneration();
             Arrays.fill(STOOD, 0);
             Arrays.fill(READY, false);
         }
@@ -116,8 +116,8 @@ public final class BlockInstaClear {
 
     /** The room tile (an even-even grid cell) a world position is inside, or -1 (in a doorway or off the grid). */
     static int roomCell(double x, double z) {
-        int gx = 2 * (int) Math.round((x - LiveMapFeature.START_X) / 32.0);
-        int gz = 2 * (int) Math.round((z - LiveMapFeature.START_Z) / 32.0);
+        int gx = 2 * (int) Math.round((x - DungeonModel.START_X) / 32.0);
+        int gz = 2 * (int) Math.round((z - DungeonModel.START_Z) / 32.0);
         if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID) {
             return -1;
         }
@@ -127,8 +127,8 @@ public final class BlockInstaClear {
 
     /** The door cell whose lock blocks include {@code pos}, or -1. */
     static int doorAt(BlockPos pos) {
-        int gx = (int) Math.round((pos.getX() - LiveMapFeature.START_X) / 16.0);
-        int gz = (int) Math.round((pos.getZ() - LiveMapFeature.START_Z) / 16.0);
+        int gx = (int) Math.round((pos.getX() - DungeonModel.START_X) / 16.0);
+        int gz = (int) Math.round((pos.getZ() - DungeonModel.START_Z) / 16.0);
         if (gx < 0 || gz < 0 || gx >= GRID || gz >= GRID || (gx + gz) % 2 == 0) {
             return -1;
         }

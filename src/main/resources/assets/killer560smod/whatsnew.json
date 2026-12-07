@@ -57,7 +57,10 @@
      "Testkit: the inventory search caret case no longer fails when the world's light behind the chest screen drifts between two screenshots.",
      "Dungeons Autopilot: new Auto Crypt switch (off by default, Solo 300). At the end of a run, while the score is still short of 300, it counts the crypts the tab shows and the crypts its planned routes will kill, and weighs a trip to a crypt or prince tomb it has seen (a Superboom, then the kill) against more secrets by time; it never goes for a crypt once the score is met. Auto Clear's tomb steps wait a tick when your own right click goes out in the same tick, so the Superboom tap no longer draws an anticheat flag.",
      "Blink Charge: a block the server changes farther than 3 blocks ahead of you (a wall or door that opens in your path) is now held with the rest of the charge, so a fast shot no longer shows it early and draws an anticheat flag.",
-     "Testkit: the Breaker Aura default case skips on a legit jar instead of failing."
+     "Testkit: the Breaker Aura default case skips on a legit jar instead of failing.",
+     "Under the hood: the dungeon state, party, class picks and room questions now live in one dungeon library that names no feature, another step toward picking your own features; nothing changes in game.",
+     "Under the hood: item ids, prices, Bazaar data and item looks now live in one item library that names no feature, another step toward picking your own features; nothing changes in game.",
+     "Under the hood: the relay connection, Mod Chat, player names, party and Profile Viewer data now live in one social library that names no feature, another step toward picking your own features; nothing changes in game."
     ]
    }
   ]

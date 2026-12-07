@@ -150,6 +150,13 @@ public final class DungeonState {
 
     public static boolean isRoomSim() { return roomSimActive; }
 
+    /** How far the sim built its floor from the captured heights (the sim's SimAltitude); 0 on Hypixel. */
+    private static int simYOffset;
+
+    public static int simYOffset() { return simYOffset; }
+
+    public static void setSimYOffset(int offset) { simYOffset = offset; }
+
     /** The sim's boss fight is running (set by {@link #simBossBegins}). */
     public static boolean isSimBoss() { return simBoss; }
 

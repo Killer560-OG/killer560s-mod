@@ -1,0 +1,18 @@
+{
+  "id": "lib-dungeon",
+  "name": "Dungeon Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["dungeon", "roomdatabase", "dungeonclass"],
+    "classes": ["secrets/DungeonState", "secrets/DungeonRun", "leapmenu/PartyTracker",
+                "fastleap/Floor7Tracker", "scoreboard/ScoreboardData",
+                "scoreboard/ScoreboardPattern", "witherdragons/P5State", "witherdragons/WitherDragon",
+                "terminals/TerminalType", "doorkeys/DungeonKeys", "leveraura/P3SectionTracker", "scorecalc/ScoreCalculator", "pathfinding/IslandDetector"]
+  },
+  "strict": true,
+  "requires": ["core"]
+}

@@ -278,10 +278,7 @@ public final class PartyTracker {
         Minecraft client = Minecraft.getInstance();
         String self = client.player == null ? null : client.player.getGameProfile().name();
         if (who == null || who.equalsIgnoreCase(self)) {
-            LeapMenuConfig cfg = LeapMenuConfig.getInstance();
-            if (cfg.setLastSelectedClass(cls)) {
-                cfg.save();
-            }
+            ClassOverrides.store().setLastSelectedClass(cls);
             if (who != null && self != null && !plain.startsWith("Party Finder > ") && DungeonState.isInDungeon()) {
                 // The dungeon's broadcast: the tab list's class for you is out of date until its next refresh.
                 detect(self, cls);
@@ -434,7 +431,7 @@ public final class PartyTracker {
         boolean was = inParty;
         clearAll();
         if (was) {
-            LeapMenuConfig.getInstance().resetForLeftParty();
+            ClassOverrides.store().resetForLeftParty();
         }
     }
 
@@ -486,10 +483,7 @@ public final class PartyTracker {
             return;
         }
         names.forEach(PartyTracker::add);
-        LeapMenuConfig cfg = LeapMenuConfig.getInstance();
-        if (cfg.setLastLeapOrder(names)) {
-            cfg.save();
-        }
+        ClassOverrides.store().setLastLeapOrder(names);
     }
 
     /** The IGN at the end of a leap-menu head name (rank prefix and formatting dropped), else the plain name. */
@@ -504,7 +498,7 @@ public final class PartyTracker {
      *  layout matches the live menu instead of being one position out. */
     public static List<String> teammatesInLeapOrder() {
         List<String> remaining = teammates();
-        List<String> order = LeapMenuConfig.getInstance().getLastLeapOrder();
+        List<String> order = ClassOverrides.store().lastLeapOrder();
         if (order.isEmpty()) {
             return remaining;
         }
@@ -533,12 +527,19 @@ public final class PartyTracker {
         return name != null && DEAD.contains(name.toLowerCase(Locale.US));
     }
 
+    /** A sim teammate's class while the sim runs, else null (set by the sim). */
+    private static java.util.function.Function<String, DungeonClass> simClass = name -> null;
+
+    public static void simClasses(java.util.function.Function<String, DungeonClass> sim) {
+        simClass = sim;
+    }
+
     /** A teammate's class: the mod-wide manual override for that IGN when set ({@link ClassOverrides}), else what the
      *  dungeon tab list / Party Finder showed. Every class reader goes through here, so one override fixes all of them. */
     public static DungeonClass classOf(String name) {
         if (name == null) return null;
         DungeonClass tab = CLASSES.get(name.toLowerCase(Locale.US));
-        if (tab == null && com.killer560.hub.roomsim.SimState.isActive()) tab = com.killer560.hub.roomsim.SimClasses.mateClass(name);
+        if (tab == null) tab = simClass.apply(name);
         return tab != null && name.equalsIgnoreCase(selfName()) ? tab : ClassOverrides.classOf(name, tab);
     }
 
@@ -563,7 +564,7 @@ public final class PartyTracker {
     /** Records a detected class; a stale Leap Order pick on your own name that disagrees is dropped so it never comes back. */
     private static void detect(String name, DungeonClass cls) {
         CLASSES.put(name.toLowerCase(Locale.US), cls);
-        if (name.equalsIgnoreCase(selfName()) && ClassOverrides.has(name) && LeapMenuConfig.getInstance().pickOf(name) != cls) {
+        if (name.equalsIgnoreCase(selfName()) && ClassOverrides.has(name) && ClassOverrides.store().pickOf(name) != cls) {
             ClassOverrides.clear(name);
         }
     }
@@ -571,6 +572,6 @@ public final class PartyTracker {
     /** The class you play next as Hypixel last announced it (its class menu, a Party Finder group, the dungeon's
      *  pre-start line), or null when none has been seen; kept across restarts. */
     public static DungeonClass selectedClass() {
-        return LeapMenuConfig.getInstance().getLastSelectedClass();
+        return ClassOverrides.store().lastSelectedClass();
     }
 }

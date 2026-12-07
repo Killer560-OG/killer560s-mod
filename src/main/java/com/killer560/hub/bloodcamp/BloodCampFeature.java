@@ -177,7 +177,7 @@ public final class BloodCampFeature {
         // The field is read first so no config is consulted outside a dungeon.
         return DungeonState.isInDungeon() && (BloodCampConfig.getInstance().isEnabled()
                 || com.killer560.hub.mobesp.MobEspConfig.getInstance().isBloodMobsEnabled())
-                && !com.killer560.hub.livemap.LiveMapFeature.isInBoss();
+                && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
     }
 
     // Real packet hooks - called from BloodCampPacketMixin
@@ -595,7 +595,7 @@ public final class BloodCampFeature {
         if (activeNow != lastActiveLogged) {
             lastActiveLogged = activeNow;
             LOGGER.info("[BloodCamp] tracking {}: inDungeon={} inBoss={} enabled={} tick={}", activeNow ? "on" : "off",
-                    DungeonState.isInDungeon(), com.killer560.hub.livemap.LiveMapFeature.isInBoss(), cfg.isEnabled(),
+                    DungeonState.isInDungeon(), com.killer560.hub.dungeon.DungeonModel.isInBoss(), cfg.isEnabled(),
                     client.level != null ? client.level.getGameTime() : -1L);
         }
         if (!activeNow) {
@@ -655,7 +655,7 @@ public final class BloodCampFeature {
         inRoom = (inRoom || cfg.isWorkOutside() && nearBloodRoom(client)) && classOk;
         if (inRoom != lastInBloodRoom) {
             LOGGER.info("[BloodCamp] Blood Room: {} (watcher={} mapType={} watcherTile={}) tick={}", inRoom ? "entered" : "left",
-                    watcherEntityId, com.killer560.hub.livemap.LiveMapFeature.currentRoomType(),
+                    watcherEntityId, com.killer560.hub.dungeon.DungeonModel.currentRoomType(),
                     watcherEntityId != null && inWatcherTile(client), now);
         }
         lastInBloodRoom = inRoom;
@@ -1495,8 +1495,8 @@ public final class BloodCampFeature {
         // over the Watcher's room tile only (nothing outside it is tagged, inRoomTile below).
         Entity watcherNow = watcherEntityId == null ? null : client.level.getEntity(watcherEntityId);
         if (watcherNow != null) {
-            double cx = com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(watcherNow.getX());
-            double cz = com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(watcherNow.getZ());
+            double cx = com.killer560.hub.dungeon.DungeonModel.START_X + 32.0 * roomTile(watcherNow.getX());
+            double cz = com.killer560.hub.dungeon.DungeonModel.START_Z + 32.0 * roomTile(watcherNow.getZ());
             AABB tile = new AABB(cx - 16.5, watcherNow.getY() - 40, cz - 16.5, cx + 16.5, watcherNow.getY() + 40, cz + 16.5);
             for (Entity e : client.level.getEntities((Entity) null, tile, x -> true)) {
                 if (e instanceof ArmorStand stand && stand.hasCustomName()) {
@@ -1881,8 +1881,8 @@ public final class BloodCampFeature {
                 centre = new Vec3(sx / n, client.player.getY(), sz / n);
             }
             Entity w = client.level.getEntity(watcherEntityId);
-            WALK_ROOM[0] = com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(w.getX());
-            WALK_ROOM[1] = com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(w.getZ());
+            WALK_ROOM[0] = com.killer560.hub.dungeon.DungeonModel.START_X + 32.0 * roomTile(w.getX());
+            WALK_ROOM[1] = com.killer560.hub.dungeon.DungeonModel.START_Z + 32.0 * roomTile(w.getZ());
             walkRoomKnown = true;
         }
         // Go To Portal When Done: from the Watcher's "You may pass" on, in the room the camp was in (the Watcher may be gone by then)
@@ -2004,8 +2004,8 @@ public final class BloodCampFeature {
         if (watcher == null) {
             return out;
         }
-        double cx = com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(watcher.getX());
-        double cz = com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(watcher.getZ());
+        double cx = com.killer560.hub.dungeon.DungeonModel.START_X + 32.0 * roomTile(watcher.getX());
+        double cz = com.killer560.hub.dungeon.DungeonModel.START_Z + 32.0 * roomTile(watcher.getZ());
         AABB room = new AABB(cx - 16, watcher.getY() - 40, cz - 16, cx + 16, watcher.getY() + 40, cz + 16);
         for (Entity mob : client.level.getEntities(client.player, room, BloodCampFeature::isBloodMob)) {
             if (mob.getId() == watcherEntityId) {
@@ -2358,7 +2358,7 @@ public final class BloodCampFeature {
         if (client.player == null || client.level == null || watcherEntityId == null) {
             return false;
         }
-        String type = testMapRoomType != null ? testMapRoomType : com.killer560.hub.livemap.LiveMapFeature.currentRoomType();
+        String type = testMapRoomType != null ? testMapRoomType : com.killer560.hub.dungeon.DungeonModel.currentRoomType();
         return bloodRoomVerdict(type, inWatcherTile(client));
     }
 
@@ -2384,8 +2384,8 @@ public final class BloodCampFeature {
         }
         Vec3 p = client.player.position();
         double reach = 16.0 + BloodCampConfig.OUTSIDE_MARGIN;
-        return Math.abs(p.x - (com.killer560.hub.livemap.LiveMapFeature.START_X + 32.0 * roomTile(a.x))) <= reach
-                && Math.abs(p.z - (com.killer560.hub.livemap.LiveMapFeature.START_Z + 32.0 * roomTile(a.z))) <= reach
+        return Math.abs(p.x - (com.killer560.hub.dungeon.DungeonModel.START_X + 32.0 * roomTile(a.x))) <= reach
+                && Math.abs(p.z - (com.killer560.hub.dungeon.DungeonModel.START_Z + 32.0 * roomTile(a.z))) <= reach
                 && Math.abs(p.y - a.y) < 40.0;
     }
 
@@ -2401,7 +2401,7 @@ public final class BloodCampFeature {
 
     /** The room tile index along one axis (rounded to the nearest room center, -185 + 32n). */
     static long roomTile(double coord) {
-        return Math.round((coord - com.killer560.hub.livemap.LiveMapFeature.START_X) / 32.0);
+        return Math.round((coord - com.killer560.hub.dungeon.DungeonModel.START_X) / 32.0);
     }
 
     /**

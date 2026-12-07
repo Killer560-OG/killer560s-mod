@@ -88,7 +88,7 @@ public final class BlessingsFeature {
                 return out;
             }
             // Boss Only: the floor's boss room (any floor), latched by the map's boss detection until the next run.
-            if (!editor && cfg.isBossOnly() && !com.killer560.hub.livemap.LiveMapFeature.isInBoss()) {
+            if (!editor && cfg.isBossOnly() && !com.killer560.hub.dungeon.DungeonModel.isInBoss()) {
                 return out;
             }
             Blessing[] all = Blessing.values();

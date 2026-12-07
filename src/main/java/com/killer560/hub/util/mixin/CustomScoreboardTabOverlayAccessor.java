@@ -1,4 +1,4 @@
-package com.killer560.hub.scoreboard.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;

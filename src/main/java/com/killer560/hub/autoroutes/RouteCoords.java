@@ -1,6 +1,6 @@
 package com.killer560.hub.autoroutes;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import net.minecraft.core.BlockPos;
@@ -25,8 +25,8 @@ public final class RouteCoords {
             if (!com.killer560.hub.secrets.DungeonState.isInDungeon()) {
                 return null;
             }
-            RoomEntry entry = LiveMapFeature.currentRoomEntry();
-            int[] cr = LiveMapFeature.currentRoomClayAndRotation();
+            RoomEntry entry = DungeonModel.currentRoomEntry();
+            int[] cr = DungeonModel.currentRoomClayAndRotation();
             if (entry == null || entry.name == null || cr == null) {
                 return null;
             }

@@ -1,7 +1,7 @@
 package com.killer560.hub.maskinvincibility;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -63,7 +63,7 @@ public final class AutoMask {
     public static String gateRefusal() {
         MaskInvincibilityConfig cfg = MaskInvincibilityConfig.getInstance();
         boolean inDungeon = DungeonState.isInDungeon();
-        if (cfg.isAutoMaskBossOnly() && !(inDungeon && LiveMapFeature.isInBoss())) return "Boss Only";
+        if (cfg.isAutoMaskBossOnly() && !(inDungeon && DungeonModel.isInBoss())) return "Boss Only";
         if (cfg.isAutoMaskDungeonsOnly() && !inDungeon) return "Dungeons Only";
         return null;
     }

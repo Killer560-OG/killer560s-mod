@@ -6,6 +6,7 @@ import com.killer560.hub.profileviewer.api.ProfileViewerApi;
 import com.killer560.hub.profileviewer.data.ExtraTables;
 import com.killer560.hub.profileviewer.data.LevelTables;
 import com.killer560.hub.profileviewer.data.Networth;
+import com.killer560.hub.profileviewer.data.NetworthView;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.profileviewer.data.ProfileExtras;
 import com.killer560.hub.profileviewer.data.SbProfile;
@@ -2109,13 +2110,13 @@ final class ExtraPages {
         }
 
         com.killer560.hub.profileviewer.ProfileViewerConfig cfgNw = com.killer560.hub.profileviewer.ProfileViewerConfig.getInstance();
-        Networth.View view = cfgNw.getNetworthView();
+        NetworthView view = cfgNw.getNetworthView();
         int lw = 150;
         s.box(g, s.contentX, s.contentY, lw, s.contentH);
         int x = s.contentX + 6;
         int w = lw - 12;
         int y = s.contentY + 5;
-        title(g, view == Networth.View.ALL ? "Networth (estimate)" : "Networth (" + view.label.toLowerCase(Locale.ROOT) + ")", x, y);
+        title(g, view == NetworthView.ALL ? "Networth (estimate)" : "Networth (" + view.label.toLowerCase(Locale.ROOT) + ")", x, y);
         y += 13;
         g.pose().pushMatrix();
         g.pose().translate(x, y);
@@ -2126,7 +2127,7 @@ final class ExtraPages {
             tip(List.of(line(commas(r.total(view)) + " coins", VALUE)));
         }
         y += 18;
-        s.button(g, x, y, w, 14, "Showing: " + view.label, mx, my, view != Networth.View.ALL, () -> stepNetworth(cfgNw, 1), () -> stepNetworth(cfgNw, -1));
+        s.button(g, x, y, w, 14, "Showing: " + view.label, mx, my, view != NetworthView.ALL, () -> stepNetworth(cfgNw, 1), () -> stepNetworth(cfgNw, -1));
         if (hover(mx, my, x, y, w, 14)) {
             tip(List.of(line("Click for the next total, right click for the previous", DIM),
                     line("All Value: everything. Non-Cosmetic: without pet skins, armor skins, dyes, runes", DIM),

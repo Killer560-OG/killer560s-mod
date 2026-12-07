@@ -2,7 +2,7 @@ package com.killer560.hub.roomdatabase;
 
 import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
-import com.killer560.hub.chunkcache.ChunkCacheManager;
+import com.killer560.hub.util.CachedChunks;
 import com.google.gson.Gson;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -215,7 +215,7 @@ public final class RoomDatabase {
     public static int getCore(Level level, int x, int z) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
         int hash = 1;
-        int dy = com.killer560.hub.roomsim.SimAltitude.offset();   // 0 on Hypixel; the sim builds its floor shifted
+        int dy = com.killer560.hub.secrets.DungeonState.simYOffset();   // 0 on Hypixel; the sim builds its floor shifted
         for (int y = 140; y >= 12; y--) {
             pos.setY(y + dy);
             Block block = level.getBlockState(pos).getBlock();
@@ -240,7 +240,7 @@ public final class RoomDatabase {
             blockTokens = tokens;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
-        int dy = com.killer560.hub.roomsim.SimAltitude.offset();
+        int dy = com.killer560.hub.secrets.DungeonState.simYOffset();
         RoomEntry found = null;
         int weightInverse = 1;   // 31^-(y - 12): y's block is multiplied by 31^(y - 12) in the core
         for (int y = 12; y <= NEAR_MAX_Y; y++, weightInverse *= INV31) {
@@ -316,7 +316,7 @@ public final class RoomDatabase {
             int y = roofHeight - dy;
             for (int i = 0; i < 4; i++) {
                 pos.set(corners[i][0], y, corners[i][1]);
-                if (!ChunkCacheManager.isLoadedOrCached(level, pos)) continue;
+                if (!CachedChunks.isLoadedOrCached(level, pos)) continue;
                 if (level.getBlockState(pos).is(McBlocks.BLUE_TERRACOTTA)
                         && isOuterRoofCorner(level, corners[i][0], y, corners[i][1], outward[i][0], outward[i][1])) {
                     return new int[]{corners[i][0], corners[i][1], i * 90};
@@ -334,9 +334,9 @@ public final class RoomDatabase {
      */
     private static boolean isOuterRoofCorner(Level level, int x, int y, int z, int dx, int dz) {
         BlockPos sideX = new BlockPos(x + dx, y, z);
-        if (ChunkCacheManager.isLoadedOrCached(level, sideX) && !level.getBlockState(sideX).isAir()) return false;
+        if (CachedChunks.isLoadedOrCached(level, sideX) && !level.getBlockState(sideX).isAir()) return false;
         BlockPos sideZ = new BlockPos(x, y, z + dz);
-        return !ChunkCacheManager.isLoadedOrCached(level, sideZ) || level.getBlockState(sideZ).isAir();
+        return !CachedChunks.isLoadedOrCached(level, sideZ) || level.getBlockState(sideZ).isAir();
     }
 
     /** @return the grid tiles a database {@code shape} ("1x1", "1x2", "1x3", "1x4", "2x2", "L") covers; 4 if missing or unknown. */

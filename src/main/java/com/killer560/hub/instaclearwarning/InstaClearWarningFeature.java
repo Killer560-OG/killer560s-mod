@@ -13,7 +13,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.livemap.DungeonLayout;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
@@ -145,9 +145,9 @@ public final class InstaClearWarningFeature {
     }
 
     private static void tick(Minecraft client) {
-        if (client.level != lastLevel || LiveMapFeature.resetGeneration() != lastGeneration) {
+        if (client.level != lastLevel || DungeonModel.resetGeneration() != lastGeneration) {
             lastLevel = client.level;
-            lastGeneration = LiveMapFeature.resetGeneration();
+            lastGeneration = DungeonModel.resetGeneration();
             resetRun();
         }
         InstaClearWarningConfig cfg = InstaClearWarningConfig.getInstance();
@@ -156,7 +156,7 @@ public final class InstaClearWarningFeature {
             return;
         }
         tickRequeue(cfg);
-        boolean inClear = testSnapshot != null || (DungeonState.isInDungeon() && !LiveMapFeature.isInBoss());
+        boolean inClear = testSnapshot != null || (DungeonState.isInDungeon() && !DungeonModel.isInBoss());
         if (!inClear) {
             return;
         }

@@ -1,7 +1,5 @@
 package com.killer560.hub.accadvisor;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.killer560.hub.chocolatefactory.ChocolateFactoryMenu;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.hud.ContainerOverlayElement;
@@ -18,10 +16,8 @@ import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.pathfinding.ProfileTracker;
 import com.killer560.hub.pricetooltip.ItemKeys;
 import com.killer560.hub.pricetooltip.PriceData;
-import com.killer560.hub.profileviewer.api.ProfileViewerApi;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.util.ModNet;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
@@ -61,9 +57,7 @@ public final class AccessoryAdvisor {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-accadvisor");
     private static final Pattern TITLE = Pattern.compile("^(?:\\((\\d{1,2})/(\\d{1,2})\\) Accessory Bag|Accessory Bag \\((\\d{1,2})/(\\d{1,2})\\))$");
-    static final String MISC_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/misc.json";
     private static final int MAX_PROFILES = 6;
-    private static final long FAMILY_RETRY_MS = 60_000L;
     private static final int PAD = 4;
     private static final int LINE = 10;
 
@@ -93,19 +87,6 @@ public final class AccessoryAdvisor {
             return size() > MAX_PROFILES;
         }
     };
-
-    // Upgrade families (NEU misc.json); replaced whole off-thread.
-    private static volatile Map<String, String> familyOf = Map.of();
-    private static volatile Set<String> ignored = Set.of();
-    private static volatile boolean familiesLoaded;
-    private static volatile int familiesVersion;
-    private static volatile long familiesTriedAt;
-    private static volatile boolean familiesLoading;
-
-    // The catalog, rebuilt only when PriceData swaps its items map.
-    private static Map<String, PriceData.ItemInfo> catalogFrom;
-    private static Map<String, AccessoryRanker.Acc> catalog = Map.of();
-    private static Map<String, AccessoryRanker.Acc> testCatalog;
 
     // The built panel, rebuilt only when one of its inputs moved.
     private static String builtKey = "";
@@ -275,7 +256,7 @@ public final class AccessoryAdvisor {
         if (now - lastTouchMs > 10_000L) {
             lastTouchMs = now;
             PriceData.touchFromOtherFeature();
-            loadFamilies();
+            AccessoryCatalog.loadFamilies();
         }
         int[] page = page(screen.getTitle().getString());
         AbstractContainerMenu menu = screen.getMenu();
@@ -286,7 +267,7 @@ public final class AccessoryAdvisor {
             readPage(menu, page, bag);
         }
         String key = cfg.version() + "/" + bag.version + "/" + System.identityHashCode(bag) + "/" + PriceData.generation()
-                + "/" + familiesVersion + "/" + System.identityHashCode(PriceData.items());
+                + "/" + AccessoryCatalog.familiesVersion() + "/" + System.identityHashCode(PriceData.items());
         if (!key.equals(builtKey)) {
             builtKey = key;
             build(client.font, cfg, bag);
@@ -357,52 +338,13 @@ public final class AccessoryAdvisor {
         return info == null || info.accessory() == null ? "COMMON" : info.accessory().tier();
     }
 
-    /** Every accessory in the items resource (id -> name and tier); empty until it loaded. Render thread. */
-    public static Map<String, AccessoryRanker.Acc> catalogView() {
-        return catalog();
-    }
-
-    /** The upgrade family an accessory belongs to (its own id when it has none). Starts the family download once. */
-    public static String familyKey(String id) {
-        loadFamilies();
-        return familyOf.getOrDefault(id, id);
-    }
-
-    /** Ids the upgrade table marks as not real bag accessories. */
-    public static boolean isIgnored(String id) {
-        return ignored.contains(id);
-    }
-
-    /** Bumped every time the families change, so a view built from them knows to rebuild. */
-    public static int familiesVersion() {
-        return familiesVersion;
-    }
-
-    private static Map<String, AccessoryRanker.Acc> catalog() {
-        if (testCatalog != null) {
-            return testCatalog;
-        }
-        Map<String, PriceData.ItemInfo> items = PriceData.items();
-        if (items != catalogFrom) {
-            Map<String, AccessoryRanker.Acc> out = new HashMap<>();
-            for (Map.Entry<String, PriceData.ItemInfo> e : items.entrySet()) {
-                PriceData.Accessory a = e.getValue().accessory();
-                if (a != null) {
-                    out.put(e.getKey(), new AccessoryRanker.Acc(e.getKey(), a.name(), a.tier()));
-                }
-            }
-            catalog = Map.copyOf(out);
-            catalogFrom = items;
-        }
-        return catalog;
-    }
-
     private static void build(Font font, AccessoryAdvisorConfig cfg, Bag bag) {
         List<String> out = new ArrayList<>();
         out.add("Next Accessory");
         modeLabel = cfg.getMode().label;
         List<String> plain = new ArrayList<>();
-        Map<String, AccessoryRanker.Acc> cat = catalog();
+        Map<String, AccessoryRanker.Acc> cat = AccessoryCatalog.catalogView();
+        Map<String, String> familyOf = AccessoryCatalog.families();
         Map<String, String> owned = bag.owned();
         int ownedMp = 0;
         Map<String, Integer> fam = new HashMap<>();
@@ -418,11 +360,11 @@ public final class AccessoryAdvisor {
             rowY = rowX0 = rowX1 = new int[0];
         } else {
             int missing = missingFamilies(bag, cat, owned);
-            out.add("§7" + owned.size() + " owned, " + ownedMp + " MP" + (missing > 0 ? ", " + missing + " missing" : "") + (familiesLoaded ? "" : " §8(families loading)"));
+            out.add("§7" + owned.size() + " owned, " + ownedMp + " MP" + (missing > 0 ? ", " + missing + " missing" : "") + (AccessoryCatalog.familiesLoaded() ? "" : " §8(families loading)"));
             if (bag.pages.size() < bag.pageCount) {
                 out.add("§eOpen all bag pages (" + bag.pages.size() + "/" + bag.pageCount + " seen)");
             }
-            AccessoryRanker.Result res = AccessoryRanker.rank(cat, familyOf, ignored, owned, PriceData::unitPrice,
+            AccessoryRanker.Result res = AccessoryRanker.rank(cat, familyOf, AccessoryCatalog.ignored(), owned, PriceData::unitPrice,
                     cfg.getMode(), cfg.getRows());
             lastResult = res;
             if (res.rows().isEmpty()) {
@@ -465,6 +407,7 @@ public final class AccessoryAdvisor {
                 idByName.putIfAbsent(ChatFormatting.stripFormatting(a.name()), a.id());
             }
         }
+        Map<String, String> familyOf = AccessoryCatalog.families();
         Set<String> have = new HashSet<>();
         for (String id : owned.keySet()) {
             have.add(familyOf.getOrDefault(id, id));
@@ -482,74 +425,11 @@ public final class AccessoryAdvisor {
         return out.size();
     }
 
-    /** Fetches the upgrade families once (retried after a minute on failure), off the render thread. */
-    private static void loadFamilies() {
-        long now = System.currentTimeMillis();
-        if (familiesLoaded || familiesLoading || now - familiesTriedAt < FAMILY_RETRY_MS) {
-            return;
-        }
-        familiesLoading = true;
-        familiesTriedAt = now;
-        ProfileViewerApi.getKeylessJson(ModNet.url("github-raw", MISC_URL)).thenAcceptAsync(json -> {
-            try {
-                if (json != null && json.has("talisman_upgrades") && json.get("talisman_upgrades").isJsonObject()) {
-                    Map<String, List<String>> upgrades = new HashMap<>();
-                    for (Map.Entry<String, JsonElement> e : json.getAsJsonObject("talisman_upgrades").entrySet()) {
-                        List<String> to = new ArrayList<>();
-                        if (e.getValue().isJsonArray()) {
-                            e.getValue().getAsJsonArray().forEach(x -> to.add(x.getAsString()));
-                        }
-                        upgrades.put(e.getKey(), to);
-                    }
-                    Set<String> skip = new HashSet<>();
-                    if (json.has("ignored_talisman") && json.get("ignored_talisman").isJsonArray()) {
-                        json.getAsJsonArray("ignored_talisman").forEach(x -> skip.add(x.getAsString()));
-                    }
-                    setFamilies(upgrades, skip);
-                } else {
-                    LOGGER.warn("[AccessoryAdvisor] upgrade families unavailable, retrying in a minute");
-                }
-            } finally {
-                familiesLoading = false;
-            }
-        }, ProfileViewerApi.EXECUTOR);
-    }
-
-    /** Joins every id with the ids it upgrades into (union-find), so a family key is shared by the whole chain. */
-    public static void setFamilies(Map<String, List<String>> upgrades, Set<String> skip) {
-        Map<String, String> parent = new HashMap<>();
-        for (Map.Entry<String, List<String>> e : upgrades.entrySet()) {
-            for (String to : e.getValue()) {
-                String a = root(parent, e.getKey());
-                String b = root(parent, to);
-                if (!a.equals(b)) {
-                    parent.put(b, a);
-                }
-            }
-        }
-        Map<String, String> fam = new HashMap<>();
-        for (String id : new ArrayList<>(parent.keySet())) {
-            fam.put(id, root(parent, id));
-        }
-        familyOf = Map.copyOf(fam);
-        ignored = Set.copyOf(skip);
-        familiesLoaded = true;
-        familiesVersion++;
-    }
-
-    private static String root(Map<String, String> parent, String id) {
-        String r = id;
-        for (String p = parent.get(r); p != null && !p.equals(r); p = parent.get(r)) {
-            r = p;
-        }
-        parent.putIfAbsent(id, r);
-        if (!r.equals(id)) {
-            parent.put(id, r);
-        }
-        return r;
-    }
-
     // ------------------------------------------------------------------ testkit
+
+    public static void setFamilies(Map<String, List<String>> upgrades, Set<String> skip) {
+        AccessoryCatalog.setFamilies(upgrades, skip);
+    }
 
     /** The rows the open panel shows (null before the first build). */
     public static AccessoryRanker.Result lastResultForTest() {
@@ -562,21 +442,12 @@ public final class AccessoryAdvisor {
 
     /** Ranks against the current bag of this profile, with the families loaded and {@link PriceData} prices. */
     public static AccessoryRanker.Result rankForTest(AccessoryAdvisorConfig.Mode mode, int limit) {
-        return AccessoryRanker.rank(catalog(), familyOf, ignored, bag().owned(), PriceData::unitPrice, mode, limit);
+        return AccessoryRanker.rank(AccessoryCatalog.catalogView(), AccessoryCatalog.families(), AccessoryCatalog.ignored(), bag().owned(), PriceData::unitPrice, mode, limit);
     }
 
     /** Replaces the accessory list with "ID" -> "Name|TIER" entries (null puts the real list back). */
     public static void catalogForTest(Map<String, String> entries) {
-        if (entries == null) {
-            testCatalog = null;
-        } else {
-            Map<String, AccessoryRanker.Acc> out = new HashMap<>();
-            entries.forEach((id, v) -> {
-                int bar = v.indexOf('|');
-                out.put(id, new AccessoryRanker.Acc(id, v.substring(0, bar), v.substring(bar + 1)));
-            });
-            testCatalog = Map.copyOf(out);
-        }
+        AccessoryCatalog.catalogForTest(entries);
         builtKey = "";
     }
 
@@ -587,7 +458,7 @@ public final class AccessoryAdvisor {
         readMenu = null;
         lastResult = null;
         lines = List.of();
-        testCatalog = null;
+        AccessoryCatalog.catalogForTest(null);
         rowY = rowX0 = rowX1 = new int[0];
         rowPlain = List.of();
         dragging = pressTaken = false;

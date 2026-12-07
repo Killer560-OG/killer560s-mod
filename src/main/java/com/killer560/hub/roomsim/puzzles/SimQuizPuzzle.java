@@ -515,9 +515,9 @@ public final class SimQuizPuzzle {
         String room = hostNear ? boundRoom : null;
         if (room != null) {
             com.killer560.hub.roomdatabase.RoomEntry current =
-                    com.killer560.hub.livemap.LiveMapFeature.currentRoomEntry();
+                    com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
             boolean onIt = current != null && room.equalsIgnoreCase(current.name)
-                    && com.killer560.hub.livemap.LiveMapFeature.currentRoomClayAndRotation() != null;
+                    && com.killer560.hub.dungeon.DungeonModel.currentRoomClayAndRotation() != null;
             if (onIt) {
                 unmappedTicks = 0;
                 if (++settledTicks < ROOM_SETTLE_TICKS) return;
@@ -585,7 +585,7 @@ public final class SimQuizPuzzle {
     private static void spawnWeirdos(Minecraft client) {
         BlockPos[] positions = boundPositions;
         MinecraftServer server = client.getSingleplayerServer();
-        int[] cr = com.killer560.hub.livemap.LiveMapFeature.currentRoomClayAndRotation();
+        int[] cr = com.killer560.hub.dungeon.DungeonModel.currentRoomClayAndRotation();
         if (positions == null || server == null || cr == null) return;
         int y = 69 + com.killer560.hub.livemap.DungeonLayout.simYOffset();
         BlockPos[] spots = new BlockPos[3];

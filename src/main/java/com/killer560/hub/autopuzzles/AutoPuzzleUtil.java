@@ -681,8 +681,8 @@ public final class AutoPuzzleUtil {
         if (client.level == null || client.player == null || targets.isEmpty()) {
             return out;
         }
-        int idx = com.killer560.hub.livemap.LiveMapFeature.currentRoomIndex();
-        int[] bounds = idx < 0 ? null : com.killer560.hub.livemap.LiveMapFeature.roomWorldBounds(idx);
+        int idx = com.killer560.hub.dungeon.DungeonModel.currentRoomIndex();
+        int[] bounds = idx < 0 ? null : com.killer560.hub.dungeon.DungeonModel.roomWorldBounds(idx);
         BlockPos a = targets.get(0);
         int minX = a.getX();
         int maxX = a.getX();

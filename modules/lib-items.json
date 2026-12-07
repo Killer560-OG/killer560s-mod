@@ -1,0 +1,48 @@
+{
+  "id": "lib-items",
+  "name": "Item Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "autoroutes/ItemIdentity",
+      "pricetooltip/ItemKeys",
+      "pricetooltip/PriceData",
+      "itembrowser/SkyblockItemRepository",
+      "itembrowser/SkyblockItemEntry",
+      "itemrarity/ItemRarity",
+      "packdisabler/ItemLooks",
+      "auction/BazaarApi",
+      "auction/BazaarProduct",
+      "rngmeter/HypixelMarketPrices",
+      "containercover/ContainerCover",
+      "itemprotect/ItemProtect",
+      "auction/BazaarCatalog",
+      "auction/BazaarOrderLevel",
+      "itembrowser/DyeColors",
+      "itembrowser/SkyblockItemStackFactory",
+      "rngmeter/RngItem",
+      "rngmeter/RngItemData",
+      "rngmeter/RngItemNames",
+      "rngmeter/RngSource",
+      "pricetooltip/PriceTooltipConfig",
+      "rngmeter/RngMeterConfig",
+      "itemprotect/ItemProtectConfig",
+      "itembrowser/ItemBrowserConfig",
+      "profileviewer/item/ItemIcons",
+      "profileviewer/item/LegacyItems",
+      "profileviewer/item/LegacyText",
+      "enchantcolors/EnchantNames",
+      "enchantcolors/EnchantColorsDefaults"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "strict": true
+}

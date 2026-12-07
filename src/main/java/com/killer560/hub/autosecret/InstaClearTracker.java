@@ -5,6 +5,7 @@ import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.autoroutes.RouteCoords;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
@@ -226,9 +227,9 @@ public final class InstaClearTracker {
 
     private static void tick(Minecraft client) {
         tick++;
-        if (client.level != lastLevel || LiveMapFeature.resetGeneration() != lastGeneration) {
+        if (client.level != lastLevel || DungeonModel.resetGeneration() != lastGeneration) {
             lastLevel = client.level;
-            lastGeneration = LiveMapFeature.resetGeneration();
+            lastGeneration = DungeonModel.resetGeneration();
             if (!PENDING.isEmpty()) {
                 LOGGER.info("[InstaClear] dropped {} open observation(s): world or map reset", PENDING.size());
             }
@@ -238,7 +239,7 @@ public final class InstaClearTracker {
             teleportPending = false;
         }
         LocalPlayer player = client.player;
-        if (player == null || client.level == null || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (player == null || client.level == null || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             prevRoom = null;
             prevPos = player == null ? null : player.position();
             teleportPending = false;

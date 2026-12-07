@@ -78,9 +78,16 @@ public enum WitherDragon {
 
     public float health() { return health; }
 
+    /** Wither Dragons' Name Style is TYPE (set by that feature). */
+    private static java.util.function.BooleanSupplier typeNames = () -> false;
+
+    public static void typeNames(java.util.function.BooleanSupplier type) {
+        typeNames = type;
+    }
+
     /** "Red" or "Power" per the Name Style setting. */
     public String displayName() {
-        return WitherDragonsConfig.getInstance().getNameStyle() == WitherDragonsConfig.NameStyle.TYPE ? typeName : colourName;
+        return typeNames.getAsBoolean() ? typeName : colourName;
     }
 
     public String colored() { return "§" + colorCode + displayName(); }

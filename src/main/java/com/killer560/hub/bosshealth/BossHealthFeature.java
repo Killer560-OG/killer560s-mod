@@ -8,7 +8,7 @@ import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.mixin.BossHealthOverlayAccessor;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureBits;
@@ -106,7 +106,7 @@ public final class BossHealthFeature {
         String floorStr = DungeonState.getFloor();
         int floor = BossHealthText.floorNumber(floorStr);
         boolean master = BossHealthText.isMaster(floorStr);
-        if (floor < 1 || floor > 7 || !LiveMapFeature.isInBoss()) {
+        if (floor < 1 || floor > 7 || !DungeonModel.isInBoss()) {
             return List.of();
         }
         List<String> out = new ArrayList<>();

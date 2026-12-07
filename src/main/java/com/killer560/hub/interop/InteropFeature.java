@@ -50,7 +50,7 @@ public final class InteropFeature {
     private static void tick(Minecraft client) {
         InteropConfig cfg = InteropConfig.getInstance();
         boolean inDungeon = cfg.isEnabled() && DungeonState.isInDungeon();
-        int gen = com.killer560.hub.livemap.LiveMapFeature.resetGeneration();
+        int gen = com.killer560.hub.dungeon.DungeonModel.resetGeneration();
         boolean newFloor = inDungeon && wasInDungeon && lastGridGeneration >= 0 && gen != lastGridGeneration;
         lastGridGeneration = gen;
         if (inDungeon != wasInDungeon || newFloor) {

@@ -5,7 +5,7 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.InteractiveMapFeature;
 import com.killer560.hub.livemap.InteractiveMapScreen;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
@@ -1074,7 +1074,7 @@ public final class AutoRoutesFeature {
             resetForWorld("world change");
             RoutePathPlanner.cancelProofs();
         }
-        int mapGeneration = LiveMapFeature.resetGeneration();
+        int mapGeneration = DungeonModel.resetGeneration();
         if (mapGeneration != lastMapGeneration) {
             LOGGER.info("[AutoRoutes] Live map reset (generation {} -> {}): new run, latches cleared", lastMapGeneration,
                     mapGeneration);
@@ -1153,11 +1153,11 @@ public final class AutoRoutesFeature {
             reportGotoFailed();
         }
 
-        boolean inClear = DungeonState.isInDungeon() && !LiveMapFeature.isInBoss();
+        boolean inClear = DungeonState.isInDungeon() && !DungeonModel.isInBoss();
         RouteCoords.Frame frame = inClear ? RouteCoords.Frame.current() : null;
         if (frame == null) {
             gate(inClear ? "room not identified (no Frame from the live map)"
-                    : notInClearGate(DungeonState.isInDungeon(), LiveMapFeature.isInBoss()));
+                    : notInClearGate(DungeonState.isInDungeon(), DungeonModel.isInBoss()));
             if (RouteExecutor.isRunning()) {
                 RouteExecutor.stop(inClear ? "room unknown" : "not in a dungeon room");
             }
@@ -1262,7 +1262,7 @@ public final class AutoRoutesFeature {
      */
     private static boolean startOnLanding(Minecraft client, LocalPlayer player) {
         Vec3 land = com.killer560.hub.autosecret.AutoSecretFeature.startNodeTripActive() ? ClearExecutor.landingAhead() : null;
-        RouteCoords.Frame frame = land == null || LiveMapFeature.isInBoss() ? null : RouteCoords.Frame.current();
+        RouteCoords.Frame frame = land == null || DungeonModel.isInBoss() ? null : RouteCoords.Frame.current();
         if (frame == null) {
             return false;
         }

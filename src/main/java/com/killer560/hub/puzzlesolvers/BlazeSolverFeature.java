@@ -1,7 +1,7 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -143,10 +143,10 @@ public final class BlazeSolverFeature {
 
     private static void tickInner(Minecraft client) {
         // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
-        if (!BlazeSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || LiveMapFeature.isInBoss()) {
+        if (!BlazeSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BlazeSolverConfig.getInstance().isEnabled()
-                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + LiveMapFeature.isInBoss()
+                        + " inDungeon=" + DungeonState.isInDungeon() + " inBoss=" + DungeonModel.isInBoss()
                         + " - kill order cleared");
             }
             orderedBlazes = new ArrayList<>();
@@ -155,7 +155,7 @@ public final class BlazeSolverFeature {
             lastRoomEntry = null;
             return;
         }
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             orderedBlazes = new ArrayList<>();
@@ -281,7 +281,7 @@ public final class BlazeSolverFeature {
     /** What the render draws: the live kill order in Lower / Higher Blaze, the dead dropped; empty anywhere else. */
     private static List<Entity> visibleBlazes(BlazeSolverConfig cfg) {
         if (!cfg.isEnabled() || orderedBlazes.isEmpty()) return List.of();
-        RoomEntry current = LiveMapFeature.currentRoomEntry();
+        RoomEntry current = DungeonModel.currentRoomEntry();
         if (current == null || (!"Lower Blaze".equals(current.name) && !"Higher Blaze".equals(current.name))) {
             return List.of();
         }

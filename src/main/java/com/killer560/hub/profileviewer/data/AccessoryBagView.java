@@ -1,6 +1,6 @@
 package com.killer560.hub.profileviewer.data;
 
-import com.killer560.hub.accadvisor.AccessoryAdvisor;
+import com.killer560.hub.accadvisor.AccessoryCatalog;
 import com.killer560.hub.accadvisor.AccessoryRanker;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.profileviewer.item.ItemIcons;
@@ -43,8 +43,8 @@ public final class AccessoryBagView {
 
     /** The slots for the main bag ({@code rift} false) or the Rift Accessory Bag, in the given SORT_ order. */
     public static List<Slot> slots(List<ItemStack> owned, boolean rift, int sort) {
-        Map<String, AccessoryRanker.Acc> catalog = AccessoryAdvisor.catalogView();
-        int families = AccessoryAdvisor.familiesVersion();
+        Map<String, AccessoryRanker.Acc> catalog = AccessoryCatalog.catalogView();
+        int families = AccessoryCatalog.familiesVersion();
         if (owned == keyBag && catalog == keyCatalog && families == keyFamilies && rift == keyRift && sort == keySort) {
             return cached;
         }
@@ -65,7 +65,7 @@ public final class AccessoryBagView {
                 if (s == null || s.isEmpty()) continue;
                 CompoundTag tag = ItemNbt.view(s);
                 String id = tag == null ? null : tag.getStringOr("id", null);
-                if (id != null) ownedFamilies.add(AccessoryAdvisor.familyKey(id));
+                if (id != null) ownedFamilies.add(AccessoryCatalog.familyKey(id));
                 boolean off = tag != null && tag.getIntOr("accessory_disabled", 0) != 0
                         || com.killer560.hub.autopuzzles.AutoPuzzleUtil.loreContains(s, "Enabled: Off");
                 String tier = tierOf(id);
@@ -76,8 +76,8 @@ public final class AccessoryBagView {
         // One missing slot per family nobody owns: its lowest tier, then by name.
         Map<String, AccessoryRanker.Acc> missing = new java.util.HashMap<>();
         for (AccessoryRanker.Acc a : catalog.values()) {
-            if (AccessoryAdvisor.isIgnored(a.id()) || isRift(a.id()) != rift) continue;
-            String fam = AccessoryAdvisor.familyKey(a.id());
+            if (AccessoryCatalog.isIgnored(a.id()) || isRift(a.id()) != rift) continue;
+            String fam = AccessoryCatalog.familyKey(a.id());
             if (ownedFamilies.contains(fam)) continue;
             AccessoryRanker.Acc best = missing.get(fam);
             if (best == null || LOWEST.compare(a, best) < 0) missing.put(fam, a);

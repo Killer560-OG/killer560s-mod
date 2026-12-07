@@ -3,7 +3,7 @@ package com.killer560.hub.autosecret;
 import com.killer560.hub.autoclear.AutoClearConfig;
 import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.livemap.LiveMapConfig;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
@@ -124,7 +124,7 @@ public final class DungeonsAutopilot {
     }
 
     private static boolean runGoing() {
-        return DungeonState.isInDungeon() && !LiveMapFeature.isInBoss() && WitherDoorsFeature.runStarted();
+        return DungeonState.isInDungeon() && !DungeonModel.isInBoss() && WitherDoorsFeature.runStarted();
     }
 
     private static void stop(String why) {
@@ -162,7 +162,7 @@ public final class DungeonsAutopilot {
         boolean entered = in && (!wasInDungeon || lvl != seenLevel);
         wasInDungeon = in;
         seenLevel = lvl;
-        if (!entered || on || !cfg().isAutoEnable() || !AutoSecretConfig.allowed() || LiveMapFeature.isInBoss()
+        if (!entered || on || !cfg().isAutoEnable() || !AutoSecretConfig.allowed() || DungeonModel.isInBoss()
                 || com.killer560.hub.secrets.DungeonRun.resumed() || lvl == enabledLevel && !DungeonState.isRoomSim()) {
             return;
         }

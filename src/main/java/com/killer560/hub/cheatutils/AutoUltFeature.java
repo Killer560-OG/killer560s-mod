@@ -1,7 +1,7 @@
 package com.killer560.hub.cheatutils;
 
 import com.killer560.hub.dungeonclass.DungeonClass;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
@@ -118,7 +118,7 @@ public final class AutoUltFeature {
                     client.player != null, CheatUtils.isOnDungeonServer(client));
             return;
         }
-        if (!DungeonState.isF7OrM7() || !LiveMapFeature.isInBoss()) {
+        if (!DungeonState.isF7OrM7() || !DungeonModel.isInBoss()) {
             CheatUtils.LOGGER.info("[CheatUtils] AutoUlt '{}' seen but not in F7/M7 boss (floor={}) - skipped",
                     trigger, DungeonState.getFloor());
             return;
@@ -209,7 +209,7 @@ public final class AutoUltFeature {
         if (now < wishBlockedUntilMs || wishSentAtMs >= 0) {
             return;
         }
-        if (LiveMapFeature.isInBoss() || !CheatUtils.isOnDungeonServer(client)) {
+        if (DungeonModel.isInBoss() || !CheatUtils.isOnDungeonServer(client)) {
             return;
         }
         DungeonClass clazz = effectiveClass(cfg);

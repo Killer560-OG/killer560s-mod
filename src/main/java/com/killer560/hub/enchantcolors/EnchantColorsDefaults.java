@@ -9,7 +9,7 @@ import java.util.Set;
  * Default colors by tier (poor GRAY, good BLUE, great GOLD, ultimate LIGHT_PURPLE; Perfect is an animated rainbow when
  * {@code EnchantColorsConfig#isPerfectChroma()} is on, {@link #PERFECT} the static fallback). Level >= maxLevel is Perfect, between
  * goodLevel and maxLevel Great, == goodLevel Good, below Poor. {@link #TIERS} and {@link #ULTIMATES} are keyed by the lore name
- * Hypixel prints (see {@link EnchantColorsFeature#ID_TO_LORE_NAME}); an enchant with no confirmed entry is left uncolored.
+ * Hypixel prints (see {@link EnchantNames#ID_TO_LORE_NAME}); an enchant with no confirmed entry is left uncolored.
  */
 public final class EnchantColorsDefaults {
 

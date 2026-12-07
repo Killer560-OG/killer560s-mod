@@ -1,7 +1,7 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.PerTickServerClock;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
@@ -103,7 +103,7 @@ public final class QuizLog {
             inQuiz = false;
             return;
         }
-        RoomEntry room = LiveMapFeature.isInBoss() ? null : LiveMapFeature.currentRoomEntry();
+        RoomEntry room = DungeonModel.isInBoss() ? null : DungeonModel.currentRoomEntry();
         boolean quiz = room != null && "Quiz".equals(room.name);
         if (quiz && !inQuiz) {
             enteredAt = PerTickServerClock.now();

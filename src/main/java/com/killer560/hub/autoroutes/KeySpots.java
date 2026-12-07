@@ -1,6 +1,6 @@
 package com.killer560.hub.autoroutes;
 
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 
@@ -34,7 +34,7 @@ public final class KeySpots {
     }
 
     private static void check(Minecraft client) {
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         if (client.level != level || gen != generation) {
             if (!SEEN.isEmpty()) {
                 LOGGER.info("[AutoRoutes] key spots: new run (generation {}) - forgetting {} seen key spot(s)", gen,

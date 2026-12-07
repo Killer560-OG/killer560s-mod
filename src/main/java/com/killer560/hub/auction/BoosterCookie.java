@@ -1,7 +1,7 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.scoreboard.mixin.CustomScoreboardTabOverlayAccessor;
+import com.killer560.hub.util.mixin.CustomScoreboardTabOverlayAccessor;
 import com.killer560.hub.util.ChatObserver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.PlayerTabOverlay;

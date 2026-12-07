@@ -251,7 +251,7 @@ public final class ZeroPingEtherwarpConfig {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && multiWarps && autoCharge && !noBlink
                 && (multiWarpsFor.get(ZpewSource.Group.MANUAL) || multiWarpsFor.get(ZpewSource.Group.AUTO_ROUTES)
                 || multiWarpsFor.get(ZpewSource.Group.INTERACTIVE_MAP))
-                && com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.livemap.LiveMapFeature.isInBoss();
+                && com.killer560.hub.secrets.DungeonState.isInDungeon() && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
     }
 
     /** Multi Warp Mode Blink as it applies: cheat build only (a legit build sends the plain warps), never under No Blink. */

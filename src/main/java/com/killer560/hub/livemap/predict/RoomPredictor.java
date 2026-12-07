@@ -2,7 +2,7 @@ package com.killer560.hub.livemap.predict;
 
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.HeldMap;
-import com.killer560.hub.livemap.LiveMapFeature;
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.roomsim.RoomLShape;
@@ -76,7 +76,7 @@ public final class RoomPredictor {
     private static final int TILES = 6;
     private static final int TILE_PITCH = 32;
     /** World x (or z) where tile 0's 31 blocks begin. */
-    private static final int ORIGIN = LiveMapFeature.START_X - RoomLibrary.TILE / 2;
+    private static final int ORIGIN = DungeonModel.START_X - RoomLibrary.TILE / 2;
 
     /** Prediction for one target tile. Tiles are 11x11 grid indices (even cells). */
     public record Prediction(int tile, String name, String type, int[] certainTiles, int[] uncertainTiles,
@@ -178,7 +178,7 @@ public final class RoomPredictor {
     }
 
     private static void tick(Minecraft client) {
-        int gen = LiveMapFeature.resetGeneration();
+        int gen = DungeonModel.resetGeneration();
         if (gen != generation || client.level != level) {
             generation = gen;
             level = client.level;
@@ -189,8 +189,8 @@ public final class RoomPredictor {
             return;
         }
         boolean sim = com.killer560.hub.roomsim.SimState.isActive();
-        if (!(sim || com.killer560.hub.secrets.DungeonState.isInDungeon()) || LiveMapFeature.isInBoss()) {
-            logGate(LiveMapFeature.isInBoss() ? "in boss" : "not in a dungeon");
+        if (!(sim || com.killer560.hub.secrets.DungeonState.isInDungeon()) || DungeonModel.isInBoss()) {
+            logGate(DungeonModel.isInBoss() ? "in boss" : "not in a dungeon");
             setStatus("not in a dungeon clear");
             return;
         }

@@ -1,5 +1,6 @@
 package com.killer560.hub.roomsim;
 
+import com.killer560.hub.secrets.DungeonState;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.Locale;
@@ -18,28 +19,26 @@ public final class SimAltitude {
     /** The room that is entered near its ceiling, so a floor holding it is aligned to the top instead. */
     private static final String TOP_ALIGNED_ROOM = "higher blaze";
 
-    private static int offset;
-
     private SimAltitude() {
     }
 
     /** How far down (or up) the whole floor is shifted from its captured coordinates. */
-    public static int offset() { return offset; }
+    public static int offset() { return DungeonState.simYOffset(); }
 
     /** A captured y in the world the floor was built into. */
-    public static int toWorld(int capturedY) { return capturedY + offset; }
+    public static int toWorld(int capturedY) { return capturedY + offset(); }
 
     /** The world y the lowest captured block can occupy. */
-    public static int minWorldY() { return RoomLibrary.MIN_Y + offset; }
+    public static int minWorldY() { return RoomLibrary.MIN_Y + offset(); }
 
     /** The world y the highest captured block can occupy. */
-    public static int maxWorldY() { return RoomLibrary.MAX_Y + offset; }
+    public static int maxWorldY() { return RoomLibrary.MAX_Y + offset(); }
 
     /** Back to the capture's own coordinates, for anything holding a world y. */
-    public static int toCaptured(int worldY) { return worldY - offset; }
+    public static int toCaptured(int worldY) { return worldY - offset(); }
 
     /** Drops the shift. A floor that has not been planned builds where it always did. */
-    public static void reset() { offset = 0; }
+    public static void reset() { DungeonState.setSimYOffset(0); }
 
     /** Works out the shift from the rooms in the map; call once before anything is pasted. Returns the offset chosen. */
     public static int plan(ServerLevel level, String[] roomNames) {
@@ -56,17 +55,18 @@ public final class SimAltitude {
             }
         }
         if (lowest > highest) {
-            offset = 0;
-            return offset;
+            DungeonState.setSimYOffset(0);
+            return 0;
         }
         // A floor taller than the world gets no shift (SectionWriter would drop what falls outside).
         if (highest - lowest > level.getMaxY() - level.getMinY() - 2) {
-            offset = 0;
-            return offset;
+            DungeonState.setSimYOffset(0);
+            return 0;
         }
-        offset = topAligned
+        int offset = topAligned
                 ? (level.getMaxY() - 1) - highest
                 : (level.getMinY() + 1) - lowest;
+        DungeonState.setSimYOffset(offset);
         return offset;
     }
 }
