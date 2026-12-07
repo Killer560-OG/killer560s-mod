@@ -15,7 +15,8 @@
      "Enchant Colors: enchants on a comma-separated line (each in its own styled run, like the Hyperion's lore) are colored again instead of staying plain blue.",
      "Auto Routes, AP3 and Breaker Aura: the game no longer overwrites route changes made outside it; a save merges onto the changed file (the game's own changes win, its deletions stay).",
      "Auto Quiz now presses the answer two ticks after you land in the room instead of seven: it no longer waits out the teleport settle, only the one quiet tick after the server moves you.",
-     "Leap Menu has a new Show Who Is In Core switch: Only Show Players In Core (section 4) hides leap targets who are not in the core, and Highlight Core Quadrant draws a faint outline on the screen quadrant of each player already in core."
+     "Leap Menu has a new Show Who Is In Core switch: Only Show Players In Core (section 4) hides leap targets who are not in the core, and Highlight Core Quadrant draws a faint outline on the screen quadrant of each player already in core.",
+     "Under the hood: the dungeon room scanner (the map grid, room groups, dummy levers and the Chunk Cache) now lives in the dungeon library, another step toward picking your own features; nothing changes in game."
     ]
    }
   ]

@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * The one dungeon-map painter, shared by the {@link InteractiveMapScreen} and the {@link LiveMapFeature.LiveMapHudElement} HUD.
+ * The one dungeon-map painter, shared by the {@link InteractiveMapScreen} and the {@link LiveMapHudElement} HUD.
  * <p>
  * Geometry follows {@code MapRenderer.renderRooms}/{@code drawRoomConnector}: a room is 16 units, the gap between rooms is
  * 4, and a connector starts at exactly {@code +roomSize} so it is flush with both rooms. The 11x11 grid is {@link #MAP_UNITS}
@@ -32,43 +32,15 @@ public final class MapPainter {
     /** 6 rooms of 16 units + 5 gaps of 4 units. */
     static final int MAP_UNITS = 116;
 
-    /**
-     * Room slots, {@code {across, down}}, of the grid each Catacombs floor is generated on. The scale comes from the floor
-     * alone and is fixed from the run's start (it must not zoom to the rooms revealed so far).
-     *
-     * <p>{@link DungeonMapScanner#calibrate}'s per-floor start corners put the Entrance at 4x4, Floor 1 at 4 across by 5
-     * down, Floors 2-3 at 5x5, and everything above at the 6-wide grid; {@code FloorSizeLog} samples agree (F4 is 6x5).
-     * Master Mode floors match the same number. Hypixel lays a floor out from the north-west corner, so a small floor
-     * occupies slots {@code 0..across-1, 0..down-1}.
-     *
-     * <p>The sim reports M7 and lays every floor out anywhere on the full 6x6 ({@code SimFloorGen.ROOM_GRID}), so the map
-     * fits a sim floor to its published extent ({@link #gridExtent}). Unknown floor: 6x6, so nothing falls outside.
-     */
-    public static int[] floorRooms(String floor) {
-        char last = floor == null || floor.isEmpty() ? ' ' : floor.charAt(floor.length() - 1);
-        return switch (floor != null && floor.equals("E") ? 0 : Character.isDigit(last) ? last - '0' : -1) {
-            case 0 -> new int[]{4, 4};
-            case 1 -> new int[]{4, 5};
-            case 2, 3 -> new int[]{5, 5};
-            case 4 -> new int[]{6, 5};
-            default -> new int[]{6, 6};
-        };
-    }
-
     /** Map units a run of {@code rooms} room slots covers: rooms of 16 with 4-unit gaps between them. */
     private static int roomsToUnits(int rooms) {
         return rooms * (ROOM_UNITS + GAP_UNITS) - GAP_UNITS;
     }
 
-    /** Room slots {@code {across, down}} of the floor being played - {@link #floorRooms} of the current floor. */
-    static int[] currentFloorRooms() {
-        return floorRooms(com.killer560.hub.secrets.DungeonState.getFloor());
-    }
-
     /**
      * The part of the 6x6 room grid the map shows, in map units: {@code {startX, startZ, unitsX, unitsZ}}.
      *
-     * <p><b>On Hypixel:</b> the floor's own grid from its north-west corner ({@link #floorRooms}), widened only by a room the
+     * <p><b>On Hypixel:</b> the floor's own grid from its north-west corner ({@link LiveMapFeature#floorRooms}), widened only by a room the
      * vanilla map ITEM shows outside it. The world scan or a teammate must not widen it: Floor 1's boss arena reads as two
      * ROOM tiles in slots (4..5, 5) and broke the fit of small floors ({@code LiveMapFeature.scan} no longer looks outside).
      *
@@ -88,7 +60,7 @@ public final class MapPainter {
             x1 = sim[2];
             z1 = sim[3];
         } else {
-            int[] rooms = currentFloorRooms();
+            int[] rooms = LiveMapFeature.currentFloorRooms();
             x0 = 0;
             z0 = 0;
             x1 = rooms[0] - 1;
@@ -170,7 +142,7 @@ public final class MapPainter {
 
 
     /** p3sim.net has no dungeon map item, so the world scan still drives what {@link #cellRevealed}/{@link #visibleState}
-     *  allow there (as {@code SkyblockGate.isP3Sim} carves out). Package-visible so {@link LiveMapFeature.LiveMapHudElement}
+     *  allow there (as {@code SkyblockGate.isP3Sim} carves out). Package-visible so {@link LiveMapHudElement}
      *  reuses this server-IP test instead of a second copy. */
     /** The ServerData the cached answer was computed for; a different one recomputes. */
     private static net.minecraft.client.multiplayer.ServerData p3SimCachedFor;
@@ -521,23 +493,8 @@ public final class MapPainter {
             return group.entry.type.toUpperCase(Locale.ROOT);
         }
         // A room not in the database is drawn as an ordinary room, never in the unopened gray.
-        String mapType = mapColorType(group.mainIdx);
+        String mapType = LiveMapFeature.mapColorType(group.mainIdx);
         return mapType != null ? mapType : "NORMAL";
-    }
-
-    /** The room type the dungeon map item's color byte at {@code mainIdx} stands for, or null when it names none. */
-    static String mapColorType(int mainIdx) {
-        return switch (DungeonMapScanner.roomColorAt(mainIdx)) {
-            case 18 -> "BLOOD";
-            case 82 -> "FAIRY";
-            case 34 -> "RARE";
-            case 74 -> "CHAMPION";
-            case 66 -> "PUZZLE";
-            case 62 -> "TRAP";
-            case 30 -> "ENTRANCE";
-            case 63, 85 -> "NORMAL";
-            default -> null;
-        };
     }
 
     /**

@@ -291,8 +291,7 @@ public final class DungeonLayout {
      * height near the dungeon floor asks for it relative to the door block or adds this, never a literal 68, 70 or 71.
      */
     public static int simYOffset() {
-        return com.killer560.hub.roomsim.SimState.isActive()
-                ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
+        return com.killer560.hub.secrets.DungeonState.simActive() ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
     }
 
     /** World position of a door cell's lock block (the reference {@code OdonDoor.pos} at y 69). */

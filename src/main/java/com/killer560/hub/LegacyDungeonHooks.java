@@ -15,6 +15,8 @@ final class LegacyDungeonHooks {
 
     static void install() {
         DungeonModel.install(new com.killer560.hub.livemap.LiveMapRooms());
+        com.killer560.hub.livemap.MapHooks.install();
+        com.killer560.hub.secrets.DungeonState.simActive(com.killer560.hub.roomsim.SimState::isActive);
         ClassOverrides.install(new com.killer560.hub.leapmenu.LeapPartyStore());
         PartyTracker.simClasses(name -> com.killer560.hub.roomsim.SimState.isActive()
                 ? com.killer560.hub.roomsim.SimClasses.mateClass(name) : null);

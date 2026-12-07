@@ -19,6 +19,14 @@ import java.util.Set;
  */
 public final class DummyLevers {
 
+    /** The sim's placed rooms (roomsim's SimRoomIndex, set by legacy): a version that changes with them, and each room. */
+    public static java.util.function.IntSupplier simVersion = () -> 0;
+    public static java.util.function.Consumer<SimRoomSink> simRooms = sink -> { };
+
+    public interface SimRoomSink {
+        void add(String name, int clayX, int clayZ, int rotation);
+    }
+
     /** Room name -> database-relative positions of its dummy levers. */
     private static final Map<String, List<BlockPos>> BY_ROOM = Map.of(
             "Red Blue", List.of(new BlockPos(56, 70, 5), new BlockPos(59, 70, 5)),
@@ -71,16 +79,14 @@ public final class DummyLevers {
     }
 
     private static Snapshot current() {
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.secrets.DungeonState.simActive();
         int shift = DungeonLayout.simYOffset();
         Snapshot s = snapshot;
         if (sim) {
-            int version = com.killer560.hub.roomsim.SimRoomIndex.version();
+            int version = simVersion.getAsInt();
             if (s.sim() && s.simVersion() == version && s.shift() == shift) return s;
             Set<Long> world = new HashSet<>();
-            for (com.killer560.hub.roomsim.SimRoomIndex.Placed p : com.killer560.hub.roomsim.SimRoomIndex.placedView()) {
-                add(world, p.name(), p.clayX(), p.clayZ(), p.rotation(), shift);
-            }
+            simRooms.accept((name, clayX, clayZ, rotation) -> add(world, name, clayX, clayZ, rotation, shift));
             s = new Snapshot(Set.copyOf(world), true, version, shift, -1, 0);
             snapshot = s;
             return s;

@@ -1,7 +1,6 @@
 package com.killer560.hub.chunkcache;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.livemap.LiveMapConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -152,16 +151,19 @@ public final class ChunkCacheManager {
         return Thread.currentThread() == clientThread ? clientBypass : BYPASS.get()[0];
     }
 
+    /** The Live Map's "Keep Chunks Loaded" (set by legacy): as saved, and as in force. */
+    public static java.util.function.BooleanSupplier mapKeepsChunksRaw = () -> false;
+    public static java.util.function.BooleanSupplier mapKeepsChunks = () -> false;
+
     private static boolean keepChunksLoadedRaw() {
-        LiveMapConfig live = LiveMapConfig.getInstance();
-        return live.isKeepChunksLoadedRaw() && live.isInteractiveMapEnabledRaw();
+        return mapKeepsChunksRaw.getAsBoolean();
     }
 
     private static void onClientTick(Minecraft client) {
         ChunkCacheConfig cfg = ChunkCacheConfig.getInstance();
         // The Live Map's "Keep Chunks Loaded" also turns this cache on: canceling forget packets alone does not survive
         // the view center moving.
-        active = cfg.isEnabled() || LiveMapConfig.getInstance().isKeepChunksLoaded();
+        active = cfg.isEnabled() || mapKeepsChunks.getAsBoolean();
         maxChunks = cfg.getMaxChunks();
 
         ClientLevel level = client.level;

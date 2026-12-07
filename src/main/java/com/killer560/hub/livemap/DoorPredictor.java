@@ -70,7 +70,7 @@ public final class DoorPredictor {
                 clay[i] = layout.clayRotation(layout.roomOfCell(i));
             }
         }
-        int[] size = MapPainter.currentFloorRooms();
+        int[] size = LiveMapFeature.currentFloorRooms();
         List<Integer> out = deduce(names, types, cores, clay, cells, size[0], size[1]);
         if (forcedForTest >= 0 && !out.contains(forcedForTest)) {
             out.add(forcedForTest);

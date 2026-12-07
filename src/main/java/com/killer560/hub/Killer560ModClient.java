@@ -420,8 +420,9 @@ public class Killer560ModClient implements ClientModInitializer {
         I4SensorsFeature.register();
         com.killer560.hub.i4sensors.AutoI4Feature.register();
         LiveMapFeature.register();
+        com.killer560.hub.livemap.InteractiveMapFeature.register();
         com.killer560.hub.livemap.predict.RoomPredictor.register();
-        HudElementRegistry.register(new LiveMapFeature.LiveMapHudElement());
+        HudElementRegistry.register(new com.killer560.hub.livemap.LiveMapHudElement());
         com.killer560.hub.runstats.RunStatsFeature.register();
         com.killer560.hub.deathpatterns.DeathPatterns.register();
         SecretWaypointsFeature.register();

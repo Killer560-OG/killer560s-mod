@@ -168,6 +168,18 @@ ScoreCalculator and IslandDetector. Legacy requires it. What the library asks a 
   Dragons' settings), `util/CachedChunks` (core: loaded or held by the Chunk Cache), `DungeonState.simYOffset` (the sim's
   floor height; `SimAltitude` stores it there).
 
+The room scanner (libscanner-1206) is in the library too: `livemap/LiveMapFeature` is now only the grid (world scan, room
+groups, rotation, boss latch), with `DungeonLayout`, `DungeonMapScanner`, `PartyMapIntel`, `DummyLevers`, `partydata/PartyRoomIntel`
+and the `chunkcache` package (Chunk Cache, its mixins). The map's drawing stays in legacy (`livemap/LiveMapHudElement`, the
+map-click cells in `InteractiveMapFeature`). Its hooks, set in `livemap/MapHooks.install()` from LegacyDungeonHooks:
+`LiveMapFeature.addScanConsumer(name, on)` (the world scan runs while any consumer is on; a feature module that reads rooms
+adds its own), `onReset`, `dungeonTick`, `simFloor`, `simRoomState`, `realBlock` (Clear Wither Doors), `DungeonState.simActive`,
+`DummyLevers.simVersion/simRooms` and `ChunkCacheManager.mapKeepsChunks(Raw)`. `SimState` itself stays in legacy.
+The library's trackers keep their old
+registration calls (DungeonState and PartyTracker from the client entrypoint, P3SectionTracker from each feature
+using it behind its own once-guard, DungeonKeys from Door Keys only: a module that needs keys without Door Keys must
+register it, and its `register` has no guard yet). Testkit 1206-modules-libdungeon, 1206-libdungeon-only-boot (`-Pmodules=lib-dungeon`), 1206-modules-libscanner,
+1206-libscanner-only-boot.
 Not in the library yet: the room scanner (LiveMapFeature's grid and room groups, DungeonMapScanner, PartyMapIntel) and what
 is built from it (`DungeonLayout`, `DummyLevers`), `SimState`, and ChunkCacheManager (a feature). A feature that needs the
 real room answers needs the map module until the scanner moves into the library. The library's trackers keep their old

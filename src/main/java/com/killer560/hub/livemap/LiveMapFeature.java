@@ -1,26 +1,13 @@
 package com.killer560.hub.livemap;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.chunkcache.ChunkCacheManager;
-import com.killer560.hub.hud.HudSeen;
-import com.killer560.hub.hud.HudVisibility;
-import com.killer560.hub.hud.HudElement;
-import com.killer560.hub.puzzlesolvers.BeamsSolverConfig;
-import com.killer560.hub.puzzlesolvers.BlazeSolverConfig;
-import com.killer560.hub.puzzlesolvers.BoulderSolverConfig;
-import com.killer560.hub.puzzlesolvers.IceFillSolverConfig;
-import com.killer560.hub.puzzlesolvers.QuizSolverConfig;
-import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
-import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.DungeonRun;
-import com.killer560.hub.secretwaypoints.SecretWaypointsConfig;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,6 +21,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.ToIntFunction;
 import com.killer560.hub.compat.McBlocks;
 
 /**
@@ -66,7 +57,7 @@ import com.killer560.hub.compat.McBlocks;
 public final class LiveMapFeature {
 
     /** Whether the last map frame drew teammates' names (Names Holding Leap; testkit). */
-    private static volatile boolean namesShown = false;
+    static volatile boolean namesShown = false;
 
     public static boolean namesShown() {
         return namesShown;
@@ -77,13 +68,13 @@ public final class LiveMapFeature {
     public static final int START_Z = -185;
     static final int HALF_ROOM = 16;
     /** Bumped on every grid reset so the interactive map can drop per-run state (cleared-by, selections). */
-    private static int resetGeneration = 0;
+    static int resetGeneration = 0;
     /** Bumped every client tick. Renderers key their per-frame caches off this (fps report 2026-09-20: the map
      *  rebuilt the party list, the layout snapshot and every room label on every single frame). */
     private static int tickCounter = 0;
     /** Bumped whenever anything the map paints from in this class changes: the room grouping (rebuilt on every grid,
      *  tile-identity or map-item change), a grid reset, or a room's found-secrets count. {@link MapDrawCache}'s key. */
-    private static int mapVersion = 0;
+    static int mapVersion = 0;
 
     public enum Tile {
         UNKNOWN, ROOM, DOOR_NORMAL, DOOR_WITHER, DOOR_BLOOD, DOOR_ENTRANCE
@@ -121,7 +112,7 @@ public final class LiveMapFeature {
 
     // ---- multi-tile room grouping (rebuilt only when the grid, a tile identity, or the map changes) ----
     private static final int[] groupOfCell = new int[GRID * GRID];
-    private static final List<RoomGroup> groups = new ArrayList<>();
+    static final List<RoomGroup> groups = new ArrayList<>();
     private static boolean groupsDirty = true;
     /** Per-room secrets found, from the action bar's "x/y Secrets" (the ActionBarParser). */
     private static final Map<String, Integer> foundSecretsByRoom = new HashMap<>();
@@ -252,6 +243,33 @@ public final class LiveMapFeature {
         }
     }
 
+    // Hooks the features set (LegacyDungeonHooks): this grid lives in the dungeon library and names no feature.
+    /** Runs on every grid reset (the map's mimic marks, Party Data's run). */
+    public static Runnable onReset = () -> { };
+    /** Runs each dungeon tick outside boss, before the scan (the map's mimic kill latch). */
+    public static Consumer<Minecraft> dungeonTick = c -> { };
+    /** Runs first on every tick, with the tick counter (the Mini Boss map marker). */
+    public static java.util.function.ObjIntConsumer<Minecraft> everyTick = (c, t) -> { };
+    /** The sim built a floor: where Hypixel would have put its wither doors. */
+    public static SimFloorListener simFloor = (roomCells, doorCells, names) -> { };
+    /** The sim's own state of a room by name (a {@code DungeonMapScanner.STATE_*}), -1 when it has none. */
+    public static ToIntFunction<String> simRoomState = name -> -1;
+    /** A block as the world really has it (Clear Wither Doors shows some as glass). */
+    public static BiFunction<net.minecraft.world.level.Level, BlockPos, BlockState> realBlock = (level, pos) -> level.getBlockState(pos);
+
+    public interface SimFloorListener {
+        void published(int[] roomCells, int[] doorCells, String[] names);
+    }
+
+    private record ScanConsumer(String name, BooleanSupplier on) { }
+
+    private static final List<ScanConsumer> CONSUMERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** A feature that reads the scanned rooms: the world scan runs while any is on. */
+    public static void addScanConsumer(String name, BooleanSupplier on) {
+        CONSUMERS.add(new ScanConsumer(name, on));
+    }
+
     /** The tick of a "Sending to server" line seen in the current world, or -1 (mapgrid-transfer-1202). */
     private static int transferTick = -1;
     private static final int TRANSFER_HOLD_TICKS = 200;
@@ -267,7 +285,6 @@ public final class LiveMapFeature {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LiveMapFeature", client -> tick()));
-        InteractiveMapFeature.register();
     }
 
     /** A published sim floor's room-slot bounding box {@code {minCol, minRow, maxCol, maxRow}}, or null. */
@@ -300,49 +317,26 @@ public final class LiveMapFeature {
         resetGeneration++;
         mapVersion++;
         foundSecretsByRoom.clear();
-        MapPainter.forgetMimics();
         DungeonMapScanner.reset();
         PartyMapIntel.reset();
-        com.killer560.hub.partydata.PartyDataFeature.resetRun();
+        onReset.run();
         bossLatched = false;
         LOGGER.info("[LiveMap] {} - grid reset (floor={})", reason, DungeonState.getFloor());
     }
 
-    /** Real bug found and fixed (2026-09-14, code review): room scanning used to run ONLY while Live Map
-     *  itself was enabled, so every puzzle solver and Secret Waypoints (all of which read
-     *  {@link #currentRoomEntry()}/{@link #identifiedRoomsWithRotation()}) silently did nothing unless
-     *  Live Map was also on. Scanning now runs whenever ANY consumer needs it; the HUD element still only
-     *  draws when Live Map itself is enabled. */
+    /** The consumers now on, comma-joined ("" = none: no scan). */
     private static String scanConsumers() {
         StringBuilder sb = new StringBuilder();
-        if (LiveMapConfig.getInstance().isEnabled()) sb.append("LiveMap,");
-        // Wither Doors reads the held map (its doors, the Fairy door) and the layout whenever it is on (2026-10-15).
-        if (com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled()) sb.append("WitherDoors,");
-        if (com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isAnyOn()) sb.append("PredictiveRooms,");
-        if (SecretWaypointsConfig.getInstance().isEnabled()) sb.append("SecretWaypoints,");
-        if (BoulderSolverConfig.getInstance().isEnabled()) sb.append("Boulder,");
-        if (QuizSolverConfig.getInstance().isEnabled()) sb.append("Quiz,");
-        if (IceFillSolverConfig.getInstance().isEnabled()) sb.append("IceFill,");
-        if (com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig.getInstance().isEnabled()) sb.append("TicTacToe,");
-        if (com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig.getInstance().isEnabled()) sb.append("TeleportMaze,");
-        if (com.killer560.hub.puzzlesolvers.IcePathSolverConfig.getInstance().isEnabled()) sb.append("IcePath,");
-        if (WeirdosSolverConfig.getInstance().isEnabled()) sb.append("Weirdos,");
-        if (WaterSolverConfig.getInstance().isEnabled()) sb.append("Water,");
-        if (BeamsSolverConfig.getInstance().isEnabled()) sb.append("Beams,");
-        if (BlazeSolverConfig.getInstance().isEnabled()) sb.append("Blaze,");
-        // Teleport Pathing folded into Interactive Map itself (killer560: "the entire portion of interactive
-        // map is the teleport pathing") - no separate flag left to report here.
-        if (LiveMapConfig.getInstance().isInteractiveMapEnabled()) sb.append("InteractiveMap,");
-        // The insta-clear recorder reads room states off the dungeon map, which is only sampled while scanning.
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED
-                && com.killer560.hub.autosecret.InstaClearTracker.wantsMapScan()) sb.append("InstaClear,");
+        for (ScanConsumer c : CONSUMERS) {
+            if (c.on().getAsBoolean()) sb.append(c.name()).append(',');
+        }
         return sb.length() == 0 ? "" : sb.substring(0, sb.length() - 1);
     }
 
     private static void tick() {
         tickCounter++;
         Minecraft client = Minecraft.getInstance();
-        MiniBossMapMarker.tick(client, tickCounter);
+        everyTick.accept(client, tickCounter);
         boolean inDungeon = DungeonState.isInDungeon();
         // A rejoin of the same run keeps the map: same layout, same coordinates, and the per-run memories keyed on
         // resetGeneration (secrets taken, route memory, key rooms) with it (DungeonRun, rejoin-1111).
@@ -367,7 +361,7 @@ public final class LiveMapFeature {
         wasInDungeon = inDungeon;
         updateBossState(client, inDungeon);
         if (inDungeon && !isInBoss()) {
-            MapPainter.onMimicKillTick(client);   // his mimic kill latches its room red, both builds
+            dungeonTick.accept(client);
         }
 
         // In the SIM the floor is PUBLISHED, not scanned - see publishSimFloor.
@@ -377,7 +371,7 @@ public final class LiveMapFeature {
         // else that tried to fill the grid: "[LiveMap] Room groups rebuilt: rooms=0" in every sim log. That is
         // why the map, the interactive map and every pathfinder that reads the layout were all blank in
         // there, and why the map feature could not be tested in the sim at all.
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = DungeonState.simActive();
         // The consumer list (fifteen config reads and a string) is only built where a scan could happen at all: it
         // used to be built every tick in every world (FPS sweep, 2026-10-07). isInBoss is a plain read, so the order
         // of the tests changes nothing else.
@@ -499,7 +493,7 @@ public final class LiveMapFeature {
         }
         simRoomExtent = extent == null || fitToRooms ? extent : new int[]{0, 0, 5, 5};
         // Where Hypixel would have put wither doors on this floor - the sim builds none. Drawn only in the sim.
-        com.killer560.hub.roomsim.SimWitherDoors.publish(roomCells, doorCells, names);
+        simFloor.published(roomCells, doorCells, names);
         int doorCount = 0;
         int rotations = 0;
         for (int idx = 0; idx < GRID * GRID; idx++) {
@@ -523,7 +517,7 @@ public final class LiveMapFeature {
         // A small floor's boss arena stands inside the 6x6 footprint - F1's in room slots (4..5, 5) - and its roof
         // read as ROOM tiles, which widened the map to 6x6 and drew two brown rooms below the floor. See
         // MapPainter.gridExtent. Unknown floor: the whole grid, as before.
-        int[] rooms = MapPainter.currentFloorRooms();
+        int[] rooms = currentFloorRooms();
         int maxX = rooms[0] * 2 - 1;
         int maxZ = rooms[1] * 2 - 1;
         if (anyArrived) {
@@ -561,7 +555,7 @@ public final class LiveMapFeature {
         if (client.level == null) {
             return;
         }
-        int[] rooms = MapPainter.currentFloorRooms();
+        int[] rooms = currentFloorRooms();
         int maxX = rooms[0] * 2 - 1;
         int maxZ = rooms[1] * 2 - 1;
         StringBuilder classified = null;
@@ -781,7 +775,7 @@ public final class LiveMapFeature {
 
     // Grouping
 
-    private static void ensureGroups() {
+    static void ensureGroups() {
         if (groupsDirty) {
             groupsDirty = false;
             rebuildGroups();
@@ -1150,11 +1144,11 @@ public final class LiveMapFeature {
 
     /** The green room's gate (its infested bricks, before the start) stands in this gap. */
     private static boolean entranceGate(Minecraft client, int x, int z) {
-        return com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, new BlockPos(x, 69, z)).is(Blocks.INFESTED_CHISELED_STONE_BRICKS);
+        return realBlock.apply(client.level, new BlockPos(x, 69, z)).is(Blocks.INFESTED_CHISELED_STONE_BRICKS);
     }
 
     private static Tile classifyDoor(Minecraft client, int x, int z) {
-        BlockState state = com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, new BlockPos(x, 69, z));
+        BlockState state = realBlock.apply(client.level, new BlockPos(x, 69, z));
         if (state.is(McBlocks.RED_TERRACOTTA)) {
             return Tile.DOOR_BLOOD;
         }
@@ -1162,6 +1156,49 @@ public final class LiveMapFeature {
             return Tile.DOOR_WITHER;
         }
         return state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS) ? Tile.DOOR_ENTRANCE : Tile.DOOR_NORMAL;
+    }
+
+    /**
+     * Room slots, {@code {across, down}}, of the grid each Catacombs floor is generated on. The scale comes from the floor
+     * alone and is fixed from the run's start (it must not zoom to the rooms revealed so far).
+     *
+     * <p>{@link DungeonMapScanner#calibrate}'s per-floor start corners put the Entrance at 4x4, Floor 1 at 4 across by 5
+     * down, Floors 2-3 at 5x5, and everything above at the 6-wide grid; {@code FloorSizeLog} samples agree (F4 is 6x5).
+     * Master Mode floors match the same number. Hypixel lays a floor out from the north-west corner, so a small floor
+     * occupies slots {@code 0..across-1, 0..down-1}.
+     *
+     * <p>The sim reports M7 and lays every floor out anywhere on the full 6x6 ({@code SimFloorGen.ROOM_GRID}), so the map
+     * fits a sim floor to its published extent ({@link MapPainter#gridExtent}). Unknown floor: 6x6, so nothing falls outside.
+     */
+    public static int[] floorRooms(String floor) {
+        char last = floor == null || floor.isEmpty() ? ' ' : floor.charAt(floor.length() - 1);
+        return switch (floor != null && floor.equals("E") ? 0 : Character.isDigit(last) ? last - '0' : -1) {
+            case 0 -> new int[]{4, 4};
+            case 1 -> new int[]{4, 5};
+            case 2, 3 -> new int[]{5, 5};
+            case 4 -> new int[]{6, 5};
+            default -> new int[]{6, 6};
+        };
+    }
+
+    /** Room slots {@code {across, down}} of the floor being played - {@link #floorRooms} of the current floor. */
+    static int[] currentFloorRooms() {
+        return floorRooms(com.killer560.hub.secrets.DungeonState.getFloor());
+    }
+
+    /** The room type the dungeon map item's color byte at {@code mainIdx} stands for, or null when it names none. */
+    static String mapColorType(int mainIdx) {
+        return switch (DungeonMapScanner.roomColorAt(mainIdx)) {
+            case 18 -> "BLOOD";
+            case 82 -> "FAIRY";
+            case 34 -> "RARE";
+            case 74 -> "CHAMPION";
+            case 66 -> "PUZZLE";
+            case 62 -> "TRAP";
+            case 30 -> "ENTRANCE";
+            case 63, 85 -> "NORMAL";
+            default -> null;
+        };
     }
 
     /** @return the player's current grid cell, clamped to the real 11x11 bounds - same transform as
@@ -1201,11 +1238,11 @@ public final class LiveMapFeature {
     public static boolean isRoomCleared(int idx) {
         // The sim has no map item; it says which rooms it cleared itself (SimMobs -> SimRoomState), the same source
         // MapPainter.visibleState already paints from.
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
+        if (DungeonState.simActive()) {
             RoomEntry entry = roomEntryAt(idx);
             // stateFor, not isCleared: a solved sim puzzle is painted green there (as Hypixel's map shows it), and the
             // Water Board chest waits on this (acslow3-1115).
-            int sim = entry == null ? -1 : com.killer560.hub.roomsim.SimRoomState.stateFor(entry.name);
+            int sim = entry == null ? -1 : simRoomState.applyAsInt(entry.name);
             if (sim == DungeonMapScanner.STATE_GREEN || sim == DungeonMapScanner.STATE_CLEARED) {
                 return true;
             }
@@ -1216,7 +1253,7 @@ public final class LiveMapFeature {
 
     /** The sim turned this door cell into a wither door ({@code SimDoors.witherDoorsAround}); its map tile follows. */
     public static void setSimDoorWither(int idx) {
-        if (!com.killer560.hub.roomsim.SimState.isActive() || idx < 0 || idx >= GRID * GRID) {
+        if (!DungeonState.simActive() || idx < 0 || idx >= GRID * GRID) {
             return;
         }
         if (grid[idx] != Tile.DOOR_WITHER) {
@@ -1229,7 +1266,7 @@ public final class LiveMapFeature {
     /** Whether anything can say a room is cleared: the dungeon map item is read, or the sim says so itself. Off both
      *  (a test server, a dungeon before the map item arrives) {@link #isRoomCleared} is false for every room. */
     public static boolean hasRoomStates() {
-        return DungeonMapScanner.isCalibrated() || com.killer560.hub.roomsim.SimState.isActive();
+        return DungeonMapScanner.isCalibrated() || DungeonState.simActive();
     }
 
     /** Hypixel's dungeon-map state of a cell, for {@code autosecret.InstaClearTracker}: one of {@code MAP_*} below,
@@ -1299,7 +1336,7 @@ public final class LiveMapFeature {
     private static boolean insideGridFootprint(double x, double z) {
         long roomIndexX = Math.round((x - START_X) / 32.0);
         long roomIndexZ = Math.round((z - START_Z) / 32.0);
-        int[] rooms = MapPainter.currentFloorRooms();
+        int[] rooms = currentFloorRooms();
         return roomIndexX >= 0 && roomIndexX < rooms[0] && roomIndexZ >= 0 && roomIndexZ < rooms[1];
     }
 
@@ -1396,7 +1433,7 @@ public final class LiveMapFeature {
         if (group.entry != null && group.entry.type != null && !group.entry.type.isEmpty()) {
             return group.entry.type.toUpperCase(java.util.Locale.ROOT);
         }
-        return MapPainter.mapColorType(group.mainIdx);
+        return mapColorType(group.mainIdx);
     }
 
     /** Names of the puzzle rooms identified on the map this run (Puzzle HUD under Funny Map). */
@@ -1470,106 +1507,6 @@ public final class LiveMapFeature {
     static List<RoomGroup> groupsView() {
         ensureGroups();
         return groups;
-    }
-
-    /**
-     * The grid cell a point of the drawn map (in map units, see {@link MapPainter#cellPos}) acts on. killer560
-     * (2026-10-12): "There are these gaps in rooms between where interactive map thinks tiles are" - the strip
-     * between two tiles of one room (a connector cell) used to resolve to the room's MAIN tile, so hovering or
-     * pressing the join inside Waterfall lit up and went to its far-left tile. Now a connector cell of a room is the
-     * room's tile nearest the point (center to point, in map units), so the strip splits down its middle between the
-     * tiles either side. Door cells between rooms and empty cells are returned as they are (a door is a target of its
-     * own). -1 off the grid.
-     */
-    /**
-     * Whether a point of the drawn map is on the strip joining two tiles of one room (a connector cell of a room):
-     * real floor of that room, which a press goes to as it is (killer560, 2026-10-12: "since there is a room there that
-     * is actual tangible space"), not to a tile.
-     */
-    public static boolean onRoomStrip(double ux, double uz) {
-        int gx = MapPainter.unitToGrid(ux);
-        int gz = MapPainter.unitToGrid(uz);
-        return gx >= 0 && gz >= 0 && (gx % 2 != 0 || gz % 2 != 0) && groupIdAt(gx + gz * GRID) >= 0;
-    }
-
-    public static int mapCellAt(double ux, double uz) {
-        int gx = MapPainter.unitToGrid(ux);
-        int gz = MapPainter.unitToGrid(uz);
-        if (gx < 0 || gz < 0) {
-            return -1;
-        }
-        int cell = gx + gz * GRID;
-        boolean tile = gx % 2 == 0 && gz % 2 == 0;
-        int gid = groupIdAt(cell);
-        if (gid < 0) {
-            // A drawn cell of a predicted room (tile or strip) with no scan under it acts as its scanned tile nearest
-            // to it, the way a strip of a scanned room does.
-            gid = predictedGroupId(gx, gz);
-            if (gid < 0) {
-                return cell;
-            }
-        } else if (tile) {
-            return cell;
-        }
-        RoomGroup group = groupsView().get(gid);
-        int best = group.mainIdx;
-        double bestD = Double.MAX_VALUE;
-        for (int t : group.tiles) {
-            int tx = t % GRID;
-            int tz = t / GRID;
-            double cx = MapPainter.cellPos(tx) + MapPainter.cellSize(tx) / 2.0;
-            double cz = MapPainter.cellPos(tz) + MapPainter.cellSize(tz) / 2.0;
-            double d = (cx - ux) * (cx - ux) + (cz - uz) * (cz - uz);
-            if (d < bestD) {
-                bestD = d;
-                best = t;
-            }
-        }
-        return best;
-    }
-
-    /** The group of the scanned room a predicted room (Predictive Rooms, drawn on the map with no scan under it) belongs
-     *  to, for a drawn cell of that prediction (a tile, or the strip between its tiles); -1 when the cell is not part of
-     *  one or none of its tiles is scanned. The draw and the click read the same {@code certainTiles}. */
-    private static int predictedGroupId(int gx, int gz) {
-        if (!com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isEnabled()
-                || !PredictedRoomsPainter.shown()) {
-            return -1;
-        }
-        for (com.killer560.hub.livemap.predict.RoomPredictor.Prediction p
-                : com.killer560.hub.livemap.predict.RoomPredictor.predictionsView()) {
-            if (!certainCovers(p.certainTiles(), gx, gz)) {
-                continue;
-            }
-            for (int t : p.certainTiles()) {
-                int gid = groupIdAt(t);
-                if (gid >= 0) {
-                    return gid;
-                }
-            }
-        }
-        return -1;
-    }
-
-    private static boolean contains(int[] tiles, int t) {
-        for (int v : tiles) {
-            if (v == t) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Whether the tile, or the strip cell, is drawn from these tiles: a strip needs the tile on each side of it. */
-    private static boolean certainCovers(int[] tiles, int gx, int gz) {
-        for (int x = gx - gx % 2; x <= gx + gx % 2; x += 2) {
-            for (int z = gz - gz % 2; z <= gz + gz % 2; z += 2) {
-                if (x < 0 || z < 0 || !contains(tiles, x + z * GRID)) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     /** @return the room group id owning this cell, or -1. */
@@ -1741,535 +1678,5 @@ public final class LiveMapFeature {
     static int[] clayAndRotation(RoomGroup group) {
         int r = rotationSourceIdx(group);
         return group.entry == null || r < 0 ? null : new int[]{clayXGrid[r], clayZGrid[r], rotationGrid[r]};
-    }
-
-    public static final class LiveMapHudElement extends BasicHud {
-        public LiveMapHudElement() {
-            super("live_map", "Dungeon Map", 10, 500);
-        }
-
-        /**
-         * The map's outline: a fixed square, plus a 2px margin each side.
-         *
-         * <p>It is NOT an 11x11 grid of equal cells - rooms are 16 units and gaps 4, exactly like the real
-         * dungeon map. Since 2026-10-04 it is also the SAME size for the whole run and on every floor:
-         * killer560, "It should always have the same outline ... It shouldn't do this weird fill in and shrink
-         * in real dungeons." It is {@link MapPainter#MAP_UNITS} (F7's full 6x6) at the Room Size setting, so
-         * Room Size and the HUD editor's scale set the outline, and the floor only sets how big the grid is
-         * drawn inside it ({@link MapPainter#floorFit}). Before this it was cut to the rooms revealed so far,
-         * which is why the box changed shape as the floor was discovered.
-         *
-         * <p>Both {@link #width()}/{@link #height()} and the background {@link #renderMap} fills go through
-         * here, which is the rule that matters: {@code HudElementRegistry} defines the element's on-screen size
-         * as {@code width() * scale}, and a panel measured one way and drawn another is the bug that made the
-         * Storage Overlay unclampable (see docs/LESSONS.md).
-         */
-        private static int mapPx() {
-            return Math.round(MapPainter.MAP_UNITS * LiveMapConfig.getInstance().getRoomPx() / 16f) + 2 * MAP_MARGIN;
-        }
-
-        /**
-         * Pixels of background between the rooms and the map's edge on each side. The map is a 128px box with the
-         * 116px room grid inside it ({@code MapRenderer.renderBackground}, start corner 5,5 in {@code MapUtils}); 6 a side
-         * gives the same 128px box, centered (2 until 2026-10-19, which left the rooms almost touching the border).
-         */
-        private static final int MAP_MARGIN = 6;
-
-        @Override
-        public int width() {
-            return mapPx();
-        }
-
-        @Override
-        public int height() {
-            // killer560, 2026-09-20: "remove room name below map" - the HUD is exactly the map, plus the Extra Info
-            // section under it when that is on (2026-10-07), measured from the same lines it draws.
-            return mapPx() + extraInfoHeight(extraInfoLines());
-        }
-
-        /** Gap between the map and the Extra Info section, the room at its sides, and its text's size against the map. */
-        private static final int EXTRA_GAP = 2;
-        private static final int EXTRA_SIDE = 2;
-        /**
-         * Extra Info's text is drawn at {@code mapPx() / EXTRA_TEXT_MAP} of the font's size, at most 1. At the default
-         * Room Size the map is 120 units, so the text is HALF the font's size: exactly one screen pixel per font pixel
-         * at GUI scale 2 (two at GUI 4), so it stays sharp. It grows and shrinks with Room Size and the HUD scale like
-         * the map itself. History: full size until 2026-10-07 ("Crypts 0/5  Deaths 0" filled the map's whole width),
-         * then 0.75 in four rows ("The text under the map should also be smaller and fit better"), then half size in two
-         * rows the same evening ("Try to make it smaller and only take up 2 rows"); 2026-10-15 the rows are centered and
-         * filled ("lots of space to be used and it is used poorly") at the same sharp half size.
-         */
-        private static final float EXTRA_TEXT_MAP = 256f; // 240 until the map grew to 128px (2026-10-19): still half size
-
-        /** The Extra Info text size, in map units per font unit. */
-        static float extraTextScale() {
-            // Times Extra Info Scale (to-do Doc, 2026-11-01: "Make the extra info overlay have a slider bar for the scale").
-            return Math.min(1f, mapPx() / EXTRA_TEXT_MAP)
-                    * com.killer560.hub.mapping.MappingConfig.getInstance().getExtraInfoScale();
-        }
-
-        /** One Extra Info row: a line's glyphs (8 font units) at {@link #extraTextScale()} and one unit under it. */
-        static int extraRow() {
-            return (int) Math.ceil(8 * extraTextScale()) + 1;
-        }
-
-        /**
-         * The scale every Extra Info row is drawn at: {@link #extraTextScale()}, or smaller when the widest row would
-         * not fit the map's width - one scale for all the rows, so the two rows always read as one block of text.
-         */
-        private static float extraDrawScale(List<String> lines) {
-            net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-            float s = extraTextScale();
-            int room = mapPx() - 2 * EXTRA_SIDE;
-            for (String line : lines) {
-                int tw = font.width(line);
-                if (tw * s > room) {
-                    s = room / (float) tw;
-                }
-            }
-            return s;
-        }
-
-        /** Extra Info's lines, or none when the Map Extras toggle is off. One list for the drawing and the box. Built once
-         *  a client tick (the score, crypts and deaths it shows change on ticks and chat lines): it was built twice a
-         *  frame, by {@link #height()} and by the draw, each a dozen string concatenations and a score calculation. */
-        private static List<String> extraInfoLines() {
-            if (!com.killer560.hub.mapping.MappingConfig.getInstance().isExtraInfoEnabled()) {
-                return List.of();
-            }
-            int tick = tickCount();
-            if (extraLinesTick != tick || extraLines == null) {
-                extraLinesTick = tick;
-                extraLines = wrapExtraLines(com.killer560.hub.scorecalc.ScoreCalculatorFeature.mapInfoLines(false));
-            }
-            return extraLines;
-        }
-
-        /**
-         * The Extra Info rows at {@link #extraTextScale()}: a row too wide for the map at that size is split between its
-         * fields (they are joined by three spaces) onto more rows, so a larger Extra Info Scale really draws larger text
-         * instead of being shrunk back to fit. A single field still too wide is shrunk ({@link #extraDrawScale}).
-         */
-        static List<String> wrapExtraLines(List<String> lines) {
-            net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-            float s = extraTextScale();
-            int room = mapPx() - 2 * EXTRA_SIDE;
-            List<String> out = new ArrayList<>();
-            for (String line : lines) {
-                if (font == null || font.width(line) * s <= room) {
-                    out.add(line);
-                    continue;
-                }
-                StringBuilder row = new StringBuilder();
-                for (String part : line.split(" {3}")) {
-                    String joined = row.length() == 0 ? part : row + "   " + part;
-                    if (row.length() > 0 && font.width(joined) * s > room) {
-                        out.add(row.toString());
-                        row = new StringBuilder(part);
-                    } else {
-                        row = new StringBuilder(joined);
-                    }
-                }
-                if (row.length() > 0) {
-                    out.add(row.toString());
-                }
-            }
-            return out;
-        }
-
-        private static List<String> extraLines;
-        private static int extraLinesTick = Integer.MIN_VALUE;
-
-        private static int extraInfoHeight(List<String> lines) {
-            return lines.isEmpty() ? 0 : EXTRA_GAP + lines.size() * extraRow() + 1;
-        }
-
-        /**
-         * Extra Info under the map (killer560, 2026-10-07: "I have the extra info overlay on for the map but the
-         * info isn't coming up below the map" - the Map Extras toggle was a saved placeholder that drew nothing).
-         * Score, secrets for S+, crypts, deaths and the bonus kills, from the Score Calculator's live tracking, which
-         * runs for this toggle whether or not Score Calculator itself is on. On the map's own background, as wide as
-         * the map; a line too long for a small Room Size is scaled down to fit rather than spilling past the box.
-         */
-        private static void renderExtraInfo(GuiGraphicsExtractor graphics, int x, int y, LiveMapConfig cfg,
-                                            List<String> lines) {
-            if (lines.isEmpty()) {
-                return;
-            }
-            int w = mapPx();
-            int h = extraInfoHeight(lines);
-            // Inside the map's frame, which paintMap draws round both parts: leave its sides and bottom edge alone.
-            int edge = (cfg.drawnBorderColor() >>> 24) != 0 ? 1 : 0;
-            graphics.fill(x + edge, y, x + w - edge, y + h - edge, cfg.getMapBackground());
-            net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
-            float s = extraDrawScale(lines);
-            int row = extraRow();
-            int lineY = y + EXTRA_GAP + 1;
-            for (String line : lines) {
-                // Each row is its own band, row units tall, centered under the map (2026-10-15).
-                graphics.pose().pushMatrix();
-                graphics.pose().translate(x + w / 2f, lineY);
-                graphics.pose().scale(s, s);
-                graphics.text(font, line, -font.width(line) / 2, 0, 0xFFFFFFFF, cfg.isTextShadow());
-                graphics.pose().popMatrix();
-                lineY += row;
-            }
-        }
-
-        @Override
-        public boolean isEnabledInSettings() {
-            // Setting only - in a dungeon, out of the boss and off p3sim are all gates render() applies, and
-            // the draw stamp there is what tells the HUD editor whether the map was actually up.
-            return LiveMapConfig.getInstance().isEnabled();
-        }
-
-        @Override
-        public void render(GuiGraphicsExtractor graphics, int x, int y) {
-            LiveMapConfig cfg = LiveMapConfig.getInstance();
-            // Chat never hides the map any more (killer560: "dont make it hide the gui if i open chat").
-            // killer560: "if you detect I am on the p3sim then make it hide the dungeon map just like it does in
-            // boss rooms of dungeons" - isInBoss() is the one boss flag this whole package already gates room
-            // matching/solvers on; p3sim now shares that same gate (via MapPainter.onP3Sim(), not a second IP
-            // check) instead of a parallel hide rule. Interactive Map / teleport pathing / Auto Blood Rush are
-            // untouched - those still work on p3sim off the world scan, same as before this change.
-            if (!cfg.isEnabled() || HudVisibility.hidesHud() || !DungeonState.isInDungeon() || isInBoss()
-                    || MapPainter.onP3Sim()) {
-                return;
-            }
-            Minecraft client = Minecraft.getInstance();
-            ensureGroups();
-            // Stream Safe: this draw is the normal map unless it is the capture-excluded overlay's (StreamSafeMap).
-            StreamSafeMap.hudBegin(this, graphics, mapPx());
-
-            try {
-                StreamSafeMap.hudPose(graphics);
-                HudSeen.markDrawn(id());
-                renderMap(graphics, x, y, cfg, client);
-                List<String> lines = extraInfoLines();
-                if (!lines.isEmpty()) {
-                    int ey = y + mapPx();
-                    MapDrawCache.Key k = MapDrawCache.frameKey(EXTRA_KEY.begin(), graphics);
-                    k.add(x).add(ey).add(mapPx()).add(cfg.getMapBackground()).add(cfg.drawnBorderColor())
-                            .add(cfg.isTextShadow()).add(extraTextScale()).ref(lines);
-                    paintGraphics = graphics;
-                    paintX = x;
-                    paintY = ey;
-                    paintCfg = cfg;
-                    paintLines = lines;
-                    try {
-                        EXTRA_SEGMENT.draw(graphics, k, PAINT_EXTRA);
-                    } finally {
-                        paintGraphics = null;
-                        paintCfg = null;
-                        paintLines = null;
-                    }
-                }
-            } finally {
-                StreamSafeMap.hudEnd();
-            }
-        }
-
-        /** killer560, 2026-09-17: "the live map hud does not look like the real dungeon map". It used to paint all
-         *  121 cells as same-size gray squares with a 1px inset on every side, so rooms, corridors and gaps were
-         *  indistinguishable and nothing ever touched. It now shares the interactive map's painter
-         *  ({@link MapPainter}): 16-unit rooms, flush 4-unit connectors, real per-type colors and sprite
-         *  checkmarks - the same geometry and palette as the held map itself. */
-        private void renderMap(GuiGraphicsExtractor graphics, int x, int y, LiveMapConfig cfg, Minecraft client) {
-            float ppu = cfg.getRoomPx() / 16f;
-            // The floor's whole grid, scaled to fill the fixed outline and centered in it - chosen from the
-            // floor being played, never from what has been revealed, so nothing moves or shrinks during a run.
-            // Applied by moving the origin and multiplying the pixels-per-unit, so every drawing call below is
-            // untouched: doors, rooms, labels, teammates and the player arrow all scale together through ppu.
-            // Per-tick snapshot, never per frame: capture() walks all 121 cells and block-checks every wither/blood
-            // door (fps report 2026-09-20).
-            DungeonLayout layout = DungeonLayout.current();
-            float[] fit = floorFitCached();
-            ppu *= fit[0];
-            float ox = x + MAP_MARGIN + fit[1] * ppu;
-            float oy = y + MAP_MARGIN + fit[2] * ppu;
-
-            paintGraphics = graphics;
-            paintX = x;
-            paintY = y;
-            paintCfg = cfg;
-            paintClient = client;
-            paintLayout = layout;
-            paintOx = ox;
-            paintOy = oy;
-            paintPpu = ppu;
-            try {
-                // Rooms, doors, labels, marks, reported and predicted rooms: painted again only when something they are
-                // painted from changes (MapDrawCache); every other frame hands the same elements over again.
-                MapDrawCache.Key k = MapDrawCache.frameKey(MAP_KEY.begin(), graphics);
-                k.add(x).add(y).add(ox).add(oy).add(ppu);
-                mapInputs(k, cfg, layout);
-                MAP_SEGMENT.draw(graphics, k, PAINT_MAP);
-
-                // Players: their positions are a per-tick snapshot (InteractiveMapFeature.playersCached), so this part
-                // is painted once a tick and handed over again for the other frames of that tick.
-                // The held item only changes on a tick; reading its SkyBlock id every frame was an allocation a frame.
-                int tick = tickCount();
-                if (tick != namesTick) {
-                    namesTick = tick;
-                    namesThisTick = cfg.isLeapNames() && client.player != null
-                            && com.killer560.hub.fastleap.LeapManager.isLeapItem(client.player.getMainHandItem());
-                }
-                boolean names = cfg.isLeapNames() && namesThisTick;
-                paintNames = names;
-                MapDrawCache.Key mk = MapDrawCache.frameKey(MARKER_KEY.begin(), graphics);
-                mk.add(ox).add(oy).add(ppu).add(tickCount()).add(resetGeneration).add(names)
-                        .add(cfg.isShowTeammates()).add(cfg.isClassRecolorTeammates()).add(cfg.isPlayerHeads())
-                        .add(cfg.getIconScale());
-                MARKER_SEGMENT.draw(graphics, mk, PAINT_MARKERS);
-                namesShown = names;
-            } finally {
-                paintGraphics = null;
-                paintCfg = null;
-                paintClient = null;
-                paintLayout = null;
-            }
-        }
-
-        // ---- what one frame paints from (render thread only; set around each segment's draw, cleared after) ----
-        private static GuiGraphicsExtractor paintGraphics;
-        private static int paintX;
-        private static int paintY;
-        private static LiveMapConfig paintCfg;
-        private static Minecraft paintClient;
-        private static DungeonLayout paintLayout;
-        private static float paintOx;
-        private static float paintOy;
-        private static float paintPpu;
-        private static boolean paintNames;
-        private static List<String> paintLines;
-
-        private static final MapDrawCache.Segment MAP_SEGMENT = new MapDrawCache.Segment("map");
-        private static final MapDrawCache.Segment MARKER_SEGMENT = new MapDrawCache.Segment("marker");
-        private static final MapDrawCache.Segment EXTRA_SEGMENT = new MapDrawCache.Segment("extra");
-        private static final MapDrawCache.Key MAP_KEY = new MapDrawCache.Key();
-        private static final MapDrawCache.Key MARKER_KEY = new MapDrawCache.Key();
-        private static final MapDrawCache.Key EXTRA_KEY = new MapDrawCache.Key();
-        private static final MapDrawCache.Key TICK_KEY = new MapDrawCache.Key();
-        private static int tickKeyTick = Integer.MIN_VALUE;
-        private static int namesTick = Integer.MIN_VALUE;
-        private static boolean namesThisTick;
-
-        private static final Runnable PAINT_MAP = () -> paintMap(paintGraphics, paintX, paintY, paintCfg, paintClient,
-                paintLayout, paintOx, paintOy, paintPpu);
-        private static final Runnable PAINT_MARKERS = () -> paintMarkers(paintGraphics, paintCfg, paintClient, paintOx,
-                paintOy, paintPpu, paintNames);
-        private static final Runnable PAINT_EXTRA = () -> renderExtraInfo(paintGraphics, paintX, paintY, paintCfg,
-                paintLines);
-
-        /**
-         * Everything the map part is painted from, besides where it lands ({@link MapDrawCache#frameKey}): the settings
-         * it reads, the version counters of the state it reads, and - once a client tick, because they are lookups -
-         * the per-room answers that have no counter (sim puzzle states, teammates' secret counts, reported rooms, the
-         * doors' lock blocks). The verify mode (testkit 95-perf-livemap) is what shows nothing is missing here.
-         */
-        private static void mapInputs(MapDrawCache.Key k, LiveMapConfig cfg, DungeonLayout layout) {
-            for (int c : cfg.palette()) {
-                k.add(c);
-            }
-            k.add(cfg.getDarkenUnopened()).add(MapPainter.standingTile())
-                    .add(cfg.getMapBackground()).add(cfg.drawnBorderColor())
-                    .add(cfg.isCustomCheckmarks()).add(cfg.getCheckmarkSource()).add(cfg.isFunnyMap())
-                    .add(cfg.isMimicScan()).add(cfg.getMimicColor()).add(cfg.isColourByType()).add(cfg.getRoomLabels())
-                    .add(cfg.getFontScale()).add(cfg.isTextShadow()).add(cfg.isMarkReportedRooms()).add(cfg.getRoomPx())
-                    .add(cfg.isWitherDoorOutline()).add(cfg.drawnWitherDoorOutlineColor())
-                    .add(cfg.getWitherDoorOutlineThickness())
-                    .add(extraInfoLines().size()); // the frame wraps the Extra Info rows too
-            com.killer560.hub.livemap.predict.PredictiveRoomsConfig pc =
-                    com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance();
-            boolean predicted = pc.isEnabled();
-            boolean guessed = pc.isSpecialGuess() && MapPainter.hideUnrevealed();
-            k.add(predicted).add(guessed);
-            k.add(mapVersion()).add(resetGeneration).add(DungeonMapScanner.version())
-                    .add(com.killer560.hub.roomsim.SimState.isActive()).add(MapPainter.hideUnrevealed())
-                    .add(MapPainter.mimicDrawVersion()).add(MiniBossMapMarker.drawKey())
-                    .add(predicted ? com.killer560.hub.livemap.predict.RoomPredictor.predictionsVersion() : 0)
-                    .add(cfg.isCustomCheckmarks() && cfg.getCheckmarkSource() == 1 ? MapMarks.pollUserSprites() : 0);
-            k.ref(DungeonState.getFloor());
-            int tick = tickCount();
-            if (tick != tickKeyTick) {
-                tickKeyTick = tick;
-                tickInputs(TICK_KEY.begin(), layout, guessed);
-            }
-            k.addAll(TICK_KEY);
-        }
-
-        private static void tickInputs(MapDrawCache.Key k, DungeonLayout layout, boolean guessed) {
-            for (int w = 0; w < DungeonLayout.doorBitWords(); w++) {
-                k.add(layout.doorBits(w));
-            }
-            boolean sim = com.killer560.hub.roomsim.SimState.isActive();
-            // No teammate has reported a room's secrets (solo, or no interop): every lookup would say so, and each one
-            // normalized the name with a regex - one snapshot a tick instead.
-            teammateRooms = !com.killer560.hub.interop.PartyInteropState.roomSnapshot().isEmpty();
-            for (RoomGroup group : groups) {
-                RoomEntry entry = group.entry;
-                if (entry == null || entry.name == null) {
-                    continue;
-                }
-                if (sim) {
-                    k.add(com.killer560.hub.roomsim.SimRoomState.stateFor(entry.name));
-                }
-                if (entry.secrets > 0) {
-                    k.add(teammateFound(entry.name));
-                }
-            }
-            for (PartyMapIntel.ReportedRoom rr : PartyMapIntel.reportedRoomsView()) {
-                k.ref(rr);
-                if (rr.entry() != null && rr.entry().secrets > 0) {
-                    k.add(teammateFound(rr.entry().name));
-                }
-            }
-            for (PartyMapIntel.ReportedDoor rd : PartyMapIntel.reportedDoorsView()) {
-                k.ref(rd);
-            }
-            k.add(guessed ? SpecialRoomGuess.puzzleCount() : 0).add(guessed ? HeldMap.drawVersion() : 0);
-        }
-
-        private static boolean teammateRooms;
-
-        private static long teammateFound(String roomName) {
-            if (!teammateRooms) {
-                return Long.MIN_VALUE;
-            }
-            com.killer560.hub.interop.PartyInteropState.Fact<com.killer560.hub.interop.PartyInteropState.RoomSecrets> fact =
-                    com.killer560.hub.interop.PartyInteropState.roomSecrets(roomName);
-            return fact == null ? Long.MIN_VALUE : fact.value().found();
-        }
-
-        /** {@link MapPainter#floorFit}, worked out again only when what it reads can have changed. */
-        private static float[] floorFitCached() {
-            int mv = mapVersion();
-            int sv = DungeonMapScanner.version();
-            boolean sim = com.killer560.hub.roomsim.SimState.isActive();
-            String floor = DungeonState.getFloor();
-            if (fitCache == null || mv != fitMapVersion || sv != fitScannerVersion || sim != fitSim
-                    || !java.util.Objects.equals(floor, fitFloor)) {
-                fitCache = MapPainter.floorFit(groups);
-                fitMapVersion = mv;
-                fitScannerVersion = sv;
-                fitSim = sim;
-                fitFloor = floor;
-            }
-            return fitCache;
-        }
-
-        private static float[] fitCache;
-        private static int fitMapVersion;
-        private static int fitScannerVersion;
-        private static boolean fitSim;
-        private static String fitFloor;
-
-        /** Test hook: the next frame paints every part of the map afresh. */
-        public static void invalidateDrawCache() {
-            MAP_SEGMENT.invalidate();
-            MARKER_SEGMENT.invalidate();
-            EXTRA_SEGMENT.invalidate();
-        }
-
-        private static void paintMap(GuiGraphicsExtractor graphics, int x, int y, LiveMapConfig cfg, Minecraft client,
-                                     DungeonLayout layout, float ox, float oy, float ppu) {
-            int size = mapPx();
-            graphics.fill(x, y, x + size, y + size, cfg.getMapBackground());
-            int border = cfg.drawnBorderColor();
-            if ((border >>> 24) != 0) {
-                // One frame round the map AND the Extra Info under it draws them (renderBackground: one
-                // 128x140 box), not a box with a second strip hanging off it.
-                graphics.outline(x, y, size, size + extraInfoHeight(extraInfoLines()), border);
-            }
-            MapPainter.drawDoors(graphics, layout, cfg, ox, oy, ppu, -1);
-            MapPainter.drawReportedDoors(graphics, cfg, ox, oy, ppu);
-
-            // killer560, 2026-09-20: "remove the current-room colour changer" - every revealed room just draws its
-            // real color now, current room or not.
-            // All rooms as ONE render-state element (hud/GuiRects): rooms never overlap one another, and each separate
-            // fill was placement-tested against everything already on the HUD (95-fps-bench JFR, 2026-10-07).
-            com.killer560.hub.hud.GuiRects roomRects = com.killer560.hub.hud.GuiRects.begin(graphics);
-            for (int gid = 0; gid < groups.size(); gid++) {
-                RoomGroup group = groups.get(gid);
-                if (!MapPainter.isRevealed(group)) {
-                    continue; // legit build: the map item has not shown this room yet
-                }
-                MapPainter.drawRoom(roomRects, group, gid, MapPainter.roomColor(group, cfg), ox, oy, ppu);
-            }
-            roomRects.submit();
-            MapInference.draw(graphics, cfg, ox, oy, ppu); // what the seen parts settle about the unseen (mapinfer-1105)
-            logLayout();
-
-            // killer560s-mod-relay task (2026-09-21): teammate-reported rooms this client has not scanned
-            // itself yet - PartyMapIntel already dropped any cell local scanning has since taken over.
-            for (PartyMapIntel.ReportedRoom rr : PartyMapIntel.reportedRoomsView()) {
-                MapPainter.drawReportedRoom(graphics, rr, cfg, ox, oy, ppu);
-            }
-
-            MapPainter.drawLabels(graphics, client.font, cfg.getRoomLabels(), cfg, ox, oy, ppu);
-            for (PartyMapIntel.ReportedRoom rr : PartyMapIntel.reportedRoomsView()) {
-                MapPainter.drawReportedLabel(graphics, client.font, cfg.getRoomLabels(), cfg, rr, ox, oy, ppu);
-            }
-            // Predictive Rooms and the Special Room Guess, over tiles the map does not already name (2026-10-15).
-            PredictedRoomsPainter.draw(graphics, client.font, cfg, ox, oy, ppu);
-            MiniBossMapMarker.draw(graphics, ox, oy, ppu);
-        }
-
-        private static int loggedLayoutVersion = Integer.MIN_VALUE;
-
-        /**
-         * One INFO line each time the map redraws with a new room grouping: the room and cell counts and each room's tiles,
-         * so a map that "looks all weird" (killer560, 2026-10-19 15:39) can be read back from latest.log.
-         */
-        private static void logLayout() {
-            if (mapVersion == loggedLayoutVersion) {
-                return;
-            }
-            loggedLayoutVersion = mapVersion;
-            int cells = 0;
-            StringBuilder sb = new StringBuilder();
-            for (RoomGroup group : groups) {
-                cells += group.cells.length;
-                sb.append(' ').append(group.entry != null && group.entry.name != null ? group.entry.name : "?")
-                        .append(java.util.Arrays.toString(group.tiles).replace(" ", ""))
-                        .append('/').append(group.cells.length);
-            }
-            LOGGER.info("Map layout: {} rooms, {} cells, calibrated={}:{}", groups.size(), cells,
-                    DungeonMapScanner.isCalibrated(), sb);
-            // killer560, 2026-10-19 16:12: "the map looks really wrong now". Every cell of every room as grid (x,z), with
-            // the map item's kind/state there (k/s, -1 before calibration) and whether the map paints it (* = drawn), so
-            // the next screenshot can be matched cell by cell against both the world scan and Hypixel's own map.
-            StringBuilder cellsLine = new StringBuilder();
-            boolean calibrated = DungeonMapScanner.isCalibrated();
-            for (int gid = 0; gid < groups.size(); gid++) {
-                RoomGroup group = groups.get(gid);
-                cellsLine.append(" | ").append(group.entry != null && group.entry.name != null ? group.entry.name : "?")
-                        .append(':');
-                for (int c : group.cells) {
-                    int gx = c % GRID;
-                    int gz = c / GRID;
-                    cellsLine.append(" (").append(gx).append(',').append(gz).append(")k")
-                            .append(calibrated ? DungeonMapScanner.kindAt(c) : -1).append('s')
-                            .append(calibrated ? DungeonMapScanner.stateAt(c) : -1);
-                    if (MapPainter.drawnCell(gid, gx, gz)) {
-                        cellsLine.append('*');
-                    }
-                }
-            }
-            LOGGER.info("Map cells:{}", cellsLine);
-        }
-
-        private static void paintMarkers(GuiGraphicsExtractor graphics, LiveMapConfig cfg, Minecraft client, float ox,
-                                         float oy, float ppu, boolean names) {
-            // Real arrow/head markers at the exact world position instead of a whole cell filled yellow. The list is
-            // cached per tick - it used to run a fresh level.players() party scan every frame.
-            for (InteractiveMapFeature.MapPlayer mp : InteractiveMapFeature.playersCached(client)) {
-                if (!mp.self() && !cfg.isShowTeammates()) {
-                    continue;
-                }
-                MapPainter.drawMarker(graphics, client.font, mp, cfg, ox, oy, ppu, ppu,
-                        cfg.isClassRecolorTeammates(), names && !mp.self(), -1, -1);
-            }
-        }
     }
 }

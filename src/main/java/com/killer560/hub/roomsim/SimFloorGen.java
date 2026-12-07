@@ -32,7 +32,7 @@ public final class SimFloorGen {
      * Floor sizes. {@code rooms} is the measured room count (largest recorded sample per floor) and only a floor under the
      * target: a room is not a cell (a 1x2 covers two of the 36 slots), so stopping at N rooms leaves rows empty. F7's 36
      * cells is measured; the smaller floors' {@code cells} are inferred. Every floor fills its own rectangle,
-     * {@link #across} x {@link #down} at the grid's north-west corner, the live map's table ({@code MapPainter.floorRooms}).
+     * {@link #across} x {@link #down} at the grid's north-west corner, the live map's table ({@code LiveMapFeature.floorRooms}).
      */
     public enum Floor {
         ENTRANCE("Entrance", "E", 11, 19),
@@ -69,7 +69,7 @@ public final class SimFloorGen {
             this.label = label;
             this.code = code;
             this.rooms = rooms;
-            int[] size = com.killer560.hub.livemap.MapPainter.floorRooms(code);
+            int[] size = com.killer560.hub.livemap.LiveMapFeature.floorRooms(code);
             this.across = size[0];
             this.down = size[1];
             this.cells = across * down;

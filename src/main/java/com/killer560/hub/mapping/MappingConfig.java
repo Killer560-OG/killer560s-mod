@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /** Persisted Map Extras settings. Only the Extra Info Overlay is left: it draws score, secrets for S+, crypts, deaths
- *  and bonus kills under the Dungeon Map HUD ({@code LiveMapFeature.LiveMapHudElement}) from the Score Calculator's
+ *  and bonus kills under the Dungeon Map HUD ({@code LiveMapHudElement}) from the Score Calculator's
  *  tracking, which runs for it with Score Calculator off. Old keys of removed placeholders are ignored. */
 public final class MappingConfig {
 

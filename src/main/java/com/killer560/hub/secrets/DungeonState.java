@@ -157,6 +157,13 @@ public final class DungeonState {
 
     public static void setSimYOffset(int offset) { simYOffset = offset; }
 
+    /** roomsim's SimState.isActive, set by legacy. */
+    private static java.util.function.BooleanSupplier simActive = () -> false;
+
+    public static boolean simActive() { return simActive.getAsBoolean(); }
+
+    public static void simActive(java.util.function.BooleanSupplier active) { simActive = active; }
+
     /** The sim's boss fight is running (set by {@link #simBossBegins}). */
     public static boolean isSimBoss() { return simBoss; }
 

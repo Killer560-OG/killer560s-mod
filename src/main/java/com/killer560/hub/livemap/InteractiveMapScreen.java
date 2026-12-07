@@ -154,7 +154,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
     /** @return grid index of the cell under a screen point, or -1. */
     private int cellAt(double mouseX, double mouseY) {
         // The strip between two tiles of one room is that room's nearest tile (LiveMapFeature.mapCellAt), for hover and press alike.
-        return LiveMapFeature.mapCellAt((mouseX - originX()) / ppu(), (mouseY - originY()) / ppu());
+        return InteractiveMapFeature.mapCellAt((mouseX - originX()) / ppu(), (mouseY - originY()) / ppu());
     }
 
     /** The map-unit point under the cursor, or null off the panel - what a bound KEY press acts on. */

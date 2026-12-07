@@ -45,7 +45,7 @@ public final class InteractiveMapFeature {
     private InteractiveMapFeature() {
     }
 
-    static void register() {
+    public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InteractiveMapFeature.tick", InteractiveMapFeature::tick));
         ClearExecutor.register();
     }
@@ -171,8 +171,8 @@ public final class InteractiveMapFeature {
      * {@link #onMapPress(int)} / {@link #onMapSecretPress(int)} on the cell there.
      */
     static void onMapPressAt(double ux, double uz, boolean secret) {
-        int cell = LiveMapFeature.mapCellAt(ux, uz);
-        double[] spot = LiveMapFeature.onRoomStrip(ux, uz)
+        int cell = mapCellAt(ux, uz);
+        double[] spot = onRoomStrip(ux, uz)
                 ? new double[]{MapPainter.unitsToWorld(ux), MapPainter.unitsToWorld(uz)} : null;
         onMapPress(cell, secret, spot);
     }
@@ -619,4 +619,105 @@ public final class InteractiveMapFeature {
         // same reasoning teammates.TeammatesFeature uses for its own p3sim fallback.
         return party.isEmpty();
     }
+
+    /**
+     * The grid cell a point of the drawn map (in map units, see {@link MapPainter#cellPos}) acts on. killer560
+     * (2026-10-12): "There are these gaps in rooms between where interactive map thinks tiles are" - the strip
+     * between two tiles of one room (a connector cell) used to resolve to the room's MAIN tile, so hovering or
+     * pressing the join inside Waterfall lit up and went to its far-left tile. Now a connector cell of a room is the
+     * room's tile nearest the point (center to point, in map units), so the strip splits down its middle between the
+     * tiles either side. Door cells between rooms and empty cells are returned as they are (a door is a target of its
+     * own). -1 off the grid.
+     */
+    /**
+     * Whether a point of the drawn map is on the strip joining two tiles of one room (a connector cell of a room):
+     * real floor of that room, which a press goes to as it is (killer560, 2026-10-12: "since there is a room there that
+     * is actual tangible space"), not to a tile.
+     */
+    public static boolean onRoomStrip(double ux, double uz) {
+        int gx = MapPainter.unitToGrid(ux);
+        int gz = MapPainter.unitToGrid(uz);
+        return gx >= 0 && gz >= 0 && (gx % 2 != 0 || gz % 2 != 0) && LiveMapFeature.groupIdAt(gx + gz * LiveMapFeature.GRID) >= 0;
+    }
+
+    public static int mapCellAt(double ux, double uz) {
+        int gx = MapPainter.unitToGrid(ux);
+        int gz = MapPainter.unitToGrid(uz);
+        if (gx < 0 || gz < 0) {
+            return -1;
+        }
+        int cell = gx + gz * LiveMapFeature.GRID;
+        boolean tile = gx % 2 == 0 && gz % 2 == 0;
+        int gid = LiveMapFeature.groupIdAt(cell);
+        if (gid < 0) {
+            // A drawn cell of a predicted room (tile or strip) with no scan under it acts as its scanned tile nearest
+            // to it, the way a strip of a scanned room does.
+            gid = predictedGroupId(gx, gz);
+            if (gid < 0) {
+                return cell;
+            }
+        } else if (tile) {
+            return cell;
+        }
+        LiveMapFeature.RoomGroup group = LiveMapFeature.groupsView().get(gid);
+        int best = group.mainIdx;
+        double bestD = Double.MAX_VALUE;
+        for (int t : group.tiles) {
+            int tx = t % LiveMapFeature.GRID;
+            int tz = t / LiveMapFeature.GRID;
+            double cx = MapPainter.cellPos(tx) + MapPainter.cellSize(tx) / 2.0;
+            double cz = MapPainter.cellPos(tz) + MapPainter.cellSize(tz) / 2.0;
+            double d = (cx - ux) * (cx - ux) + (cz - uz) * (cz - uz);
+            if (d < bestD) {
+                bestD = d;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    /** The group of the scanned room a predicted room (Predictive Rooms, drawn on the map with no scan under it) belongs
+     *  to, for a drawn cell of that prediction (a tile, or the strip between its tiles); -1 when the cell is not part of
+     *  one or none of its tiles is scanned. The draw and the click read the same {@code certainTiles}. */
+    private static int predictedGroupId(int gx, int gz) {
+        if (!com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isEnabled()
+                || !PredictedRoomsPainter.shown()) {
+            return -1;
+        }
+        for (com.killer560.hub.livemap.predict.RoomPredictor.Prediction p
+                : com.killer560.hub.livemap.predict.RoomPredictor.predictionsView()) {
+            if (!certainCovers(p.certainTiles(), gx, gz)) {
+                continue;
+            }
+            for (int t : p.certainTiles()) {
+                int gid = LiveMapFeature.groupIdAt(t);
+                if (gid >= 0) {
+                    return gid;
+                }
+            }
+        }
+        return -1;
+    }
+
+    private static boolean contains(int[] tiles, int t) {
+        for (int v : tiles) {
+            if (v == t) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the tile, or the strip cell, is drawn from these tiles: a strip needs the tile on each side of it. */
+    private static boolean certainCovers(int[] tiles, int gx, int gz) {
+        for (int x = gx - gx % 2; x <= gx + gx % 2; x += 2) {
+            for (int z = gz - gz % 2; z <= gz + gz % 2; z += 2) {
+                if (x < 0 || z < 0 || !contains(tiles, x + z * LiveMapFeature.GRID)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
 }

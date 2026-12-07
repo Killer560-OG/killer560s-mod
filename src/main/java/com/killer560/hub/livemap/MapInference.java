@@ -380,7 +380,7 @@ final class MapInference {
         if (groups.isEmpty()) {
             return NONE;
         }
-        int[] size = sim ? new int[]{6, 6} : MapPainter.floorRooms(floor);
+        int[] size = sim ? new int[]{6, 6} : LiveMapFeature.floorRooms(floor);
         int cols = size[0];
         int rows = size[1];
         boolean calibrated = DungeonMapScanner.isCalibrated();

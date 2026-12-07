@@ -575,7 +575,7 @@ public final class RushBounds {
     /** The bounds of the floor as the live map knows it now ({@link DungeonLayout#current()}), for floor {@code floor},
      *  and the wither and blood doors it shows ({@link RushOdds}): {@code {least, most, key doors}}. */
     public static int[] of(DungeonLayout layout, String floor) {
-        int[] size = com.killer560.hub.livemap.MapPainter.floorRooms(floor);
+        int[] size = com.killer560.hub.livemap.LiveMapFeature.floorRooms(floor);
         int across = size[0];
         int down = size[1];
         int rooms = layout.roomCount();

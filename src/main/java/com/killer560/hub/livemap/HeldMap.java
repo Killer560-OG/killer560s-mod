@@ -143,13 +143,13 @@ public final class HeldMap {
             RoomEntry e = layout.entry(layout.roomOfCell(tile));
             return e == null || e.type == null ? "NORMAL" : e.type.toUpperCase(Locale.ROOT);
         }
-        String type = MapPainter.mapColorType(tile);
+        String type = LiveMapFeature.mapColorType(tile);
         return type != null ? type : "NORMAL";
     }
 
     /** Room slots {across, down} of the floor being played; the whole 6x6 in the sim, which lays floors out anywhere. */
     public static int[] floorTiles() {
-        return com.killer560.hub.roomsim.SimState.isActive() ? new int[]{6, 6} : MapPainter.currentFloorRooms();
+        return com.killer560.hub.roomsim.SimState.isActive() ? new int[]{6, 6} : LiveMapFeature.currentFloorRooms();
     }
 
     /** The two room tiles either side of door cell {@code idx}: {west, east} or {north, south}. */

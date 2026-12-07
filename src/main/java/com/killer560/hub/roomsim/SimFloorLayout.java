@@ -31,7 +31,7 @@ public final class SimFloorLayout {
 
     /**
      * The part of the {@link #GRID}x{@link #GRID} a floor may use, {@code {across, down}} from the north-west corner:
-     * a real floor fills its own rectangle ({@code MapPainter.floorRooms}). Cell indices stay {@code z * GRID + x};
+     * a real floor fills its own rectangle ({@code LiveMapFeature.floorRooms}). Cell indices stay {@code z * GRID + x};
      * only the bounds change, per thread, for the one {@link #generate} call that set them.
      */
     private static final ThreadLocal<int[]> BOUNDS = ThreadLocal.withInitial(() -> new int[]{GRID, GRID});
