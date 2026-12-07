@@ -386,9 +386,18 @@ public final class AutoClearFeature {
     /** Where this room's first way-out check stood: every later check must lead back here (cleared in resetRoam). */
     private static BlockPos exitAnchor = null;
 
-    /** Whether a cast's landing is a block {@link #noExit} refuses (a landing in the air is not judged). */
+    /**
+     * Whether a cast's landing is a block {@link #noExit} refuses (a landing in the air is not judged), or lies in a
+     * room that refuses every ability (a trap room, the Teleport Maze): nothing would carry him on from there.
+     */
     private static boolean castTraps(Minecraft client, LocalPlayer player, WeaponReach.Aim aim) {
         BlockPos under = aim.expectFeet() == null ? null : BlockPos.containing(aim.expectFeet()).below();
+        if (under != null) {
+            DungeonLayout layout = DungeonLayout.capture();
+            if (AutoClearUtils.refusesAbilities(layout, layout.roomAtWorld(aim.expectFeet().x, aim.expectFeet().z))) {
+                return true;
+            }
+        }
         // A block whose way-out search is still running is held (no hop onto it) until its verdict, a few ticks at most.
         return under != null && TeleportUtils.etherwarpable(under) && (noExit(client, player, under) || exitPending(under));
     }
@@ -5732,15 +5741,14 @@ public final class AutoClearFeature {
     }
 
     /**
-     * He stands in a trap room: no ability works there and {@link AutoClearUtils#canPath} always refuses, so a trip that
-     * waited to "land" never ended (1129-sim-ac-stray-solved, a stray zombie of Museum two rooms into New Trap: 2337
-     * ticks held). The way a player gets out: on foot through the door toward {@code target}, ended the tick his feet are
-     * in the next room (the key room walk's end).
+     * He stands in a room {@link AutoClearUtils#roomAllowsPath} refuses (a trap room, an unsolved Teleport Maze or
+     * Boulder): no trip starts there, so one that waited to "land" never ended. The way a player gets out: on foot
+     * through the door toward {@code target}, ended the tick his feet are in the next room (the key room walk's end).
      * @return true when a walk is running or was tried this tick
      */
     private static boolean walkOutOfTrap(Minecraft client, LocalPlayer player, DungeonLayout layout, int target) {
         int here = layout.currentRoom();
-        if (here < 0 || here == target || !AutoClearUtils.isTrap(layout, here) || !player.onGround()
+        if (here < 0 || here == target || AutoClearUtils.roomAllowsPath(layout) || !player.onGround()
                 || !ShortWalk.mixinApplied()) {
             return false;
         }
@@ -5774,7 +5782,7 @@ public final class AutoClearFeature {
         bodyWanted = true;
         travelStarted = true;
         walks++;
-        action = "walking out of " + layout.name(here) + " (no ability works in a trap room)";
+        action = "walking out of " + layout.name(here) + " (no trip starts in this room)";
         LOGGER.info("[AutoClear] in {}: walking out toward {} ({}), {}", layout.name(here), walkWhat, layout.name(target),
                 plan.describe());
         stepWalk(client, player);
@@ -7274,6 +7282,11 @@ public final class AutoClearFeature {
             BlockPos base = BlockPos.containing(box.getCenter());
             for (int dx = -5; dx <= 5; dx++) {
                 for (int dz = -5; dz <= 5; dz++) {
+                    // Every use is refused from inside a trap room or the Teleport Maze: no stand there.
+                    if (layout != null && AutoClearUtils.refusesAbilities(layout,
+                            layout.roomAtWorld(base.getX() + dx + 0.5, base.getZ() + dz + 0.5))) {
+                        continue;
+                    }
                     for (int dy = -5; dy <= 3; dy++) {
                         BlockPos pos = base.offset(dx, dy, dz);
                         long k = pos.asLong();

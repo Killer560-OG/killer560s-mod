@@ -139,6 +139,11 @@ public final class AutoClearUtils {
         return player.getY() - top >= -0.001 && player.getY() - top <= 0.1 && TeleportUtils.landable(below);
     }
 
+    /** A room the server refuses every ability in: a trap room or the Teleport Maze, solved or not. */
+    public static boolean refusesAbilities(DungeonLayout layout, int room) {
+        return room >= 0 && (isTrap(layout, room) || "Teleport Maze".equals(layout.name(room)));
+    }
+
     /** A trap room: the room database says TRAP, or (a room it does not know) the name says Trap. */
     public static boolean isTrap(DungeonLayout layout, int room) {
         if (room < 0) {
