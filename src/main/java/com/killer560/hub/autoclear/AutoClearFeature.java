@@ -3994,6 +3994,10 @@ public final class AutoClearFeature {
             action = "turning to " + what;
             return true;
         }
+        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
+            action = "his click goes this tick";
+            return true;
+        }
         com.killer560.hub.autoroutes.RouteExecutor.sendBoomTap(client, player, hit.getBlockPos(), hit.getDirection());
         com.killer560.hub.compat.McCompat.swingAttack(player);
         midasBooms++;
@@ -4235,6 +4239,34 @@ public final class AutoClearFeature {
         });
     }
 
+    /** Casts in place given up because the look straight down met a block that takes the click, ever - for the testkit. */
+    private static int castDownBlocked;
+
+    public static int castDownBlockedCount() {
+        return castDownBlocked;
+    }
+
+    /**
+     * A cast in place looks straight down. Standing on a block that takes a right click for itself (a Crafting Table)
+     * the click is the block's and nothing is cast, so there the cast is a move instead (a hop, the plan's block or a
+     * trip). Asked once per standing block and target (attack's plan key), never per tick.
+     */
+    private static boolean castDownClicksBlock(Minecraft client, LocalPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.BlockHitResult hit = client.level.clip(new net.minecraft.world.level.ClipContext(eye,
+                eye.add(0, -4.5, 0), net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
+                || !com.killer560.hub.util.RightClick.takesClick(client.level, hit.getBlockPos())) {
+            return false;
+        }
+        castDownBlocked++;
+        LOGGER.info("[AutoClear] no Wither Impact in place here: the look straight down meets {} at {}, which takes the"
+                + " click for itself - moving off it", client.level.getBlockState(hit.getBlockPos()).getBlock().getName().getString(),
+                hit.getBlockPos().toShortString());
+        return true;
+    }
+
     private static void attack(Minecraft client, LocalPlayer player, Entity target, AutoClearConfig cfg) {
         AutoClearConfig.Weapon weapon = weaponNow;
         Vec3 feet = player.position();
@@ -4243,7 +4275,8 @@ public final class AutoClearFeature {
         if (key != planKey) {
             planKey = key;
             cachedAttack = weapon == AutoClearConfig.Weapon.HYPERION
-                    ? (WeaponReach.hyperionHits(feet, box) ? WeaponReach.hyperionInPlace(player, feet) : null)
+                    ? (WeaponReach.hyperionHits(feet, box) && !castDownClicksBlock(client, player)
+                    ? WeaponReach.hyperionInPlace(player, feet) : null)
                     : leadAim(client, player, target, box);
             cachedHops = -2;   // computed only if a move is needed
             cachedBat = null;

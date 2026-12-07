@@ -661,6 +661,15 @@ public final class RightClick {
         return sentFeet(player).add(0, player.getLastSentInput().shift() ? 1.27 : 1.62, 0);
     }
 
+    /**
+     * A block that takes a right click for itself: one vanilla opens or flips, or one with a menu (the Crafting Table, an
+     * anvil). Hypixel gives such a click to the block and fires no item ability, sneaking or not.
+     */
+    public static boolean takesClick(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        net.minecraft.world.level.block.state.BlockState s = level.getBlockState(pos);
+        return opens(s.getBlock()) || s.getMenuProvider(level, pos) != null;
+    }
+
     /** A block a right click without sneaking would open or flip instead of using the item. */
     private static boolean opens(Block b) {
         return b instanceof BaseEntityBlock || b instanceof LeverBlock || b instanceof ButtonBlock || b instanceof DoorBlock

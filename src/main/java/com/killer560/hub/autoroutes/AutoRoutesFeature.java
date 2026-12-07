@@ -1500,6 +1500,13 @@ public final class AutoRoutesFeature {
             latchedNode = inside;
             return;
         }
+        if (com.killer560.hub.autoclear.AutoClearFeature.isBusy()) {
+            // An Auto Clear hop that lands in a node's ring must not run the room's route mid-clear. Latched like a
+            // finished run: it arms once he steps off and back on, or when a start-node trip lands on it.
+            gate("in node #" + (route.indexOf(inside) + 1) + " while Auto Clear is clearing - latched");
+            latchedNode = inside;
+            return;
+        }
         RouteNode previousLatch = latchedNode;
         latchedNode = inside;
         boolean guardBefore = mapArrivalGuard;

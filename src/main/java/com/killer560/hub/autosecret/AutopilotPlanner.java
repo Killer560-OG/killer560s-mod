@@ -15,17 +15,31 @@ public final class AutopilotPlanner {
     /** Below this an action is treated as this long, so a zero-travel estimate cannot divide to infinity. */
     public static final double MIN_SECONDS = 0.5;
 
-    public enum Kind { SECRET, CLEAR, PUZZLE, EXPLORE, KEY }
+    /** CRYPT: Auto Crypt's trip to a room with a crypt or prince tomb the client has seen ({@link AutoCrypt}). */
+    public enum Kind { SECRET, CLEAR, PUZZLE, EXPLORE, KEY, CRYPT }
 
     /**
      * One thing it could do next.
      * @param rushIndex the room's place on the Blood Rush Split path (0 = Entrance), -1 when off it
      * @param goBack    a SECRET that goes back to a room whose route already ran, for the secrets it missed ({@link #goBack})
+     * @param crypts    the part of {@code gain} that is crypt bonus: a route's crypt nodes, a CRYPT's tombs
      */
     public record Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex,
-                            boolean goBack) {
+                            boolean goBack, int crypts) {
         public Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex) {
-            this(kind, room, gain, seconds, teammateInside, rushIndex, false);
+            this(kind, room, gain, seconds, teammateInside, rushIndex, false, 0);
+        }
+
+        public Candidate(Kind kind, String room, double gain, double seconds, boolean teammateInside, int rushIndex,
+                         boolean goBack) {
+            this(kind, room, gain, seconds, teammateInside, rushIndex, goBack, 0);
+        }
+
+        /** This candidate with {@code n} of its gain being crypt bonus; a CRYPT loses the gain of the crypts it gives up. */
+        public Candidate withCrypts(int n) {
+            n = Math.max(0, n);
+            return new Candidate(kind, room, kind == Kind.CRYPT ? gain - Math.max(0, crypts - n) : gain, seconds,
+                    teammateInside, rushIndex, goBack, n);
         }
 
         public double rate() {
@@ -192,6 +206,18 @@ public final class AutopilotPlanner {
     public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
                                        boolean clearBeforeSecret, long budgetNanos, Shape shape,
                                        Map<String, Double> roomPart, List<Candidate> later) {
+        return chooseFastest(party, all, travel, secretScoreNeeded, clearBeforeSecret, budgetNanos, shape, roomPart, later,
+                Integer.MAX_VALUE);
+    }
+
+    /**
+     * {@link #chooseFastest} with Auto Crypt: CRYPT candidates are weighed with the secret routes for the cheapest cover of
+     * {@code secretScoreNeeded}. {@code cryptsLeft}: crypts the bonus still pays for; the routes chosen take their crypt
+     * nodes off it first, so a crypt trip is planned only for what they leave short. {@link Integer#MAX_VALUE}: no such counting.
+     */
+    public static Choice chooseFastest(boolean party, List<Candidate> all, Travel travel, double secretScoreNeeded,
+                                       boolean clearBeforeSecret, long budgetNanos, Shape shape,
+                                       Map<String, Double> roomPart, List<Candidate> later, int cryptsLeft) {
         if (secretScoreNeeded <= 1e-9) {
             all = withoutGoBacks(all);   // the S+ needs no more secrets: Party's spares never send it back to a room
         }
@@ -214,14 +240,18 @@ public final class AutopilotPlanner {
             if (c.kind() == Kind.SECRET && room != null && room > 0) {
                 needed.add(c);
                 covered += Math.max(0, c.gain() - room);
-            } else if (c.kind() == Kind.SECRET) {
-                secrets.add(c);
+            } else if (c.kind() == Kind.SECRET || c.kind() == Kind.CRYPT) {
+                secrets.add(c);   // a crypt trip is score to choose, as a route is; never a visit every plan needs
             } else if (!party) {
                 needed.add(c);
             }
         }
         if (party && secrets.isEmpty()) {
             return chooseTour(true, all, travel, budgetNanos);
+        }
+        if (needed.isEmpty() && secretScoreNeeded <= 1e-9 && !secrets.isEmpty()
+                && secrets.stream().allMatch(c -> c.kind() == Kind.CRYPT)) {
+            return null;   // only crypt trips are left and the score needs none
         }
         java.util.Set<String> visited = new java.util.HashSet<>();
         for (Candidate c : needed) {
@@ -231,18 +261,48 @@ public final class AutopilotPlanner {
         // Skip Unnecessary Secrets plan, the planned rooms come first (a skipped room only if they no longer cover it).
         List<Candidate> bySecond = new ArrayList<>(secrets);
         java.util.Set<String> plan = shape.skipPlan();
-        bySecond.sort(Comparator.comparingInt((Candidate c) -> plan == null || plan.contains(c.room()) ? 0 : 1)
+        bySecond.sort(Comparator.comparingInt((Candidate c) -> plan == null || c.kind() == Kind.CRYPT
+                        || plan.contains(c.room()) ? 0 : 1)
                 .thenComparingDouble(c -> secretCost(c, visited, travel) / c.gain()).thenComparing(Candidate::room));
         List<Candidate> pool = bySecond;
         if (plan != null) {
             // The floor plan's rooms when they still cover the need on their own, else every secret room.
-            List<Candidate> planned = bySecond.stream().filter(c -> plan.contains(c.room())).toList();
+            List<Candidate> planned = bySecond.stream().filter(c -> c.kind() == Kind.CRYPT || plan.contains(c.room())).toList();
             double planGain = planned.stream().mapToDouble(Candidate::gain).sum();
             pool = covered + planGain >= secretScoreNeeded - 1e-9 ? planned : bySecond;
         }
         List<Candidate> chosen = cheapestCover(pool, c -> secretCost(c, visited, travel), secretScoreNeeded - covered);
+        for (int pass = 0; pass < 3 && cryptsLeft != Integer.MAX_VALUE; pass++) {
+            // The chosen routes' crypt nodes come off what the bonus still pays; crypt trips over that are cut, then covered again.
+            int open = cryptsLeft;
+            for (Candidate c : chosen) {
+                open -= c.kind() == Kind.CRYPT ? 0 : c.crypts();
+            }
+            boolean cut = false;
+            List<Candidate> capped = new ArrayList<>();
+            for (Candidate c : pool) {
+                if (c.kind() != Kind.CRYPT) {
+                    capped.add(c);
+                    continue;
+                }
+                int paid = Math.min(c.crypts(), Math.max(0, open));
+                open -= chosen.contains(c) ? paid : 0;
+                Candidate k = paid == c.crypts() ? c : c.withCrypts(paid);
+                cut |= k != c && chosen.contains(c);
+                if (k.gain() > 1e-9) {
+                    capped.add(k);
+                }
+            }
+            if (!cut) {
+                break;
+            }
+            pool = capped;
+            chosen = cheapestCover(pool, c -> secretCost(c, visited, travel), secretScoreNeeded - covered);
+        }
+        int cryptTrips = 0;
         for (Candidate c : chosen) {
             covered += c.gain();
+            cryptTrips += c.kind() == Kind.CRYPT ? 1 : 0;
         }
         if (party && chosen.isEmpty()) {
             chosen.addAll(withoutGoBacks(secrets));   // the need is met: Party keeps going for the spare ones
@@ -254,14 +314,32 @@ public final class AutopilotPlanner {
         if (needed.isEmpty()) {
             return byRate;
         }
+        // Crypt trips come last: by then the next decision knows what the routes really left to make up.
+        List<Candidate> last = new ArrayList<>();
+        if (cryptTrips > 0 && needed.size() > cryptTrips) {
+            for (Candidate c : chosen) {
+                if (c.kind() == Kind.CRYPT) {
+                    last.add(c);
+                }
+            }
+            needed.removeAll(last);
+        }
         Visits v = visits(needed, travel, budgetNanos, shape);
+        if (!last.isEmpty()) {
+            List<Candidate> tour = new ArrayList<>(v.tour());
+            tour.addAll(last);
+            v = new Visits(tour, v.rooms(), v.travel(), v.work(), v.note() + ", " + cryptTrips + CRYPT_TRIPS);
+        }
         long behind = v.tour().stream().filter(k -> isLater(k, later)).map(Candidate::room).distinct().count();
         String why = String.format(Locale.US, "%s: fastest to %s - %d room visit(s), %d route(s) for %.1f of %.1f secret"
                         + " score, travel %.1f s, all in %.1f s%s%s", party ? "Party, secrets first" : "Solo",
-                party ? "the secret need" : "300", v.rooms(), chosen.size(), covered, secretScoreNeeded, v.travel(),
+                party ? "the secret need" : "300", v.rooms(), chosen.size() - cryptTrips, covered, secretScoreNeeded, v.travel(),
                 v.travel() + v.work(), behind > 0 ? ", " + behind + " behind shut wither doors" : "", v.note());
         return new Choice(v.tour().get(0), why, byRate.ranked(), v.tour());
     }
+
+    /** The decide line's note when the plan takes crypt trips (Auto Crypt). */
+    static final String CRYPT_TRIPS = " crypt trip(s)";
 
     /** Whether {@code c} is one of {@code later} (work behind a shut wither door, by identity). */
     public static boolean isLater(Candidate c, List<Candidate> later) {
@@ -406,7 +484,7 @@ public final class AutopilotPlanner {
         List<String> out = new ArrayList<>();
         double covered = 0;
         for (Candidate c : all) {
-            if (c.gain() <= 0 || c.kind() == Kind.KEY) {
+            if (c.gain() <= 0 || c.kind() == Kind.KEY || c.kind() == Kind.CRYPT) {
                 continue;
             }
             Double room = c.goBack() ? null : roomPart.get(c.room());

@@ -41,6 +41,17 @@ public final class AutopilotScore {
         return Math.max(0, Math.min(cryptNodes, CRYPT_CAP - Math.max(0, s.crypts())));
     }
 
+    /**
+     * Points the S+ is still short of once every room and puzzle is done, with the secrets found, the bonus, the deaths
+     * and the speed as they are now. Zero: nothing more is needed, so Auto Crypt plans no crypt.
+     */
+    public static double pointsShort(State s) {
+        int required = 40 - s.bonus() + s.deathPenalty() + Math.max(0, s.puzzlesFailed()) * 10 + (100 - s.speed());
+        double all = s.totalSecrets() * ScoreCalculator.requiredSecretFraction(s.floor());
+        double have = all <= 0 ? 0 : Math.min(40.0, Math.floor(40.0 * s.secretsFound() / all));
+        return Math.max(0, required - have);
+    }
+
     /** Score for one more completed room. */
     public static double roomValue(State s) {
         return 140.0 / Math.max(1, s.totalRooms());

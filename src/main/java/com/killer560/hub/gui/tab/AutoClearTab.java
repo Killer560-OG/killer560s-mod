@@ -80,6 +80,7 @@ public class AutoClearTab extends BaseTab {
         toggle(w, colB, y[0], right, "Tic Tac Toe Gaps", cfg::isTicTacToeGaps, cfg::setTicTacToeGaps, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], half, "Predict Doors", cfg::isPredictDoors, cfg::setPredictDoors, save);
+        toggle(w, colB, y[0], right, "Auto Crypt", cfg::isAutoCrypt, cfg::setAutoCrypt, save);
         y[0] += ROW;
         toggle(w, contentX, y[0], contentWidth, "Intentionally Insta Clear Bad Rooms", cfg::isBadRoomsInsta, cfg::setBadRoomsInsta, save);
         y[0] += ROW;

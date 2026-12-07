@@ -192,6 +192,8 @@ public final class AutoSecretConfig {
     private RoomPlan roomPlan = RoomPlan.FASTEST_TOTAL;
     /** Fastest Total: leave out the secrets an S+ does not need (by the Score Calculator), slowest first. Off by default. */
     private boolean skipUnneededSecrets = false;
+    /** Auto Crypt: Solo 300 may take crypts or a prince it has seen when that is the cheapest score still short. */
+    private boolean autoCrypt = false;
 
     private int autopilotKey = KeyUtil.NONE;
     private RunMode runMode = RunMode.SOLO;
@@ -278,6 +280,7 @@ public final class AutoSecretConfig {
                 }
             }
             cfg.skipUnneededSecrets = ConfigJson.getBool(o, "skipUnneededSecrets", cfg.skipUnneededSecrets);
+            cfg.autoCrypt = ConfigJson.getBool(o, "autoCrypt", cfg.autoCrypt);
             cfg.doPuzzles = ConfigJson.getBool(o, "doPuzzles", cfg.doPuzzles);
             // Legacy key "autopilotHud".
             cfg.statusHud = ConfigJson.getBool(o, "statusHud", ConfigJson.getBool(o, "autopilotHud", cfg.statusHud));
@@ -348,6 +351,7 @@ public final class AutoSecretConfig {
         o.addProperty("secretOrder", secretOrder.name());
         o.addProperty("roomPlan", getRoomPlan().name());
         o.addProperty("skipUnneededSecrets", skipUnneededSecrets);
+        o.addProperty("autoCrypt", autoCrypt);
         o.addProperty("doPuzzles", doPuzzles);
         o.addProperty("statusHud", statusHud);
         o.addProperty("mode", mode.name());
@@ -455,6 +459,8 @@ public final class AutoSecretConfig {
 
     public boolean isSkipUnneededSecrets() { return skipUnneededSecrets; }
     public void setSkipUnneededSecrets(boolean v) { skipUnneededSecrets = v; }
+    public boolean isAutoCrypt() { return autoCrypt; }
+    public void setAutoCrypt(boolean v) { autoCrypt = v; }
 
     public boolean isDoPuzzles() { return doPuzzles; }
     public void setDoPuzzles(boolean v) { doPuzzles = v; }

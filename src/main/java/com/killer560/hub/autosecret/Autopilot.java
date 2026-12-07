@@ -135,6 +135,8 @@ final class Autopilot {
         sweepLatch = false;
         princeFinalGiven = false;
         AutoClearFeature.princeReset();
+        AutoCrypt.reset();
+        cryptSaid = null;
         AutopilotScore.setSweep(false);
         explored.clear();
         keysGivenUp.clear();
@@ -410,6 +412,23 @@ final class Autopilot {
         // room is cleared before any secret, whatever the mode; the mode plans what is left.
         AutoSecretConfig.Mode mode = cfg.getMode();
         AutopilotPlanner.Shape shape = shape(layout, rooms, cands, s, party, true);
+        // Auto Crypt: Solo 300 only (the one mode that plans to a score), and only with a score reading to plan from.
+        boolean cryptOn = cfg.isAutoCrypt() && !party && mode == AutoSecretConfig.Mode.SOLO_300 && s.currentTotal() >= 0
+                && AutoClearFeature.isAvailable();
+        double pointsShort = cryptOn ? AutopilotScore.pointsShort(s) : 0;
+        int cryptsLeft = cryptOn ? Math.max(0, AutopilotScore.CRYPT_CAP - Math.max(0, s.crypts())) : Integer.MAX_VALUE;
+        // No trip while a room (Blood aside) is still behind a door or unexplored: its routes may give the crypts.
+        String cryptWait = cryptOn && pointsShort > 0 ? unreachedRooms(rooms, dist) : null;
+        List<AutopilotPlanner.Candidate> cryptCands = cryptOn && pointsShort > 0
+                ? cryptCandidates(layout, rooms, dist, cands, cryptsLeft) : List.of();
+        int cryptKnown = 0;
+        for (AutopilotPlanner.Candidate k : cryptCands) {
+            cryptKnown += Math.max(1, k.crypts());
+        }
+        if (cryptWait == null && !cryptCands.isEmpty()) {
+            cands = new ArrayList<>(cands);
+            cands.addAll(cryptCands);
+        }
         boolean clearsPhase = cfg.clearsFirst() && AutopilotPlanner.clearsLeft(cands);
         boolean ordered = !AutopilotScore.sweeping() && (clearsPhase || mode == AutoSecretConfig.Mode.CLEAR_THEN_SECRET
                 || mode == AutoSecretConfig.Mode.SECRET_THEN_CLEAR);
@@ -422,8 +441,12 @@ final class Autopilot {
                                 || k.kind() == AutopilotPlanner.Kind.KEY).toList() : trapLate ? trapsAsClears(cands) : cands,
                         tourTravel(), cfg.isClearBeforeSecret(), 3_000_000L, shape), trapLate ? cands : List.of())
                 : AutopilotPlanner.chooseFastest(party, cands, tourTravel(),
-                        AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s), cfg.isClearBeforeSecret(), 3_000_000L,
-                        shape, Map.copyOf(trapRoomPart), laterWork);
+                        Math.max(AutopilotScore.usefulSecrets(s) * AutopilotScore.secretValue(s),
+                                cryptKnown > 0 && cryptWait == null ? pointsShort : 0), cfg.isClearBeforeSecret(), 3_000_000L,
+                        shape, Map.copyOf(trapRoomPart), laterWork, cryptsLeft);
+        if (cryptOn && !ordered) {
+            sayCrypt(c, s, pointsShort, cryptKnown, cryptWait);
+        }
         // The plan's next room is behind a shut wither door: the way to it now (the door, or the key for it), else the
         // first room of the plan it can reach (ap-roompick-1130).
         if (!ordered && c != null && AutopilotPlanner.isLater(c.pick(), laterWork)) {
@@ -629,6 +652,88 @@ final class Autopilot {
 
     /** Set once the plan ran dry short of 300: the sweep (every secret left counts) runs as it does from 300. */
     private static boolean sweepLatch;
+    private static String cryptSaid;
+    /** The tab's crypt count when the CRYPT trip under way began. */
+    private static int cryptsAtBegin;
+    /** Seconds one tomb takes in its room, travel excluded: the warp beside it, the Superboom's answer, the kill. */
+    static final double CRYPT_SECONDS = 3.0;
+
+    /**
+     * Auto Crypt's candidates: one CRYPT per room it can reach in which {@link AutoCrypt} knows a standing tomb, worth a
+     * bonus point a tomb while the tab counts under five and {@link ScoreCalculator#PRINCE_BONUS} more for the run's first
+     * prince. A room whose route is still to run and has crypt nodes keeps its tombs for that route. Never a room a
+     * teammate is in.
+     */
+    private static List<AutopilotPlanner.Candidate> cryptCandidates(DungeonLayout layout, List<RoomStatus.Room> rooms, Map<Integer, Integer> dist,
+                                       List<AutopilotPlanner.Candidate> cands, int cryptsLeft) {
+        AutoCrypt.learn(Minecraft.getInstance().level, layout, rooms);
+        boolean princeLeft = !ScoreCalculatorFeature.isPrinceKilled();
+        Set<String> routeRooms = new HashSet<>();
+        for (AutopilotPlanner.Candidate c : cands) {
+            if (c.kind() == AutopilotPlanner.Kind.SECRET && c.crypts() > 0) {
+                routeRooms.add(c.room());
+            }
+        }
+        Map<Integer, AutoCrypt.RoomTombs> known = AutoCrypt.rooms();
+        List<AutopilotPlanner.Candidate> out = new ArrayList<>();
+        for (RoomStatus.Room r : known.isEmpty() ? List.<RoomStatus.Room>of() : rooms) {
+            AutoCrypt.RoomTombs t = known.get(r.room());
+            if (t == null || !dist.containsKey(r.room()) || routeRooms.contains(t.roomKey()) || teammateInside(r)
+                    || AutoSecretFeature.noPathFromHere(t.roomKey())) {
+                continue;
+            }
+            boolean prince = t.prince() && princeLeft;
+            int tombs = Math.min(t.crypts() + (prince ? 1 : 0), cryptsLeft);
+            double gain = tombs + (prince ? ScoreCalculator.PRINCE_BONUS : 0);
+            if (gain <= 0) {
+                continue;
+            }
+            // One candidate a room: Auto Clear takes a tomb a visit, and the room is offered again while one stands.
+            out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.CRYPT, t.roomKey(), gain,
+                    travelByKey.getOrDefault(t.roomKey(), 0.0) + CRYPT_SECONDS * Math.max(1, tombs), false, -1, false, tombs));
+        }
+        return out;
+    }
+
+    /** The rooms no open door path reaches yet, the Blood room aside ("A and 2 more"); null when there is none. */
+    private static String unreachedRooms(List<RoomStatus.Room> rooms, Map<Integer, Integer> dist) {
+        int n = 0;
+        String first = null;
+        for (RoomStatus.Room r : rooms) {
+            if (!dist.containsKey(r.room()) && !r.isType("BLOOD")) {
+                first = first == null ? r.name() : first;
+                n++;
+            }
+        }
+        return n == 0 ? null : n == 1 ? first : first + " and " + (n - 1) + " more";
+    }
+
+    /** Auto Crypt's line for this decision, written only when it differs from the last one. */
+    private static void sayCrypt(AutopilotPlanner.Choice c, AutopilotScore.State s, double pointsShort, int known,
+                                 String waitsOn) {
+        int trips = 0;
+        int fromRoutes = 0;
+        if (c != null) {
+            for (AutopilotPlanner.Candidate k : c.tour()) {
+                trips += k.kind() == AutopilotPlanner.Kind.CRYPT ? 1 : 0;
+                fromRoutes += k.kind() == AutopilotPlanner.Kind.SECRET ? k.crypts() : 0;
+            }
+        }
+        String line = trips > 0 ? trips + " crypt trip(s) planned"
+                : pointsShort <= 0 ? "no crypt trip: the score needs no more points"
+                : s.crypts() + fromRoutes >= AutopilotScore.CRYPT_CAP ? "no crypt trip: the routes left already give the "
+                + Math.max(0, AutopilotScore.CRYPT_CAP - s.crypts()) + " crypt(s) still needed"
+                : waitsOn != null ? "no crypt trip yet: " + waitsOn + " still behind a door or unexplored"
+                : known == 0 ? "no crypt trip: no crypt position is known in a room it can reach"
+                : "no crypt trip: the routes and secrets planned are cheaper";
+        line += String.format(Locale.US, " (tab counts %d, the routes planned give %d, %d known, %.1f point(s) short)",
+                s.crypts(), fromRoutes, known, pointsShort);
+        if (!line.equals(cryptSaid)) {
+            cryptSaid = line;
+            LOGGER.info("[Autopilot] Auto Crypt: {}", line);
+        }
+    }
+
     /** The last step (the prince's tomb) was handed to Auto Clear this run (cryptlast-1203). */
     private static boolean princeFinalGiven;
 
@@ -1154,6 +1259,13 @@ final class Autopilot {
         }
         currentTravel = travelByKey.getOrDefault(p.room(), 0.0);
         currentNodes = 0;
+        if (p.kind() == AutopilotPlanner.Kind.CRYPT && room != null) {
+            AutoCrypt.tried(room.room());
+            cryptsAtBegin = ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance());
+            AutoClearFeature.princeNow(room.name());
+            LOGGER.info(String.format(Locale.US, "[Autopilot] Auto Crypt: going for a tomb in %s (%.1f pt(s) in ~%.1f s, tab"
+                    + " crypts %d)", room.name(), p.gain(), p.seconds(), ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance())));
+        }
         if (p.kind() == AutopilotPlanner.Kind.SECRET && room != null && trapModes.containsKey(p.room())) {
             com.killer560.hub.autotrap.AutoTrap.Mode m = trapModes.get(p.room());
             com.killer560.hub.autotrap.AutoTrap.chooseForRun(room.name(), m);
@@ -1169,6 +1281,7 @@ final class Autopilot {
             case PUZZLE -> "Puzzle";
             case EXPLORE -> "Exploring";
             case KEY -> "Key";
+            case CRYPT -> "Crypt in";
         };
         setHud(verb + " " + displayName(room, p.room()), String.format(Locale.US, "%.1f pts in ~%.0f s - %s", p.gain(),
                 p.seconds(), c.why()));
@@ -1178,6 +1291,7 @@ final class Autopilot {
             case PUZZLE -> Type.PUZZLE;
             case EXPLORE -> Type.EXPLORE;
             case KEY -> Type.KEY;
+            case CRYPT -> Type.CLEAR;   // Auto Clear's tomb step (princeNow)
         };
         if (t == Type.EXPLORE && room != null) {
             explored.add(room.mainTile());
@@ -1216,6 +1330,7 @@ final class Autopilot {
                 case PUZZLE -> "Puzzle";
                 case EXPLORE -> "Explore";
                 case KEY -> "Key";
+                case CRYPT -> "Crypt";
             });
         }
         com.killer560.hub.autoroutes.RunPlan.publish(com.killer560.hub.autoroutes.RunPlan.Source.AUTOPILOT, rooms, tags,
@@ -1256,6 +1371,10 @@ final class Autopilot {
                 failed ? "trip failed:" : "done", current.kind(), current.room(), failed ? "after" : "in", took,
                 current.seconds(), currentTravel, failed ? " - not done, not learned from"
                         : String.format(Locale.US, " | estimate x%.2f of real", current.seconds() / Math.max(0.1, took))));
+        if (current.kind() == AutopilotPlanner.Kind.CRYPT) {
+            LOGGER.info("[Autopilot] Auto Crypt: tomb trip in {} {} - tab crypts {} -> {}", current.room(),
+                    failed ? "not reached" : "done", cryptsAtBegin, ScoreCalculatorFeature.tabCrypts(Minecraft.getInstance()));
+        }
         if (failed) {
             current = null;
             return;
@@ -1441,7 +1560,8 @@ final class Autopilot {
                         into.add(new AutopilotPlanner.Candidate(kind, key,
                                 AutopilotScore.secretGain(s, com.killer560.hub.autoroutes.SecretCoverage.reachable(r.name(), route,
                                 r.secrets(), r.unfound()), party) + AutopilotScore.cryptGain(s, crypts),
-                                kind == AutopilotPlanner.Kind.EXPLORE ? travel : secs, mate, rushIndex));
+                                kind == AutopilotPlanner.Kind.EXPLORE ? travel : secs, mate, rushIndex)
+                                .withCrypts((int) AutopilotScore.cryptGain(s, crypts)));
                     }
                 }
             }
@@ -1458,7 +1578,7 @@ final class Autopilot {
                 goBackNodes.put(key, gb.nodes().size());
                 into.add(AutopilotPlanner.goBack(key, AutopilotScore.secretGain(s, gb.missing(), party)
                         + AutopilotScore.cryptGain(s, crypts), travel, AutopilotEstimates.goBackWork(r.name(), gb.nodes()),
-                        mate, rushIndex));
+                        mate, rushIndex).withCrypts((int) AutopilotScore.cryptGain(s, crypts)));
             }
             if (clears && !r.cleared() && !clearsDone.contains(r.name()) && AutoClearFeature.isMobRoom(layout, r.room())
                     && !com.killer560.hub.autoclear.ChestClearRule.clearedInItsEyes(layout, r.room())) {

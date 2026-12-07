@@ -124,6 +124,9 @@ public final class ScoreCalculator {
         return score < 300 ? "S" : "S+";
     }
 
+    /** Bonus score for the run's first Prince kill. */
+    public static final int PRINCE_BONUS = 1;
+
     public static Result calculate(Inputs in) {
         String floor = in.floor();
         int floorNum = floorNumber(floor);
@@ -158,7 +161,7 @@ public final class ScoreCalculator {
             bonus += 2;
         }
         if (in.princeKilled()) {
-            bonus += 1;
+            bonus += PRINCE_BONUS;
         }
         // The Murkbat (Rekindle) bonus: one per player who got Hypixel's bat line, see BAT_BONUS_CAP.
         bonus += Math.max(0, Math.min(BAT_BONUS_CAP, in.batBonus()));

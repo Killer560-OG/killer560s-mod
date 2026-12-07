@@ -53,7 +53,8 @@ final class AutopilotEstimates {
 
     /** A learned action's key, or null for one that is not learned (a key pickup, an unexplored room, a go-back). */
     static String key(AutopilotPlanner.Candidate c) {
-        return c.goBack() || c.kind() == AutopilotPlanner.Kind.KEY || c.kind() == AutopilotPlanner.Kind.EXPLORE ? null
+        return c.goBack() || c.kind() == AutopilotPlanner.Kind.KEY || c.kind() == AutopilotPlanner.Kind.EXPLORE
+                || c.kind() == AutopilotPlanner.Kind.CRYPT ? null
                 : c.kind() + ":" + c.room();
     }
 

@@ -54,7 +54,8 @@
      "Testkit: the Secret Aura same-tick lever cases clear the aura's run memory first, and the lost warp case accepts a retry that lands on another block of the same tile",
      "Auto Clear: a tick that already carries the Multi Warp mode's cap of warps sends no further hop, and a hop held for your right click starts its landing wait when it is sent.",
      "Secret Aura no longer draws an anticheat flag when your own right click on a block lands in the same tick as its click: your click now goes out one tick later.",
-     "Testkit: the inventory search caret case no longer fails when the world's light behind the chest screen drifts between two screenshots."
+     "Testkit: the inventory search caret case no longer fails when the world's light behind the chest screen drifts between two screenshots.",
+     "Dungeons Autopilot: new Auto Crypt switch (off by default, Solo 300). At the end of a run, while the score is still short of 300, it counts the crypts the tab shows and the crypts its planned routes will kill, and weighs a trip to a crypt or prince tomb it has seen (a Superboom, then the kill) against more secrets by time; it never goes for a crypt once the score is met. Auto Clear's tomb steps wait a tick when your own right click goes out in the same tick, so the Superboom tap no longer draws an anticheat flag."
     ]
    }
   ]
