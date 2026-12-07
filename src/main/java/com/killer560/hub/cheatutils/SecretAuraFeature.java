@@ -685,7 +685,7 @@ public final class SecretAuraFeature {
                                    boolean inBoss, boolean leversAllowed, boolean chestsAllowed) {
         Block block = state.getBlock();
         // The Lights Device's levers, in boss or not (a missed boss latch would read them as room levers).
-        if (block == Blocks.LEVER && DungeonState.isF7OrM7() && com.killer560.hub.lightsdevice.LightsDeviceFeature.isLightsLever(pos)) {
+        if (block == Blocks.LEVER && DungeonState.isF7OrM7() && com.killer560.hub.dungeon.LightsLevers.has(pos)) {
             return null;
         }
         if (inBoss) {

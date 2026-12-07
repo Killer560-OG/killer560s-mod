@@ -32,9 +32,8 @@ public class HelpersTab extends FolderTab {
         // (AutoExperimentsTab#isCheatOnly). The legit build has no such section.
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             tabs.add(new AutoExperimentsTab());
-                // The Fairy Souls walker sits beside Fairy Souls, and the Chocolate Factory clicker beside it.
+                // The Fairy Souls walker sits beside Fairy Souls.
             tabs.add(new AutoFairySoulsTab());
-            tabs.add(new AutoChocolateFactoryTab());
             tabs.add(new InventoryWalkTab());
         }
         return tabs;

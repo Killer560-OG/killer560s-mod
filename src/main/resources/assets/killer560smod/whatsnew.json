@@ -17,7 +17,8 @@
      "Auto Quiz now presses the answer two ticks after you land in the room instead of seven: it no longer waits out the teleport settle, only the one quiet tick after the server moves you.",
      "Leap Menu has a new Show Who Is In Core switch: Only Show Players In Core (section 4) hides leap targets who are not in the core, and Highlight Core Quadrant draws a faint outline on the screen quadrant of each player already in core.",
      "Under the hood: the dungeon room scanner (the map grid, room groups, dummy levers and the Chunk Cache) now lives in the dungeon library, another step toward picking your own features; nothing changes in game.",
-     "Under the hood: the mod menu now opens in a jar built without the full feature set; nothing changes in a full jar."
+     "Under the hood: the mod menu now opens in a jar built without the full feature set; nothing changes in a full jar.",
+     "Under the hood: Map Cycler, Lights Device, Terminal Aura, Auto GFS, Auto Ult and Auto Chocolate Factory are now their own modules and can be left out of a build; nothing changes for players."
     ]
    }
   ]

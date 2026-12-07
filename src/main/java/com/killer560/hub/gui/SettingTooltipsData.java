@@ -47,11 +47,6 @@ final class SettingTooltipsData {
         d.put("rush style", "Compact is one row a room; Detailed lists each room's door down, last mob, pickup, opened and room total.");
         d.put("rush to chat", "When the Blood door opens, sends you the rush's room times as one chat line (only you see it).");
         d.put("kick rejoin timer", "Kicked out of SkyBlock into a Hypixel lobby, Hypixel makes you wait 60 seconds to rejoin: a HUD counts it down and a title says when you can.");
-        d.put("map cycler", "Re-rolls the dungeon (/joininstance, as its creator) until Blood is at most Max Rooms Before Blood rooms from the Entrance, then stops with a sound. It works only in the Entrance room before the run starts, and stops for good once the run starts. Start or stop it with /roomcycle or Cycle Keybind (cheat build only).");
-        d.put("map cycler/max rooms before blood", "Keep a map once the rooms you must open to reach Blood are at most this: the rooms on the door path from the Entrance to Blood, not counting the Entrance, the Fairy or Blood (a 2x2 or L room is one room). While part of the map is unseen, a map is kept when what it shows proves Blood can be no farther than this; a map not proven within this by the end of the creation cooldown is re-rolled 1 s after it ends, unless Keep Chance keeps it (F7).");
-        d.put("map cycler/keep chance (f7)", "An F7 map not proven within Max Rooms Before Blood by the end of the creation cooldown is kept when it is at least this likely to be within it, else re-rolled. The chance comes from 454 real F7 floors: how many rooms before Blood each had, by the wither and blood doors the map showed before the start, kept to what this map proves. On those floors at 90% and a limit of 5, about 1 kept map in 11 turned out longer. 100% keeps only proven maps. Other floors have too few floors for an estimate yet: there an unproven map is always re-rolled.");
-        d.put("map cycler/max re-rolls (0 = no limit)", "Stops after this many re-rolls without a map. 0 keeps going until one is found or you stop it.");
-        d.put("map cycler/cycle keybind", "A key that starts or stops cycling, like /roomcycle.");
         d.put("creation cooldown", "Shows how long until Hypixel lets you create another dungeon (30 s after you enter one).");
         d.put("show on all islands", "Also shows the Creation Cooldown outside dungeons, anywhere on Skyblock.");
         d.put("only in green room", "In a dungeon, shows the Creation Cooldown only while you are in the green Entrance room.");
@@ -902,7 +897,6 @@ final class SettingTooltipsData {
         d.put("override class", "Left click cycles the class given to the typed IGN, right click goes back.");
         d.put("add override", "Saves the typed IGN with the chosen class.");
         d.put("terminal triggerbot", "Cheat build: opens the terminal your crosshair is on during F7/M7 P3.");
-        d.put("terminal aura", "Cheat build: opens any terminal in range during F7/M7 P3.");
         d.put("ground only", "Cheat build: only opens terminals while you're on the ground.");
         d.put("leap delay", "Cheat build: Terminal Aura waits after you leap before opening terminals.");
         d.put("pause on movement keys", "Cheat build: Terminal Aura holds off while you hold a movement key "
@@ -1274,23 +1268,14 @@ final class SettingTooltipsData {
         d.put("pause while sneaking", "Stops Secret Aura while you hold sneak.");
         d.put("skull range", "How close a Wither Essence skull or Redstone Key must be to be clicked, 2.1 to 4.5 blocks from your eyes to the edge of the block (default 4.5).");
         d.put("click cooldown", "Minimum time between Secret Aura clicks, 50-2000 ms.");
-        d.put("auto gfs", "Runs /gfs to refill dungeon items from your sacks when you run low, asking only for what tops the stack off (cheat build only).");
         d.put("spirit leaps", "Lets Auto GFS refill Spirit Leaps (up to 16).");
         d.put("superboom tnt", "Lets Auto GFS refill Superboom TNT (up to 64).");
         d.put("inflatable jerry", "Lets Auto GFS refill Inflatable Jerries (up to 64).");
         d.put("skip if none in inventory", "Auto GFS only refills items you already carry.");
         d.put("refill below", "Auto GFS refills an item when you hold less than this percent of a stack, 5-95%.");
         d.put("check every", "How often Auto GFS checks your inventory, in seconds (5-60).");
-        d.put("auto ult", "Uses your class Ultimate on chosen F7/M7 boss lines (cheat build only).");
-        d.put("auto ult/mage", "Auto Ult fires while you are playing Mage.");
-        d.put("auto ult/tank", "Auto Ult fires while you are playing Tank (on by default).");
-        d.put("auto ult/healer", "Auto Ult fires while you are playing Healer (on by default). Wish On Clear needs it too.");
-        d.put("auto ult/archer", "Auto Ult fires while you are playing Archer.");
-        d.put("auto ult/berserker", "Auto Ult fires while you are playing Berserker.");
-        d.put("auto ult/wish on clear", "Healer only: during the clear, uses Wish when a teammate's health on the sidebar turns red. It tries once, then waits for Hypixel to say Wish is ready again (or for the cooldown Hypixel names), so it never keeps trying while Wish is on cooldown.");
         d.put("on maxor enraged", "Auto Ult fires when the Maxor is enraged message appears.");
         d.put("on goldor factory destroyed", "Auto Ult fires when Goldor says you destroyed the factory.");
-        d.put("auto chocolate factory", "Clicks for you while the Chocolate Factory menu is open (cheat build only).");
         d.put("click cookie", "Auto Chocolate Factory clicks the big chocolate item each action.");
         d.put("buy best upgrade", "Buys the upgrade with the best chocolate-per-second value once you can afford it.");
         d.put("claim stray rabbits", "Clicks stray rabbits in the factory menu when they appear.");
@@ -1382,18 +1367,6 @@ final class SettingTooltipsData {
         d.put("p3 levers", "Flicks every P3 lever (S1 to S4, two each) once, as soon as it is in reach.");
         d.put("s2 levers early", "Also flicks S2's two levers before S2 opens.");
         d.put("secret aura/boss lever chat feedback", "Posts a local chat line for every P3 lever flicked here.");
-        // Lights Device (its own cheat tab since 2026-10-15, out of In Boss)
-        d.put("lights device/lights aura", "Flicks the F7/M7 P3 S2 Lights device's six levers for you when they are in range, each at most once a run. Its own feature: Secret Aura and In Boss never touch these levers (cheat build only).");
-        d.put("lights device/pre-flick before s2", "Before S2 opens, flicks each unlit Lights lever once in range, so the device is lit when the section opens.");
-        d.put("lights device/finish when s2 opens", "After S1 is cleared, flicks an unlit Lights lever (the last one completes the device), or, with all six already lit, one lever to make the device register.");
-        d.put("lights device/aura range", "How far the Aura reaches, 2.1-4.5 blocks from your eyes to the edge of the lever. Checked again the moment each flick is sent.");
-        d.put("lights device/aura cooldown", "Least time between two Aura flicks, 50-1000 ms (50 ms is one a game tick). Each gap varies a little, the average is what you set; a lever must also be in range for one gap before its first flick.");
-        d.put("lights device/aura swing hand", "Plays your arm swing each time the Aura flicks a lever.");
-        d.put("lights device/chat feedback", "Posts a local chat line for every lever the Aura flicks.");
-        d.put("lights device/lights triggerbot", "Flicks only the Lights lever your crosshair is on, by the same device rules (unlit levers before S2, then the finishing or activating flick), never moves your camera (cheat build only).");
-        d.put("lights device/triggerbot delay", "How long your crosshair must stay on a lever before it is flicked, 0-500 ms. Flicks go out on the game tick, so it rounds up to whole 50 ms ticks.");
-        d.put("lights device/triggerbot cooldown", "The least time between two Triggerbot flicks, 0-2000 ms.");
-        d.put("lights device/triggerbot swing hand", "Plays your arm swing each time the Triggerbot flicks a lever.");
         // Thorn
         d.put("spirit bear hud", "Shows Spirit Bear kill progress, spawn countdown and status in the F4/M4 boss.");
         d.put("show overkill", "Adds an Overkill line under the Spirit Bear HUD for wasted spirit kills.");
@@ -1779,7 +1752,6 @@ final class SettingTooltipsData {
         d.put("menu theme", "Default keeps this overlay's own look. Or draw it in one of the menu's themes: Amber, Dark, Light, Ocean, Green, Custom, or any theme you saved. Left click goes forward, right click back.");
         d.put("start button menu theme", "Default keeps the Start buttons' own look. Or draw them in one of the menu's themes, including any you saved.");
         // ---- Levers in the boss (Secret Aura tab) ----
-        d.put("lights device", "Chooses which lights-device levers get flicked, and when (cheat build only).");
         d.put("section levers", "Also flicks the levers that open each P3 section (cheat build only).");
         d.put("timing & range", "Sets how far the boss-lever flicking reaches and how long it waits between flicks (cheat build only).");
 
@@ -2315,10 +2287,6 @@ final class SettingTooltipsData {
         d.put("teammate highlight/line width", "Thickness of the box outline, 1-10.");
         d.put("teammate highlight/range", "Only teammates within this many blocks (5-128) are highlighted.");
         d.put("teammate highlight/through walls", "Cheat build: highlights teammates through walls.");
-        d.put("terminal aura/range", "Cheat build: how close a terminal must be to be opened, 0.5 to 4.5 blocks from your eyes to the edge of its hitbox; red past 3.0, the furthest measured without a Reach flag.");
-        d.put("terminal aura/delay", "Cheat build: minimum time between two terminal opens, 0-2000 ms.");
-        d.put("terminal aura/turn to terminal", "Cheat build, on by default: turns your body (never your camera) to a terminal you are not looking at for the one tick it clicks.");
-        d.put("terminal aura/aura fov", "Cheat build: only terminals within this angle of where you look are opened, 10 to 360 degrees (Any).");
         d.put("terminal solver/numbers", "Highlights the next two panes to click in the 'Click in order!' terminal.");
         d.put("terminal triggerbot/delay", "Cheat build: how long your crosshair must stay on a terminal before it opens, 0-1000 ms.");
         d.put("terminal triggerbot/cooldown", "Cheat build: minimum time between two terminal opens, 0-2000 ms.");
@@ -2506,9 +2474,6 @@ final class SettingTooltipsData {
         d.put("breaker aura/choose breaker aura config", "Picks which picked-blocks config is active, or creates and deletes configs (cheat build only).");
         d.put("breaker aura/open breaker aura folder", "Opens the folder holding your Breaker Aura configs so you can share them.");
         d.put("breaker aura/reload breaker aura picks", "Re-reads the active config from disk. Same as /breakeraura reload.");
-        d.put("auto chocolate factory/min delay", "Shortest random wait between Auto Chocolate Factory clicks, 50-1500 ms (cheat build only).");
-        d.put("auto chocolate factory/max delay", "Longest random wait between Auto Chocolate Factory clicks, 50-1500 ms (cheat build only).");
-        d.put("auto gfs/dungeons & kuudra only", "Only sends /gfs in Catacombs dungeons or Kuudra fights.");
         d.put("blood camp/show overlay", "Draws the predicted landing box and countdown over each blood mob.");
         d.put("blood camp/kill popup", "Shows a KILL popup just before the Watcher's final move.");
         d.put("blood camp/kill popup lead", "Ticks before the predicted move that the popup switches to KILL, 0-20.");

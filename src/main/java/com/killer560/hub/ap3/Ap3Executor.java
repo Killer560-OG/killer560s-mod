@@ -1345,7 +1345,8 @@ public final class Ap3Executor {
             termAuraByFeature = false;
         }
         if (termAuraScreen == null && now instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>
-                && com.killer560.hub.terminalaura.TerminalAuraFeature.clickedWithinMs(1000L)) {
+                && com.killer560.hub.util.AutoHooks.termAura != null
+                && com.killer560.hub.util.AutoHooks.termAura.clickedWithinMs(1000L)) {
             // Terminal Aura clicked a stand while he walked (ap3auralook-1116, "My auras can never affect my movement"): the
             // terminal it opened must not stop the route, so the walk carries on under it like a Term Aura node's.
             termAuraScreen = now;
@@ -3883,10 +3884,9 @@ public final class Ap3Executor {
             termAuraFinish(player);
             return;
         }
-        com.killer560.hub.terminalaura.TerminalAuraConfig ta = com.killer560.hub.terminalaura.TerminalAuraConfig.getInstance();
-        com.killer560.hub.terminalaura.TerminalAuraFeature.Target t =
-                com.killer560.hub.terminalaura.TerminalAuraFeature.nearest(client, player, ta.getRange());
-        boolean turn = t != null && !t.lookHits() && ta.isTurnToTerminal();
+        com.killer560.hub.util.AutoHooks.TermAura ta = com.killer560.hub.util.AutoHooks.termAura;
+        com.killer560.hub.util.AutoHooks.TermTarget t = ta == null ? null : ta.nearest(client, player);
+        boolean turn = t != null && !t.lookHits() && ta.turnToTerminal();
         if (turn && strafeLock) {
             return; // the sent yaw is still gliding back after a Sent-Yaw align: the turn would not be what goes out
         }
@@ -3905,7 +3905,7 @@ public final class Ap3Executor {
         }
         termAuraTurnTick = -1L;
         if (turn) {
-            float[] aim = com.killer560.hub.terminalaura.TerminalAuraFeature.aimAt(player, t.stand());
+            float[] aim = ta.aimAt(player, t.stand());
             beginAim(player, true);
             aimBody(player, node, aim[0], aim[1]);
             termAuraTurnTick = tickCounter;
@@ -3925,8 +3925,8 @@ public final class Ap3Executor {
         actSentTick = termAuraSentTick = tickCounter;
         net.minecraft.world.entity.decoration.ArmorStand stand = termAuraStand;
         termAuraStand = null;
-        if (stand != null && !com.killer560.hub.terminalaura.TerminalAuraFeature.clickNow(client, player, stand,
-                com.killer560.hub.terminalaura.TerminalAuraConfig.getInstance().getRange())) {
+        com.killer560.hub.util.AutoHooks.TermAura ta = com.killer560.hub.util.AutoHooks.termAura;
+        if (stand != null && !(ta != null && ta.clickNow(client, player, stand))) {
             LOGGER.info("[AP3] Term Aura: click not sent - stand alive={} removed={}, {} blocks from the eye",
                     stand.isAlive(), stand.isRemoved(), String.format(java.util.Locale.ROOT, "%.2f",
                             Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(player.getEyePosition(),

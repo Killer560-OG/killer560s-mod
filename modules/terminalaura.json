@@ -1,0 +1,22 @@
+{
+  "id": "terminalaura",
+  "name": "Terminal Aura",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "terminalaura"
+    ],
+    "classes": [
+      "gui/tab/TerminalAuraTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.terminalaura.TerminalAuraModule"
+}

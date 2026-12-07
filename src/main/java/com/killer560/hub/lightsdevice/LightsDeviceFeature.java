@@ -55,11 +55,7 @@ public final class LightsDeviceFeature {
     private static final Logger LOGGER = ModLog.get("killer560smod-lightsdevice");
     private static final String CHAT_TAG = "Lights Device";
 
-    private static final List<BlockPos> LIGHTS_LEVERS = List.of(
-            new BlockPos(62, 136, 142), new BlockPos(58, 136, 142),   // top corners
-            new BlockPos(60, 135, 142), new BlockPos(60, 134, 142),   // middle
-            new BlockPos(62, 133, 142), new BlockPos(58, 133, 142));  // bottom corners
-    private static final Set<BlockPos> LIGHTS_SET = Set.copyOf(LIGHTS_LEVERS);
+    private static final List<BlockPos> LIGHTS_LEVERS = com.killer560.hub.dungeon.LightsLevers.ALL;
     private static final String ACTIVATION_REASON = "all lit, one activation flick";
     private static final int HISTORY = 32;
 
@@ -102,7 +98,7 @@ public final class LightsDeviceFeature {
 
     /** One of the device's six levers. Secret Aura and its Triggerbot leave these alone in F7/M7 ({@link #isLightsLever}). */
     public static boolean isLightsLever(BlockPos pos) {
-        return LIGHTS_SET.contains(pos);
+        return com.killer560.hub.dungeon.LightsLevers.has(pos);
     }
 
     // Tick

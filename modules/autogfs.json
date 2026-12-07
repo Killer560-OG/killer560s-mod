@@ -1,0 +1,22 @@
+{
+  "id": "autogfs",
+  "name": "Auto GFS",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "cheatutils/AutoGfsFeature",
+      "cheatutils/AutoGfsModule",
+      "gui/tab/AutoGfsTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.cheatutils.AutoGfsModule"
+}

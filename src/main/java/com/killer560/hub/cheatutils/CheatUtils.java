@@ -38,13 +38,12 @@ public final class CheatUtils {
         com.killer560.hub.blink.BlinkCharge.addShotTickHook(SecretAuraFeature::tick);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("CheatUtils", client -> {
             SecretAuraFeature.tick(client);
-            AutoUltFeature.tick(client);
-            ChocolateFactoryFeature.tick(client);
+            CheatUtilsGroup.start(client);
         }));
         // These two send no interactions: an ESP that only draws, and a GFS that sends a chat command.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CheatUtils", client -> {
             WitherEspFeature.tick(client);
-            AutoGfsFeature.tick(client);
+            CheatUtilsGroup.end(client);
         }));
         // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line via ALLOW_GAME and re-add their own
         // copy to ChatComponent, which Fabric listeners never see. Triggers are anchored server-format lines.
@@ -58,8 +57,7 @@ public final class CheatUtils {
             return;
         }
         WitherEspFeature.onChat(plain);
-        AutoGfsFeature.onChat(plain);
-        AutoUltFeature.onChat(plain);
+        CheatUtilsGroup.chat(plain);
     }
 
     /** Connected to p3sim.net (the boss-practice server). Shared by features that hide on it. */

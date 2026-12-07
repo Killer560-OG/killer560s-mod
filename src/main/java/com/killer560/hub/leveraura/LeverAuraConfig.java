@@ -87,15 +87,41 @@ public final class LeverAuraConfig {
             // they ran under (already migrated above when the file is older still), move there once.
             migrateLights = o.has("lightsPreFlick") || o.has("lightsFinish");
             if (migrateLights) {
-                com.killer560.hub.lightsdevice.LightsDeviceConfig.migrateFromLeverAura(
-                        ConfigJson.getBool(o, "lightsPreFlick", true), ConfigJson.getBool(o, "lightsFinish", true),
-                        com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isAuraBossLevers(),
-                        cfg.range, cfg.cooldownMs, cfg.swingHand, cfg.chatFeedback);
+                boolean preFlick = ConfigJson.getBool(o, "lightsPreFlick", true);
+                boolean finish = ConfigJson.getBool(o, "lightsFinish", true);
+                boolean inBoss = com.killer560.hub.cheatutils.CheatUtilsConfig.getInstance().isAuraBossLevers();
+                double range = cfg.range;
+                int cooldownMs = cfg.cooldownMs;
+                boolean swing = cfg.swingHand;
+                boolean chat = cfg.chatFeedback;
+                oldLights = m -> m.take(preFlick, finish, inBoss, range, cooldownMs, swing, chat);
+                if (lightsMigration != null) {
+                    lightsMigration(lightsMigration);
+                }
             }
         }
         instance = cfg;
         if (migrateEnabled || migrateLights) {
             cfg.save(); // drops the old "enabled" and Lights keys, so each is migrated once
+        }
+    }
+
+    /** Lights Device takes the Lights options of a file from before it was its own feature. */
+    public interface LightsMigration {
+        void take(boolean preFlick, boolean finish, boolean inBossOn, double range, int cooldownMs, boolean swingHand,
+                  boolean chatFeedback);
+    }
+
+    private static LightsMigration lightsMigration;
+    /** Old options read before Lights Device registered; without it they are dropped. */
+    private static java.util.function.Consumer<LightsMigration> oldLights;
+
+    public static void lightsMigration(LightsMigration taker) {
+        lightsMigration = taker;
+        if (oldLights != null) {
+            java.util.function.Consumer<LightsMigration> hand = oldLights;
+            oldLights = null;
+            hand.accept(taker);
         }
     }
 

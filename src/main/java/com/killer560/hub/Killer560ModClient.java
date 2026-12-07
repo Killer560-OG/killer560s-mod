@@ -254,8 +254,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.itemrarity.ItemRarityFeature.register();
         com.killer560.hub.cheatutils.CheatUtils.register();
         com.killer560.hub.leveraura.LeverAuraFeature.register();
-        com.killer560.hub.lightsdevice.LightsDeviceFeature.register();
-        com.killer560.hub.terminalaura.TerminalAuraFeature.register();
         com.killer560.hub.terminaltrigger.TerminalTriggerbotFeature.register();
         com.killer560.hub.witherdragons.RelicHelpersFeature.register();
         com.killer560.hub.autoroutes.AutoRoutesFeature.register();
@@ -333,7 +331,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.dungeonqueue.DungeonQueueFeature.register();
         com.killer560.hub.creationcooldown.CreationCooldownFeature.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            com.killer560.hub.mapcycler.MapCyclerFeature.register();
         }
         HudElementRegistry.register(com.killer560.hub.creationcooldown.CreationCooldownFeature.HUD);
         com.killer560.hub.qol.CalculatorFeature.register();

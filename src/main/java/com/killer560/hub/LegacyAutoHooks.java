@@ -148,9 +148,6 @@ final class LegacyAutoHooks {
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),
                     v -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().setEnabled(v),
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().save());
-            ModuleKeybinds.addExtra(ModuleKeybinds.MAP_CYCLER_RUN_ID, "Map Cycler", "Cycle Keybind",
-                    () -> com.killer560.hub.mapcycler.MapCyclerFeature.isRunning(),
-                    v -> com.killer560.hub.mapcycler.MapCyclerFeature.setRunning(v), () -> { });
             ModuleKeybinds.oldBind = () -> com.killer560.hub.autosecret.DungeonsAutopilot.takeOldBind();
         }
 

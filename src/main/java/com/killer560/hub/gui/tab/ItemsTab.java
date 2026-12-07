@@ -58,7 +58,6 @@ public class ItemsTab extends FolderTab {
             tabs.add(new AutoSellTab());
             tabs.add(new AutoAnvilTab());
             tabs.add(new AutoHarpTab());
-            tabs.add(new AutoGfsTab());
             tabs.add(new BazaarFlipTab());
         }
         return tabs;

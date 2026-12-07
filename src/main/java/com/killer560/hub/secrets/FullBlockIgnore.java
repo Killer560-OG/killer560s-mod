@@ -128,7 +128,7 @@ public final class FullBlockIgnore {
         // Lights Device: Solve Levers Only (its own switch): the device's other levers keep the vanilla shape.
         if (kind == Kind.LEVER && cfg.isLightsSolveOnly() && pos.getZ() == 142 && pos.getX() >= 58 && pos.getX() <= 62
                 && pos.getY() >= 133 && pos.getY() <= 136 && DungeonState.isF7OrM7()
-                && !com.killer560.hub.lightsdevice.LightsDeviceFeature.isLightsLever(pos)) {
+                && !com.killer560.hub.dungeon.LightsLevers.has(pos)) {
             return true;
         }
         if (!cfg.isIgnoreUseless()) return false;

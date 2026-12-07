@@ -50,6 +50,7 @@
       "relay/RelayAuth",
       "relay/RelayEndpoint",
       "routes/AsyncFileWriter",
+      "terminalaura/TerminalStands",
       "witherdragons/ServerTickClock"
     ]
   },

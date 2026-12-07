@@ -278,6 +278,27 @@ come out of `MenuCategories`, the folder tab (`HudElementsTab`, `DisplayTab`, `G
   `killer560smod:module` entrypoints. Testkit `1206-module-alone` boots a `-Pmodules=core,<id>` jar and builds its cards
   (SKIP on a full jar).
 
+## Cheat cards with small hooks (modsplit-cheat2b-1207)
+
+Six more cheat cards are modules (all require core + legacy): `mapcycler`, `lightsdevice`, `terminalaura`, and three members
+of the Cheat Utils group claimed by class, `autogfs`, `autoult`, `autochocolate` (their feature, module and tab classes; the
+group's shared settings stay in `CheatUtilsConfig`).
+
+- Cheat Utils group: a member that is a module calls `CheatUtilsGroup.join(startTick, endTick, chat)`; its start tick
+  still runs inside the group's one listener, right after Secret Aura's, so the order of the tick's interactions is unchanged.
+- Map Cycler: its run key (`ctx.keybindExtra`) and the `roomcycle` search row (`ctx.searchCommand`) left `LegacyAutoHooks`
+  and `SearchCommands`.
+- Lights Device: the six lever positions are `dungeon/LightsLevers`, so Secret Aura, Secret Triggerbot and
+  Full Block Ignore skip them in every jar. A Lever Aura file from before the split hands its Lights options to
+  `LeverAuraConfig.lightsMigration(taker)`; options read before the module registered are kept until it does, and dropped
+  without it.
+- Terminal Aura: AP3's Term Aura node asks `AutoHooks.termAura` (null = the node finds no terminal);
+  `terminalaura/TerminalStands` (stand math, Minecraft classes only) is claimed by core for AP3 and Terminal Triggerbot.
+- Still in legacy, and what each needs first: Secret Aura (called by Auto Clear, Auto Secret, Auto Routes, four auto puzzles,
+  Secret Triggerbot and Auto Close Chest: a service of about ten questions), Auto Sell with Quick Drop (Inventory Sorter's
+  Clean drives six of its methods), Auto Mask (I4 Auto Mask drives `MaskSwapper` and its `Target` enum), Bazaar Flip (AH Flip,
+  Bazaar Advisor, Calculator and the profit screens), Dungeon Breaker, Door Helpers and Experiments (5 to 19 outside users).
+- Testkit 1206-modules-cheat2.
 ## The menu without the feature set (modsplit-coremenu-1206)
 
 Core's menu names no feature tab, so a jar without legacy opens it (`-Pmodules=core` shows Home and Profiles). Ownership:

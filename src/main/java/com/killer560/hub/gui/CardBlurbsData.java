@@ -35,7 +35,6 @@ final class CardBlurbsData {
         d.put("AccessoryAdvisorTab", "Next accessory to buy.");
         d.put("ChestValueTab", "Coins in an open chest.");
         d.put("CraftCostTab", "Bazaar cost of a recipe.");
-        d.put("LightsDeviceTab", "F7 lights aura and trigger.");
         d.put("DiscordRpcTab", "Shows the mod on Discord.");
         d.put("AutoUpdateTab", "Installs new mod versions.");
         d.put("BanReportTab", "Opt-in: reports a Hypixel ban to staff.");
@@ -131,8 +130,6 @@ final class CardBlurbsData {
         d.put("AutoSimonSaysTab", "Simon Says automation.");
         d.put("AutoTerminalTab", "Clicks terminals for you.");
         d.put("AutoTrapTab", "Plays your trap-room routes.");
-        d.put("AutoUltTab", "Uses your Ultimate on boss lines.");
-        d.put("MapCyclerTab", "Re-rolls long maps.");
         d.put("BreakerAuraTab", "Breaks picked boss blocks.");
         d.put("DungeonBreakerTab", "Breaker secret guard.");
         d.put("FastLeapTab", "Leaps without the menu.");
@@ -145,7 +142,6 @@ final class CardBlurbsData {
         d.put("LeftClickSecretsTab", "Left click opens a secret.");
         d.put("LeverAuraTab", "Flicks every P3 lever (S1 to S4).");
         d.put("SecretAuraTab", "Clicks nearby secrets for you.");
-        d.put("TerminalAuraTab", "Opens terminals in range.");
         d.put("TerminalTriggerbotTab", "Opens the aimed terminal.");
         d.put("RelicHelpersTab", "M7 relic timer, cauldrons and times.");
         d.put("CustomScoreboardTab", "A styled sidebar.");
@@ -194,7 +190,6 @@ final class CardBlurbsData {
         d.put("AutoAnvilTab", "Combines enchant books at the anvil.");
         d.put("AutoHarpTab", "Plays Melody's Harp for you.");
         d.put("HarpHelperTab", "Harp keys and a tracker.");
-        d.put("AutoGfsTab", "Refills dungeon items from sacks.");
         d.put("AutoSellTab", "Sells your sell list on its own.");
         d.put("BazaarFlipTab", "Buy and sell flips.");
         d.put("AhFlipperTab", "Finds underpriced BINs on the AH.");
@@ -224,7 +219,6 @@ final class CardBlurbsData {
         d.put("SmoothTeleportTab", "Glides the camera.");
         d.put("TrajectoriesTab", "Bow, shortbow and pearl flight paths.");
         d.put("WaypointRoutesTab", "Ordered area waypoints.");
-        d.put("AutoChocolateFactoryTab", "Clicks the factory.");
         d.put("AutoExperimentsTab", "Plays Experiments.");
         d.put("AutoFairySoulsTab", "Walks to and clicks every soul.");
         d.put("ProfilesTab", "Save, switch and share settings.");

@@ -1,8 +1,11 @@
 package com.killer560.hub.util;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.BooleanSupplier;
@@ -60,6 +63,25 @@ public final class AutoHooks {
         void used(LocalPlayer player, InteractionHand hand);
     }
 
+    /** Terminal Aura as AP3's Term Aura node drives it, with the aura's own range and settings. */
+    public interface TermAura {
+        boolean clickedWithinMs(long ms);
+
+        /** The nearest terminal stand in range, or null. */
+        TermTarget nearest(Minecraft client, Player player);
+
+        boolean turnToTerminal();
+
+        float[] aimAt(Player player, ArmorStand stand);
+
+        boolean clickNow(Minecraft client, Player player, ArmorStand stand);
+    }
+
+    public record TermTarget(ArmorStand stand, boolean lookHits) {
+    }
+
+    /** Null without Terminal Aura: a Term Aura node finds no terminal. */
+    public static TermAura termAura;
     /** Streamer Mode's Disable Cheats: no automated action goes out at all. */
     public static BooleanSupplier cheatsDisabled = () -> false;
     /** The last input and sprint state that left the connection hold no movement. */

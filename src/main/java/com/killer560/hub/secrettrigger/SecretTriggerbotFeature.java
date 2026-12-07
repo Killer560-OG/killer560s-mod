@@ -199,7 +199,7 @@ public final class SecretTriggerbotFeature {
         if (isChest(block)) return true;
         if (block == Blocks.LEVER) {
             // The S2 Lights levers belong to the Lights Device's own Triggerbot.
-            if (DungeonState.isF7OrM7() && com.killer560.hub.lightsdevice.LightsDeviceFeature.isLightsLever(pos)) return false;
+            if (DungeonState.isF7OrM7() && com.killer560.hub.dungeon.LightsLevers.has(pos)) return false;
             // Dummy levers are no secret.
             if (com.killer560.hub.secrets.DummyLevers.isDummy(pos)) return false;
             return roomName == null || !NO_LEVER_ROOMS.contains(roomName);

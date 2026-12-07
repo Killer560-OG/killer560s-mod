@@ -494,7 +494,6 @@ public final class ProfileManager {
                 com.killer560.hub.experiments.ExperimentsConfig::load,
                 com.killer560.hub.luck.LuckConfig::load,
                 com.killer560.hub.fastleap.FastLeapConfig::load,
-                com.killer560.hub.mapcycler.MapCyclerConfig::load,
                 com.killer560.hub.fastleap.I4LeapConfig::load,
                 com.killer560.hub.fullbright.FullbrightConfig::load,
                 com.killer560.hub.packdisabler.PackDisablerConfig::load,
@@ -569,8 +568,6 @@ public final class ProfileManager {
                 com.killer560.hub.trajectories.TrajectoriesConfig::load,
                 com.killer560.hub.leveraura.LeverAuraConfig::load,
                 // After LeverAuraConfig: an old In Boss file's Lights keys migrate into this one as that loads.
-                com.killer560.hub.lightsdevice.LightsDeviceConfig::load,
-                com.killer560.hub.terminalaura.TerminalAuraConfig::load,
                 com.killer560.hub.terminaltrigger.TerminalTriggerbotConfig::load,
                 com.killer560.hub.witherdragons.RelicHelpersConfig::load,
                 com.killer560.hub.autoroutes.AutoRoutesConfig::load,
