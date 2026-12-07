@@ -356,6 +356,7 @@ public final class AutoClearFeature {
                 + " after it was asked", p.spentNs / 1e6, p.clientNs / 1e6, waited);
         if (r == Boolean.FALSE) {
             noExitStands.add(p.stand);
+            coverIds = null;   // a plan made before this answer may still hold the block
             int more = addPocket(p);
             LOGGER.info("[AutoClear] no way out of {}: no warp, walk or warp chain from it leads back to {} ({}) - never landing"
                     + " there{}", p.stand.toShortString(), p.from.toShortString(), ms,
@@ -421,6 +422,34 @@ public final class AutoClearFeature {
             }
         }
         return false;
+    }
+
+    /**
+     * Asks the way out of the next few blocks of the room plan each tick, so a later trip onto one finds the answer
+     * waiting instead of standing a tick for it. Only once the room has its anchor and a live plan.
+     */
+    private static void exitAskAhead(Minecraft client, LocalPlayer player) {
+        if (exitAnchor == null || coverIds == null) {
+            return;
+        }
+        int asked = 0;
+        for (int i = 0; i < coverSpots.size() && asked < EXIT_ASK_PER_TICK; i++) {
+            BlockPos b = coverSpots.get(i);
+            if (!exitChecked.contains(b) && !noExitStands.contains(b)) {
+                noExit(client, player, b);
+                exitAskedAhead++;
+                asked++;
+            }
+        }
+    }
+
+    private static final int EXIT_ASK_PER_TICK = 2;
+
+    private static int exitAskedAhead = 0;
+
+    /** For the testkit: plan blocks whose way out was asked ahead of their trip, this session. */
+    public static int exitAskedAhead() {
+        return exitAskedAhead;
     }
 
     /** For the testkit: stand blocks of this room found to have no way back out. */
@@ -885,6 +914,7 @@ public final class AutoClearFeature {
         if (!running) {
             return;
         }
+        exitAskAhead(client, player);
         if (!AutoClearConfig.getInstance().isEnabled()) {
             stop("Auto Clear was switched off");
             return;
@@ -4614,7 +4644,7 @@ public final class AutoClearFeature {
             return;
         }
         if (exitPending(spot)) {
-            if (!spot.equals(exitHeld)) {
+            if (!spot.equals(exitHeld) && !noExitStands.contains(spot)) {   // refused just now: nothing to wait for
                 LOGGER.info("[AutoClear] trip onto {} waits for its way-out check", spot.toShortString());
             }
             exitHeld = spot;
