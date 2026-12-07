@@ -228,6 +228,13 @@ public final class InventorySorterExecutor {
         if (layout.usesStorage()) {
             storage = new InvSortStorage(layout);
             storage.plan(client);
+            // What storage cannot supply is known now: the first /gfs goes out before the first storage visit and the next
+            // ones between visits, 1 s apart (invsort-gfs-1202); the recount after storage asks for the rest.
+            Map<String, Integer> early = InventorySorterConfig.getInstance().isFetchSacks()
+                    && com.killer560.hub.util.SackCommands.available(client) ? storage.earlyAsks(client) : Map.of();
+            if (!early.isEmpty()) {
+                sacks = new InvSortSacks(layout, early);
+            }
             if (storage.hasWork()) {
                 setState(State.STORAGE);
             } else {
@@ -240,11 +247,13 @@ public final class InventorySorterExecutor {
 
     /** Storage is done: what no storage page held is asked of the sacks (Fetch Missing From Sacks), else the sort. */
     private static void afterStorage(Minecraft client) {
-        Map<String, Integer> lacking = InventorySorterConfig.getInstance().isFetchSacks() && storage != null
+        Map<String, Integer> lacking = sacks == null && InventorySorterConfig.getInstance().isFetchSacks() && storage != null
                 && com.killer560.hub.util.SackCommands.available(client)
                 ? InvSortSacks.shortfall(targetLayout, client.player.getInventory()) : Map.of();
         if (!lacking.isEmpty()) {
-            sacks = new InvSortSacks(lacking);
+            sacks = new InvSortSacks(targetLayout, lacking);
+        }
+        if (sacks != null) {
             setState(State.SACKS);
         } else {
             setState(State.WAIT_SCREEN);
@@ -376,6 +385,9 @@ public final class InventorySorterExecutor {
                 if (state == State.IDLE) {
                     return; // gave up waiting for a still tick
                 }
+                if (sacks != null && sacks.pump(client, mayClick && storage.atSafePoint(client))) {
+                    return; // a /gfs went out between two menus: the storage step waits one tick
+                }
                 InvSortStorage.Result r = storage.tick(client, mayClick);
                 if (r == InvSortStorage.Result.FAILED) {
                     stop(storage.failure());
@@ -395,7 +407,7 @@ public final class InventorySorterExecutor {
                 }
             }
             case SACKS -> {
-                boolean mayAct = pacedAndStill();
+                boolean mayAct = pacedAndStill() && !ActionGate.containerScreenOpen(client); // never with a menu open
                 if (state == State.IDLE) {
                     return;
                 }

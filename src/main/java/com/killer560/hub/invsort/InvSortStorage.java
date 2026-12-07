@@ -64,6 +64,10 @@ final class InvSortStorage {
     private int clicks;
     /** Identities still missing after every known page was planned (told once at the end). */
     private final Map<String, Integer> notFound = new LinkedHashMap<>();
+    /** Want key to how many no known storage page can supply, worked out by {@link #plan} (what the sacks must give). */
+    private final Map<String, Integer> uncovered = new LinkedHashMap<>();
+    /** Want key to the stack size of the item as the planned pages hold it. */
+    private final Map<String, Integer> stackMax = new java.util.HashMap<>();
 
     InvSortStorage(InventoryLayout layout) {
         this.layout = layout;
@@ -100,11 +104,14 @@ final class InvSortStorage {
     void plan(Minecraft client) {
         visits.clear();
         notFound.clear();
+        uncovered.clear();
+        stackMax.clear();
         Inventory inv = client.player.getInventory();
         // What the layout wants that the inventory does not have, matched by exact item (InvSortMatch) and by ITEM COUNT
         // (saved amount minus held), so partial storage stacks combine.
-        Map<String, Integer> missing = layout.fetchFromStorage()
-                ? new LinkedHashMap<>(InvSortSacks.lacking(layout, inv)) : new LinkedHashMap<>();
+        Map<String, Integer> lackNow = InvSortSacks.lacking(layout, inv);
+        Map<String, Integer> missing = layout.fetchFromStorage() ? new LinkedHashMap<>(lackNow) : new LinkedHashMap<>();
+        uncovered.putAll(lackNow); // storage supplies nothing when the layout does not fetch from it
         boolean dump = layout.dumpPage() != null && !dumpSlots(client).isEmpty();
         // Which pages hold the missing items: the dump page first (it is visited anyway), then Ender Chest pages, then
         // backpacks, in number order.
@@ -134,13 +141,16 @@ final class InvSortStorage {
                         continue;
                     }
                     int take = Math.min(stack.getCount(), missing.get(want));
+                    stackMax.put(want, stack.getMaxStackSize());
                     byPage.computeIfAbsent(page, p -> new LinkedHashMap<>()).merge(want, take, Integer::sum);
                     missing.merge(want, -take, Integer::sum);
                 }
             }
+            uncovered.clear();
             for (Map.Entry<String, Integer> e : missing.entrySet()) {
                 if (e.getValue() > 0) {
                     notFound.merge(InvSortMatch.id(e.getKey()), e.getValue(), Integer::sum);
+                    uncovered.put(e.getKey(), e.getValue());
                 }
             }
         }
@@ -158,6 +168,58 @@ final class InvSortStorage {
 
     boolean hasWork() {
         return !visits.isEmpty();
+    }
+
+    /**
+     * What the sacks are asked for BEFORE the storage visits (invsort-gfs-1202): item id (upper case) to the amount that no
+     * known storage page can supply, even if every remembered item is there, so a stale memory can never over-fetch (the
+     * recount after storage asks for whatever is still short). Only as much as fits: the free inventory slots minus the stacks
+     * the visits will take, one for the split of a stack that holds more than wanted, and one swap space for the sort.
+     * Right after {@link #plan}.
+     */
+    Map<String, Integer> earlyAsks(Minecraft client) {
+        Inventory inv = client.player.getInventory();
+        int budget = -1; // the swap space the planner needs
+        for (int i = 0; i < 36; i++) {
+            budget += i != InventoryLayout.LOCKED_SLOT && inv.getItem(i).isEmpty() ? 1 : 0;
+        }
+        boolean takes = false;
+        for (Visit v : visits) {
+            for (Map.Entry<String, Integer> e : v.fetch().entrySet()) {
+                budget -= slotsFor(e.getValue(), stackMax.getOrDefault(e.getKey(), 16));
+                takes |= e.getValue() > 0;
+            }
+        }
+        budget -= takes ? 1 : 0;
+        Map<String, Integer> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Integer> e : uncovered.entrySet()) {
+            int max = 16; // the smallest sack item stack: never undercounts the slots
+            for (int i = 0; i < 36; i++) {
+                if (InvSortMatch.matches(inv.getItem(i), e.getKey())) {
+                    max = inv.getItem(i).getMaxStackSize();
+                    break;
+                }
+            }
+            int slots = slotsFor(e.getValue(), max);
+            if (slots <= budget) {
+                budget -= slots;
+                out.merge(InvSortMatch.id(e.getKey()).toUpperCase(java.util.Locale.ROOT), e.getValue(), Integer::sum);
+            }
+        }
+        return out;
+    }
+
+    private static int slotsFor(int count, int max) {
+        return (count + max - 1) / Math.max(1, max);
+    }
+
+    /**
+     * Between two menus: nothing is open and no click, close or command of the visit lands this tick or the one after, so a
+     * /gfs sent now shares its tick with no container packet of ours (invsort-gfs-1202). Never during a visit.
+     */
+    boolean atSafePoint(Minecraft client) {
+        return McCompat.screen(client) == null
+                && (visit == null || phase == Phase.AFTER_CLOSE && ticks >= 2);
     }
 
     /**

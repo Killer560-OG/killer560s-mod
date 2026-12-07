@@ -1,5 +1,6 @@
 package com.killer560.hub.util;
 
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -42,6 +43,12 @@ public final class SackCommands {
     public static void register() {
         ChatObserver.subscribe(message -> onChat(ChatObserver.strip(message),
                 message.getContents() instanceof TranslatableContents tc && UNKNOWN_KEY.equals(tc.getKey())));
+        // His own /gfs counts for the gap too, so an automatic one never lands inside Hypixel's cooldown behind it.
+        ClientSendMessageEvents.COMMAND.register(c -> {
+            if (c.startsWith("gfs ") || c.equals("gfs")) {
+                sentAtMs = System.currentTimeMillis();
+            }
+        });
     }
 
     /** True only on Hypixel Skyblock, on a connection where {@code /gfs} has not been answered "unknown command". */
@@ -70,8 +77,8 @@ public final class SackCommands {
         return true;
     }
 
-    /** The gap between two /gfs; a cooldown refusal is asked again by the sender. */
-    public static final long MIN_GAP_MS = 250;
+    /** The gap between two /gfs (1 s); a cooldown refusal is asked again by the sender. */
+    public static final long MIN_GAP_MS = 1000;
 
     /** Hypixel's refusal of a /gfs sent too soon: nothing was moved and nothing was looked up. */
     private static final Pattern COOLDOWN = Pattern.compile("^Command Failed: This command is on cooldown!.*$");

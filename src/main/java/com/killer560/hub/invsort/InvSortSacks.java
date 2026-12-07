@@ -7,18 +7,20 @@ import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Deque;
-import java.util.List;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Fetch Missing From Sacks: after the storage visits, every item the layout needs that no storage page held is asked for
- * with {@code /gfs <item_id> <amount>}, one at a time through {@link SackCommands} (Skyblock only, waits for the reply,
- * stops on unknown-command).
+ * Fetch Missing From Sacks: every item the layout needs that no storage page held is asked for with
+ * {@code /gfs <item_id> <amount>}, one at a time through {@link SackCommands} (Skyblock only, waits for the reply, stops on
+ * unknown-command). Staged: what storage cannot supply is known before it starts, so those asks go first, at least 1 s apart
+ * and only between storage menus; after storage the inventory is recounted and only what is still short is asked.
  */
 final class InvSortSacks {
 
@@ -36,28 +38,44 @@ final class InvSortSacks {
     private record Ask(String id, int amount) {
     }
 
+    /** A reply is trusted to have its inventory update behind it this long after it (a recount before could ask again). */
+    private static final long SETTLE_MS = 300;
+
+    private final InventoryLayout layout;
     private final Deque<Ask> todo = new ArrayDeque<>();
-    private final List<String> missing = new ArrayList<>();
+    private final Set<String> missing = new LinkedHashSet<>();
+    /** Ids whose ask came back empty or only partly filled: the sacks are out of them, so the recount never asks again. */
+    private final Set<String> spent = new HashSet<>();
     private Ask sent;
     private int movedNow = -1;
     private boolean noneNow;
     private boolean cooldownNow;
     private int tries;
     private long retryAtMs;
+    private long repliedAtMs;
     private boolean fullNow;
     private boolean full;
+    private boolean recounted;
     private int fetched;
 
-    /** @param shortfall item id to how many the layout still lacks after the storage visits (wanted minus held) */
-    InvSortSacks(Map<String, Integer> shortfall) {
-        for (Map.Entry<String, Integer> e : shortfall.entrySet()) {
+    /**
+     * @param asks item id to how many to fetch: during the storage visits, what storage cannot supply (known before it
+     *             starts); with {@link #tick} after storage the asks are recounted from the real inventory first
+     */
+    InvSortSacks(InventoryLayout layout, Map<String, Integer> asks) {
+        this.layout = layout;
+        queue(asks);
+        active = this;
+    }
+
+    private void queue(Map<String, Integer> asks) {
+        for (Map.Entry<String, Integer> e : asks.entrySet()) {
             if (PLAIN_ID.matcher(e.getKey()).matches()) {
                 todo.add(new Ask(e.getKey(), e.getValue()));
             } else {
                 missing.add(e.getKey());
             }
         }
-        active = this;
     }
 
     /**
@@ -117,7 +135,7 @@ final class InvSortSacks {
     }
 
     /** Items found in neither storage nor the sacks. */
-    List<String> missing() {
+    java.util.Collection<String> missing() {
         return missing;
     }
 
@@ -131,35 +149,83 @@ final class InvSortSacks {
         }
     }
 
-    /** One step. @return true when everything was asked (or it had to give up). */
-    boolean tick(Minecraft client, boolean mayAct) {
-        if (sent != null) {
-            if (SackCommands.awaiting() && movedNow < 0 && !noneNow && !fullNow && !cooldownNow) {
-                return false;
-            }
-            if (cooldownNow && movedNow < 0 && !noneNow && !fullNow && tries < MAX_TRIES) {
-                // Hypixel refused it ("on cooldown"): nothing was looked up, so ask the same thing again after the gap.
-                LOGGER.info("[InvSort] /gfs {} {} refused (cooldown), asking again in 1 s (try {})", sent.id(), sent.amount(), ++tries);
-                retryAtMs = System.currentTimeMillis() + 1000;
-                todo.addFirst(sent);
-                sent = null;
-                cooldownNow = false;
-                return false;
-            }
-            tries = 0;
-            cooldownNow = false;
-            if (movedNow > 0) {
-                fetched++;
-            } else {
-                missing.add(sent.id());
-            }
-            LOGGER.info("[InvSort] /gfs {} {}: moved {}, none {}, full {}", sent.id(), sent.amount(), movedNow, noneNow, fullNow);
-            full |= fullNow;
+    /**
+     * Reads the answer to the last /gfs, if one came.
+     * @return true while the answer is still awaited (or a refused ask waits to be sent again)
+     */
+    private boolean settle() {
+        if (sent == null) {
+            return false;
+        }
+        if (SackCommands.awaiting() && movedNow < 0 && !noneNow && !fullNow && !cooldownNow) {
+            return true;
+        }
+        if (cooldownNow && movedNow < 0 && !noneNow && !fullNow && tries < MAX_TRIES) {
+            // Hypixel refused it ("on cooldown"): nothing was looked up, so ask the same thing again after the gap.
+            LOGGER.info("[InvSort] /gfs {} {} refused (cooldown), asking again in 1 s (try {})", sent.id(), sent.amount(), ++tries);
+            retryAtMs = System.currentTimeMillis() + 1000;
+            todo.addFirst(sent);
             sent = null;
-            movedNow = -1;
-            noneNow = false;
-            fullNow = false;
-            InventorySorterExecutor.paced();
+            cooldownNow = false;
+            return true;
+        }
+        tries = 0;
+        cooldownNow = false;
+        if (movedNow > 0) {
+            fetched++;
+        } else {
+            missing.add(sent.id());
+        }
+        if (movedNow < sent.amount()) {
+            spent.add(sent.id());
+        }
+        LOGGER.info("[InvSort] /gfs {} {}: moved {}, none {}, full {}", sent.id(), sent.amount(), movedNow, noneNow, fullNow);
+        full |= fullNow;
+        repliedAtMs = System.currentTimeMillis();
+        sent = null;
+        movedNow = -1;
+        noneNow = false;
+        fullNow = false;
+        return false;
+    }
+
+    /** Sends the next ask if the gap and the reply wait allow it. @return true when a /gfs went out this call */
+    private boolean sendNext(Minecraft client, boolean mayAct) {
+        if (todo.isEmpty() || !mayAct || System.currentTimeMillis() < retryAtMs) {
+            return false;
+        }
+        Ask next = todo.peek();
+        if (!SackCommands.sendPaced(client, next.id().toLowerCase(Locale.ROOT) + " " + next.amount())) {
+            if (!SackCommands.available(client)) { // not Skyblock, or an unknown-command reply: nothing more to ask
+                todo.forEach(a -> missing.add(a.id()));
+                todo.clear();
+            }
+            return false;
+        }
+        sent = todo.poll();
+        return true;
+    }
+
+    /** During the storage visits: handles a reply and sends the next early ask. @return true when a /gfs went out now */
+    boolean pump(Minecraft client, boolean mayAct) {
+        return !settle() && sendNext(client, mayAct);
+    }
+
+    /** After storage, one step. @return true when everything was asked (or it had to give up). */
+    boolean tick(Minecraft client, boolean mayAct) {
+        if (settle()) {
+            return false;
+        }
+        if (!recounted) {
+            if (System.currentTimeMillis() - repliedAtMs < SETTLE_MS) {
+                return false;
+            }
+            recounted = true;
+            // The real inventory decides now: storage's stacks and every early reply are in it, so nothing it just got is asked again.
+            todo.clear();
+            Map<String, Integer> now = shortfall(layout, client.player.getInventory());
+            now.keySet().removeAll(spent);
+            queue(now);
         }
         if (full) {
             todo.forEach(a -> missing.add(a.id()));
@@ -168,22 +234,7 @@ final class InvSortSacks {
         if (todo.isEmpty()) {
             return true;
         }
-        if (!mayAct) {
-            return false;
-        }
-        if (System.currentTimeMillis() < retryAtMs) {
-            return false;
-        }
-        Ask next = todo.peek();
-        if (!SackCommands.sendPaced(client, next.id().toLowerCase(Locale.ROOT) + " " + next.amount())) {
-            if (!SackCommands.available(client)) { // not Skyblock, or an unknown-command reply: nothing more to ask
-                todo.forEach(a -> missing.add(a.id()));
-                todo.clear();
-                return true;
-            }
-            return false;
-        }
-        sent = todo.poll();
+        sendNext(client, mayAct);
         return false;
     }
 }
