@@ -36,6 +36,8 @@ public final class PlaceRotationGuard {
     private static final float[] CLICK_TURN = new float[8];
     private static final long[] CLICK_AT = new long[8];
     private static final boolean[] CLICK_DROPPABLE = new boolean[8];
+    /** A bare item use, which GrimAC never judges as a place (kept so a feature's own use turns still differ). */
+    private static final boolean[] CLICK_USE = new boolean[8];
     /**
      * The turn of the movement packet that followed the click within {@link #LEND_NS}: GrimAC lends the click that
      * packet's look, so the click may be judged by this turn instead of {@link #CLICK_TURN}. NaN when none followed.
@@ -70,8 +72,11 @@ public final class PlaceRotationGuard {
                 CLICK_ALT[c % CLICK_AT.length] = lastTurn;
             }
         } else if (p instanceof ServerboundUseItemOnPacket || p instanceof net.minecraft.network.protocol.game.ServerboundUseItemPacket) {
-            // GrimAC judges an item use as a place too.
+            boolean use = !(p instanceof ServerboundUseItemOnPacket);
+            // Uses in a row share one slot: his use every tick must not push the last judged block click out.
+            if (use && clicks > 0 && CLICK_USE[(clicks - 1) % CLICK_TURN.length]) clicks--;
             int i = clicks++ % CLICK_TURN.length;
+            CLICK_USE[i] = use;
             CLICK_TURN[i] = lastTurn; // a click with no turn since the last one leaves GrimAC's count where it was: the same turn
             CLICK_AT[i] = System.nanoTime();
             CLICK_DROPPABLE[i] = false;
@@ -107,7 +112,7 @@ public final class PlaceRotationGuard {
         for (int k = 0; k < Math.min(clicks, CLICK_TURN.length); k++) {
             int i = (clicks - 1 - k) % CLICK_TURN.length;
             if (Math.abs(turn - CLICK_TURN[i]) < 10 * SAME || Math.abs(turn - CLICK_ALT[i]) < 10 * SAME) return true;
-            if (k >= 3 && !CLICK_DROPPABLE[i] && now - CLICK_AT[i] > TELEPORT_WINDOW_NS) return false;
+            if (k >= 3 && !CLICK_USE[i] && !CLICK_DROPPABLE[i] && now - CLICK_AT[i] > TELEPORT_WINDOW_NS) return false;
         }
         return false;
     }

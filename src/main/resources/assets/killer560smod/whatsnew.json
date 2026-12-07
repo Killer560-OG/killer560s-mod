@@ -47,7 +47,8 @@
      "Water Board: after the sim builds a new board the solver waits a second before reading it, so it no longer pairs the new marker with the old board's wool.",
      "Zero Ping Etherwarp: new Mana Gate (no predicted landing for a warp your mana cannot pay for), Camera Delay (0 to 100 ms before the view jumps to the predicted landing) and Show Player At Landing (your own model drawn at the predicted landing in third person); all off by default.",
      "Mod menu search: results are split into a Features group (with their switches) and a Settings inside features group, each under its own header, with the settings indented, dimmer and without a switch.",
-     "AP3: a Blink Charge begun under a terminal now always keeps its bank for the release behind it (about 1 run in 30 dropped the full bank and the release fired nothing). Blink Charge: a paused tick that cannot bank (a full bank, an in-place server re-sync) goes out as a bare tick instead of moving you, and a turn back to the look the server already has no longer repeats the look."
+     "AP3: a Blink Charge begun under a terminal now always keeps its bank for the release behind it (about 1 run in 30 dropped the full bank and the release fired nothing). Blink Charge: a paused tick that cannot bank (a full bank, an in-place server re-sync) goes out as a bare tick instead of moving you, and a turn back to the look the server already has no longer repeats the look.",
+     "Secret Aura and other block-clicking automation no longer draw an anticheat flag for a repeated turn after a teleport while you right click every tick"
     ]
    }
   ]
