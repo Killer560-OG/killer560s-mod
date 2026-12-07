@@ -10,7 +10,8 @@
      "Auto Routes: a secret wait met only by a bat no longer leaves a chest, lever or skull Secret Aura has picked and is about to click; it holds up to 5 ticks for that click",
      "Kill Mimic now also kills the mimic when Auto Clear clicks the trapped chest with Auto Routes off.",
      "Auto Restart Failed Puzzles no longer gives up on a failed puzzle when a teammate was in the puzzle room first.",
-     "Lever Aura (cheat build): P3 Levers now flicks every P3 lever, S1 to S4 (two each), as soon as it is in reach, instead of only the two in S2. A lever already activated is never clicked again, and with it on Secret Aura leaves all eight levers to it. The S2 option is now called S2 Levers Early."
+     "Lever Aura (cheat build): P3 Levers now flicks every P3 lever, S1 to S4 (two each), as soon as it is in reach, instead of only the two in S2. A lever already activated is never clicked again, and with it on Secret Aura leaves all eight levers to it. The S2 option is now called S2 Levers Early.",
+     "Bug reports now always include your AP3 route: it was left out when the route and your Breaker Aura config had the same file name (both are default.json until renamed)."
     ]
    }
   ]

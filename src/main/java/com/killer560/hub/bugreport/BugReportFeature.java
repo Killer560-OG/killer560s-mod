@@ -303,7 +303,9 @@ public final class BugReportFeature {
                 }
                 String redacted = redactConfigFile(file);
                 if (redacted != null) {
-                    files.put("configs/content/" + name, redacted);
+                    // An AP3 route and a Breaker Aura config may share a file name: the later one keeps its folder's name.
+                    String entry = "configs/content/" + name;
+                    files.put(files.containsKey(entry) ? "configs/content/" + file.getParent().getFileName() + "-" + name : entry, redacted);
                 }
             } catch (Exception ignored) {
                 // Unreadable file: the report ships without it.
