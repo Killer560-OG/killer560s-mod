@@ -609,6 +609,9 @@ final class SettingTooltipsData {
         d.put("corner hit message", "Text shown on screen when the box hits a corner; {name} becomes the GIF or DVD name.");
         d.put("done", "Finishes setting up this DVD box and returns to the list.");
         d.put("custom leap menu", "Replaces Hypixel's Spirit Leap menu with 4 big teammate boxes; click one or press 1-4 to leap.");
+        d.put("show who is in core", "Section 4 of F7/M7 P3 only: shows which teammates are already in the Core. Needs a teammate to be loaded near you; one too far away has no known position and counts as not in Core. Turn on the two options below.");
+        d.put("only show players in core", "In section 4 the Custom Leap Menu lists only the teammates already in Core (alive and loaded). Nobody in Core, or none known, shows everyone as normal. Each button stays in its own quarter. Does not change Fast Leap, Auto Leap or AP3 leap targets.");
+        d.put("highlight core quadrant", "In section 4, with no menu open, draws a faint outline in the screen quarter where each teammate already in Core has their leap button (the Leap Order's quarter, the menu theme's color). Gone when you reach the Core or section 4 ends.");
         d.put("queue leap", "Right-clicking a Spirit Leap or Infinileap opens the leap menu at once; your pick is clicked the moment Hypixel's menu arrives. You can't walk until the leap lands (cheat build only).");
         d.put("show leap order reset", "Shows the \"Leap Order reset\" title and chat line when a party change resets your pins and picks. Off hides both.");
         d.put("use class colors", "Colors each leap menu box by that teammate's class; off draws every box in orange.");

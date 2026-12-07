@@ -38,7 +38,7 @@ public class LeapMenuTab extends BaseTab {
     /** The card is ON while any of its features is, OFF only when all are. */
     @Override
     public List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, "Custom Leap Menu", "Leap Message Enabled", "Queue Leap");
+        return switchRows(built, "Custom Leap Menu", "Show Who Is In Core", "Leap Message Enabled", "Queue Leap");
     }
 
     @Override
@@ -47,6 +47,7 @@ public class LeapMenuTab extends BaseTab {
         int y = contentY;
 
         y = buildCustomMenuSection(widgets, contentX, y, contentWidth, requestRebuild);
+        y = buildCoreSection(widgets, contentX, y, contentWidth, requestRebuild);
         y = buildLeapMessageSection(widgets, contentX, y, contentWidth, requestRebuild);
         com.killer560.hub.gui.ScreenThemes.append(widgets, LeapOrderScreen.THEME_ID, contentX, contentWidth, y);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
@@ -128,6 +129,25 @@ public class LeapMenuTab extends BaseTab {
             y += ROW + GAP;
         }
 
+        return y + SECTION_GAP;
+    }
+
+    /** Show Who Is In Core (leapcore-1202): S4 only; its two options show while the switch is on (or in a menu search). */
+    private int buildCoreSection(List<AbstractWidget> widgets, int x, int y, int width, Runnable requestRebuild) {
+        widgets.add(sectionHeader(x, y, width, "Who Is In Core", false));
+        y += HEADER_H;
+        SpiritLeapOverlayConfig cfg = SpiritLeapOverlayConfig.getInstance();
+        widgets.add(onOffButton("Show Who Is In Core", cfg::isShowCore, cfg::setShowCore, cfg::save,
+                requestRebuild, x, y, Math.max(1, width), ROW));
+        y += ROW + GAP;
+        if (cfg.isShowCore() || isSearchScan()) {
+            int half = (width - GAP) / 2;
+            widgets.add(onOffButton("Only Show Players In Core", cfg::isCoreOnly, cfg::setCoreOnly, cfg::save,
+                    null, x, y, half, ROW));
+            widgets.add(onOffButton("Highlight Core Quadrant", cfg::isCoreHighlight, cfg::setCoreHighlight, cfg::save,
+                    null, x + half + GAP, y, Math.max(1, width - half - GAP), ROW));
+            y += ROW + GAP;
+        }
         return y + SECTION_GAP;
     }
 

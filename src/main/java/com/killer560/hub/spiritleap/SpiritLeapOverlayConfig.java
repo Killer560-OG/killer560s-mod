@@ -30,6 +30,10 @@ public final class SpiritLeapOverlayConfig {
     private LeapStyle style = LeapStyle.BOXES;
     /** Queue Leap (cheat build): a right click with the leap opens the leap menu at once, client-side. */
     private boolean queueLeap = false;
+    /** Show Who Is In Core (leapcore-1202): S4 only; the menu lists only teammates already in Core, and/or a faint outline marks their quarter. */
+    private boolean showCore = false;
+    private boolean coreOnly = false;
+    private boolean coreHighlight = false;
 
     /** How the custom leap menu lays out its targets. */
     public enum LeapStyle {
@@ -78,6 +82,9 @@ public final class SpiritLeapOverlayConfig {
         cfg.showHeads = ConfigJson.getBool(obj, "showHeads", true);
         cfg.style = ConfigJson.getEnum(obj, "style", LeapStyle.class, cfg.style);
         cfg.queueLeap = ConfigJson.getBool(obj, "queueLeap", false);
+        cfg.showCore = ConfigJson.getBool(obj, "showCore", false);
+        cfg.coreOnly = ConfigJson.getBool(obj, "coreOnly", false);
+        cfg.coreHighlight = ConfigJson.getBool(obj, "coreHighlight", false);
         instance = cfg;
     }
 
@@ -89,6 +96,9 @@ public final class SpiritLeapOverlayConfig {
         obj.addProperty("showHeads", showHeads);
         obj.addProperty("style", style.name());
         obj.addProperty("queueLeap", queueLeap);
+        obj.addProperty("showCore", showCore);
+        obj.addProperty("coreOnly", coreOnly);
+        obj.addProperty("coreHighlight", coreHighlight);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -114,6 +124,18 @@ public final class SpiritLeapOverlayConfig {
     }
 
     public void setQueueLeap(boolean queueLeap) { this.queueLeap = queueLeap; }
+
+    public boolean isShowCore() { return showCore; }
+
+    public void setShowCore(boolean v) { showCore = v; }
+
+    public boolean isCoreOnly() { return coreOnly; }
+
+    public void setCoreOnly(boolean v) { coreOnly = v; }
+
+    public boolean isCoreHighlight() { return coreHighlight; }
+
+    public void setCoreHighlight(boolean v) { coreHighlight = v; }
 
     public void setStyle(LeapStyle style) { this.style = style == null ? LeapStyle.BOXES : style; }
 

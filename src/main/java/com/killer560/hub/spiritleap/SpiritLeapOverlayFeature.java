@@ -135,6 +135,7 @@ public final class SpiritLeapOverlayFeature {
     public static void register() {
         com.killer560.hub.containercover.ContainerCover.registerFull(SpiritLeapOverlayFeature::isHiding);
         ScreenEvents.AFTER_INIT.register(SpiritLeapOverlayFeature::onScreenInit);
+        CoreWho.register();
     }
 
     /** True while {@code screen} is a leap menu this feature is drawing over (hide its background, slots, labels). */
@@ -185,7 +186,7 @@ public final class SpiritLeapOverlayFeature {
                 }
                 if (mapStyleNow()) {
                     lastView = "MAP";
-                    state.heads = renderMap(graphics, s.width, s.height, state.targets, mouseX, mouseY);
+                    state.heads = renderMap(graphics, s.width, s.height, shown(state.targets), mouseX, mouseY);
                     lastHeads = state.heads;
                 } else {
                     lastView = "BOXES";
@@ -426,6 +427,12 @@ public final class SpiritLeapOverlayFeature {
         return targets;
     }
 
+    /** Show Who Is In Core's "Only Show Players In Core": the targets the menu draws (all of them unless it applies). */
+    private static List<LeapTarget> shown(List<LeapTarget> targets) {
+        var keep = CoreWho.keeper(targets.stream().map(LeapTarget::name).toList());
+        return keep == null ? targets : targets.stream().filter(t -> keep.test(t.name())).toList();
+    }
+
     /** Targets placed into the 4 spots by the Leap Order for the class you are playing. */
     private static LeapTarget[] layout(List<LeapTarget> targets) {
         List<String> names = targets.stream().map(LeapTarget::name).toList();
@@ -439,6 +446,11 @@ public final class SpiritLeapOverlayFeature {
                     break;
                 }
             }
+        }
+        // Hidden after the layout, so nobody else's quarter moves.
+        var keep = CoreWho.keeper(names);
+        for (int spot = 0; keep != null && spot < 4; spot++) {
+            if (out[spot] != null && !keep.test(out[spot].name())) out[spot] = null;
         }
         return out;
     }
