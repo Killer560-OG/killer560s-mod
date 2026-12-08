@@ -198,7 +198,7 @@ public final class MageBeamFeature {
             int mode = cfg.getMageBeamColorMode();
             beam.quads(shape, widthBlocks);
             if (prepareBody(beam, cam, widthBlocks, cfg.getMageBeamColor(), cfg.getMageBeamColor2(), mode, alpha, now)) {
-                McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.FILLED, beam.draw);
+                McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.FILLED_SHELL, beam.draw);
             }
             // The core line shows only where the body is under 2 px on screen, else its middle doubles up in the same color.
             // beam.core is only replaced, never changed, so the render callback may read it later in the frame (26.2).
@@ -437,16 +437,14 @@ public final class MageBeamFeature {
             int k = Math.min(pieces - 1, (int) (s * pieces));
             int c = mix(cols[k], cols[k + 1], s * pieces - k);
             for (Vec3[] q : quads) {
-                out.vertex(ax, ay, az, c);
-                corner(out, q[0], q[1], s, c);
-                corner(out, q[3], q[2], s, c);
-                corner(out, q[3], q[2], s, c);
+                cap(out, ax, ay, az, q, s, c, cx, cy, cz);
             }
         }
         for (Vec3[] q : quads) {
             if (!anyFront || !facesCamera(q, start, cx, cy, cz)) {
                 continue;
             }
+            boolean flip = windsAway(q[0], q[1], q[3], cx, cy, cz);
             for (int i = 0; i + 1 < spanCount; i += 2) {
                 for (int k = 0; k < pieces; k++) {
                     double s0 = Math.max(spans[i], k / (double) pieces);
@@ -456,10 +454,17 @@ public final class MageBeamFeature {
                     }
                     int ca = mix(cols[k], cols[k + 1], s0 * pieces - k);
                     int cb = mix(cols[k], cols[k + 1], s1 * pieces - k);
-                    corner(out, q[0], q[1], s0, ca);
-                    corner(out, q[0], q[1], s1, cb);
-                    corner(out, q[3], q[2], s1, cb);
-                    corner(out, q[3], q[2], s0, ca);
+                    if (flip) {
+                        corner(out, q[3], q[2], s0, ca);
+                        corner(out, q[3], q[2], s1, cb);
+                        corner(out, q[0], q[1], s1, cb);
+                        corner(out, q[0], q[1], s0, ca);
+                    } else {
+                        corner(out, q[0], q[1], s0, ca);
+                        corner(out, q[0], q[1], s1, cb);
+                        corner(out, q[3], q[2], s1, cb);
+                        corner(out, q[3], q[2], s0, ca);
+                    }
                 }
             }
         }
@@ -471,6 +476,32 @@ public final class MageBeamFeature {
         double ny = (q[0].y + q[3].y) * 0.5 - start.y;
         double nz = (q[0].z + q[3].z) * 0.5 - start.z;
         return nx * (q[0].x - cx) + ny * (q[0].y - cy) + nz * (q[0].z - cz) <= 1.0E-9;
+    }
+
+    /** True when a, b, d (a face's start corner, its next corner along the axis, its other start corner) wind away from the camera. */
+    private static boolean windsAway(Vec3 a, Vec3 b, Vec3 d, double cx, double cy, double cz) {
+        return windsAway(a.x, a.y, a.z, b.x - a.x, b.y - a.y, b.z - a.z, d.x - a.x, d.y - a.y, d.z - a.z, cx, cy, cz);
+    }
+
+    private static boolean windsAway(double ox, double oy, double oz, double ux, double uy, double uz,
+                                     double vx, double vy, double vz, double cx, double cy, double cz) {
+        double nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        return nx * (cx - ox) + ny * (cy - oy) + nz * (cz - oz) < 0;
+    }
+
+    /** One end cap triangle (the axis point and the face's two edge points at {@code s}) wound to face the camera. */
+    private static void cap(Sink out, double ax, double ay, double az, Vec3[] q, double s, int c, double cx, double cy, double cz) {
+        double ex = q[0].x + (q[1].x - q[0].x) * s, ey = q[0].y + (q[1].y - q[0].y) * s, ez = q[0].z + (q[1].z - q[0].z) * s;
+        double fx = q[3].x + (q[2].x - q[3].x) * s, fy = q[3].y + (q[2].y - q[3].y) * s, fz = q[3].z + (q[2].z - q[3].z) * s;
+        if (windsAway(ax, ay, az, ex - ax, ey - ay, ez - az, fx - ax, fy - ay, fz - az, cx, cy, cz)) {
+            double tx = ex, ty = ey, tz = ez;
+            ex = fx; ey = fy; ez = fz;
+            fx = tx; fy = ty; fz = tz;
+        }
+        out.vertex(ax, ay, az, c);
+        out.vertex(ex, ey, ez, c);
+        out.vertex(fx, fy, fz, c);
+        out.vertex(fx, fy, fz, c);
     }
 
     private static void corner(Sink out, Vec3 a, Vec3 b, double t, int argb) {
