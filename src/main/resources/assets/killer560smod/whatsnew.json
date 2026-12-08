@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Secret Aura and Lever Aura in their default Rotate mode no longer click a lever or chest with no look at all while a movement key is held; the click waits for a pitch-only look or a key-free tick, so the default draws no anticheat flag (No Rotate is the only no-look mode)."
+     "Secret Aura and Lever Aura in their default Rotate mode no longer click a lever or chest with no look at all while a movement key is held; the click waits for a pitch-only look or a key-free tick, so the default draws no anticheat flag (No Rotate is the only no-look mode).",
+     "Sharp Shooter (i4) is split in two: the Solver keeps its tab on every build, and Auto i4 (all its settings, Auto Mask and its order) plus I4 Leap Out move to a new cheat-only Auto i4 tab; no setting changes."
     ]
    }
   ]

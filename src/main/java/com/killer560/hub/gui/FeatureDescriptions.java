@@ -54,7 +54,8 @@ final class FeatureDescriptions {
         BY_TAB.put("AutoBloodCampTab", "Cheat build: Trigger Bot and Aura for the Blood Camp mobs.");
         BY_TAB.put("AutoTerminalTab", "Cheat build: clicks Floor 7 terminals for you, and Hover Terminals clicks the one you point at.");
         BY_TAB.put("InteractiveMapTab", "Cheat build: the full-screen map that paths to a room.");
-        BY_TAB.put("I4SensorsTab", "Sharp Shooter (i4): the solver, and the cheat build's Auto i4 and I4 Leap.");
+        BY_TAB.put("I4SensorsTab", "Sharp Shooter (i4): the i4 solver.");
+        BY_TAB.put("AutoI4Tab", "Auto i4 and I4 Leap for the i4 device.");
     }
 
     static String get(BaseTab tab) {
