@@ -222,7 +222,8 @@ public final class PredictedRoomsPainter {
         int n = types.size();
         if (n == 1) {
             // Only one thing it can be (the Blood Room behind its blood door, or the miniboss room once the trap and every puzzle are accounted for): filled in that room's own color.
-            graphics.fill(x0, y0, x1, y1, MapPainter.typeColor(types.get(0), cfg));
+            int solid = MapPainter.typeColor(types.get(0), cfg);
+            graphics.fill(x0, y0, x1, y1, "BLOOD".equals(types.get(0)) ? MapPainter.unexploredFill(solid, cfg) : solid);
             if ("BLOOD".equals(types.get(0)) && cfg.getRoomLabels() >= 3) {
                 // Labeled like MapPainter labels it.
                 MapPainter.drawFittedLines(graphics, font, new String[]{"Blood"},

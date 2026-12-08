@@ -19,7 +19,8 @@
      "Under the hood: the dungeon room scanner (the map grid, room groups, dummy levers and the Chunk Cache) now lives in the dungeon library, another step toward picking your own features; nothing changes in game.",
      "Under the hood: the mod menu now opens in a jar built without the full feature set; nothing changes in a full jar.",
      "Under the hood: Map Cycler, Lights Device, Terminal Aura, Auto GFS, Auto Ult and Auto Chocolate Factory are now their own modules and can be left out of a build; nothing changes for players.",
-     "Auto Routes: new One Tick Breaker switch (cheat build, off by default, flags the newest anticheat checks): a breaker node breaks every block in reach in one tick, and the look turned to its blocks goes back to your view in the tick your own left click goes out"
+     "Auto Routes: new One Tick Breaker switch (cheat build, off by default, flags the newest anticheat checks): a breaker node breaks every block in reach in one tick, and the look turned to its blocks goes back to your view in the tick your own left click goes out",
+     "Dungeon Map: the Blood Room guessed behind its blood door is drawn in the darkened Blood color, not solid red over it."
     ]
    }
   ]
