@@ -21,7 +21,8 @@
      "Under the hood: Map Cycler, Lights Device, Terminal Aura, Auto GFS, Auto Ult and Auto Chocolate Factory are now their own modules and can be left out of a build; nothing changes for players.",
      "Auto Routes: new One Tick Breaker switch (cheat build, off by default, flags the newest anticheat checks): a breaker node breaks every block in reach in one tick, and the look turned to its blocks goes back to your view in the tick your own left click goes out",
      "Dungeon Map: the Blood Room guessed behind its blood door is drawn in the darkened Blood color, not solid red over it.",
-     "Auto Routes: a chained path warp that is held back by the server no longer counts the stall as time spent on the node, so the route no longer retries or gives up early after a lag spike."
+     "Auto Routes: a chained path warp that is held back by the server no longer counts the stall as time spent on the node, so the route no longer retries or gives up early after a lag spike.",
+     "Auto Clear: a key room handed over by Auto Secret or Autopilot is left the moment its own key is picked up, including a key picked up under your feet before it is ever seen, instead of waiting for the map to show it cleared."
     ]
    }
   ]

@@ -775,6 +775,8 @@ public final class AutoClearFeature {
         doorTarget = -1;
         doorOnly = false;
         keyId = -1;
+        keyTakenRoom = null;
+        seenPickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
         keyTrip = false;
         keyAnyRange = false;
         keysTried.clear();
@@ -1342,6 +1344,14 @@ public final class AutoClearFeature {
             return;
         }
 
+        // A key picked up while he stands in a room (its chat line) is that room's key, seen or not as it lay there.
+        int pickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
+        if (pickups != seenPickups) {
+            seenPickups = pickups;
+            keyTakenRoom = layout.currentRoom() >= 0 ? layout.name(layout.currentRoom()) : keyTakenRoom;
+            LOGGER.info("[AutoClear] key: a key was picked up in {} (its chat line)", keyTakenRoom);
+        }
+
         // ---- a dropped Wither Key first: the door it opens is the way on (before "room cleared" - the key often
         // drops from the room's last mob, and a single-room clear would hand back with it lying there) ----
         if (cfg.isPickUpKeys() && pickUpKey(client, player, layout)) {
@@ -1738,9 +1748,15 @@ public final class AutoClearFeature {
      * bat and not in a key room, whose key drops at that death and is picked up before the hand-back.
      * @return true when the room was left
      */
+    /** A handed-over key room waits for the map's clear (its key drops at the last death) until its own key is picked up. */
+    public static boolean keyRoomHolds(boolean handedOver, boolean holdsKey, boolean keyTaken) {
+        return handedOver && holdsKey && !keyTaken;
+    }
+
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
         if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
-                || princeHolds(client, layout, room) || singleRoom != null && KeyRooms.guardOf(layout, room) != null) {
+                || princeHolds(client, layout, room)
+                || keyRoomHolds(singleRoom != null, KeyRooms.guardOf(layout, room) != null, roomName.equals(keyTakenRoom))) {
             return false;
         }
         if (client.player == null) {
@@ -1776,8 +1792,8 @@ public final class AutoClearFeature {
         if (!knownMobs(client, layout, room).isEmpty()) {
             return heldAtLastDeath("a mob of the room is still known");
         }
-        if (!spotEmptySince.isEmpty()) {
-            // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way)
+        if (!spotEmptySince.isEmpty() && !(singleRoom != null && roomName.equals(keyTakenRoom))) {
+            // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way; a picked-up key means the last mob is dead)
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
         }
         if (adoptStrays(client, layout, room) > 0) {
@@ -2919,6 +2935,9 @@ public final class AutoClearFeature {
 
     /** The key stand being gone for, or -1. */
     private static int keyId = -1;
+    /** The room whose key was just picked up: it is left at its last death without waiting for the map's clear. */
+    private static String keyTakenRoom;
+    private static int seenPickups;
     /** The trip under way (Phase.TRAVEL) is to the key: its failure is not a failure of the room. */
     private static boolean keyTrip = false;
     /** A trip to this key has finished: out of range after it means the map cannot get closer, so it is left. */
@@ -2959,6 +2978,7 @@ public final class AutoClearFeature {
                             com.killer560.hub.doorkeys.DungeonKeys.witherKeys(),
                             com.killer560.hub.doorkeys.DungeonKeys.lastPickupLine()));
                     ModChat.log(CHAT, ModChat.good("Wither Key"), ModChat.dim(" picked up"));
+                    keyTakenRoom = roomName;
                 } else {
                     // Gone from the client far off is not picked up: it left tracking range.
                     LOGGER.info(String.format(Locale.US, "[AutoClear] key: Wither Key #%d left the client's view %.1f"

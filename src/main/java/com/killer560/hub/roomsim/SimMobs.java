@@ -248,7 +248,7 @@ public final class SimMobs {
             }
         }
         for (java.util.Map.Entry<String, Boolean> e : allDead.entrySet()) {
-            if (e.getValue() && SimRoomState.markCleared(e.getKey())) {
+            if (e.getValue() && !SimKeyRoom.clearWaits(e.getKey(), anyAt.get(e.getKey())) && SimRoomState.markCleared(e.getKey())) {
                 SimScore.roomCleared();
                 SimKeyRoom.onClearedByKills(e.getKey(), anyAt.get(e.getKey()));
                 com.killer560.hub.util.ModLog.get("killer560smod-sim").info("[Sim] room cleared: {} (every starred mob"

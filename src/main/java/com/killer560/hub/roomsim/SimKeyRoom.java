@@ -53,6 +53,7 @@ public final class SimKeyRoom {
         int stay;
         volatile boolean lost;
         volatile boolean dropped;
+        long dropAt = -1;
         /** The room before it on the path to Blood (its tile boxes) and the door between, or empty / -1 (a test room). */
         List<int[]> before = List.of();
         int doorIn = -1;
@@ -274,8 +275,26 @@ public final class SimKeyRoom {
     }
 
     private static volatile double dropFarForTest;
+    private static volatile int clearLagForTest;
 
-    /** Test hook: a dropped key lands this many blocks further from the player than its mob stood (0 = off). */
+    /** Test hook: a key room's clear mark comes this many ticks after its key drops, as Hypixel's checkmark trails the last death (0 = at once). */
+    public static void clearLagForTest(int ticks) {
+        clearLagForTest = ticks;
+    }
+
+    /** Client thread: drops the key on the room's last death and says whether its clear mark must still wait for the test lag. */
+    static boolean clearWaits(String name, double[] at) {
+        Armed a = name == null ? null : ARMED.get(key(name));
+        var level = Minecraft.getInstance().level;
+        if (clearLagForTest <= 0 || a == null || a.keyless || a.lost || level == null) return false;
+        if (a.dropAt < 0) {
+            a.dropAt = level.getGameTime();
+            onClearedByKills(name, at);
+        }
+        return level.getGameTime() - a.dropAt < clearLagForTest;
+    }
+
+    /** Test hook: a dropped key lands this many blocks further from the player than its mob stood (0 = off, negative = under the player). */
     public static void dropFarForTest(double blocks) {
         dropFarForTest = blocks;
     }
@@ -287,7 +306,9 @@ public final class SimKeyRoom {
         a.dropped = true;
         Vec3 pos = new Vec3(at[0], at[1], at[2]);
         var player = Minecraft.getInstance().player;
-        if (dropFarForTest > 0 && player != null) {
+        if (dropFarForTest < 0 && player != null) {
+            pos = player.position();
+        } else if (dropFarForTest > 0 && player != null) {
             // Away from the player (along an axis when he stands on the spot), inside the mob's room: a key in a wall is unreachable.
             Vec3 away = pos.subtract(player.position()).multiply(1, 0, 1);
             DungeonLayout layout = DungeonLayout.capture();
