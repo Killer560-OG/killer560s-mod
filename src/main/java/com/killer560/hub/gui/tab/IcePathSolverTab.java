@@ -27,6 +27,9 @@ public class IcePathSolverTab extends BaseTab {
 
         widgets.add(onOffButton("Outline Next Stop", cfg::isShowNextBox, cfg::setShowNextBox, cfg::save,
                 null, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Show Silverfish Hitbox", cfg::isShowHitbox, cfg::setShowHitbox, cfg::save,
+                null, contentX, y, contentWidth, 18));
 
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, contentX, contentWidth, y, true);
 

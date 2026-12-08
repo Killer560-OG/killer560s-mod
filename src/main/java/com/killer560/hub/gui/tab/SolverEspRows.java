@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SectionHeaders;
+import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.puzzlesolvers.SolverEspConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -59,8 +60,9 @@ final class SolverEspRows {
         for (int slot = 0; colors != null && slot < colors.length; slot++) {
             int fslot = slot;
             ColorRow row = colors[slot];
-            int shown = cfg.getColor(solver, slot) != 0 ? cfg.getColor(solver, slot) : row.argb;
-            widgets.add(BaseTab.swatchRow(x, y, width, row.label, shown, row.argb, argb -> {
+            int def = row.theme ? ThemeAccent.accent(row.argb) : row.argb;
+            int shown = cfg.getColor(solver, slot) != 0 ? cfg.getColor(solver, slot) : def;
+            widgets.add(BaseTab.swatchRow(x, y, width, row.label, shown, def, argb -> {
                 cfg.setColor(solver, fslot, argb);
                 cfg.save();
             }));
@@ -73,7 +75,11 @@ final class SolverEspRows {
     }
 
     /** One overridable color of a solver: its row label and the color it is drawn in today (the picker's default). */
-    private record ColorRow(String label, int argb) {
+    private record ColorRow(String label, int argb, boolean theme) {
+        ColorRow(String label, int argb) {
+            this(label, argb, false);
+        }
+
         ColorRow(String label, float r, float g, float b) {
             this(label, 0xFF000000 | Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255));
         }
@@ -86,7 +92,8 @@ final class SolverEspRows {
             SolverEspConfig.Solver.WEIRDOS, new ColorRow[]{new ColorRow("Solver Correct Chest Color", 0.2f, 1.0f, 0.3f),
                     new ColorRow("Solver Wrong Chest Color", 1.0f, 0.2f, 0.2f)},
             SolverEspConfig.Solver.ICE_PATH, new ColorRow[]{new ColorRow("Solver Path Color", 0.33f, 1.0f, 0.33f),
-                    new ColorRow("Solver Next Box Color", 1.0f, 0.33f, 0.33f)},
+                    new ColorRow("Solver Next Box Color", 1.0f, 0.33f, 0.33f),
+                    new ColorRow("Solver Hitbox Color", 0xFFFF8A1F, true)},
             SolverEspConfig.Solver.WATER, new ColorRow[]{new ColorRow("Solver Ready Lever Color", 1f / 3, 1.0f, 1f / 3),
                     new ColorRow("Solver Waiting Lever Color", 1.0f, 1.0f, 1f / 3), new ColorRow("Solver Lever Line Color", 1.0f, 0.8f, 0.2f)},
             SolverEspConfig.Solver.BLAZE, new ColorRow[]{new ColorRow("Solver First Blaze Color", 0.2f, 1.0f, 0.2f),

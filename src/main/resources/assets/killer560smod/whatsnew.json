@@ -21,7 +21,8 @@
      "Auto Livid: Auto M5 is now its own tab, Auto Livid, in the Dungeons cheat block; it works on F5 and M5 without the Livid Solver on, and has a Mode setting, Full Auto (the whole fight, as before) or Debuff Only (only casts the Ice Spray Wand at the real Livid); pressing a movement key at the welcome line no longer cancels the whole fight, it only skips the walk to mid.",
      "Custom Mage Beam no longer draws as a few broken orange fragments: it is one clean layer, and overlapping beams no longer cut into each other.",
      "Etherwarp Overlay now outlines the target block as one clean box, so a cauldron, hopper, anvil or fence no longer shows nested boxes; stairs keep their steps.",
-     "Menu search results now leave a blank gap between the Features list and the Settings inside features header."
+     "Menu search results now leave a blank gap between the Features list and the Settings inside features header.",
+     "Ice Path Solver: new Show Silverfish Hitbox setting (off by default) outlines the silverfish's hitbox, in the menu accent color or one you pick."
     ]
    }
   ]

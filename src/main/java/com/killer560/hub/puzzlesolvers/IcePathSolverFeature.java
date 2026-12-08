@@ -252,6 +252,14 @@ public final class IcePathSolverFeature {
 
     private static void onWorldRender(LevelRenderContext context) {
         if (!IcePathSolverConfig.getInstance().isEnabled()) return;
+        Silverfish fish = silverfish;
+        if (fish != null && !fish.isRemoved() && IcePathSolverConfig.getInstance().isShowHitbox()) {
+            float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            int c = com.killer560.hub.gui.ThemeAccent.accent(0xFFFF8A1F);
+            SolverEspRender.renderOutlineBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 2, context,
+                    fish.getBoundingBox().move(fish.getPosition(partial).subtract(fish.position())),
+                    (c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, 1f, 2f);
+        }
         List<Vec3> points = path;
         if (points.isEmpty()) return;
         if (points != linePath) {
