@@ -298,6 +298,8 @@ public final class RouteExecutor {
     private static boolean warpEaten;
     /** Warps sent again after an eaten use - read by the testkit. */
     private static int eatenResends;
+    /** The AIM step in force is a resend of a warp whose first use already went out. */
+    private static boolean warpResend;
 
     public static int eatenResends() {
         return eatenResends;
@@ -4642,8 +4644,15 @@ public final class RouteExecutor {
             unsneakOverride = false;
             wantSneak = true;
             aimAt(warpYaw, warpPitch, node);
+            warpResend = false;
             step = Step.AIM;
             stepTicks = 0;
+        }
+        if (step == Step.AIM && warpResend && teleportPacketSeen && inFlight.isEmpty() && landed(player, warpLanding)) {
+            // The landing of the use before came in at this tick's start, after the resend was committed: no second warp.
+            LOGGER.info("[AutoRoutes] Etherwarp: the landing came in before the resend - resend dropped");
+            warpResend = false;
+            step = Step.CONFIRM;
         }
         if (step == Step.AIM) {
             wantSneak = true;
@@ -4893,6 +4902,7 @@ public final class RouteExecutor {
             notePacedWarp();
             actionOrigin = feet(player);
             teleportPacketSeen = false;
+            warpResend = false;
             int eatenBefore = com.killer560.hub.util.RightClick.barePairedUses();
             int seqBefore = com.killer560.hub.util.RightClick.lastUseSequence();
             if (useWaitsForHeldClose(node, "Etherwarp (" + what + ")")) {
@@ -4972,6 +4982,7 @@ public final class RouteExecutor {
                         com.killer560.hub.util.ChestWindows.acked(warpUseSeq) ? "in" : "not in");
                 noteSecretGap("no landing " + stepTicks + " tick(s) after the use - your left click sent it again");
                 warpEaten = false;
+                warpResend = true;
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
@@ -4987,6 +4998,7 @@ public final class RouteExecutor {
                 noteSecretGap("no landing " + stepTicks + " tick(s) after a use taken as the click's second half - sent again");
                 warpEaten = false;
                 eatenResends++;
+                warpResend = true;
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
@@ -5011,6 +5023,7 @@ public final class RouteExecutor {
                 // look that holds, it goes once more; the 61-tick wait below then let the node go off every ring and the
                 // route stood until Route Stall.
                 warpRetries++;
+                warpResend = true;
                 step = Step.AIM;
                 stepTicks = 0;
                 return false;
