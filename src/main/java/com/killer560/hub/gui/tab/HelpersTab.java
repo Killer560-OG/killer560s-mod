@@ -24,6 +24,7 @@ public class HelpersTab extends FolderTab {
                 new ChocolateFactoryTab(),
                 // Ender Nodes (The End): in Misc, not Mining.
                 new EnderNodesTab(),
+                new FingerprintScrambleTab(),
                 // The Kick Duration: the wait to rejoin SkyBlock after a kick.
                 new CalculatorTab(),
                 new RemindersTab()

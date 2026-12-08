@@ -136,4 +136,10 @@ public final class McCompat {
     public static void sendPlayerChanges(net.minecraft.client.player.LocalPlayer player) {
     }
 
+    /** The game's built-in resources alone (no resource pack, no mod); never close it. */
+    public static net.minecraft.server.packs.resources.ResourceManager vanillaResources(Minecraft client) {
+        return new net.minecraft.server.packs.resources.MultiPackResourceManager(
+                net.minecraft.server.packs.PackType.CLIENT_RESOURCES,
+                java.util.List.<net.minecraft.server.packs.PackResources>of(client.getVanillaPackResources()));
+    }
 }

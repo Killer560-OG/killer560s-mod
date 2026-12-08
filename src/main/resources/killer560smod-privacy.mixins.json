@@ -5,7 +5,14 @@
 	"package": "com.killer560.hub.privacy.mixin",
 	"client": [
 		"ClientLanguageMixin",
-		"KeyMappingPresenceMixin"
+		"KeyMappingPresenceMixin",
+		"FingerprintAnvilMixin",
+		"FingerprintConnectionMixin",
+		"FingerprintKeyMixin",
+		"FingerprintMouseMixin",
+		"FingerprintPackMixin",
+		"FingerprintReadbackMixin",
+		"FingerprintTelemetryMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

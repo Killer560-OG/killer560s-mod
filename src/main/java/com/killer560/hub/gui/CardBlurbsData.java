@@ -15,6 +15,7 @@ final class CardBlurbsData {
         d.put("LuckTab", "Your drops against the odds.");
         // staging-mining-3 cards (2026-11-04).
         d.put("EnderNodesTab", "Marks Ender Nodes in The End.");
+        d.put("FingerprintScrambleTab", "Shows servers a plain vanilla game.");
         d.put("BreakerChargesTab", "Dungeon Breaker charges HUD.");
         d.put("CreationCooldownTab", "Dungeon join timer.");
         d.put("CalculatorTab", "/calc and sums on signs.");

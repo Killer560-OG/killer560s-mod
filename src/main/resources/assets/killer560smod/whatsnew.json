@@ -12,7 +12,8 @@
      "Party Commands: every chat (Guild, Officer, All Chat too) now starts on once the feature is turned on; a settings file saved by an older version with the feature off takes this once.",
      "Auto Routes: an Etherwarp resend that was committed a tick before the first warp's landing arrived is now dropped, so you no longer warp twice in that window.",
      "Hypixel 0.28: the Garden currency line reads Brass and the Garden pages in the Profile Viewer say Brass, renamed Bazaar items (Golden Hopper, Epic Bait, Legendary Bait, Bottle of Sand and more) are found under both names, and the bundled Bazaar names, collection table, Garden visitor Odger and egg spots are updated.",
-     "Auto Clear: a key room handed over by Auto Secret or Autopilot is now left the tick its own key is picked up even when it still remembers a mob of that room, and a key room only hopped through in the air no longer counts as entered, so Auto Clear no longer etherwarps into it and loses its key."
+     "Auto Clear: a key room handed over by Auto Secret or Autopilot is now left the tick its own key is picked up even when it still remembers a mob of that room, and a key room only hopped through in the air no longer counts as entered, so Auto Clear no longer etherwarps into it and loses its key.",
+     "New Fingerprint Scramble card (Misc, off by default): servers see a plain vanilla game. The client name reads vanilla, mod channels and data are never sent, your language, render distance, skin, hand and chat settings read as defaults, sign and anvil text comes back as a plain English game with default keys, chunk loading speed and resource pack answer times are randomized per session, F3 chart requests and telemetry are not sent; in the cheat build your mouse sensitivity reads as a random one each session."
     ]
    }
   ]
@@ -25,6 +26,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Fingerprint Scramble (new, in Misc, off by default): one switch that makes what your game tells a server about itself read as a plain vanilla game: client name, mod channels, language and options, sign and anvil text sent back, chunk loading speed, F3 chart requests, resource pack answer timing and telemetry. The cheat build also hides your mouse sensitivity.",
      "Auto Routes: a secret wait met only by a bat no longer leaves a chest, lever or skull Secret Aura has picked and is about to click; it holds up to 5 ticks for that click",
      "Kill Mimic now also kills the mimic when Auto Clear clicks the trapped chest with Auto Routes off.",
      "Auto Restart Failed Puzzles no longer gives up on a failed puzzle when a teammate was in the puzzle room first.",
