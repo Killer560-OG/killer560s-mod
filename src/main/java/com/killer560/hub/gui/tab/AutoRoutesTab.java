@@ -176,6 +176,8 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Breaker Style: §e" + cfg.getBreakStyle().label),
                 cfg::getBreakStyle, cfg::setBreakStyle, cfg::save).bounds(contentX, y[0], contentWidth, 20).build());
         y[0] += 24;
+        toggleCell(w, contentX, y[0], contentWidth, "One Tick Breaker (flags Grim)", cfg::isBreakOneTick, cfg::setBreakOneTick, null);
+        y[0] += 24;
         // HUD of the room's route progress and the rooms Auto Clear, Auto Secret and Autopilot plan next.
         toggleCell(w, contentX, y[0], half, "Progress HUD", cfg::isProgressHud, cfg::setProgressHud, requestRebuild);
         if (cfg.isProgressHud()) {

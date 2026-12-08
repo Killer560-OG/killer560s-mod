@@ -125,6 +125,8 @@ public final class AutoRoutesConfig {
     /** What a BAT node uses, and how long it keeps using it without a bat kill; same choices and range as the crypt node's. */
     private CryptWeapon batWeapon = CryptWeapon.HYPERION;
     private BreakStyle breakStyle = BreakStyle.BREAKER_AURA;
+    /** One Tick Breaker (killer560, 2026-12-02, default OFF, "flags Grim"): routes dig as Breaker Aura's Burst does, unaimed. */
+    private boolean breakOneTick;
     private int batAttackTicks = 100;
     /** Kill Mimic with the Spirit Sceptre: how long it keeps using before giving up. */
     public static final int MIN_MIMIC_TIMEOUT_TICKS = 10;
@@ -236,6 +238,7 @@ public final class AutoRoutesConfig {
                 cfg.setCryptAttackTicks(ConfigJson.getInt(o, "cryptAttackTicks", cfg.cryptAttackTicks));
                 cfg.batWeapon = ConfigJson.getEnum(o, "batWeapon", CryptWeapon.class, cfg.batWeapon);
                 cfg.breakStyle = ConfigJson.getEnum(o, "breakStyle", BreakStyle.class, cfg.breakStyle);
+                cfg.breakOneTick = ConfigJson.getBool(o, "breakOneTick", cfg.breakOneTick);
                 cfg.setBatAttackTicks(ConfigJson.getInt(o, "batAttackTicks", cfg.batAttackTicks));
                 cfg.setMimicTimeoutTicks(ConfigJson.getInt(o, "mimicTimeoutTicks", cfg.mimicTimeoutTicks));
                 cfg.setEtherwarpsPerSecond(ConfigJson.getInt(o, "etherwarpsPerSecond", cfg.etherwarpsPerSecond));
@@ -295,6 +298,7 @@ public final class AutoRoutesConfig {
         o.addProperty("cryptAttackTicks", cryptAttackTicks);
         o.addProperty("batWeapon", batWeapon.name());
         o.addProperty("breakStyle", breakStyle.name());
+        o.addProperty("breakOneTick", breakOneTick);
         o.addProperty("batAttackTicks", batAttackTicks);
         o.addProperty("mimicTimeoutTicks", mimicTimeoutTicks);
         o.addProperty("etherwarpsPerSecond", etherwarpsPerSecond);
@@ -423,15 +427,21 @@ public final class AutoRoutesConfig {
     }
     public BreakStyle getBreakStyle() { return breakStyle; }
     public void setBreakStyle(BreakStyle v) { breakStyle = v == null ? BreakStyle.BREAKER_AURA : v; }
+    public boolean isBreakOneTick() { return breakOneTick; }
+    public void setBreakOneTick(boolean v) { breakOneTick = v; }
+    /** One Tick Breaker is on: every block in reach on one tick on whatever look is set, no turn. Cheat build only. */
+    public boolean breakAnyLook() {
+        return breakOneTick && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED;
+    }
     /** The routes' break style: Burst (all blocks in reach at once). Cheat build only, as the card's own switch is. */
     public boolean breakBurst() {
-        return breakStyle == BreakStyle.BREAKER_AURA ? com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraBurstMultiBreak()
-                : breakStyle == BreakStyle.BURST && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED;
+        return breakAnyLook() || (breakStyle == BreakStyle.BREAKER_AURA ? com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraBurstMultiBreak()
+                : breakStyle == BreakStyle.BURST && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
     }
     /** Back to back digs (Legit Multi Break: one aimed dig a tick, or Burst); false only when the card says single. */
     public boolean breakMulti() {
-        return breakStyle == BreakStyle.BREAKER_AURA ? com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraAnyMultiBreak()
-                : true;
+        return breakAnyLook() || breakStyle != BreakStyle.BREAKER_AURA
+                || com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraAnyMultiBreak();
     }
     public CryptWeapon getBatWeapon() { return batWeapon; }
     public void setBatWeapon(CryptWeapon v) { batWeapon = v == null ? CryptWeapon.HYPERION : v; }

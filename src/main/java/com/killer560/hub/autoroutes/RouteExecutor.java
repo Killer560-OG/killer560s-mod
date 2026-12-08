@@ -7440,7 +7440,7 @@ public final class RouteExecutor {
                 if (sent >= charges[0]) {
                     break;
                 }
-                if (!AutoRoutesConfig.getInstance().isLegitMode()
+                if (!AutoRoutesConfig.getInstance().isLegitMode() && !AutoRoutesConfig.getInstance().breakAnyLook()
                         && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
                     burstTurn.add(pos);
                     continue;
@@ -7738,7 +7738,8 @@ public final class RouteExecutor {
                 if (sentNow >= charges[0]) {
                     break;
                 }
-                if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+                if (!legitMode && !AutoRoutesConfig.getInstance().breakAnyLook()
+                        && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
                     lingerTurn.add(pos);
                     continue;
                 }
@@ -7807,6 +7808,8 @@ public final class RouteExecutor {
      */
     private static void burstBreak(Minecraft client, LocalPlayer player, RouteNode node, boolean legitMode) {
         Vec3 eye = player.getEyePosition();
+        // One Tick Breaker (killer560, 2026-12-02): no aim check and no turn, as Breaker Aura's Burst; flags RotationBreak too.
+        boolean aimed = !legitMode && !AutoRoutesConfig.getInstance().breakAnyLook();
         int sentNow = 0;
         List<BlockPos> unaimed = new ArrayList<>();
         List<BlockPos> burst = new ArrayList<>();
@@ -7838,7 +7841,7 @@ public final class RouteExecutor {
                 breakerChargesLeft--;
                 continue; // dug alone after the others (CONFIRM)
             }
-            if (!legitMode && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
+            if (aimed && !com.killer560.hub.util.DigAim.heardLookStrikesAnyEye(player, pos)) {
                 // Burst digs are aimed too (killer560, 2026-11-02): only blocks the look the server has already
                 // processed strikes go in this tick's burst; the rest wait for the turn below and go next tick.
                 unaimed.add(pos);
@@ -7877,7 +7880,7 @@ public final class RouteExecutor {
                 return;
             }
         }
-        if (!legitMode && sentNow > 0 && breakerObsidian.isEmpty() && com.killer560.hub.util.RightClick.unpaired()) {
+        if (aimed && sentNow > 0 && breakerObsidian.isEmpty() && com.killer560.hub.util.RightClick.unpaired()) {
             turnToStackedWarp(player);
         }
         step = Step.CONFIRM;
@@ -7925,7 +7928,7 @@ public final class RouteExecutor {
      *  the look that strikes the most of its blocks, so the first digs go on the landing tick (breakerburst-1202). */
     private static void breakerLookInAnswer(LocalPlayer player, Vec3 target) {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
-        if (player == null || target == null || cfg.isLegitMode() || !cfg.breakBurst()) {
+        if (player == null || target == null || cfg.isLegitMode() || !cfg.breakBurst() || cfg.breakAnyLook()) {
             return;
         }
         RouteNode first;
