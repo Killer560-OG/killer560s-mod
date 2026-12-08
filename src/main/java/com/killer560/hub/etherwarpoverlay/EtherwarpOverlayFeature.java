@@ -228,7 +228,7 @@ public final class EtherwarpOverlayFeature {
                 cam.x + (box.maxX - cam.x) * k, cam.y + (box.maxY - cam.y) * k, cam.z + (box.maxZ - cam.z) * k);
     }
 
-    /** Per block state: the boxes of its outline shape at the origin (a stair is its steps, not its bounding cube).
+    /** Per block state: the boxes of its outline shape at the origin (a stair is its steps; every other block is its bounding box once, so a cauldron, hopper or fence is one clean box, not its legs and walls).
      *  Bounded; cleared when it grows past {@link #SHAPE_CACHE_MAX}. Render thread only. */
     private static final java.util.Map<net.minecraft.world.level.block.state.BlockState, List<AABB>> SHAPE_BOXES = new java.util.HashMap<>();
     private static final int SHAPE_CACHE_MAX = 256;
@@ -239,7 +239,8 @@ public final class EtherwarpOverlayFeature {
         List<AABB> origin = SHAPE_BOXES.get(state);
         if (origin == null) {
             var shape = state.getShape(level, pos);
-            origin = shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : List.copyOf(shape.toAabbs());
+            origin = shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1))
+                    : state.getBlock() instanceof net.minecraft.world.level.block.StairBlock ? List.copyOf(shape.toAabbs()) : List.of(shape.bounds());
             if (SHAPE_BOXES.size() >= SHAPE_CACHE_MAX) {
                 SHAPE_BOXES.clear();
             }
