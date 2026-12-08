@@ -11,7 +11,8 @@
      "Sharp Shooter (i4) is split in two: the Solver keeps its tab on every build, and Auto i4 (all its settings, Auto Mask and its order) plus I4 Leap Out move to a new cheat-only Auto i4 tab; no setting changes.",
      "Party Commands: every chat (Guild, Officer, All Chat too) now starts on once the feature is turned on; a settings file saved by an older version with the feature off takes this once.",
      "Auto Routes: an Etherwarp resend that was committed a tick before the first warp's landing arrived is now dropped, so you no longer warp twice in that window.",
-     "Hypixel 0.28: the Garden currency line reads Brass and the Garden pages in the Profile Viewer say Brass, renamed Bazaar items (Golden Hopper, Epic Bait, Legendary Bait, Bottle of Sand and more) are found under both names, and the bundled Bazaar names, collection table, Garden visitor Odger and egg spots are updated."
+     "Hypixel 0.28: the Garden currency line reads Brass and the Garden pages in the Profile Viewer say Brass, renamed Bazaar items (Golden Hopper, Epic Bait, Legendary Bait, Bottle of Sand and more) are found under both names, and the bundled Bazaar names, collection table, Garden visitor Odger and egg spots are updated.",
+     "Auto Clear: a key room handed over by Auto Secret or Autopilot is now left the tick its own key is picked up even when it still remembers a mob of that room, and a key room only hopped through in the air no longer counts as entered, so Auto Clear no longer etherwarps into it and loses its key."
     ]
    }
   ]

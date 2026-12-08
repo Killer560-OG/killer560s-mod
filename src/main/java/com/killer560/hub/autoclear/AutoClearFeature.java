@@ -1739,6 +1739,11 @@ public final class AutoClearFeature {
         return sightSeenLeaves;
     }
 
+    /** A handed-over key room waits for the map's clear (its key drops at the last death) until its own key is picked up. */
+    public static boolean keyRoomHolds(boolean handedOver, boolean holdsKey, boolean keyTaken) {
+        return handedOver && holdsKey && !keyTaken;
+    }
+
     /**
      * With no starred mob of the room in sight, none left to a bat, none remembered (lost from view or skipped),
      * at least one seen dying here and the map not saying cleared yet, the room is left now and the next one picked; it
@@ -1748,19 +1753,21 @@ public final class AutoClearFeature {
      * bat and not in a key room, whose key drops at that death and is picked up before the hand-back.
      * @return true when the room was left
      */
-    /** A handed-over key room waits for the map's clear (its key drops at the last death) until its own key is picked up. */
-    public static boolean keyRoomHolds(boolean handedOver, boolean holdsKey, boolean keyTaken) {
-        return handedOver && holdsKey && !keyTaken;
-    }
-
     private static boolean moveOnAtLastDeath(Minecraft client, DungeonLayout layout, int room) {
+        boolean keyTaken = singleRoom != null && roomName != null && roomName.equals(keyTakenRoom);
         if (!DungeonModel.hasRoomStates() || roomName == null || MidasAltar.ROOM.equals(roomName)
                 || princeHolds(client, layout, room)
-                || keyRoomHolds(singleRoom != null, KeyRooms.guardOf(layout, room) != null, roomName.equals(keyTakenRoom))) {
+                || keyRoomHolds(singleRoom != null, KeyRooms.guardOf(layout, room) != null, keyTaken)) {
             return false;
         }
         if (client.player == null) {
             return false;
+        }
+        if (keyTaken) {
+            // Its key drops at its last starred death: a remembered mob, spot or unseen tile of it is stale.
+            LOGGER.info("[AutoClear] {}: its own key was picked up - left now ({} remembered mob(s) of it ignored)",
+                    roomName, knownMobs(client, layout, room).size());
+            return handBack();
         }
         int[] tiles = layout.tiles(room);
         boolean inSightNow = roomInSight(client.player.position(), tiles);
@@ -1792,8 +1799,8 @@ public final class AutoClearFeature {
         if (!knownMobs(client, layout, room).isEmpty()) {
             return heldAtLastDeath("a mob of the room is still known");
         }
-        if (!spotEmptySince.isEmpty() && !(singleRoom != null && roomName.equals(keyTakenRoom))) {
-            // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way; a picked-up key means the last mob is dead)
+        if (!spotEmptySince.isEmpty()) {
+            // (in loaded range and empty, but not for SPOT_EMPTY_TICKS yet: a landing's mobs can still be on their way)
             return heldAtLastDeath("a spawn spot in range has not been empty long enough");
         }
         if (adoptStrays(client, layout, room) > 0) {
@@ -1803,14 +1810,7 @@ public final class AutoClearFeature {
             sightSeenLeaves++;
         }
         if (singleRoom != null) {
-            handedBack.put(roomName, new long[]{ClearExecutor.clientTick(), com.killer560.hub.util.ServerLag.mark()});
-            roomsCleared++;
-            LOGGER.info("[AutoClear] {}: every starred mob seen here is dead ({} death(s)) and none is known left - done"
-                    + " now; the room is handed back again if the map has not cleared it in {} ticks", roomName,
-                    deathsInRoom, PENDING_CLEAR_TICKS);
-            RoomClock.end("cleared at its last death");
-            finish(roomName + " cleared");
-            return true;
+            return handBack();
         }
         pendingClears.put(roomName, new long[]{ClearExecutor.clientTick(), com.killer560.hub.util.ServerLag.mark()});
         LOGGER.info("[AutoClear] {}: every starred mob seen here is dead ({} death(s)) or has a trusted bat on its way ({})"
@@ -1820,6 +1820,18 @@ public final class AutoClearFeature {
         releaseUse(client);
         roomName = null;
         targetId = -1;
+        return true;
+    }
+
+    /** A handed-over room ends at its last death; it is handed back again if the map has not cleared it in time. */
+    private static boolean handBack() {
+        handedBack.put(roomName, new long[]{ClearExecutor.clientTick(), com.killer560.hub.util.ServerLag.mark()});
+        roomsCleared++;
+        LOGGER.info("[AutoClear] {}: every starred mob seen here is dead ({} death(s)) and none is known left - done"
+                + " now; the room is handed back again if the map has not cleared it in {} ticks", roomName,
+                deathsInRoom, PENDING_CLEAR_TICKS);
+        RoomClock.end("cleared at its last death");
+        finish(roomName + " cleared");
         return true;
     }
 

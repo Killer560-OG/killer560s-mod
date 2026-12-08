@@ -56,10 +56,11 @@ public final class KeyRooms {
         DungeonLayout layout = DungeonLayout.current();
         int here = layout.roomAtWorld(client.player.getX(), client.player.getZ());
         String name = here < 0 ? null : layout.name(here);
-        if (name != null && !"Unknown".equals(name) && inside(layout, here, client.player.getX(), client.player.getZ())
+        // Only standing in it: a hop through it in the air does not enter it, and a teleport in after that still insta clears it.
+        if (name != null && !"Unknown".equals(name) && client.player.onGround()
+                && inside(layout, here, client.player.getX(), client.player.getZ())
                 && STOOD_IN.add(name) && guardOf(layout, here) != null) {
-            LOGGER.info("[AutoClear] key room: {} entered ({} at {}, {}) - etherwarps into it are safe from now on", name,
-                    client.player.onGround() ? "standing" : "in the air",
+            LOGGER.info("[AutoClear] key room: {} entered (standing at {}, {}) - etherwarps into it are safe from now on", name,
                     String.format(Locale.US, "%.1f", client.player.getX()),
                     String.format(Locale.US, "%.1f", client.player.getZ()));
         }
