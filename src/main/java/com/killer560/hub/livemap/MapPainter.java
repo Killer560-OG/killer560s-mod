@@ -1603,6 +1603,7 @@ public final class MapPainter {
         float y = oy + (float) worldToUnits(mp.worldZ()) * ppu;
         int size = Math.max(5, Math.round(8 * cfg.getIconScale() * markerScale));
         DungeonClass cls = mp.dungeonClass();
+        float yaw = mp.self() ? selfYaw() : mp.yaw();
         int fillColor = mp.self() ? SELF_MARKER_COLOR : (classColours && cls != null ? cls.color() : 0xFFFFFFFF);
 
         net.minecraft.world.entity.player.PlayerSkin skin = cfg.isPlayerHeads() ? MapHeads.skinFor(mp) : null;
@@ -1611,11 +1612,11 @@ public final class MapPainter {
             size = Math.max(5, Math.round(HEAD_UNITS * cfg.getIconScale() * markerScale));
             // A teammate's head gets a translucent ring in his class color outside its black edge.
             int ring = !mp.self() && classColours && cls != null ? (CLASS_RING_ALPHA << 24) | (cls.color() & 0xFFFFFF) : 0;
-            drawHead(graphics, skin, x, y, size, mp.yaw(), ring);
+            drawHead(graphics, skin, x, y, size, yaw, ring);
         } else {
             graphics.pose().pushMatrix();
             graphics.pose().translate(x, y);
-            graphics.pose().rotate((float) Math.toRadians(headRotationDegrees(mp.yaw())));
+            graphics.pose().rotate((float) Math.toRadians(headRotationDegrees(yaw)));
             drawArrow(graphics, Math.round(size * 0.9f), fillColor);
             graphics.pose().popMatrix();
         }
@@ -1670,6 +1671,17 @@ public final class MapPainter {
         graphics.pose().translate(cx, cy);
         drawArrow(graphics, size, SELF_MARKER_COLOR);
         graphics.pose().popMatrix();
+    }
+
+    /** His own heading for this frame: the tick yaw eased by the frame's partial tick the way the camera is, so a fast spin turns the head with the view instead of in 20 Hz steps. */
+    static float selfYaw() {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        return p == null ? 0f : lerpYaw(p.yRotO, p.getYRot(), net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false));
+    }
+
+    /** {@code prev} to {@code cur} by {@code t}, the short way round. */
+    static float lerpYaw(float prev, float cur, float t) {
+        return prev + net.minecraft.util.Mth.wrapDegrees(cur - prev) * t;
     }
 
     /** The turn, in degrees clockwise on screen, that points a marker's local -y (the arrow's tip, the head's top)
