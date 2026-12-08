@@ -113,7 +113,7 @@ public final class LividSolverFeature {
         // Triggers here are exact/anchored server-format lines, so this mod's own client-side messages (which
         // ChatObserver also delivers) can't match. Overlay (action bar) lines are not delivered - none needed.
         ChatObserver.subscribe(LividSolverFeature::onMessage);
-        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LividSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Livid Solver tick", () -> LividSolverConfig.getInstance().isEnabledRaw()), LividSolverFeature::tick));
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LividSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Livid Solver tick", () -> LividSolverConfig.getInstance().isDetectingRaw()), LividSolverFeature::tick));
         // After translucent TERRAIN, not features: water is drawn after the features pass, so a highlight
         // drawn there ended up painted over by any water behind/around it (killer560, 2026-09-21).
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectTerrain(
@@ -126,7 +126,7 @@ public final class LividSolverFeature {
     }
 
     private static void onMessage(Component message) {
-        if (!LividSolverConfig.getInstance().isEnabled() || !onFloor5()) {
+        if (!LividSolverConfig.getInstance().isDetecting() || !onFloor5()) {
             return;
         }
         String raw = ChatObserver.strip(message);
@@ -139,7 +139,7 @@ public final class LividSolverFeature {
 
     private static void tick(Minecraft client) {
         int step = STEP.take();
-        boolean onFloor5 = LividSolverConfig.getInstance().isEnabled() && DungeonState.isInDungeon() && onFloor5();
+        boolean onFloor5 = LividSolverConfig.getInstance().isDetecting() && DungeonState.isInDungeon() && onFloor5();
         if (!onFloor5 && wasOnFloor5) {
             reset();
         }
@@ -168,7 +168,8 @@ public final class LividSolverFeature {
         }
         resolveCounter = 0;
         resolve(level);
-        hideActive = lividEntity != null && !lividEntity.isRemoved() && LividSolverConfig.getInstance().isHideWrong();
+        hideActive = lividEntity != null && !lividEntity.isRemoved() && LividSolverConfig.getInstance().isEnabled()
+                && LividSolverConfig.getInstance().isHideWrong();
     }
 
     /** The real Livid's entity name ("Hockey Livid") read from the wool clue right now, or null when no clue is placed or
@@ -232,7 +233,7 @@ public final class LividSolverFeature {
 
     /** Ice Spray cue (the reference LividSolver "Ice Spray Livid!"): his opening invulnerability just ran out. */
     private static void onInvulnEnded(Minecraft client) {
-        if (!LividSolverConfig.getInstance().isIceSprayAlert()) {
+        if (!LividSolverConfig.getInstance().isEnabled() || !LividSolverConfig.getInstance().isIceSprayAlert()) {
             return;
         }
         iceSprayAlerts++;
@@ -245,7 +246,7 @@ public final class LividSolverFeature {
 
     /** Announce Color (the reference LividColor's party message): opt-in, sent below the client dispatcher. */
     private static void maybeAnnounce() {
-        if (!fightStarted || !LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
+        if (!fightStarted || !LividSolverConfig.getInstance().isEnabled() || !LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
                 || announces >= MAX_ANNOUNCES || stableResolves < ANNOUNCE_STABLE_RESOLVES) {
             return;
         }

@@ -15,6 +15,9 @@ public final class SearchAliases {
     // Map.ofEntries, not Map.of: Map.of stops at ten pairs, and the list reached ten on 2026-10-19.
     private static final Map<String, String> ALIASES = Map.ofEntries(
             Map.entry("picture", "gif player"),
+            Map.entry("auto m5", "auto livid"),
+            Map.entry("autom5", "auto livid"),
+            Map.entry("auto boss", "auto livid"),
             Map.entry("relic helpers", "relics"),
             Map.entry("sell before sort", "auto inventory sorter"),
             Map.entry("drop before sort", "auto inventory sorter"),

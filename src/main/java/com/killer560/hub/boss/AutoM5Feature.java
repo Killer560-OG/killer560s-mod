@@ -29,10 +29,13 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Auto M5 (cheat build, default OFF; Livid Solver tab). From Livid's welcome line it runs one fight: walk to the saved mid
+ * Auto Livid (was Auto M5; cheat build, default OFF; Livid Solver tab). From Livid's welcome line it runs one fight: walk to the saved mid
  * spot by keys ({@link ShortWalk}), select the chosen loadout ({@link LoadoutSwapper}), cast the Ragnarock so its 3 s channel
  * ends as the invulnerability does, then turn to the real Livid with the Blood Camp aura's human aim and hit it when the
  * crosshair is on it, in reach and the weapon is charged.
+ * <p>
+ * Debuff Only mode skips all of that: it aims the same way and casts only the Ice Spray Wand at the real Livid, every
+ * {@link #ICE_COOLDOWN_TICKS} ticks, then puts the held slot back.
  * <p>
  * Runs only while the Livid Solver is on. Every swap waits out {@link HotbarSelect#swapWouldFlag()}; the cast and each hit
  * wait a tick while his own attack, hotbar key or use is queued; nothing writes a position or velocity. Escape, a movement
@@ -47,6 +50,11 @@ public final class AutoM5Feature {
     private static final int CHANNEL_TICKS = 60;
     /** A swap or a cast that cannot go for this long is given up (the fight still runs). */
     private static final int STEP_BUDGET_TICKS = 40;
+    private static final String ICE_SPRAY = "ICE_SPRAY_WAND";
+    /** The wand's 5 s cooldown. */
+    private static final int ICE_COOLDOWN_TICKS = 100;
+    /** How far the spray reaches, measured to Livid's hitbox edge. */
+    private static final double ICE_RANGE = 6.0;
 
     private static final BodyAim BODY = new BodyAim(() -> { });
     private static final BloodCampAim AIM = new BloodCampAim();
@@ -57,6 +65,7 @@ public final class AutoM5Feature {
     private static boolean loadoutAsked;
     private static int ragSlot = -1;
     private static int backSlot = -1;
+    private static int wandSlot = -1;
     private static boolean cast;
     private static long ticks;
     private static long nextHitTick;
@@ -67,6 +76,7 @@ public final class AutoM5Feature {
     private static int hits;
     private static int walks;
     private static int loadouts;
+    private static int sprays;
 
     private AutoM5Feature() {
     }
@@ -75,16 +85,31 @@ public final class AutoM5Feature {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
-        MacroStop.register("Auto M5", MacroStop.Kind.MOVEMENT, AutoM5Feature::running,
-                why -> end(Minecraft.getInstance(), "stopped (" + why + ")"));
+        MacroStop.register("Auto Livid", MacroStop.Kind.MOVEMENT, AutoM5Feature::running,
+                AutoM5Feature::onStop);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoM5Feature.tick",
-                FeatureBits.register("Auto M5 tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running()),
+                FeatureBits.register("Auto Livid tick", () -> LividSolverConfig.getInstance().getAutoM5Raw() || running()),
                 AutoM5Feature::tick));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             if (phase == Phase.FIGHT) {
                 AIM.frame(Minecraft.getInstance());
             }
         });
+    }
+
+    /**
+     * A movement or chat key of his only ends the walk to mid (the fight needs no feet); Escape and the Emergency Cancel
+     * Key end the run. A key press that stopped the whole run at the welcome line left Livid unfought (12-08).
+     */
+    private static void onStop(String why) {
+        Minecraft client = Minecraft.getInstance();
+        if (why.equals("Escape") || why.startsWith("the Emergency")) {
+            end(client, "stopped (" + why + ")");
+        } else if (phase == Phase.WALK) {
+            ModChat.log("[Auto Livid] walk to mid ended: " + why);
+            Activities.stop("shortwalk", "Auto Livid " + why);
+            next(Phase.LOADOUT);
+        }
     }
 
     private static boolean running() {
@@ -95,7 +120,8 @@ public final class AutoM5Feature {
         LocalPlayer player = client.player;
         LividSolverConfig cfg = LividSolverConfig.getInstance();
         if (player == null || client.gameMode == null || client.level == null || !cfg.isAutoM5()
-                || !LividSolverFeature.onFloor5()) {
+                || !LividSolverFeature.onFloor5()
+                || !com.killer560.hub.util.SkyblockGate.allows()) {
             if (phase != Phase.IDLE) {
                 end(client, null);
                 phase = Phase.IDLE;
@@ -127,17 +153,21 @@ public final class AutoM5Feature {
         loadoutAsked = false;
         cast = false;
         sawLivid = false;
-        ragSlot = backSlot = -1;
-        ModChat.log("[Auto M5] started");
+        ragSlot = backSlot = wandSlot = -1;
+        ModChat.log("[Auto Livid] started");
+        if (cfg.getM5Mode() == LividSolverConfig.M5Mode.DEBUFF_ONLY) {
+            phase = Phase.FIGHT;
+            return;
+        }
         BlockPos mid = cfg.isM5Mid() ? cfg.getM5MidSpot() : null;
         ShortWalk.Plan plan = mid == null ? null : ShortWalk.plan(client.level, player, mid, null);
         if (plan != null) {
-            ShortWalk.start(plan, "Auto M5");
+            ShortWalk.start(plan, "Auto Livid");
             walks++;
             phase = Phase.WALK;
         } else {
             if (mid != null) {
-                ModChat.log("[Auto M5] no way on foot to mid");
+                ModChat.log("[Auto Livid] no way on foot to mid");
             }
             phase = Phase.LOADOUT;
         }
@@ -150,9 +180,9 @@ public final class AutoM5Feature {
             return;
         }
         if (status != ShortWalk.Status.ARRIVED) {
-            ModChat.log("[Auto M5] walk to mid ended: " + status.name().toLowerCase(java.util.Locale.ROOT));
+            ModChat.log("[Auto Livid] walk to mid ended: " + status.name().toLowerCase(java.util.Locale.ROOT));
         }
-        Activities.stop("shortwalk", "Auto M5 " + status.name().toLowerCase(java.util.Locale.ROOT));
+        Activities.stop("shortwalk", "Auto Livid " + status.name().toLowerCase(java.util.Locale.ROOT));
         next(Phase.LOADOUT);
     }
 
@@ -180,7 +210,7 @@ public final class AutoM5Feature {
             return;
         }
         if (++stepTicks > STEP_BUDGET_TICKS) {
-            ModChat.log("[Auto M5] Ragnarock cast given up");
+            ModChat.log("[Auto Livid] Ragnarock cast given up");
             next(Phase.BACK);
             return;
         }
@@ -189,7 +219,7 @@ public final class AutoM5Feature {
             if (ragSlot < 0) {
                 ragSlot = ItemIdentity.findHotbarSlot(player, RAGNAROCK);
                 if (ragSlot < 0) {
-                    ModChat.log("[Auto M5] no Ragnarock in the hotbar");
+                    ModChat.log("[Auto Livid] no Ragnarock in the hotbar");
                     next(Phase.FIGHT);
                     return;
                 }
@@ -206,11 +236,11 @@ public final class AutoM5Feature {
                 || !ActionGate.tryAct(ActionGate.Actor.M5_WORLD)) {
             return;
         }
-        RightClick.beforePlainUse(client, player, "[Auto M5] Ragnarock");
+        RightClick.beforePlainUse(client, player, "[Auto Livid] Ragnarock");
         client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
         casts++;
         cast = true;
-        ModChat.log("[Auto M5] Ragnarock cast with " + invuln + " invulnerable ticks left");
+        ModChat.log("[Auto Livid] Ragnarock cast with " + invuln + " invulnerable ticks left");
         next(Phase.BACK);
     }
 
@@ -235,19 +265,24 @@ public final class AutoM5Feature {
     }
 
     private static void fight(Minecraft client, LocalPlayer player, LividSolverConfig cfg, int invuln) {
+        boolean debuff = cfg.getM5Mode() == LividSolverConfig.M5Mode.DEBUFF_ONLY;
         Entity livid = LividSolverFeature.realLivid();
         if (livid == null) {
             AIM.tick(client, null, null, false);
-            if (sawLivid) {
+            if (sawLivid && !(debuff && swapBackPending(client, player))) {
                 end(client, "Livid gone");
             }
             return;
         }
         sawLivid = true;
-        if (cfg.isM5Aim()) {
+        if (debuff || cfg.isM5Aim()) {
             AIM.setSlowness(0.3 + (cfg.getM5Smoothing() - 1) * (3.7 / 9.0));
             Vec3 point = cfg.isM5AimHead() ? livid.getEyePosition() : livid.getBoundingBox().getCenter();
             AIM.tick(client, livid, point, false);
+        }
+        if (debuff) {
+            iceSpray(client, player, livid, invuln);
+            return;
         }
         if (!cfg.isM5Kill() || invuln > 0 || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || !(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid) {
@@ -265,6 +300,50 @@ public final class AutoM5Feature {
         nextHitTick = ticks + AttackCooldown.intervalTicks(client);
     }
 
+    /** Debuff Only: hold the Ice Spray Wand, and cast it when the crosshair is on the real Livid within its reach. */
+    private static void iceSpray(Minecraft client, LocalPlayer player, Entity livid, int invuln) {
+        if (invuln > 0 || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                || ActionGate.hisAttackOrSwapQueued(client)) {
+            return;
+        }
+        if (!ItemIdentity.matches(player.getMainHandItem(), ICE_SPRAY)) {
+            if (wandSlot < 0) {
+                wandSlot = ItemIdentity.findHotbarSlot(player, ICE_SPRAY);
+                if (wandSlot < 0) {
+                    end(client, "no Ice Spray Wand in the hotbar");
+                    return;
+                }
+                backSlot = player.getInventory().getSelectedSlot();
+            }
+            if (!HotbarSelect.swapWouldFlag() && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+                HotbarSelect.select(client, player, wandSlot);
+            }
+            return;
+        }
+        if (!(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid
+                || BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > ICE_RANGE * ICE_RANGE
+                || ActionGate.hisUseGoesThisTick(client) || !ActionGate.tryAct(ActionGate.Actor.M5_WORLD)) {
+            return;
+        }
+        RightClick.beforePlainUse(client, player, "[Auto Livid] Ice Spray");
+        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        sprays++;
+        nextHitTick = ticks + ICE_COOLDOWN_TICKS;
+        ModChat.log("[Auto Livid] Ice Spray cast");
+    }
+
+    /** True while the held slot is still the wand's and a swap back may yet go (given up after the step budget). */
+    private static boolean swapBackPending(Minecraft client, LocalPlayer player) {
+        if (backSlot < 0 || player.getInventory().getSelectedSlot() == backSlot || ++stepTicks > STEP_BUDGET_TICKS) {
+            return false;
+        }
+        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
+                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+            HotbarSelect.select(client, player, backSlot);
+        }
+        return true;
+    }
+
     private static void next(Phase p) {
         phase = p;
         stepTicks = 0;
@@ -272,10 +351,10 @@ public final class AutoM5Feature {
 
     private static void end(Minecraft client, String why) {
         if (phase == Phase.WALK) {
-            Activities.stop("shortwalk", "Auto M5 ended");
+            Activities.stop("shortwalk", "Auto Livid ended");
         }
         if (running() && why != null) {
-            ModChat.log("[Auto M5] " + why);
+            ModChat.log("[Auto Livid] " + why);
         }
         LocalPlayer player = client.player;
         BODY.tick(player, false);
@@ -298,4 +377,5 @@ public final class AutoM5Feature {
     public static int hits() { return hits; }
     public static int walks() { return walks; }
     public static int loadouts() { return loadouts; }
+    public static int sprays() { return sprays; }
 }

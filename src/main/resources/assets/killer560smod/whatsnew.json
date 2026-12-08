@@ -17,7 +17,8 @@
      "Dungeon map: your own head or arrow now turns with your smoothed view, so a fast spin no longer steps.",
      "Ice Fill Etherwarp Protection: no longer blocks the route you choose yourself (any touching unused tile that still reaches the exit), refuses a warp onto ice you already used, judges rapid clicks from where the first warp lands so spam clicking sends one warp, and no longer writes the blocked line in chat.",
      "Water Board Solver: a click off the plan (an extra click, or a lever clicked early) is named in chat and above the lever and the plan first asks for that lever to be clicked back, and a timed click more than a second and a half late now calls the board lost at once and starts the reset instead of leaving the old plan up.",
-     "Party Interop, Trajectories and Creation Cooldown menus: every row now sits on the same spacing and height, the Cross-Mod Bridge status text has a normal gap under the last row and no empty hole is left above Toggle Keybind."
+     "Party Interop, Trajectories and Creation Cooldown menus: every row now sits on the same spacing and height, the Cross-Mod Bridge status text has a normal gap under the last row and no empty hole is left above Toggle Keybind.",
+     "Auto Livid: Auto M5 is now its own tab, Auto Livid, in the Dungeons cheat block; it works on F5 and M5 without the Livid Solver on, and has a Mode setting, Full Auto (the whole fight, as before) or Debuff Only (only casts the Ice Spray Wand at the real Livid); pressing a movement key at the welcome line no longer cancels the whole fight, it only skips the walk to mid."
     ]
    }
   ]

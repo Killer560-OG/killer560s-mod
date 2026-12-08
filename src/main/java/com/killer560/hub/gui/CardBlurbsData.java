@@ -126,6 +126,7 @@ final class CardBlurbsData {
         d.put("AutoCroesusTab", "Claims profitable chests.");
         d.put("AutoDialogueTab", "Skips NPC dialogue.");
         d.put("DoorHelpersTab", "Opens doors on keys.");
+        d.put("AutoLividTab", "Fights Livid, or ice sprays it.");
         d.put("AutoMaskTab", "Swaps masks and Phoenix.");
         d.put("AutoPuzzlesTab", "Solves dungeon puzzles for you.");
         d.put("AutoRoutesTab", "Records and replays room routes.");

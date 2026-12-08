@@ -118,6 +118,7 @@ public class DungeonTab extends FolderTab {
             tabs.add(new DungeonBreakerTab());
             tabs.add(new BreakerAuraTab());
             tabs.add(new AutoBloodCampTab());
+            tabs.add(new AutoLividTab());
             tabs.add(new AutoMaskTab());
             tabs.add(new AutoDialogueTab());
             tabs.add(new AutoI4Tab());

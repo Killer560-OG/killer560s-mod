@@ -1079,6 +1079,7 @@ final class SettingTooltipsData {
         d.put("prediction color", "Color of the i4 Solver's aim dots.");
         d.put("auto i4", "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.");
         d.put("auto swap to bow", "Cheat build: swaps your hotbar to the selected weapon while on the i4 device.");
+        d.put("auto livid", "Cheat build: runs the Livid fight for you on F5 and M5, either all of it or just the Ice Spray.");
         d.put("auto mask", "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies.");
         d.put("show teammates", "Draws each teammate on the map where they stand: an arrow, or their head with Player Heads on.");
         d.put("recolor by class", "Colors teammate arrows by their class, and puts a faint ring of their class color around a teammate's Player Heads face; off, arrows are white and heads have no ring.");
@@ -2407,16 +2408,17 @@ final class SettingTooltipsData {
         d.put("livid solver/highlight color", "Livid Solver, Custom color mode: the color of the box drawn around Livid.");
         d.put("tracer color", "Livid Solver, Custom color mode: the color of the line from you to Livid.");
         d.put("tracer thickness", "How thick the line from you to Livid is drawn, in units from 1 to 10.");
-        d.put("livid solver/auto m5", "Cheat build: from Livid's first line, walks to mid, swaps loadout, casts the Ragnarock and fights the real Livid.");
-        d.put("livid solver/walk to mid", "Auto M5 walks to your saved mid spot by keys when the fight starts.");
-        d.put("livid solver/set mid here", "Saves the block you stand on as Auto M5's mid spot.");
-        d.put("livid solver/armor swap", "Auto M5 selects the chosen /loadouts loadout after the walk.");
-        d.put("livid solver/loadout", "Which /loadouts loadout (1-12) Auto M5 selects.");
-        d.put("livid solver/ragnarock buff", "Casts the Ragnarock so its 3 s channel ends as Livid's invulnerability does, then swaps back.");
-        d.put("livid solver/auto aim", "Turns your view to the real Livid with a smooth, human-paced aim.");
-        d.put("livid solver/aim at head", "Aims at Livid's head instead of the middle of its body.");
-        d.put("livid solver/smoothing", "How slowly the aim turns: 1 is quickest, 10 slowest.");
-        d.put("livid solver/auto kill", "Hits the real Livid when your crosshair is on it, in reach and your weapon is charged.");
+        d.put("auto livid/auto livid", "Cheat build: from Livid's first line, runs the Floor 5 boss fight for you, in the mode below.");
+        d.put("auto livid/mode", "Full Auto walks to mid, swaps loadout, casts the Ragnarock and fights the real Livid. Debuff Only just casts the Ice Spray Wand at it.");
+        d.put("auto livid/walk to mid", "Auto Livid walks to your saved mid spot by keys when the fight starts.");
+        d.put("auto livid/set mid here", "Saves the block you stand on as Auto Livid's mid spot.");
+        d.put("auto livid/armor swap", "Auto Livid selects the chosen /loadouts loadout after the walk.");
+        d.put("auto livid/loadout", "Which /loadouts loadout (1-12) Auto Livid selects.");
+        d.put("auto livid/ragnarock buff", "Casts the Ragnarock so its 3 s channel ends as Livid's invulnerability does, then swaps back.");
+        d.put("auto livid/auto aim", "Turns your view to the real Livid with a smooth, human-paced aim.");
+        d.put("auto livid/aim at head", "Aims at Livid's head instead of the middle of its body.");
+        d.put("auto livid/smoothing", "How slowly the aim turns: 1 is quickest, 10 slowest.");
+        d.put("auto livid/auto kill", "Hits the real Livid when your crosshair is on it, in reach and your weapon is charged.");
         d.put("livid solver/draw line to livid", "Draws a line from you to whichever Livid the wool clue says is real.");
         // Chat Keybinds holds Command Shortcuts too since 2026-10-08 (one tab, sub-tab "Chat Keybinds"): every entry for
         // either feature is scoped "chat keybinds/..." - the old "command shortcuts/..." keys were orphaned by the move.

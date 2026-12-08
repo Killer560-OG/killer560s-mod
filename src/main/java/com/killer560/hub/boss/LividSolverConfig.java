@@ -57,6 +57,17 @@ public final class LividSolverConfig {
     private boolean iceSprayAlert = false;
     private boolean announceColor = false;
     // Auto M5 (cheat build; AutoM5Feature): runs only under the Livid Solver's switch. Default OFF.
+    /** What Auto Livid does: the whole Floor 5 fight, or only Ice Spray on the real Livid. */
+    public enum M5Mode {
+        FULL_AUTO("Full Auto"), DEBUFF_ONLY("Debuff Only");
+
+        public final String label;
+
+        M5Mode(String label) {
+            this.label = label;
+        }
+    }
+
     public static final int MAX_LOADOUT = 12;
     public static final int MIN_SMOOTHING = 1;
     public static final int MAX_SMOOTHING = 10;
@@ -73,6 +84,7 @@ public final class LividSolverConfig {
     private boolean m5AimHead = true;
     private boolean m5Kill = true;
     private int m5Smoothing = 3;
+    private M5Mode m5Mode = M5Mode.FULL_AUTO;
 
     private static final com.killer560.hub.util.BoolFields<LividSolverConfig> M5_BOOLS =
             new com.killer560.hub.util.BoolFields<LividSolverConfig>()
@@ -127,6 +139,7 @@ public final class LividSolverConfig {
             cfg.m5MidZ = ConfigJson.getInt(obj, "m5MidZ", 0);
             cfg.setM5Loadout(ConfigJson.getInt(obj, "m5Loadout", 1));
             cfg.setM5Smoothing(ConfigJson.getInt(obj, "m5Smoothing", 3));
+            cfg.setM5Mode(ConfigJson.getEnum(obj, "m5Mode", M5Mode.class, M5Mode.FULL_AUTO));
             instance = cfg;
         } catch (Exception e) {
             instance = new LividSolverConfig();
@@ -152,6 +165,7 @@ public final class LividSolverConfig {
         obj.addProperty("m5MidZ", m5MidZ);
         obj.addProperty("m5Loadout", m5Loadout);
         obj.addProperty("m5Smoothing", m5Smoothing);
+        obj.addProperty("m5Mode", m5Mode.name());
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -250,7 +264,10 @@ public final class LividSolverConfig {
     }
 
     /** On only with the Livid Solver's own switch (its rows show under it), in a cheat build. */
-    public boolean isAutoM5() { return autoM5 && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && isEnabled(); }
+    public boolean isAutoM5() { return autoM5 && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED; }
+    /** The solver's tick and chat reading run for the Livid Solver card or for Auto Livid (own card, own switch). */
+    public boolean isDetecting() { return isEnabled() || isAutoM5() && com.killer560.hub.util.SkyblockGate.allows(); }
+    public boolean isDetectingRaw() { return enabled || isAutoM5(); }
     public boolean getAutoM5Raw() { return autoM5; }
     public void setAutoM5(boolean v) { autoM5 = v; com.killer560.hub.util.FeatureBits.changed(); }
     public boolean isM5Mid() { return m5Mid; }
@@ -278,6 +295,8 @@ public final class LividSolverConfig {
     public boolean isM5Kill() { return m5Kill; }
     public void setM5Kill(boolean v) { m5Kill = v; }
     public int getM5Smoothing() { return m5Smoothing; }
+    public M5Mode getM5Mode() { return m5Mode; }
+    public void setM5Mode(M5Mode v) { m5Mode = v == null ? M5Mode.FULL_AUTO : v; }
     public void setM5Smoothing(int v) { m5Smoothing = Math.max(MIN_SMOOTHING, Math.min(MAX_SMOOTHING, v)); }
 
     private static float clampThickness(float v) {
