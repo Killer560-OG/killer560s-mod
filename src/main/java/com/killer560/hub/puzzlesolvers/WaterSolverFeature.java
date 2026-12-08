@@ -427,6 +427,8 @@ public final class WaterSolverFeature {
         if (solutions.isEmpty()) return;
         for (LeverBlock lever : solutions.keySet()) {
             if (leverRealPos(lever).equals(clicked)) {
+                if (phase == Phase.SOLVING && stray(lever)) return;
+                notice = null;
                 if (lever == LeverBlock.WATER && openedWaterTick == -1 && phase == Phase.SOLVING) {
                     openedWaterTick = serverTicks;
                     LOGGER.info("[WaterSolver] water lever opened at solver tick {} - timed clicks count from here",
@@ -446,6 +448,52 @@ public final class WaterSolverFeature {
                 return;
             }
         }
+    }
+
+    /** Clicks more than this early are off the plan. */
+    private static final int EARLY_OK_TICKS = 10;
+    /** A timed click this many server ticks overdue means the board is lost: reset at once, not after the last click. */
+    private static final int LATE_LOST_TICKS = 30;
+    /** One short line saying what went wrong, drawn at the lever to click next; null when the plan is on track. */
+    private static String notice;
+    private static LeverBlock noticeLever;
+
+    /**
+     * A click off the plan: the lever has no planned click left, or its next one is more than {@link #EARLY_OK_TICKS}
+     * away. It is not counted; one click back is planned first (the lever is out of its state) and the plan goes on.
+     */
+    private static boolean stray(LeverBlock lever) {
+        List<Double> times = solutions.get(lever);
+        int i = lever.clicked;
+        long due = i < times.size() ? Math.round(times.get(i) * 20) : -1;
+        long now = openedWaterTick == -1 ? 0 : serverTicks - openedWaterTick;
+        if (due >= 0 && (due == 0 || due - now <= EARLY_OK_TICKS || lever == LeverBlock.WATER && openedWaterTick == -1)) {
+            return false;
+        }
+        List<Double> fixed = new ArrayList<>(times);
+        fixed.add(i, 0.0);
+        solutions.put(lever, fixed);
+        remainingCache = null;
+        String name = lever.name().toLowerCase(Locale.ROOT);
+        String why = due < 0 ? "an extra click on the " + name + " lever"
+                : "the " + name + " lever clicked " + String.format(Locale.ROOT, "%.1fs", (due - now) / 20f) + " early";
+        notice = "§cClick the " + name + " lever back";
+        noticeLever = lever;
+        LOGGER.info("[WaterSolver] off the plan: {} - one click back planned before its next click", why);
+        com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Off the plan"),
+                com.killer560.hub.util.ModChat.text(" - " + why + ". Click it again to put it back, then carry on."));
+        return true;
+    }
+
+    /** A timed click overdue by {@link #LATE_LOST_TICKS}: the soonest timed one, or null. */
+    private static String lateClick() {
+        for (Map.Entry<LeverBlock, Double> e : remainingClicks()) {
+            if (e.getValue() == 0.0) continue;
+            long late = serverTicks - (openedWaterTick + Math.round(e.getValue() * 20));
+            return late > LATE_LOST_TICKS ? "the " + e.getKey().name().toLowerCase(Locale.ROOT) + " lever was "
+                    + String.format(Locale.ROOT, "%.1fs", late / 20f) + " late" : null;
+        }
+        return null;
     }
 
     /** Logging only, from {@code WaterSolverMixin}: a click on one of the board's levers whose result was not SUCCESS. */
@@ -511,6 +559,11 @@ public final class WaterSolverFeature {
                     SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, 2, context, line, 1.0f, 0.8f, 0.2f, 1f, 2f);
                 }
             }
+        }
+
+        if (notice != null) {
+            BlockPos at = leverRealPos(noticeLever);
+            renderWorldText(context, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, notice);
         }
 
         for (Map.Entry<LeverBlock, List<Double>> entry : solutions.entrySet()) {
@@ -593,6 +646,7 @@ public final class WaterSolverFeature {
             lever.clicked = 0;
         }
         remainingCache = null;
+        notice = null;
         patternIdentifier = -1;
         openedWaterTick = -1;
         tickCounter = 0;
@@ -672,6 +726,12 @@ public final class WaterSolverFeature {
         if (cr == null || room == null || !"Water Board".equals(room.name)) return;
         switch (phase) {
             case SOLVING -> {
+                String late = openedWaterTick == -1 ? null : lateClick();
+                if (late != null) {
+                    recoveries++;
+                    startReset(client.level, late + ", so the water cannot finish");
+                    return;
+                }
                 if (openedWaterTick == -1 || lastClickTick < 0 || serverTicks - lastClickTick < FAIL_AFTER_TICKS
                         || !remainingClicks().isEmpty()) return;
                 if (woolClear(client.level, cr)) {
@@ -725,6 +785,7 @@ public final class WaterSolverFeature {
             if (start != null && start != leverPowered(level, lever)) solutions.put(lever, List.of(0.0));
         }
         remainingCache = null;
+        notice = null;
         openedWaterTick = -1;
         if (solutions.isEmpty() && phase == Phase.DRAIN) return false;
         LOGGER.info("[WaterSolver] recovery {}: {} - clicking back {}", recoveries, why, solutions.keySet());

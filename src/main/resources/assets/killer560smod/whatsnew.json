@@ -15,7 +15,8 @@
      "Auto Clear: a key room handed over by Auto Secret or Autopilot is now left the tick its own key is picked up even when it still remembers a mob of that room, and a key room only hopped through in the air no longer counts as entered, so Auto Clear no longer etherwarps into it and loses its key.",
      "New Fingerprint Scramble card (Misc, off by default): servers see a plain vanilla game. The client name reads vanilla, mod channels and data are never sent, your language, render distance, skin, hand and chat settings read as defaults, sign and anvil text comes back as a plain English game with default keys, chunk loading speed and resource pack answer times are randomized per session, F3 chart requests and telemetry are not sent; in the cheat build your mouse sensitivity reads as a random one each session.",
      "Dungeon map: your own head or arrow now turns with your smoothed view, so a fast spin no longer steps.",
-     "Ice Fill Etherwarp Protection: no longer blocks the route you choose yourself (any touching unused tile that still reaches the exit), refuses a warp onto ice you already used, judges rapid clicks from where the first warp lands so spam clicking sends one warp, and no longer writes the blocked line in chat."
+     "Ice Fill Etherwarp Protection: no longer blocks the route you choose yourself (any touching unused tile that still reaches the exit), refuses a warp onto ice you already used, judges rapid clicks from where the first warp lands so spam clicking sends one warp, and no longer writes the blocked line in chat.",
+     "Water Board Solver: a click off the plan (an extra click, or a lever clicked early) is named in chat and above the lever and the plan first asks for that lever to be clicked back, and a timed click more than a second and a half late now calls the board lost at once and starts the reset instead of leaving the old plan up."
     ]
    }
   ]
