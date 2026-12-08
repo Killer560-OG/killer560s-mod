@@ -45,7 +45,7 @@ public class InteropTab extends BaseTab {
 
         widgets.add(onOffButton("Local Mod Bridge", cfg::isLocalBridge, cfg::setLocalBridge, cfg::save,
                 null, contentX, y, 220, 18));
-        y += 26;
+        y += 22;
 
         // Cross-Mod Bridge (other implementations party sockets) - its own block, see BridgeSettingsBlock.
         y = com.killer560.hub.bridge.BridgeSettingsBlock.addWidgets(widgets, contentX, y, contentWidth, requestRebuild);

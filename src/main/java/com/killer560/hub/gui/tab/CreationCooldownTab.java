@@ -31,19 +31,19 @@ public class CreationCooldownTab extends BaseTab {
 
         widgets.add(onOffButton("Creation Cooldown", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
-        y += 24;
+        y += 26;
         if (cfg.isEnabledRaw()) {
             widgets.add(onOffButton("Show On All Islands", cfg::isShowOnAllIslands, cfg::setShowOnAllIslands, cfg::save,
                     null, contentX, y, colW, 18));
             widgets.add(onOffButton("Only In Green Room", cfg::isOnlyInGreenRoom, cfg::setOnlyInGreenRoom, cfg::save,
                     null, colBX, y, colW, 18));
-            y += 20;
+            y += 22;
             widgets.add(onOffButton("Chat When Over", cfg::isChatWhenOver, cfg::setChatWhenOver, cfg::save,
                     null, contentX, y, contentWidth, 18));
-            y += 24;
+            y += 22;
         }
         widgets.add(onOffButton("Block Instance Creation", cfg::isBlockCreation, cfg::setBlockCreation, cfg::save,
-                requestRebuild, contentX, y, contentWidth, 20));
+                requestRebuild, contentX, y, contentWidth, 18));
         return widgets;
     }
 }

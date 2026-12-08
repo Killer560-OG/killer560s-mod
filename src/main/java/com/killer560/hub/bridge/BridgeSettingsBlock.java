@@ -17,7 +17,6 @@ import java.util.function.Supplier;
 public final class BridgeSettingsBlock {
 
     private static final int LINE_HEIGHT = 11;
-    private static final int STATUS_LINES = 5;
 
     private BridgeSettingsBlock() {
     }
@@ -49,12 +48,13 @@ public final class BridgeSettingsBlock {
                     btn.setMessage(onOff("Odin Bridge", cfg.isOdin()));
                 }).bounds(x, y, 220, 18).build());
         y += 22;
-        widgets.add(new LiveText(x, y, width, LINE_HEIGHT * STATUS_LINES, BridgeSettingsBlock::status));
-        return y + LINE_HEIGHT * STATUS_LINES + 4;
+        int lines = BridgeFeature.adapters().size() + (MelodyIntel.snapshot().isEmpty() ? 0 : 1);
+        widgets.add(new LiveText(x, y + 4, width, LINE_HEIGHT * lines, BridgeSettingsBlock::status));
+        return y + 4 + LINE_HEIGHT * lines;
     }
 
     private static List<Component> status() {
-        List<Component> lines = new ArrayList<>(STATUS_LINES);
+        List<Component> lines = new ArrayList<>();
         for (SocketAdapter adapter : BridgeFeature.adapters()) {
             BridgeStatus s = adapter.status();
             String detail = adapter.statusDetail();
