@@ -27,9 +27,9 @@ public final class PartyCommandsConfig {
      *  into it ("msg" takes the sender's name after it); Mod Chat's "kc" is this mod's own and goes to the relay. */
     public enum Channel {
         PARTY("Party", "pc", true),
-        GUILD("Guild", "gc", false),
-        OFFICER("Officer", "oc", false),
-        ALL("All Chat", "ac", false),
+        GUILD("Guild", "gc", true),
+        OFFICER("Officer", "oc", true),
+        ALL("All Chat", "ac", true),
         MOD_CHAT("Mod Chat", "kc", true),
         PRIVATE("Private", "msg", true),
         COOP("Co-op", "cc", true);
@@ -126,7 +126,7 @@ public final class PartyCommandsConfig {
             Command.FPS, Command.TIME, Command.HOLDING, Command.COINFLIP, Command.EIGHT_BALL, Command.DICE,
             Command.TPS, Command.LOCATION, Command.DISCORD);
 
-    static final int VERSION = 2;
+    static final int VERSION = 3;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-partycommands.json");
     /** The retired Chat Commands file; read by the version-1 migration, never written. */
@@ -162,8 +162,10 @@ public final class PartyCommandsConfig {
         boolean current = obj != null && obj.has("version");
         if (current) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
+            // A file from before version 3 with the feature off never chose its chats: it takes the new defaults once.
+            boolean oldOff = !cfg.enabled && ConfigJson.getInt(obj, "version", VERSION) < VERSION;
             for (Channel ch : Channel.values()) {
-                cfg.channels.put(ch, ConfigJson.getBool(obj, ch.key(), ch.defaultOn));
+                cfg.channels.put(ch, oldOff ? ch.defaultOn : ConfigJson.getBool(obj, ch.key(), ch.defaultOn));
             }
             for (Command c : Command.values()) {
                 cfg.commands.put(c, ConfigJson.getBool(obj, c.key(), c.defaultOn()));
