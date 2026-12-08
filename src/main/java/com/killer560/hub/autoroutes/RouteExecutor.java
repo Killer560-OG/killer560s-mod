@@ -966,7 +966,7 @@ public final class RouteExecutor {
             stoppedByUser = true;
         }
         clearZeroPing("route stopped: " + reason);
-        chainHoldUntil = Long.MIN_VALUE / 2;
+        chainHoldFrom = Long.MIN_VALUE / 2;
         chainRefire = null;
         warpAimHoldTicks = 0;
         // A breaker node only keeps mining once it has FINISHED; stopped while it was still acting (waiting for charges,
@@ -1367,7 +1367,7 @@ public final class RouteExecutor {
             return;
         }
         RouteNode node = activeNode;
-        if (execTicks < chainHoldUntil && node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0
+        if (chainHeld() && node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0
                 && step != Step.CONFIRM) {
             // A warp of the broken chain answered late: the pair flies from the hop nearest where that put him.
             LOGGER.info("[AutoRoutes] position packet after a broken chain (moved {}) - a warp sent before the break; path "
@@ -2082,7 +2082,7 @@ public final class RouteExecutor {
             if (walkHoldYaw != null && walkAlignNode == null) {
                 tickWalkHold(player);
             }
-            if (chainRefire != null && activeNode == null && execTicks >= chainHoldUntil) {
+            if (chainRefire != null && activeNode == null && !chainHeld()) {
                 RouteNode again = chainRefire;
                 chainRefire = null;
                 firedInRun.remove(again);
@@ -4726,10 +4726,10 @@ public final class RouteExecutor {
                 }
                 return false;
             }
-            if (execTicks < chainHoldUntil) {
+            if (chainHeld()) {
                 logHold("chainhold:" + traceIndex(node), "Etherwarp ({}): a chain broke {} tick(s) ago - nothing is sent "
-                        + "until its warps are answered ({} tick(s) left)", nodeTag(node),
-                        warpRoundTripTicks() - (chainHoldUntil - execTicks), chainHoldUntil - execTicks);
+                        + "until its warps are answered ({} tick(s) left)", nodeTag(node), execTicks - chainHoldFrom,
+                        chainHoldTicks() - (execTicks - chainHoldFrom));
                 return false;
             }
             if (sneakReadyAge < 0) {
@@ -8327,7 +8327,7 @@ public final class RouteExecutor {
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         boolean hop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && hopIndex + 1 < hops(node).size();
         boolean lastHop = node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hop && stackQueue.isEmpty();
-        if (cfg.isLegitMode() || stepTicks < 1 || execTicks < chainHoldUntil
+        if (cfg.isLegitMode() || stepTicks < 1 || chainHeld()
                 || !(hop || lastHop || hopIndex < 0 && node.type == RouteNode.Type.ETHERWARP && stackQueue.isEmpty())
                 || route == null || !route.path().isEmpty() || warpTarget == null
                 || actionOrigin == null || warpEaten) {
@@ -8462,7 +8462,18 @@ public final class RouteExecutor {
     private static RouteNode chainRefire;
 
     /** Route tick until which nothing chains and no path hop is sent: the warps of a broken chain are still being answered. */
-    private static long chainHoldUntil = Long.MIN_VALUE / 2;
+    private static long chainHoldFrom = Long.MIN_VALUE / 2;
+    private static long chainHoldLag;
+
+    /** One round trip from the break plus the server stall since the BREAK (evestalls-1202: the stall already waited out
+     *  before the break was added again, a 58-tick hold after his 2 s stall). */
+    private static int chainHoldTicks() {
+        return com.killer560.hub.util.RightClick.eatenRetryTicks() + com.killer560.hub.util.ServerLag.ticksSince(chainHoldLag);
+    }
+
+    private static boolean chainHeld() {
+        return execTicks - chainHoldFrom < chainHoldTicks();
+    }
 
     /**
      * A chain broke (a correction, or a warp the server never answered): he is where the server has him, honored. The
@@ -8471,7 +8482,8 @@ public final class RouteExecutor {
      * correction. Never a stop.
      */
     private static void chainBroken(Minecraft client, LocalPlayer player) {
-        chainHoldUntil = execTicks + warpRoundTripTicks();
+        chainHoldFrom = execTicks;
+        chainHoldLag = com.killer560.hub.util.ServerLag.mark();
         RouteNode node = activeNode;
         if (node != null && node.type == RouteNode.Type.PATH && hopIndex >= 0 && !hops(node).isEmpty()) {
             loadHop(node, nearestHopOrigin(player, node));
