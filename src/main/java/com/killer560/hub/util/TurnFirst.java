@@ -93,11 +93,23 @@ public final class TurnFirst {
     public static void registerHandBack(java.util.function.UnaryOperator<Float> h) { HAND_BACK.add(h); }
 
     private boolean aura;
+    /** Never clicks with no look at all while keys are held (it draws RotationPlace): waits for a pitch-only look instead. */
+    private boolean zeroFlags;
 
     /** A clicking aura (levers, Lights): on a tick he holds a movement key or jump it never turns the body ({@link PacketLook#whileMoving}). */
     public TurnFirst aura() {
         aura = true;
         return this;
+    }
+
+    /**
+     * As {@link #aura()}, for Secret Aura and Lever Aura in their default Rotate mode (auradefault-flags-1202, killer560
+     * 2026-11-30: "make the default rotate with zero flags"): with keys held and no pitch-only look that meets the block, the
+     * click waits for one (or a key-free tick) and never goes with no look. No Rotate is the only no-look mode.
+     */
+    public TurnFirst zeroFlags() {
+        zeroFlags = true;
+        return aura();
     }
 
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-turnfirst");
@@ -358,11 +370,11 @@ public final class TurnFirst {
                 method = "deferred";
                 return false;
             }
-            if (m == PacketLook.Moving.NO_LOOK && !GrimHitBuffer.placeClear()) {
-                // RotationPlace cancels a no-look block click while its buffer is up: wait instead.
+            if (m == PacketLook.Moving.NO_LOOK && (zeroFlags || !GrimHitBuffer.placeClear())) {
+                // RotationPlace cancels a no-look block click while its buffer is up, and a zero-flag aura never sends one: wait.
                 if (!placeHeld) {
-                    LOGGER.info("[TurnFirst] no-look click on {} held: it would be canceled (place buffer {})", what,
-                            GrimHitBuffer.placeValue());
+                    LOGGER.info("[TurnFirst] no-look click on {} held: {} (place buffer {})", what,
+                            zeroFlags ? "it would draw RotationPlace" : "it would be canceled", GrimHitBuffer.placeValue());
                 }
                 placeHeld = true;
                 heldNow = true;

@@ -213,7 +213,7 @@ public final class SecretAuraFeature {
      * held first warp (ClearExecutor.heldAtStart) turns nobody, so it is no foreign turn to wait out.
      */
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst(() -> { },
-            com.killer560.hub.livemap.autoclear.ClearExecutor::heldAtStart).aura();
+            com.killer560.hub.livemap.autoclear.ClearExecutor::heldAtStart).zeroFlags();
 
     /** {@link #turnAhead} is asking: turn for the click, send and book nothing. */
     private static boolean lookOnly;

@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-08",
+  "summary": "Secret Aura and Lever Aura in their default Rotate mode no l",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Secret Aura and Lever Aura in their default Rotate mode no longer click a lever or chest with no look at all while a movement key is held; the click waits for a pitch-only look or a key-free tick, so the default draws no anticheat flag (No Rotate is the only no-look mode)."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-07",
   "summary": "Auto Routes: a secret wait met only by a bat no longer leave",
   "sections": [
