@@ -1860,7 +1860,7 @@ final class ExtraPages {
         g.item(neuGardenIcons[10], l + 206, t + 14);
         s.centeredIn(g, neuGardenLevelText, l + 226, 80, t + 18, 0xFFFFFFFF);
         ScreenChrome.progress(g, l + 206, t + 30, 80, 4, neuGardenLevel.maxed() ? 1 : (float) neuGardenLevel.progress(), neuGardenLevel.maxed() ? MAXED : ACCENT);
-        neuAligned(g, "§cCopper", 0xFFFFFFFF, neuCopperText, l + 206, t + 40, 80);
+        neuAligned(g, "§cBrass", 0xFFFFFFFF, neuCopperText, l + 206, t + 40, 80);
         neuAligned(g, "§eFarming Weight", 0xFFFFFFFF, "-", l + 201, t + 51, 90);
         for (int i = 0; i <= NEU_PLOTS.length; i++) {
             int at = i < NEU_PLOTS.length ? NEU_PLOT_AT[i] : 12, x = l + 192 + at / 5 * 22, y = t + 79 + at % 5 * 22;
@@ -1930,7 +1930,7 @@ final class ExtraPages {
             }
             y += 11;
         }
-        y = s.stat2(g, x, y, w, "Copper", commas(fa.copper()));
+        y = s.stat2(g, x, y, w, "Brass", commas(fa.copper()));
         int larvaMax = gardenTables.has("max_larva_consumed") ? gardenTables.get("max_larva_consumed").getAsInt() : 5;
         y = s.stat2(g, x, y, w, "Larva Consumed", fa.larvaConsumed() + " / " + larvaMax);
         y += 4;

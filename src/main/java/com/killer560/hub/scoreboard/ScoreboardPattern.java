@@ -23,7 +23,7 @@ public final class ScoreboardPattern {
     private static final String MINING_FORTUNE_ICON = "☘";
 
     public static final Pattern MOTES = p("(?:§.)*Motes: (?:§.)*(?<motes>[\\d,]+).*");
-    public static final Pattern COPPER = currency("Copper", "copper");
+    public static final Pattern COPPER = currency("(?:Copper|Brass)", "copper");
     public static final Pattern SOWDUST = currency("Sowdust", "sowdust");
     public static final Pattern SOWDUST_GAINED = p("^(?:§.)*Sowdust: (?:§.)*[\\d,.kKmMbB]+ §7\\(\\+[\\d.kKmMbB]+\\)");
     public static final Pattern GEMS = p("(?:§.)*Gems: (?:§.)*(?<gems>[\\d,]+).*");
@@ -179,7 +179,7 @@ public final class ScoreboardPattern {
     public static final Pattern TAB_BANK = p("Bank: (?<amount>[^§/]+?)(?: / (?<personal>.*))?");
     public static final Pattern TAB_SOULFLOW = p("Soulflow: (?<amount>.*)");
     public static final Pattern TAB_EVENT = p("Event: (?<event>.*)");
-    public static final Pattern TAB_COPPER = currency("Copper", "copper");
+    public static final Pattern TAB_COPPER = currency("(?:Copper|Brass)", "copper");
     public static final Pattern TAB_SOWDUST = currency("Sowdust", "sowdust");
     public static final Pattern TAB_POWDERS = p("Powders:");
     public static final Pattern TAB_POWDER_LINE = p("\\s*(?<type>Mithril|Gemstone|Glacite)(?: Powder)?: (?<amount>[\\d,.]+).*");

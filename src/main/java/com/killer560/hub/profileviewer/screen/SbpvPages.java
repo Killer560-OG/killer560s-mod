@@ -1644,7 +1644,7 @@ final class SbpvPages {
         }
         int larvaMax = ExtraTables.section("garden").has("max_larva_consumed") ? ExtraTables.section("garden").get("max_larva_consumed").getAsInt() : 5;
         Map<String, Integer> inv = fa == null ? Map.of() : fa.medalInventory();
-        f.info = new String[] {"§8Copper: §c" + fmt(fa == null ? 0 : fa.copper()), "§8Garden Level: §2" + lvl,
+        f.info = new String[] {"§8Brass: §c" + fmt(fa == null ? 0 : fa.copper()), "§8Garden Level: §2" + lvl,
                 "§8Contests Participated: §e" + (fa == null ? 0 : fa.contests()),
                 "§8Medals: §c" + fmt(inv.getOrDefault("bronze", 0)) + "§8/§7" + fmt(inv.getOrDefault("silver", 0)) + "§8/§6" + fmt(inv.getOrDefault("gold", 0)),
                 "§8Larva Consumed: " + (fa != null && fa.larvaConsumed() == larvaMax ? "§a" : "§c") + (fa == null ? 0 : fa.larvaConsumed()) + "§8/" + larvaMax,
@@ -1772,7 +1772,7 @@ final class SbpvPages {
             tip.add("§7Level §a" + level + "§2/§a" + size);
             tip.add("");
             Map<String, String> map = progress(d, level);
-            tip.add("§7Copper needed");
+            tip.add("§7Brass needed");
             tip.add(map.getOrDefault("copper", ":("));
             tip.add("");
             tip.add("§7Crops needed");
@@ -1842,7 +1842,7 @@ final class SbpvPages {
         Map<String, String> out = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, JsonElement> need : ups.get(ups.size() - 1).getAsJsonObject().entrySet()) {
             long used = gnum(cur, need.getKey()), max = need.getValue().getAsLong();
-            out.put(need.getKey(), "§7" + (need.getKey().equalsIgnoreCase("copper") ? "§cCopper" : itemName(need.getKey(), true)) + "§7 §e" + fmt(used)
+            out.put(need.getKey(), "§7" + (need.getKey().equalsIgnoreCase("copper") ? "§cBrass" : itemName(need.getKey(), true)) + "§7 §e" + fmt(used)
                     + "§6/§e" + fmt(max) + " §7(§3" + pct(used, max) + "%§7)");
         }
         return out;
@@ -1943,7 +1943,7 @@ final class SbpvPages {
             JsonObject cur = level != 0 && level <= ups.size() ? ups.get(level - 1).getAsJsonObject() : new JsonObject();
             for (Map.Entry<String, JsonElement> need : ups.get(ups.size() - 1).getAsJsonObject().entrySet()) {
                 long used = gnum(cur, need.getKey()), max = need.getValue().getAsLong();
-                tip.add("§7" + (need.getKey().equalsIgnoreCase("copper") ? "§cCopper" : itemName(need.getKey(), true)) + "§7 §e" + fmt(used) + "§6/§e" + fmt(max)
+                tip.add("§7" + (need.getKey().equalsIgnoreCase("copper") ? "§cBrass" : itemName(need.getKey(), true)) + "§7 §e" + fmt(used) + "§6/§e" + fmt(max)
                         + " §7(§3" + pct(used, max) + "%§7)");
             }
             tips.add(lines(tip));
@@ -2072,7 +2072,7 @@ final class SbpvPages {
             for (int k = 0; k < Math.min(lvl, cost.length); k++) used += cost[k];
             f.crop[i][0] = new ItemStack(maxed ? Items.NETHERRACK : Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE);
             f.cropText[i][0] = lt;
-            f.cropTips[i][0] = lines(List.of("§lCrop Upgrade", "§7Upgrades: " + lt + "§7/" + cost.length, "§7Copper paid: §c" + fmt(used) + "§6/§c" + fmt(totalCopper)
+            f.cropTips[i][0] = lines(List.of("§lCrop Upgrade", "§7Upgrades: " + lt + "§7/" + cost.length, "§7Brass paid: §c" + fmt(used) + "§6/§c" + fmt(totalCopper)
                     + (totalCopper != used ? "§7 (§e" + pct(used, totalCopper) + "%§7)" : "")));
             long have = gnum(collected, crop);
             long[] b = cumulative(ExtraTables.tableLongs(milestones.get(crop)));

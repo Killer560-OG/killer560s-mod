@@ -123,9 +123,12 @@ public final class BazaarCatalog {
         return id != null ? id : idByName.get(RENAMED.getOrDefault(key, key));
     }
 
-    /** Announced display renames: the new name asks for the old name's row, tried only when the new name is not in the table. */
-    private static final Map<String, String> RENAMED = Map.of("epic bait", "dark bait", "legendary bait", "light bait",
-            "enchanted clay", "enchanted clay block");
+    /** An old display name asks for the row now under its new name, tried only when the old name is not in the table. */
+    private static final Map<String, String> RENAMED = Map.ofEntries(Map.entry("dark bait", "epic bait"),
+            Map.entry("light bait", "legendary bait"), Map.entry("enchanted clay block", "enchanted clay"),
+            Map.entry("budget hopper", "golden hopper"), Map.entry("enchanted hopper", "enchanted golden hopper"),
+            Map.entry("dirt bottle", "bottle of sand"), Map.entry("minnow bait", "basic bait"),
+            Map.entry("fishing minion xii upgrade stone", "cod minion xii upgrade stone"));
 
     public static Set<String> ids() {
         ensureLoaded();

@@ -511,7 +511,7 @@ public final class ProfileViewerApi {
     private static final Map<String, String> SB_MODES = Map.ofEntries(
             Map.entry("dynamic", "Private Island"), Map.entry("hub", "Hub"), Map.entry("farming_1", "The Barn"),
             Map.entry("combat_1", "Spider's Den"), Map.entry("combat_2", "Blazing Fortress"), Map.entry("combat_3", "The End"),
-            Map.entry("foraging_1", "The Park"), Map.entry("mining_1", "Gold Mine"), Map.entry("mining_2", "Deep Caverns"),
+            Map.entry("foraging_1", "The Park"), Map.entry("mining_1", "Golemforge"), Map.entry("mining_2", "Deep Caverns"),
             Map.entry("mining_3", "Dwarven Mines"), Map.entry("crystal_hollows", "Crystal Hollows"), Map.entry("dungeon", "Dungeon"),
             Map.entry("dungeon_hub", "Dungeon Hub"), Map.entry("winter", "Jerry's Workshop"), Map.entry("crimson_isle", "Crimson Isle"),
             Map.entry("rift", "The Rift"), Map.entry("garden", "Garden"), Map.entry("kuudra", "Kuudra's Hollow"),
