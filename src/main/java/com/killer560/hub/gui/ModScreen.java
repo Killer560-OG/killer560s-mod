@@ -151,7 +151,7 @@ public class ModScreen extends Screen {
     private int palFeatures = 0;
     private int palX, palY, palW, palRowsY, palRows;
     private static final int PAL_ROW = 16;
-    private static final int PAL_HEAD_FEATURES = -1, PAL_HEAD_SETTINGS = -2;
+    private static final int PAL_HEAD_FEATURES = -1, PAL_HEAD_SETTINGS = -2, PAL_GAP = -3;
 
     // ---- links (the ones the mod already publishes) -----------------------------------------------------------------
     public static final String DISCORD_URL = "https://discord.gg/hkQMF5fE84";
@@ -1953,7 +1953,7 @@ public class ModScreen extends Screen {
     // rows are derived from the counts, so nothing is built per frame (searchsplit-1202).
     private int palRowCount() {
         int ns = results.size() - palFeatures;
-        return (palFeatures > 0 ? 1 + palFeatures : 0) + (ns > 0 ? 1 + ns : 0);
+        return (palFeatures > 0 ? 1 + palFeatures : 0) + (ns > 0 ? 1 + ns : 0) + (palFeatures > 0 && ns > 0 ? 1 : 0);
     }
 
     /** The result on display row d, {@link #PAL_HEAD_FEATURES} or {@link #PAL_HEAD_SETTINGS} for a header. */
@@ -1968,11 +1968,17 @@ public class ModScreen extends Screen {
             return d;
         }
         d -= palFeatures;
+        if (palFeatures > 0) {
+            if (d == 0) {
+                return PAL_GAP; // blank row between the two sections
+            }
+            d--;
+        }
         return d == 0 ? PAL_HEAD_SETTINGS : palFeatures + d - 1;
     }
 
     private int palRowOf(int idx) {
-        return (palFeatures > 0 ? 1 : 0) + idx + (idx >= palFeatures ? 1 : 0);
+        return (palFeatures > 0 ? 1 : 0) + idx + (idx >= palFeatures ? (palFeatures > 0 ? 2 : 1) : 0);
     }
 
     private static String where(BaseTab leaf) {
@@ -2738,6 +2744,9 @@ public class ModScreen extends Screen {
         for (int i = 0; i < shown; i++) {
             int idx = palResultAt(paletteScroll + i);
             int ry = palRowsY + i * PAL_ROW;
+            if (idx == PAL_GAP) {
+                continue;
+            }
             if (idx < 0) {
                 r.fill(palX + 1, ry, palX + palW - 1, ry + PAL_ROW, MenuStyle.WELL_DEEP);
                 r.fill(palX + 1, ry + PAL_ROW - 1, palX + palW - 1, ry + PAL_ROW, MenuStyle.BLACK);
@@ -2771,6 +2780,9 @@ public class ModScreen extends Screen {
         for (int i = 0; i < shown; i++) {
             int idx = palResultAt(paletteScroll + i);
             int ry = palRowsY + i * PAL_ROW;
+            if (idx == PAL_GAP) {
+                continue;
+            }
             if (idx < 0) {
                 boolean feat = idx == PAL_HEAD_FEATURES;
                 String hn = feat ? "Features" : "Settings inside features";
