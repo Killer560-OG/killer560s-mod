@@ -162,6 +162,7 @@ public final class IceFillSolverFeature {
 
     private static void reset() {
         lastRoomEntry = null;
+        pendFeet = null;
         currentPath.clear();
         inIceFill = false;
     }
@@ -170,21 +171,30 @@ public final class IceFillSolverFeature {
     /** He is in the Ice Fill room (the map says so), set every tick by the solver's tick. */
     private static boolean inIceFill = false;
     private static int blockedWarps = 0;
+    private static Vec3 pendFeet = null;
+    private static Vec3 pendFrom = null;
+    private static long pendTime = 0L;
     private static long lastBlockChatMs = 0L;
     private static String lastVerdict = "none";
 
     /**
-     * Etherwarp Protection: the tile under his feet decides. Plain ICE (not registered yet) blocks every warp; packed or blue ice allows only a
-     * warp landing on the next tile of the drawn path (or the next tile still to fill); anything else allows everything. With no path, nothing is refused.
+     * Etherwarp Protection: the tile under his feet decides. Plain ICE (not registered yet) blocks every warp; packed or blue ice allows a warp
+     * onto the next tile of the drawn path (or the next tile still to fill), or onto ANY touching unused ice tile from which the exit can still be
+     * reached (his own route); a used tile is never allowed. Anything not ice allows everything. With no path, nothing is refused.
      *
      * @param feet   where he stands
      * @param target the block the etherwarp would land ON, or null when it would fail
      * @return "allow: ..." or "block: ..."
      */
     public static String etherwarpVerdict(Level level, Vec3 feet, BlockPos target, List<Vec3> path) {
+        var ice = net.minecraft.world.level.block.Blocks.ICE;
         BlockPos here = BlockPos.containing(feet.x, feet.y + 0.01, feet.z);
         var under = level.getBlockState(here.below());
-        if (under.is(net.minecraft.world.level.block.Blocks.ICE)) {
+        if (under.isAir() && !level.getBlockState(here.below(2)).isAir()) {
+            here = here.below();
+            under = level.getBlockState(here.below());
+        }
+        if (under.is(ice)) {
             return "block: the tile under you has not turned to packed ice yet";
         }
         if (!under.is(net.minecraft.world.level.block.Blocks.PACKED_ICE)
@@ -194,6 +204,11 @@ public final class IceFillSolverFeature {
         if (path == null || path.isEmpty()) return "allow: no path known";
         if (target == null) return "allow: the etherwarp has nowhere to land";
         List<BlockPos> tiles = pathTiles(path);
+        BlockPos landing = target.above();
+        var landUnder = level.getBlockState(landing.below());
+        if (landUnder.is(net.minecraft.world.level.block.Blocks.PACKED_ICE) || landUnder.is(net.minecraft.world.level.block.Blocks.BLUE_ICE)) {
+            return "block: " + landing.toShortString() + " is ice you already used";
+        }
         int at = -1;
         for (int i = 0; i < tiles.size(); i++) {
             BlockPos t = tiles.get(i);
@@ -201,16 +216,43 @@ public final class IceFillSolverFeature {
                 at = i;
             }
         }
-        if (at < 0) return "block: you are on packed ice off the path";
-        BlockPos landing = target.above();
-        if (at + 1 < tiles.size() && sameTile(tiles.get(at + 1), landing)) return "allow: the next spot on the path";
-        for (int j = at + 1; j < tiles.size(); j++) {
-            if (level.getBlockState(tiles.get(j).below()).is(net.minecraft.world.level.block.Blocks.ICE)) {
-                if (sameTile(tiles.get(j), landing)) return "allow: the next tile still to fill";
-                break;
+        if (at >= 0) {
+            if (at + 1 < tiles.size() && sameTile(tiles.get(at + 1), landing)) return "allow: the next spot on the path";
+            for (int j = at + 1; j < tiles.size(); j++) {
+                if (level.getBlockState(tiles.get(j).below()).is(ice)) {
+                    if (sameTile(tiles.get(j), landing)) return "allow: the next tile still to fill";
+                    break;
+                }
             }
         }
-        return "block: " + landing.toShortString() + " is not the next spot on the path";
+        if (landing.getY() == here.getY() && Math.abs(landing.getX() - here.getX()) + Math.abs(landing.getZ() - here.getZ()) == 1
+                && landUnder.is(ice)) {
+            BlockPos exit = null;
+            for (int i = tiles.size() - 1; i >= 0 && exit == null; i--) {
+                if (tiles.get(i).getY() == here.getY()) exit = tiles.get(i);
+            }
+            if (exit == null || reachesExit(level, landing, exit)) return "allow: a touching unused tile, the exit is still reachable";
+            return "block: " + landing.toShortString() + " cuts you off from the exit";
+        }
+        return at < 0 ? "block: you are on packed ice off the path"
+                : "block: " + landing.toShortString() + " is not the next spot on the path";
+    }
+
+    /** True when unused ice tiles (one level, four directions, at most 400 looked at) lead from {@code start} to {@code exit} or a tile touching it. */
+    private static boolean reachesExit(Level level, BlockPos start, BlockPos exit) {
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
+        queue.add(start);
+        seen.add(start);
+        while (!queue.isEmpty() && seen.size() <= 400) {
+            BlockPos p = queue.poll();
+            if (Math.abs(p.getX() - exit.getX()) + Math.abs(p.getZ() - exit.getZ()) <= 1) return true;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos n = p.relative(d);
+                if (level.getBlockState(n.below()).is(net.minecraft.world.level.block.Blocks.ICE) && seen.add(n)) queue.add(n);
+            }
+        }
+        return seen.size() > 400;
     }
 
     private static boolean sameTile(BlockPos tile, BlockPos landing) {
@@ -261,31 +303,40 @@ public final class IceFillSolverFeature {
         double distance = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.etherwarpDistance(client.player);
         if (distance <= 0) return false;
         Vec3 feet = client.player.position();
+        long gameTime = client.level.getGameTime();
+        // A warp let through earlier is not landed yet: the clicks after it (the same tick too) are judged from where it will put him.
+        if (pendFeet != null && (!feet.equals(pendFrom) || gameTime - pendTime > 5)) pendFeet = null;
+        Vec3 judgeFeet = pendFeet != null ? pendFeet : feet;
         // Judged on the warp the SERVER will do (the look and sneak it last heard), not the crosshair's. A refused click is retried next tick by vanilla.
-        BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, feet,
+        BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, judgeFeet,
                 client.player, distance);
         float[] heard = com.killer560.hub.util.RightClick.heardLook();
         boolean heardSneak = client.player.getLastSentInput().shift();
         BlockPos target = heard == null ? aimed
                 : com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTargetAlong(client.level,
-                com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, heard[0], heard[1],
+                pendFeet != null ? pendFeet : com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, heard[0], heard[1],
                 heardSneak);
-        String verdict = etherwarpVerdict(client.level, feet, target, currentPath);
+        String verdict = etherwarpVerdict(client.level, judgeFeet, target, currentPath);
         if (verdict.startsWith("block") && !java.util.Objects.equals(target, aimed)) {
             verdict = verdict + " (the server still has last tick's look: it lands on "
                     + (target == null ? "nothing" : target.above().toShortString()) + ", not "
                     + (aimed == null ? "nothing" : aimed.above().toShortString()) + ")";
         }
         lastVerdict = verdict;
-        if (!verdict.startsWith("block")) return false;
+        if (!verdict.startsWith("block")) {
+            if (target != null && !verdict.startsWith("allow: not") && !verdict.startsWith("allow: no")) {
+                pendFeet = Vec3.atBottomCenterOf(target.above());
+                pendFrom = feet;
+                pendTime = gameTime;
+            }
+            return false;
+        }
         blockedWarps++;
-        LOGGER.info("[IceFillSolver] Etherwarp Protection: warp to {} not sent - {} ({} blocked so far)",
-                target == null ? "nowhere" : target.toShortString(), verdict.substring(7), blockedWarps);
         long now = System.currentTimeMillis();
         if (now - lastBlockChatMs > 2000L) {
             lastBlockChatMs = now;
-            com.killer560.hub.util.ModChat.send("Ice Fill Solver", com.killer560.hub.util.ModChat.text("Etherwarp blocked: "),
-                    com.killer560.hub.util.ModChat.dim(verdict.substring(7) + "."));
+            com.killer560.hub.util.ModChat.log("Ice Fill Solver", com.killer560.hub.util.ModChat.text("Etherwarp blocked: "),
+                    com.killer560.hub.util.ModChat.dim(verdict.substring(7) + " (" + blockedWarps + " blocked so far)."));
         }
         return true;
     }
