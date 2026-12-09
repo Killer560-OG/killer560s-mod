@@ -26,7 +26,7 @@ import com.killer560.hub.compat.McCompat;
 
 /**
  * Maxor's Crystals settings: the F7/M7 Phase 1 crystal respawn and placement timers, unplaced-crystal alert, active counter,
- * crystal highlight ({@link MaxorCrystalsFeature}) and the Aggro Sphere ({@link com.killer560.hub.maxor.MaxorAggroSphere}). All default OFF.
+ * crystal highlight ({@link MaxorCrystalsFeature}). All default OFF. The Aggro Sphere has its own card, {@link MaxorAggroSphereTab}.
  */
 public class MaxorTab extends BaseTab {
 
@@ -39,11 +39,11 @@ public class MaxorTab extends BaseTab {
         super("Maxor's Crystals");
     }
 
-    /** The card is ON while any of the timers, the alert, the counter, the highlight or the sphere is, OFF only when all are. */
+    /** The card is ON while any of the timers, the alert, the counter or the highlight is, OFF only when all are. */
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Respawn Timer", "Place Timer", "Unplaced Crystal Alert", "Active Crystal Counter",
-                "Highlight Crystals", "Aggro Sphere");
+                "Highlight Crystals");
     }
 
     @Override
@@ -75,19 +75,6 @@ public class MaxorTab extends BaseTab {
                 MaxorConfig.DEFAULT_HIGHLIGHT_COLOR, cfg::setHighlightColor));
         y += 22;
         widgets.add(toggle(contentX, y, colW, "Filled Boxes", cfg::isHighlightFilled, cfg::setHighlightFilled));
-        y += 28;
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Aggro Sphere (P1)", false));
-        y += 16;
-        widgets.add(toggle(contentX, y, colW, "Aggro Sphere", cfg::getAggroSphereRaw, cfg::setAggroSphere));
-        widgets.add(toggle(col2X, y, colW, "Aggro Through Walls", cfg::isAggroThroughWalls, cfg::setAggroThroughWalls));
-        y += 22;
-        widgets.add(toggle(contentX, y, colW, "Aggro Match Theme", cfg::isAggroTheme, cfg::setAggroTheme));
-        widgets.add(colorButton(col2X, y, colW, "Aggro Color", cfg.getAggroColor(),
-                MaxorConfig.DEFAULT_AGGRO_COLOR, cfg::setAggroColor));
-        y += 22;
-        widgets.add(colorButton(contentX, y, colW, "Aggro Color (You Closest)", cfg.getAggroSelfColor(),
-                MaxorConfig.DEFAULT_AGGRO_SELF_COLOR, cfg::setAggroSelfColor));
         y += 34;
 
         // The reset sits alone at the very bottom, in its own box, away from the settings above it.
@@ -96,7 +83,7 @@ public class MaxorTab extends BaseTab {
         return widgets;
     }
 
-    private static AbstractWidget colorButton(int x, int y, int width, String name, int current, int defaultColor,
+    static AbstractWidget colorButton(int x, int y, int width, String name, int current, int defaultColor,
                                               java.util.function.IntConsumer setter) {
         return SettingsButtonWidget.builder(ColorSwatch.label(name, current), btn -> {
             Minecraft client = Minecraft.getInstance();
@@ -107,7 +94,7 @@ public class MaxorTab extends BaseTab {
         }).bounds(x, y, width, 18).build();
     }
 
-    private static AbstractWidget toggle(int x, int y, int width, String label, BooleanSupplier getter, Consumer<Boolean> setter) {
+    static AbstractWidget toggle(int x, int y, int width, String label, BooleanSupplier getter, Consumer<Boolean> setter) {
         return onOffButton(label, getter, setter, () -> MaxorConfig.getInstance().save(), null, x, y, width, 18);
     }
 

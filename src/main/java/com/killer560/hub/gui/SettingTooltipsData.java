@@ -2079,12 +2079,11 @@ final class SettingTooltipsData {
         d.put("maxor's crystals/reset best place time", "Shows your fastest crystal placement. Click once and the box turns red; after 2 seconds, click again to wipe it.");
         d.put("maxor's crystals/highlight crystals", "Boxes the real crystals in the arena.");
         d.put("maxor's crystals/highlight color", "Color of the crystal boxes.");
-        d.put("maxor's crystals/aggro sphere", "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.");
-        d.put("maxor's crystals/aggro through walls", "Draws the Aggro Sphere through walls instead of hiding it behind them.");
-        d.put("maxor's crystals/aggro match theme", "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.");
-        d.put("maxor's crystals/aggro color", "Color of the Aggro Sphere while someone else is closest to Maxor.");
-        d.put("maxor's crystals/aggro color (you closest)", "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.");
-        d.put("maxor's crystals/aggro sphere (p1)", "");
+        d.put("maxor aggro sphere/aggro sphere", "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.");
+        d.put("maxor aggro sphere/aggro through walls", "Draws the Aggro Sphere through walls instead of hiding it behind them.");
+        d.put("maxor aggro sphere/aggro match theme", "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.");
+        d.put("maxor aggro sphere/aggro color", "Color of the Aggro Sphere while someone else is closest to Maxor.");
+        d.put("maxor aggro sphere/aggro color (you closest)", "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.");
         d.put("maxor's crystals/filled boxes", "Also fills the crystal boxes instead of drawing only the outline.");
         d.put("p3 nav/color", "Color of the boxes on this row.");
         d.put("party commands/help", "!help posts the list of commands you have turned on, in the chat it was asked in.");

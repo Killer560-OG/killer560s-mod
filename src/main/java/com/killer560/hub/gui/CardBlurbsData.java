@@ -77,6 +77,7 @@ final class CardBlurbsData {
         d.put("LividSolverTab", "Outlines the real Livid.");
         d.put("MaskInvincibilityTab", "Mask and Phoenix timers.");
         d.put("MaxorTab", "Maxor crystal helpers.");
+        d.put("MaxorAggroSphereTab", "Maxor's aggro range.");
         d.put("BossHealthTab", "Every boss's health on screen.");
         d.put("P3NavTab", "Next gate, terminals, devices.");
         d.put("P3StatusTab", "P3 progress HUD, short titles.");

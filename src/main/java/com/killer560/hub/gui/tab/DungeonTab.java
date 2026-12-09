@@ -88,6 +88,7 @@ public class DungeonTab extends FolderTab {
                 // Its own tab, out of Puzzles (killer560, 2026-09-21).
                 new LividSolverTab(),
                 new MaxorTab(),
+                new MaxorAggroSphereTab(),
                 new TerminalSolverTab(),
                 new TermismTab(),
                 new SimonSaysTab(),

@@ -23,7 +23,8 @@ import java.util.List;
 /**
  * Aggro Sphere (maxoraggro-1201): in F7/M7 Phase 1 Maxor takes aggro on whoever stands closest, so a see-through sphere
  * around him whose radius reaches the closest player is the aggro boundary: step inside and you take it. While YOU are the
- * closest, the sphere reaches the 2nd closest instead (your margin before someone else takes it) and uses its own color.
+ * closest, the sphere reaches the 2nd closest instead (your margin before someone else takes it) and uses its own color;
+ * alone (solo, the sim) it reaches you.
  * Render only, nothing is sent. The boss and the party list are found on the tick (every {@link #RESCAN_TICKS}); the
  * frame only measures distances on interpolated positions, with no allocation, and the sphere's trig is cached in
  * {@link WorldRenderUtils#renderFilledSphere}. Drawn only in Phase 1 ({@link MaxorCrystalsFeature#inP1}); the refs
@@ -114,8 +115,9 @@ public final class MaxorAggroSphere {
                 second = d;
             }
         }
-        double d2 = nearIsMe ? second : near;
-        if (d2 == Double.MAX_VALUE) return; // nobody to measure (alone: no 2nd closest)
+        // Alone there is no 2nd closest: the sphere reaches you, the one Maxor aggros.
+        double d2 = nearIsMe && second != Double.MAX_VALUE ? second : near;
+        if (d2 == Double.MAX_VALUE) return; // you are not in the list yet
         double radius = Math.sqrt(d2);
         if (radius <= 0.05) return;
         MaxorConfig cfg = MaxorConfig.getInstance();
