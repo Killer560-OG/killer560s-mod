@@ -23,6 +23,7 @@ public final class WatcherHelper {
 
     public static void register() {
         WatcherHelperConfig.getInstance();
+        WatcherEndPredictor.register();
         ChatObserver.subscribe(m -> onLine(ChatObserver.strip(m), System.currentTimeMillis()));
     }
 
@@ -45,20 +46,24 @@ public final class WatcherHelper {
             doorMs = 0L;
             speakMs = 0L;
             WatcherMoveTracker.reset();
+            WatcherEndPredictor.reset();
         } else if (SplitTimersFeature.BLOOD_OPENED.pattern().matcher(plain).matches()) {
             if (doorMs == 0L) {
                 doorMs = now;
                 WatcherMoveTracker.onBloodDoorOpened();
+                WatcherEndPredictor.onDoor(now, DungeonState.getFloor());
             }
         } else if (SplitTimersFeature.WATCHER_FIGHT.matcher(plain).matches()) {
             if (doorMs != 0L && speakMs == 0L) {
                 speakMs = now - doorMs;
                 WatcherMoveTracker.onDialogueEnd();
+                WatcherEndPredictor.onSpeak(now);
                 if (cfg.isSpeedTitle()) {
                     DungeonAlertsFeature.showTitle(grade(speakMs), "§7Watcher spoke in " + sec(speakMs), 0, 40, 10);
                 }
             }
         } else if (SplitTimersFeature.WATCHER_DONE.pattern().matcher(plain).matches()) {
+            WatcherEndPredictor.onDone();
             if (doorMs != 0L && speakMs != 0L && cfg.isBreakdownChat()) {
                 long total = now - doorMs;
                 long move = WatcherMoveTracker.getMoveMs();
@@ -72,6 +77,17 @@ public final class WatcherHelper {
             doorMs = 0L;
             speakMs = 0L;
         }
+    }
+
+    /** Testkit: a bar reading at {@code now} (the real one comes from the Watcher's boss bar), then the predicted end in ms. */
+    public static long predictForTest(int mobsLeft, int campSize, long now) {
+        WatcherEndPredictor.sample(mobsLeft, campSize, now);
+        return WatcherEndPredictor.endMsForTest();
+    }
+
+    /** Testkit: the HUD text at {@code now}. */
+    public static String predictTextForTest(long now) {
+        return WatcherEndPredictor.text(now);
     }
 
     /** How many party lines went out (for the testkit). */

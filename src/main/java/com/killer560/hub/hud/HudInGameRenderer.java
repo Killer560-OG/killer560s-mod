@@ -18,7 +18,7 @@ public final class HudInGameRenderer {
 
     // A Set because it is probed once per registered element per frame.
     private static final Set<String> UNDRAWN_ELEMENT_IDS = Set.of(
-            "tick_timers", "mineshaft_hud", "split_timers", "quiver_display", "livid_invuln_timer",
+            "tick_timers", "watcher_end", "mineshaft_hud", "split_timers", "quiver_display", "livid_invuln_timer",
             "mask_invincibility", "simonsays_party_progress", "live_map", "real_time", "score_calculator",
             "wither_dragon_timers", "king_relic_timer",
             "ability_cooldowns", "lag_display",

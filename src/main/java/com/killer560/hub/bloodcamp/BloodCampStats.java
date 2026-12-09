@@ -353,6 +353,16 @@ public final class BloodCampStats {
         return Integer.toString(counts[0] + counts[1]);
     }
 
+    /** Mobs the camp still needs read off the Watcher bar, or -1 with no bar (Watcher Helper's end prediction). */
+    public static int mobsLeftNow() {
+        return WatcherBar.mobsLeft(Minecraft.getInstance());
+    }
+
+    /** The camp's size (calibrated from the bar, else 8 + tier). */
+    public static int campSize() {
+        return WatcherBar.total();
+    }
+
     /** Testkit: the Mobs Left value as the HUD shows it. */
     public static String mobsLeftForTest() {
         return mobsLeftText(Minecraft.getInstance());

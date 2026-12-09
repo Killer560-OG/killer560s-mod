@@ -1,12 +1,13 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.splittimers.WatcherHelperConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Watcher Helper (see {@link com.killer560.hub.splittimers.WatcherHelper}): the switch, the speed title and the chat breakdown. */
+/** Watcher Helper (see {@link com.killer560.hub.splittimers.WatcherHelper}): the switch, the speed title, the chat breakdown and the end-of-camp prediction. */
 public class WatcherHelperTab extends BaseTab {
 
     public WatcherHelperTab() {
@@ -24,6 +25,8 @@ public class WatcherHelperTab extends BaseTab {
         widgets.add(onOffButton("Watcher Speed Title", cfg::isSpeedTitle, cfg::setSpeedTitle, cfg::save, null, contentX, contentY + 24, colW, 18));
         widgets.add(onOffButton("Watcher Breakdown", cfg::isBreakdownChat, cfg::setBreakdownChat, cfg::save, null, contentX + colW + 8, contentY + 24, colW, 18));
         widgets.add(onOffButton("Send To Party Chat", cfg::isSendToParty, cfg::setSendToParty, cfg::save, null, contentX, contentY + 48, colW, 18));
+        widgets.add(SectionHeaders.row(contentX, contentY + 76, contentWidth, "Prediction", false));
+        widgets.add(onOffButton("Predict End Camp Time", cfg::isPredictEnd, cfg::setPredictEnd, cfg::save, null, contentX, contentY + 92, colW, 18));
         return widgets;
     }
 }
