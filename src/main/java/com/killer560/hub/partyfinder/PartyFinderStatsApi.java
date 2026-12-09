@@ -163,7 +163,6 @@ public final class PartyFinderStatsApi {
     private static final Map<String, PlayerStats> CACHE = new ConcurrentHashMap<>();
     /** Name -> the time before which it is not asked again (a failure, or an answer with no dungeon data). */
     private static final Map<String, Long> FAILED = new ConcurrentHashMap<>();
-    private static final Map<String, String> FAILURE_REASON = new ConcurrentHashMap<>();
     /** Name -> expiry of its {@link #CACHE} entry when that is not fetchedAt + {@link #CACHE_MS} (relay answers). */
     private static final Map<String, Long> EXPIRES = new ConcurrentHashMap<>();
     static final Map<String, Want> WANTS = new ConcurrentHashMap<>();
@@ -221,11 +220,6 @@ public final class PartyFinderStatsApi {
 
     /** True when the last lookup for {@code name} failed (no answer, or no SkyBlock dungeon data for it). */
     public static boolean hasFailed(String name) { return name != null && FAILED.containsKey(name.toLowerCase(Locale.ROOT)); }
-
-    /** Why the last lookup for {@code name} failed, naming the source ("SkyBlockPV backend: ..."), or null. */
-    public static String failureReason(String name) {
-        return name == null ? null : FAILURE_REASON.get(name.toLowerCase(Locale.ROOT));
-    }
 
     /** Ask for every name that has no fresh answer (names on the open page). Cheap and network-free: safe on the
      *  client tick. */
@@ -341,7 +335,6 @@ public final class PartyFinderStatsApi {
         }
         CACHE.put(name, stats);
         FAILED.remove(name);
-        FAILURE_REASON.remove(name);
         scheduleDiskSave();
     }
 
@@ -556,7 +549,6 @@ public final class PartyFinderStatsApi {
 
     private static void markFailed(String name, String display, String reason, long retryAfterMs) {
         FAILED.put(name, System.currentTimeMillis() + retryAfterMs);
-        FAILURE_REASON.put(name, reason);
         LOGGER.info("[PartyFinder] no stats for {} - {}; asked again in {} s", display, reason.replace('\n', ';'),
                 retryAfterMs / 1000);
     }

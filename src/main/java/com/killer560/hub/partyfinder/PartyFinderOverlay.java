@@ -267,12 +267,11 @@ public final class PartyFinderOverlay {
         return out;
     }
 
-    /** Why some member lines show {@code ?}: still loading, or the lookup failed, naming the failing source so "?" never reads as a mod bug. */
+    /** Why some member lines show {@code ?}: still loading, or the lookup failed (the reason goes only to the log). */
     private static String statsStatusLine(List<String> withoutStats) {
         for (String name : withoutStats) {
             if (PartyFinderStatsApi.hasFailed(name)) {
-                String why = PartyFinderStatsApi.failureReason(name);
-                return "&8? = no stats for " + name + (why == null ? "" : " - " + why);
+                return "&8? = no stats for " + name;
             }
         }
         return "&8? = loading stats...";
