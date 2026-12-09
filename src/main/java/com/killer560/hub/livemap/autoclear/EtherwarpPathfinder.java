@@ -1160,7 +1160,7 @@ public final class EtherwarpPathfinder {
             throw new IllegalStateException("the floor graph is planner-thread only, called from "
                     + Thread.currentThread().getName());
         }
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         int off = DungeonLayout.simYOffset();
         if (graph == null || graphLevel != level || graphRange != range || graphSim != sim || graphYOffset != off) {
             BlockPos first = DungeonLayout.cellCenter(0);

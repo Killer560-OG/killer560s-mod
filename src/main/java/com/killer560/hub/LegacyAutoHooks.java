@@ -75,7 +75,6 @@ final class LegacyAutoHooks {
         AutoHooks.bodyTurned = player -> com.killer560.hub.pathfinding.ShortWalk.rekey(player);
 
         ServerCommands.blocker(command -> com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command));
-        ServerCommands.localServer = command -> com.killer560.hub.roomsim.SimCommandRoots.answers(command);
 
         ViewAim.engine = new ViewAim.Engine() {
             @Override
@@ -161,9 +160,7 @@ final class LegacyAutoHooks {
         ReportSnapshot.line(10, "Dungeon floor", () -> com.killer560.hub.secrets.DungeonState.getFloor());
         ReportSnapshot.line(10, "F7/M7 boss phase", () -> com.killer560.hub.secrets.DungeonState.isBossPhaseActive());
         ReportSnapshot.line(10, "Dungeon run", () -> com.killer560.hub.secrets.DungeonRun.describe());
-        ReportSnapshot.line(50, "Sim active", () -> com.killer560.hub.roomsim.SimState.isActive());
-        ReportSnapshot.line(50, "Sim run running", () -> com.killer560.hub.roomsim.SimRun.isRunning());
-        ReportSnapshot.line(50, "Sim co-op host", () -> com.killer560.hub.roomsim.SimHost.status());
+        ReportSnapshot.line(50, "Sim active", () -> com.killer560.hub.dungeon.SimHooks.isActive());
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ReportSnapshot.line(60, "Auto Routes running", () -> com.killer560.hub.autoroutes.RouteExecutor.isRunning());
             ReportSnapshot.line(60, "Auto Routes room", () -> com.killer560.hub.autoroutes.RouteExecutor.runningRoom());

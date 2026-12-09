@@ -958,7 +958,7 @@ public final class Ap3Executor {
             // entered or begun - a box is "walked into" when you can act; the edge is seen once the screen closes.
             // The same while a sim landing is still settling: a node begun before the floor has reached the client falls a tick
             // and is put back mid-start (s4menustart-1202).
-            boolean canAct = (!screenOpen || screenAllowed()) && !com.killer560.hub.roomsim.SimArrival.holding();
+            boolean canAct = (!screenOpen || screenAllowed()) && !com.killer560.hub.dungeon.SimHooks.arrivalHolding();
             triggeredThisTick.clear();
             if (canAct) {
                 scanBoxes(client, player);
@@ -2567,7 +2567,7 @@ public final class Ap3Executor {
                 // Beside a P3 gate only its arch counts: a cube around the hit also held Breaker Aura's picks, whose digs
                 // read as "the gate broke" (ee3boomcheck-1124). Elsewhere a cube around the hit block, not just its 6
                 // faces - a Superboom breaks a wider area.
-                for (BlockPos p : boomGate > 0 ? com.killer560.hub.bosssim.BossGates.arch(client.level, boomGate) : List.<BlockPos>of()) {
+                for (BlockPos p : boomGate > 0 ? com.killer560.hub.dungeon.P3Gates.arch(client.level, boomGate) : List.<BlockPos>of()) {
                     boomBefore.put(p, client.level.getBlockState(p));
                 }
                 int r = boomBefore.isEmpty() ? BOOM_SCAN_RADIUS : -1; // the gate's arch, or the cube
@@ -6250,8 +6250,8 @@ public final class Ap3Executor {
                     // Only in the F7/M7 boss: elsewhere the gate boxes' coordinates mean nothing (a boom near them in
                     // another world read as "gate already down" and was skipped; train lane 1124-1745, 26.2).
                     boomGate = com.killer560.hub.secrets.DungeonState.isBossPhaseActive()
-                            ? com.killer560.hub.bosssim.BossGates.near(player.blockPosition(), BOOM_GATE_REACH) : 0;
-                    if (boomGate > 0 && (com.killer560.hub.bosssim.BossGates.blown(client.level, boomGate)
+                            ? com.killer560.hub.dungeon.P3Gates.near(player.blockPosition(), BOOM_GATE_REACH) : 0;
+                    if (boomGate > 0 && (com.killer560.hub.dungeon.P3Gates.blown(client.level, boomGate)
                             || com.killer560.hub.leveraura.P3SectionTracker.section() == boomGate
                             && com.killer560.hub.leveraura.P3SectionTracker.gateDestroyed())) {
                         boomLog(node, "skipped: gate " + boomGate + " is already down");

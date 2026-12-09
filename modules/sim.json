@@ -1,0 +1,31 @@
+{
+  "id": "sim",
+  "name": "Dungeon Sim",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "roomsim",
+      "bosssim"
+    ],
+    "classes": [
+      "gui/tab/SimSettingsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/sim/**",
+    "assets/killer560smod/sim-boss/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.roomsim.SimModule",
+  "strict": true
+}

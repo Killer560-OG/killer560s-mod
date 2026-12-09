@@ -292,11 +292,11 @@ public final class MainMenuTitleLayout {
             // even-step layout below puts it in the next row whatever the rows happen to be - and so it stays
             // under Multiplayer even when another mod has added buttons of its own.
             int afterMultiplayer = multiplayer == null ? -1 : column.indexOf(multiplayer);
-            if (afterMultiplayer >= 0) {
+            if (afterMultiplayer >= 0 && com.killer560.hub.dungeon.SimHooks.installed()) {
                 if (sim == null) {
                     sim = new DungeonSimButton(cx - COLUMN_WIDTH / 2, oldRowY, COLUMN_WIDTH, ROW_HEIGHT,
                             Component.literal("Dungeon Sim"), btn -> McCompat.setScreen(Minecraft.getInstance(),
-                                    com.killer560.hub.roomsim.SimMenuScreen.open(screen)));
+                                    com.killer560.hub.dungeon.SimHooks.openMenu(screen)));
                     // Fades with the rest of the column: TitleScreen calls setAlpha on every child each frame.
                     // Into the screen's widget list at the matching spot, so tab order follows what you see.
                     int idx = widgets.indexOf(multiplayer);
@@ -516,7 +516,8 @@ public final class MainMenuTitleLayout {
             int gap = rowY - lastBottom;
             boolean modMenu = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("modmenu");
             Screen parent = screen;
-            Button sim = vanillaButton("Dungeon Sim", btn -> McCompat.setScreen(mc, com.killer560.hub.roomsim.SimMenuScreen.open(parent)));
+            Button sim = com.killer560.hub.dungeon.SimHooks.installed()
+                    ? vanillaButton("Dungeon Sim", btn -> McCompat.setScreen(mc, com.killer560.hub.dungeon.SimHooks.openMenu(parent))) : null;
             Button settings = vanillaButton("Mod Settings", btn -> McCompat.setScreen(mc, new com.killer560.hub.gui.ModScreen(parent)));
             Button news = vanillaButton("What's New", btn -> McCompat.setScreen(mc, new com.killer560.hub.whatsnew.WhatsNewScreen(parent)));
             Button mods = modMenu || !(com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()) ? null : vanillaButton("Mods", btn -> com.killer560.hub.modlist.ModsScreen.open(parent));
@@ -593,6 +594,7 @@ public final class MainMenuTitleLayout {
             widgets.add(at++, lefts[i]);
         }
         for (int i = 0; i < right.length; i++) {
+            if (right[i] == null) continue;
             right[i].setX(xr);
             right[i].setY(col.get(i).getY());
             right[i].setWidth(HALF_WIDTH);

@@ -74,11 +74,11 @@ public final class CheatUtils {
         ServerData server = client.getCurrentServer();
         if (server == null || server.ip == null) {
             // The mod's own dungeon sim (singleplayer, no address) is a dungeon server.
-            return com.killer560.hub.roomsim.SimState.canAct(client);
+            return com.killer560.hub.dungeon.SimHooks.canAct(client);
         }
         // A pure function of the address string, asked per slot per frame: cached for the address object it came from.
         // A guest in another player's sim over LAN (read-only; the host's server does every write).
-        if (com.killer560.hub.roomsim.SimState.isGuest(client)) {
+        if (com.killer560.hub.dungeon.SimHooks.isGuest(client)) {
             return true;
         }
         IpVerdict last = lastIpVerdict;

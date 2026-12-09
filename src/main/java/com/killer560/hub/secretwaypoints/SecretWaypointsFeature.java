@@ -352,8 +352,8 @@ public final class SecretWaypointsFeature {
     private static String roomNameAt(int idx) {
         if (idx < 0) return "none";
         try {
-            String name = com.killer560.hub.roomsim.SimState.isActive()
-                    ? com.killer560.hub.roomsim.SimRoomIndex.nameAtCell(idx)
+            String name = com.killer560.hub.dungeon.SimHooks.isActive()
+                    ? com.killer560.hub.dungeon.SimHooks.roomNameAtCell(idx)
                     : java.util.Optional.ofNullable(DungeonModel.roomEntryAt(idx)).map(e -> e.name).orElse(null);
             return name == null ? "unidentified" : name;
         } catch (RuntimeException e) {
@@ -464,17 +464,17 @@ public final class SecretWaypointsFeature {
         if (currentIdx < 0) return;
         java.util.Set<BlockPos> seen = new java.util.HashSet<>();
         // In the sim the rooms come from the sim (it has no map item), using the corner it placed the secrets at.
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         java.util.List<int[]> rooms = sim
-                ? com.killer560.hub.roomsim.SimRoomIndex.identifiedRoomsWithRotation()
+                ? com.killer560.hub.dungeon.SimHooks.identifiedRoomsWithRotation()
                 : DungeonModel.identifiedRoomsWithRotation();
         boolean anyCell = false;
         for (int[] room : rooms) {
             RoomEntry entry = sim
-                    ? com.killer560.hub.roomsim.SimRoomIndex.roomEntryAt(room[0])
+                    ? com.killer560.hub.dungeon.SimHooks.roomEntryAt(room[0])
                     : DungeonModel.roomEntryAt(room[0]);
             boolean hasCell = sim
-                    ? com.killer560.hub.roomsim.SimRoomIndex.roomHasCell(room[0], currentIdx)
+                    ? com.killer560.hub.dungeon.SimHooks.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
             anyCell |= hasCell;
             if (entry == null || entry.secretCoords == null || !isRoomShown(entry.name) || !hasCell) {
@@ -747,17 +747,17 @@ public final class SecretWaypointsFeature {
         List<BlockPos> out = new ArrayList<>();
         int currentIdx = DungeonModel.currentRoomIndex();
         if (currentIdx < 0) return out;
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
-        int shift = sim ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
+        int shift = sim ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
         java.util.List<int[]> rooms = sim
-                ? com.killer560.hub.roomsim.SimRoomIndex.identifiedRoomsWithRotation()
+                ? com.killer560.hub.dungeon.SimHooks.identifiedRoomsWithRotation()
                 : DungeonModel.identifiedRoomsWithRotation();
         for (int[] room : rooms) {
             RoomEntry entry = sim
-                    ? com.killer560.hub.roomsim.SimRoomIndex.roomEntryAt(room[0])
+                    ? com.killer560.hub.dungeon.SimHooks.roomEntryAt(room[0])
                     : DungeonModel.roomEntryAt(room[0]);
             boolean hasCell = sim
-                    ? com.killer560.hub.roomsim.SimRoomIndex.roomHasCell(room[0], currentIdx)
+                    ? com.killer560.hub.dungeon.SimHooks.roomHasCell(room[0], currentIdx)
                     : roomHasCell(room[0], currentIdx);
             List<RoomEntry.Pos> list = entry == null || entry.secretCoords == null ? null
                     : kind.apply(entry.secretCoords);
@@ -815,8 +815,8 @@ public final class SecretWaypointsFeature {
         if (client.level == null) return;
         int[] bounds = DungeonModel.roomWorldBounds(currentIdx);
         if (bounds == null) return;
-        String roomName = com.killer560.hub.roomsim.SimState.isActive()
-                ? com.killer560.hub.roomsim.SimRoomIndex.nameAtCell(currentIdx)
+        String roomName = com.killer560.hub.dungeon.SimHooks.isActive()
+                ? com.killer560.hub.dungeon.SimHooks.roomNameAtCell(currentIdx)
                 : java.util.Optional.ofNullable(DungeonModel.roomEntryAt(currentIdx)).map(e -> e.name).orElse(null);
         if (roomName != null && NO_LEVER_ROOMS.contains(roomName)) { // Set.of throws on contains(null)
             if (changed("leverRoom:" + currentIdx, roomName)) {
@@ -833,8 +833,8 @@ public final class SecretWaypointsFeature {
             a = 1f;
         }
         // Chunk by chunk, skipping a section whose palette has no lever. In the sim the floor is shifted, so the band shifts too.
-        int shiftY = com.killer560.hub.roomsim.SimState.isActive()
-                ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
+        int shiftY = com.killer560.hub.dungeon.SimHooks.isActive()
+                ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
         int leverMinY = LEVER_SCAN_MIN_Y + shiftY;
         int leverMaxY = LEVER_SCAN_MAX_Y + shiftY;
         int minChunkX = bounds[0] >> 4;
@@ -957,7 +957,7 @@ public final class SecretWaypointsFeature {
         if (!cfg.isCommunityRoutes() || com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room) != null) return;
         List<CommunityRoutes.Step> steps = CommunityRoutes.forRoom(room);
         if (steps == null) return;
-        int shift = com.killer560.hub.roomsim.SimState.isActive() ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
+        int shift = com.killer560.hub.dungeon.SimHooks.isActive() ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
         for (CommunityRoutes.Step s : steps) {
             if (s.secret() != null) {
                 BlockPos end = realOf(s.secret(), clayX, clayZ, rotation, shift);
@@ -1005,8 +1005,8 @@ public final class SecretWaypointsFeature {
             a = 1f;
         }
         // In the sim the whole floor is shifted vertically, so a database y shifts with it. Zero elsewhere.
-        int shift = com.killer560.hub.roomsim.SimState.isActive()
-                ? com.killer560.hub.roomsim.SimAltitude.offset() : 0;
+        int shift = com.killer560.hub.dungeon.SimHooks.isActive()
+                ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
         for (RoomEntry.Pos relative : positions) {
             BlockPos real = RoomDatabase.toRealCoord(relative, clayX, clayZ, rotation)
                     .above(shift);

@@ -94,8 +94,6 @@ public final class SearchCommands {
             Map.entry("bazaar", "BazaarTab"),
             Map.entry("bazaaradvisor", "BazaarAdvisorTab"),
             Map.entry("bazaarflip", "BazaarFlipTab"),
-            Map.entry("roomsim", "SimSettingsTab"),
-            Map.entry("bosssim", "SimSettingsTab"),
             Map.entry("commandshortcuts", "CommandKeybindsTab"),
             Map.entry("croesus", "CroesusTab"),
             Map.entry("gfs", "LegitGfsTab"),
@@ -187,7 +185,9 @@ public final class SearchCommands {
             String rest = cls.substring(ROOT.length());
             int dot = rest.indexOf('.');
             if (dot > 0) {
-                return BY_PACKAGE.get(rest.substring(0, dot));
+                String pkg = rest.substring(0, dot);
+                String byPkg = BY_PACKAGE.get(pkg);
+                return byPkg != null ? byPkg : com.killer560.hub.modules.Modules.commandOwner(pkg);
             }
         }
         return null;

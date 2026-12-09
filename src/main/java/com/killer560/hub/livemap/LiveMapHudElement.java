@@ -359,7 +359,7 @@ public final class LiveMapHudElement extends BasicHud {
         boolean guessed = pc.isSpecialGuess() && MapPainter.hideUnrevealed();
         k.add(predicted).add(guessed);
         k.add(LiveMapFeature.mapVersion()).add(LiveMapFeature.resetGeneration).add(DungeonMapScanner.version())
-                .add(com.killer560.hub.roomsim.SimState.isActive()).add(MapPainter.hideUnrevealed())
+                .add(com.killer560.hub.dungeon.SimHooks.isActive()).add(MapPainter.hideUnrevealed())
                 .add(MapPainter.mimicDrawVersion()).add(MiniBossMapMarker.drawKey())
                 .add(predicted ? com.killer560.hub.livemap.predict.RoomPredictor.predictionsVersion() : 0)
                 .add(cfg.isCustomCheckmarks() && cfg.getCheckmarkSource() == 1 ? MapMarks.pollUserSprites() : 0);
@@ -376,7 +376,7 @@ public final class LiveMapHudElement extends BasicHud {
         for (int w = 0; w < DungeonLayout.doorBitWords(); w++) {
             k.add(layout.doorBits(w));
         }
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         // No teammate has reported a room's secrets (solo, or no interop): every lookup would say so, and each one
         // normalized the name with a regex - one snapshot a tick instead.
         teammateRooms = !com.killer560.hub.interop.PartyInteropState.roomSnapshot().isEmpty();
@@ -386,7 +386,7 @@ public final class LiveMapHudElement extends BasicHud {
                 continue;
             }
             if (sim) {
-                k.add(com.killer560.hub.roomsim.SimRoomState.stateFor(entry.name));
+                k.add(com.killer560.hub.dungeon.SimHooks.roomState(entry.name));
             }
             if (entry.secrets > 0) {
                 k.add(teammateFound(entry.name));
@@ -419,7 +419,7 @@ public final class LiveMapHudElement extends BasicHud {
     private static float[] floorFitCached() {
         int mv = LiveMapFeature.mapVersion();
         int sv = DungeonMapScanner.version();
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         String floor = DungeonState.getFloor();
         if (fitCache == null || mv != fitMapVersion || sv != fitScannerVersion || sim != fitSim
                 || !java.util.Objects.equals(floor, fitFloor)) {

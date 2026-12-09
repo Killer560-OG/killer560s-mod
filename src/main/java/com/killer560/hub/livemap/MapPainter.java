@@ -54,7 +54,7 @@ public final class MapPainter {
         int z0;
         int x1;
         int z1;
-        if (sim != null && com.killer560.hub.roomsim.SimState.isActive()) {
+        if (sim != null && com.killer560.hub.dungeon.SimHooks.isActive()) {
             x0 = sim[0];
             z0 = sim[1];
             x1 = sim[2];
@@ -170,7 +170,7 @@ public final class MapPainter {
         }
         // The sim is exempt while it has no map item, as p3sim is: a singleplayer sim has none, so the scanner is never
         // calibrated and the map would be blank. A sim that holds a dungeon map in slot 9 is read like Hypixel.
-        return !com.killer560.hub.roomsim.SimState.isActive() || DungeonMapScanner.hasMapItem();
+        return !com.killer560.hub.dungeon.SimHooks.isActive() || DungeonMapScanner.hasMapItem();
     }
 
     /** Test hook: whether the Dungeon Map is drawing only what the dungeon map item shows right now. */
@@ -279,8 +279,8 @@ public final class MapPainter {
         // The sim has no map item for the scanner to read, so a failed sim puzzle could never turn its room
         // red the way a failed real one does. The sim says so directly instead - see SimRoomState. Checked
         // first because it is an answer about THIS room, not a fallback for a missing map.
-        if (com.killer560.hub.roomsim.SimState.isActive() && group.entry != null) {
-            int simState = com.killer560.hub.roomsim.SimRoomState.stateFor(group.entry.name);
+        if (com.killer560.hub.dungeon.SimHooks.isActive() && group.entry != null) {
+            int simState = com.killer560.hub.dungeon.SimHooks.roomState(group.entry.name);
             if (simState >= 0) {
                 return simState;
             }
@@ -1083,7 +1083,7 @@ public final class MapPainter {
             }
             // SIM ONLY: an ordinary sim door where a real floor would have a wither door, drawn wither-colored with a SINGLE amber outline since it is passable.
             boolean theoreticalWither = type == DungeonLayout.DOOR_NORMAL
-                    && com.killer560.hub.roomsim.SimWitherDoors.isTheoretical(idx);
+                    && com.killer560.hub.dungeon.SimHooks.witherDoorTheoretical(idx);
             int gx = idx % LiveMapFeature.GRID;
             int gz = idx / LiveMapFeature.GRID;
             int color = theoreticalWither ? cfg.getColorWitherDoor() : switch (type) {

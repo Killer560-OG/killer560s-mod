@@ -1075,7 +1075,7 @@ public final class AutoBeams {
         for (int i = 0; i < 9; i++) {
             net.minecraft.world.item.ItemStack st = player.getInventory().getItem(i);
             if (AutoPuzzleUtil.isAotv(st)) {
-                return com.killer560.hub.roomsim.SimAbilities.instantTransmissionRange(st);
+                return com.killer560.hub.dungeon.DashModel.instantTransmissionRange(st);
             }
         }
         return 8.0;
@@ -1088,7 +1088,7 @@ public final class AutoBeams {
         float x = net.minecraft.util.Mth.clamp(pitch, -90f, 90f) * net.minecraft.util.Mth.DEG_TO_RAD;
         float cp = net.minecraft.util.Mth.cos(x);
         Vec3 look = new Vec3(-net.minecraft.util.Mth.sin(y) * cp, -net.minecraft.util.Mth.sin(x), net.minecraft.util.Mth.cos(y) * cp);
-        Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(client.level, player, feet, look, transmissionRange(player));
+        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet, look, transmissionRange(player));
         return land == null || land.distanceToSqr(feet) < 1.0 ? null : land;
     }
 

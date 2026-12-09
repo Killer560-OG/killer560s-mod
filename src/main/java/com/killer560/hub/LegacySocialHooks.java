@@ -41,7 +41,7 @@ final class LegacySocialHooks {
                 com.killer560.hub.spotify.RemoteSongs.forget(name);
             }
         };
-        HypixelLocation.simGuest = client -> com.killer560.hub.roomsim.SimState.isGuest(client);
+        HypixelLocation.simGuest = com.killer560.hub.dungeon.SimHooks::isGuest;
         ModChatFeature.partyRoomData = () -> com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()
                 || com.killer560.hub.autosecret.PartyLoop.on();
         ModChatFeature.songs = () -> {

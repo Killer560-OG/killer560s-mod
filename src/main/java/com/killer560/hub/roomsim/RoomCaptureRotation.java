@@ -328,7 +328,7 @@ public final class RoomCaptureRotation {
                 // from the tile corner; the capture starts one wall outside it.
                 int frameX = (degrees == 90 || degrees == 270) ? room.sizeZ : room.sizeX;
                 int frameZ = (degrees == 90 || degrees == 270) ? room.sizeX : room.sizeZ;
-                int[] local = RoomPlacer.rotateLocal(p.x + room.margin, p.z + room.margin, frameX, frameZ,
+                int[] local = RoomLibrary.rotateLocal(p.x + room.margin, p.z + room.margin, frameX, frameZ,
                         degrees);
                 String block = blockAt(room, local[0], p.y, local[1]);
                 if (block != null && (head ? isHead(block) : block.contains("chest"))) {
@@ -361,7 +361,7 @@ public final class RoomCaptureRotation {
                         for (RoomEntry.Pos p : list) {
                             int frameX = (degrees == 90 || degrees == 270) ? room.sizeZ : room.sizeX;
                             int frameZ = (degrees == 90 || degrees == 270) ? room.sizeX : room.sizeZ;
-                            int[] local = RoomPlacer.rotateLocal(p.x + room.margin, p.z + room.margin, frameX,
+                            int[] local = RoomLibrary.rotateLocal(p.x + room.margin, p.z + room.margin, frameX,
                                     frameZ, degrees);
                             String block = blockAt(room, local[0] + sx * step, p.y, local[1] + sz * step);
                             if (block != null && (pass == 0 ? block.contains("chest") : isHead(block))) {
@@ -499,4 +499,21 @@ public final class RoomCaptureRotation {
     /** The tolerance {@code SimSecrets} places with: a few real secrets sit inside a wall. */
     private static final int OUTSIDE_TOLERANCE = 2;
 
+
+    /** The clay (database) corner of {@code room} placed at grid cell ({@code gridX}, {@code gridZ}) turned {@code rotation}, for a database rotation {@code dbRotation}. */
+    public static int[] clayCorner(RoomLibrary.Room room, int gridX, int gridZ, int rotation, int dbRotation) {
+        int tilesX = (rotation == 90 || rotation == 270) ? placedTiles(room.sizeZ) : placedTiles(room.sizeX);
+        int tilesZ = (rotation == 90 || rotation == 270) ? placedTiles(room.sizeX) : placedTiles(room.sizeZ);
+        net.minecraft.core.BlockPos centre = com.killer560.hub.livemap.DungeonLayout.cellCenter(gridZ * com.killer560.hub.livemap.DungeonLayout.GRID + gridX);
+        int minX = centre.getX() - RoomLibrary.TILE / 2;
+        int minZ = centre.getZ() - RoomLibrary.TILE / 2;
+        int maxX = minX + tilesX * (RoomLibrary.TILE + 1) - 2;
+        int maxZ = minZ + tilesZ * (RoomLibrary.TILE + 1) - 2;
+        return new int[]{
+            (dbRotation == 90 || dbRotation == 180) ? maxX : minX,
+            (dbRotation == 180 || dbRotation == 270) ? maxZ : minZ,
+        };
+    }
+
+    private static int placedTiles(int size) { return Math.max(1, (size - 1) / (RoomLibrary.TILE + 1)); }
 }

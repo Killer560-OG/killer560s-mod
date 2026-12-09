@@ -12,8 +12,6 @@ import com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
 import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
-import com.killer560.hub.roomsim.SimRoomIndex;
-import com.killer560.hub.secrets.DummyLevers;
 import com.killer560.hub.secretwaypoints.SecretWaypointsConfig;
 
 /** The features' answers to the room scanner's hooks (dungeon library), from LegacyDungeonHooks. */
@@ -29,8 +27,6 @@ public final class MapHooks {
         };
         LiveMapFeature.dungeonTick = MapPainter::onMimicKillTick;
         LiveMapFeature.everyTick = MiniBossMapMarker::tick;
-        LiveMapFeature.simFloor = com.killer560.hub.roomsim.SimWitherDoors::publish;
-        LiveMapFeature.simRoomState = com.killer560.hub.roomsim.SimRoomState::stateFor;
         LiveMapFeature.realBlock = com.killer560.hub.doorhelpers.ClearWitherDoors::real;
         // The world scan runs whenever any of these needs the rooms; the HUD draws only with Live Map on.
         LiveMapFeature.addScanConsumer("LiveMap", () -> LiveMapConfig.getInstance().isEnabled());
@@ -55,11 +51,5 @@ public final class MapHooks {
         ChunkCacheManager.mapKeepsChunksRaw = () -> LiveMapConfig.getInstance().isKeepChunksLoadedRaw()
                 && LiveMapConfig.getInstance().isInteractiveMapEnabledRaw();
         ChunkCacheManager.mapKeepsChunks = () -> LiveMapConfig.getInstance().isKeepChunksLoaded();
-        DummyLevers.simVersion = SimRoomIndex::version;
-        DummyLevers.simRooms = sink -> {
-            for (SimRoomIndex.Placed p : SimRoomIndex.placedView()) {
-                sink.add(p.name(), p.clayX(), p.clayZ(), p.rotation());
-            }
-        };
     }
 }

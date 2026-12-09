@@ -1051,7 +1051,7 @@ public final class SecretAuraFeature {
 
     /** The dungeon sim: a local singleplayer world, never a remote server (see {@code SimState.canAct}). */
     private static boolean inSim(Minecraft client) {
-        return com.killer560.hub.roomsim.SimState.isActive() && com.killer560.hub.roomsim.SimState.canAct(client);
+        return com.killer560.hub.dungeon.SimHooks.isActive() && com.killer560.hub.dungeon.SimHooks.canAct(client);
     }
 
     /**

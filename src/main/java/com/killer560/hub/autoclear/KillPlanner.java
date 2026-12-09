@@ -666,7 +666,7 @@ final class KillPlanner {
             for (float p : AIM_PITCHES) {
                 float yaw = direct.yaw() + dy;
                 float pitch = net.minecraft.util.Mth.clamp(Float.isNaN(p) ? direct.pitch() : p, -89f, 89f);
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(j.level, j.player, pos,
+                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(j.level, j.player, pos,
                         TeleportUtils.getLook(yaw, pitch), WeaponReach.HYPERION_TELEPORT);
                 if (land != null && land.distanceToSqr(pos) >= 1.0) {
                     out.add(new Land(yaw, pitch, land));
@@ -693,7 +693,7 @@ final class KillPlanner {
         for (int y = 0; y < WeaponReach.FAN_YAWS; y++) {
             float yaw = y * (360f / WeaponReach.FAN_YAWS);
             for (float pitch : WeaponReach.FAN_PITCHES) {
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(j.level, j.player, feet,
+                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(j.level, j.player, feet,
                         TeleportUtils.getLook(yaw, pitch), WeaponReach.HYPERION_TELEPORT);
                 if (land != null && land.distanceToSqr(feet) >= 1.0) {
                     out.add(new Land(yaw, pitch, land));

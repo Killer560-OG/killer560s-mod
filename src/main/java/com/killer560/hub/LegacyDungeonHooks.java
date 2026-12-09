@@ -16,10 +16,8 @@ final class LegacyDungeonHooks {
     static void install() {
         DungeonModel.install(new com.killer560.hub.livemap.LiveMapRooms());
         com.killer560.hub.livemap.MapHooks.install();
-        com.killer560.hub.secrets.DungeonState.simActive(com.killer560.hub.roomsim.SimState::isActive);
+        com.killer560.hub.secrets.DungeonState.simActive(com.killer560.hub.dungeon.SimHooks::isActive);
         ClassOverrides.install(new com.killer560.hub.leapmenu.LeapPartyStore());
-        PartyTracker.simClasses(name -> com.killer560.hub.roomsim.SimState.isActive()
-                ? com.killer560.hub.roomsim.SimClasses.mateClass(name) : null);
         CachedChunks.install((level, pos) -> com.killer560.hub.chunkcache.ChunkCacheManager.isLoadedOrCached(level, pos));
         P5State.classOverride(() -> com.killer560.hub.witherdragons.WitherDragonsConfig.getInstance().getClassOverride().clazz);
         WitherDragon.typeNames(() -> com.killer560.hub.witherdragons.WitherDragonsConfig.getInstance().getNameStyle()

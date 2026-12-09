@@ -188,7 +188,7 @@ public final class RoomPredictor {
             logGate(!PredictiveRoomsConfig.getInstance().isEnabled() ? "off" : "no player or level");
             return;
         }
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         if (!(sim || com.killer560.hub.secrets.DungeonState.isInDungeon()) || DungeonModel.isInBoss()) {
             logGate(DungeonModel.isInBoss() ? "in boss" : "not in a dungeon");
             setStatus("not in a dungeon clear");
@@ -1036,7 +1036,7 @@ public final class RoomPredictor {
         }
         return VOLATILE_CAPTURE.computeIfAbsent(room, r -> {
             int turn = com.killer560.hub.roomsim.RoomCaptureRotation.of(r);
-            int[] clay = com.killer560.hub.roomsim.SimSecrets.clayCorner(r, 0, 0, 0, turn);
+            int[] clay = com.killer560.hub.roomsim.RoomCaptureRotation.clayCorner(r, 0, 0, 0, turn);
             int x0 = ORIGIN - r.margin;
             int z0 = ORIGIN - r.margin;
             int[][] out = new int[rel.length][];

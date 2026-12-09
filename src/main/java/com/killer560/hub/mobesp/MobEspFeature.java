@@ -634,7 +634,7 @@ public final class MobEspFeature {
         if (known != null) {
             return known;
         }
-        double y = p.getY() - com.killer560.hub.roomsim.SimAltitude.offset();   // the capture's own height: the sim floor sits higher, Hypixel at 0
+        double y = p.getY() - com.killer560.hub.secrets.DungeonState.simYOffset();   // the capture's own height: the sim floor sits higher, Hypixel at 0
         boolean upper = y >= STAIRS_UPPER_MIN_Y && y <= STAIRS_UPPER_MAX_Y;
         if (upper) {
             boolean near = false;

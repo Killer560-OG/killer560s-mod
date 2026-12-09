@@ -30,9 +30,9 @@ public final class SecretsFeature {
         if (client == null) return false;
         ServerData server = client.getCurrentServer();
         // The mod's own dungeon sim counts.
-        if (server == null || server.ip == null) return com.killer560.hub.roomsim.SimState.canAct(client);
+        if (server == null || server.ip == null) return com.killer560.hub.dungeon.SimHooks.canAct(client);
         // Called by every getShape: the verdict is cached per address object.
-        if (com.killer560.hub.roomsim.SimState.isGuest(client)) return true; // a co-op sim guest (read-only)
+        if (com.killer560.hub.dungeon.SimHooks.isGuest(client)) return true; // a co-op sim guest (read-only)
         IpVerdict last = lastIpVerdict;
         if (last != null && last.ip == server.ip) return last.dungeon;
         String ip = server.ip.toLowerCase(Locale.US);

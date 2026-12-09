@@ -92,7 +92,7 @@ public final class BreakerCharges {
     }
 
     private static long regenMs() {
-        return com.killer560.hub.roomsim.SimState.isActive() || !com.killer560.hub.fastleap.Teammates.noSelf().isEmpty()
+        return com.killer560.hub.dungeon.SimHooks.isActive() || !com.killer560.hub.fastleap.Teammates.noSelf().isEmpty()
                 ? REGEN_MS_PARTY : REGEN_MS_SOLO;
     }
 

@@ -222,7 +222,7 @@ public final class CustomScoreboardFeature {
     private static void rebuild(CustomScoreboardConfig cfg) {
         // The dungeon sim gets its own board: its sidebar (SimSidebar) already carries the sim lines worth keeping and is shown as is under a plain title.
         // Gated on SimState only; on Hypixel this branch never runs. The configured entries are Skyblock data a singleplayer world can only show as filler.
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
             unknown = Collections.emptyList();
             List<ScoreboardLine> sim = new ArrayList<>();
             List<ScoreboardLine> simTitle = List.of(new ScoreboardLine("§6§lDungeon Sim", cfg.getTitleAlignment()));

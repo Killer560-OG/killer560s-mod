@@ -85,7 +85,7 @@ public final class WeaponReach {
                 float p = pi == 0 ? direct.pitch() : FLAT_PITCHES[pi - 1];
                 float yaw = direct.yaw() + dy;
                 float pitch = Mth.clamp(p, -89f, 89f);
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet,
+                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
                         TeleportUtils.getLook(yaw, pitch), HYPERION_TELEPORT);
                 if (land == null || land.distanceToSqr(feet) < 1.0) {
                     continue;
@@ -111,7 +111,7 @@ public final class WeaponReach {
         for (float dy : HOP_YAWS) {
             for (float p : STEEP_PITCHES) {
                 float yaw = direct.yaw() + dy;
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet,
+                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
                         TeleportUtils.getLook(yaw, p), HYPERION_TELEPORT);
                 if (land != null && land.distanceToSqr(feet) >= 1.0 && hyperionShortfall(land, mob) <= 0) {
                     return new Aim(yaw, p, land, "Wither Impact hop onto the mob");
@@ -203,7 +203,7 @@ public final class WeaponReach {
         for (int y = 0; y < FAN_YAWS; y++) {
             float yaw = base + y * (360f / FAN_YAWS);
             for (float pitch : FAN_PITCHES) {
-                Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(level, player, feet,
+                Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(level, player, feet,
                         TeleportUtils.getLook(yaw, pitch), HYPERION_TELEPORT);
                 if (land == null || land.distanceToSqr(feet) < 1.0) {
                     continue;

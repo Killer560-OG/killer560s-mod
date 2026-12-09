@@ -352,7 +352,7 @@ final class MapInference {
         int mv = LiveMapFeature.mapVersion();
         int sv = DungeonMapScanner.version();
         String floor = testFloor != null ? testFloor : com.killer560.hub.secrets.DungeonState.getFloor();
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         boolean hide = MapPainter.hideUnrevealed();
         Slot slot = SLOTS[hide ? 1 : 0];
         if (mv != slot.mapVersion || sv != slot.scannerVersion || sim != slot.sim

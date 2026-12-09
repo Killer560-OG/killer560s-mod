@@ -975,8 +975,8 @@ final class AutoBlaze {
     }
 
     /** Arrow speed at 10 Hydra Strike stacks. */
-    private static final double HYDRA_SPEED = 3.0 * (1 + com.killer560.hub.roomsim.SimArmor.HYDRA_STACKS
-            * com.killer560.hub.roomsim.SimArmor.HYDRA_ARROW_SPEED_PER_STACK);
+    private static final double HYDRA_SPEED = 3.0 * (1 + com.killer560.hub.dungeon.SimHooks.HYDRA_STACKS
+            * com.killer560.hub.dungeon.SimHooks.HYDRA_ARROW_SPEED_PER_STACK);
 
     /**
      * Whether an arrow fired with this yaw and pitch touches no blaze but the target from leaving the bow until it

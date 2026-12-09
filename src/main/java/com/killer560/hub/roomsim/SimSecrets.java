@@ -223,17 +223,7 @@ public final class SimSecrets {
      * corner to Secret Waypoints.
      */
     public static int[] clayCorner(RoomLibrary.Room room, int gridX, int gridZ, int rotation, int dbRotation) {
-        int tilesX = (rotation == 90 || rotation == 270) ? tiles(room.sizeZ) : tiles(room.sizeX);
-        int tilesZ = (rotation == 90 || rotation == 270) ? tiles(room.sizeX) : tiles(room.sizeZ);
-        BlockPos centre = DungeonLayout.cellCenter(gridZ * DungeonLayout.GRID + gridX);
-        int minX = centre.getX() - RoomLibrary.TILE / 2;
-        int minZ = centre.getZ() - RoomLibrary.TILE / 2;
-        int maxX = minX + tilesX * (RoomLibrary.TILE + 1) - 2;
-        int maxZ = minZ + tilesZ * (RoomLibrary.TILE + 1) - 2;
-        return new int[]{
-            (dbRotation == 90 || dbRotation == 180) ? maxX : minX,
-            (dbRotation == 180 || dbRotation == 270) ? maxZ : minZ,
-        };
+        return RoomCaptureRotation.clayCorner(room, gridX, gridZ, rotation, dbRotation);
     }
 
     /** How many chest secrets landed on a chest the capture had already pasted, and how many were tried: the floor's check that database coordinates translate correctly. Reset by {@link #resetAudit()}; read by scenario 82. */

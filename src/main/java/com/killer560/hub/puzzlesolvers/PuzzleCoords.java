@@ -27,9 +27,9 @@ public final class PuzzleCoords {
 
     /** A single room's own measured vertical correction on top of the floor's shift (published by {@code SimRoomPuzzles}; almost always zero). */
     private static int simRoomNudge() {
-        if (!com.killer560.hub.roomsim.SimState.isActive()) return 0;
+        if (!com.killer560.hub.dungeon.SimHooks.isActive()) return 0;
         RoomEntry room = com.killer560.hub.dungeon.DungeonModel.currentRoomEntry();
-        return room == null ? 0 : com.killer560.hub.roomsim.SimRoomPuzzles.dyFor(room.name);
+        return room == null ? 0 : com.killer560.hub.dungeon.SimHooks.puzzleDy(room.name);
     }
 
     public static BlockPos real(BlockPos relative, int[] clayAndRotation) {

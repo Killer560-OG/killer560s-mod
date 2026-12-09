@@ -156,7 +156,7 @@ public final class SpotifyLyricsFeature {
         if (!enabled) return;
 
         // The sim has no public chat to leak into, so the Skyblock and party gates are lifted there and the lyric prints locally.
-        boolean inSim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean inSim = com.killer560.hub.dungeon.SimHooks.isActive();
 
         // Checks the location directly, not SkyblockGate.allows() (which lets the mod's own screens through).
         if (!inSim && com.killer560.hub.util.SkyblockGate.isEnabled()

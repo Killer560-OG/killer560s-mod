@@ -13,7 +13,9 @@
                 "scoreboard/ScoreboardPattern", "witherdragons/P5State", "witherdragons/WitherDragon",
                 "terminals/TerminalType", "doorkeys/DungeonKeys", "leveraura/P3SectionTracker", "scorecalc/ScoreCalculator", "pathfinding/IslandDetector",
                 "livemap/LiveMapFeature", "livemap/DungeonLayout", "livemap/DungeonMapScanner", "livemap/PartyMapIntel",
-                "secrets/DummyLevers", "partydata/PartyRoomIntel"]
+                "secrets/DummyLevers", "partydata/PartyRoomIntel",
+                "roomsim/RoomLibrary", "roomsim/RoomCaptureRotation", "roomsim/RoomLShape", "roomsim/RoomDoors",
+                "roomsim/RoomBraziers", "roomsim/RoomTileAudit"]
   },
   "strict": true,
   "requires": ["core"]

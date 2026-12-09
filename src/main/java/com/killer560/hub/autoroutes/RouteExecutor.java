@@ -2630,7 +2630,7 @@ public final class RouteExecutor {
                     route.indexOf(node) + 1, fmt(self.position()), fmt(at),
                     node.hasLanding ? fmt(RouteCoords.toReal(frame, node.landingX, node.landingY, node.landingZ))
                             : "not recorded",
-                    frame.roomName(), com.killer560.hub.roomsim.SimState.canAct(Minecraft.getInstance()),
+                    frame.roomName(), com.killer560.hub.dungeon.SimHooks.canAct(Minecraft.getInstance()),
                     AutoRoutesConfig.getInstance().isLegitMode() ? "legit" : "obvious");
         } else {
             LOGGER.info("[AutoRoutes] Node #{} {} begins: player {} node {} | await {} | {} stacked after it | sneak held {} "

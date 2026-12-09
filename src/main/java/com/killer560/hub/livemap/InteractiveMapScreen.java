@@ -419,7 +419,7 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
             default -> "Door";
         };
         lines.add(Component.literal(name).withColor(0xF0E6DC));
-        if (com.killer560.hub.roomsim.SimWitherDoors.isTheoretical(idx)) {
+        if (com.killer560.hub.dungeon.SimHooks.witherDoorTheoretical(idx)) {
             // Sim only - see SimWitherDoors. On Hypixel this is never true.
             lines.add(Component.literal("A wither door on a real floor").withColor(DIM & 0xFFFFFF));
         }

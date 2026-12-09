@@ -134,7 +134,7 @@ public final class ModuleContext {
         }
     }
 
-    /** The owner card (tab class simple name) of a root command (SearchCommands.BY_COMMAND). */
+    /** The owner card (tab class simple name) of a root command (SearchCommands.BY_COMMAND), or of every command whose handler is in package {@code command} (BY_PACKAGE). */
     public void searchCommand(String command, String ownerTab) {
         if (ok()) {
             commands.put(command, ownerTab);

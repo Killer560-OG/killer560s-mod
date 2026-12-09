@@ -86,7 +86,7 @@ public final class RouteRecorder {
      * Whether the sim is running and {@code roomName}'s capture rotation is uncertain (RoomCaptureRotation's verdict).
      */
     static boolean simCaptureRotationUncertain(String roomName) {
-        if (roomName == null || !com.killer560.hub.roomsim.SimState.isActive()) {
+        if (roomName == null || !com.killer560.hub.dungeon.SimHooks.isActive()) {
             return false;
         }
         com.killer560.hub.roomsim.RoomLibrary.Room room = com.killer560.hub.roomsim.RoomLibrary.get(roomName);

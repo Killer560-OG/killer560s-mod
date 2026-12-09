@@ -23,11 +23,11 @@ public enum SimArmor {
     NONE("None"), TERROR("Terror"), THERMODYNAMIC("Thermodynamic");
 
     /** Hydra Strike at full stacks (Infernal: +15% damage and +3% arrow speed per stack). */
-    public static final int HYDRA_STACKS = 10;
+    public static final int HYDRA_STACKS = com.killer560.hub.dungeon.SimHooks.HYDRA_STACKS;
     public static final double HYDRA_DAMAGE_PER_STACK = 0.15;
-    public static final double HYDRA_ARROW_SPEED_PER_STACK = 0.03;
+    public static final double HYDRA_ARROW_SPEED_PER_STACK = com.killer560.hub.dungeon.SimHooks.HYDRA_ARROW_SPEED_PER_STACK;
     /** The two extra arrows at 10 stacks: 60% Arrow Damage, plus 15% with four pieces worn. */
-    public static final int HYDRA_EXTRA_ARROWS = 2;
+    public static final int HYDRA_EXTRA_ARROWS = com.killer560.hub.dungeon.SimHooks.HYDRA_EXTRA_ARROWS;
     public static final double HYDRA_EXTRA_ARROW_DAMAGE = 0.75;
     /** Newton's Demise: +50 Attack Speed cap. */
     public static final int NEWTONS_DEMISE_CAP_BONUS = 50;

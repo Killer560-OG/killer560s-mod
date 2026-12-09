@@ -768,25 +768,18 @@ public final class SimItems {
     private static final int MIN_CRYPT_SLABS = 4;
 
     /** How far from where a Superboom lands a crypt still counts as hit: a one-block gap is two blocks away. */
-    private static final int SUPERBOOM_CRYPT_REACH = 3;
+    private static final int SUPERBOOM_CRYPT_REACH = com.killer560.hub.dungeon.DashModel.SUPERBOOM_CRYPT_REACH;
 
     /** How far a fragile chain may run from the hit block horizontally: half a room tile, so it stays in the room. */
     private static final int SUPERBOOM_CHAIN_SPAN = 15;
 
-    /** Where the charge goes off: the center of the face it hit (the TNT lands ON the block, not inside it). */
+    /** Where the charge goes off (dungeon/DashModel, shared with Auto Superboom). */
     public static Vec3 boomPoint(BlockPos hit, net.minecraft.core.Direction face) {
-        BlockPos out = hit.relative(face);
-        return Vec3.atCenterOf(hit).add((out.getX() - hit.getX()) * 0.5, (out.getY() - hit.getY()) * 0.5,
-                (out.getZ() - hit.getZ()) * 0.5);
+        return com.killer560.hub.dungeon.DashModel.boomPoint(hit, face);
     }
 
-    /** Whether {@code p}'s block BOX is within {@link #SUPERBOOM_CRYPT_REACH} of the blast point (CLAUDE.md: reach is
-     *  measured to the box, never to the center, which reads up to half a block further). */
     public static boolean inReach(Vec3 boom, BlockPos p) {
-        double dx = Math.max(0.0, Math.max(p.getX() - boom.x, boom.x - (p.getX() + 1)));
-        double dy = Math.max(0.0, Math.max(p.getY() - boom.y, boom.y - (p.getY() + 1)));
-        double dz = Math.max(0.0, Math.max(p.getZ() - boom.z, boom.z - (p.getZ() + 1)));
-        return dx * dx + dy * dy + dz * dz <= SUPERBOOM_CRYPT_REACH * SUPERBOOM_CRYPT_REACH + 1e-9;
+        return com.killer560.hub.dungeon.DashModel.boomInReach(boom, p);
     }
 
     private static boolean anyInReach(Vec3 boom, java.util.Collection<BlockPos> blocks) {

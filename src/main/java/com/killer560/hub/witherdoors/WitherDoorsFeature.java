@@ -193,7 +193,7 @@ public final class WitherDoorsFeature {
         if (!cfg.isEnabled()) return "disabled";
         if (client.level == null || client.player == null) return "no-player";
         // Or the dungeon sim, a singleplayer world with no server address.
-        if (!CheatUtils.isOnDungeonServer(client) && !com.killer560.hub.roomsim.SimState.isActive()) {
+        if (!CheatUtils.isOnDungeonServer(client) && !com.killer560.hub.dungeon.SimHooks.isActive()) {
             return "not on hypixel/p3sim/sim";
         }
         if (!DungeonState.isInDungeon()) return "not in dungeon";
@@ -340,8 +340,8 @@ public final class WitherDoorsFeature {
      * or the held map is already read, or this world is a rejoin of a live run. In the sim: its own countdown said GO.
      */
     public static boolean runStarted() {
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
-            return com.killer560.hub.roomsim.SimRun.hasStarted() || !com.killer560.hub.roomsim.SimState.isGeneratedFloor();
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
+            return com.killer560.hub.dungeon.SimHooks.runStarted() || !com.killer560.hub.dungeon.SimHooks.isGeneratedFloor();
         }
         return mortLevel != null && mortLevel == Minecraft.getInstance().level || com.killer560.hub.secrets.DungeonRun.resumed() || com.killer560.hub.livemap.LiveMapReads.mapItemCalibrated();
     }

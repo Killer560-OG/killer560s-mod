@@ -76,81 +76,18 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.autodebuff.AutoDebuffFeature.register();
         // The first-launch tour over the title screen.
         com.killer560.hub.intro.IntroLauncher.register();
-        // The sim's entry point is the title screen's "Dungeon Sim" row, which MainMenuTitleLayout
-        // places under Multiplayer - so there is nothing to register here.
-        com.killer560.hub.roomsim.SimAbilities.register();
-        com.killer560.hub.roomsim.SimActionBar.register();
-        // Per-tick pings from the sim's server, as Hypixel sends them: what util/ServerLag measures stalls by.
-        com.killer560.hub.roomsim.SimServerTicks.register();
         com.killer560.hub.util.ServerLag.register();
         // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post).
         com.killer560.hub.util.HotbarSelect.register();
         com.killer560.hub.util.BeforeMove.register();
-        com.killer560.hub.roomsim.SimSpiritSceptre.register();
-        // Lets the Terminator's own arrows be recognized when they land, which arms Salvation.
-        com.killer560.hub.roomsim.SimTerminator.register();
-        com.killer560.hub.roomsim.SimPuzzleSolvedLine.register();
-        com.killer560.hub.roomsim.SimWorld.register();
-        com.killer560.hub.roomsim.SimBuildQueue.register();
-        com.killer560.hub.roomsim.SimBreakerState.register();
-        com.killer560.hub.roomsim.SimItemLore.register();
-        com.killer560.hub.roomsim.SimPauseEntry.register();
-        com.killer560.hub.roomsim.SimSurvival.register();
-        com.killer560.hub.roomsim.FloorSizeLog.register();
-        // Started without waiting for a screen to ask: reading it is slow, so it is done by the time the sim opens.
-        // Runs once the title screen is up, not during the game's own loading (util/AfterStartup).
+        // The room captures (dungeon library): reading them is slow, so it is done by the time the sim or the map's room
+        // prediction asks. Runs once the title screen is up, not during the game's own loading (util/AfterStartup).
         com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync);
-        com.killer560.hub.roomsim.SimItems.register();
-        com.killer560.hub.roomsim.SimCoop.register();
-        com.killer560.hub.roomsim.SimBuilder.register();
-        com.killer560.hub.roomsim.SimDoors.register();
-        com.killer560.hub.roomsim.SimMobs.register();
-        com.killer560.hub.roomsim.SimSecretItems.register();
-        com.killer560.hub.roomsim.SimRun.register();
-        // The F7 boss in the sim: its own package, after the sim it builds into.
-        com.killer560.hub.bosssim.BossSim.register();
-        // The sim's Catacombs sidebar. Without it DungeonState sees no dungeon in the sim and every feature gated on
-        // it stays off there.
-        com.killer560.hub.roomsim.SimSidebar.register();
-        com.killer560.hub.roomsim.SimTabList.register();
-        com.killer560.hub.roomsim.SimClass.register();
-        com.killer560.hub.roomsim.SimSpeed.register();
-        // Before SimMimic: it counts every chest click as a secret, and Fabric stops at the first non-PASS.
-        com.killer560.hub.roomsim.puzzles.SimTeleportMazePuzzle.registerChestGuard();
-        com.killer560.hub.roomsim.SimMimic.register();
-        com.killer560.hub.roomsim.SimScoreCommand.register();
-        com.killer560.hub.roomsim.SimCenterCommand.register();
-        com.killer560.hub.roomsim.SimPartyChat.register();
-        com.killer560.hub.roomsim.SimWardrobe.register();
-        com.killer560.hub.roomsim.SimMasks.register();
-        com.killer560.hub.roomsim.SimGuestCommands.register();
-        com.killer560.hub.roomsim.SimTeleportCommands.register();
-        com.killer560.hub.roomsim.SimHelp.register();
-        com.killer560.hub.roomsim.SimRoomCycle.register();
-        com.killer560.hub.roomsim.SimRoomDrills.register();
-        HudElementRegistry.register(com.killer560.hub.roomsim.SimRoomDrills.HUD);
-        com.killer560.hub.roomsim.SimResetCommand.register();
-        com.killer560.hub.roomsim.SimLoadout.register();
-        // The sim has no secret highlighter of its own; Secret Waypoints is the only one.
-        // The sim's puzzles. Each owns its own arena and its own failure rule; they do nothing outside the sim.
-        com.killer560.hub.roomsim.SimSecrets.register();
-        com.killer560.hub.roomsim.SimRoomLevers.register();
-        com.killer560.hub.roomsim.SimRedstoneKey.register();
-        // Creeper Beams draws a beam between the two ends of each pair it has joined.
-        com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.registerRender();
-        com.killer560.hub.roomsim.SimWhere.register();
+        // The Dungeon Sim module (roomsim + bosssim), entered from the title screen's "Dungeon Sim" row, at its old place
+        // in the boot so its event handlers keep their order against every feature registered after it.
+        com.killer560.hub.modules.Modules.loadHere("sim");
         // The always-on map logger: skulls in each dungeon room, for checking captures against (dev builds only).
         com.killer560.hub.maplog.MapLogger.register();
-        com.killer560.hub.roomsim.puzzles.SimBlazePuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimCreeperPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimQuizPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimWaterPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimBoulderPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimTeleportMazePuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimIceFillPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimIcePathPuzzle.register();
-        com.killer560.hub.roomsim.puzzles.SimPuzzles.register();
         com.killer560.hub.updatecheck.UpdateCheckFeature.registerStartupNotice();
         com.killer560.hub.autoupdate.AutoUpdateFeature.register();
         com.killer560.hub.reboot.RebootFeature.register();

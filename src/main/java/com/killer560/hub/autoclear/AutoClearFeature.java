@@ -2558,8 +2558,8 @@ public final class AutoClearFeature {
     /** The team's wither keys as this client can count them: the sidebar / chat count, the sim's, a hotbar key item. */
     private static int witherKeyCount(LocalPlayer player) {
         int n = com.killer560.hub.doorkeys.DungeonKeys.witherKeys();
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
-            n = Math.max(n, com.killer560.hub.roomsim.SimDoors.keysHeld());
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
+            n = Math.max(n, com.killer560.hub.dungeon.SimHooks.keysHeld());
         } else if (com.killer560.hub.witherdoors.WitherDoorsFeature.isWitherKeyHeld()) {
             n = Math.max(n, 1);
         }
@@ -4373,7 +4373,7 @@ public final class AutoClearFeature {
                 for (int v = 0; player.onGround() && v < PLAN_CAST_NUDGES.length; v++) {
                     float y = ks.yaw() + PLAN_CAST_NUDGES[v][0];
                     float p = Mth.clamp(ks.pitch() + PLAN_CAST_NUDGES[v][1], -89f, 89f);
-                    Vec3 l = com.killer560.hub.roomsim.SimAbilities.dashTarget(client.level, player, feet,
+                    Vec3 l = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet,
                             TeleportUtils.getLook(y, p), WeaponReach.HYPERION_TELEPORT);
                     if (v == 0) {
                         land = l;
@@ -6610,7 +6610,7 @@ public final class AutoClearFeature {
 
     /** A hop along a look the server already heard, while it still lands {@code box} in the blast from here; else null. */
     private static WeaponReach.Aim hopAlong(Minecraft client, LocalPlayer player, Vec3 feet, AABB box, float yaw, float pitch) {
-        Vec3 land = com.killer560.hub.roomsim.SimAbilities.dashTarget(client.level, player, feet,
+        Vec3 land = com.killer560.hub.dungeon.DashModel.dashTarget(client.level, player, feet,
                 TeleportUtils.getLook(yaw, pitch), WeaponReach.HYPERION_TELEPORT);
         if (land == null || !WeaponReach.hyperionHits(land, box)) {
             return null;

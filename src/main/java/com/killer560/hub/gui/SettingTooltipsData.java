@@ -54,20 +54,9 @@ final class SettingTooltipsData {
         d.put("block instance creation", "Holds back /joininstance (and the /f7-style shortcuts) while the creation cooldown runs.");
         d.put("insta clear warning", "Warns when a room on the way to blood (the one before a wither, fairy or blood door) is cleared on the map and no key dropped or was picked up.");
         d.put("hud popup", "Shows a movable warning on screen with a sound for a few seconds. Move it in the HUD editor.");
-        d.put("receive sim invites", "Sim Multiplayer: a room owner can invite you to their sim, and you get a message with Join and Decline (Join needs no password). On: the mod keeps one quiet connection to the mod's relay while the game runs, so owners can see you can take an invite. Off: nobody can invite you.");
         d.put("terror loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Terror set (default 1). Choosing a spot the Thermodynamic set sits in swaps the two. Left click forward, right click back. Saved.");
         d.put("thermodynamic loadout spot", "Dungeon Sim: which of the 12 /loadouts spots holds the Thermodynamic set (default 2). Choosing a spot the Terror set sits in swaps the two. Left click forward, right click back. Saved.");
-        d.put("sim armor", "Dungeon Sim: wear four pieces of Infernal Terror (Hydra Strike always at 10 stacks: +150% damage, +30% arrow speed, two extra arrows at 75% damage on every Terminator shot) or Thermodynamic (Newton's Demise: Attack Speed sits at the raised 150 cap). Left click forward, right click back. Saved.");
-        d.put("clear blocked inviters", "Lets the players you blocked from the invite message invite you again.");
         d.put("spawn withers", "Dungeon Sim F7 Boss: ON spawns the boss withers (Maxor, Storm, Goldor, Necron) as Hypixel does. OFF: no wither in any phase, so the arena stays quiet while you set up routes, waypoints and terminals. The phase names and chat lines still show.");
-        d.put("spawn starred mobs", "Dungeon Sim: the next floor gets starred mobs in every mob room (on Blood Rush Helper's spawn boxes, where a room has them), Fels, wither doors and keys. The same setting as the Map Designer's Mobs button. Off: no room mobs, and every mob room clears when you walk in.");
-        d.put("real mob looks", "Dungeon Sim, with Spawn Starred Mobs: a starred mob on a spawn box whose real mob was seen on Hypixel is spawned as that mob - its type, armor, skin and facing, turned with the room. Boxes with no recorded mob keep the plain dummy.");
-        d.put("sim class", "Dungeon Sim: your dungeon class (Healer, Mage, Berserk, Archer or Tank), shown in the tab and on the sidebar. Drop (Q) uses its ultimate and Drop Stack (Ctrl+Q) its ability, with Hypixel's cooldowns and chat lines; only a Mage has the left-click beam. In co-op each player has their own. In the F7/M7 boss sim the leap menu lists the four other classes and a leap goes to that class's spot for the phase. Left click forward, right click back.");
-        d.put("share my ip (direct connection)", "Sim Multiplayer, when you host: lets friends connect straight to you if the private relay is full or down. Players who join that way will be able to see your IP address (each of them is asked first). Off: nobody can ever see your IP; joins only go through the relay.");
-        d.put("co-op leaps", "Dungeon Sim co-op boss fights: Default Leaps sends a Spirit Leap or InfiniLeap to the class's spot for the phase (as alone), Player Leaps to where that player stands. Left click to switch. Saved.");
-        d.put("sim class level", "Dungeon Sim: your class level, 1-50, shown in the tab (Mage L is 50) and scaling the class numbers (Archer's Explosive Shot cooldown and Rapid Fire length, Mage cooldown reduction, Healer heals). Left click up, right click down.");
-        d.put("sim teammates", "Dungeon Sim: up to four teammates who stand where you were when the run starts, listed in the tab's party, so a Spirit Leap or InfiniLeap has someone to leap to. None: just you. Left click forward, right click back. Saved.");
-        d.put("watcher blood camp","Dungeon Sim: the Watcher runs a blood camp in the Blood room - his lines, skulls flying out of the wall cases and landing as one-HP blood mobs on Hypixel's timing; after the last kill he lets you pass and the boss portal opens. Off: five seconds in Blood open the portal.");
         d.put("blood rush helper", "On the blood rush, boxes where the starred mobs of the room you are in stand, grouped into spots and numbered in the order to kill them from the door you came in by; the next one is filled in, and a spot goes when its mobs die. Until the Blood door opens. Shows only, never moves or clicks.");
         d.put("blood rush helper/killers", "How many of you kill on the rush (the door runner not counted). Above Just Me each room is split into one area a killer, as seen from the door you came in by. Party chat (!3br 2) overrides it for a run.");
         d.put("blood rush helper/my role", "Your role, numbered as other blood rush tools numbers them: role 1 takes the area farthest from the door (in master mode the biggest area). Door kills nothing. In master mode your class picks it (Archer 1, Mage 2, Berserk 3, Tank 4, Healer the door). Party chat (!br 2, !br d) overrides it for a run.");
@@ -2463,7 +2452,6 @@ final class SettingTooltipsData {
         d.put("custom mage beam/color mode", "Solid: the Beam Color. Fade: from the Beam Color at the start to the Fade Color at the end. Rotating: a rainbow along the beam that turns over time.");
         d.put("custom mage beam/fade color", "The color the beam fades to at its far end in the Fade color mode.");
         d.put("auto dialogue/delay", "How long Auto Dialogue waits before clicking the option, 0-40 ticks (cheat build only).");
-        d.put("echoes of the lost", "Dungeon Sim only: charges each secret gives back to the Dungeon Breaker (0 is off; default is the maxed perk, 5).");
         d.put("breaker aura/reach", "How far a picked block can be and still be broken, in blocks from your eyes to the edge of the block, 1.0 up to the measured limit (cheat build only).");
         d.put("breaker aura/zero ping", "Broken blocks vanish on your screen instantly instead of waiting for the server (cheat build only).");
         d.put("breaker aura/cooldown", "How long Breaker Aura waits between breaks, 0-20 ticks (cheat build only).");
@@ -3230,8 +3218,6 @@ final class SettingTooltipsData {
         d.put("skip guardian pets", "Superpairs skips Guardian pets of every rarity (cheat build, Autonomous mode).");
         d.put("interactive map/class colors", "Outlines each player's map marker in their dungeon class color.");
         d.put("go + secret key", "Cheat build: while the map is open, paths you to the room under your cursor and runs its secret route.");
-        d.put("next room key", "Sim only: goes to the next room, the same as /next. Click, press a key; Backspace clears it.");
-        d.put("previous room key", "Sim only: goes back to the previous room, the same as /back. Click, press a key; Backspace clears it.");
         d.put("secret waypoints/wither essence color", "Color of the wither essence waypoints.");
         d.put("secret waypoints/bat color", "Color of the bat waypoints.");
         d.put("secret waypoints/redstone key color", "Color of the redstone key waypoints.");

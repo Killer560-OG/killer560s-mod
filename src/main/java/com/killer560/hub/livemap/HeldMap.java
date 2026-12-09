@@ -66,11 +66,11 @@ public final class HeldMap {
 
     /** The sim's stand-in is answering (sim active and no real map item read). */
     public static boolean emulated() {
-        boolean sim = com.killer560.hub.roomsim.SimState.isActive();
+        boolean sim = com.killer560.hub.dungeon.SimHooks.isActive();
         boolean calibrated = DungeonMapScanner.isCalibrated();
         // Not during a run's countdown: Hypixel hands the map over when the run starts, so before it features that may only
         // know what the map knows must cope with none (Predictive Rooms' pre-run peek). The sim answers as the server does.
-        boolean preRun = com.killer560.hub.roomsim.SimRun.isArmed() && !com.killer560.hub.roomsim.SimRun.hasStarted();
+        boolean preRun = com.killer560.hub.dungeon.SimHooks.runArmed() && !com.killer560.hub.dungeon.SimHooks.runStarted();
         boolean emulated = sim && !calibrated && !preRun;
         // Asked every frame: logged only when the source of the map's answers changes.
         int source = emulated ? 1 : calibrated ? 2 : 0;
@@ -149,7 +149,7 @@ public final class HeldMap {
 
     /** Room slots {across, down} of the floor being played; the whole 6x6 in the sim, which lays floors out anywhere. */
     public static int[] floorTiles() {
-        return com.killer560.hub.roomsim.SimState.isActive() ? new int[]{6, 6} : LiveMapFeature.currentFloorRooms();
+        return com.killer560.hub.dungeon.SimHooks.isActive() ? new int[]{6, 6} : LiveMapFeature.currentFloorRooms();
     }
 
     /** The two room tiles either side of door cell {@code idx}: {west, east} or {north, south}. */
@@ -280,7 +280,7 @@ public final class HeldMap {
             // An opened wither door turns the color of its rooms on the map.
             return layout.isLocked(idx) ? DungeonLayout.DOOR_WITHER : DungeonLayout.DOOR_NORMAL;
         }
-        if (type == DungeonLayout.DOOR_NORMAL && com.killer560.hub.roomsim.SimWitherDoors.isTheoretical(idx)) {
+        if (type == DungeonLayout.DOOR_NORMAL && com.killer560.hub.dungeon.SimHooks.witherDoorTheoretical(idx)) {
             int fairy = isFairy(layout, a) ? a : isFairy(layout, b) ? b : -1;
             if (fairy >= 0 && !simVisited(fairy)) {
                 return DungeonLayout.DOOR_WITHER;

@@ -9,7 +9,6 @@ import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.HotbarSelect;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import com.killer560.hub.bosssim.BossGates;
 import com.killer560.hub.leveraura.P3SectionTracker;
 import com.killer560.hub.secretwaypoints.CryptScanner;
 import net.minecraft.client.Minecraft;
@@ -91,7 +90,7 @@ public final class AutoSuperboomFeature {
 
     private static boolean isTarget(Minecraft client, BlockPos pos, BlockState s) {
         return s.is(Blocks.CRACKED_STONE_BRICKS) || s.is(Blocks.INFESTED_CRACKED_STONE_BRICKS)
-                || P3SectionTracker.running() && DungeonState.isBossPhaseActive() && BossGates.isGateBlock(pos, s)
+                || P3SectionTracker.running() && DungeonState.isBossPhaseActive() && com.killer560.hub.dungeon.P3Gates.isGateBlock(pos, s)
                 || isTombBlock(client, pos, s);
     }
 
@@ -104,14 +103,14 @@ public final class AutoSuperboomFeature {
         if (pos.equals(blastPos) && hit.getDirection() == blastFace && now - blastTick <= 4) {
             return blastAnswer;
         }
-        net.minecraft.world.phys.Vec3 boom = com.killer560.hub.roomsim.SimItems.boomPoint(pos, hit.getDirection());
+        net.minecraft.world.phys.Vec3 boom = com.killer560.hub.dungeon.DashModel.boomPoint(pos, hit.getDirection());
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         boolean found = false;
         for (int dx = -4; dx <= 4 && !found; dx++) {
             for (int dy = -4; dy <= 4 && !found; dy++) {
                 for (int dz = -4; dz <= 4 && !found; dz++) {
                     m.set(pos.getX() + dx, pos.getY() + dy, pos.getZ() + dz);
-                    if (com.killer560.hub.roomsim.SimItems.inReach(boom, m) && isTarget(client, m, client.level.getBlockState(m))) {
+                    if (com.killer560.hub.dungeon.DashModel.boomInReach(boom, m) && isTarget(client, m, client.level.getBlockState(m))) {
                         found = true;
                     }
                 }

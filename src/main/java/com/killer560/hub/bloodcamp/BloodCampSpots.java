@@ -296,8 +296,8 @@ final class BloodCampSpots {
             return false;
         }
         portalTriedAt = tick;
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
-            int[] sim = com.killer560.hub.bosssim.BossPortal.portal();
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
+            int[] sim = com.killer560.hub.dungeon.SimHooks.bossPortal();
             if (sim == null) {
                 return false;
             }

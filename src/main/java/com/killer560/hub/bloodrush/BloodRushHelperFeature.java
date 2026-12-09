@@ -548,7 +548,7 @@ public final class BloodRushHelperFeature {
         RouteCoords.Frame f = minibossFrame(layout, m.room);
         if (f != null) {
             m.looked = true;
-            com.killer560.hub.roomsim.SimMobLooks.recordMiniboss(f.roomName(), f, p, client.level.players());
+            com.killer560.hub.dungeon.SimHooks.recordMiniboss(f.roomName(), f, p, client.level.players());
         }
     }
 

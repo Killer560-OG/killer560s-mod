@@ -224,6 +224,33 @@ Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` 
 `Networth.View` is now `profileviewer/data/NetworthView`. Testkit 1206-modules-libsocial, 1206-libsocial-only-boot
 (`-Pmodules=lib-social`).
 
+## Dungeon Sim module (sim, sim-1206)
+
+`modules/sim.json` (feature, strict, category Dungeons) owns `roomsim` and `bosssim` (one module: the boss builds into the
+floor sim), `gui/tab/SimSettingsTab`, the `sim-boss` assets and its `menu.json` (the Sim Settings tooltips and blurb). It
+still requires legacy (the sim calls Auto Clear, the solvers, Blood Camp, the run summary... directly; step C24 puts
+those behind hooks). `roomsim/SimModule` registers it; legacy calls `Modules.loadHere("sim")` at the sim's old place in
+`Killer560ModClient`, so its event handlers keep their order against every feature registered after it (`loadEntrypoints`
+then skips it). Nothing outside the module names a sim class:
+
+- `dungeon/SimHooks` (lib-dungeon): what the features ask the sim (active, can act, guest, generated floor, arrival
+  hold, plan-built boss, Terror armor, keys, locked doors, key rooms, boss portal, a miniboss seen for the sim's mob
+  looks, sim commands, break rules, run started/armed, theoretical wither doors, room state, room index, puzzle height,
+  the sim menu). The sim installs its answers; each default is the answer of a jar without it (no sim world).
+- Shared models moved out of the sim into lib-dungeon, the sim delegating: `dungeon/DashModel` (Hyperion/AOTV dash
+  landing, Instant Transmission range, Superboom blast point and reach, which Auto Clear, Auto Beams and Auto Superboom
+  predict with on Hypixel) and `dungeon/P3Gates` (P3 gate geometry for AP3's boom and Auto Superboom).
+- The room captures are library data: `roomsim/RoomLibrary`, `RoomCaptureRotation` (with `clayCorner`), `RoomLShape`,
+  `RoomDoors`, `RoomBraziers`, `RoomTileAudit` are claimed by lib-dungeon (the map's room prediction, Auto Routes'
+  recorder and the map logger read them); legacy still starts their load after the title screen.
+- The sim module sets the library and core hooks it answers: `PartyTracker.simClasses`, `ServerCommands.localServer`,
+  `LiveMapFeature.simFloor/simRoomState`, `DummyLevers.simVersion/simRooms`, two automation.txt lines.
+  `DungeonState.simActive` and `HypixelLocation.simGuest` read `SimHooks`.
+- The title screen shows its "Dungeon Sim" row only while `SimHooks.installed()`.
+
+Testkit: 1206-modules-sim (menu), 1206-nosim-boot (`-Pmodules=legacy` jar: no sim class, no Dungeon Sim row, no
+card, every tab builds), 1206-module-alone on the `-Pmodules=sim` jar.
+
 ## Feature modules: Mining, Foraging, Garden Plot Menu (modsplit-mining-1206)
 
 The first feature modules (descriptors `modules/mining.json`, `foraging.json`, `gardenplotmenu.json`, categories Mining, Foraging and

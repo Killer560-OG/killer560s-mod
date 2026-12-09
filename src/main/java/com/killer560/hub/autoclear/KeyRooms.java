@@ -309,8 +309,8 @@ public final class KeyRooms {
         if (room >= 0 && (!mayHoldKey(layout, room) || AutoClearTargets.isClearedOnMap(layout, room))) {
             return false;
         }
-        Boolean sim = com.killer560.hub.roomsim.SimState.isActive() && room >= 0
-                ? com.killer560.hub.roomsim.SimKeyRoom.made(layout.name(room)) : null;
+        Boolean sim = com.killer560.hub.dungeon.SimHooks.isActive() && room >= 0
+                ? com.killer560.hub.dungeon.SimHooks.keyRoomMade(layout.name(room)) : null;
         if (sim != null) {
             return !sim;
         }

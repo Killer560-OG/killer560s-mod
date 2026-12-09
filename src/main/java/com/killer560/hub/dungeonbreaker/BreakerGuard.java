@@ -33,7 +33,7 @@ public final class BreakerGuard {
             logVerdict(pos, "inside a Fairy room");
             return true;
         }
-        if (com.killer560.hub.roomsim.SimState.isActive() && com.killer560.hub.roomsim.SimBreakRules.refuses(level, pos)) {
+        if (com.killer560.hub.dungeon.SimHooks.isActive() && com.killer560.hub.dungeon.SimHooks.breakRefuses(level, pos)) {
             logVerdict(pos, "sim rule: smooth granite, piston, dispenser, fire or a block something hangs on");
             return true;
         }

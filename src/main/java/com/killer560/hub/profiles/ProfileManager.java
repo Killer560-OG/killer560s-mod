@@ -611,11 +611,6 @@ public final class ProfileManager {
                 com.killer560.hub.streamer.StreamerMode::reload,
                 com.killer560.hub.gfs.LegitGfs::reload,
                 com.killer560.hub.cape.CapeConfig::load,
-                com.killer560.hub.roomsim.SimLoadout::reload,
-                com.killer560.hub.roomsim.SimMenuPrefs::reload,
-                com.killer560.hub.roomsim.SimCoopConfig::load,
-                com.killer560.hub.roomsim.SimRoomFilters::reloadAll,
-                com.killer560.hub.bosssim.BossStartScreen::reload,
         };
     }
 
@@ -639,9 +634,6 @@ public final class ProfileManager {
                 com.killer560.hub.scoreboard.ScoreboardBackgroundImage::reload,
                 // The Dungeon Map's own checkmark sprites (killer560smod-livemap-checkmarks).
                 com.killer560.hub.livemap.MapMarks::reloadUserSprites,
-                com.killer560.hub.roomsim.SimSpeed::forgetSaved,
-                com.killer560.hub.roomsim.SimRoomCycle::forgetKeys,
-                com.killer560.hub.roomsim.SimBreakerState::forgetSecretCharges,
                 // DVD runtimes hold the OLD DvdEntry objects; rebuild them from the new ones.
                 com.killer560.hub.dvd.DvdFeature::reloadFromConfig,
                 // Imported fonts ride in profiles (killer560smod-fonts/): list them again and rebuild the chosen one.

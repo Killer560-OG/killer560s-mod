@@ -89,9 +89,29 @@ public final class Modules {
         List<EntrypointContainer<ModModule>> found = FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class);
         for (EntrypointContainer<ModModule> e : found) {
             ModModule m = e.getEntrypoint();
-            register(m.id(), m);
+            if (!LOADED_HERE.contains(m.id())) {
+                register(m.id(), m);
+            }
         }
         booted = true;
+    }
+
+    /** Modules {@link #loadHere} already registered, skipped by {@link #loadEntrypoints}. */
+    private static final java.util.Set<String> LOADED_HERE = new java.util.HashSet<>();
+
+    /**
+     * Registers module {@code id} now, at this point of the boot, when it is in the jar: for a module moved out of legacy
+     * whose event handlers must keep their old place against the features registered after it.
+     */
+    public static void loadHere(String id) {
+        for (EntrypointContainer<ModModule> e : FabricLoader.getInstance().getEntrypointContainers(ENTRYPOINT, ModModule.class)) {
+            ModModule m = e.getEntrypoint();
+            if (m.id().equals(id)) {
+                LOADED_HERE.add(id);
+                register(id, m);
+                return;
+            }
+        }
     }
 
     public static boolean register(String id, ModModule module) {

@@ -188,8 +188,8 @@ public final class MaskSwapper {
         boolean phoenixViaPets = wanted == Target.PHOENIX
                 && MaskInvincibilityConfig.getInstance().getPhoenixRoute() == MaskInvincibilityConfig.PhoenixRoute.PETS;
         // The sim answers /stats (SimWardrobe) but has no /pets menu, and a co-op guest has no menu server at all.
-        boolean inSim = com.killer560.hub.roomsim.SimState.canAct(client);
-        boolean guest = com.killer560.hub.roomsim.SimState.isGuest(client);
+        boolean inSim = com.killer560.hub.dungeon.SimHooks.canAct(client);
+        boolean guest = com.killer560.hub.dungeon.SimHooks.isGuest(client);
         if (guest && (wanted != Target.PHOENIX || phoenixViaPets) || inSim && phoenixViaPets) return false;
         long now = System.currentTimeMillis();
         if ((wanted != Target.PHOENIX || phoenixViaPets) && now - lastCommandMs < MIN_COMMAND_GAP_MS) return false;

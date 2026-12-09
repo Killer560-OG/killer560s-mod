@@ -190,7 +190,7 @@ public final class PuzzleRestart {
                     asked = true;
                     // Auto Get From Sack has just asked for one on this fail (its 1 s cooldown can skip a quick second fail); the sim hands it over (SimArchitect).
                     boolean sent = !ArchitectDraftFeature.autoGetJustAsked()
-                            && !com.killer560.hub.roomsim.SimState.canAct(client)
+                            && !com.killer560.hub.dungeon.SimHooks.canAct(client)
                             && SackCommands.send(client, ArchitectDraftFeature.SACK_ARGS);
                     ModChat.log("Architect", ModChat.text("Restart: no draft in the hotbar - "
                             + (sent ? "asked the sack for one" : "waiting for the one already asked for")));

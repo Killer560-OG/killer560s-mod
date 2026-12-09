@@ -1957,7 +1957,7 @@ final class Autopilot {
 
     /** The map can say which rooms are not shown yet: the map item is read, or (sim) the sim's map is not held back. */
     static boolean mapRead() {
-        return com.killer560.hub.roomsim.SimState.isActive() ? !com.killer560.hub.roomsim.SimKeyRoom.mapHeldForTest()
+        return com.killer560.hub.dungeon.SimHooks.isActive() ? !com.killer560.hub.dungeon.SimHooks.mapHeldForTest()
                 : com.killer560.hub.dungeon.DungeonModel.hasRoomStates();
     }
 
@@ -2175,7 +2175,7 @@ final class Autopilot {
      *  (rank correlation 0.82; the learned estimate 0.73 and half the real time, since insta clears had taught it too:
      *  Mines 2.3 s against 4.4 real, instapick-1202). Rooms it lacks, and the sim, keep the clear estimate. */
     private static double handClear(RoomStatus.Room r) {
-        return handClear(com.killer560.hub.roomsim.SimState.isActive() ? Double.NaN
+        return handClear(com.killer560.hub.dungeon.SimHooks.isActive() ? Double.NaN
                 : com.killer560.hub.autoclear.RoomClearTable.seconds(r.name()), clearEstimate(r));
     }
 
@@ -2195,7 +2195,7 @@ final class Autopilot {
      *  time shaped by where the room's mobs spawn ({@link com.killer560.hub.autoclear.RoomClearTable}). The sim spawns
      *  its mobs per tile ({@code SimMobFloor.PER_TILE}), not where Hypixel does, so there the shape is the room's tiles. */
     static double clearEstimate(RoomStatus.Room r) {
-        double shaped = com.killer560.hub.roomsim.SimState.isActive()
+        double shaped = com.killer560.hub.dungeon.SimHooks.isActive()
                 ? clearSeconds * r.tiles().length / SIM_MEAN_TILES
                 : com.killer560.hub.autoclear.RoomClearTable.scaled(r.name(), clearSeconds);
         return com.killer560.hub.autoclear.RoomCosts.seconds(r.name(), shaped);
@@ -2203,8 +2203,8 @@ final class Autopilot {
 
     /** The map has not shown this room yet (sim: an insta room nobody has stood next to), so an etherwarp in insta clears it. */
     static boolean unshown(DungeonLayout layout, RoomStatus.Room r) {
-        if (com.killer560.hub.roomsim.SimState.isActive()) {
-            return com.killer560.hub.roomsim.SimKeyRoom.instaReady(r.name());
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
+            return com.killer560.hub.dungeon.SimHooks.keyRoomInstaReady(r.name());
         }
         int[] tiles = layout.tiles(r.room());
         for (int t : tiles) {

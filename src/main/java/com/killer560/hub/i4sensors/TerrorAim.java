@@ -1,7 +1,7 @@
 package com.killer560.hub.i4sensors;
 
 import com.killer560.hub.i4sensors.I4SensorsConfig.Weapon;
-import com.killer560.hub.roomsim.SimArmor;
+import com.killer560.hub.dungeon.SimHooks;
 import com.killer560.hub.trajectories.Shortbows;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
  * more arrows. Pieces are read by Skyblock id ({@code TERROR_*}, {@code HOT_/BURNING_/FIERY_/INFERNAL_TERROR_*}), so a
  * mask on the head just leaves 3. Stacks, the newest of:
  * <ul>
- *   <li>the dungeon sim: always 10 while Sim Armor is Terror ({@link SimArmor});</li>
+ *   <li>the dungeon sim: always 10 while Sim Armor is Terror (Sim Armor);</li>
  *   <li>the action bar's {@code N⁑} (ASSUMED: the wiki names the stack "Hydra Strike ⁑", but no log of his shows the
  *       glyph; it counts only once a line with it was seen, so a wrong guess changes nothing);</li>
  *   <li>the arrows his own last aimed shot really spawned: base + 2 means 10 stacks, base alone means fewer.</li>
@@ -27,8 +27,8 @@ import net.minecraft.world.phys.Vec3;
 public final class TerrorAim {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-autoi4");
-    static final int HYDRA_EXTRA_ARROWS = SimArmor.HYDRA_EXTRA_ARROWS;
-    private static final int FULL_STACKS = SimArmor.HYDRA_STACKS;
+    static final int HYDRA_EXTRA_ARROWS = SimHooks.HYDRA_EXTRA_ARROWS;
+    private static final int FULL_STACKS = SimHooks.HYDRA_STACKS;
     /** Hypixel redraws the action bar about every second; older than this is no evidence. */
     private static final long BAR_FRESH_MS = 2500L;
     /** A stack lasts at least 4 s without a new one (2 pieces); shots come every few hundred ms. */
@@ -100,8 +100,8 @@ public final class TerrorAim {
     }
 
     private static boolean fullStacks(Minecraft client) {
-        if (com.killer560.hub.roomsim.SimState.canAct(client)) {
-            return SimArmor.current() == SimArmor.TERROR;
+        if (com.killer560.hub.dungeon.SimHooks.canAct(client)) {
+            return SimHooks.terrorArmor();
         }
         long now = System.currentTimeMillis();
         boolean bar = glyphSeen && now - barAtMs <= BAR_FRESH_MS;
