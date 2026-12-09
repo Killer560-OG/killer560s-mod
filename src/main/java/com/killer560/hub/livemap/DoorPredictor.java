@@ -79,6 +79,22 @@ public final class DoorPredictor {
         return out;
     }
 
+    private static int[] shownGaps = new int[0];
+    private static int shownTick = Integer.MIN_VALUE;
+    private static int shownGeneration = Integer.MIN_VALUE;
+
+    /** {@link #sure} for the map to draw, worked out at most once a second and again on a floor reset. Display only, never fed to a planner. */
+    public static int[] shown(DungeonLayout layout) {
+        int tick = LiveMapFeature.tickCount();
+        int generation = LiveMapFeature.resetGeneration();
+        if (generation != shownGeneration || tick - shownTick >= 20 || tick < shownTick) {
+            shownTick = tick;
+            shownGeneration = generation;
+            shownGaps = sure(layout).stream().mapToInt(Integer::intValue).toArray();
+        }
+        return shownGaps;
+    }
+
     /**
      * @param names per tile its room's name, or null; {@code types} its database type; {@code cores} its core (0 unknown);
      *              {@code clay} {clayX, clayZ, rotation} or null

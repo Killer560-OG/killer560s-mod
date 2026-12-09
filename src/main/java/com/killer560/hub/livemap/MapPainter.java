@@ -1129,6 +1129,17 @@ public final class MapPainter {
                 rects.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, 0xB4FFFFFF);
             }
         }
+        // A door the rooms already read prove (DoorPredictor) whose chunk has not come: plain, between two shown rooms, never in the layout.
+        for (int idx : DoorPredictor.shown(layout)) {
+            int gx = idx % LiveMapFeature.GRID;
+            int gz = idx / LiveMapFeature.GRID;
+            int step = gx % 2 != 0 ? 1 : LiveMapFeature.GRID;
+            if (!cellRevealed(idx - step) || !cellRevealed(idx + step)) {
+                continue;
+            }
+            int[] dr = doorPx(gx, gz, ox, oy, ppu);
+            rects.fill(dr[0], dr[1], dr[2], dr[3], connectorColor(idx, cfg));
+        }
         rects.submit();
     }
 
