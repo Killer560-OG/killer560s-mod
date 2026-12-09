@@ -7,12 +7,13 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Kit Check settings: the switch, the lowest floor it checks, and the least you want of each item (0 = not checked). */
+/** Kit Check settings: the switch and the least you want of each item (0 = not checked), never more than the kit maximum. */
 public final class KitCheckConfig {
 
     private static final Path PATH = ModPaths.config("killer560smod-kitcheck.json");
-    /** The steps of every "at least" row. */
-    public static final int[] STEPS = {0, 1, 2, 4, 8, 16, 32, 64, 128};
+    public static final int MAX_LEAPS = 16, MAX_BOOM = 64, MAX_DECOYS = 64, MAX_ARROWS = 300;
+    public static final int[] LEAP_STEPS = {0, 1, 2, 4, 8, 16}, BOOM_STEPS = {0, 1, 2, 4, 8, 16, 32, 64},
+            ARROW_STEPS = {0, 25, 50, 100, 200, 300};
     private static final BoolFields<KitCheckConfig> BOOLS = new BoolFields<KitCheckConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("godPotion", true, c -> c.godPotion, (c, v) -> c.godPotion = v)
@@ -21,7 +22,7 @@ public final class KitCheckConfig {
     private static KitCheckConfig instance;
 
     private boolean enabled, godPotion = true, cookie;
-    private int minFloor = 7, leaps = 4, boom = 0, decoys = 0, arrows = 0;
+    private int leaps = MAX_LEAPS, boom = MAX_BOOM, decoys = MAX_DECOYS, arrows = MAX_ARROWS;
 
     public static KitCheckConfig getInstance() {
         if (instance == null) {
@@ -35,11 +36,10 @@ public final class KitCheckConfig {
         JsonObject o = ConfigJson.read(PATH);
         if (o != null) {
             BOOLS.load(c, o);
-            c.setMinFloor(ConfigJson.getInt(o, "minFloor", 7));
-            c.leaps = Math.max(0, ConfigJson.getInt(o, "leaps", 4));
-            c.boom = Math.max(0, ConfigJson.getInt(o, "boom", 0));
-            c.decoys = Math.max(0, ConfigJson.getInt(o, "decoys", 0));
-            c.arrows = Math.max(0, ConfigJson.getInt(o, "arrows", 0));
+            c.setLeaps(ConfigJson.getInt(o, "leaps", MAX_LEAPS));
+            c.setBoom(ConfigJson.getInt(o, "boom", MAX_BOOM));
+            c.setDecoys(ConfigJson.getInt(o, "decoys", MAX_DECOYS));
+            c.setArrows(ConfigJson.getInt(o, "arrows", MAX_ARROWS));
         }
         instance = c;
     }
@@ -47,7 +47,6 @@ public final class KitCheckConfig {
     public void save() {
         JsonObject o = new JsonObject();
         BOOLS.save(this, o);
-        o.addProperty("minFloor", minFloor);
         o.addProperty("leaps", leaps);
         o.addProperty("boom", boom);
         o.addProperty("decoys", decoys);
@@ -55,15 +54,15 @@ public final class KitCheckConfig {
         ConfigJson.write(PATH, o);
     }
 
-    /** The next value of a count row after {@code cur}, one step in direction {@code dir}, wrapping. */
-    public static int step(int cur, int dir) {
+    /** The next value of a count row after {@code cur} in {@code steps}, one step in direction {@code dir}, wrapping. */
+    public static int step(int[] steps, int cur, int dir) {
         int i = 0;
-        for (int k = 0; k < STEPS.length; k++) {
-            if (STEPS[k] <= cur) {
+        for (int k = 0; k < steps.length; k++) {
+            if (steps[k] <= cur) {
                 i = k;
             }
         }
-        return STEPS[Math.floorMod(i + dir, STEPS.length)];
+        return steps[Math.floorMod(i + dir, steps.length)];
     }
 
     public boolean isEnabled() { return enabled; }
@@ -72,15 +71,12 @@ public final class KitCheckConfig {
     public void setGodPotion(boolean v) { godPotion = v; }
     public boolean isCookie() { return cookie; }
     public void setCookie(boolean v) { cookie = v; }
-    /** Floors below this number are not checked (0 = Entrance, 1 to 7). */
-    public int getMinFloor() { return minFloor; }
-    public void setMinFloor(int v) { minFloor = Math.floorMod(v, 8); }
     public int getLeaps() { return leaps; }
-    public void setLeaps(int v) { leaps = Math.max(0, v); }
+    public void setLeaps(int v) { leaps = Math.max(0, Math.min(MAX_LEAPS, v)); }
     public int getBoom() { return boom; }
-    public void setBoom(int v) { boom = Math.max(0, v); }
+    public void setBoom(int v) { boom = Math.max(0, Math.min(MAX_BOOM, v)); }
     public int getDecoys() { return decoys; }
-    public void setDecoys(int v) { decoys = Math.max(0, v); }
+    public void setDecoys(int v) { decoys = Math.max(0, Math.min(MAX_DECOYS, v)); }
     public int getArrows() { return arrows; }
-    public void setArrows(int v) { arrows = Math.max(0, v); }
+    public void setArrows(int v) { arrows = Math.max(0, Math.min(MAX_ARROWS, v)); }
 }

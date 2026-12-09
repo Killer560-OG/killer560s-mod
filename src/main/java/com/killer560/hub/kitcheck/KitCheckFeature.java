@@ -64,9 +64,6 @@ public final class KitCheckFeature {
         lastCheckMs = now;
         checks++;
         KitCheckConfig cfg = KitCheckConfig.getInstance();
-        if (floor < cfg.getMinFloor()) {
-            return true;
-        }
         List<String> missing = new ArrayList<>();
         List<String> refill = new ArrayList<>();
         Inventory inv = client.player.getInventory();
