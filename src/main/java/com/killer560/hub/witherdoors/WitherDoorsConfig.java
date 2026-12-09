@@ -22,9 +22,6 @@ public final class WitherDoorsConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-witherdoors.json");
 
-    public static final int MIN_RENDER_DISTANCE = 32;
-    public static final int MAX_RENDER_DISTANCE = 256;
-
     public static final int DEFAULT_LOCKED_COLOR = 0xFFFF0000; // red
     public static final int DEFAULT_READY_COLOR = 0xFF00FF00;  // green: the closest door once you have a key
 
@@ -57,7 +54,6 @@ public final class WitherDoorsConfig {
     private int witherReadyColor = DEFAULT_READY_COLOR;
     private int bloodLockedColor = DEFAULT_LOCKED_COLOR;
     private int bloodReadyColor = DEFAULT_READY_COLOR;
-    private int renderDistance = 96;
     /** Ships OUTLINE, so nothing changes for anyone who never touches it. */
     private Style style = Style.OUTLINE;
     private float lineWidth = 2f;
@@ -77,6 +73,8 @@ public final class WitherDoorsConfig {
     /** Waypoint labels ("Wither Door", "Blood Door", "Fairy Door") over the doors the held map shows, readable through
      *  walls like a waypoint's. Ships ON. */
     private boolean doorLabels = true;
+    /** Both builds: every highlight is drawn with no depth test. Ships OFF. */
+    private boolean showThroughWalls = false;
 
     private WitherDoorsConfig() {
     }
@@ -102,7 +100,6 @@ public final class WitherDoorsConfig {
             cfg.witherReadyColor = ConfigJson.getInt(obj, "witherReadyColor", cfg.witherReadyColor);
             cfg.bloodLockedColor = ConfigJson.getInt(obj, "bloodLockedColor", cfg.bloodLockedColor);
             cfg.bloodReadyColor = ConfigJson.getInt(obj, "bloodReadyColor", cfg.bloodReadyColor);
-            cfg.setRenderDistance(ConfigJson.getInt(obj, "renderDistance", cfg.renderDistance));
             cfg.setStyle(ConfigJson.getEnum(obj, "style", Style.class, cfg.style));
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2f));
             cfg.setFillOpacity(ConfigJson.getInt(obj, "fillOpacity", cfg.fillOpacity));
@@ -112,6 +109,7 @@ public final class WitherDoorsConfig {
             cfg.fairyDoor = ConfigJson.getBool(obj, "fairyDoor", cfg.fairyDoor);
             cfg.fairyDoorColor = ConfigJson.getInt(obj, "fairyDoorColor", cfg.fairyDoorColor);
             cfg.doorLabels = ConfigJson.getBool(obj, "doorLabels", cfg.doorLabels);
+            cfg.showThroughWalls = ConfigJson.getBool(obj, "showThroughWalls", cfg.showThroughWalls);
             instance = cfg;
         } catch (Exception e) {
             instance = new WitherDoorsConfig();
@@ -126,7 +124,6 @@ public final class WitherDoorsConfig {
         obj.addProperty("witherReadyColor", witherReadyColor);
         obj.addProperty("bloodLockedColor", bloodLockedColor);
         obj.addProperty("bloodReadyColor", bloodReadyColor);
-        obj.addProperty("renderDistance", renderDistance);
         obj.addProperty("style", style.name());
         obj.addProperty("lineWidth", lineWidth);
         obj.addProperty("fillOpacity", fillOpacity);
@@ -136,11 +133,10 @@ public final class WitherDoorsConfig {
         obj.addProperty("fairyDoor", fairyDoor);
         obj.addProperty("fairyDoorColor", fairyDoorColor);
         obj.addProperty("doorLabels", doorLabels);
+        obj.addProperty("showThroughWalls", showThroughWalls);
         ConfigJson.write(CONFIG_PATH, obj);
         WitherDoorsFeature.invalidateCache();
     }
-
-    private static int clampDistance(int value) { return Math.max(MIN_RENDER_DISTANCE, Math.min(MAX_RENDER_DISTANCE, value)); }
 
     public boolean isEnabled() { return enabled && com.killer560.hub.util.SkyblockGate.allows(); }
 
@@ -162,9 +158,6 @@ public final class WitherDoorsConfig {
 
     public void setBloodReadyColor(int bloodReadyColor) { this.bloodReadyColor = bloodReadyColor; }
 
-    public int getRenderDistance() { return renderDistance; }
-
-    public void setRenderDistance(int renderDistance) { this.renderDistance = clampDistance(renderDistance); }
 
     public float getLineWidth() { return lineWidth; }
 
@@ -195,8 +188,12 @@ public final class WitherDoorsConfig {
 
     public void setShowAllDoors(boolean showAllDoors) { this.showAllDoors = showAllDoors; }
 
-    /** Cheat-gated: the legit jar can never draw through walls. Show All Doors draws every highlight through walls. */
-    public boolean isThroughWalls() { return isShowAllDoors(); }
+    /** Show Through Walls (both builds) or Show All Doors (cheat) draws every highlight with no depth test. */
+    public boolean isThroughWalls() { return showThroughWalls || isShowAllDoors(); }
+
+    public boolean isShowThroughWalls() { return showThroughWalls; }
+
+    public void setShowThroughWalls(boolean showThroughWalls) { this.showThroughWalls = showThroughWalls; }
 
     /** Both builds. The legit build only gets the held-map inference ({@link MapDoors}); the path-to-Blood version
      *  needs Show All Doors. */

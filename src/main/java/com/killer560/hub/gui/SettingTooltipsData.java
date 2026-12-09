@@ -2647,7 +2647,6 @@ final class SettingTooltipsData {
         d.put("wither doors/fill opacity", "How opaque the fill is, 5-100%. Only used by the Fill and Filled Outline styles.");
         d.put("wither doors/fill color", "Same as Outline: the fill takes the door's current color, so locked and key-held stay apart. Custom: one fill color for every door.");
         d.put("wither doors/custom fill color", "The fill color used when Fill Color is set to Custom.");
-        d.put("wither doors/render distance", "How far away a door can be and still be highlighted, 32-256 blocks.");
         d.put("wither doors/show all doors", "Highlights every locked Wither door and the Blood door in the loaded world, before your map shows them and before the run starts, through walls. The Fairy door is then the one on the path to Blood from the start (cheat build only).");
         d.put("wither doors/blood door color", "Color of the locked Blood door while you lack the Blood Key.");
         d.put("wither doors/blood door (key) color", "Color the Blood door turns once you have the Blood Key.");
@@ -2655,6 +2654,7 @@ final class SettingTooltipsData {
         d.put("wither doors/fairy door color", "Color of the Fairy door highlight. Style and fill follow the settings above.");
         d.put("dungeon map/predictive rooms", "Names a room you have not entered from what you saw of it through a doorway, its name in gray until you go in; tiles it is not sure of are left blank.");
         d.put("dungeon map/special room guess", "Splits an unopened one-tile room on your map into the colors of the special rooms it can still be (Puzzle, Trap, Miniboss), from what your map shows.");
+        d.put("wither doors/show through walls", "Draws the door highlights with no depth test, so a door behind a wall is still visible.");
         d.put("wither doors/door labels", "Puts a waypoint label (\"Wither Door 34m\") over each highlighted door, readable through walls.");
         d.put("mask invincibility/spirit", "Whether you own Spirit Mask; controls its HUD timer and Auto Mask.");
         d.put("mask invincibility/bonzo", "Whether you own Bonzo's Mask; controls its HUD timer and Auto Mask.");

@@ -14,7 +14,7 @@ import com.killer560.hub.compat.McRender;
 
 /**
  * Box drawing for {@link WitherDoorsFeature}. The depth-tested path reuses the shared
- * {@link WorldRenderUtils#renderOutlineBox}; the no-depth "Through Walls" path (cheat build only) uses the shared
+ * {@link WorldRenderUtils#renderOutlineBox}; the no-depth "Through Walls" path uses the shared
  * {@code EspTypes.LINES_THRU} pipeline. The Fill / Filled Outline styles draw through
  * {@link WorldRenderUtils#renderFilledBoxes}.
  */
@@ -23,8 +23,7 @@ final class WitherDoorsRenderer {
     private WitherDoorsRenderer() {
     }
 
-    /** Called from {@link WitherDoorsFeature#register()}, cheat build only, so the pipeline exists before
-     *  the renderer precompiles its pipeline list. */
+    /** Called from {@link WitherDoorsFeature#register()} so the pipeline exists before the renderer precompiles its list. */
     static void init() { RenderType unused = ThroughWalls.LINES; }
 
     private static final class ThroughWalls {

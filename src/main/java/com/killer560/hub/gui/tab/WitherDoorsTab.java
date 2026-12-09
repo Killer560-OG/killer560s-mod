@@ -90,24 +90,6 @@ public class WitherDoorsTab extends BaseTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
 
-        int min = WitherDoorsConfig.MIN_RENDER_DISTANCE;
-        int max = WitherDoorsConfig.MAX_RENDER_DISTANCE;
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, distanceText(cfg),
-                (cfg.getRenderDistance() - min) / (double) (max - min)) {
-            @Override
-            protected void updateMessage() {
-                setMessage(distanceText(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                // Snap to 8 so the label reads in round blocks.
-                cfg.setRenderDistance((int) (Math.round((min + this.value * (max - min)) / 8.0) * 8));
-                saveOnRelease(() -> cfg.save());
-            }
-        });
-        y += 22;
-
         // The Blood door is drawn in both builds, so its colors are not in the cheat section.
         widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Blood Door Color", cfg.getBloodLockedColor()), btn -> {
                     Minecraft client = Minecraft.getInstance();
@@ -146,6 +128,10 @@ public class WitherDoorsTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
+        widgets.add(onOffButton("Show Through Walls", cfg::isShowThroughWalls, cfg::setShowThroughWalls, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+
         widgets.add(valueSlider(contentX, y, contentWidth, "Door Line Width", "", 1, 6, 0.5, 1, cfg::getLineWidth,
                 v -> cfg.setLineWidth((float) v), cfg::save));
         y += 26;
@@ -161,10 +147,6 @@ public class WitherDoorsTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
 
         return widgets;
-    }
-
-    private static Component distanceText(WitherDoorsConfig cfg) {
-        return Component.literal("Render Distance: " + cfg.getRenderDistance() + " blocks");
     }
 
     private static Component styleText(WitherDoorsConfig cfg) {

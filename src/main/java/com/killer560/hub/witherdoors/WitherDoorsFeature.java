@@ -67,11 +67,9 @@ public final class WitherDoorsFeature {
     }
 
     public static void register() {
-        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
-            WitherDoorsRenderer.init();
-            // The through-walls fill pipeline must exist before the level renderer precompiles the list.
-            com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
-        }
+        // The through-walls pipelines must exist before the level renderer precompiles the list.
+        WitherDoorsRenderer.init();
+        com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WitherDoorsFeature.tick", WitherDoorsFeature::tick));
         // Through ChatObserver, which catches a throw per listener: a raw GAME listener that throws drops the connection.
         com.killer560.hub.util.ChatObserver.subscribe(message -> onChat(com.killer560.hub.util.ChatObserver.strip(message)));
@@ -241,24 +239,22 @@ public final class WitherDoorsFeature {
         } catch (RuntimeException ignored) {
             // the nearest by distance stays
         }
-        double maxSq = (double) cfg.getRenderDistance() * cfg.getRenderDistance();
         boolean showAll = cfg.isShowAllDoors();
 
         // The Fairy door, when it is a shut wither door, is drawn here in the Fairy Door color (FairyDoor.shutDoor).
         int fairyShut = cfg.isFairyDoor() ? FairyDoor.shutDoor() : -1;
-        if (nearestWither != null && nearestDistSq <= maxSq) {
+        if (nearestWither != null) {
             int color = nearestWither.idx() == fairyShut ? cfg.getFairyDoorColor()
                     : witherKeyHeld ? cfg.getWitherReadyColor() : cfg.getWitherLockedColor();
             addBox(nearestWither, color);
         }
         if (!showAll) return;
         for (WitherDoorScanner.Door door : locked) {
-            if (door.type() == WitherDoorScanner.DoorType.WITHER && door != nearestWither
-                    && eye.distanceToSqr(center(door)) <= maxSq) {
+            if (door.type() == WitherDoorScanner.DoorType.WITHER && door != nearestWither) {
                 addBox(door, door.idx() == fairyShut ? cfg.getFairyDoorColor() : cfg.getWitherLockedColor());
             }
         }
-        if (bloodDoor != null && eye.distanceToSqr(center(bloodDoor)) <= maxSq) {
+        if (bloodDoor != null) {
             int color = bloodKeyHeld ? cfg.getBloodReadyColor() : cfg.getBloodLockedColor();
             addBox(bloodDoor, color);
         }
@@ -273,7 +269,6 @@ public final class WitherDoorsFeature {
         List<MapDoors.Door> doors = MapDoors.doors(client);
         setStatus(MapDoors.status());
         Vec3 eye = client.player.getEyePosition();
-        double maxSq = (double) cfg.getRenderDistance() * cfg.getRenderDistance();
         MapDoors.Door nearest = null;
         // The door to open: the first locked door on the map's room path toward Blood (BloodRush.nextDoor); straight-line
         // distance only when the map has no answer.
@@ -303,7 +298,6 @@ public final class WitherDoorsFeature {
         keyDoorIdx = nearest == null ? -1 : nearest.idx();
         for (MapDoors.Door d : doors) {
             Vec3 c = new Vec3(d.pos().getX() + 0.5, d.pos().getY() + (DOOR_Y_MAX - DOOR_Y_MIN) / 2.0, d.pos().getZ() + 0.5);
-            if (eye.distanceToSqr(c) > maxSq) continue;
             int color;
             String label;
             switch (d.kind()) {
@@ -394,24 +388,30 @@ public final class WitherDoorsFeature {
         int cell = cfg.isFairyDoor() ? FairyDoor.door() : -1;
         if (cell < 0) return;
         net.minecraft.core.BlockPos pos = com.killer560.hub.livemap.DungeonLayout.doorBlock(cell);
-        double maxSq = (double) cfg.getRenderDistance() * cfg.getRenderDistance();
-        Vec3 c = new Vec3(pos.getX() + 0.5, pos.getY() + (DOOR_Y_MAX - DOOR_Y_MIN) / 2.0, pos.getZ() + 0.5);
-        if (client.player.getEyePosition().distanceToSqr(c) > maxSq) return;
         // A door cell with an odd column joins rooms side by side in x, so its wall runs along z.
         boolean wallAlongZ = (cell % com.killer560.hub.livemap.DungeonLayout.GRID) % 2 == 1;
         addBox(pos.getX(), pos.getZ(), pos.getY(), wallAlongZ, cfg.getFairyDoorColor());
     }
 
-    private static void addBox(int x, int z, double yMin, boolean wallAlongZ, int argb) {
-        float[] rgba = com.killer560.hub.util.WorldRenderUtils.argbToFloats(argb);
-        WitherDoorsConfig cfg = WitherDoorsConfig.getInstance();
-        float[] fill = cfg.isCustomFillColor() ? com.killer560.hub.util.WorldRenderUtils.argbToFloats(cfg.getFillColor()) : rgba;
+    /**
+     * The door's box, grown a fixed 0.06 so its edges never share a plane with the door's own blocks: at 80+ blocks the
+     * depth buffer cannot tell them apart and the outline flickers. Fixed, so it never changes with the player's spot.
+     */
+    public static AABB doorBox(int x, int z, double yMin, boolean wallAlongZ) {
         double cx = x + 0.5;
         double cz = z + 0.5;
         double yMax = yMin + (DOOR_Y_MAX - DOOR_Y_MIN);
         AABB box = wallAlongZ
                 ? new AABB(cx - HALF_THIN, yMin, cz - HALF_OPEN, cx + HALF_THIN, yMax, cz + HALF_OPEN)
                 : new AABB(cx - HALF_OPEN, yMin, cz - HALF_THIN, cx + HALF_OPEN, yMax, cz + HALF_THIN);
+        return box.inflate(0.06);
+    }
+
+    private static void addBox(int x, int z, double yMin, boolean wallAlongZ, int argb) {
+        float[] rgba = com.killer560.hub.util.WorldRenderUtils.argbToFloats(argb);
+        WitherDoorsConfig cfg = WitherDoorsConfig.getInstance();
+        float[] fill = cfg.isCustomFillColor() ? com.killer560.hub.util.WorldRenderUtils.argbToFloats(cfg.getFillColor()) : rgba;
+        AABB box = doorBox(x, z, yMin, wallAlongZ);
         CACHED.add(new DoorBox(box, rgba[0], rgba[1], rgba[2], fill[0], fill[1], fill[2]));
     }
 
