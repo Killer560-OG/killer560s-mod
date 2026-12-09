@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.termism.TermismConfig;
 import com.killer560.hub.termism.TermismMenuScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -22,6 +23,12 @@ public class TermismTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
+        widgets.add(onOffButton("Termism", TermismConfig::isEnabled, TermismConfig::setEnabled, TermismConfig::save,
+                requestRebuild, contentX, y, 220, 20));
+        y += 24;
+        if (!TermismConfig.isEnabled() && !isSearchScan()) {
+            return widgets;
+        }
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open Termism"), btn -> {
                     Minecraft client = Minecraft.getInstance();
                     McCompat.setScreen(client, new TermismMenuScreen(McCompat.screen(client)));

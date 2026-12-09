@@ -513,6 +513,7 @@ public class Killer560ModClient implements ClientModInitializer {
         // Termism: the command half; TermismTab is the settings half.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("termism")
+                        .requires(src -> com.killer560.hub.termism.TermismConfig.isEnabled())
                         .executes(context -> {
                             if (blockedBySkyblockOnly()) return 0;
                             Minecraft client = Minecraft.getInstance();

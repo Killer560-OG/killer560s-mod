@@ -357,6 +357,7 @@ public final class ProfileManager {
         Runnable[] loaders = {
                 com.killer560.hub.util.CorrectionAlarmConfig::load,
                 com.killer560.hub.macrostop.MacroStopConfig::load,
+                com.killer560.hub.termism.TermismConfig::load,
                 com.killer560.hub.bugreport.BugReportConfig::load,
                 com.killer560.hub.banreport.BanReportConfig::load,
                 com.killer560.hub.crashreport.CrashReportConfig::load,

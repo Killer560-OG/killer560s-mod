@@ -145,7 +145,7 @@ public final class ModPaths {
         }
 
         for (String terminal : new String[]{"terminal", "teammelody", "goldor", "i4", "p3nav", "p3status", "simonsays",
-                "leveraura", "lightsdevice", "arrowalign"}) {
+                "leveraura", "lightsdevice", "arrowalign", "termism"}) {
             t.put(terminal, "dungeons/terminals");
         }
 
