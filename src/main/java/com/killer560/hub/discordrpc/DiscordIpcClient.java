@@ -15,7 +15,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -105,7 +104,7 @@ final class DiscordIpcClient implements Closeable {
     }
 
     private static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).startsWith("windows");
+        return com.killer560.hub.util.Platform.isWindows();
     }
 
     /** Candidate directories a unix {@code discord-ipc-N} socket can live in, in priority order. */

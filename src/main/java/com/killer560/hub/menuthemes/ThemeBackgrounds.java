@@ -210,7 +210,7 @@ public final class ThemeBackgrounds {
 
     private static String convertVideo(Path source, String name, Path dir, String folderName, Path work) throws IOException {
         Path log = work.resolve("ffmpeg.log");
-        int ffmpegExit = ThemeImporter.runFfmpeg(List.of("ffmpeg", "-y", "-hide_banner", "-v", "error", "-i", source.toAbsolutePath().toString(),
+        int ffmpegExit = ThemeImporter.runFfmpeg(List.of(com.killer560.hub.util.Platform.tool("ffmpeg"), "-y", "-hide_banner", "-v", "error", "-i", source.toAbsolutePath().toString(),
                 "-t", String.valueOf(MAX_SECONDS), "-an",
                 // Scaled DOWN to fit MAX_W x MAX_H, never up: a smaller video keeps its own size (less to read and upload).
                 "-vf", "fps=" + FPS + ",scale=w='min(" + MAX_W + ",iw)':h='min(" + MAX_H + ",ih)'"

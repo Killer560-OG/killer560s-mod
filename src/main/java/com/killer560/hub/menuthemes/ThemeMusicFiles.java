@@ -183,7 +183,7 @@ public final class ThemeMusicFiles {
         Path work = Files.createTempFile("killer560smod-thememusic-", ".ogg");
         Path log = Files.createTempFile("killer560smod-thememusic-", ".log");
         try {
-            int ffmpegExit = ThemeImporter.runFfmpeg(List.of("ffmpeg", "-y", "-hide_banner", "-v", "error",
+            int ffmpegExit = ThemeImporter.runFfmpeg(List.of(com.killer560.hub.util.Platform.tool("ffmpeg"), "-y", "-hide_banner", "-v", "error",
                     "-i", source.toAbsolutePath().toString(), "-vn", "-t", String.valueOf(MAX_SECONDS),
                     "-ac", "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4", work.toAbsolutePath().toString()), log, name,
                     " needs ffmpeg to import (only .ogg files import without it). ffmpeg was not"

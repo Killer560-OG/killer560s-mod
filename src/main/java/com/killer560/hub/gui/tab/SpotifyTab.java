@@ -95,6 +95,12 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                     btn.setMessage(censorText());
                 }).bounds(contentX + half + 8, y, contentWidth - half - 8, 20).build());
         y += 26;
+        if (!com.killer560.hub.util.Platform.isWindows()) {
+            widgets.add(new net.minecraft.client.gui.components.StringWidget(contentX, y, contentWidth, 12,
+                    net.minecraft.network.chat.Component.literal("§7Reading the Spotify app and its controls need Windows."),
+                    net.minecraft.client.Minecraft.getInstance().font));
+            y += 16;
+        }
 
         // No status line at all.
 

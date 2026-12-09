@@ -66,16 +66,11 @@ public final class SharedRecords {
 
     /** Where the store lives on this PC when nothing overrides it. */
     static Path defaultRoot() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        String home = System.getProperty("user.home");
-        if (os.contains("win")) {
-            // Not %APPDATA%: Windows redirects a packaged app's new folders there into its own LocalCache.
-            return Paths.get(home, ".killer560smod", "shared");
+        // Not %APPDATA% on Windows: it redirects a packaged app's new folders there into its own LocalCache.
+        if (com.killer560.hub.util.Platform.isWindows()) {
+            return Paths.get(System.getProperty("user.home"), ".killer560smod", "shared");
         }
-        if (os.contains("mac")) return Paths.get(home, "Library", "Application Support", "killer560smod", "shared");
-        String xdg = System.getenv("XDG_DATA_HOME");
-        return Paths.get(xdg != null && !xdg.isBlank() ? xdg : Paths.get(home, ".local", "share").toString(),
-                "killer560smod", "shared");
+        return com.killer560.hub.util.Platform.dataHome().resolve("killer560smod").resolve("shared");
     }
 
     /** Folds an old {@code %APPDATA%\killer560smod\shared} store into {@code root} (no double counting), then renames it. */

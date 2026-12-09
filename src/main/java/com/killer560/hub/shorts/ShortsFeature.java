@@ -114,9 +114,8 @@ public final class ShortsFeature {
     /** Windows 64-bit with JNA's user32/gdi32 loadable. Cached after the first call. */
     public static synchronized boolean isSupported() {
         if (supported == null) {
-            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
             String arch = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
-            if (!os.startsWith("windows")) {
+            if (!com.killer560.hub.util.Platform.isWindows()) {
                 supported = false;
                 unsupportedReason = "Video Browser only works on Windows (it drives an Edge/Chrome window).";
             } else if (!arch.contains("64")) {

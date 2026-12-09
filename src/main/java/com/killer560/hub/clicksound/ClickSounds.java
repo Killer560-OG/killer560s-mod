@@ -512,7 +512,7 @@ public final class ClickSounds {
         try {
             int exit;
             try {
-                exit = com.killer560.hub.util.HiddenProcess.run(List.of("ffmpeg", "-y", "-hide_banner", "-v", "error",
+                exit = com.killer560.hub.util.HiddenProcess.run(List.of(com.killer560.hub.util.Platform.tool("ffmpeg"), "-y", "-hide_banner", "-v", "error",
                         "-i", source.toAbsolutePath().toString(), "-vn", "-t", String.valueOf(CONVERT_SECONDS),
                         "-ac", "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "4",
                         work.toAbsolutePath().toString()), java.util.Map.of(), log, 30_000L);

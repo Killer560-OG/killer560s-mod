@@ -2,7 +2,6 @@ package com.killer560.hub.windowlayout;
 
 import com.sun.jna.Native;
 import com.sun.jna.win32.StdCallLibrary;
-import net.minecraft.util.Util;
 
 /** Hand-declared user32/dwmapi bindings for Window Layout: JNA core only, HWND/HMONITOR as {@code long}, RECT as
  *  {@code int[4]}, MONITORINFO as {@code int[10]}. Every call is optional; callers fall back to windowing-system values. */
@@ -37,7 +36,7 @@ final class WindowLayoutWin32 {
     private WindowLayoutWin32() {
     }
 
-    static boolean isWindows() { return Util.getPlatform() == Util.OS.WINDOWS; }
+    static boolean isWindows() { return com.killer560.hub.util.Platform.isWindows(); }
 
     private static synchronized boolean ensureLoaded() {
         if (!loadAttempted) {

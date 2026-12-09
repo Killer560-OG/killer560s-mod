@@ -32,7 +32,8 @@
      "Inventory Sorter: a new Take All From Chest button next to Dump Into Chest shift-clicks everything out of the open chest, Ender Chest page or backpack into your inventory, one paced click per tick (cheat build).",
      "Dungeon Map: a door the scanned rooms prove must exist, although its chunk has not loaded yet, is now drawn between two shown rooms, so an identified room such as Duncan no longer floats with no door.",
      "Under the hood: the Dungeon Sim no longer depends on the rest of the mod, another step toward picking your own features; nothing changes in game.",
-     "Dungeon Map: Show Mimic Room (cheat build, Funny Map) is now off by default and starts off for everyone, so the map no longer shows which room holds the mimic until you turn it on."
+     "Dungeon Map: Show Mimic Room (cheat build, Funny Map) is now off by default and starts off for everyone, so the map no longer shows which room holds the mimic until you turn it on.",
+     "Works better on macOS and Linux: Prism and Modrinth App accounts and the shared stats folder are found in the right place on every system (including Flatpak Prism and XDG folders), screenshots can be copied to the clipboard on macOS and Linux, ffmpeg imports find Homebrew, Snap and Flatpak installs, Auto Update works with a symlinked mods folder, the screenshot editor no longer fails without system fonts, and Confine Mouse and Spotify say they need Windows on other systems."
     ]
    }
   ]

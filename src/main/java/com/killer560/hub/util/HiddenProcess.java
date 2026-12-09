@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -20,7 +19,7 @@ import java.util.concurrent.TimeUnit;
  */
 public final class HiddenProcess {
     private static final Path CONHOST = Path.of(System.getenv().getOrDefault("SystemRoot", "C:\\Windows"), "System32", "conhost.exe");
-    private static final boolean AVAILABLE = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")
+    private static final boolean AVAILABLE = Platform.isWindows()
             && Files.isRegularFile(CONHOST);
 
     private HiddenProcess() { }

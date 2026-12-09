@@ -198,17 +198,21 @@ public final class ScreenshotEdit {
         if (s == null || s.isEmpty()) {
             return;
         }
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(8, t * 5)));
-        int ascent = g.getFontMetrics().getAscent();
-        int x = op.pts()[0];
-        int y = op.pts()[1] + ascent;
-        if ((op.color() & 0xFFFFFF) != 0) {
-            g.setColor(new java.awt.Color(0xB0000000, true)); // a dark edge keeps light text readable on any picture
-            int o = Math.max(1, t / 3);
-            g.drawString(s, x + o, y + o);
+        try {
+            g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(8, t * 5)));
+            int ascent = g.getFontMetrics().getAscent();
+            int x = op.pts()[0];
+            int y = op.pts()[1] + ascent;
+            if ((op.color() & 0xFFFFFF) != 0) {
+                g.setColor(new java.awt.Color(0xB0000000, true)); // a dark edge keeps light text readable on any picture
+                int o = Math.max(1, t / 3);
+                g.drawString(s, x + o, y + o);
+            }
+            g.setColor(new java.awt.Color(op.color(), true));
+            g.drawString(s, x, y);
+        } catch (Throwable noFonts) {
+            // Linux without fontconfig: the picture is saved without the text rather than failing the whole edit.
         }
-        g.setColor(new java.awt.Color(op.color(), true));
-        g.drawString(s, x, y);
     }
 
     /** Replaces the box with blocks of their average color; blocks are {@code block} px. */

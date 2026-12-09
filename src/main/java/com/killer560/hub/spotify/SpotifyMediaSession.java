@@ -201,7 +201,7 @@ public final class SpotifyMediaSession {
         }
     }
 
-    static boolean isWindows() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"); }
+    static boolean isWindows() { return com.killer560.hub.util.Platform.isWindows(); }
 
     /** Spotify's volume in the Windows mixer, 0-100; -1 when Spotify has no audio session; -2 when not asked yet. */
     private volatile int volume = -2;

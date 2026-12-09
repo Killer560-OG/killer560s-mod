@@ -24,15 +24,7 @@ public final class ModrinthAccountStore {
 
     /** The Modrinth App's own data directory (dirs::data_dir()/ModrinthApp in the app's source). */
     public static Path defaultAppDir() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
-            return Paths.get(appData != null ? appData : System.getProperty("user.home"), "ModrinthApp");
-        } else if (os.contains("mac")) {
-            return Paths.get(System.getProperty("user.home"), "Library", "Application Support", "ModrinthApp");
-        } else {
-            return Paths.get(System.getProperty("user.home"), ".local", "share", "ModrinthApp");
-        }
+        return com.killer560.hub.util.Platform.dataHome().resolve("ModrinthApp");
     }
 
     /**

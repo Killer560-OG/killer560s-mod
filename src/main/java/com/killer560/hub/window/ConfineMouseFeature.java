@@ -11,7 +11,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 
 import java.util.Arrays;
@@ -86,7 +85,7 @@ public final class ConfineMouseFeature {
     }
 
     private static void tick(Minecraft client) {
-        if (broken || Util.getPlatform() != Util.OS.WINDOWS) return;
+        if (broken || !com.killer560.hub.util.Platform.isWindows()) return;
         try {
             if (!shouldConfine(client)) {
                 if (clipped) {

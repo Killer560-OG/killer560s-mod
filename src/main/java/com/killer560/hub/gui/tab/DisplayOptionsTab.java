@@ -52,7 +52,12 @@ public class DisplayOptionsTab extends BaseTab {
                     v -> ConfineMouseConfig.getInstance().setOnlyInDungeons(v), () -> ConfineMouseConfig.getInstance().save(),
                     null, contentX + 12, y, 208, 20));
             y += 22;
-
+            if (!com.killer560.hub.util.Platform.isWindows()) {
+                widgets.add(new net.minecraft.client.gui.components.StringWidget(contentX, y, contentWidth, 12,
+                        net.minecraft.network.chat.Component.literal("§7Confine Mouse In Menus only works on Windows."),
+                        net.minecraft.client.Minecraft.getInstance().font));
+                y += 16;
+            }
         }
 
         widgets.add(SettingsButtonWidget.builder(fullbrightText(), btn -> {

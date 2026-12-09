@@ -42,7 +42,7 @@ import java.util.List;
 public final class StreamSafeMap {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-streamsafe");
-    public static final boolean SUPPORTED = net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.WINDOWS;
+    public static final boolean SUPPORTED = com.killer560.hub.util.Platform.isWindows();
 
     private static final int WDA_EXCLUDEFROMCAPTURE = 0x11;
     private static final int WS_POPUP = 0x80000000;

@@ -112,7 +112,7 @@ public final class AutoUpdateFeature {
             Path jar = paths.get(0).toAbsolutePath().normalize();
             Path mods = FabricLoader.getInstance().getGameDir().resolve("mods").toAbsolutePath().normalize();
             if (!Files.isRegularFile(jar) || !jar.getFileName().toString().endsWith(".jar")
-                    || !mods.equals(jar.getParent())) {
+                    || !(mods.equals(jar.getParent()) || Files.isSameFile(mods, jar.getParent()))) {
                 return null;
             }
             return jar;

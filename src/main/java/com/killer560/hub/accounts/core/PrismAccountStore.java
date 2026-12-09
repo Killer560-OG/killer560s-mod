@@ -29,15 +29,10 @@ public final class PrismAccountStore {
 
     /** Prism's own data directory - shared by every instance, unlike an instance's own folder. */
     public static Path prismRootDir() {
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("win")) {
-            String appData = System.getenv("APPDATA");
-            return Paths.get(appData != null ? appData : System.getProperty("user.home"), "PrismLauncher");
-        } else if (os.contains("mac")) {
-            return Paths.get(System.getProperty("user.home"), "Library", "Application Support", "PrismLauncher");
-        } else {
-            return Paths.get(System.getProperty("user.home"), ".local", "share", "PrismLauncher");
-        }
+        Path dir = com.killer560.hub.util.Platform.dataHome().resolve("PrismLauncher");
+        // The Flatpak build keeps its data under the app's own folder.
+        Path flatpak = Paths.get(System.getProperty("user.home"), ".var", "app", "org.prismlauncher.PrismLauncher", "data", "PrismLauncher");
+        return !Files.isDirectory(dir) && Files.isDirectory(flatpak) ? flatpak : dir;
     }
 
     public static List<PrismAccount> load() throws IOException {

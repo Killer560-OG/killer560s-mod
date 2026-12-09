@@ -4,6 +4,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.util.HiddenProcess;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.Platform;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -13,7 +14,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.minecraft.util.Util;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -76,26 +76,18 @@ public final class ScreenshotCopyFeature {
                 return false;
             }
         }
-        if (Util.getPlatform() != Util.OS.WINDOWS) {
-            LOGGER.warn("Screenshot copy: only implemented for Windows right now (detected {})", Util.getPlatform());
-            return false;
-        }
 
         Path log = null;
         try {
             log = Files.createTempFile("killer560smod-screenshot-", ".log");
-            int exit = HiddenProcess.run(List.of(
-                    "powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
-                    "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
-                            + "$img = [System.Drawing.Image]::FromFile($env:KILLER560SMOD_SCREENSHOT_PATH); "
-                            + "[System.Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()"),
+            int exit = HiddenProcess.run(copyCommand(),
                     Map.of("KILLER560SMOD_SCREENSHOT_PATH", png.toAbsolutePath().toString()), log, 10_000L);
             if (exit == -2) {
-                LOGGER.warn("Screenshot copy: PowerShell timed out");
+                LOGGER.warn("Screenshot copy: the copy program timed out");
                 return false;
             }
             if (exit != 0) {
-                LOGGER.warn("Screenshot copy: PowerShell exited {} - {}", exit, Files.readString(log, StandardCharsets.UTF_8));
+                LOGGER.warn("Screenshot copy: the copy program exited {} - {}", exit, Files.readString(log, StandardCharsets.UTF_8));
                 return false;
             }
             return true;
@@ -114,6 +106,23 @@ public final class ScreenshotCopyFeature {
             }
         }
         return false;
+    }
+
+    /** The OS's own way to put a PNG on the clipboard (the path reaches Windows through the environment, never the command line). */
+    private static List<String> copyCommand() {
+        if (Platform.isMac()) {
+            return List.of("osascript", "-e",
+                    "set the clipboard to (read (POSIX file (system attribute \"KILLER560SMOD_SCREENSHOT_PATH\")) as \u00abclass PNGf\u00bb)");
+        }
+        if (!Platform.isWindows()) {
+            boolean wayland = System.getenv("WAYLAND_DISPLAY") != null;
+            return wayland ? List.of("sh", "-c", Platform.tool("wl-copy") + " --type image/png < \"$KILLER560SMOD_SCREENSHOT_PATH\"")
+                    : List.of("sh", "-c", Platform.tool("xclip") + " -selection clipboard -t image/png -i \"$KILLER560SMOD_SCREENSHOT_PATH\"");
+        }
+        return List.of("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
+                        + "$img = [System.Drawing.Image]::FromFile($env:KILLER560SMOD_SCREENSHOT_PATH); "
+                        + "[System.Windows.Forms.Clipboard]::SetImage($img); $img.Dispose()");
     }
 
     private static void notifySuccess(String fileName) {

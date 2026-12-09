@@ -120,8 +120,7 @@ public final class SpotifyDesktopSource {
 
         static synchronized boolean supported() {
             if (ok != null) return ok;
-            String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-            if (!os.contains("win")) {
+            if (!com.killer560.hub.util.Platform.isWindows()) {
                 why = "reading the Spotify app only works on Windows";
                 ok = false;
                 return false;
