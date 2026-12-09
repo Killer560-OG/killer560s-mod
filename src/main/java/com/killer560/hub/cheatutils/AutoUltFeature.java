@@ -1,5 +1,6 @@
 package com.killer560.hub.cheatutils;
 
+import com.killer560.hub.dungeonalerts.LowHealthAlert;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
@@ -196,7 +197,10 @@ public final class AutoUltFeature {
         if (!cfg.isWishOnClear() || pendingUltTrigger != null || client.player == null) {
             return;
         }
-        if (++wishPoll < WISH_POLL_TICKS) {
+        // Own health is a field read: checked every tick, so a dying Healer never waits out the 5-tick sidebar poll.
+        boolean selfDanger = LowHealthAlert.selfLow() || LowHealthAlert.selfBurst();
+        boolean poll = ++wishPoll >= WISH_POLL_TICKS;
+        if (!poll && !selfDanger) {
             return;
         }
         wishPoll = 0;
@@ -216,8 +220,8 @@ public final class AutoUltFeature {
         if (clazz != DungeonClass.HEALER || !cfg.isUltClass(DungeonClass.HEALER)) {
             return;
         }
-        String low = lowTeammate(client);
-        if (low == null && !client.player.isDeadOrDying() && com.killer560.hub.dungeonalerts.LowHealthAlert.selfLow()) {
+        String low = poll ? lowTeammate(client) : null;
+        if (low == null && selfDanger && !client.player.isDeadOrDying()) {
             low = "you";
         }
         if (low == null) {

@@ -35,7 +35,8 @@
      "Party Finder: the party hover's missing-stats line now reads only '? = no stats for <name>', without the key, relay or backend reasons (those stay in the log)",
      "Door Keys: the tracer line is now always in the key's sphere or circle color, so the separate Tracer Color rows are gone; Ender Nodes and Powder Ghast tracers now use their Box Color the same way.",
      "Removed the Block Ender Pearls In Boss setting; a right click with an Ender Pearl in a boss fight is no longer blocked by the mod.",
-     "Custom Scoreboard editor: now looks like the rest of the menu, with every setting as a row with a real ON/OFF switch or value selector, grouped under Appearance, Background Image, Visibility and Lines headers, one short hint at the top, the sample-text note under the preview, and tooltips that no longer cover the row you point at"
+     "Custom Scoreboard editor: now looks like the rest of the menu, with every setting as a row with a real ON/OFF switch or value selector, grouped under Appearance, Background Image, Visibility and Lines headers, one short hint at the top, the sample-text note under the preview, and tooltips that no longer cover the row you point at",
+     "Auto Ult Wish On Clear: a Healer losing a quarter of max health inside a second (now under half) gets the Wish at once, and own low health is read every tick instead of every fifth, so a burst death no longer outruns it"
     ]
    }
   ]

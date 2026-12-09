@@ -98,10 +98,37 @@ public final class LowHealthAlert {
 
     /** The action bar printed "cur/max" health (PlayerStatsFeature.noteManaShort, read with the HUD off too). */
     public static void onSelfHealth(long cur, long max) {
+        long now = System.currentTimeMillis();
         selfCur = cur;
         selfMax = max;
-        selfAtMs = System.currentTimeMillis();
+        selfAtMs = now;
         selfDirty = true;
+        histCur[histAt] = cur;
+        histMs[histAt] = now;
+        histAt = (histAt + 1) % histCur.length;
+        long peak = 0;
+        for (int i = 0; i < histCur.length; i++) {
+            if (now - histMs[i] <= BURST_MS && histCur[i] > peak) {
+                peak = histCur[i];
+            }
+        }
+        if (max > 0 && cur > 0 && cur < max * BURST_BELOW && peak - cur >= max * BURST_LOSS) {
+            burstAtMs = now;
+        }
+    }
+
+    /** A burst: at least {@link #BURST_LOSS} of max health lost within {@link #BURST_MS}, now under {@link #BURST_BELOW}. */
+    static final double BURST_LOSS = 0.25, BURST_BELOW = 0.5;
+    static final long BURST_MS = 1000;
+    private static final long[] histCur = new long[16], histMs = new long[16];
+    private static int histAt;
+    private static volatile long burstAtMs;
+
+    /** Own health fell fast (see {@link #BURST_LOSS}) in the last 5 s and the reading is still under {@link #BURST_BELOW}:
+     *  a dying player does not wait to cross the low line (death came 1-2 s after the first red reading). */
+    public static boolean selfBurst() {
+        long cur = selfCur, max = selfMax, now = System.currentTimeMillis();
+        return cur > 0 && max > 0 && cur < max * BURST_BELOW && now - burstAtMs < 5000 && now - selfAtMs < 5000;
     }
 
     /** A reading from before a world change (or a disabled state) is dropped, so a join never fires from a stale or zero figure. */
@@ -110,6 +137,8 @@ public final class LowHealthAlert {
         selfMax = -1;
         selfDirty = false;
         selfTier = 0;
+        burstAtMs = 0;
+        java.util.Arrays.fill(histMs, 0L);
     }
 
     private static void tickSelf(Minecraft client, DungeonAlertsConfig cfg) {
