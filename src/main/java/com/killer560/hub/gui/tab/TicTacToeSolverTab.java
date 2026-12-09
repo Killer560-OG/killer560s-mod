@@ -1,9 +1,7 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,27 +25,16 @@ public class TicTacToeSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show Prediction", cfg::isShowPrediction, cfg::setShowPrediction, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 22;
         widgets.add(onOffButton("Prevent Misclicks", cfg::isPreventMisclicks, cfg::setPreventMisclicks, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
         widgets.add(onOffButton("Sneak To Override", cfg::isSneakOverride, cfg::setSneakOverride, cfg::save,
                 null, contentX, y, contentWidth, 18));
-        y += 22;
-        widgets.add(SettingsButtonWidget.cycling(styleText(cfg), (btn, dir) -> {
-                    cfg.setFill(!cfg.isFill());
-                    cfg.save();
-                    btn.setMessage(styleText(cfg));
-                }).bounds(contentX, y, contentWidth, 18).build());
 
-        SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TIC_TAC_TOE, contentX, contentWidth, y, false);
+        SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TIC_TAC_TOE, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Show Prediction", cfg::isShowPrediction, cfg::setShowPrediction, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
-    }
-
-    private static Component styleText(TicTacToeSolverConfig cfg) {
-        return Component.literal("Highlight Style: \u00a76" + (cfg.isFill() ? "Fill" : "Outline"));
     }
 }

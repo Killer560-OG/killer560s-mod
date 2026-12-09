@@ -15,8 +15,6 @@ public final class TicTacToeSolverConfig extends SolverConfigBase {
     private static TicTacToeSolverConfig instance;
 
     private boolean showPrediction = false;
-    /** Highlight style: fill or outline. */
-    private boolean fill = false;
     /** Blocks his click on any board square but the highlighted one. Sends nothing. */
     private boolean preventMisclicks = false;
     /** Sneaking lets a blocked click through. */
@@ -38,11 +36,14 @@ public final class TicTacToeSolverConfig extends SolverConfigBase {
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.showPrediction = ConfigJson.getBool(obj, "showPrediction", false);
-            cfg.fill = ConfigJson.getBool(obj, "fill", false);
             cfg.preventMisclicks = ConfigJson.getBool(obj, "preventMisclicks", false);
             cfg.sneakOverride = ConfigJson.getBool(obj, "sneakOverride", true);
         }
         instance = cfg;
+        if (obj != null && obj.has("fill")) {
+            SolverEspConfig.getInstance().migrateFill(SolverEspConfig.Solver.TIC_TAC_TOE, ConfigJson.getBool(obj, "fill", false));
+            cfg.save();
+        }
         com.killer560.hub.util.FeatureBits.changed();
     }
 
@@ -50,15 +51,10 @@ public final class TicTacToeSolverConfig extends SolverConfigBase {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("showPrediction", showPrediction);
-        obj.addProperty("fill", fill);
         obj.addProperty("preventMisclicks", preventMisclicks);
         obj.addProperty("sneakOverride", sneakOverride);
         ConfigJson.write(CONFIG_PATH, obj);
     }
-
-    public boolean isFill() { return fill; }
-
-    public void setFill(boolean fill) { this.fill = fill; }
 
     public boolean isPreventMisclicks() { return preventMisclicks; }
 

@@ -433,7 +433,7 @@ public final class TicTacToeSolverFeature {
         if (box == null) {
             box = new AABB(pos);
         }
-        if (TicTacToeSolverConfig.getInstance().isFill()) {
+        if (SolverEspConfig.getInstance().getWaypointStyle(SolverEspConfig.Solver.TIC_TAC_TOE) == SolverEspConfig.WaypointStyle.FULL) {
             SolverEspRender.renderFilledBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TIC_TAC_TOE, slot, context, box, r, g, b, 0.5f);
         } else {
             SolverEspRender.renderOutlineBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TIC_TAC_TOE, slot, context, box, r, g, b, 0.9f, thickness);

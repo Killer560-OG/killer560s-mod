@@ -61,13 +61,12 @@ public class LividSolverTab extends BaseTab {
 
         widgets.add(onOffButton("Announce Color", cfg::isAnnounceColor, cfg::setAnnounceColor, cfg::save,
                 null, contentX, y, contentWidth, 18));
-        y += 24;
 
-        widgets.add(onOffButton("Draw Line To Livid", cfg::isShowLine, cfg::setShowLine, cfg::save,
-                null, contentX, y, contentWidth, 18));
 
         // Solver Highlight, and its Style (outline or full block). The Through Walls row is cheat-only and sits at the bottom.
         SolverEspRows.append(widgets, SOLVER, contentX, contentWidth, y, true, false);
+        SolverEspRows.after(widgets, py -> onOffButton("Draw Line To Livid", cfg::isShowLine, cfg::setShowLine, cfg::save,
+                null, contentX, py, contentWidth, 18));
         y = below(widgets, y);
 
         // The color of the highlight and the tracer: the Livid's own, or the two set here.

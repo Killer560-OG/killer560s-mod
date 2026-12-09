@@ -18,10 +18,6 @@ public class WaterSolverTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
         WaterSolverConfig cfg = WaterSolverConfig.getInstance();
-        int gap = 8;
-        int col2W = (contentWidth - gap) / 2;
-        int col2aX = contentX;
-        int col2bX = contentX + col2W + gap;
 
         if (masterClosed(widgets, "Water Board Solver", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth)) {
@@ -29,14 +25,13 @@ public class WaterSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
-                null, col2aX, y, col2W, 18));
-
         // Optimized solutions: the alternate lever-timing set.
         widgets.add(onOffButton("Optimized Solutions", cfg::isOptimizedPath, cfg::setOptimizedPath, cfg::save,
-                null, col2bX, y, col2W, 18));
+                null, contentX, y, contentWidth, 18));
 
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

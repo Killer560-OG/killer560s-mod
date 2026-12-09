@@ -3089,7 +3089,6 @@ final class SettingTooltipsData {
         d.put("breaker aura/burst multi break (flags grim)", "Breaks every block in reach in the same tick on whatever look you have, exactly like the old Multi Break; the Cooldown waits after each burst. Flags GrimAC's experimental checks (MultiBreak, and RotationBreak on a block you are not looking at); Hypixel is not known to check it. Turning it on turns Legit Multi Break off.");
         d.put("breaker aura/pick block key", "Look at a block and press this key to pick it, or unpick it if it is already picked. Default ; (semicolon).");
         d.put("breaker aura/clear picked", "Unpicks every block in the active Breaker Aura config (the number is how many are picked).");
-        d.put("fill box", "Fills each blaze's highlight box solid instead of drawing only its outline.");
         d.put("optimized solutions", "Uses the alternate lever-timing set instead of the default one.");
         d.put("line color", "Color of the Ice Fill route line. Click to pick a color.");
         d.put("auto e-table", "Cheat build: the autonomous Experimentation Table macro - opens Chronomatron or Ultrasequencer, plays, claims and buys renews. Escape or the Emergency Cancel Key (Home) stops a run, and no other key or click does; you can finish the board by hand and the solver follows. Off by default.");

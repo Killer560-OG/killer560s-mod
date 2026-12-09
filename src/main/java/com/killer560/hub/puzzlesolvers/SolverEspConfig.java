@@ -154,6 +154,12 @@ public final class SolverEspConfig {
 
     public void setThroughWalls(Solver solver, boolean throughWalls) { entries.get(solver).throughWalls = throughWalls; }
 
+    /** One-time move of a solver's old private fill switch onto the shared style; saves the shared file. */
+    public void migrateFill(Solver solver, boolean fill) {
+        setWaypointStyle(solver, fill ? WaypointStyle.FULL : WaypointStyle.OUTLINE);
+        save();
+    }
+
     public WaypointStyle getWaypointStyle(Solver solver) { return entries.get(solver).waypointStyle; }
 
     public void setWaypointStyle(Solver solver, WaypointStyle s) {

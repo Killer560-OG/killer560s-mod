@@ -26,13 +26,12 @@ public class BeamsSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 22;
         widgets.add(com.killer560.hub.gui.SettingsButtonWidget.cycleEnum(() -> showText(cfg), cfg::getShowMode,
                 cfg::setShowMode, cfg::save).bounds(contentX, y, contentWidth, 18).build());
 
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BEAMS, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }
