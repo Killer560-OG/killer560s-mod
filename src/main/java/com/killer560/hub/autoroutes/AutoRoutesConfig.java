@@ -41,13 +41,14 @@ public final class AutoRoutesConfig {
 
     /** What {@link MimicKiller} does after he clicks a trapped chest. */
     public enum KillMimic {
-        OFF, HYPERION, SPIRIT_SCEPTRE;
+        OFF, HYPERION, SPIRIT_SCEPTRE, BOTH;
 
         public String label() {
             return switch (this) {
                 case OFF -> "Off";
                 case HYPERION -> "Hyperion";
                 case SPIRIT_SCEPTRE -> "Spirit Sceptre";
+                case BOTH -> "Both";
             };
         }
 

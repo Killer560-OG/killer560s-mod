@@ -445,13 +445,18 @@ public final class AwaitEvents {
         }
         if (b == Blocks.TRAPPED_CHEST) {
             // A trapped chest is the mimic: its click is not the secret, the mimic's death is.
+            // The same chest clicked again while still watched keeps its snapshot: the mimic that came out of the first
+            // click is not "before" the second, and its Kill Mimic cycle would end as a plain chest.
+            boolean again = pos.equals(mimicChest);
             mimicChest = pos.immutable();
             mimicArmedAt = ticks;
             mimicKilledAt = -1;
-            zombiesBefore.clear();
-            for (Entity e : client.level.entitiesForRendering()) {
-                if (e instanceof Zombie z && z.isBaby()) {
-                    zombiesBefore.add(z.getId());
+            if (!again) {
+                zombiesBefore.clear();
+                for (Entity e : client.level.entitiesForRendering()) {
+                    if (e instanceof Zombie z && z.isBaby()) {
+                        zombiesBefore.add(z.getId());
+                    }
                 }
             }
             LOGGER.info("[AutoRoutes] Trapped chest at {} clicked - watching for its mimic", pos.toShortString());

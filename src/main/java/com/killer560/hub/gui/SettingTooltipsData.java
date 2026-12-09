@@ -771,7 +771,7 @@ final class SettingTooltipsData {
         d.put("start from start node only", "ON: a route only starts when you land on its start node.");
         d.put("auto routes/replan for my range", "Saved path warps are planned with Transmission Tuners. On: any warp longer than your etherwarp reaches is planned again for your range.");
         d.put("auto routes/master mode", "In a Master Mode floor, each crypt, Mimic and Prince kill step uses its weapon once and the route moves on, dead or not. Skip Kills (shown while One Try is on) skips those steps with no use at all. Other floors are unchanged.");
-        d.put("auto routes/kill mimic", "After you click a trapped chest, kills the mimic straight down: the Hyperion once, the Spirit Sceptre until it dies (5 s at most).");
+        d.put("auto routes/kill mimic", "After you click a trapped chest, kills the mimic straight down: the Hyperion once, the Spirit Sceptre until it dies (5 s at most), or Both: the Hyperion first, then the Spirit Sceptre if the mimic is still alive.");
         // Auto Clear's rows are on the Dungeons Autopilot tab (dungeons autopilot/ keys).
         d.put("auto routes/bat weapon", "What a bat node (/ar add bat) uses straight down, again and again, until a secret bat dies near you after one of your uses. Both picks per node: the Hyperion when every bat is inside its blast, the Spirit Sceptre when one is out of range or your mana is low (needs both in the hotbar).");
         d.put("auto routes/bat attack time", "How long a bat node keeps using the Bat Weapon without a bat kill before the route moves on.");

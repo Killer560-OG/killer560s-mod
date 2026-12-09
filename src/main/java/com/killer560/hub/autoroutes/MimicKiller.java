@@ -29,12 +29,17 @@ public final class MimicKiller {
     private static final int AIM_GIVE_UP = 60;
 
     /** RESTORE: finished; the slot he held goes back on the first tick a swap does not follow a use (GrimAC PacketOrderE). */
-    private enum State { IDLE, PENDING, AIM, USING, RESTORE }
+    private enum State { IDLE, PENDING, AIM, USING, SWAP, RESTORE }
     /** Longest a RESTORE waits for a tick with no use before it hands the slot back anyway. */
     private static final int RESTORE_MAX_TICKS = 10;
 
     private static State state = State.IDLE;
+    /** The item in use now: HYPERION or SPIRIT_SCEPTRE (Both runs the Hyperion, then the sceptre). */
     private static AutoRoutesConfig.KillMimic mode;
+    /** Both: the Spirit Sceptre's hotbar slot while it still has to follow the Hyperion, else -1. */
+    private static int sceptreSlot = -1;
+    /** Both: ticks after the Hyperion use before the sceptre follows, so a kill by the Hyperion is seen first. */
+    private static final int BOTH_WAIT = 3;
     private static int itemSlot;
     private static int slotBefore;
     private static int armedAt;
@@ -89,13 +94,23 @@ public final class MimicKiller {
             return;
         }
         int slot = ItemIdentity.findHotbarSlot(player, m.itemId());
+        int bat = m == AutoRoutesConfig.KillMimic.BOTH ? ItemIdentity.findHotbarSlot(player, "BAT_WAND") : -1;
+        if (m == AutoRoutesConfig.KillMimic.BOTH) {
+            // Both: the Hyperion first and the sceptre after it; with only one of the two in the hotbar, that one alone.
+            boolean hype = slot >= 0;
+            slot = hype ? slot : bat;
+            bat = hype ? bat : -1;
+            m = hype ? AutoRoutesConfig.KillMimic.HYPERION : AutoRoutesConfig.KillMimic.SPIRIT_SCEPTRE;
+        }
         if (slot < 0) {
             LOGGER.info("[Mimic] trapped chest at {} not acted on: no {} in the hotbar", chest.toShortString(), m.label());
-            AutoRoutesFeature.chatBad("Kill Mimic: no " + (m == AutoRoutesConfig.KillMimic.HYPERION ? "wither blade"
+            AutoRoutesFeature.chatBad("Kill Mimic: no " + (cfg.getKillMimic() == AutoRoutesConfig.KillMimic.BOTH
+                    ? "wither blade or Spirit Sceptre" : m == AutoRoutesConfig.KillMimic.HYPERION ? "wither blade"
                     : "Spirit Sceptre") + " in the hotbar.");
             return;
         }
         mode = m;
+        sceptreSlot = bat;
         chestAt = Vec3.atCenterOf(chest);
         windowMark = com.killer560.hub.util.ChestWindows.count();
         windowAt = -1;
@@ -217,7 +232,17 @@ public final class MimicKiller {
                 if (RouteExecutor.turnFirst(player, player.getYRot(), STRAIGHT_DOWN, "[AutoRoutes] Kill Mimic")) {
                     return;
                 }
+                if (yieldsToHisAttack(client)) {
+                    return;
+                }
                 use(client, player);
+                if (mode == AutoRoutesConfig.KillMimic.HYPERION && sceptreSlot >= 0
+                        && !AutoRoutesConfig.getInstance().masterOneTryNow()) {
+                    // Both: the sceptre follows if the mimic still lives (the top of tick finishes first when it died).
+                    state = State.SWAP;
+                    stateTicks = 0;
+                    return;
+                }
                 if (mode == AutoRoutesConfig.KillMimic.HYPERION) {
                     // Once: Wither Impact straight down implodes where he stands.
                     finish(client, player, "wither impact used");
@@ -227,6 +252,24 @@ public final class MimicKiller {
                     finish(client, player, "Master Mode, One Try: one use sent");
                     return;
                 }
+                state = State.USING;
+                stateTicks = 0;
+            }
+            case SWAP -> {
+                if (tookControl(client)) {
+                    finish(client, player, "you moved");
+                    return;
+                }
+                // The Hyperion's use left this server tick: the swap goes next tick, never after it (PacketOrderE).
+                if (stateTicks < BOTH_WAIT || com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
+                    return;
+                }
+                LOGGER.info("[AutoRoutes] Kill Mimic: the mimic lives {} tick(s) after the Hyperion - Spirit Sceptre from slot {}",
+                        stateTicks, sceptreSlot + 1);
+                RouteExecutor.select(client, player, sceptreSlot);
+                mode = AutoRoutesConfig.KillMimic.SPIRIT_SCEPTRE;
+                sceptreSlot = -1;
+                uses = 0; // the sceptre's own first uses go straight down, then at the mimic
                 state = State.USING;
                 stateTicks = 0;
             }
@@ -264,7 +307,7 @@ public final class MimicKiller {
                     }
                     return;
                 }
-                if (AwaitEvents.now() - lastUseTick >= delay
+                if (AwaitEvents.now() - lastUseTick >= delay && !yieldsToHisAttack(client)
                         && !RouteExecutor.turnFirst(player, player.getYRot(), STRAIGHT_DOWN, "[AutoRoutes] Kill Mimic")) {
                     use(client, player);
                 }
@@ -305,7 +348,7 @@ public final class MimicKiller {
             }
             float error = (float) Math.hypot(net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot()),
                     pitch - player.getXRot());
-            if (!due || error > LEGIT_AIM_TOLERANCE
+            if (!due || error > LEGIT_AIM_TOLERANCE || yieldsToHisAttack(client)
                     || RouteExecutor.turnFirst(player, player.getYRot(), player.getXRot(), "[AutoRoutes] Kill Mimic")) {
                 return;
             }
@@ -321,7 +364,7 @@ public final class MimicKiller {
         }
         // The look exactly as the server heard it, expressed on his running yaw.
         float useYaw = player.getYRot() + net.minecraft.util.Mth.wrapDegrees(heard[0] - player.getYRot());
-        if (!due || RouteExecutor.turnFirst(player, useYaw, heard[1], "[AutoRoutes] Kill Mimic")) {
+        if (!due || yieldsToHisAttack(client) || RouteExecutor.turnFirst(player, useYaw, heard[1], "[AutoRoutes] Kill Mimic")) {
             return;
         }
         aimedUse(client, player, useYaw, heard[1], at);
@@ -335,6 +378,20 @@ public final class MimicKiller {
         LOGGER.info("[AutoRoutes] Kill Mimic: {} used at the mimic (use {}, yaw {} pitch {}, {} blocks)", mode.label(),
                 uses, Float.toString(yaw), Float.toString(pitch),
                 String.format(java.util.Locale.ROOT, "%.1f", player.getEyePosition().distanceTo(at)));
+    }
+
+    private static int attackYields;
+
+    /** His attack or block click goes out after a use of ours in this tick's handleKeybinds: GrimAC PacketOrderI / PacketOrderN. His click goes first,
+     *  the use the tick after (at most {@code 10} ticks in a row, so a held attack cannot stall Kill Mimic). */
+    private static boolean yieldsToHisAttack(Minecraft client) {
+        if (!(com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
+                || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) || attackYields >= 10) {
+            attackYields = 0;
+            return false;
+        }
+        attackYields++;
+        return true;
     }
 
     private static void use(Minecraft client, LocalPlayer player) {
@@ -369,7 +426,7 @@ public final class MimicKiller {
                 why);
         lastWaitKey = null;
         boolean restore = player != null && state != State.PENDING && slotBefore >= 0 && slotBefore <= 8;
-        if (state == State.AIM || state == State.USING) {
+        if (state == State.AIM || state == State.USING || state == State.SWAP) {
             if (AutoRoutesConfig.getInstance().isLegitMode()) {
                 // The camera is the route's again: its next node aims where it needs.
                 RouteRotation.clear();
