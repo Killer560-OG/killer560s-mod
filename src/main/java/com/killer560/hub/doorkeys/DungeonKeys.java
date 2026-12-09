@@ -46,6 +46,7 @@ public final class DungeonKeys {
 
     private static int chatWither;
     private static boolean chatBlood;
+    private static boolean bloodDoorOpened;
     private static Object level;
     private static volatile String lastPickupLine;
     /** Key pickups seen in chat (any key, anyone), never reset: a reader compares two reads. */
@@ -88,6 +89,7 @@ public final class DungeonKeys {
             bloodAhead(1);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
             chatBlood = false;
+            bloodDoorOpened = true;
             bloodAhead(0);
         }
     }
@@ -151,6 +153,7 @@ public final class DungeonKeys {
             chatBlood = false;
             witherDelta = 0;
             bloodNow = -1;
+            bloodDoorOpened = false;
         }
     }
 
@@ -174,6 +177,12 @@ public final class DungeonKeys {
             return bloodNow;
         }
         return sidebar >= 0 ? sidebar : chatBlood ? 1 : -1;
+    }
+
+    /** Whether chat said the blood door opened in this run. */
+    public static boolean bloodDoorOpened() {
+        sync();
+        return bloodDoorOpened;
     }
 
     /** Key pickups seen in chat so far (monotonic; compare two reads). */

@@ -81,6 +81,11 @@ public final class InstaClearWarningFeature {
 
         boolean keyOnGround(boolean blood);
 
+        /** The blood door has opened this run (chat), whatever the map still shows. */
+        default boolean bloodDoorOpened() {
+            return false;
+        }
+
         boolean near(String room);
     }
 
@@ -93,11 +98,13 @@ public final class InstaClearWarningFeature {
         final String room;
         final int door;
         final boolean blood;
-        final int witherAtStart;
-        final int bloodAtStart;
+        int witherAtStart;
+        int bloodAtStart;
         State state = State.WATCHING;
         long clearedAt;
         boolean keySeen;
+        /** Dropped off the key-room list because keys in hand cover the door: still its key room until the door opens. */
+        boolean held;
 
         Watch(Guard g, int wither, int blood) {
             room = g.room();
@@ -109,6 +116,9 @@ public final class InstaClearWarningFeature {
     }
 
     private static final Map<String, Watch> WATCHES = new LinkedHashMap<>();
+    /** Team key counts seen in the last {@link #BASELINE_MS}: a key picked up just before a room shows is still its key. */
+    private static final java.util.ArrayDeque<long[]> RECENT = new java.util.ArrayDeque<>();
+    static final long BASELINE_MS = 1_500L;
     private static Object lastLevel;
     private static int lastGeneration = Integer.MIN_VALUE;
     private static int poll = 0;
@@ -169,6 +179,7 @@ public final class InstaClearWarningFeature {
 
     static void resetRun() {
         WATCHES.clear();
+        RECENT.clear();
         requeuedThisRun = false;
         pendingFloor = null;
         popupUntil = 0;
@@ -178,15 +189,29 @@ public final class InstaClearWarningFeature {
     static void step(Snapshot s, long now) {
         List<Guard> guards = s.guards();
         Set<String> live = new HashSet<>();
+        RECENT.removeIf(r -> now - r[0] > BASELINE_MS);
+        RECENT.add(new long[]{now, s.witherKeys(), s.bloodKey()});
+        int wither0 = (int) RECENT.stream().mapToLong(r -> r[1]).min().orElse(0);
+        int blood0 = RECENT.stream().allMatch(r -> r[2] == 1) ? 1 : 0;
         for (Guard g : guards) {
             live.add(g.room());
             Watch w = WATCHES.get(g.room());
             if (w == null || w.state == State.DONE && !s.cleared(g.room())) {
-                WATCHES.put(g.room(), new Watch(g, s.witherKeys(), s.bloodKey()));
+                WATCHES.put(g.room(), new Watch(g, wither0, blood0));
             }
         }
         for (Watch w : WATCHES.values()) {
+            if (w.state != State.DONE) {
+                w.witherAtStart = Math.min(w.witherAtStart, s.witherKeys());
+                if (s.bloodKey() != 1) {
+                    w.bloodAtStart = 0;
+                }
+            }
             if (w.state == State.WATCHING && !live.contains(w.room)) {
+                if (!s.cleared(w.room) && s.doorLocked(w.door) && (w.held || (w.blood ? s.bloodKey() == 1 : s.witherKeys() > 0))) {
+                    w.held = true;
+                    continue;
+                }
                 if (s.cleared(w.room) && s.doorLocked(w.door)) {
                     w.state = State.CLEARED;
                     w.clearedAt = now;
@@ -204,7 +229,8 @@ public final class InstaClearWarningFeature {
                 w.keySeen = true;
             }
             boolean gotKey = w.blood ? s.bloodKey() == 1 && w.bloodAtStart != 1 : s.witherKeys() > w.witherAtStart;
-            if (w.keySeen || gotKey || !s.doorLocked(w.door)) {
+            boolean bloodOpen = w.blood && s.bloodDoorOpened();
+            if (w.keySeen || gotKey || bloodOpen || !s.doorLocked(w.door)) {
                 end(w, w.keySeen ? "its key is on the ground" : gotKey ? "its key was picked up" : "its door opened");
                 continue;
             }
@@ -360,6 +386,11 @@ public final class InstaClearWarningFeature {
         }
 
         @Override
+        public boolean bloodDoorOpened() {
+            return DungeonKeys.bloodDoorOpened();
+        }
+
+        @Override
         public boolean near(String name) {
             int r = room(name);
             if (r < 0 || client.player == null) {
@@ -424,12 +455,21 @@ public final class InstaClearWarningFeature {
         FAKE.blood = 0;
         FAKE.keyOnGround = false;
         FAKE.near = true;
+        FAKE.bloodOpen = false;
         resetRun();
         quietEnds.clear();
     }
 
     public static void testGuard(String room, int door, boolean blood) {
         FAKE.guards.put(room, new Guard(room, door, blood));
+    }
+
+    public static void testUnguard(String room) {
+        FAKE.guards.remove(room);
+    }
+
+    public static void testBloodDoorOpened(boolean on) {
+        FAKE.bloodOpen = on;
     }
 
     /** The map flips {@code room} to cleared: it stops being a key room. */
@@ -479,6 +519,12 @@ public final class InstaClearWarningFeature {
         int blood;
         boolean keyOnGround;
         boolean near = true;
+        boolean bloodOpen;
+
+        @Override
+        public boolean bloodDoorOpened() {
+            return bloodOpen;
+        }
 
         @Override
         public List<Guard> guards() {
