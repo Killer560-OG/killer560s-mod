@@ -96,7 +96,10 @@ public final class BeamsSolverFeature {
         List<CandidatePair> pairs = new ArrayList<>();
         for (int[] entry : raw) {
             if (entry.length == 6) {
-                pairs.add(new CandidatePair(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5]));
+                CandidatePair pair = new CandidatePair(entry[0], entry[1], entry[2], entry[3], entry[4], entry[5]);
+                CandidatePair flipped = new CandidatePair(entry[3], entry[4], entry[5], entry[0], entry[1], entry[2]);
+                // A repeated pair would fill both Next slots with the same line.
+                if (!pairs.contains(pair) && !pairs.contains(flipped)) pairs.add(pair);
             }
         }
         com.killer560.hub.util.ModLog.get("killer560smod-puzzles").info(
@@ -151,6 +154,10 @@ public final class BeamsSolverFeature {
     }
 
     private static void rescan(Level level, int[] clayAndRotation) {
+        if (com.killer560.hub.cheatutils.SecretAuraFeature.puzzleDone("Creeper Beams")) {
+            activePairs = new ArrayList<>();
+            return;
+        }
         List<ActivePair> found = new ArrayList<>();
         for (int i = 0; i < CANDIDATES.size(); i++) {
             CandidatePair candidate = CANDIDATES.get(i);
