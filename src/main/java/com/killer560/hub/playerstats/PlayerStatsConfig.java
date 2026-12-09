@@ -30,8 +30,6 @@ public final class PlayerStatsConfig {
     // Each custom bar/text is its own HUD element ({@link StatElements}); scale and position live in HudConfig, on/off and color here.
     /** Strips Hypixel's own stat segments from the action bar, independent of {@link #enabled}; an old file keeps the old behavior (see {@link #load()}). */
     private boolean hideHypixelStatText = false;
-    /** Hide Hypixel's "1,650/3k Drill Fuel" action bar segment. */
-    private boolean hideDrillFuelText = false;
     /** Hide Hypixel's "+0.6 Mining (15.05%)" skill XP action bar segment. */
     private boolean hideSkillXpText = false;
     /** Hides the vanilla experience bar and the level number above it. Independent of {@link #enabled}. */
@@ -126,13 +124,12 @@ public final class PlayerStatsConfig {
             cfg.showHeartsInRift = ConfigJson.getBool(obj, "showHeartsInRift", true);
             // An old file hid the stat line whenever Stat Bars was on, so it keeps that.
             cfg.hideHypixelStatText = ConfigJson.getBool(obj, "hideHypixelStatText", cfg.enabled);
-            cfg.hideDrillFuelText = ConfigJson.getBool(obj, "hideDrillFuelText", cfg.hideDrillFuelText);
             cfg.hideSkillXpText = ConfigJson.getBool(obj, "hideSkillXpText", cfg.hideSkillXpText);
             cfg.hideXpBar = ConfigJson.getBool(obj, "hideXpBar", false);
             cfg.heldItemName = HeldItemName.byKey(ConfigJson.getString(obj, "heldItemName", null), cfg.heldItemName);
             if (obj.has("readouts") && obj.get("readouts").isJsonObject()) {
                 for (var e : obj.getAsJsonObject("readouts").entrySet()) {
-                    if (!e.getValue().isJsonObject()) continue;
+                    if (!e.getValue().isJsonObject() || !isReadoutKey(e.getKey())) continue;
                     JsonObject r = e.getValue().getAsJsonObject();
                     if (r.has("on")) {
                         cfg.readoutOn.put(e.getKey(), r.get("on").getAsBoolean());
@@ -196,7 +193,12 @@ public final class PlayerStatsConfig {
             cfg.predefinedScale = clampScale(obj.has("predefinedScale") && obj.get("predefinedScale").isJsonPrimitive()
                     ? obj.get("predefinedScale").getAsFloat() : cfg.predefinedScale);
             instance = cfg;
-            if (cfg.migrateClassic(obj)) {
+            // The Drill Fuel Bar moved to Mining; its saved values go there once and this file stops carrying them.
+            boolean movedFuel = obj.has("hideDrillFuelText");
+            if (movedFuel) {
+                com.killer560.hub.miningqol.MiningQolConfig.takeDrillFuel(obj);
+            }
+            if (cfg.migrateClassic(obj) || movedFuel) {
                 cfg.save();
             }
         } catch (Exception e) {
@@ -215,7 +217,6 @@ public final class PlayerStatsConfig {
             obj.addProperty("hideVanillaAir", hideVanillaAir);
             obj.addProperty("showHeartsInRift", showHeartsInRift);
             obj.addProperty("hideHypixelStatText", hideHypixelStatText);
-            obj.addProperty("hideDrillFuelText", hideDrillFuelText);
             obj.addProperty("hideSkillXpText", hideSkillXpText);
             obj.addProperty("hideXpBar", hideXpBar);
             obj.addProperty("heldItemName", heldItemName.key);
@@ -303,8 +304,6 @@ public final class PlayerStatsConfig {
     public boolean isHideHypixelStatText() { return hideHypixelStatText; }
 
     public void setHideHypixelStatText(boolean value) { this.hideHypixelStatText = value; }
-    public boolean isHideDrillFuelText() { return hideDrillFuelText; }
-    public void setHideDrillFuelText(boolean value) { this.hideDrillFuelText = value; }
     public boolean isHideSkillXpText() { return hideSkillXpText; }
     public void setHideSkillXpText(boolean value) { this.hideSkillXpText = value; }
 
@@ -398,6 +397,13 @@ public final class PlayerStatsConfig {
     public void setBarHeight(StatElements.Readout r, int v) {
         readoutHeight.put(r.key, clamp(v, MIN_BAR_HEIGHT, MAX_BAR_HEIGHT));
         layoutChanged();
+    }
+
+    private static boolean isReadoutKey(String key) {
+        for (StatElements.Readout r : StatElements.Readout.values()) {
+            if (r.key.equals(key)) return true;
+        }
+        return false;
     }
 
     /**

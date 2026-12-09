@@ -28,11 +28,6 @@ public final class PlayerStatsFeature {
             Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "[\uE003\u270E]");
     private static final Pattern DEFENSE_REGEX = Pattern.compile(NUMBER_START + "([\\d,]+)" + CODES + "[\uE008\u2748]");
     private static final Pattern OVERFLOW_REGEX = Pattern.compile(NUMBER_START + "([\\d,]+)" + CODES + "\u02AC");
-    // Any OTHER "current/max<icon>" segment: the first n/n followed by a non-ASCII icon that is not health or mana (ASCII excluded so "(1/3)" and "5/7 Secrets" never count).
-    private static final Pattern OTHER_REGEX =
-            Pattern.compile(NUMBER_START + "([\\d,]+)/([\\d,]+)" + CODES + "([^\\x00-\\x7F\u00A7])");
-    private static final String HEALTH_ICONS = "\uE010\u2764";
-    private static final String MANA_ICONS = "\uE003\u270E";
     // Vitality: a combat resource shown as "current/max" plus the Vitality symbol U+E028; read from the confirmed stat line and never counted as Other.
     static final String VITALITY_ICONS = "\uE028";
     private static final Pattern VITALITY_REGEX =
@@ -45,11 +40,6 @@ public final class PlayerStatsFeature {
             Pattern.compile(CODES + "[\\d,]+" + CODES + "\u02AC"),
             Pattern.compile(CODES + "[\\d,]+/[\\d,]+" + CODES + "[^\\x00-\\x7F\u00A7]"),
     };
-    // Drill fuel "(2)1,650/3k Drill Fuel", on the stat line only while a drill is held; numbers may carry a k/m suffix (amount()).
-    private static final Pattern DRILL_FUEL_REGEX = Pattern.compile(
-            NUMBER_START + "([\\d,.]+[kKmM]?)/([\\d,.]+[kKmM]?)" + CODES + " Drill Fuel");
-    private static final Pattern DRILL_FUEL_STRIP =
-            Pattern.compile(CODES + "[\\d,.]+[kKmM]?/[\\d,.]+[kKmM]?" + CODES + " Drill Fuel");
 
     // Skill XP gain "+0.6 Mining (15.05%)"; nothing reads it, so only the strip exists.
     private static final Pattern SKILL_XP_STRIP = Pattern.compile(
@@ -60,10 +50,7 @@ public final class PlayerStatsFeature {
     static long manaCur = -1, manaMax = -1;
     static long defenceValue = -1;
     static long overflowMana = -1;
-    static long otherCur = -1, otherMax = -1;
     static long vitalityCur = -1, vitalityMax = -1;
-    static long drillFuelCur = -1, drillFuelMax = -1;
-    static String otherIcon = "";
     /** Re-entry guard for the mixin, which re-sends a stripped line through setOverlayMessage. */
     private static boolean resending = false;
 
@@ -402,21 +389,6 @@ public final class PlayerStatsFeature {
                 vitalityCur = -1;
                 vitalityMax = -1;
             }
-            Matcher fuelMatch = DRILL_FUEL_REGEX.matcher(raw);
-            boolean fuel = fuelMatch.find();
-            drillFuelCur = fuel ? amount(fuelMatch.group(1)) : -1;
-            drillFuelMax = fuel ? amount(fuelMatch.group(2)) : -1;
-            otherCur = -1;
-            otherMax = -1;
-            Matcher otherMatch = OTHER_REGEX.matcher(raw);
-            while (otherMatch.find()) {
-                String icon = otherMatch.group(3);
-                if (HEALTH_ICONS.contains(icon) || MANA_ICONS.contains(icon) || VITALITY_ICONS.contains(icon)) continue;
-                otherCur = num(otherMatch.group(1));
-                otherMax = num(otherMatch.group(2));
-                otherIcon = icon;
-                break;
-            }
         }
     }
 
@@ -429,23 +401,11 @@ public final class PlayerStatsFeature {
         }
     }
 
-    /** "1,650" to 1650, "3k" to 3000, "1.5m" to 1500000; -1 on anything unparsable. Never throws (packet path). */
-    static long amount(String s) {
-        try {
-            char last = Character.toLowerCase(s.charAt(s.length() - 1));
-            double mul = last == 'k' ? 1e3 : last == 'm' ? 1e6 : 1;
-            String n = mul == 1 ? s : s.substring(0, s.length() - 1);
-            return Math.round(Double.parseDouble(n.replace(",", "")) * mul);
-        } catch (RuntimeException e) {
-            return -1;
-        }
-    }
-
     /** What {@code setOverlayMessage} should show instead of {@code message}: the same object when nothing changes, {@code null} to drop the line, or a new line with the stat segments removed. Only a line carrying health, mana or defense is touched. */
     public static Component actionBarReplacement(Component message) {
         PlayerStatsConfig cfg = PlayerStatsConfig.getInstance();
         boolean stats = cfg.isHideHypixelStatText();
-        boolean fuel = cfg.isHideDrillFuelText();
+        boolean fuel = com.killer560.hub.util.MiningHooks.hideDrillFuel.getAsBoolean();
         boolean xp = cfg.isHideSkillXpText();
         if (message == null || resending || !(stats || fuel || xp) || !com.killer560.hub.util.SkyblockGate.allows()) {
             return message;
@@ -458,9 +418,8 @@ public final class PlayerStatsFeature {
                 left = p.matcher(left).replaceAll("");
             }
         }
-        // Drill Fuel Text: only its own segment.
         if (fuel) {
-            left = DRILL_FUEL_STRIP.matcher(left).replaceAll("");
+            left = com.killer560.hub.util.MiningHooks.stripDrillFuel.apply(left);
         }
         // Skill XP Text: only its own segment.
         if (xp) {

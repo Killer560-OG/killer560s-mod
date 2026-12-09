@@ -40,17 +40,15 @@ public class HealthAndManaBarsTab extends BaseTab {
     static final Readout[] BARS = {
             Readout.HEALTH_BAR, Readout.MANA_BAR,
             Readout.DEFENCE_BAR, Readout.VITALITY_BAR,
-            Readout.OTHER_BAR, Readout.XP_BAR,
-            Readout.DRILL_FUEL_BAR,
+            Readout.XP_BAR,
     };
 
     /** The Text grid, two to a row: the same stats in the same places as the bars, then the text-only ones. */
     static final Readout[] TEXTS = {
             Readout.HEALTH_TEXT, Readout.MANA_TEXT,
             Readout.DEFENCE_TEXT, Readout.VITALITY_TEXT,
-            Readout.OTHER_TEXT, Readout.XP_TEXT,
-            Readout.OVERFLOW_TEXT, Readout.INTELLIGENCE_TEXT,
-            Readout.EFFECTIVE_HEALTH_TEXT,
+            Readout.XP_TEXT, Readout.OVERFLOW_TEXT,
+            Readout.INTELLIGENCE_TEXT, Readout.EFFECTIVE_HEALTH_TEXT,
     };
 
     public HealthAndManaBarsTab() {
@@ -113,7 +111,7 @@ public class HealthAndManaBarsTab extends BaseTab {
     @Override
     public java.util.List<com.killer560.hub.gui.SettingsButtonWidget> masterToggles(
             java.util.List<net.minecraft.client.gui.components.AbstractWidget> built) {
-        String[] labels = {"Stat Bars", "XP Bar And Level", "Hypixel Stat Text", "Drill Fuel Text", "Skill XP Text"};
+        String[] labels = {"Stat Bars", "XP Bar And Level", "Hypixel Stat Text", "Skill XP Text"};
         java.util.List<com.killer560.hub.gui.SettingsButtonWidget> rows = switchRows(built, labels);
         if (rows.size() == labels.length || scanningForSearch) {
             return rows;
@@ -331,10 +329,6 @@ public class HealthAndManaBarsTab extends BaseTab {
         toggle(widgets, col2, y[0], half, "Hypixel Stat Text", ps::isHideHypixelStatText, ps::setHideHypixelStatText,
                 ps::save, null);
         y[0] += ROW;
-        // Hypixel's "1,650/3k Drill Fuel" segment alone, whether or not the stat text hides.
-        toggle(widgets, contentX, y[0], half, "Drill Fuel Text", ps::isHideDrillFuelText, ps::setHideDrillFuelText,
-                ps::save, null);
-        y[0] += ROW;
         // Hypixel's "+0.6 Mining (15.05%)" skill XP segment alone.
         toggle(widgets, contentX, y[0], half, "Skill XP Text", ps::isHideSkillXpText, ps::setHideSkillXpText,
                 ps::save, null);
@@ -347,10 +341,7 @@ public class HealthAndManaBarsTab extends BaseTab {
 
     /** "Health Color" for the Health Bar: the bar's label without "Bar", for the color grid. */
     private static String colourLabel(Readout r) {
-        return switch (r) {
-            case OTHER_BAR -> "Other Color";
-            default -> r.label.replace(" Bar", "") + " Color";
-        };
+        return r.label.replace(" Bar", "") + " Color";
     }
 
     /** One color cell of a {@code cols}-wide grid; {@code cell[0]} counts cells and moves {@code y} on a row end. */

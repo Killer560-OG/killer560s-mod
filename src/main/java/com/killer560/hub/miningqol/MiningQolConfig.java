@@ -20,6 +20,7 @@ public final class MiningQolConfig {
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-miningqol.json");
 
     public static final int DEFAULT_PICKOBULUS_COLOR = 0xFF55FFFF;
+    public static final int DEFAULT_DRILL_FUEL_COLOR = 0xFF00AA00;
     public static final int DEFAULT_CARPET_COLOR = 0x80FF3030;
     public static final int DEFAULT_TITANIUM_COLOR = 0xFFF0F0F0;
     public static final int DEFAULT_RAFFLE_COLOR = 0xFFFFAA00;
@@ -162,6 +163,9 @@ public final class MiningQolConfig {
     private boolean abilityTimer = true;
     private boolean abilitySound = true;
     // Wrong Armor Alert
+    private boolean drillFuel = false;
+    private boolean drillFuelHideText = false;
+    private int drillFuelColor = DEFAULT_DRILL_FUEL_COLOR;
     private boolean wrongArmor = false;
     private boolean wrongArmorSound = true;
     // Jungle Pickaxe Alert
@@ -262,6 +266,9 @@ public final class MiningQolConfig {
                 cfg.abilityAlert = ConfigJson.getBool(o, "abilityAlert", cfg.abilityAlert);
                 cfg.abilityTimer = ConfigJson.getBool(o, "abilityTimer", cfg.abilityTimer);
                 cfg.abilitySound = ConfigJson.getBool(o, "abilitySound", cfg.abilitySound);
+                cfg.drillFuel = ConfigJson.getBool(o, "drillFuel", cfg.drillFuel);
+                cfg.drillFuelHideText = ConfigJson.getBool(o, "drillFuelHideText", cfg.drillFuelHideText);
+                cfg.drillFuelColor = intOr(o, "drillFuelColor", cfg.drillFuelColor);
                 cfg.wrongArmor = ConfigJson.getBool(o, "wrongArmor", cfg.wrongArmor);
                 cfg.wrongArmorSound = ConfigJson.getBool(o, "wrongArmorSound", cfg.wrongArmorSound);
                 cfg.junglePick = ConfigJson.getBool(o, "junglePick", cfg.junglePick);
@@ -364,6 +371,9 @@ public final class MiningQolConfig {
         o.addProperty("abilityAlert", abilityAlert);
         o.addProperty("abilityTimer", abilityTimer);
         o.addProperty("abilitySound", abilitySound);
+        o.addProperty("drillFuel", drillFuel);
+        o.addProperty("drillFuelHideText", drillFuelHideText);
+        o.addProperty("drillFuelColor", drillFuelColor);
         o.addProperty("wrongArmor", wrongArmor);
         o.addProperty("wrongArmorSound", wrongArmorSound);
         o.addProperty("junglePick", junglePick);
@@ -647,6 +657,43 @@ public final class MiningQolConfig {
 
     public void setPickobulusColor(int v) {
         pickobulusColor = v;
+    }
+
+    // ---- Drill Fuel Bar
+    public boolean isDrillFuel() {
+        return drillFuel;
+    }
+
+    public void setDrillFuel(boolean v) {
+        drillFuel = v;
+    }
+
+    public boolean isDrillFuelHideText() {
+        return drillFuelHideText;
+    }
+
+    public void setDrillFuelHideText(boolean v) {
+        drillFuelHideText = v;
+    }
+
+    public int getDrillFuelColor() {
+        return drillFuelColor;
+    }
+
+    public void setDrillFuelColor(int argb) {
+        drillFuelColor = argb;
+    }
+
+    /** One-time move of the Drill Fuel Bar's saved values out of Health and Mana Bars' file ({@code obj}, its parsed JSON). */
+    public static void takeDrillFuel(JsonObject obj) {
+        MiningQolConfig cfg = getInstance();
+        cfg.drillFuelHideText = ConfigJson.getBool(obj, "hideDrillFuelText", false);
+        if (obj.has("readouts") && obj.get("readouts").isJsonObject()
+                && obj.getAsJsonObject("readouts").get("drill_fuel_bar") instanceof JsonObject r) {
+            cfg.drillFuel = ConfigJson.getBool(r, "on", false);
+            cfg.drillFuelColor = intOr(r, "color", DEFAULT_DRILL_FUEL_COLOR);
+        }
+        cfg.save();
     }
 
     // ---- Ability Ready Alert

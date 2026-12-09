@@ -145,7 +145,7 @@ public final class SearchAliases {
             // Etherwarp switch row of the Etherwarp tab answers it.
             Map.entry("zpew", "zero ping etherwarp"),
             Map.entry("autocharge", "auto charge"),
-            // drillfuel-1104: the Drill Fuel Bar and Drill Fuel Text rows in Health and Mana Bars.
+            // drillfuel-1104: the Drill Fuel Bar card (Mining).
             Map.entry("fuel bar", "drill fuel"),
             // hideskillxp-1110: the Skill XP Text row in Health and Mana Bars.
             Map.entry("skill xp", "skill xp text"),

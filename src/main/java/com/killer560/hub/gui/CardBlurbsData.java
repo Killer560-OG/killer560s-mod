@@ -14,6 +14,7 @@ final class CardBlurbsData {
         d.put("FreecamTab", "Fly a camera around freely.");
         // doc-rng-1101 and doc-mining-1101 cards: their tooltips were cut to fit (testkit 1060, uifix-1102).
         d.put("LuckTab", "Your drops against the odds.");
+        d.put("MiningDrillFuelTab", "Held drill fuel as a bar.");
         // staging-mining-3 cards (2026-11-04).
         d.put("EnderNodesTab", "Marks Ender Nodes in The End.");
         d.put("FingerprintScrambleTab", "Shows servers a plain vanilla game.");

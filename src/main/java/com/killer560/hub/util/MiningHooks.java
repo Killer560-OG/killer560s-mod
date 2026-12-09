@@ -28,6 +28,9 @@ public final class MiningHooks {
     public static volatile BooleanSupplier wantsLobbyRoom = () -> false;
     /** One action-bar line (the Metal Detector). */
     public static volatile Consumer<String> actionBar = s -> { };
+    /** Drill Fuel Bar: whether it takes the drill fuel segment out of the action bar, and the line without it. */
+    public static volatile BooleanSupplier hideDrillFuel = () -> false;
+    public static volatile java.util.function.UnaryOperator<String> stripDrillFuel = s -> s;
 
     @FunctionalInterface
     public interface ParticleReader {

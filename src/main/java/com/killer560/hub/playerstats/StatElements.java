@@ -28,20 +28,16 @@ public final class StatElements {
         HEALTH_BAR("health_bar", "statbar_health", "Health Bar", true, 0xFFFF5555),
         MANA_BAR("mana_bar", "statbar_mana", "Mana Bar", true, 0xFF55AAFF),
         DEFENCE_BAR("defence_bar", "statbar_defence", "Defense Bar", true, 0xFF55FF55),
-        OTHER_BAR("other_bar", "statbar_other", "Other Resource Bar", true, 0xFFAA55FF),
         HEALTH_TEXT("health_text", "stattext_health", "Health Text", false, 0xFFFF5555),
         MANA_TEXT("mana_text", "stattext_mana", "Mana Text", false, 0xFF55FFFF),
         OVERFLOW_TEXT("overflow_text", "stattext_overflow", "Overflow Mana Text", false, 0xFF00AAAA),
         INTELLIGENCE_TEXT("intelligence_text", "stattext_intelligence", "Intelligence Text", false, 0xFF55FFFF),
         DEFENCE_TEXT("defence_text", "stattext_defence", "Defense Text", false, 0xFF55FF55),
         EFFECTIVE_HEALTH_TEXT("ehp_text", "stattext_ehp", "Effective Health Text", false, 0xFF00AA00),
-        OTHER_TEXT("other_text", "stattext_other", "Other Resource Text", false, 0xFFAA55FF),
         VITALITY_BAR("vitality_bar", "statbar_vitality", "Vitality Bar", true, 0xFFE0405A),
         XP_BAR("xp_bar", "statbar_xp", "XP Bar", true, 0xFF80FF20),
         VITALITY_TEXT("vitality_text", "stattext_vitality", "Vitality Text", false, 0xFFE0405A),
-        XP_TEXT("xp_text", "stattext_xp", "XP Text", false, 0xFF80FF20),
-        /** Hypixel sends the fuel only while a drill is held, so the bar shows only then. */
-        DRILL_FUEL_BAR("drill_fuel_bar", "statbar_drillfuel", "Drill Fuel Bar", true, 0xFF00AA00);
+        XP_TEXT("xp_text", "stattext_xp", "XP Text", false, 0xFF80FF20);
 
         public final String key;
         public final String hudId;
@@ -218,7 +214,7 @@ public final class StatElements {
         return paren > 0 ? value.substring(0, paren) : null;
     }
 
-    /** The symbol Show Symbols puts before bar {@code r}'s number, or null (the Other bar's number already ends in its icon). */
+    /** The symbol Show Symbols puts before bar {@code r}'s number, or null. */
     static String symbol(Readout r) {
         return switch (r) {
             case HEALTH_BAR -> "❤ ";
@@ -461,7 +457,6 @@ public final class StatElements {
     private static final long[] keyA = new long[N];
     private static final long[] keyB = new long[N];
     private static final long[] keyC = new long[N];
-    private static final Object[] keyD = new Object[N];
     private static final String[] valueText = new String[N];
     private static final String[] fitSource = new String[N];
     private static final int[] fitWidth = new int[N];
@@ -492,7 +487,6 @@ public final class StatElements {
         long cur;
         long max;
         long a;
-        Object d = null;
         switch (r) {
             case HEALTH_BAR -> {
                 cur = PlayerStatsFeature.healthCur;
@@ -517,39 +511,25 @@ public final class StatElements {
                 max = PlayerStatsFeature.vitalityMax;
                 a = cur;
             }
-            case DRILL_FUEL_BAR -> {
-                cur = PlayerStatsFeature.drillFuelCur;
-                max = PlayerStatsFeature.drillFuelMax;
-                a = cur;
-            }
-            case XP_BAR -> {
+            default -> {
                 net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
                 if (p == null) return null;
                 cur = Math.round(1000.0 * xpProgress(p));
                 max = 1000;
                 a = p.experienceLevel;
-                d = null;
-            }
-            default -> {
-                cur = PlayerStatsFeature.otherCur;
-                max = PlayerStatsFeature.otherMax;
-                a = cur;
-                d = PlayerStatsFeature.otherIcon;
             }
         }
         if (cur < 0) return null;
         int i = r.ordinal();
-        if (valueText[i] == null || keyA[i] != a || keyB[i] != max || keyC[i] != cur || keyD[i] != d) {
+        if (valueText[i] == null || keyA[i] != a || keyB[i] != max || keyC[i] != cur) {
             valueText[i] = switch (r) {
                 case DEFENCE_BAR -> fmt(a) + " (" + String.format(Locale.US, "%.1f", cur / 10.0) + "%)";
                 case XP_BAR -> xpLabel(a, cur / 1000f);
-                case OTHER_BAR -> fmt(cur) + "/" + fmt(max) + PlayerStatsFeature.otherIcon;
                 default -> fmt(cur) + "/" + fmt(max);
             };
             keyA[i] = a;
             keyB[i] = max;
             keyC[i] = cur;
-            keyD[i] = d;
         }
         outCur = cur;
         outMax = max;
@@ -631,7 +611,6 @@ public final class StatElements {
     // The text readouts' strings, rebuilt only when a number they show changes (the layout, width and draw all ask). Render thread only.
     private static final long[] textKeyA = new long[N];
     private static final long[] textKeyB = new long[N];
-    private static final Object[] textKeyC = new Object[N];
     private static final boolean[] textValid = new boolean[N];
     private static final String[] textValue = new String[N];
 
@@ -639,7 +618,6 @@ public final class StatElements {
         if (!Minecraft.getInstance().isSameThread()) return liveText(r);
         long a;
         long b;
-        Object c = null;
         switch (r) {
             case HEALTH_TEXT -> {
                 a = PlayerStatsFeature.healthCur;
@@ -669,24 +647,18 @@ public final class StatElements {
                 a = PlayerStatsFeature.vitalityCur;
                 b = PlayerStatsFeature.vitalityMax;
             }
-            case XP_TEXT -> {
+            default -> {
                 net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
                 if (p == null) return null;
                 a = p.experienceLevel;
                 b = Float.floatToIntBits(xpProgress(p));
             }
-            default -> {
-                a = PlayerStatsFeature.otherCur;
-                b = PlayerStatsFeature.otherMax;
-                c = PlayerStatsFeature.otherIcon;
-            }
         }
         int i = r.ordinal();
-        if (!textValid[i] || textKeyA[i] != a || textKeyB[i] != b || textKeyC[i] != c) {
+        if (!textValid[i] || textKeyA[i] != a || textKeyB[i] != b) {
             textValue[i] = liveText(r);
             textKeyA[i] = a;
             textKeyB[i] = b;
-            textKeyC[i] = c;
             textValid[i] = true;
         }
         return textValue[i];
@@ -710,13 +682,10 @@ public final class StatElements {
                     * (1.0 + PlayerStatsFeature.defenceValue / 100.0)));
             case VITALITY_TEXT -> PlayerStatsFeature.vitalityCur < 0 ? null
                     : "Vitality " + fmt(PlayerStatsFeature.vitalityCur) + "/" + fmt(PlayerStatsFeature.vitalityMax);
-            case XP_TEXT -> {
+            default -> {
                 net.minecraft.world.entity.player.Player p = Minecraft.getInstance().player;
                 yield p == null ? null : xpLabel(p.experienceLevel, xpProgress(p));
             }
-            default -> PlayerStatsFeature.otherCur < 0 ? null
-                    : fmt(PlayerStatsFeature.otherCur) + "/" + fmt(PlayerStatsFeature.otherMax)
-                    + PlayerStatsFeature.otherIcon;
         };
         return text;
     }

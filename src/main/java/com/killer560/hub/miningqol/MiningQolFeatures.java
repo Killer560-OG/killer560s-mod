@@ -27,6 +27,7 @@ public final class MiningQolFeatures {
         CommissionClaim.register();
         CommissionMenuHighlight.register();
         PigeonDrillSwap.register();
+        DrillFuel.register();
         HudElementRegistry.register(new PowderGhast.Timer());
         HudElementRegistry.register(new CommissionHud.Element());
         HudElementRegistry.register(new AbilityReadyAlert.Popup());
