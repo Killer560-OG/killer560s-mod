@@ -111,6 +111,7 @@ public final class PartyFinderStatsApi {
     static final long RELAY_SPACING_MS = 1000L;
     private static final Duration RELAY_TIMEOUT = Duration.ofSeconds(6);
     /** Disk cache: entries older than this are not loaded (PBs move), and at most this many are kept. */
+    static final int DISK_VERSION = 2;
     static final long DISK_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000;
     private static final int DISK_MAX_ENTRIES = 2000;
     private static final long DISK_SAVE_DELAY_MS = 10_000L;
@@ -800,7 +801,9 @@ public final class PartyFinderStatsApi {
             Path p = diskPath();
             if (Files.exists(p)) {
                 JsonElement root = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8));
-                JsonObject players = root.isJsonObject() && root.getAsJsonObject().get("players") instanceof JsonObject o ? o : null;
+                // Version 1 saved Catacombs levels capped at 50.
+                JsonObject players = root.isJsonObject() && root.getAsJsonObject().get("version") instanceof JsonElement v
+                        && v.getAsInt() >= DISK_VERSION && root.getAsJsonObject().get("players") instanceof JsonObject o ? o : null;
                 long now = System.currentTimeMillis();
                 if (players != null) {
                     for (Map.Entry<String, JsonElement> e : players.entrySet()) {
@@ -867,7 +870,7 @@ public final class PartyFinderStatsApi {
                 players.add(rows.get(i).getKey(), o);
             }
             JsonObject root = new JsonObject();
-            root.addProperty("version", 1);
+            root.addProperty("version", DISK_VERSION);
             root.add("players", players);
             Path p = diskPath();
             Files.createDirectories(p.getParent());
@@ -895,7 +898,7 @@ public final class PartyFinderStatsApi {
     /** The relay's stats object as the overlay's {@link PlayerStats}; the level is recomputed from {@code cataXp} with this mod's table so it matches the direct path. */
     static PlayerStats fromRelay(JsonObject s, long now) {
         double level = s.has("cataXp")
-                ? LevelTables.catacombsLevel(s.get("cataXp").getAsLong(), false).fractional()
+                ? LevelTables.catacombsLevel(s.get("cataXp").getAsLong(), true).fractional()
                 : s.get("cata").getAsDouble();
         long secrets = s.get("secrets").getAsLong();
         double average = s.get("avgSecrets").getAsDouble();
@@ -948,7 +951,7 @@ public final class PartyFinderStatsApi {
             secrets += p.dungeons.secrets();
             runs += p.dungeons.totalRuns();
         }
-        double level = LevelTables.catacombsLevel(chosen.dungeons.catacombsXp(), false).fractional();
+        double level = LevelTables.catacombsLevel(chosen.dungeons.catacombsXp(), true).fractional();
         double average = runs > 0 ? (double) secrets / runs : 0.0;
         return new PlayerStats(level, (int) Math.min(Integer.MAX_VALUE, secrets), average,
                 personalBests(chosen.dungeons.normal()), personalBests(chosen.dungeons.master()), now);
