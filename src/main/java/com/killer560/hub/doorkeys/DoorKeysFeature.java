@@ -28,13 +28,10 @@ import com.killer560.hub.compat.McRender;
 public final class DoorKeysFeature {
 
     private static Entity currentKey = null;
-    private static float[] currentColor = null;
     private static boolean currentBlood = false;
     /** The circle's center (the key's stand, at its height) and radius: {x, y, z, r}, or null. */
     private static volatile double[] ring = null;
     private static final int RING_SEGMENTS = 64;
-    /** The Auto color's alpha, for the circle, the sphere and the tracer alike (50%). */
-    static final float AUTO_ALPHA = 0.5f;
 
     private DoorKeysFeature() {
     }
@@ -93,13 +90,11 @@ public final class DoorKeysFeature {
             }
             if ("Wither Key".equals(name) && cfg.isHighlightWither()) {
                 currentKey = entity;
-                currentColor = new float[]{0f, 0f, 0f};   // full black (2026-11-01)
                 currentBlood = false;
                 break;
             }
             if ("Blood Key".equals(name) && cfg.isHighlightBlood()) {
                 currentKey = entity;
-                currentColor = new float[]{0.8f, 0.05f, 0.05f};
                 currentBlood = true;
                 break;
             }
@@ -152,15 +147,6 @@ public final class DoorKeysFeature {
         return new Vec3(Math.floor(keyPos.x) + 0.5, y, Math.floor(keyPos.z) + 0.5);
     }
 
-    /** A color setting as r, g, b, a floats: {@code configured} (ARGB) unless it is {@link DoorKeysConfig#COLOR_AUTO},
-     *  then {@code auto} with {@code autoAlpha}. */
-    public static float[] resolveColor(int configured, float[] auto, float autoAlpha) {
-        if (configured == DoorKeysConfig.COLOR_AUTO) {
-            return new float[]{auto[0], auto[1], auto[2], autoAlpha};
-        }
-        return WorldRenderUtils.argbToFloats(configured);
-    }
-
     /** For the testkit: the circle being drawn, {x, y, z, radius}, or null. With the Sphere style it is the sphere's
      *  equator ({@link #pickupSphere()} is the ball). */
     public static double[] pickupRing() {
@@ -204,10 +190,8 @@ public final class DoorKeysFeature {
             return;
         }
         // Built on the ring's change, not every frame (65 Vec3 and a list per frame otherwise).
-        // One color for the circle and the sphere, and an Auto tracer is that same color.
-        float[] circleRgba = resolveColor(cfg.getCircleColor(), currentColor, AUTO_ALPHA);
-        float[] tracerRgba = cfg.getTracerColor() == DoorKeysConfig.COLOR_AUTO ? circleRgba
-                : WorldRenderUtils.argbToFloats(cfg.getTracerColor());
+        float[] circleRgba = WorldRenderUtils.argbToFloats(cfg.getCircleColor(currentBlood));
+        float[] tracerRgba = WorldRenderUtils.argbToFloats(cfg.getTracerColor(currentBlood));
         boolean sphere = cfg.getRangeStyle() == DoorKeysConfig.RANGE_SPHERE;
         Vec3[] points = ringPoints(circle, sphere ? circle[1]
                 : circleY(circle[1], currentKey.getBbHeight(), cfg.getCircleLift()));

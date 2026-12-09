@@ -46,12 +46,15 @@ public final class DoorKeysConfig {
     /** How far the Radius circle is moved from its default height (the middle of the key stand's box), in blocks. */
     public static final float MIN_CIRCLE_LIFT = -2f;
     public static final float MAX_CIRCLE_LIFT = 3f;
-    /** Color 0 means "the key's own color" at 50% alpha (black for a Wither Key, red for a Blood Key). */
-    public static final int COLOR_AUTO = 0;
+    /** Each key's normal color (ARGB, 50% alpha): black for a Wither Key, red for a Blood Key. */
+    public static final int WITHER_DEFAULT = 0x80000000;
+    public static final int BLOOD_DEFAULT = 0x80CC0D0D;
     private float circleThickness = 7f;
     private float circleLift = 0.0f;
-    private int tracerColor = COLOR_AUTO;
-    private int circleColor = COLOR_AUTO;
+    private int witherCircle = WITHER_DEFAULT;
+    private int witherTracer = WITHER_DEFAULT;
+    private int bloodCircle = BLOOD_DEFAULT;
+    private int bloodTracer = BLOOD_DEFAULT;
 
     private DoorKeysConfig() {
     }
@@ -94,8 +97,15 @@ public final class DoorKeysConfig {
             cfg.setCircleThickness(ConfigJson.getFloat(obj, "circleThickness", cfg.circleThickness));
             cfg.setCircleLift(ConfigJson.getFloat(obj, "circleLift", cfg.circleLift));
             cfg.setRadius(ConfigJson.getFloat(obj, "radius", RADIUS_PICKUP));
-            cfg.tracerColor = ConfigJson.getInt(obj, "tracerColor", COLOR_AUTO);
-            cfg.circleColor = ConfigJson.getInt(obj, "circleColor", COLOR_AUTO);
+            // Old files held one circle and one tracer color for both keys, 0 meaning Auto (the key's own color).
+            int oldCircle = ConfigJson.getInt(obj, "circleColor", 0);
+            int oldTracer = ConfigJson.getInt(obj, "tracerColor", 0);
+            int wc = oldCircle != 0 ? oldCircle : WITHER_DEFAULT;
+            int bc = oldCircle != 0 ? oldCircle : BLOOD_DEFAULT;
+            cfg.witherCircle = ConfigJson.getInt(obj, "witherCircleColor", wc);
+            cfg.bloodCircle = ConfigJson.getInt(obj, "bloodCircleColor", bc);
+            cfg.witherTracer = ConfigJson.getInt(obj, "witherTracerColor", oldTracer != 0 ? oldTracer : wc);
+            cfg.bloodTracer = ConfigJson.getInt(obj, "bloodTracerColor", oldTracer != 0 ? oldTracer : bc);
             instance = cfg;
         } catch (Exception e) {
             instance = new DoorKeysConfig();
@@ -114,8 +124,10 @@ public final class DoorKeysConfig {
         obj.addProperty("circleThickness", circleThickness);
         obj.addProperty("circleLift", circleLift);
         obj.addProperty("radius", radius);
-        obj.addProperty("tracerColor", tracerColor);
-        obj.addProperty("circleColor", circleColor);
+        obj.addProperty("witherCircleColor", witherCircle);
+        obj.addProperty("witherTracerColor", witherTracer);
+        obj.addProperty("bloodCircleColor", bloodCircle);
+        obj.addProperty("bloodTracerColor", bloodTracer);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -214,20 +226,34 @@ public final class DoorKeysConfig {
         return radius == RADIUS_PICKUP ? com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange() : radius;
     }
 
-    /** ARGB, or {@link #COLOR_AUTO}. */
-    public int getTracerColor() {
-        return tracerColor;
+    /** ARGB of the circle / sphere for a Blood or Wither Key. */
+    public int getCircleColor(boolean blood) {
+        return blood ? bloodCircle : witherCircle;
     }
 
-    public void setTracerColor(int argb) {
-        tracerColor = argb;
+    public void setCircleColor(boolean blood, int argb) {
+        if (blood) {
+            bloodCircle = argb;
+        } else {
+            witherCircle = argb;
+        }
     }
 
-    public int getCircleColor() {
-        return circleColor;
+    public int getTracerColor(boolean blood) {
+        return blood ? bloodTracer : witherTracer;
     }
 
-    public void setCircleColor(int argb) {
-        circleColor = argb;
+    public void setTracerColor(boolean blood, int argb) {
+        if (blood) {
+            bloodTracer = argb;
+        } else {
+            witherTracer = argb;
+        }
+    }
+
+    /** Puts all four colors back to each key's normal color. */
+    public void resetColors() {
+        witherCircle = witherTracer = WITHER_DEFAULT;
+        bloodCircle = bloodTracer = BLOOD_DEFAULT;
     }
 }

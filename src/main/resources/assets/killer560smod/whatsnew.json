@@ -23,7 +23,8 @@
      "Etherwarp Overlay now outlines the target block as one clean box, so a cauldron, hopper, anvil or fence no longer shows nested boxes; stairs keep their steps.",
      "Menu search results now leave a blank gap between the Features list and the Settings inside features header.",
      "Ice Path Solver: new Show Silverfish Hitbox setting (off by default) outlines the silverfish's hitbox, in the menu accent color or one you pick.",
-     "Under the hood: the Dungeon Sim is now its own module, another step toward picking your own features; nothing changes in game."
+     "Under the hood: the Dungeon Sim is now its own module, another step toward picking your own features; nothing changes in game.",
+     "Door Keys: the key color rows now show each key's actual color (black for a Wither Key, red for a Blood Key) instead of Auto, and a new Reset Key Colors to Default button puts them all back; old settings load as those colors."
     ]
    }
   ]

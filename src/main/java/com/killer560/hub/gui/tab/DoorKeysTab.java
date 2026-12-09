@@ -74,7 +74,7 @@ public class DoorKeysTab extends BaseTab {
         y += 26;
 
         // The circle's line thickness and height, and colors for the tracer, the circle and the sphere's fill.
-        // A color left on Auto follows the key (near-black Wither Key, red Blood Key); right-click resets.
+        // Each key shows its own colors (black Wither Key, red Blood Key by default); right-click a color resets it.
         boolean sphere = cfg.getRangeStyle() == DoorKeysConfig.RANGE_SPHERE;
         // The radius applies to the sphere and the circle. Far left follows the key pickup range (the Key Base Range + 5); otherwise 1-10 blocks.
         float rSpan = DoorKeysConfig.MAX_RADIUS - DoorKeysConfig.MIN_RADIUS;
@@ -127,11 +127,21 @@ public class DoorKeysTab extends BaseTab {
             });
             y += 22;
         }
-        // One color for the circle or the whole sphere; Auto is the key's own (black for Wither, red for Blood) at 50%,
-        // and an Auto tracer follows it.
-        widgets.add(colorButton(sphere ? "Sphere Color" : "Circle Color", cfg::getCircleColor, cfg::setCircleColor,
-                0x80000000, 0x80000000, cfg, col2aX, y, col2W));
-        widgets.add(colorButton("Tracer Color", cfg::getTracerColor, cfg::setTracerColor, 0x80000000, 0x80000000, cfg, col2bX, y, col2W));
+        String shape = sphere ? "Sphere" : "Circle";
+        for (boolean blood : new boolean[]{false, true}) {
+            String key = blood ? "Blood " : "Wither ";
+            int dflt = blood ? DoorKeysConfig.BLOOD_DEFAULT : DoorKeysConfig.WITHER_DEFAULT;
+            widgets.add(colorButton(key + shape + " Color", () -> cfg.getCircleColor(blood), v -> cfg.setCircleColor(blood, v),
+                    dflt, cfg, col2aX, y, col2W));
+            widgets.add(colorButton(key + "Tracer Color", () -> cfg.getTracerColor(blood), v -> cfg.setTracerColor(blood, v),
+                    dflt, cfg, col2bX, y, col2W));
+            y += 22;
+        }
+        widgets.add(SettingsButtonWidget.builder(Component.literal("Reset Key Colors to Default"), btn -> {
+            cfg.resetColors();
+            cfg.save();
+            requestRebuild.run();
+        }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
         y += 4;
 
@@ -148,22 +158,20 @@ public class DoorKeysTab extends BaseTab {
         return widgets;
     }
 
-    /** A color row: Auto until he picks one (the picker starts from {@code shownWhenAuto}); right-click puts it back to Auto. */
+    /** A color row showing its actual color; left click opens the picker, right click puts it back to {@code dflt}. */
     private static SettingsButtonWidget colorButton(String label, java.util.function.IntSupplier get,
-                                                    java.util.function.IntConsumer set, int shownWhenAuto, int pickerDefault,
+                                                    java.util.function.IntConsumer set, int dflt,
                                                     DoorKeysConfig cfg, int x, int y, int w) {
-        java.util.function.Supplier<Component> text = () -> get.getAsInt() == DoorKeysConfig.COLOR_AUTO
-                ? Component.literal(label + ": §7Auto") : com.killer560.hub.gui.ColorSwatch.label(label, get.getAsInt());
+        java.util.function.Supplier<Component> text = () -> com.killer560.hub.gui.ColorSwatch.label(label, get.getAsInt());
         return SettingsButtonWidget.builder(text.get(), btn -> {
                     Minecraft client = Minecraft.getInstance();
-                    int current = get.getAsInt() == DoorKeysConfig.COLOR_AUTO ? shownWhenAuto : get.getAsInt();
                     com.killer560.hub.compat.McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(
-                            com.killer560.hub.compat.McCompat.screen(client), label, current, pickerDefault, argb -> {
+                            com.killer560.hub.compat.McCompat.screen(client), label, get.getAsInt(), dflt, argb -> {
                         set.accept(argb);
                         cfg.save();
                     }));
                 }).secondaryPress(btn -> {
-                    set.accept(DoorKeysConfig.COLOR_AUTO);
+                    set.accept(dflt);
                     cfg.save();
                     btn.setMessage(text.get());
                 }).bounds(x, y, w, 18).build();
