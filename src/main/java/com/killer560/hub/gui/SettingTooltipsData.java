@@ -2309,7 +2309,6 @@ final class SettingTooltipsData {
         d.put("door keys/radius", "Radius of the circle or the sphere, in blocks. Far left follows the game's key pickup range (1 + 5).");
         d.put("door keys/circle color", "Color of the pickup circle. Auto: black for a Wither Key, red for a Blood Key, at 50% alpha. Right-click resets to Auto.");
         d.put("door keys/sphere color", "Color of the whole sphere. Auto: black for a Wither Key, red for a Blood Key, at 50% alpha. Right-click resets to Auto.");
-        d.put("door keys/tracer color", "Color of the tracer line. Auto matches the circle or sphere color. Right-click resets to Auto.");
         d.put("door keys/tracer thickness", "How thick that tracer line is drawn (1-10).");
         d.put("door keys/esp through walls", "Draws the key circle and tracer through walls (cheat build only).");
         d.put("name changer/color", "Opens the color picker for this name.");
@@ -2930,7 +2929,6 @@ final class SettingTooltipsData {
         d.put("ender nodes/box style", "How the boxes are drawn: Outline is the wireframe, Fill is a see-through solid box, Fill + Outline is both. Left click steps forward, right click back.");
         d.put("ender nodes/fill opacity", "How solid the filled box is in the Fill and Fill + Outline styles, from 5% (faint) to 100% (solid).");
         d.put("ender nodes/box color", "The color of the boxes. Auto follows the menu theme until you pick one. Left click opens the color picker, right click goes back to Auto.");
-        d.put("ender nodes/tracer color", "The color of the tracer lines. Auto uses the Box Color. Left click opens the color picker, right click goes back to Auto.");
         d.put("ender nodes/path color", "The color of the path line. Auto uses the Box Color. Left click opens the color picker, right click goes back to Auto.");
         d.put("ender nodes/debug messages", "Prints a chat line for every node found or dropped and for the first few purple particles that did not fit a node, to report when nodes are missed or marked wrongly. Only you see it.");
         d.put("ender nodes/through walls", "Cheat build. Draws the boxes and tracer lines through blocks, so nodes behind walls and under the ground show.");

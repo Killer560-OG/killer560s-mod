@@ -169,6 +169,10 @@ public final class DoorKeysFeature {
     /** For the testkit: the last frame's circle/sphere color and tracer color, r g b a each, or null before any. */
     private static volatile float[][] lastColors = null;
 
+    public static float[][] lastColors() {
+        return lastColors;
+    }
+
     /** For the testkit: the style the last frame drew ("radius" for the Circle style, "sphere"), or "" before any. */
     private static volatile String lastDrawn = "";
 
@@ -191,7 +195,7 @@ public final class DoorKeysFeature {
         }
         // Built on the ring's change, not every frame (65 Vec3 and a list per frame otherwise).
         float[] circleRgba = WorldRenderUtils.argbToFloats(cfg.getCircleColor(currentBlood));
-        float[] tracerRgba = WorldRenderUtils.argbToFloats(cfg.getTracerColor(currentBlood));
+        float[] tracerRgba = circleRgba;   // the tracer always wears the circle / sphere color
         boolean sphere = cfg.getRangeStyle() == DoorKeysConfig.RANGE_SPHERE;
         Vec3[] points = ringPoints(circle, sphere ? circle[1]
                 : circleY(circle[1], currentKey.getBbHeight(), cfg.getCircleLift()));

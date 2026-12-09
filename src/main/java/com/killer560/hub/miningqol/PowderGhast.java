@@ -257,7 +257,7 @@ public final class PowderGhast {
             boxFrames++;
         }
         if (cfg.isPowderGhastTracer()) {
-            float[] k = WorldRenderUtils.argbToFloats(cfg.getPowderGhastTracerColor());
+            float[] k = WorldRenderUtils.argbToFloats(cfg.getPowderGhastBoxColor());
             WorldRenderUtils.renderLineStrip(context, new Vec3[]{WorldRenderUtils.tracerOrigin(context), box.getCenter()},
                     k[0], k[1], k[2], 1f, 2f);
             tracerFrames++;

@@ -36,9 +36,6 @@ public class MiningPowderGhastTab extends BaseTab {
         y += MiningQolRows.STEP;
         MiningQolRows.toggle(w, contentX, y, contentWidth, "Tracer", cfg::isPowderGhastTracer,
                 cfg::setPowderGhastTracer, cfg::save);
-        y += MiningQolRows.STEP;
-        MiningQolRows.color(w, contentX, y, contentWidth, "Tracer Color", cfg::getPowderGhastTracerColor,
-                cfg::setPowderGhastTracerColor, MiningQolConfig.DEFAULT_POWDER_GHAST_COLOR, cfg::save);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             y += MiningQolRows.STEP + 4;
             MiningQolRows.cheatHeader(w, contentX, y, contentWidth);

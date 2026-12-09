@@ -23,7 +23,6 @@ public class EnderNodesTab extends IslandFeatureTab {
             r.toggle("Through Walls", "throughWalls");
             r.toggle("Tracer Lines", "tracers");
             r.slider("Tracer Count", "tracerCount", v -> v == 1 ? "1 node" : v + " nodes");
-            r.autoColor("Tracer Color", "tracerColor", () -> EnderNodes.color("tracerColor"));
             r.toggle("Path Line", "path");
             r.autoColor("Path Color", "pathColor", () -> EnderNodes.color("pathColor"));
         }

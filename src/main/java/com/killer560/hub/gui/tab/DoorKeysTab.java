@@ -73,7 +73,7 @@ public class DoorKeysTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 26;
 
-        // The circle's line thickness and height, and colors for the tracer, the circle and the sphere's fill.
+        // The circle's line thickness and height, and the circle / sphere color (the tracer uses it too).
         // Each key shows its own colors (black Wither Key, red Blood Key by default); right-click a color resets it.
         boolean sphere = cfg.getRangeStyle() == DoorKeysConfig.RANGE_SPHERE;
         // The radius applies to the sphere and the circle. Far left follows the key pickup range (the Key Base Range + 5); otherwise 1-10 blocks.
@@ -132,9 +132,7 @@ public class DoorKeysTab extends BaseTab {
             String key = blood ? "Blood " : "Wither ";
             int dflt = blood ? DoorKeysConfig.BLOOD_DEFAULT : DoorKeysConfig.WITHER_DEFAULT;
             widgets.add(colorButton(key + shape + " Color", () -> cfg.getCircleColor(blood), v -> cfg.setCircleColor(blood, v),
-                    dflt, cfg, col2aX, y, col2W));
-            widgets.add(colorButton(key + "Tracer Color", () -> cfg.getTracerColor(blood), v -> cfg.setTracerColor(blood, v),
-                    dflt, cfg, col2bX, y, col2W));
+                    dflt, cfg, contentX, y, contentWidth));
             y += 22;
         }
         widgets.add(SettingsButtonWidget.builder(Component.literal("Reset Key Colors to Default"), btn -> {

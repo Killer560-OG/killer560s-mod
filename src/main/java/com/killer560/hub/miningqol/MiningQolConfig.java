@@ -204,7 +204,6 @@ public final class MiningQolConfig {
     private boolean powderGhastBox = true;
     private int powderGhastBoxColor = DEFAULT_POWDER_GHAST_COLOR;
     private boolean powderGhastTracer = true;
-    private int powderGhastTracerColor = DEFAULT_POWDER_GHAST_COLOR;
     private boolean powderGhastTimer = true;
     private boolean powderGhastEsp = false;
     // Golden Goblin: box + tracer on the Golden and Diamond Goblins. Off by default.
@@ -310,7 +309,6 @@ public final class MiningQolConfig {
                 cfg.powderGhastBox = ConfigJson.getBool(o, "powderGhastBox", cfg.powderGhastBox);
                 cfg.powderGhastBoxColor = intOr(o, "powderGhastBoxColor", cfg.powderGhastBoxColor);
                 cfg.powderGhastTracer = ConfigJson.getBool(o, "powderGhastTracer", cfg.powderGhastTracer);
-                cfg.powderGhastTracerColor = intOr(o, "powderGhastTracerColor", cfg.powderGhastTracerColor);
                 cfg.powderGhastTimer = ConfigJson.getBool(o, "powderGhastTimer", cfg.powderGhastTimer);
                 cfg.powderGhastEsp = ConfigJson.getBool(o, "powderGhastEsp", cfg.powderGhastEsp);
                 cfg.goldenGoblin = ConfigJson.getBool(o, "goldenGoblin", cfg.goldenGoblin);
@@ -399,7 +397,6 @@ public final class MiningQolConfig {
         o.addProperty("powderGhastBox", powderGhastBox);
         o.addProperty("powderGhastBoxColor", powderGhastBoxColor);
         o.addProperty("powderGhastTracer", powderGhastTracer);
-        o.addProperty("powderGhastTracerColor", powderGhastTracerColor);
         o.addProperty("powderGhastTimer", powderGhastTimer);
         o.addProperty("powderGhastEsp", powderGhastEsp);
         o.addProperty("goldenGoblin", goldenGoblin);
@@ -990,14 +987,6 @@ public final class MiningQolConfig {
 
     public void setPowderGhastTracer(boolean v) {
         powderGhastTracer = v;
-    }
-
-    public int getPowderGhastTracerColor() {
-        return powderGhastTracerColor;
-    }
-
-    public void setPowderGhastTracerColor(int v) {
-        powderGhastTracerColor = v;
     }
 
     public boolean isPowderGhastTimer() {

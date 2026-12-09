@@ -73,7 +73,6 @@ public final class EnderNodes {
             .num("color", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
             .num("style", 0, 0, 2)
             .num("fillOpacity", 35, 5, 100)
-            .num("tracerColor", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
             .num("pathColor", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
             .flag("debug", false)
             .flag("throughWalls", false)
@@ -327,7 +326,7 @@ public final class EnderNodes {
         style = CFG.num("style");
         fillAlpha = CFG.num("fillOpacity") / 100f;
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
-            int line = color("tracerColor");
+            int line = color;
             if (line != tracerArgb) {
                 tracerArgb = line;
                 tracerRgba = BoxVerts.rgba(line, 1f);

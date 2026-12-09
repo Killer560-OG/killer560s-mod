@@ -52,9 +52,7 @@ public final class DoorKeysConfig {
     private float circleThickness = 7f;
     private float circleLift = 0.0f;
     private int witherCircle = WITHER_DEFAULT;
-    private int witherTracer = WITHER_DEFAULT;
     private int bloodCircle = BLOOD_DEFAULT;
-    private int bloodTracer = BLOOD_DEFAULT;
 
     private DoorKeysConfig() {
     }
@@ -97,15 +95,12 @@ public final class DoorKeysConfig {
             cfg.setCircleThickness(ConfigJson.getFloat(obj, "circleThickness", cfg.circleThickness));
             cfg.setCircleLift(ConfigJson.getFloat(obj, "circleLift", cfg.circleLift));
             cfg.setRadius(ConfigJson.getFloat(obj, "radius", RADIUS_PICKUP));
-            // Old files held one circle and one tracer color for both keys, 0 meaning Auto (the key's own color).
+            // Old files held one circle color for both keys, 0 meaning Auto (the key's own color); old tracer colors are ignored.
             int oldCircle = ConfigJson.getInt(obj, "circleColor", 0);
-            int oldTracer = ConfigJson.getInt(obj, "tracerColor", 0);
             int wc = oldCircle != 0 ? oldCircle : WITHER_DEFAULT;
             int bc = oldCircle != 0 ? oldCircle : BLOOD_DEFAULT;
             cfg.witherCircle = ConfigJson.getInt(obj, "witherCircleColor", wc);
             cfg.bloodCircle = ConfigJson.getInt(obj, "bloodCircleColor", bc);
-            cfg.witherTracer = ConfigJson.getInt(obj, "witherTracerColor", oldTracer != 0 ? oldTracer : wc);
-            cfg.bloodTracer = ConfigJson.getInt(obj, "bloodTracerColor", oldTracer != 0 ? oldTracer : bc);
             instance = cfg;
         } catch (Exception e) {
             instance = new DoorKeysConfig();
@@ -125,9 +120,7 @@ public final class DoorKeysConfig {
         obj.addProperty("circleLift", circleLift);
         obj.addProperty("radius", radius);
         obj.addProperty("witherCircleColor", witherCircle);
-        obj.addProperty("witherTracerColor", witherTracer);
         obj.addProperty("bloodCircleColor", bloodCircle);
-        obj.addProperty("bloodTracerColor", bloodTracer);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -239,21 +232,9 @@ public final class DoorKeysConfig {
         }
     }
 
-    public int getTracerColor(boolean blood) {
-        return blood ? bloodTracer : witherTracer;
-    }
-
-    public void setTracerColor(boolean blood, int argb) {
-        if (blood) {
-            bloodTracer = argb;
-        } else {
-            witherTracer = argb;
-        }
-    }
-
-    /** Puts all four colors back to each key's normal color. */
+    /** Puts both colors back to each key's normal color. */
     public void resetColors() {
-        witherCircle = witherTracer = WITHER_DEFAULT;
-        bloodCircle = bloodTracer = BLOOD_DEFAULT;
+        witherCircle = WITHER_DEFAULT;
+        bloodCircle = BLOOD_DEFAULT;
     }
 }
