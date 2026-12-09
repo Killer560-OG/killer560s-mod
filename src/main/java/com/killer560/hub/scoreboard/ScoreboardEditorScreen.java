@@ -52,6 +52,9 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
     @Override
     public int[] themedPanelBounds() { return themedBounds.clone(); }
 
+    @Override
+    public boolean rowLook() { return true; }
+
     private enum Page {
         BOARD("Board"), SETTINGS("Settings");
 
@@ -215,12 +218,12 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         }
         out.add(label(panelX, y + 4, panelW - 90, 12, heading(selected.label)));
         ScoreboardEntry sel = selected;
-        out.add(SettingsButtonWidget.builder(Component.literal("§cRemove"), btn -> {
+        out.add(SettingsButtonWidget.builder(Component.literal("Remove"), btn -> {
                     cfg.entries().remove(sel);
                     cfg.save();
                     selected = null;
                     rebuildWidgets();
-                }).bounds(panelX + panelW - 84, y, 84, ROW).build());
+                }).danger(true).bounds(panelX + panelW - 84, y, 84, ROW).build());
         y += STEP;
         switch (sel) {
             case EVENTS -> {
@@ -335,30 +338,25 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         int colW = (width - COL_GAP) / 2;
         int colBX = x + colW + COL_GAP;
 
-        // Theme: the board's Menu Theme (Default = the mod menu's theme; the editor itself always draws in that).
+        y = section(out, x, y, width, "Appearance");
         out.add(ScreenThemes.overlayButton(OverlayThemes.CUSTOM_SCOREBOARD, "Theme", x, y, colW, ROW));
-        y += STEP;
         out.add(cycle(() -> "Text Align: §6" + cfg.getTextAlignment().label,
-                cfg::getTextAlignment, cfg::setTextAlignment, x, y, colW));
-        out.add(SettingsButtonWidget.builder(Component.literal("Reset Position"), btn -> {
-                    cfg.resetAnchor();
-                    cfg.save();
-                }).bounds(colBX, y, colW, ROW).build());
-        y += STEP;
-        out.add(toggle("Hide With Tab List", cfg::isHideWhenTab, cfg::setHideWhenTab, x, y, colW));
-        out.add(toggle("Hide With Chat Open", cfg::isHideWhenChat, cfg::setHideWhenChat, colBX, y, colW));
-        y += STEP;
-        out.add(toggle("Hide In Menus", cfg::isHideInMenus, cfg::setHideInMenus, x, y, colW));
+                cfg::getTextAlignment, cfg::setTextAlignment, colBX, y, colW));
         y += STEP;
         out.add(cycle(() -> "Numbers: §6" + cfg.getNumberFormat().label,
                 cfg::getNumberFormat, cfg::setNumberFormat, x, y, colW));
         out.add(cycle(() -> "Number Style: " + cfg.getNumberDisplayFormat().label,
                 cfg::getNumberDisplayFormat, cfg::setNumberDisplayFormat, colBX, y, colW));
         y += STEP;
-        out.add(slider(x, y, colW, cfg.getLineSpacing(), 0, 10, v -> "Line Spacing: " + v, cfg::setLineSpacing));
+        out.add(cycle(() -> "Date Format: §6" + cfg.getDateFormat().pattern,
+                cfg::getDateFormat, cfg::setDateFormat, x, y, colW));
+        out.add(toggle("24h SkyBlock Time", cfg::isTime24h, cfg::setTime24h, colBX, y, colW));
+        y += STEP;
+        out.add(slider(x, y, colW, cfg.getLineSpacing(), 0, 10, v -> "Line Spacing: " + v + " px", cfg::setLineSpacing));
         out.add(toggle("Text Shadow", cfg::isTextShadow, cfg::setTextShadow, colBX, y, colW));
         y += STEP;
-        // Custom image: background.png in the image folder (no file picker; see Open Image Folder).
+
+        y = section(out, x, y, width, "Background Image");
         out.add(toggle("Image Background", cfg::isImageBackground, cfg::setImageBackground, x, y, colW));
         out.add(slider(colBX, y, colW, cfg.getImageOpacity(), 5, 100, v -> "Image Opacity: " + v + "%",
                 cfg::setImageOpacity));
@@ -376,17 +374,21 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                     }
                 }).bounds(colBX, y, colW, ROW).build());
         y += STEP;
-        out.add(toggle("24h SkyBlock Time", cfg::isTime24h, cfg::setTime24h, x, y, colW));
-        out.add(cycle(() -> "Date Format: §6" + cfg.getDateFormat().pattern,
-                cfg::getDateFormat, cfg::setDateFormat, colBX, y, colW));
+
+        y = section(out, x, y, width, "Visibility");
+        out.add(toggle("Hide With Tab List", cfg::isHideWhenTab, cfg::setHideWhenTab, x, y, colW));
+        out.add(toggle("Hide With Chat Open", cfg::isHideWhenChat, cfg::setHideWhenChat, colBX, y, colW));
         y += STEP;
-        // Not in the list above, kept on the page: what the board does outside SkyBlock, and clicking lines.
+        out.add(toggle("Hide In Menus", cfg::isHideInMenus, cfg::setHideInMenus, x, y, colW));
         out.add(cycle(() -> "Outside Skyblock: §6" + cfg.getOutsideSkyblockMode().label,
-                cfg::getOutsideSkyblockMode, cfg::setOutsideSkyblockMode, x, y, colW));
-        out.add(toggle("Clickable Lines", cfg::isLineActions, cfg::setLineActions, colBX, y, colW));
+                cfg::getOutsideSkyblockMode, cfg::setOutsideSkyblockMode, colBX, y, colW));
         y += STEP;
-        hint(out, x, y, width, "Move it in Edit HUD. Title and footer text: click them on the Board.");
-        y += 14;
+        out.add(toggle("Clickable Lines", cfg::isLineActions, cfg::setLineActions, x, y, colW));
+        out.add(SettingsButtonWidget.builder(Component.literal("Reset Position"), btn -> {
+                    cfg.resetAnchor();
+                    cfg.save();
+                }).bounds(colBX, y, colW, ROW).build());
+        y += STEP;
 
         boolean open = cfg.isEditorAdvancedOpen();
         y = com.killer560.hub.gui.tab.CollapsibleSection.header(out, x, y, width, "Advanced", false, open, () -> {
@@ -396,8 +398,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         });
         if (!open) return y;
 
-        out.add(label(x, y + 2, width, 12, heading("Lines")));
-        y += 16;
+        y = section(out, x, y, width, "Lines");
         out.add(toggle("Hide Vanilla Scoreboard", cfg::isHideVanillaScoreboard, cfg::setHideVanillaScoreboard, x, y, colW));
         out.add(toggle("Custom Lines", cfg::isUseCustomLines, cfg::setUseCustomLines, colBX, y, colW));
         y += STEP;
@@ -415,8 +416,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         out.add(toggle("Unknown Line Warning", cfg::isUnknownLinesWarning, cfg::setUnknownLinesWarning, x, y, colW));
         y += STEP;
 
-        out.add(label(x, y + 2, width, 12, heading("Box")));
-        y += 16;
+        y = section(out, x, y, width, "Box");
         y = subHeading(out, x, y, width, "Background");
         out.add(toggle("Background", cfg::isBackgroundEnabled, cfg::setBackgroundEnabled, x, y, colW));
         out.add(colorButton("Background Color", cfg::getBackgroundColor, CustomScoreboardConfig.DEFAULT_BACKGROUND_COLOR,
@@ -427,10 +427,10 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                 v -> "Background Opacity: " + v + "%",
                 v -> cfg.setBackgroundColor((Math.round(v * 255f / 100f) << 24) | (cfg.getBackgroundColor() & 0xFFFFFF))));
         y += STEP;
-        out.add(slider(x, y, colW, cfg.getPadding(), 0, 20, v -> "Padding: " + v, cfg::setPadding));
-        out.add(slider(colBX, y, colW, cfg.getMinWidth(), 0, 400, v -> "Min Width: " + v, cfg::setMinWidth));
+        out.add(slider(x, y, colW, cfg.getPadding(), 0, 20, v -> "Padding: " + v + " px", cfg::setPadding));
+        out.add(slider(colBX, y, colW, cfg.getMinWidth(), 0, 400, v -> "Min Width: " + v + " px", cfg::setMinWidth));
         y += STEP;
-        out.add(slider(x, y, colW, cfg.getMinHeight(), 0, 400, v -> "Min Height: " + v, cfg::setMinHeight));
+        out.add(slider(x, y, colW, cfg.getMinHeight(), 0, 400, v -> "Min Height: " + v + " px", cfg::setMinHeight));
         y += STEP;
         y = subHeading(out, x, y, width, "Blur");
         out.add(toggle("Blur (restart)", cfg::isBackgroundBlur, cfg::setBackgroundBlur, x, y, colW));
@@ -438,11 +438,11 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         y += STEP;
         y = subHeading(out, x, y, width, "Corners");
         out.add(toggle("Rounded Corners", cfg::isRoundedCorners, cfg::setRoundedCorners, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getCornerRadius(), 1, 20, v -> "Corner Radius: " + v, cfg::setCornerRadius));
+        out.add(slider(colBX, y, colW, cfg.getCornerRadius(), 1, 20, v -> "Corner Radius: " + v + " px", cfg::setCornerRadius));
         y += STEP;
         y = subHeading(out, x, y, width, "Border");
         out.add(toggle("Border", cfg::isBorderEnabled, cfg::setBorderEnabled, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getBorderThickness(), 1, 5, v -> "Border Thickness: " + v,
+        out.add(slider(colBX, y, colW, cfg.getBorderThickness(), 1, 5, v -> "Border Thickness: " + v + " px",
                 cfg::setBorderThickness));
         y += STEP;
         // Default: the menu's accent. Custom: the colors below.
@@ -713,10 +713,12 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         MenuStyle.bevel(chrome, 5, 5, this.width - 10, 27, MenuStyle.HEADER_TOP, MenuStyle.HEADER_BOTTOM);
         chrome.submit();
         ScreenChrome.card(g, panelX - 6, boardY - 1, panelW + 10, panelBottom - boardY + 5, false);
-        ScreenChrome.text(g, "Drag lines on the board to move them. Drag one to the right to take it off.", MARGIN, 9, MenuStyle.OR);
-        ScreenChrome.text(g, "The board shows sample text; in game each line shows your real data.", MARGIN, 20, MenuStyle.DIM);
+        ScreenChrome.text(g, page == Page.BOARD ? "Drag lines on the board to move them. Drag one to the right to take it off."
+                : "Move the board in Edit HUD. Click its title or footer on the Board tab to edit them.", MARGIN, 14, MenuStyle.OR);
 
         ScreenChrome.well(g, boardX, boardY, boardW, boardH);
+        ScreenChrome.text(g, MenuStyle.ellipsize("Sample text; in game each line shows your real data.", boardW), boardX,
+                this.height - 20, MenuStyle.DIM);
         ScoreboardEntry lifted = dragging && !pressedFromInactive ? pressed : null;
         Board b = board(lifted);
         drawBoard(g, b);
@@ -853,12 +855,12 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
         }
         int h = lines.size() * 10 - 2;
         int x = mx + 12;
-        int y = my + 12;
+        int y = hovered.getY() + hovered.getHeight() + 6;
         if (x + w + 8 > this.width) {
             x = Math.max(4, mx - w - 16);
         }
         if (y + h + 8 > this.height) {
-            y = Math.max(4, my - h - 16);
+            y = Math.max(4, hovered.getY() - h - 10);
         }
         ScreenChrome.tooltip(g, lines, x, y, w, h);
     }
@@ -874,6 +876,12 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
 
     private static void hint(List<AbstractWidget> out, int x, int y, int w, String text) {
         out.add(label(x, y, w, 10, Component.literal(text).withColor(MenuStyle.DIM & 0xFFFFFF)));
+    }
+
+    /** A section heading in the theme's accent with a small gap above it; returns the y of the first row beneath it. */
+    private static int section(List<AbstractWidget> out, int x, int y, int w, String title) {
+        out.add(label(x, y + 2, w, 12, heading(title)));
+        return y + 18;
     }
 
     /** A small sub-heading inside a section (a 12px row); returns the y of the row beneath it. */

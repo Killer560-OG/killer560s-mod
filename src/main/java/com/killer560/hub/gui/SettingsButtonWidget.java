@@ -324,8 +324,11 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
     /** Whether a widget is being drawn inside the mod menu right now, where it takes the menu's row look. Elsewhere (the
      *  title screen, the AR editor, every other screen that uses this button) it keeps its plain box. */
     static boolean inMenu() {
-        return ModScreen.drawingClosed
-                || com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) instanceof ModScreen;
+        if (ModScreen.drawingClosed) {
+            return true;
+        }
+        var screen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
+        return screen instanceof ModScreen || screen instanceof MenuThemedScreen t && t.rowLook();
     }
 
     /** Whether the open screen is one of the mod's screens drawn in the menu theme ({@link MenuThemedScreen}). There the
@@ -587,7 +590,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         if (activeWhen != null) {
             active = activeWhen.getAsBoolean();
         }
-        if (inMenu()) {
+        if (inMenu() && !(toggled != null && inThemedScreen())) {
             renderMenu(graphics, mouseX, mouseY);
             return;
         }

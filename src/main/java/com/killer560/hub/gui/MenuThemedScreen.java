@@ -22,6 +22,11 @@ public interface MenuThemedScreen {
         return null;
     }
 
+    /** True for a screen whose setting rows draw as the menu's rows (label left, switch or value pill right) instead of full-label buttons. */
+    default boolean rowLook() {
+        return false;
+    }
+
     /** True for a screen that advances the menu animation clock in its own draw. */
     default boolean samplesOwnClock() {
         return false;
