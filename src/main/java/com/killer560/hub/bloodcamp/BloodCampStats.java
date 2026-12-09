@@ -307,7 +307,7 @@ public final class BloodCampStats {
     /** The lines the HUD shows now (empty outside a camp). */
     static List<String> lines(boolean preview) {
         BloodCampConfig cfg = BloodCampConfig.getInstance();
-        List<String> out = new ArrayList<>(3);
+        List<String> out = new ArrayList<>(4);
         if (preview) {
             if (cfg.isHudMobsLeft()) {
                 out.add("Mobs Left: 4");
@@ -317,6 +317,9 @@ public final class BloodCampStats {
             }
             if (cfg.isHudCampLag()) {
                 out.add("Camp Lag: 0.40s");
+            }
+            if (cfg.isPredictEnd()) {
+                out.add("Camp Ends: ~23s (est. 18-29s)");
             }
             return out;
         }
@@ -333,6 +336,12 @@ public final class BloodCampStats {
         }
         if (cfg.isHudCampLag()) {
             out.add(String.format(Locale.US, "Camp Lag: %.2fs", campLagMs / 1000.0));
+        }
+        if (cfg.isPredictEndOn()) {
+            String end = com.killer560.hub.splittimers.WatcherEndPredictor.text(System.currentTimeMillis());
+            if (!end.isEmpty()) {
+                out.add(end);
+            }
         }
         return out;
     }
@@ -394,7 +403,7 @@ public final class BloodCampStats {
         return lines(false);
     }
 
-    private static final int W = 130;
+    private static final int W = 160;
     private static final int LINE_H = 10;
 
     static final HudElement HUD = new BasicHud("blood_camp_stats", "Blood Camp Stats", 4, 120) {
@@ -405,7 +414,7 @@ public final class BloodCampStats {
 
         @Override
         public int height() {
-            return LINE_H * 3;
+            return LINE_H * 4;
         }
 
         @Override

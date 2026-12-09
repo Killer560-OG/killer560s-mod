@@ -93,6 +93,8 @@ public final class BloodCampConfig {
     private boolean hudMobsLeft = false;
     private boolean hudMobTicks = false;
     private boolean hudCampLag = false;
+    /** Camp Ends line in the same HUD: the predicted end of the camp (Predict End Camp Time). */
+    private boolean predictEnd = false;
     /** End of run party message with the ticks lost, optionally the camp's lag, optionally when he did not camp himself. */
     private boolean partyMessage = false;
     private boolean partyMessageLag = false;
@@ -122,6 +124,7 @@ public final class BloodCampConfig {
     /** The plain on/off settings: key, default, and how to read and write the field. */
     private static final BoolFields<BloodCampConfig> BOOLS = new BoolFields<BloodCampConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
+            .add("predictEnd", false, c -> c.predictEnd, (c, v) -> c.predictEnd = v)
             .add("showOverlay", true, c -> c.showOverlay, (c, v) -> c.showOverlay = v)
             .add("triggerBotEnabled", false, c -> c.triggerBotEnabled, (c, v) -> c.triggerBotEnabled = v)
             .add("auraEnabled", false, c -> c.auraEnabled, (c, v) -> c.auraEnabled = v)
@@ -527,9 +530,22 @@ public final class BloodCampConfig {
         this.hudCampLag = v;
     }
 
+    public boolean isPredictEnd() {
+        return predictEnd;
+    }
+
+    public void setPredictEnd(boolean v) {
+        this.predictEnd = v;
+    }
+
+    /** Predict End Camp Time is on and Blood Camp is on. */
+    public boolean isPredictEndOn() {
+        return enabled && predictEnd;
+    }
+
     /** Any Blood Camp Stats line is on. */
     public boolean isStatsHudAny() {
-        return hudMobsLeft || hudMobTicks || hudCampLag;
+        return hudMobsLeft || hudMobTicks || hudCampLag || predictEnd;
     }
 
     public boolean isPartyMessage() {

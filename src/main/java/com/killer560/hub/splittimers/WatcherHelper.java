@@ -38,6 +38,7 @@ public final class WatcherHelper {
 
     /** One chat line (stripped) at {@code now}; public so the testkit can drive a blood room with exact times. */
     public static synchronized void onLine(String plain, long now) {
+        WatcherEndPredictor.onLine(plain, now);
         WatcherHelperConfig cfg = WatcherHelperConfig.getInstance();
         if (!cfg.isEnabled() || !DungeonState.isInDungeon()) {
             return;
@@ -46,24 +47,20 @@ public final class WatcherHelper {
             doorMs = 0L;
             speakMs = 0L;
             WatcherMoveTracker.reset();
-            WatcherEndPredictor.reset();
         } else if (SplitTimersFeature.BLOOD_OPENED.pattern().matcher(plain).matches()) {
             if (doorMs == 0L) {
                 doorMs = now;
                 WatcherMoveTracker.onBloodDoorOpened();
-                WatcherEndPredictor.onDoor(now, DungeonState.getFloor());
             }
         } else if (SplitTimersFeature.WATCHER_FIGHT.matcher(plain).matches()) {
             if (doorMs != 0L && speakMs == 0L) {
                 speakMs = now - doorMs;
                 WatcherMoveTracker.onDialogueEnd();
-                WatcherEndPredictor.onSpeak(now);
                 if (cfg.isSpeedTitle()) {
                     DungeonAlertsFeature.showTitle(grade(speakMs), "§7Watcher spoke in " + sec(speakMs), 0, 40, 10);
                 }
             }
         } else if (SplitTimersFeature.WATCHER_DONE.pattern().matcher(plain).matches()) {
-            WatcherEndPredictor.onDone();
             if (doorMs != 0L && speakMs != 0L && cfg.isBreakdownChat()) {
                 long total = now - doorMs;
                 long move = WatcherMoveTracker.getMoveMs();

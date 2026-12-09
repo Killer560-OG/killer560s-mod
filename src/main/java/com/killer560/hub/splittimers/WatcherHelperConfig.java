@@ -18,14 +18,12 @@ public final class WatcherHelperConfig {
     private boolean speedTitle = true;
     private boolean breakdownChat = true;
     private boolean sendToParty = false;
-    private boolean predictEnd = false;
 
     private static final BoolFields<WatcherHelperConfig> BOOLS = new BoolFields<WatcherHelperConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("speedTitle", true, c -> c.speedTitle, (c, v) -> c.speedTitle = v)
             .add("breakdownChat", true, c -> c.breakdownChat, (c, v) -> c.breakdownChat = v)
-            .add("sendToParty", false, c -> c.sendToParty, (c, v) -> c.sendToParty = v)
-            .add("predictEnd", false, c -> c.predictEnd, (c, v) -> c.predictEnd = v);
+            .add("sendToParty", false, c -> c.sendToParty, (c, v) -> c.sendToParty = v);
 
     private WatcherHelperConfig() {
     }
@@ -69,8 +67,4 @@ public final class WatcherHelperConfig {
     public boolean isSendToParty() { return sendToParty; }
 
     public void setSendToParty(boolean v) { sendToParty = v; }
-
-    public boolean isPredictEnd() { return predictEnd; }
-
-    public void setPredictEnd(boolean v) { predictEnd = v; }
 }

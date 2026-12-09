@@ -126,8 +126,11 @@ public class BloodCampTab extends BaseTab {
         y += 22;
         widgets.add(onOffButton("Camp Lag HUD", cfg::isHudCampLag, cfg::setHudCampLag, cfg::save,
                 null, col2aX, y, col2W, 18));
+        widgets.add(onOffButton("Predict End Camp Time", cfg::isPredictEnd, cfg::setPredictEnd, cfg::save,
+                null, col2bX, y, col2W, 18));
+        y += 22;
         widgets.add(onOffButton("Party Message", cfg::isPartyMessage, cfg::setPartyMessage, cfg::save,
-                requestRebuild, col2bX, y, col2W, 18));
+                requestRebuild, col2aX, y, col2W, 18));
         y += 22;
         if (cfg.isPartyMessage()) {
             widgets.add(onOffButton("Send For Any Class", cfg::isPartyMessageAnyClass, cfg::setPartyMessageAnyClass, cfg::save,
