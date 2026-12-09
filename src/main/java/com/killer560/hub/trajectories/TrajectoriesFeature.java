@@ -90,15 +90,16 @@ public final class TrajectoriesFeature {
         Player player = client.player;
         ItemStack heldItem = player.getMainHandItem();
         Item item = heldItem.getItem();
-        float yaw = player.getYRot();
-        float pitch = player.getXRot();
+        float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float yaw = player.getViewYRot(partial);
+        float pitch = player.getViewXRot(partial);
+        Vec3 eye = player.getEyePosition(partial);
         classifyHeld(heldItem);
         if (heldShortbow) {
             // Fires on click at full power, so the path shows while held. Each arrow gets its own arc (side ones +-5
             // degrees of yaw); shortbow arrows leave from the eye (arrowOrigin), a normal bow from the hand offset.
             if (!cfg.isShowShortbows()) return;
             boolean terminator = heldTerminator;
-            Vec3 eye = player.getEyePosition();
             float[] offsets = Shortbows.yawOffsets(heldArrows);
             float[] yaws = new float[offsets.length];
             for (int i = 0; i < offsets.length; i++) {
@@ -112,19 +113,15 @@ public final class TrajectoriesFeature {
         if (cfg.isShowBows() && item instanceof BowItem) {
             // Only while drawn (an idle bow has no use ticks left), with vanilla's draw curve (BowItem.getPowerForTime).
             if (!player.isUsingItem() || player.getUsedItemHand() != InteractionHand.MAIN_HAND) return;
-            float t = (72000 - player.getUseItemRemainingTicks()) / 20f;
-            float power = Math.min((t * t + t * 2f) / 3f, 1f);
-            if (power < 0.1f) {
-                return; // vanilla releases nothing below 0.1
-            }
-            double speed = power * FULL_BOW_SPEED;
-            renderTrajectory(context, client.level, player, handOrigin(player), yaw, pitch, false, speed);
+            double speed = bowSpeed(72000 - player.getUseItemRemainingTicks());
+            if (speed == 0) return;
+            renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, false, speed);
             record("BOW", new float[]{yaw}, pitch, speed);
             return;
         }
         if (cfg.isShowPearls() && item instanceof EnderpearlItem) {
             if (!isSpiritPearl(heldItem)) {
-                renderTrajectory(context, client.level, player, handOrigin(player), yaw, pitch, true, 1.5);
+                renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, true, 1.5);
                 record("PEARL", new float[]{yaw}, pitch, 1.5);
             }
         }
@@ -193,43 +190,100 @@ public final class TrajectoriesFeature {
         }
     }
 
-    private static Vec3 handOrigin(Player player) {
-        double yawRad = Math.toRadians(player.getYRot());
-        return player.position().add(-Math.cos(yawRad) * 0.16, player.getEyeHeight() - 0.1, -Math.sin(yawRad) * 0.16);
-    }
+    /** Water slows an arrow to 0.6 and a pearl to 0.8 a tick, like vanilla. */
+    private static final double ARROW_WATER_DRAG = 0.6;
+    private static final double PEARL_WATER_DRAG = 0.8;
+    /** Entity hit margin around a target's box, vanilla's projectile pick. */
+    private static final double ENTITY_MARGIN = 0.3;
 
-    private static void renderTrajectory(LevelRenderContext context, Level level, Player player, Vec3 start,
-                                          float yaw, float pitch, boolean isPearl, double velocityMultiplier) {
-        int range = TrajectoriesConfig.getInstance().getRange();
+    /**
+     * Steps one projectile from {@code start}: block raycast per step, water drag, and the first living or pickable
+     * entity the path crosses. The returned points end at the impact when it hit something. Each tick moves, then slows
+     * (Hypixel's 1.8 order, also vanilla arrows'); 26.3's own pearl slows first, so the arc is its flight one tick ahead.
+     * @return the points, and the impact point or null when it flew all {@code range} ticks
+     */
+    public static Sim simulate(Level level, Player player, Vec3 start, float yaw, float pitch, boolean isPearl,
+                               double speed, int range) {
         Vec3 position = start;
-        Vec3 motion = lookVector(yaw, pitch).normalize().scale(velocityMultiplier);
-
+        Vec3 motion = lookVector(yaw, pitch).normalize().scale(speed);
         List<Vec3> points = new ArrayList<>(range + 2);
-        AABB impactBox = null;
-
-        // One collision context per arc: new ClipContext(.., player) would rebuild it every step.
+        Vec3 impact = null;
         net.minecraft.world.phys.shapes.CollisionContext collision =
                 net.minecraft.world.phys.shapes.CollisionContext.of(player);
         for (int i = 0; i < range; i++) {
             points.add(position);
-            Vec3 nextPosition = position.add(motion);
-            HitResult hit = level.clip(new ClipContext(position, nextPosition,
+            Vec3 next = position.add(motion);
+            HitResult hit = level.clip(new ClipContext(position, next,
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, collision));
-
             if (hit.getType() == HitResult.Type.BLOCK && hit instanceof BlockHitResult blockHit) {
-                points.add(blockHit.getLocation());
-                Vec3 loc = blockHit.getLocation();
-                impactBox = new AABB(loc.x - 0.15, loc.y - 0.15, loc.z - 0.15,
-                        loc.x + 0.15, loc.y + 0.15, loc.z + 0.15);
+                impact = blockHit.getLocation();
+                points.add(impact);
                 break;
             }
-
-            position = nextPosition;
-            double drag = isPearl ? PEARL_DRAG : ARROW_DRAG;
-            double gravity = isPearl ? PEARL_GRAVITY : ARROW_GRAVITY;
-            motion = new Vec3(motion.x * drag, motion.y * drag - gravity, motion.z * drag);
+            position = next;
+            double drag = level.getFluidState(net.minecraft.core.BlockPos.containing(position))
+                    .is(net.minecraft.tags.FluidTags.WATER) ? (isPearl ? PEARL_WATER_DRAG : ARROW_WATER_DRAG)
+                    : (isPearl ? PEARL_DRAG : ARROW_DRAG);
+            motion = new Vec3(motion.x * drag, motion.y * drag - (isPearl ? PEARL_GRAVITY : ARROW_GRAVITY), motion.z * drag);
         }
+        if (points.size() >= 2) {
+            Vec3 entityHit = firstEntityHit(level, player, points, impact);
+            if (entityHit != null) {
+                impact = entityHit;
+            }
+        }
+        return new Sim(points, impact);
+    }
 
+    /** The arc's points (cut at the impact when there was one) and that impact. */
+    public record Sim(List<Vec3> points, Vec3 impact) { }
+
+    /** Cuts {@code points} at the nearest entity box crossed before the end; one entity query for the whole arc. */
+    private static Vec3 firstEntityHit(Level level, Player player, List<Vec3> points, Vec3 blockImpact) {
+        Vec3 f = points.get(0);
+        double x0 = f.x, y0 = f.y, z0 = f.z, x1 = x0, y1 = y0, z1 = z0;
+        for (Vec3 p : points) {
+            x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); z0 = Math.min(z0, p.z);
+            x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); z1 = Math.max(z1, p.z);
+        }
+        AABB bounds = new AABB(x0, y0, z0, x1, y1, z1);
+        List<net.minecraft.world.entity.Entity> near = level.getEntities(player, bounds.inflate(1.0),
+                e -> e.isPickable() && !e.isSpectator());
+        if (near.isEmpty()) return null;
+        for (int i = 0; i + 1 < points.size(); i++) {
+            Vec3 a = points.get(i);
+            Vec3 b = points.get(i + 1);
+            Vec3 best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (net.minecraft.world.entity.Entity e : near) {
+                java.util.Optional<Vec3> hit = e.getBoundingBox().inflate(ENTITY_MARGIN).clip(a, b);
+                if (hit.isPresent() && a.distanceToSqr(hit.get()) < bestDist) {
+                    bestDist = a.distanceToSqr(hit.get());
+                    best = hit.get();
+                }
+            }
+            if (best != null) {
+                while (points.size() > i + 1) {
+                    points.remove(points.size() - 1);
+                }
+                points.add(best);
+                return best;
+            }
+        }
+        return null;
+    }
+
+    /** A vanilla bow's arrow speed after {@code useTicks} of drawing (vanilla's power curve times 3.0); 0 below 0.1 power. */
+    public static double bowSpeed(int useTicks) {
+        float t = useTicks / 20f;
+        float power = Math.min((t * t + t * 2f) / 3f, 1f);
+        return power < 0.1f ? 0 : power * FULL_BOW_SPEED;
+    }
+
+    private static void renderTrajectory(LevelRenderContext context, Level level, Player player, Vec3 start,
+                                          float yaw, float pitch, boolean isPearl, double speed) {
+        Sim sim = simulate(level, player, start, yaw, pitch, isPearl, speed, TrajectoriesConfig.getInstance().getRange());
+        List<Vec3> points = sim.points();
         int argb = TrajectoriesConfig.getInstance().getColor();
         float cr = argb == 0 ? 0.3f : (argb >> 16 & 255) / 255f, cg = argb == 0 ? 0.9f : (argb >> 8 & 255) / 255f,
                 cb = argb == 0 ? 1.0f : (argb & 255) / 255f;
@@ -237,8 +291,10 @@ public final class TrajectoriesFeature {
             WorldRenderUtils.renderLineStrip(context, points, cr, cg, cb, 1f, 2f);
             lastArcs.add(points);
         }
-        if (impactBox != null) {
-            WorldRenderUtils.renderOutlineBox(context, impactBox, cr, cg, cb, 1f, 2f);
+        if (sim.impact() != null) {
+            Vec3 loc = sim.impact();
+            WorldRenderUtils.renderOutlineBox(context, new AABB(loc.x - 0.15, loc.y - 0.15, loc.z - 0.15,
+                    loc.x + 0.15, loc.y + 0.15, loc.z + 0.15), cr, cg, cb, 1f, 2f);
         }
     }
 

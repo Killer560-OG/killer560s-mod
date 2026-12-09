@@ -25,7 +25,8 @@
      "Kit Check no longer skips silently when the floor, the tab list or your Booster Cookie status has not loaded yet at the first countdown line: it waits for them and checks at the last countdown line at the latest. It also has two new optional switches: Warn On Class Change names a teammate whose class differs from the previous run, and Warn On Duplicate Class names a class two or more teammates play (not repeated for the same players, and silent while you use a custom Leap Order).",
      "Termism now has an ON/OFF switch (on by default): while it is off, /termism is gone from auto-fill and does nothing, and the practice screen cannot open.",
      "Freelook is now cheat build only: its card sits in the cheat block of Misc and the legit jar no longer registers it.",
-     "Sound Effects: no per-sound switches, each sound and its volume slider are a group with a gap, a Set All section applies one sound or volume to every row, and the tab has one master switch."
+     "Sound Effects: no per-sound switches, each sound and its volume slider are a group with a gap, a Set All section applies one sound or volume to every row, and the tab has one master switch.",
+     "Trajectories: the arc follows the camera between ticks, slows in water, and stops at the first entity in its path."
     ]
    }
   ]
