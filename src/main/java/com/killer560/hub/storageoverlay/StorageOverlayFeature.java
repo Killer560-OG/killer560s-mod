@@ -587,6 +587,7 @@ public final class StorageOverlayFeature {
         lastSearchButton = null;
         lastScanButton = null;
         lastDumpSlot = null;
+        lastTakeSlot = null;
         if (lastPos == null) return;
         String scanLabel = scanButtonLabel();
         // Wide enough for "Stop 12/27"; all buttons share the width.
@@ -620,7 +621,13 @@ public final class StorageOverlayFeature {
         drawSideButton(graphics, x, y, w, h, scanLabel, mouseX, mouseY);
         lastScanButton = new int[]{x, y, w, h};
         lastDumpSlot = besideGrid ? new int[]{x, y + h + 4, w, h} : new int[]{x + w + 4, y, w, h};
+        lastTakeSlot = besideGrid ? new int[]{x, y + 2 * (h + 4), w, h} : new int[]{x + 2 * (w + 4), y, w, h};
         lastDumpScreen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
+    }
+
+    /** Where Take All From Chest sits (below Dump Into Chest, or next in the row), or null. */
+    public static int[] takeSlot(Object screen) {
+        return lastTakeSlot != null && lastDumpScreen == screen ? lastTakeSlot : null;
     }
 
     /** Where Dump Into Chest sits on this screen (below Scan All, or next in the row), or null without the side buttons. */
@@ -872,6 +879,7 @@ public final class StorageOverlayFeature {
     private static int[] lastSearchButton = null;
     private static int[] lastScanButton = null;
     private static int[] lastDumpSlot = null;
+    private static int[] lastTakeSlot = null;
     private static Object lastDumpScreen = null;
     /** The label strip of each panel from the last render: what a double-click is tested against to start a rename. */
     private static final Map<String, int[]> lastLabelBounds = new LinkedHashMap<>();

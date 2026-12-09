@@ -40,6 +40,8 @@ import java.util.regex.Pattern;
  * per paced tick through {@link ActionGate}. Never slot 8 ({@link InventoryLayout#LOCKED_SLOT}), never the hotbar unless
  * Dump Hotbar is on, never the SkyBlock Menu; only storage-titled menus qualify (a shift-click in a shop would buy or sell).
  * Each slot is clicked once; the run ends when all were tried, the container is full, or the screen closes. Cheat build only.
+ * Take All From Chest is the mirror: shift-clicks every item of the open container into the inventory (a storage page's top
+ * navigation row is never clicked), on the same switch, gate and pacing.
  */
 public final class InvSortDump {
 
@@ -50,13 +52,15 @@ public final class InvSortDump {
     private static final int PANEL_BG = 0xE0201810;
     private static final int PANEL_BORDER = 0xFFCC6600;
     private static final String LABEL = "Dump Into Chest";
+    private static final String TAKE_LABEL = "Take All From Chest";
 
     private static AbstractContainerScreen<?> running;
     private static final Set<Integer> tried = new HashSet<>();
     private static int wait;
     private static int moved;
     private static boolean keyWasDown;
-    private static int[] rect;
+    private static boolean taking;
+    private static final int[][] rects = new int[2][];
     private static Screen rectFor;
 
     private InvSortDump() {
@@ -81,16 +85,21 @@ public final class InvSortDump {
                 }
             });
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
-                if (rectFor != screen || rect == null || McInput.button(event) != 0 || !buttonVisible(cs)) {
+                if (rectFor != screen || McInput.button(event) != 0 || !buttonVisible(cs)) {
                     return true;
                 }
-                if (event.x() >= rect[0] && event.x() < rect[0] + rect[2] && event.y() >= rect[1] && event.y() < rect[1] + rect[3]) {
-                    if (isRunning()) {
-                        stop("stopped by user");
-                    } else {
-                        start(cs);
+                for (int i = 0; i < 2; i++) {
+                    int[] r = rects[i];
+                    if (r != null && event.x() >= r[0] && event.x() < r[0] + r[2] && event.y() >= r[1] && event.y() < r[1] + r[3]) {
+                        if (isRunning()) {
+                            if (taking == (i == 1)) {
+                                stop("stopped by user");
+                            }
+                        } else {
+                            start(cs, i == 1);
+                        }
+                        return false;
                     }
-                    return false;
                 }
                 return true;
             });
@@ -118,7 +127,7 @@ public final class InvSortDump {
             return 0;
         }
         Font font = Minecraft.getInstance().font;
-        return Math.max(font.width(LABEL), font.width("Stop Dumping")) + 10;
+        return Math.max(Math.max(font.width(LABEL), font.width("Stop Dumping")), Math.max(font.width(TAKE_LABEL), font.width("Stop Taking"))) + 10;
     }
 
     private static boolean buttonVisible(AbstractContainerScreen<?> cs) {
@@ -128,29 +137,38 @@ public final class InvSortDump {
     }
 
     private static void draw(AbstractContainerScreen<?> cs, GuiGraphicsExtractor g, int mx, int my) {
-        rect = null;
+        rects[0] = null;
+        rects[1] = null;
         rectFor = null;
         if (!buttonVisible(cs)) {
             return;
         }
         Font font = Minecraft.getInstance().font;
-        String label = isRunning() ? "Stop Dumping" : LABEL;
-        int[] slot = StorageOverlayFeature.dumpSlot(cs);
-        int w = slot != null ? slot[2] : font.width(label) + 10;
-        int h = slot != null ? slot[3] : BTN_H;
         AbstractContainerScreenAccessor geo = (AbstractContainerScreenAccessor) cs;
-        int x = slot != null ? slot[0] : geo.killer560smod$getLeftPos() + 176 - w;
-        int y = slot != null ? slot[1] : Math.max(1, geo.killer560smod$getTopPos() - BTN_H - 3);
-        com.killer560.hub.containercover.ContainerCover.coverRect(cs, "invsort.dump", x, y, x + w, y + h);
-        if (slot != null) {
-            StorageOverlayFeature.drawSideButton(g, x, y, w, h, label, mx, my);
-        } else {
-            boolean hover = mx >= x && mx < x + w && my >= y && my < y + h;
-            g.fill(x, y, x + w, y + h, hover ? 0xFF4A3010 : PANEL_BG);
-            g.outline(x, y, w, h, ThemeAccent.accent(PANEL_BORDER));
-            g.text(font, label, x + 5, y + 2, 0xFFFFFFFF, false);
+        int[] dumpSlot = StorageOverlayFeature.dumpSlot(cs);
+        int[] takeSlot = StorageOverlayFeature.takeSlot(cs);
+        int dumpW = dumpSlot != null ? dumpSlot[2] : font.width(isRunning() && !taking ? "Stop Dumping" : LABEL) + 10;
+        int takeW = takeSlot != null ? takeSlot[2] : font.width(isRunning() && taking ? "Stop Taking" : TAKE_LABEL) + 10;
+        int dumpX = dumpSlot != null ? dumpSlot[0] : geo.killer560smod$getLeftPos() + 176 - dumpW;
+        int y = Math.max(1, geo.killer560smod$getTopPos() - BTN_H - 3);
+        for (int i = 0; i < 2; i++) {
+            int[] slot = i == 0 ? dumpSlot : takeSlot;
+            String label = i == 0 ? (isRunning() && !taking ? "Stop Dumping" : LABEL) : (isRunning() && taking ? "Stop Taking" : TAKE_LABEL);
+            int w = i == 0 ? dumpW : takeW;
+            int h = slot != null ? slot[3] : BTN_H;
+            int x = slot != null ? slot[0] : i == 0 ? dumpX : dumpX - takeW - 4;
+            int by = slot != null ? slot[1] : y;
+            com.killer560.hub.containercover.ContainerCover.coverRect(cs, i == 0 ? "invsort.dump" : "invsort.take", x, by, x + w, by + h);
+            if (slot != null) {
+                StorageOverlayFeature.drawSideButton(g, x, by, w, h, label, mx, my);
+            } else {
+                boolean hover = mx >= x && mx < x + w && my >= by && my < by + h;
+                g.fill(x, by, x + w, by + h, hover ? 0xFF4A3010 : PANEL_BG);
+                g.outline(x, by, w, h, ThemeAccent.accent(PANEL_BORDER));
+                g.text(font, label, x + 5, by + 2, 0xFFFFFFFF, false);
+            }
+            rects[i] = new int[]{x, by, w, h};
         }
-        rect = new int[]{x, y, w, h};
         rectFor = cs;
     }
 
@@ -171,6 +189,15 @@ public final class InvSortDump {
 
     /** Starts a dump into the open container. @return why not, or null. */
     public static String start(AbstractContainerScreen<?> cs) {
+        return start(cs, false);
+    }
+
+    /** Starts a take-all out of the open container. @return why not, or null. */
+    public static String startTake(AbstractContainerScreen<?> cs) {
+        return start(cs, true);
+    }
+
+    private static String start(AbstractContainerScreen<?> cs, boolean take) {
         InventorySorterConfig cfg = InventorySorterConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         String why = null;
@@ -185,11 +212,13 @@ public final class InvSortDump {
             return why;
         }
         running = cs;
+        taking = take;
         tried.clear();
         wait = 0;
         moved = 0;
-        LOGGER.info("[InvSort] Dump Into Chest started (hotbar={})", cfg.isDumpHotbar());
-        ModChat.log(InventorySorterCommands.FEATURE, ModChat.text("Dumping your inventory into the chest. Escape cancels."));
+        LOGGER.info("[InvSort] {} started (hotbar={})", take ? TAKE_LABEL : LABEL, cfg.isDumpHotbar());
+        ModChat.log(InventorySorterCommands.FEATURE, ModChat.text(take ? "Taking everything out of the chest. Escape cancels."
+                : "Dumping your inventory into the chest. Escape cancels."));
         return null;
     }
 
@@ -199,14 +228,14 @@ public final class InvSortDump {
         }
         running = null;
         ModChat.send(InventorySorterCommands.FEATURE, ModChat.bad("Stopped: "), ModChat.text(reason));
-        LOGGER.info("[InvSort] Dump stopped: {} ({} clicks)", reason, tried.size());
+        LOGGER.info("[InvSort] {} stopped: {} ({} clicks)", taking ? "Take" : "Dump", reason, tried.size());
     }
 
     private static void finish(String note) {
         running = null;
-        ModChat.send(InventorySorterCommands.FEATURE, ModChat.good("Dumped "),
-                ModChat.text(tried.size() + " stack" + (tried.size() == 1 ? "" : "s") + " into the chest" + note));
-        LOGGER.info("[InvSort] Dump done: {} clicks{}", tried.size(), note);
+        ModChat.send(InventorySorterCommands.FEATURE, ModChat.good(taking ? "Took " : "Dumped "),
+                ModChat.text(tried.size() + " stack" + (tried.size() == 1 ? "" : "s") + (taking ? " from the chest" : " into the chest") + note));
+        LOGGER.info("[InvSort] {} done: {} clicks{}", taking ? "Take" : "Dump", tried.size(), note);
     }
 
     private static void tick(Minecraft client) {
@@ -227,9 +256,9 @@ public final class InvSortDump {
             return;
         }
         AbstractContainerMenu menu = running.getMenu();
-        Slot next = nextSlot(client, menu);
+        Slot next = taking ? nextTake(client, menu) : nextSlot(client, menu);
         if (next == null) {
-            finish(containerFull(menu) ? " (the chest is full)" : "");
+            finish(taking ? (inventoryFull(client) ? " (your inventory is full)" : "") : containerFull(menu) ? " (the chest is full)" : "");
             return;
         }
         if (!ActionGate.tryAct(ActionGate.Actor.INVENTORY_SORTER, running)) {
@@ -270,6 +299,34 @@ public final class InvSortDump {
             }
         }
         return null;
+    }
+
+    /** The next container slot to take from that still has room in the inventory, or null. Storage pages skip their navigation row. */
+    private static Slot nextTake(Minecraft client, AbstractContainerMenu menu) {
+        Inventory inv = client.player.getInventory();
+        int from = StorageOverlayFeature.storageKeyForTitle(running.getTitle().getString().trim()) != null ? 9 : 0;
+        List<Slot> mine = new ArrayList<>();
+        for (Slot s : menu.slots) {
+            if (s.container == inv && s.getContainerSlot() <= 35 && s.getContainerSlot() != InventoryLayout.LOCKED_SLOT) {
+                mine.add(s);
+            }
+        }
+        for (Slot s : menu.slots) {
+            if (s.container != inv && s.index >= from && !tried.contains(s.index) && !s.getItem().isEmpty() && fits(mine, s.getItem())) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private static boolean inventoryFull(Minecraft client) {
+        Inventory inv = client.player.getInventory();
+        for (int i = 0; i < 36; i++) {
+            if (i != InventoryLayout.LOCKED_SLOT && inv.getItem(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean fits(List<Slot> top, ItemStack stack) {
