@@ -490,7 +490,7 @@ public final class ArrowAlignFeature {
 
     private static void tickTriggerBot(Minecraft client, ArrowAlignConfig cfg, long now) {
         int index = client.hitResult instanceof EntityHitResult hit ? indexOfTracked(hit.getEntity()) : -1;
-        if (index < 0 || clicksNeeded(index) == 0) {
+        if (index < 0 || auraClicksLeft(index) == 0) {
             triggerAimIndex = -1;
             return;
         }
@@ -640,11 +640,12 @@ public final class ArrowAlignFeature {
         return onLook >= 0 ? onLook : nearest;
     }
 
-    /** The frame the Aura must leave undone, or -1: setting off, Disable While Crouching, or S3 started. Chosen once per
+    /** The frame the Aura must leave undone, or -1: setting off, Aura off, Disable While Crouching, or S3 started; -2 while a
+     *  frame's rotation is still unread (the pick waits, so a frame not read yet cannot lose its place). Chosen once per
      *  solution: lowest row, then leftmost as the player sees the wall (larger z). */
     private static int heldIndexNow() {
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
-        if (!cfg.isAuraLeaveLastArrow() || !beforeS3()) {
+        if (!cfg.isAuraLeaveLastArrow() || !cfg.isAuraEnabled() || !beforeS3()) {
             return -1;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -654,6 +655,9 @@ public final class ArrowAlignFeature {
         if (heldIndex == -2) {
             int best = -1;
             for (int i = 0; i < 25; i++) {
+                if (frames[i] != null && observed[i] < 0) {
+                    return -2;
+                }
                 if (clicksNeeded(i) == 0) {
                     continue;
                 }
@@ -691,7 +695,8 @@ public final class ArrowAlignFeature {
      *  so the device completes on one click once S3 starts. */
     private static int auraClicksLeft(int index) {
         int needed = clicksNeeded(index);
-        return index == heldIndexNow() ? Math.max(0, needed - 1) : needed;
+        int held = heldIndexNow();
+        return held == -2 ? 0 : index == held ? Math.max(0, needed - 1) : needed;
     }
 
     // Rendering (solver)
