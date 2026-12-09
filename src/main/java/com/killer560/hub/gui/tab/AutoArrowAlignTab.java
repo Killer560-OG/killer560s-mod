@@ -1,6 +1,7 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.arrowalign.ArrowAlignConfig;
+import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -49,9 +50,11 @@ public class AutoArrowAlignTab extends BaseTab {
 
         widgets.add(onOffButton("Aura", cfg::getAuraRaw, cfg::setAuraEnabled, cfg::save,
                 requestRebuild, col2bX, y, col2W, 18));
-        y += 22;
+        y += 28;
 
         if (cfg.getTriggerBotRaw()) {
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot Settings", true));
+            y += 14;
             widgets.add(onOffButton("Trigger Bot Only During P3", cfg::isTriggerBotOnlyP3, cfg::setTriggerBotOnlyP3, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 22;
@@ -60,10 +63,12 @@ public class AutoArrowAlignTab extends BaseTab {
             y += 22;
             widgets.add(onOffButton("Disable Trigger Bot While Crouching", cfg::isTriggerBotDisableWhileCrouching,
                     cfg::setTriggerBotDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
-            y += 22;
+            y += 28;
         }
 
         if (cfg.getAuraRaw()) {
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Aura Settings", true));
+            y += 14;
             widgets.add(onOffButton("Aura Only During P3", cfg::isAuraOnlyP3, cfg::setAuraOnlyP3, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 22;
