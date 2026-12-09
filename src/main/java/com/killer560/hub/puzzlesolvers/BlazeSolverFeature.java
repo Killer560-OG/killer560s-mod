@@ -105,6 +105,11 @@ public final class BlazeSolverFeature {
     public static boolean isDead(Entity stand) {
         if (stand.isRemoved()) return true;
         Mob mob = MOBS.get(stand.getId());
+        // A stand kept across a reset whose blaze was respawned: the old mob's removal is not this blaze's death.
+        if (mob != null && mob.blaze().isRemoved()) {
+            Blaze fresh = findMob(stand);
+            if (fresh != null && fresh != mob.blaze() && !fresh.isDeadOrDying()) mob = null;
+        }
         if (mob == null || (!mob.seenAlive() && !mob.blaze().isDeadOrDying())) {
             Blaze blaze = mob != null ? mob.blaze() : findMob(stand);
             if (blaze == null) return false;
@@ -130,6 +135,10 @@ public final class BlazeSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
+        com.killer560.hub.util.ChatObserver.subscribe(m -> {
+            String t = com.killer560.hub.util.ChatObserver.strip(m);
+            if (t != null && t.startsWith("You used the Architect's First Draft to reset ")) Minecraft.getInstance().execute(BlazeSolverFeature::resetState);
+        });
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("BlazeSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Blaze Solver tick", () -> BlazeSolverConfig.getInstance().isEnabledRaw()), BlazeSolverFeature::tick));
         // COLLECT_SUBMITS (see docs/LESSONS-GUI.md, Blaze water): the boxes are submitted while the frame still gathers what to draw.
         final int renderBit = com.killer560.hub.util.FeatureBits.register("Blaze Solver render", () -> BlazeSolverConfig.getInstance().isEnabledRaw());
@@ -140,6 +149,17 @@ public final class BlazeSolverFeature {
     }
 
     private static void tick(Minecraft client) { tickInner(client); }
+
+    private static volatile boolean resetPending;
+
+    /** The Architect's First Draft reset the room: drop the kill order and blaze state, scan again next tick. */
+    static void resetState() {
+        orderedBlazes = new ArrayList<>();
+        MOBS.clear();
+        settled = false;
+        newestId = Integer.MIN_VALUE;
+        resetPending = true;
+    }
 
     private static void tickInner(Minecraft client) {
         // Boss check: the reference e42d3316 "reset when entering boss" (2026-09-14 port).
@@ -175,9 +195,11 @@ public final class BlazeSolverFeature {
             LOG.room(roomName, roomName + " detected: kill order is " + (isLower ? "highest" : "lowest")
                     + " max HP first");
         }
+        boolean reset = resetPending;
+        resetPending = false;
         tickCounter++;
         // Every tick while a listed room may still be growing, so the autos wait no longer than the list needs.
-        if (tickCounter % 5 != 0 && (settled || orderedBlazes.isEmpty())) return;
+        if (!reset && tickCounter % 5 != 0 && (settled || orderedBlazes.isEmpty())) return;
         rescan(client, isLower);
     }
 
