@@ -23,7 +23,8 @@
      "New Freecam card (Misc, off by default): fly a camera around with the movement keys and mouse while your character stands still; speed, pass-through-blocks and start-at-player settings.",
      "Termism now deals the boards real Floor 7 terminals do: green pane count, Starts With letters and match counts, and Select as five colors dealt six, six, six, five, five under the real item names, and a Rubix board is never already solved.",
      "Kit Check no longer skips silently when the floor, the tab list or your Booster Cookie status has not loaded yet at the first countdown line: it waits for them and checks at the last countdown line at the latest. It also has two new optional switches: Warn On Class Change names a teammate whose class differs from the previous run, and Warn On Duplicate Class names a class two or more teammates play (not repeated for the same players, and silent while you use a custom Leap Order).",
-     "Termism now has an ON/OFF switch (on by default): while it is off, /termism is gone from auto-fill and does nothing, and the practice screen cannot open."
+     "Termism now has an ON/OFF switch (on by default): while it is off, /termism is gone from auto-fill and does nothing, and the practice screen cannot open.",
+     "Freelook is now cheat build only: its card sits in the cheat block of Misc and the legit jar no longer registers it."
     ]
    }
   ]

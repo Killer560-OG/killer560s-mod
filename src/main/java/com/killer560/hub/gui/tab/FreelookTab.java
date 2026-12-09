@@ -19,6 +19,11 @@ public class FreelookTab extends BaseTab implements KeyCaptureTab {
     }
 
     @Override
+    public boolean isCheatOnly() {
+        return true;
+    }
+
+    @Override
     public boolean isListeningForKey() {
         return capturing;
     }
