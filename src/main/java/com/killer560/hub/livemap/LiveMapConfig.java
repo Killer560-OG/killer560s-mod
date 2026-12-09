@@ -63,7 +63,8 @@ public final class LiveMapConfig {
 
     // ---- the cheat build's Funny Map (scans for rooms; Show Mimic Room and its recolor live here) ----
     private boolean funnyMap = false;
-    private boolean showMimicRoom = true;
+    /** Default OFF; the key is new because the old one saved ON for everyone. */
+    private boolean showMimicRoom = false;
     /** Stream Safe (cheat): the game window draws the normal map, the Funny Map goes to a capture-excluded overlay window only he sees (StreamSafeMap). */
     private boolean streamSafe = false;
     /** Blended over the mimic room's own color at this color's alpha; 0x33 = the 20% red. */
@@ -158,7 +159,7 @@ public final class LiveMapConfig {
             .add("colourByType", true, c -> c.colourByType, (c, v) -> c.colourByType = v)
             .add("customCheckmarks", false, c -> c.customCheckmarks, (c, v) -> c.customCheckmarks = v)
             .add("funnyMap", false, c -> c.funnyMap, (c, v) -> c.funnyMap = v)
-            .add("showMimicRoom", true, c -> c.showMimicRoom, (c, v) -> c.showMimicRoom = v)
+            .add("showMimicRoomOptIn", false, c -> c.showMimicRoom, (c, v) -> c.showMimicRoom = v)
             .add("streamSafe", false, c -> c.streamSafe, (c, v) -> c.streamSafe = v)
             .add("interactiveMapEnabled", false, c -> c.interactiveMapEnabled, (c, v) -> c.interactiveMapEnabled = v)
             .add("closeOnRepress", false, c -> c.closeOnRepress, (c, v) -> c.closeOnRepress = v)
