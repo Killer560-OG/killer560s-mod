@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -20,15 +21,16 @@ import java.util.regex.Pattern;
  * (Spirit Leaps, Superboom TNT, Decoys, arrows, a God Potion and a Booster Cookie from the tab footer) and, when
  * something is short, shows one title and one chat line. It only reads: nothing is clicked, swapped or equipped, and
  * sacks are not visible to the client, so only the inventory counts. An item or effect it cannot read (no footer yet)
- * is never reported. Runs once per countdown (the first line seen while the floor is known), never per tick.
+ * is never reported. Runs once per countdown, never per tick: on the first line whose data has arrived (floor, tab footer,
+ * Booster Cookie state), else on the last line ("Starting in 1 second.") with whatever is known.
  */
 public final class KitCheckFeature {
 
-    private static final Pattern COUNTDOWN = Pattern.compile("Starting in [1-5] seconds?\\.");
+    private static final Pattern COUNTDOWN = Pattern.compile("Starting in ([1-5]) seconds?\\.");
     private static final long ONCE_MS = 20_000;
 
     private static long lastCheckMs;
-    private static String lastReport;
+    private static String lastReport, lastNotes;
     private static int checks;
 
     private KitCheckFeature() {
@@ -37,10 +39,11 @@ public final class KitCheckFeature {
     public static void register() {
         ChatObserver.subscribe(c -> {
             String s = ChatObserver.strip(c);
-            if (s != null && s.startsWith("Starting in ") && COUNTDOWN.matcher(s.trim()).matches()
-                    && KitCheckConfig.getInstance().isEnabled()) {
+            Matcher m = s != null && s.startsWith("Starting in ") ? COUNTDOWN.matcher(s.trim()) : null;
+            if (m != null && m.matches() && KitCheckConfig.getInstance().isEnabled()) {
                 Minecraft mc = Minecraft.getInstance();
-                mc.execute(() -> run(mc));
+                int secs = m.group(1).charAt(0) - '0';
+                mc.execute(() -> run(mc, secs));
             }
         });
     }
@@ -54,16 +57,21 @@ public final class KitCheckFeature {
         return Character.isDigit(last) ? last - '0' : floor.startsWith("E") ? 0 : -1;
     }
 
-    /** Checks once per countdown; false when it did not run (floor not known yet, or already checked). */
-    public static boolean run(Minecraft client) {
+    /** Checks once per countdown; false when it did not run (data still missing before the last line, or already checked). */
+    public static boolean run(Minecraft client, int secs) {
         long now = System.currentTimeMillis();
-        int floor = floorNumber(DungeonState.getFloor());
-        if (client.player == null || floor < 0 || now - lastCheckMs < ONCE_MS) {
+        if (client.player == null || now - lastCheckMs < ONCE_MS) {
+            return false;
+        }
+        KitCheckConfig cfg = KitCheckConfig.getInstance();
+        String footer = BoosterCookie.footer(client);
+        boolean footerReady = footer != null && (footer.contains("Active Effects") || footer.contains("No effects active"));
+        if (secs > 1 && (floorNumber(DungeonState.getFloor()) < 0 || cfg.isGodPotion() && !footerReady
+                || cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.UNKNOWN)) {
             return false;
         }
         lastCheckMs = now;
         checks++;
-        KitCheckConfig cfg = KitCheckConfig.getInstance();
         List<String> missing = new ArrayList<>();
         List<String> refill = new ArrayList<>();
         Inventory inv = client.player.getInventory();
@@ -73,21 +81,27 @@ public final class KitCheckFeature {
         if (cfg.getArrows() > 0) {
             item(missing, refill, "Arrows", null, cfg.getArrows(), com.killer560.hub.modules.Modules.installed("quiver") ? Math.max(0, QuiverDisplayFeature.arrowCount(client.player)) : 0);
         }
-        String footer = BoosterCookie.footer(client);
-        if (cfg.isGodPotion() && footer != null && (footer.contains("Active Effects") || footer.contains("No effects active"))
-                && !footer.contains("God Potion")) {
+        if (cfg.isGodPotion() && footerReady && !footer.contains("God Potion")) {
             missing.add("God Potion");
         }
         if (cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.INACTIVE) {
             missing.add("Booster Cookie");
         }
         lastReport = missing.isEmpty() ? null : String.join(", ", missing);
-        if (missing.isEmpty()) {
+        List<String> notes = KitCheckParty.notes(client, cfg);
+        lastNotes = notes.isEmpty() ? null : String.join("; ", notes);
+        if (missing.isEmpty() && notes.isEmpty()) {
             return true;
         }
-        DungeonAlertsFeature.showTitle("§cKit short", "§e" + lastReport, 0, 60, 10);
-        ModChat.send("Kit Check", ModChat.bad("Short: " + lastReport),
-                ModChat.dim(refill.isEmpty() ? "" : "  Refill with " + String.join(", ", refill)));
+        DungeonAlertsFeature.showTitle(missing.isEmpty() ? "§eParty check" : "§cKit short",
+                "§e" + (missing.isEmpty() ? lastNotes : lastReport), 0, 60, 10);
+        if (!missing.isEmpty()) {
+            ModChat.send("Kit Check", ModChat.bad("Short: " + lastReport),
+                    ModChat.dim(refill.isEmpty() ? "" : "  Refill with " + String.join(", ", refill)));
+        }
+        for (String note : notes) {
+            ModChat.send("Kit Check", ModChat.bad(note));
+        }
         return true;
     }
 
@@ -115,9 +129,16 @@ public final class KitCheckFeature {
     public static void resetForTest() {
         lastCheckMs = 0;
         lastReport = null;
+        lastNotes = null;
+    }
+
+    public static void resetPartyForTest() {
+        KitCheckParty.resetForTest();
     }
 
     public static String lastReport() { return lastReport; }
+
+    public static String lastNotes() { return lastNotes; }
 
     public static int checks() { return checks; }
 }

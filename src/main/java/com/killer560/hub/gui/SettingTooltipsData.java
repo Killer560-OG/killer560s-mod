@@ -1034,6 +1034,8 @@ final class SettingTooltipsData {
         d.put("spirit leaps at least", "Warns if you carry fewer Spirit Leaps than this (Off = not checked, 16 at most, the default). Sacks are not visible to the mod, only your inventory.");
         d.put("superboom tnt at least", "Warns if you carry fewer Superboom TNT than this (Off = not checked, 64 at most, the default).");
         d.put("decoys at least", "Warns if you carry fewer Decoys than this (Off = not checked, 64 at most, the default).");
+        d.put("warn on class change", "At the countdown, names each teammate whose class differs from the previous run's party Kit Check saw this game session.");
+        d.put("warn on duplicate class", "At the countdown, names a class two or more teammates play. A player who was already a duplicate of that class last run is not warned about again, and nothing is said while you use a custom Leap Order (a non-Odin default order or hand-moved spots).");
         d.put("arrows at least", "Warns if your quiver holds fewer arrows than this (Off = not checked, 300 at most, the default).");
         d.put("check god potion", "Warns if the tab list shows effects but no God Potion among them. Nothing is said while the tab list has not loaded.");
         d.put("check booster cookie", "Warns if the tab list says your Booster Cookie is not active.");

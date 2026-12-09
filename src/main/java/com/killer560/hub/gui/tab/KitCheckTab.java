@@ -36,6 +36,12 @@ public class KitCheckTab extends BaseTab {
         y += 22;
         widgets.add(onOffButton("Check Booster Cookie", cfg::isCookie, cfg::setCookie, cfg::save,
                 null, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Warn On Class Change", cfg::isClassChange, cfg::setClassChange, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Warn On Duplicate Class", cfg::isDupeClass, cfg::setDupeClass, cfg::save,
+                null, contentX, y, contentWidth, 18));
         return widgets;
     }
 

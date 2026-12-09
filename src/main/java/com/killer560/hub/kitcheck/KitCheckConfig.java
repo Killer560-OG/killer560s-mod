@@ -17,11 +17,13 @@ public final class KitCheckConfig {
     private static final BoolFields<KitCheckConfig> BOOLS = new BoolFields<KitCheckConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("godPotion", true, c -> c.godPotion, (c, v) -> c.godPotion = v)
-            .add("cookie", false, c -> c.cookie, (c, v) -> c.cookie = v);
+            .add("cookie", false, c -> c.cookie, (c, v) -> c.cookie = v)
+            .add("classChange", false, c -> c.classChange, (c, v) -> c.classChange = v)
+            .add("dupeClass", false, c -> c.dupeClass, (c, v) -> c.dupeClass = v);
 
     private static KitCheckConfig instance;
 
-    private boolean enabled, godPotion = true, cookie;
+    private boolean enabled, godPotion = true, cookie, classChange, dupeClass;
     private int leaps = MAX_LEAPS, boom = MAX_BOOM, decoys = MAX_DECOYS, arrows = MAX_ARROWS;
 
     public static KitCheckConfig getInstance() {
@@ -71,6 +73,10 @@ public final class KitCheckConfig {
     public void setGodPotion(boolean v) { godPotion = v; }
     public boolean isCookie() { return cookie; }
     public void setCookie(boolean v) { cookie = v; }
+    public boolean isClassChange() { return classChange; }
+    public void setClassChange(boolean v) { classChange = v; }
+    public boolean isDupeClass() { return dupeClass; }
+    public void setDupeClass(boolean v) { dupeClass = v; }
     public int getLeaps() { return leaps; }
     public void setLeaps(int v) { leaps = Math.max(0, Math.min(MAX_LEAPS, v)); }
     public int getBoom() { return boom; }
