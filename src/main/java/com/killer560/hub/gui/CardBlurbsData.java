@@ -11,6 +11,7 @@ final class CardBlurbsData {
     static void register(Map<String, String> d) {
         d.put("SecretClickedTab", "Boxes clicked secrets; mutes.");
         d.put("SecretTab", "Secret sound, boxes and HUD.");
+        d.put("FreecamTab", "Fly a camera around freely.");
         // doc-rng-1101 and doc-mining-1101 cards: their tooltips were cut to fit (testkit 1060, uifix-1102).
         d.put("LuckTab", "Your drops against the odds.");
         // staging-mining-3 cards (2026-11-04).

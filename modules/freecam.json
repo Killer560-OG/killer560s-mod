@@ -1,0 +1,21 @@
+{
+  "id": "freecam",
+  "name": "Freecam",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "freecam"
+    ],
+    "classes": [
+      "gui/tab/FreecamTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.freecam.FreecamModule"
+}

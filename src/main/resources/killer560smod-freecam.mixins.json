@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"compatibilityLevel": "JAVA_25",
+	"package": "com.killer560.hub.freecam.mixin",
+	"client": [
+		"FreecamCameraMixin",
+		"FreecamInputMixin",
+		"FreecamMouseMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}
