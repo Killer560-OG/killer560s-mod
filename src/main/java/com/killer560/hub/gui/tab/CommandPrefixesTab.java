@@ -58,6 +58,7 @@ public class CommandPrefixesTab extends BaseTab {
             }
         }).bounds(contentX, y, contentWidth, ROW).build());
         y += GAP;
+        y = boxLabelAbove(w, "Custom Character", contentX, y, contentWidth);
         CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
                 Component.literal("Custom Character"));
         box.setMaxLength(2);

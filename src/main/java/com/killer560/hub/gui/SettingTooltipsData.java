@@ -319,8 +319,9 @@ final class SettingTooltipsData {
         d.put("highlight best", "Marks the slot of the best reward on the open RNG Meter page: the most coins per meter point, the same number the ranking shows. Rewards with no price are never picked.");
         d.put("rng meter overlay enabled", "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus.");
         d.put("bazaar pricing", "Chooses whether RNG Meter rewards use Bazaar Instant Buy or Instant Sell prices.");
-        d.put("minutes", "Minutes to wait between automatic Bazaar and AH price refreshes (minimum 1).");
-        d.put("save", "Saves the refresh interval typed in the Minutes box.");
+        d.put("exact", "Type the exact value for the slider beside it, then press Set or Enter.");
+        d.put("price refresh interval (minutes)", "How often the Bazaar and Auction House prices are re-fetched, in minutes (1 or more). Lower is fresher but heavier: the AH scan reads every auction page.");
+        d.put("save", "Saves the refresh interval typed in the Price Refresh Interval box.");
         d.put("refresh now", "Fetches fresh Bazaar and AH lowest-BIN prices right away.");
         d.put("terminal solver", "Highlights the correct slots to click in F7/M7 terminals.");
         d.put("highlight scale", "Size of the terminal solver visuals, 50-500%.");

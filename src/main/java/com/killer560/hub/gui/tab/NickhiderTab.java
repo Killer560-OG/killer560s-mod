@@ -34,8 +34,9 @@ public class NickhiderTab extends BaseTab {
         y += 24;
 
         if (cfg.isRandomizedName()) {
+            y = boxLabelAbove(widgets, "Base Name", contentX, y, contentWidth);
             CommitEditBox baseField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, 18,
-                    Component.literal("Base name"));
+                    Component.literal("Base Name"));
             baseField.setMaxLength(32);
             baseField.setValue(cfg.getRandomBaseName());
             baseField.setHint(Component.literal("§8Base name"));

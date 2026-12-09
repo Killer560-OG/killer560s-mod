@@ -210,7 +210,8 @@ public class CrosshairTab extends BaseTab {
         }
         Minecraft mc = Minecraft.getInstance();
         int saveW = 60;
-        CommitEditBox nameBox = new CommitEditBox(mc.font, sx, y[0], sw - saveW - COL_GAP, ROW, Component.literal("Preset name"));
+        y[0] = boxLabelAbove(w, "Preset Name", sx, y[0], sw);
+        CommitEditBox nameBox = new CommitEditBox(mc.font, sx, y[0], sw - saveW - COL_GAP, ROW, Component.literal("Preset Name"));
         nameBox.setMaxLength(32);
         nameBox.setHint(Component.literal("Preset name..."));
         nameBox.setValue(presetName);

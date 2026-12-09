@@ -160,6 +160,7 @@ public class DirectSessionLoginScreen extends Screen implements MenuThemedScreen
         int cx = this.width / 2;
         ScreenChrome.centered(graphics, resolvedNameLine(), cx, infoY + 2, MenuStyle.TXT);
         ScreenChrome.centered(graphics, EXPLAIN, cx, infoY + 16, MenuStyle.DIM);
+        ScreenChrome.text(graphics, "Session Token", tokenField.getX(), tokenField.getY() - 10, MenuStyle.DIM);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (this.statusMessage != null) {
             ScreenChrome.centered(graphics, MenuStyle.ellipsize(this.statusMessage, panelW - 12), cx, statusY, MenuStyle.TXT);

@@ -27,6 +27,7 @@ public class ReforgeHelperTab extends BaseTab {
         if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return widgets;
         }
+        y = boxLabelAbove(widgets, "Wanted Reforges", contentX, y, contentWidth);
         CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, 18,
                 Component.literal("Wanted Reforges"));
         box.setMaxLength(ReforgeHelperConfig.MAX_WANTED_LENGTH);

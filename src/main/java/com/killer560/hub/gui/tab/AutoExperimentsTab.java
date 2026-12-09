@@ -149,7 +149,8 @@ public class AutoExperimentsTab extends BaseTab {
         int titanicFieldWidth = contentWidth - titanicSliderWidth - GAP;
         // The slider snaps to 50k; the box beside it takes an exact amount, applied as you type, by its Set button or Enter.
         // Anything that is not a number in range is ignored.
-        TitanicSlider titanicSlider = new TitanicSlider(contentX, y, titanicSliderWidth);
+        TitanicSlider titanicSlider = new TitanicSlider(contentX, y, titanicSliderWidth - exactW());
+        exactLabel(widgets, titanicFieldX, y, 20);
         CommitEditBox titanicField = new CommitEditBox(Minecraft.getInstance().font, titanicFieldX, y, titanicFieldWidth, 20,
                 Component.literal("Max Titanic Price"));
         titanicField.setMaxLength(10);

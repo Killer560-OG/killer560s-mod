@@ -37,9 +37,10 @@ public class AutoMeowTab extends BaseTab {
 
         int fieldW = 60;
         int sliderW = contentWidth - fieldW - 66;
-        widgets.add(normSlider(contentX, y, sliderW, 20,
+        widgets.add(normSlider(contentX, y, sliderW - exactW(), 20,
                 () -> String.format("Volume: §b%.0f%%", cfg.getCatVolume() * 100),
                 cfg.getCatVolume() / MAX_VOLUME, v -> cfg.setCatVolume((float) v * MAX_VOLUME), cfg::save));
+        exactLabel(widgets, contentX + sliderW + 6, y, 20);
         CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + sliderW + 6, y, fieldW, 20,
                 Component.literal("Volume"));
         volumeField.setMaxLength(8);

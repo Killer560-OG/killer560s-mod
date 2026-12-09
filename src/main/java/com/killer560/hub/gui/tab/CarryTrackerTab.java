@@ -32,8 +32,8 @@ public class CarryTrackerTab extends BaseTab {
         if (!isSearchScan()) {
             CarryTracker.warm(requestRebuild);
         }
-        int y = contentY + 26;
-        CommitEditBox name = new CommitEditBox(font, contentX, y, 130, 20, Component.literal("Player name"));
+        int y = boxLabelAbove(widgets, "Player Name", contentX, contentY + 26, 130);
+        CommitEditBox name = new CommitEditBox(font, contentX, y, 130, 20, Component.literal("Player Name"));
         name.setMaxLength(16);
         widgets.add(name);
         SettingsButtonWidget add = SettingsButtonWidget.builder(Component.literal("Add Player"), btn -> {

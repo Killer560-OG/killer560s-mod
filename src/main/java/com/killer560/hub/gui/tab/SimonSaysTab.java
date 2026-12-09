@@ -129,8 +129,9 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
                 null, col2bX, y, col2W, 18));
         y += 20;
 
+        y = boxLabelAbove(widgets, "Reset Message", contentX, y, contentWidth);
         CommitEditBox resetMsgField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, 18,
-                Component.literal("Reset message"));
+                Component.literal("Reset Message"));
         resetMsgField.setMaxLength(100);
         resetMsgField.setValue(cfg.getResetMessageText());
         resetMsgField.setResponder(text -> {

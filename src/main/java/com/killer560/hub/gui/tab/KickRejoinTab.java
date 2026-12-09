@@ -43,6 +43,7 @@ public class KickRejoinTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, ROW));
         y += 20;
         if (cfg.isPartyMessage()) {
+            y = boxLabelAbove(widgets, "Kick Party Message Text", contentX, y, contentWidth);
             CommitEditBox text = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
                     Component.literal("Kick Party Message Text"));
             text.setMaxLength(KickRejoinConfig.MAX_PARTY_TEXT);

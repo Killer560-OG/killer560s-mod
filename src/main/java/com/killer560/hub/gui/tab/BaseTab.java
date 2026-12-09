@@ -46,6 +46,33 @@ public abstract class BaseTab {
         return y + 22;
     }
 
+    /** The visible label of a settings text box, left of it on its row; returns the x the box starts at. Give the box the same
+     *  text as its message, so one tooltip key covers both. */
+    protected static int boxLabel(List<AbstractWidget> widgets, String text, int x, int y, int h) {
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        int w = font.width(text);
+        widgets.add(new net.minecraft.client.gui.components.StringWidget(x, y, w, h, Component.literal(text), font));
+        return x + w + 6;
+    }
+
+    /** Width a number box's "Exact" label takes from the slider beside it. */
+    protected static int exactW() {
+        return net.minecraft.client.Minecraft.getInstance().font.width("Exact") + 4;
+    }
+
+    /** "Exact" left of the number box at boxX that sits beside a slider (which gave up exactW()): the box types the slider's value. */
+    protected static void exactLabel(List<AbstractWidget> widgets, int boxX, int y, int h) {
+        widgets.add(new net.minecraft.client.gui.components.StringWidget(boxX - exactW(), y, exactW() - 4, h,
+                Component.literal("Exact"), net.minecraft.client.Minecraft.getInstance().font));
+    }
+
+    /** The same label on its own line above a box that spans the row; returns the y the box starts at. */
+    protected static int boxLabelAbove(List<AbstractWidget> widgets, String text, int x, int y, int w) {
+        widgets.add(new net.minecraft.client.gui.components.StringWidget(x, y, w, 12, Component.literal(text),
+                net.minecraft.client.Minecraft.getInstance().font));
+        return y + 12;
+    }
+
     protected static SettingsButtonWidget onOffButton(String label, BooleanSupplier get, Consumer<Boolean> set,
             Runnable save, Runnable rebuild, int x, int y, int w, int h) {
         return SettingsButtonWidget.builder(onOff(label, get.getAsBoolean()), btn -> {

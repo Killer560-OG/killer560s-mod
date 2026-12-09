@@ -18,6 +18,7 @@ import java.util.List;
  */
 public class RngMeterTab extends BaseTab {
 
+    private static final String INTERVAL_LABEL = "Price Refresh Interval (minutes)";
     private com.killer560.hub.gui.CommitEditBox intervalField;
 
     public RngMeterTab() {
@@ -51,7 +52,8 @@ public class RngMeterTab extends BaseTab {
                 }).bounds(contentX, y, 260, 20).build());
         y += 26;
 
-        intervalField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 60, 20, Component.literal("Minutes"));
+        int boxX = boxLabel(widgets, INTERVAL_LABEL, contentX, y, 20);
+        intervalField = new CommitEditBox(Minecraft.getInstance().font, boxX, y, 60, 20, Component.literal(INTERVAL_LABEL));
         intervalField.setMaxLength(3);
         intervalField.setValue(String.valueOf(RngMeterConfig.getInstance().getRefreshIntervalMinutes()));
         widgets.add(intervalField);
@@ -63,7 +65,7 @@ public class RngMeterTab extends BaseTab {
                         RngMeterConfig.getInstance().save();
                     } catch (NumberFormatException ignored) {
                     }
-                }).bounds(contentX + 66, y, 70, 20).build();
+                }).bounds(boxX + 66, y, 70, 20).build();
         widgets.add(intervalFieldSet);
         intervalField.pressOnEnter(intervalFieldSet);
         y += 30;

@@ -56,7 +56,7 @@ public class GifPlayerTab extends BaseTab {
         y += 26;
 
         double speedNormalized = (GifPlayerConfig.getInstance().getSpeedMultiplier() - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
-        widgets.add(new ThemedSliderButton(contentX, y, 160, 20, speedText(), speedNormalized) {
+        widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, speedText(), speedNormalized) {
             @Override
             protected void updateMessage() {
                 setMessage(speedText());
@@ -69,6 +69,7 @@ public class GifPlayerTab extends BaseTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
+        exactLabel(widgets, contentX + 166, y, 20);
         CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, 60, 20,
                 Component.literal("Speed"));
         speedField.setMaxLength(8);
@@ -89,7 +90,7 @@ public class GifPlayerTab extends BaseTab {
         speedField.pressOnEnter(speedFieldSet);
         y += 26;
 
-        widgets.add(new ThemedSliderButton(contentX, y, 160, 20, volumeText(), GifPlayerConfig.getInstance().getVolume()) {
+        widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, volumeText(), GifPlayerConfig.getInstance().getVolume()) {
             @Override
             protected void updateMessage() {
                 setMessage(volumeText());
@@ -103,6 +104,7 @@ public class GifPlayerTab extends BaseTab {
                 GifAudioFeature.applyVolume();
             }
         });
+        exactLabel(widgets, contentX + 166, y, 20);
         CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, 60, 20,
                 Component.literal("Volume"));
         volumeField.setMaxLength(8);

@@ -157,6 +157,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                     }).bounds(contentX, y, 220, 20).build());
             y += 24;
             if (TerminalSolverConfig.getInstance().isMelodySendProgress()) {
+                y = boxLabelAbove(widgets, "Melody Message", contentX, y, 220);
                 com.killer560.hub.gui.CommitEditBox msg = new com.killer560.hub.gui.CommitEditBox(net.minecraft.client.Minecraft.getInstance().font, contentX, y, 220, 20,
                         Component.literal("Melody Message"));
                 msg.setMaxLength(120);

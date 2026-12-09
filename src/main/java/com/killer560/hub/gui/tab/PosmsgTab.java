@@ -88,6 +88,7 @@ public class PosmsgTab extends BaseTab {
 
         // The message line first - it's the whole point of the waypoint, so it gets the widest row.
         int msgW = Math.max(1, contentWidth - SET_W - GAP);
+        y = boxLabelAbove(widgets, "Message", contentX, y, contentWidth);
         CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, msgW, ROW,
                 Component.literal("Message"));
         messageField.setMaxLength(100);

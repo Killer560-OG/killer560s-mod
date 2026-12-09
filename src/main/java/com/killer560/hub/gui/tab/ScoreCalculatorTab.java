@@ -55,14 +55,14 @@ public class ScoreCalculatorTab extends BaseTab {
             y += 20;
             widgets.add(toggle("270 Party Message", cfg.isParty270(), v -> cfg.setParty270(v), cfg, contentX, y, colW));
             y += 20;
-            y = textBox(widgets, "270 party message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
+            y = textBox(widgets, "270 Party Message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
             widgets.add(toggle("300 Title", cfg.isTitle300(), v -> cfg.setTitle300(v), cfg, contentX, y, colW));
             widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 300 Title"),
                     btn -> ScoreCalculatorFeature.previewAlert(300)).bounds(col2X, y, colW, 18).build());
             y += 20;
             widgets.add(toggle("300 Party Message", cfg.isParty300(), v -> cfg.setParty300(v), cfg, contentX, y, colW));
             y += 20;
-            y = textBox(widgets, "300 party message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
+            y = textBox(widgets, "300 Party Message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
             return widgets;
         }
 
@@ -118,12 +118,12 @@ public class ScoreCalculatorTab extends BaseTab {
         widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 270 Title"),
                 btn -> ScoreCalculatorFeature.previewAlert(270)).bounds(col2X, y, colW, 18).build());
         y += 20;
-        y = textBox(widgets, "270 title text", cfg.getTitle270Text(), v -> cfg.setTitle270Text(v), cfg, contentX, y, contentWidth);
+        y = textBox(widgets, "270 Title Text", cfg.getTitle270Text(), v -> cfg.setTitle270Text(v), cfg, contentX, y, contentWidth);
         widgets.add(toggle("270 Party Message", cfg.isParty270(), v -> cfg.setParty270(v), cfg, contentX, y, colW));
         widgets.add(SettingsButtonWidget.builder(Component.literal("Send 270 Now"),
                 btn -> ScoreCalculatorFeature.sendParty270Now()).bounds(col2X, y, colW, 18).build());
         y += 20;
-        y = textBox(widgets, "270 party message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
+        y = textBox(widgets, "270 Party Message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
         y += 6;
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "300 Score Alert", false));
@@ -132,12 +132,12 @@ public class ScoreCalculatorTab extends BaseTab {
         widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 300 Title"),
                 btn -> ScoreCalculatorFeature.previewAlert(300)).bounds(col2X, y, colW, 18).build());
         y += 20;
-        y = textBox(widgets, "300 title text", cfg.getTitle300Text(), v -> cfg.setTitle300Text(v), cfg, contentX, y, contentWidth);
+        y = textBox(widgets, "300 Title Text", cfg.getTitle300Text(), v -> cfg.setTitle300Text(v), cfg, contentX, y, contentWidth);
         widgets.add(toggle("300 Party Message", cfg.isParty300(), v -> cfg.setParty300(v), cfg, contentX, y, colW));
         widgets.add(SettingsButtonWidget.builder(Component.literal("Send 300 Now"),
                 btn -> ScoreCalculatorFeature.sendParty300Now()).bounds(col2X, y, colW, 18).build());
         y += 20;
-        y = textBox(widgets, "300 party message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
+        y = textBox(widgets, "300 Party Message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
         y += 6;
 
         widgets.add(toggle("Score Chat Note", cfg.isChatNote(), v -> cfg.setChatNote(v), cfg, contentX, y, colW));
@@ -172,6 +172,7 @@ public class ScoreCalculatorTab extends BaseTab {
 
     private static int textBox(List<AbstractWidget> widgets, String label, String value, Consumer<String> setter,
                                ScoreCalculatorConfig cfg, int x, int y, int w) {
+        y = boxLabelAbove(widgets, label, x, y, w);
         CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, x, y, w, 18, Component.literal(label));
         box.setMaxLength(200);
         box.setValue(value);
@@ -198,7 +199,7 @@ public class ScoreCalculatorTab extends BaseTab {
 
         y += 20;
 
-        return textBox(widgets, label + " message", message, messageSetter, cfg, contentX, y, contentWidth);
+        return textBox(widgets, label + " Message", message, messageSetter, cfg, contentX, y, contentWidth);
     }
 
     private static Component paulLabel(ScoreCalculatorConfig cfg) {

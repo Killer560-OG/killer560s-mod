@@ -54,8 +54,9 @@ public class NameChangerTab extends BaseTab {
         y += 24;
 
         int colorW = 80;
+        y = boxLabelAbove(widgets, "My Display Name", contentX, y, contentWidth);
         CommitEditBox ownField = new CommitEditBox(font, contentX, y, contentWidth - colorW - gap, 18,
-                Component.literal("My display name"));
+                Component.literal("My Display Name"));
         ownField.setMaxLength(64);
         ownField.setValue(cfg.getOwnDisplayName());
         ownField.setHint(Component.literal("§8My display name"));

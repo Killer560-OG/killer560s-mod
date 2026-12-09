@@ -182,8 +182,9 @@ public class LeapMenuTab extends BaseTab {
 
         // Set sits right of the field; the {name} reminder keeps its own line below. The "Leaping To message" label is also the SettingTooltips key.
         int msgW = Math.max(1, width - SET_W - GAP);
+        y = boxLabelAbove(widgets, "Leaping To Message", x, y, width);
         CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, x, y, msgW, ROW,
-                Component.literal("Leaping To message"));
+                Component.literal("Leaping To Message"));
         messageField.setMaxLength(200);
         messageField.setValue(LeapMessageConfig.getInstance().getCustomMessage());
         messageField.setHint(Component.literal("§8{name} = player's IGN"));
