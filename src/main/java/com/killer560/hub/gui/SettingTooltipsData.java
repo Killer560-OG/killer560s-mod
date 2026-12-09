@@ -1268,7 +1268,7 @@ final class SettingTooltipsData {
         d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors.");
         d.put("hide pause menu icons", "Removes the row of small icon buttons (Report Bugs, Give Feedback, Friends, Player Reporting) from the pause menu and closes the gap. Turn it off to get them back.");
         d.put("mods screen", "Lists every mod you have loaded, like Mod Menu: icon, name, version, authors, description and links, with a search box and Configure for mods that have a settings screen.");
-        d.put("auto join skyblock", "Runs /skyblock each time you join Hypixel, unless you send a command first.");
+        d.put("auto join skyblock", "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it.");
         d.put("profile name", "Name for a new settings profile.");
         d.put("show profit", "Whose profit every profit tracker (/profit) counts: This Account (the default) or All Accounts.");
         d.put("profit data", "Shared Across Profiles (the default) shows profit recorded under any mod profile; Per Mod Profile only what the active profile recorded.");

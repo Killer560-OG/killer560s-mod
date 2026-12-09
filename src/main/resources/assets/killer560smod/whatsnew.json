@@ -48,7 +48,8 @@
      "Settings menu: every control that showed no hover text now has a short description of what it does",
      "Water Board Solver: when the board goes wrong (a lever early, late or clicked twice) it now reads the water as it stands, works out the fastest clicks that still finish from there and shows them with their countdowns (\"New plan\" in chat, with how long it takes against a reset); it resets only when nothing finishes faster. Auto Water Board follows the new plan too.",
      "Solver cards: the extra-mark switches now sit inside the Solver Highlight section after its rows instead of above it (Weirdos Show Ruled-Out Chests, Boulder Show All Remaining Clicks, Ice Path Outline Next Stop and Show Silverfish Hitbox, Blaze Show Order Lines and Fill Box).",
-     "Solver cards follow one pattern: Blaze Fill Box and Tic Tac Toe Highlight Style are replaced by the shared Solver Highlight Style (your old setting carries over), and Show Order Lines, Show Prediction, tracers, Current Cell Only, Best Pad Only and Draw Line To Livid now sit inside the Solver Highlight section."
+     "Solver cards follow one pattern: Blaze Fill Box and Tic Tac Toe Highlight Style are replaced by the shared Solver Highlight Style (your old setting carries over), and Show Order Lines, Show Prediction, tracers, Current Cell Only, Best Pad Only and Draw Line To Livid now sit inside the Solver Highlight section.",
+     "Auto Join Skyblock now joins SkyBlock only once when you connect to Hypixel: leaving SkyBlock afterwards (lobby, limbo, another game) no longer sends you back, and a new connection arms it again."
     ]
    }
   ]

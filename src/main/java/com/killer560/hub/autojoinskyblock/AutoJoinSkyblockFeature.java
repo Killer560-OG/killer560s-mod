@@ -19,13 +19,19 @@ public final class AutoJoinSkyblockFeature {
     // volatile: DISCONNECT (cancelPending) runs on the Netty thread, the tick on the render thread
     private static volatile boolean pending = false;
     private static volatile long fireAtMs = -1;
+    // Hypixel switches servers (lobby, limbo, SkyBlock) over one connection and sends a fresh join each time;
+    // only the first join of a connection arms, so leaving SkyBlock never joins it again.
+    private static volatile Object armedConnection;
 
     private AutoJoinSkyblockFeature() {
     }
 
     public static void register() {
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> onJoin(client));
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> cancelPending());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> onJoin(handler.getConnection(), client));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            armedConnection = null;
+            cancelPending();
+        });
         // Fires for ANY outgoing command regardless of source, including our own sendCommand() call
         // below - cancelPending() is called there FIRST, before sendCommand(), so by the time this
         // listener runs for our own command, pending is already false and this is a no-op for it.
@@ -33,14 +39,15 @@ public final class AutoJoinSkyblockFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoJoinSkyblockFeature.tick", AutoJoinSkyblockFeature::tick));
     }
 
-    private static void onJoin(Minecraft client) {
-        if (!AutoJoinSkyblockConfig.getInstance().isEnabled()) {
+    private static void onJoin(Object connection, Minecraft client) {
+        if (!AutoJoinSkyblockConfig.getInstance().isEnabled() || connection == armedConnection) {
             return;
         }
         ServerData server = client.getCurrentServer();
         if (server == null || server.ip == null || !server.ip.toLowerCase(Locale.US).contains("hypixel.net")) {
             return;
         }
+        armedConnection = connection;
         pending = true;
         fireAtMs = System.currentTimeMillis() + DELAY_MS;
     }
