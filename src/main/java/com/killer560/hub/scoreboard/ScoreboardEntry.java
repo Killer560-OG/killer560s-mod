@@ -238,10 +238,10 @@ public enum ScoreboardEntry {
         @Override
         boolean showIsland() { return !inIsland("Catacombs", "Kuudra"); }
     },
-    COPPER("Copper", true, ScoreboardPattern.COPPER) {
+    COPPER("Brass", true, ScoreboardPattern.COPPER) {
         @Override
         List<ScoreboardLine> lines(CustomScoreboardConfig cfg) {
-            return number(cfg, "Copper", "copper", ChunkedStat.COPPER.raw(), "§c");
+            return number(cfg, "Brass", "copper", ChunkedStat.COPPER.raw(), "§c");
         }
 
         @Override

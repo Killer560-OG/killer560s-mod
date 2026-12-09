@@ -41,7 +41,7 @@ public enum ChunkedStat {
         @Override
         String raw() { return group(ScoreboardPattern.BITS, sidebar(), "amount"); }
     },
-    COPPER("Copper", ScoreboardEntry.COPPER, "§c") {
+    COPPER("Brass", ScoreboardEntry.COPPER, "§c") {
         @Override
         String raw() {
             String copper = group(ScoreboardPattern.COPPER, sidebar(), "copper");
