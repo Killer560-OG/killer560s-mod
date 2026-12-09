@@ -217,6 +217,9 @@ public final class AutoUltFeature {
             return;
         }
         String low = lowTeammate(client);
+        if (low == null && !client.player.isDeadOrDying() && com.killer560.hub.dungeonalerts.LowHealthAlert.selfLow()) {
+            low = "you";
+        }
         if (low == null) {
             return;
         }
@@ -224,7 +227,7 @@ public final class AutoUltFeature {
         wishBlockedUntilMs = now + COOLDOWN_REPLY_MS; // one attempt, then only Hypixel's answer frees it
         wishesSent++;
         CheatUtils.LOGGER.info("[AutoUlt] Wish on Clear queued: {} is low", low);
-        pendingUltTrigger = "Wish: " + low + " is low";
+        pendingUltTrigger = "Wish: " + low + (low.equals("you") ? " are low" : " is low");
         pendingUltTicksLeft = ULT_GATE_BUDGET_TICKS;
     }
 
@@ -258,6 +261,9 @@ public final class AutoUltFeature {
         }
         if (tabClass == null) {
             tabClass = scanTabClass(Minecraft.getInstance());
+            if (tabClass != null) {
+                CheatUtils.LOGGER.info("[AutoUlt] tab class: null -> {}", tabClass);
+            }
         }
         return tabClass;
     }

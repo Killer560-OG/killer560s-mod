@@ -21,6 +21,6 @@ public final class AutoUltModule implements ModModule {
         ctx.tooltip("auto ult/healer", "Auto Ult fires while you are playing Healer (on by default). Wish On Clear needs it too.");
         ctx.tooltip("auto ult/archer", "Auto Ult fires while you are playing Archer.");
         ctx.tooltip("auto ult/berserker", "Auto Ult fires while you are playing Berserker.");
-        ctx.tooltip("auto ult/wish on clear", "Healer only: during the clear, uses Wish when a teammate's health on the sidebar turns red. It tries once, then waits for Hypixel to say Wish is ready again (or for the cooldown Hypixel names), so it never keeps trying while Wish is on cooldown.");
+        ctx.tooltip("auto ult/wish on clear", "Healer only: during the clear, uses Wish when a teammate's health on the sidebar turns red, or your own falls under 30%. It tries once, then waits for Hypixel to say Wish is ready again (or for the cooldown Hypixel names), so it never keeps trying while Wish is on cooldown.");
     }
 }

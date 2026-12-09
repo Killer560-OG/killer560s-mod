@@ -37,11 +37,18 @@ public final class LowHealthAlert {
 
     static void tick(Minecraft client) {
         DungeonAlertsConfig cfg = DungeonAlertsConfig.getInstance();
-        if (!cfg.isLowHealthEnabled() || client.player == null || !DungeonState.isInDungeon()
-                || !com.killer560.hub.util.SkyblockGate.allows()) {
+        if (client.player == null || !DungeonState.isInDungeon() || !com.killer560.hub.util.SkyblockGate.allows()) {
             wasTier.clear();
             dirty = true;
             clearSelf();
+            return;
+        }
+        if (!cfg.isLowHealthEnabled()) {
+            // The reading stays: Auto Ult's Wish On Clear reads {@link #selfLow()} with this alert off.
+            wasTier.clear();
+            dirty = true;
+            selfDirty = false;
+            selfTier = 0;
             return;
         }
         if (selfDirty) {
@@ -85,7 +92,7 @@ public final class LowHealthAlert {
     /** Fractions of max health under which your own health is "low" (red tier) and "getting low" (yellow tier). */
     static final double SELF_LOW = 0.3, SELF_GETTING_LOW = 0.5;
     /** Your own health from the action bar (set by {@link #onSelfHealth}, read on the client tick). */
-    private static volatile long selfCur = -1, selfMax = -1;
+    private static volatile long selfCur = -1, selfMax = -1, selfAtMs;
     private static volatile boolean selfDirty;
     private static int selfTier;
 
@@ -93,6 +100,7 @@ public final class LowHealthAlert {
     public static void onSelfHealth(long cur, long max) {
         selfCur = cur;
         selfMax = max;
+        selfAtMs = System.currentTimeMillis();
         selfDirty = true;
     }
 
@@ -148,6 +156,12 @@ public final class LowHealthAlert {
         dirty = true;
         wasTier.clear();
         clearSelf();
+    }
+
+    /** Your own health from the action bar (a reading under 5 s old) is under the red tier ({@link #SELF_LOW}). */
+    public static boolean selfLow() {
+        long cur = selfCur, max = selfMax;
+        return cur > 0 && max > 0 && (double) cur / max < SELF_LOW && System.currentTimeMillis() - selfAtMs < 5000;
     }
 
     /** For the testkit: alert sounds played since the client started. */
