@@ -45,7 +45,8 @@
      "Every menu card now uses the same row spacing: setting rows are the same height and the same distance apart, and section headers have the same size and gaps on every card.",
      "Maxor Aggro Sphere now shows when you are alone in the fight (solo or the dungeon sim) and has its own card in the Dungeon menu instead of sitting inside Maxor's Crystals.",
      "Auto Arrow Align: the Trigger Bot and Aura settings now sit under their own Trigger Bot Settings and Aura Settings headers.",
-     "Settings menu: every control that showed no hover text now has a short description of what it does"
+     "Settings menu: every control that showed no hover text now has a short description of what it does",
+     "Water Board Solver: when the board goes wrong (a lever early, late or clicked twice) it now reads the water as it stands, works out the fastest clicks that still finish from there and shows them with their countdowns (\"New plan\" in chat, with how long it takes against a reset); it resets only when nothing finishes faster. Auto Water Board follows the new plan too."
     ]
    }
   ]

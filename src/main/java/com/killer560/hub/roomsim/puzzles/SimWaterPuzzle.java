@@ -164,19 +164,6 @@ public final class SimWaterPuzzle {
     private static final int BOARD_MIN_Y = 58;
     private static final int BOARD_MAX_Y = 90;
 
-    /** Which lever an ore block on the board belongs to. The lapis slot is in no lever's list. */
-    private static LeverBlock leverForOre(BlockState state) {
-        if (state.is(Blocks.COAL_BLOCK)) return LeverBlock.COAL;
-        if (state.is(Blocks.GOLD_BLOCK)) return LeverBlock.GOLD;
-        if (state.is(Blocks.QUARTZ_BLOCK)) return LeverBlock.QUARTZ;
-        if (state.is(Blocks.DIAMOND_BLOCK)) return LeverBlock.DIAMOND;
-        if (state.is(Blocks.EMERALD_BLOCK)) return LeverBlock.EMERALD;
-        if (state.is(Blocks.TERRACOTTA)) {
-            return LeverBlock.CLAY;   // "hardened_clay" in the solution file's own spelling
-        }
-        return null;
-    }
-
     /** Reads the room's piston board into {@link #GATES}. Server thread, at arm time. */
     private static void readBoard(ServerLevel level) {
         GATES.clear();
@@ -199,7 +186,7 @@ public final class SimWaterPuzzle {
                 boolean out = atFace.is(Blocks.PISTON_HEAD);
                 BlockState ore = out ? level.getBlockState(behind) : atFace;
                 BlockPos power = at(x, y, BOARD_POWER_Z);
-                LeverBlock lever = leverForOre(ore);
+                LeverBlock lever = WaterBoards.leverForOre(ore);
                 boolean waterGate = lever == null && ore.is(Blocks.LAPIS_BLOCK);
                 if (lever == null && !waterGate) {
                     continue;   // a cell the capture never read
@@ -347,6 +334,11 @@ public final class SimWaterPuzzle {
         int step = JUDGE_STEP.take();
         if (!isArmed() || !SimState.canAct(client)) return;
         tickCounter += step;
+        if (judgeByWater) {
+            MinecraftServer server = client.getSingleplayerServer();
+            if (step > 0 && server != null && hasWater && !complete) server.execute(() -> judgeWater(server.overworld()));
+            return;
+        }
         Long due = WOOL_DUE.peekFirst();
         if (due != null && tickCounter >= due) {
             WOOL_DUE.pollFirst();
@@ -755,6 +747,7 @@ public final class SimWaterPuzzle {
      * means that fraction of the colors have had water, nearest the entrance first. Recomputed each time, so a restart needs no undo.
      */
     private static void syncWool(MinecraftServer server) {
+        if (judgeByWater) return; // the real water moves the wool (judgeWater)
         List<WoolColor> colours = board;
         int total = timed.size();
         int shouldBeOpen = total == 0 ? colours.size()
@@ -968,8 +961,40 @@ public final class SimWaterPuzzle {
         forcedSlots = slots;
     }
 
+    private static volatile boolean judgeByWater;
+
+    /**
+     * Testkit: the wool moves when the real water reaches a color's outlet, not by the bundled times, so a board finished
+     * with other clicks than the bundled ones is solved too. Server thread.
+     */
+    private static void judgeWater(ServerLevel level) {
+        if (level == null || complete) return;
+        List<WoolColor> colours = board;
+        boolean all = !colours.isEmpty();
+        for (WoolColor colour : colours) {
+            if (openColours.contains(colour)) continue;
+            BlockPos outlet = at(colour.outletX, 58, BOARD_BEHIND_Z);
+            if (outlet != null && level.getFluidState(outlet).is(net.minecraft.tags.FluidTags.WATER)) {
+                openColours.add(colour);
+                setWool(level, colour, false);
+                LOGGER.info("Sim Water Board: water reached the {} outlet", colour);
+            } else {
+                all = false;
+            }
+        }
+        if (all) {
+            complete = true;
+            ModChat.send("Sim", ModChat.good("Water Board"), ModChat.text(" solved."));
+        }
+    }
+
+    public static void judgeByWaterForTest(boolean on) {
+        judgeByWater = on;
+    }
+
     /** Testkit: back to the room's own board, nothing spoiled. */
     public static void clearForTest() {
+        judgeByWater = false;
         forcedBoard = -1;
         forcedSlots = null;
         spoilLeft = 0;

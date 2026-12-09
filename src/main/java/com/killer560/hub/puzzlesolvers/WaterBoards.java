@@ -15,12 +15,15 @@ public final class WaterBoards {
 
     /** The five wool colors, in the order their indices are written into the solution key. {@code z} is the room-relative z of the color's column. */
     public enum WoolColor {
-        PURPLE(19), ORANGE(18), BLUE(17), GREEN(16), RED(15);
+        PURPLE(19, 24), ORANGE(18, 20), BLUE(17, 15), GREEN(16, 10), RED(15, 6);
 
         final int z;
+        /** Room-relative x of the color's outlet on the board's bottom row (y 58, z 26): water there moves its wool. */
+        public final int outletX;
 
-        WoolColor(int z) {
+        WoolColor(int z, int outletX) {
             this.z = z;
+            this.outletX = outletX;
         }
 
         /** Room-relative z of this color's column, for the sim's practice copy of the board. */
@@ -61,6 +64,19 @@ public final class WaterBoards {
     }
 
     /** One of the four blocks that say which board layout is active; tested in the solver's scan order. Published so the sim's practice copy reads the same markers. */
+    /** Which lever an ore block on the board belongs to. The lapis slot is in no lever's list. */
+    public static LeverBlock leverForOre(net.minecraft.world.level.block.state.BlockState state) {
+        if (state.is(Blocks.COAL_BLOCK)) return LeverBlock.COAL;
+        if (state.is(Blocks.GOLD_BLOCK)) return LeverBlock.GOLD;
+        if (state.is(Blocks.QUARTZ_BLOCK)) return LeverBlock.QUARTZ;
+        if (state.is(Blocks.DIAMOND_BLOCK)) return LeverBlock.DIAMOND;
+        if (state.is(Blocks.EMERALD_BLOCK)) return LeverBlock.EMERALD;
+        if (state.is(Blocks.TERRACOTTA)) {
+            return LeverBlock.CLAY;   // "hardened_clay" in the solution file's own spelling
+        }
+        return null;
+    }
+
     public record IdentifierMarker(int x, int y, int z, net.minecraft.world.level.block.Block block,
                                    int identifier) {
     }

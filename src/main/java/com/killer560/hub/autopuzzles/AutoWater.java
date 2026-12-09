@@ -466,6 +466,7 @@ public final class AutoWater {
     /** Resets of a failed board this visit before the auto gives up on it. */
     static final int MAX_RECOVERIES = 2;
     private static int recoverySeen;
+    private static int planSeen;
     private static int recoveryTries;
 
     /**
@@ -473,6 +474,14 @@ public final class AutoWater {
      * reset levers up to {@link #MAX_RECOVERIES} times a visit, then stop for this room. True while the water drains.
      */
     private static boolean recovery(Minecraft client) {
+        int plan = WaterSolverFeature.planSerial();
+        if (plan != planSeen) {
+            planSeen = plan; // the board went off its plan and the solver made a new one: its clicks come next
+            atChest = false;
+            CHEST.reset(client);
+            WaterGates.disarm();
+            LOGGER.info("[AutoPuzzles] Water: the solver made a new plan - clicking it");
+        }
         int serial = WaterSolverFeature.recoverySerial();
         if (serial != recoverySeen) {
             recoverySeen = serial;
@@ -534,6 +543,7 @@ public final class AutoWater {
 
     private static void reset(Minecraft client) {
         recoverySeen = WaterSolverFeature.recoverySerial();
+        planSeen = WaterSolverFeature.planSerial();
         recoveryTries = 0;
         loggedWait = null;
         REPOSITION.cancel(client);
