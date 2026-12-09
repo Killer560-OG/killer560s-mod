@@ -73,6 +73,9 @@ public final class HypixelMarketPrices {
         return pool;
     }
 
+    /** The one price feed every feature reads. */
+    public static final HypixelMarketPrices SHARED = new HypixelMarketPrices();
+
     private volatile boolean refreshing = false;
     private volatile long lastRefreshedAtMs = 0;
     private volatile String lastError = null;

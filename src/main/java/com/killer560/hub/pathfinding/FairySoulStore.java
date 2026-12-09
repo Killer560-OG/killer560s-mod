@@ -155,7 +155,7 @@ public final class FairySoulStore {
     }
 
     /** Moves anything logged before the profile name was known onto the real profile. */
-    static synchronized void onProfileChanged(String oldKey, String newKey, String name, String id) {
+    public static synchronized void onProfileChanged(String oldKey, String newKey, String name, String id) {
         if (!loaded) {
             load();
         }

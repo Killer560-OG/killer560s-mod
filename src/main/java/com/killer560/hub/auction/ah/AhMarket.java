@@ -145,7 +145,7 @@ public final class AhMarket {
         }
         stats = Map.copyOf(out);
         petBins = indexPets(listings);
-        com.killer560.hub.pricetooltip.PriceTooltipFeature.invalidate();
+        com.killer560.hub.auction.MarketHooks.pricesChanged.run();
         saveIfDue(now);
     }
 
@@ -209,7 +209,7 @@ public final class AhMarket {
     /** Testkit: index {@code listings} as a scan would (pets only, no stats, history or disk); empty clears them. */
     public static void setPetListingsForTest(List<AuctionListing> listings) {
         petBins = indexPets(listings);
-        com.killer560.hub.pricetooltip.PriceTooltipFeature.invalidate();
+        com.killer560.hub.auction.MarketHooks.pricesChanged.run();
     }
 
     private static void addHourly(String id, long now, long price) {

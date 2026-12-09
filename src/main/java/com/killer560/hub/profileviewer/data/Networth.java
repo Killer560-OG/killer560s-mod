@@ -21,7 +21,7 @@ import java.util.Map;
 
 /**
  * Networth estimate in skyblock-pv's category split. Every stack is valued by the Price Tooltip's Est. Item Value calculator (in its
- * Value Mode, so both show one number) times the count; an item with no base price falls back to the Bazaar price from RngMeterEngine.PRICES,
+ * Value Mode, so both show one number) times the count; an item with no base price falls back to the Bazaar price from the shared price feed,
  * else the lowest BIN. A second non-cosmetic total (see isCosmeticItem) comes from the same pass.
  */
 public final class Networth {
@@ -329,7 +329,7 @@ public final class Networth {
         String key = id.toUpperCase(Locale.ROOT);
         if (PriceData.pricing() != PriceData.Pricing.ITEM_VALUE) return PriceData.unitPrice(key);
         try {
-            Long bz = com.killer560.hub.rngmeter.RngMeterEngine.PRICES.getPrice(
+            Long bz = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(
                     new com.killer560.hub.rngmeter.RngItem("", "", key, com.killer560.hub.rngmeter.RngSource.BAZAAR, 0, false));
             if (bz != null && bz > 0) return bz;
         } catch (Throwable ignored) {
@@ -340,7 +340,7 @@ public final class Networth {
 
     public static int bazaarCount() {
         try {
-            return com.killer560.hub.rngmeter.RngMeterEngine.PRICES.getBazaarPriceCount();
+            return com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getBazaarPriceCount();
         } catch (Throwable t) {
             return 0;
         }

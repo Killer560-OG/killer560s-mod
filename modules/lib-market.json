@@ -1,0 +1,33 @@
+{
+  "id": "lib-market",
+  "name": "Market Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "auction/AuctionHouseApi",
+      "auction/AuctionListing",
+      "auction/ah/AhMarket",
+      "auction/BoosterCookie",
+      "auction/BazaarOrderParser",
+      "auction/BazaarOrders",
+      "auction/MarketHooks",
+      "scoreboard/ScoreboardExtraData",
+      "croesus/DungeonChestValuer",
+      "pricetooltip/ItemValueCalc",
+      "profileviewer/data/Networth",
+      "pathfinding/ProfileTracker"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social"
+  ],
+  "strict": true
+}

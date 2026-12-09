@@ -792,7 +792,7 @@ public enum ScoreboardEntry {
     }
 
     /** Mithril/Gemstone/Glacite powder currently available (tab widget first, then sidebar), -1 when unseen. */
-    static long[] powderAmounts() {
+    public static long[] powderAmounts() {
         String[] names = ScoreboardExtraData.POWDER_TYPES;
         long[] out = {-1L, -1L, -1L};
         List<Integer> widget = ScoreboardData.tabWidget(ScoreboardPattern.TAB_POWDERS);

@@ -70,7 +70,7 @@ public final class ProfileTracker {
         if (clean.isEmpty() || clean.equalsIgnoreCase(profileName)) return;
         String previousKey = key();
         profileName = clean;
-        FairySoulStore.onProfileChanged(previousKey, key(), profileName, profileId);
+        com.killer560.hub.auction.MarketHooks.profileChanged.changed(previousKey, key(), profileName, profileId);
     }
 
     public static void onWorldChange() {

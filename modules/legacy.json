@@ -21,8 +21,7 @@
       "gui/profit/ProfitSources",
       "interop/ModConflictWarnings",
       "interop/SharingDefaults",
-      "profileviewer/data/AccessoryBagView",
-      "profileviewer/data/Networth"
+      "profileviewer/data/AccessoryBagView"
     ]
   },
   "requires": [
@@ -31,6 +30,7 @@
     "lib-items",
     "lib-social",
     "lib-movement",
+    "lib-market",
     "modlist",
     "quiver",
     "windowlayout"

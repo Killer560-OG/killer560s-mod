@@ -50,7 +50,7 @@ public final class ScoreboardExtraData {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-customscoreboard");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path DATA_PATH = CustomScoreboardConfig.DATA_DIR.resolve("data.json");
+    private static final Path DATA_PATH = com.killer560.hub.util.ModPaths.config("killer560smod-customscoreboard").resolve("data.json");
     private static final URI ELECTION_URI = ModNet.uri("hypixel", "https://api.hypixel.net/v2/resources/skyblock/election");
 
     private static final long SKYBLOCK_EPOCH_MS = 1559829300000L;
@@ -167,8 +167,7 @@ public final class ScoreboardExtraData {
                     tickCounter = 0;
                     readInventory(client.player);
                 }
-                CustomScoreboardConfig cfg = CustomScoreboardConfig.getInstance();
-                if (cfg.isEntryEnabled(ScoreboardEntry.MAYOR)) {
+                if (com.killer560.hub.auction.MarketHooks.mayorShown.getAsBoolean()) {
                     maybeFetchElection();
                 }
             } catch (RuntimeException e) {
@@ -184,7 +183,7 @@ public final class ScoreboardExtraData {
 
     /** Bits gained on the sidebar come out of "Bits Available" (claimed from the cookie buff). */
     private static void trackBits() {
-        String raw = ChunkedStat.BITS.raw();
+        String raw = com.killer560.hub.auction.MarketHooks.bitsRaw.get();
         if (raw == null) return;
         long bits = parseLong(raw);
         if (bits < 0) return;
@@ -198,7 +197,7 @@ public final class ScoreboardExtraData {
     /** Powder gained while mining raises the total; spending it in the tree doesn't. */
     private static void trackPowder() {
         if (!ScoreboardData.inIsland("Dwarven Mines", "Crystal Hollows", "Mineshaft")) return;
-        long[] current = ScoreboardEntry.powderAmounts();
+        long[] current = com.killer560.hub.auction.MarketHooks.powder.get();
         for (int i = 0; i < POWDER_TYPES.length; i++) {
             if (current[i] < 0) continue;
             if (lastPowder[i] >= 0 && current[i] > lastPowder[i] && powderTotal[i] >= 0) {

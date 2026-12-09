@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Under the hood: etherwarp planning, Short Walk, Zero Ping Etherwarp and Blink Charge now live in one movement library that names no feature, another step toward picking your own features; nothing changes in game.",
-     "Party Finder Overlay: the Catacombs level now counts past 50 (200M XP a level, as the Profile Viewer does) instead of stopping at 50; stats saved by older versions are fetched again."
+     "Party Finder Overlay: the Catacombs level now counts past 50 (200M XP a level, as the Profile Viewer does) instead of stopping at 50; stats saved by older versions are fetched again.",
+     "Under the hood: Auction House, Bazaar, chest value, networth and scoreboard data now live in one market library that names no feature, another step toward picking your own features; nothing changes in game."
     ]
    }
   ]

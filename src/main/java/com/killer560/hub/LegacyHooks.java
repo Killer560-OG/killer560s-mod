@@ -24,6 +24,7 @@ final class LegacyHooks {
         LegacyItemHooks.install();
         LegacySocialHooks.install();
         LegacyMovementHooks.install();
+        LegacyMarketHooks.install();
         LegacyActivities.install();
         LegacyAutoHooks.install();
         com.killer560.hub.playerstats.StatsHudImpl.install();

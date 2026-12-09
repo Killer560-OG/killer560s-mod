@@ -2,7 +2,8 @@ package com.killer560.hub.croesus;
 
 import com.google.gson.JsonParser;
 import com.killer560.hub.rngmeter.RngItemNames;
-import com.killer560.hub.rngmeter.RngMeterEngine;
+import com.killer560.hub.auction.MarketHooks;
+import com.killer560.hub.rngmeter.HypixelMarketPrices;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +23,7 @@ import java.util.regex.Pattern;
 
 /**
  * Values dungeon reward chests from the menus' own lore: titles, chest lore (Contents / Cost / Dungeon Chest Key / Already
- * opened!), reward line formats, and slot 31 as the claim button. Prices come ONLY from {@link RngMeterEngine#PRICES}.
+ * opened!), reward line formats, and slot 31 as the claim button. Prices come ONLY from {@link HypixelMarketPrices#SHARED}.
  */
 public final class DungeonChestValuer {
 
@@ -156,7 +157,7 @@ public final class DungeonChestValuer {
     }
 
     public static boolean pricesReady() {
-        return RngMeterEngine.PRICES.getBazaarPriceCount() > 0;
+        return HypixelMarketPrices.SHARED.getBazaarPriceCount() > 0;
     }
 
     /** Values a chest from its lore alone - the Croesus run view's chest heads, and the open-chest button. */
@@ -354,7 +355,7 @@ public final class DungeonChestValuer {
         if (essence.matches()) {
             String id = "ESSENCE_" + essence.group(1).toUpperCase(Locale.US);
             int amount = (int) parseLong(essence.group(2));
-            if (!CroesusConfig.getInstance().isIncludeEssence()) {
+            if (!MarketHooks.chestEssence.getAsBoolean()) {
                 return new PricedItem(line, id, amount, null, true);
             }
             return new PricedItem(line, id, amount, price(line, id), false);
@@ -413,9 +414,9 @@ public final class DungeonChestValuer {
         return new PricedItem(name, id, amount, price(name, id), false);
     }
 
-    /** Croesus's own {@link CroesusConfig.PriceMode} (Bazaar insta-sell or sell offer, AH lowest BIN otherwise). */
+    /** Croesus's own price mode (Bazaar insta-sell or sell offer, AH lowest BIN otherwise). */
     private static Long price(String name, String id) {
-        return RngMeterEngine.PRICES.getPrice(id, CroesusConfig.getInstance().getPriceMode().sellOffer());
+        return HypixelMarketPrices.SHARED.getPrice(id, MarketHooks.chestSellOffer.getAsBoolean());
     }
 
     /** Same bare-vs-ULTIMATE_ Bazaar existence check as RngMeterOverlay.resolveEnchantId (some ultimates show without "Ultimate "). */
@@ -427,7 +428,7 @@ public final class DungeonChestValuer {
         String snake = snake(enchantName).replace("-", "_");
         String bare = "ENCHANTMENT_" + snake + "_" + tier;
         String ultimate = ("ENCHANTMENT_ULTIMATE_" + snake + "_" + tier).replace("ULTIMATE_ULTIMATE_", "ULTIMATE_");
-        if (!RngMeterEngine.PRICES.hasBazaarProduct(bare) && RngMeterEngine.PRICES.hasBazaarProduct(ultimate)) {
+        if (!HypixelMarketPrices.SHARED.hasBazaarProduct(bare) && HypixelMarketPrices.SHARED.hasBazaarProduct(ultimate)) {
             return ultimate;
         }
         return bare;

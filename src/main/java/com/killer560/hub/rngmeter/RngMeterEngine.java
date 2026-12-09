@@ -7,7 +7,7 @@ import java.util.function.Predicate;
 /** Shared price cache so re-opening the screen does not refetch. */
 public final class RngMeterEngine {
 
-    public static final HypixelMarketPrices PRICES = new HypixelMarketPrices();
+    public static final HypixelMarketPrices PRICES = HypixelMarketPrices.SHARED;
 
     private RngMeterEngine() {
     }

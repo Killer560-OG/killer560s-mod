@@ -114,6 +114,11 @@ public enum ChunkedStat {
     /** The unformatted value as the sidebar / tab list shows it, or null when absent. */
     abstract String raw();
 
+    /** The sidebar's Bits value, or null. */
+    public static String bitsRaw() {
+        return BITS.raw();
+    }
+
     private String lastRaw;
     private String lastIsland;
     private long lastAtMs;

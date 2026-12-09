@@ -385,3 +385,17 @@ descriptor claims it; a core tab that names a feature class shows up as `core ->
 
 Still missing in a jar without legacy: the `/killer560` command (Command Prefix is a feature), the Edit HUD key, and
 the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme page). Testkit 1206-core-menu.
+
+## Market library (lib-market, libmarket-1206)
+
+`modules/lib-market.json` (library, legit, strict, requires core, lib-dungeon, lib-items and lib-social) owns the market
+core the AH, Bazaar, flipper, chest value, Croesus, Profile Viewer and scoreboard features share: `AuctionHouseApi`,
+`AuctionListing`, `AhMarket`, `BoosterCookie`, `BazaarOrderParser`, `BazaarOrders`, `ScoreboardExtraData` (cookie, bits,
+powder, mayor), `DungeonChestValuer`, `ItemValueCalc`, `Networth` and `ProfileTracker` (the SkyBlock profile name).
+`HypixelMarketPrices.SHARED` (lib-items) is the one price feed; `RngMeterEngine.PRICES` is the same object.
+
+Hooks, all in `auction/MarketHooks`, set in `LegacyMarketHooks.install()` (from `LegacyHooks.install()`), each neutral
+without it: `pricesChanged` (Price Tooltip's cache), `chestEssence` and `chestSellOffer` (Croesus's settings),
+`mayorShown`, `bitsRaw` and `powder` (the custom scoreboard's Mayor line and sidebar reads), `profileChanged`
+(the fairy soul store). Testkit
+1206-modules-libmarket, 1206-libmarket-only-boot (`-Pmodules=lib-market`).
