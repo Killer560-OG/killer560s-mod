@@ -36,7 +36,7 @@ public abstract class ZpewCameraMixin {
     private void killer560smod$zpewCamera(float partialTicks, CallbackInfo ci) {
         try {
             Vec3 vanilla = position();
-            Vec3 drawn = ZeroPingEtherwarp.cameraPosition(entity(), isDetached(), vanilla);
+            Vec3 drawn = ZeroPingEtherwarp.cameraPosition(entity(), isDetached(), vanilla, partialTicks);
             if (drawn != vanilla) {
                 setPosition(drawn);
             }

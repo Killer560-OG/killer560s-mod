@@ -950,7 +950,7 @@ public final class ZeroPingEtherwarp {
     // ---- the camera (render thread, every frame) --------------------------------------------------------------
 
     /** {@code mixin/ZpewCameraMixin}: where to draw from this frame, or {@code vanilla} when nothing is pending. */
-    public static Vec3 cameraPosition(Entity cameraEntity, boolean detached, Vec3 vanilla) {
+    public static Vec3 cameraPosition(Entity cameraEntity, boolean detached, Vec3 vanilla, float partialTicks) {
         pollClicks();
         if (!on() || detached) return vanilla;
         Minecraft mc = Minecraft.getInstance();
@@ -965,9 +965,10 @@ public final class ZeroPingEtherwarp {
             return vanilla;
         }
         cameraFrames++;
-        // The eye at the predicted landing, at his current eye height (sneaking or not).
+        // The eye at the predicted landing, at the eye height vanilla's camera draws this frame: it glides between sneaking
+        // and standing, so the pose's instant height would jump on uncrouch and again when the warp lands.
         Vec3 landing = last.landing();
-        return new Vec3(landing.x, landing.y + player.getEyeHeight(), landing.z);
+        return new Vec3(landing.x, landing.y + vanilla.y - player.getPosition(partialTicks).y, landing.z);
     }
 
     /** Show Player At Landing ({@code mixin/ZpewModelMixin}, render thread): where to draw the own model, or null. */
