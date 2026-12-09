@@ -41,6 +41,7 @@ public final class ChatTidyConfig {
     private boolean hideMiningReminders = true;
     private boolean hideSackMessages = true;
     private boolean hideAlreadyLooted = true;
+    private boolean hideUnknownCommand = true;
     // Dungeon pack: each hides one family of dungeon chat, only while in a dungeon (ChatTidy).
     private boolean hideBossDialogue = false;
     private boolean hideMort = false;
@@ -91,6 +92,7 @@ public final class ChatTidyConfig {
                 cfg.hideMiningReminders = ConfigJson.getBool(obj, "hideMiningReminders", true);
                 cfg.hideSackMessages = ConfigJson.getBool(obj, "hideSackMessages", true);
                 cfg.hideAlreadyLooted = ConfigJson.getBool(obj, "hideAlreadyLooted", true);
+                cfg.hideUnknownCommand = ConfigJson.getBool(obj, "hideUnknownCommand", true);
                 cfg.hideBossDialogue = ConfigJson.getBool(obj, "hideBossDialogue", false);
                 cfg.hideMort = ConfigJson.getBool(obj, "hideMort", false);
                 cfg.hideBlessings = ConfigJson.getBool(obj, "hideBlessings", false);
@@ -155,6 +157,7 @@ public final class ChatTidyConfig {
         obj.addProperty("hideMiningReminders", hideMiningReminders);
         obj.addProperty("hideSackMessages", hideSackMessages);
         obj.addProperty("hideAlreadyLooted", hideAlreadyLooted);
+        obj.addProperty("hideUnknownCommand", hideUnknownCommand);
         obj.addProperty("hideBossDialogue", hideBossDialogue);
         obj.addProperty("hideMort", hideMort);
         obj.addProperty("hideBlessings", hideBlessings);
@@ -256,6 +259,18 @@ public final class ChatTidyConfig {
 
     public void setHideAlreadyLooted(boolean v) {
         hideAlreadyLooted = v;
+    }
+
+    public boolean isHideUnknownCommand() {
+        return on(hideUnknownCommand);
+    }
+
+    public boolean getHideUnknownCommandRaw() {
+        return hideUnknownCommand;
+    }
+
+    public void setHideUnknownCommand(boolean v) {
+        hideUnknownCommand = v;
     }
 
     public boolean isHideUselessMessages() {

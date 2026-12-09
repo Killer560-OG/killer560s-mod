@@ -55,6 +55,8 @@ public class ChatHiderTab extends BaseTab {
                 "Hide Sack Messages", cfg::getHideSackMessagesRaw, cfg::setHideSackMessages);
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Already Looted Chests", cfg::getHideAlreadyLootedRaw, cfg::setHideAlreadyLooted);
+        toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
+                "Hide Unknown Command Message", cfg::getHideUnknownCommandRaw, cfg::setHideUnknownCommand);
 
         // Dungeon pack: each only acts inside a dungeon.
         header(widgets, contentX, contentWidth, y, "Dungeons");

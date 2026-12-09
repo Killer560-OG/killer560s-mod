@@ -152,10 +152,11 @@ public final class ChatTidy {
         boolean mining = cfg.isHideMiningReminders();
         boolean sacks = cfg.isHideSackMessages();
         boolean looted = cfg.isHideAlreadyLooted();
+        boolean unknown = cfg.isHideUnknownCommand();
         boolean uncovered = com.killer560.hub.util.MiningHooks.hideTreasureUncovered.getAsBoolean();
         boolean useless = cfg.isHideUselessMessages();
         boolean custom = cfg.hidesAnyCustom();
-        if (!damage && !dungeon && !mining && !sacks && !uncovered && !looted && !useless && !custom) {
+        if (!damage && !dungeon && !mining && !sacks && !uncovered && !looted && !unknown && !useless && !custom) {
             return false;
         }
         String plain = ChatObserver.strip(message);
@@ -169,6 +170,10 @@ public final class ChatTidy {
             return true;
         }
         if ((mining || sacks || uncovered || looted) && isMiningNoise(plain, mining, sacks, uncovered, looted)) {
+            hidden++;
+            return true;
+        }
+        if (unknown && UNKNOWN_COMMAND.matcher(plain).matches()) {
             hidden++;
             return true;
         }
@@ -202,6 +207,8 @@ public final class ChatTidy {
     /** "[Sacks] +136 items. (Last 7s.)", "-N items" and the combined "+N items, -N items" form. */
     static final Pattern SACKS = Pattern.compile(
             "^\\[Sacks\\] (?:\\+[\\d,]{1,12} items?(?:, -[\\d,]{1,12} items?)?|-[\\d,]{1,12} items?)\\. \\(Last \\d{1,5}s\\.\\)$");
+    /** Hypixel's reply to a mistyped command; it quotes what was typed, so it is never a chat line. */
+    static final Pattern UNKNOWN_COMMAND = Pattern.compile("^Unknown command\\. Type \"/help\" for help\\. \\(.{1,260}\\)$");
     static final Pattern LOOTED = Pattern.compile("^This chest has already been looted\\.$");
     static final Pattern UNCOVERED = Pattern.compile("^You uncovered a treasure chest!$");
 
