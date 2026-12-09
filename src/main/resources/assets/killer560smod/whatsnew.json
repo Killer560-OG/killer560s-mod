@@ -17,7 +17,8 @@
      "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time and range that updates on every kill and narrows as the camp goes on.",
      "Quick Drop: a stack the server silently refuses to drop (it pops back into its slot) is now thrown again, up to three times, so items no longer need a second try or a reopened inventory.",
      "Ice Path Solver: the part of the line the silverfish has already passed now fades out as it slides, cut smoothly along its current stretch, so the path ahead reads more fluidly.",
-     "Arrow Align's Only During P3 settings (Trigger Bot and Aura), and every other P3-only automation, no longer start in Phase 1 just because you stand at the device or in the P3 height band: they wait for Goldor's line or a terminal completion line, and never switch on in the middle of a sim boss fight."
+     "Arrow Align's Only During P3 settings (Trigger Bot and Aura), and every other P3-only automation, no longer start in Phase 1 just because you stand at the device or in the P3 height band: they wait for Goldor's line or a terminal completion line, and never switch on in the middle of a sim boss fight.",
+     "Leap Menu: the ghost Teleport to Player menu with nobody to leap to is now one clean themed notice, with no empty gray panel behind it."
     ]
    }
   ]

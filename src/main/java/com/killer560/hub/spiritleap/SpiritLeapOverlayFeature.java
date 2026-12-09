@@ -257,15 +257,20 @@ public final class SpiritLeapOverlayFeature {
 
     private static void renderEmptyNotice(GuiGraphicsExtractor graphics, int width, int height) {
         var font = Minecraft.getInstance().font;
-        String line1 = "Spirit Leap: no one to leap to yet";
+        var pal = com.killer560.hub.gui.OverlayThemes.of(com.killer560.hub.gui.OverlayThemes.LEAP_MENU);
+        int accent = pal == null ? ThemeAccent.accent(0xFFCC6600) : pal.accent();
+        String title = "Spirit Leap";
+        String line1 = "No one to leap to yet";
         String line2 = "Esc closes this menu";
-        int w = Math.max(font.width(line1), font.width(line2)) + 16;
+        int w = Math.max(font.width(line2), Math.max(font.width(title), font.width(line1))) + 28;
+        int h = 52;
         int x0 = width / 2 - w / 2;
-        int y0 = height / 2 - 14;
-        graphics.fill(x0, y0, x0 + w, y0 + 28, 0xCC0D0D0D);
-        graphics.outline(x0, y0, w, 28, ThemeAccent.accent(0xFFCC6600));
-        graphics.centeredText(font, line1, width / 2, y0 + 5, 0xFFFFFFFF);
-        graphics.centeredText(font, line2, width / 2, y0 + 16, 0xFFAAAAAA);
+        int y0 = height / 2 - h / 2;
+        graphics.fill(x0, y0, x0 + w, y0 + h, pal == null ? 0xEE0D0D0D : pal.panel());
+        graphics.outline(x0, y0, w, h, accent);
+        graphics.centeredText(font, title, width / 2, y0 + 7, accent);
+        graphics.centeredText(font, line1, width / 2, y0 + 23, pal == null ? 0xFFFFFFFF : pal.text());
+        graphics.centeredText(font, line2, width / 2, y0 + 35, pal == null ? 0xFFAAAAAA : pal.dim());
         lastView = "EMPTY";
     }
 

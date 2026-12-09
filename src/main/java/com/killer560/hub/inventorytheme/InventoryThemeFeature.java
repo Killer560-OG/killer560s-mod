@@ -80,6 +80,9 @@ public final class InventoryThemeFeature {
         if (!(screen instanceof ContainerScreen) && !(screen instanceof InventoryScreen)) {
             return false;
         }
+        if (com.killer560.hub.spiritleap.SpiritLeapOverlayFeature.isHiding(screen)) {
+            return false; // the leap menu draws its own panel; a themed chest panel and title behind it show through
+        }
         InventoryThemeConfig cfg = InventoryThemeConfig.getInstance();
         if (!cfg.isEnabled()) {
             return false;
