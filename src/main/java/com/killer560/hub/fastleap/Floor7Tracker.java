@@ -223,10 +223,10 @@ public final class Floor7Tracker {
     private static final int P3_BAND_TICKS = 20;
 
     /**
-     * Position fallback for a missed Goldor line: Terminal Aura, AP3 and Fast Leap's P3 parts all wait for the chat phase to say P3. If it still says P1, P2 or nothing after the player has stood in P3's height band for {@link #P3_BAND_TICKS} ticks, P3 starts at the section he is in. A heard Goldor line still sets P3 the moment it arrives.
+     * Position fallback for a missed Goldor line (never from a heard P1, nor in a sim fight, whose own lines are the phase): Terminal Aura, AP3 and Fast Leap's P3 parts all wait for the chat phase to say P3. If it still says P1, P2 or nothing after the player has stood in P3's height band for {@link #P3_BAND_TICKS} ticks, P3 starts at the section he is in. A heard Goldor line still sets P3 the moment it arrives.
      */
     static void tick() {
-        if (!beforeP3(phase) || !inF7Boss() || getPhaseAt() != Phase.P3) {
+        if (!beforeP3(phase) || phase == Phase.P1 || DungeonState.isSimBoss() || !inF7Boss() || getPhaseAt() != Phase.P3) {
             p3BandTicks = 0;
             return;
         }
