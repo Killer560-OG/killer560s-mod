@@ -130,7 +130,8 @@ final class LegacyAutoHooks {
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().isEnabled(),
                     v -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().setEnabled(v),
                     () -> com.killer560.hub.secrettrigger.SecretTriggerbotConfig.getInstance().save());
-            ModuleKeybinds.oldBind = () -> com.killer560.hub.autosecret.DungeonsAutopilot.takeOldBind();
+            ModuleKeybinds.oldBind = () -> com.killer560.hub.autoclear.ClearHooks.takeOldBind == null
+                    ? com.killer560.hub.util.KeyUtil.NONE : com.killer560.hub.autoclear.ClearHooks.takeOldBind.getAsInt();
         }
 
         reportLines();
@@ -157,7 +158,7 @@ final class LegacyAutoHooks {
                         n.type(), n.x(), n.y(), n.z(), n.yaw(), n.pitch());
             });
             ReportSnapshot.line(60, "AP3 last stop", () -> com.killer560.hub.ap3.Ap3Executor.stopReason());
-            ReportSnapshot.line(60, "Auto Clear", () -> com.killer560.hub.autoclear.AutoClearFeature.status());
+            ReportSnapshot.line(60, "Auto Clear", () -> com.killer560.hub.autoclear.ClearHooks.status.get());
             ReportSnapshot.line(60, "Blink holding", () -> com.killer560.hub.blink.BlinkFeature.isHolding());
             ReportSnapshot.line(60, "Blink Charge active", () -> com.killer560.hub.blink.BlinkCharge.isActive());
         }

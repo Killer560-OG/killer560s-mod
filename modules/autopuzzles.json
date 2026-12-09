@@ -1,0 +1,29 @@
+{
+  "id": "autopuzzles",
+  "name": "Auto Puzzles",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autopuzzles"
+    ],
+    "classes": [
+      "gui/tab/AutoPuzzlesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autopuzzles/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.autopuzzles.AutoPuzzlesModule"
+}

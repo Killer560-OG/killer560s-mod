@@ -237,7 +237,7 @@ public final class AutoPuzzleActivity {
     }
 
     /** The tag every click, use and map walk sent through {@link AutoPuzzleUtil} marks with. */
-    static final String GENERIC = "Puzzles";
+    static final String GENERIC = PuzzleHooks.GENERIC;
 
     /**
      * An auto puzzle is driving him this tick. Public for the testkit, which stands in for a puzzle with it.

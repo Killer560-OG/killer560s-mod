@@ -3616,7 +3616,7 @@ public final class RouteExecutor {
             return false;
         }
         if (com.killer560.hub.cheatutils.SecretAuraFeature.takingInReach(client, false) != null
-                || com.killer560.hub.autosecret.AutoSecretFeature.chestNotThereYet(client, ticks) != null) {
+                || com.killer560.hub.autosecret.SecretSpots.chestNotThereYet(client, ticks) != null) {
             return false;
         }
         // An item counts only while it can still be picked up from here: in his pickup reach, or still falling or sliding.
@@ -3673,7 +3673,7 @@ public final class RouteExecutor {
             awaitItemSpots = new ArrayList<>();
             for (BlockPos at : itemSecretsForTest != null ? itemSecretsForTest
                     : com.killer560.hub.secretwaypoints.SecretWaypointsFeature.currentRoomItemSecrets()) {
-                if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at)
+                if (com.killer560.hub.autosecret.SecretSpots.bodyDistanceSq(player.getBoundingBox(), at)
                         <= AWAIT_ITEM_RANGE * AWAIT_ITEM_RANGE && !RouteRunMemory.gotNear("item", Vec3.atCenterOf(at), 2.5)) {
                     awaitItemSpots.add(at);
                 }
@@ -3693,12 +3693,12 @@ public final class RouteExecutor {
             List<net.minecraft.world.entity.item.ItemEntity> lying = client.level.getEntitiesOfClass(
                     net.minecraft.world.entity.item.ItemEntity.class, new AABB(at).inflate(2.0));
             if (lying.isEmpty()) {
-                if (com.killer560.hub.autosecret.AutoSecretFeature.bodyDistanceSq(player.getBoundingBox(), at)
-                        > com.killer560.hub.autosecret.AutoSecretFeature.ITEM_DUE_RANGE
-                        * com.killer560.hub.autosecret.AutoSecretFeature.ITEM_DUE_RANGE) {
+                if (com.killer560.hub.autosecret.SecretSpots.bodyDistanceSq(player.getBoundingBox(), at)
+                        > com.killer560.hub.autosecret.SecretSpots.ITEM_DUE_RANGE
+                        * com.killer560.hub.autosecret.SecretSpots.ITEM_DUE_RANGE) {
                     continue; // too far for it to appear for him here
                 }
-                if (ticks < com.killer560.hub.autosecret.AutoSecretFeature.ITEM_APPEAR_TICKS) {
+                if (ticks < com.killer560.hub.autosecret.SecretSpots.ITEM_APPEAR_TICKS) {
                     awaitItemPending = true; // it may still appear
                     return null;
                 }
@@ -6491,7 +6491,7 @@ public final class RouteExecutor {
         LocalPlayer player = client.player;
         Vec3 eye = player.getEyePosition();
         Vec3 look = TeleportUtils.getLook(player.getYRot(), player.getXRot()).scale(player.blockInteractionRange());
-        return com.killer560.hub.autoclear.AutoClearFeature.airOverAnsweringBlock(client, client.level.clip(
+        return com.killer560.hub.autoclear.HeldUseMiss.airOverAnsweringBlock(client, client.level.clip(
                 new ClipContext(eye, eye.add(look), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player)));
     }
 

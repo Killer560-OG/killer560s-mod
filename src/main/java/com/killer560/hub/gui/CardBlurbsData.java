@@ -118,7 +118,6 @@ final class CardBlurbsData {
         d.put("WitherDragonsTab", "Dragon timers and boxes.");
         d.put("Ap3Tab", "Node chains through F7/M7 phases.");
         d.put("AutoBloodCampTab", "Auto attacks for Blood Camp.");
-        d.put("AutoClearTab", "Plays the run for you.");
         d.put("AutoCloseChestTab", "Closes chests on a key.");
         d.put("ItemQualityTab", "Quality and floor on dungeon drops.");
         d.put("IcedMobsTab", "Boxes frozen mobs.");
@@ -129,7 +128,6 @@ final class CardBlurbsData {
         d.put("DoorHelpersTab", "Opens doors on keys.");
         d.put("AutoLividTab", "Fights Livid, or ice sprays it.");
         d.put("AutoMaskTab", "Swaps masks and Phoenix.");
-        d.put("AutoPuzzlesTab", "Solves dungeon puzzles for you.");
         d.put("AutoRoutesTab", "Records and replays room routes.");
         d.put("AutoSimonSaysTab", "Simon Says automation.");
         d.put("AutoTerminalTab", "Clicks terminals for you.");

@@ -87,7 +87,7 @@ public final class ChestClearRule {
         if (pos == null) {
             return;
         }
-        boolean clear = AutoClearFeature.isBusy();
+        boolean clear = ClearHooks.clearBusy.getAsBoolean();
         boolean secret = Activities.isRunning("autosecret");
         if (!clear && !secret) {
             return;

@@ -1,0 +1,49 @@
+package com.killer560.hub.autoclear;
+
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.autosecret.AutoSecretFeature;
+import com.killer560.hub.autosecret.DungeonsAutopilot;
+import com.killer560.hub.autosecret.PartyLoop;
+import com.killer560.hub.gui.tab.AutoClearTab;
+import com.killer560.hub.modules.ModModule;
+import com.killer560.hub.modules.ModuleContext;
+
+/**
+ * Dungeons Autopilot (cheat): Auto Clear, Auto Secret and the Autopilot that runs them, one card. Registered at its old
+ * place in the boot (Modules.loadHere); Defend Melee goes in later through {@link ClearHooks#lateRegister}, after the auto
+ * puzzles' tick. Other code asks it through {@link ClearHooks}.
+ */
+public final class AutoClearModule implements ModModule {
+
+    @Override
+    public void register(ModuleContext ctx) {
+        ctx.menuFile();
+        ClearHooks.clearBusy = AutoClearFeature::isBusy;
+        ClearHooks.clearCancel = AutoClearFeature::cancel;
+        ClearHooks.secretRunning = AutoSecretFeature::isRunning;
+        ClearHooks.secretStop = why -> AutoSecretFeature.stop(why, true);
+        ClearHooks.status = AutoClearFeature::status;
+        ClearHooks.autopilotOn = DungeonsAutopilot::isOn;
+        ClearHooks.takeOldBind = DungeonsAutopilot::takeOldBind;
+        ClearHooks.holdsSecretClicks = AutoClearFeature::holdsSecretClicks;
+        ClearHooks.hisUseClicksQueued = AutoClearFeature::hisUseClicksQueued;
+        ClearHooks.noteStand = AutoClearFeature::noteStand;
+        ClearHooks.onServerPosition = AutoClearFeature::onServerPositionPacket;
+        ClearHooks.heldUsePick = AutoClearFeature::heldUsePick;
+        ClearHooks.gapAway = AutoSecretFeature::gapAway;
+        ClearHooks.partyLoopOn = PartyLoop::on;
+        ClearHooks.partyLoopReset = PartyLoop::reset;
+        ClearHooks.partyLoopSelf = PartyLoop::self;
+        ClearHooks.partyLoopOffer = PartyLoop::offer;
+        ClearHooks.lateRegister = DefendMelee::register;
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            ctx.card("Dungeons", AutoClearTab::new);
+        }
+        AutoClearFeature.register();
+        // Every Spirit Sceptre bat's life (log only, both builds).
+        BatLog.register();
+        com.killer560.hub.util.CommandTreeRefresh.watch(() -> AutoClearConfig.getInstance().isEnabledRaw());
+        AutoSecretFeature.register();
+        DungeonsAutopilot.register();
+    }
+}

@@ -43,7 +43,7 @@ final class LegacySocialHooks {
         };
         HypixelLocation.simGuest = com.killer560.hub.dungeon.SimHooks::isGuest;
         ModChatFeature.partyRoomData = () -> com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()
-                || com.killer560.hub.autosecret.PartyLoop.on();
+                || com.killer560.hub.autoclear.ClearHooks.partyLoopOn.getAsBoolean();
         ModChatFeature.songs = () -> {
             com.killer560.hub.spotify.SongShareConfig tag = com.killer560.hub.spotify.SongShareConfig.getInstance();
             return tag.isShareSong() || tag.isShowOthers();

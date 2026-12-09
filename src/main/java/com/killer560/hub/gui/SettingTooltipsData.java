@@ -313,42 +313,6 @@ final class SettingTooltipsData {
         d.put("auto trap/capture just cleared", "Copies your Auto Routes route for this trap room into its Just Cleared slot, used instead of the built-in one.");
         d.put("auto trap/clear full trap", "Deletes this trap room's saved Full Trap route.");
         d.put("auto trap/clear just cleared", "Deletes this trap room's saved Just Cleared route.");
-        d.put("dungeons autopilot", "Cheat build: one switch for the whole dungeon run: the Blood Rush part first (if picked), then rooms, secrets and puzzles by the Mode and the order settings below. Starts when the run does if switched on in the green room; switching off, Escape or the Emergency Cancel Key stops it. Never on after a restart.");
-        d.put("dungeons autopilot/dungeons autopilot", d.get("dungeons autopilot"));
-        d.put("dungeons autopilot/auto enable on dungeon entry", "Switches Dungeons Autopilot on by itself each time you enter a dungeon, as if you pressed its switch (in the green room it arms and starts when the run does). Once per run: switch it off during the run and it stays off until your next dungeon. Never outside a dungeon.");
-        d.put("dungeons autopilot/mode", "Solo 300: the fastest way for one player to reach score 300 (the blood door whenever that saves the most time). Clear Then Secret: every mob room cleared first, then the secrets. Secret Then Clear: the secrets first, then the rooms left uncleared. Party Secrets: your routes for the party, never opening the blood door.");
-        d.put("dungeons autopilot/blood rush", "What it does first: None starts on the rooms at once. Clear clears the mob rooms on the shortest way from the Entrance to Blood, then opens the doors. Door goes door to door toward Blood, clicking each wither door once a key is held, until the Blood door is open.");
-        d.put("dungeons autopilot/disable after blood rush", "Switches Dungeons Autopilot off once the Blood Rush part is done (the Blood door open), so you take over from there.");
-        d.put("dungeons autopilot/blood first", "First clear the Blood Rush path and open its doors (wither doors with a key, then the blood door), then the rest of the floor by the Mode. Without the key it does the rest meanwhile.");
-        d.put("dungeons autopilot/clear room before secreting", "Whenever it enters a room, it kills all of the mobs in that room first to clear it; once the room is cleared, it secrets that room.");
-        d.put("dungeons autopilot/do puzzles", "Treat puzzles like rooms: go to one and let Auto Puzzles solve it. Only puzzles whose auto is switched on.");
-        d.put("dungeons autopilot/leave puzzle waits", "While Water Board waits for its next lever (after the water is open) or the Tic Tac Toe computer takes its turn, clears and routes a nearby room that is still to do and comes back before the puzzle's next step is due, so the puzzle is never slowed. Only rooms whose visit and trip back fit in the wait. Ice Fill is never left.");
-        d.put("dungeons autopilot/auto crypt", "Solo 300 only. While the score is still short of 300, the planner counts the crypts the tab already shows and the crypts its planned routes will kill, and weighs a trip to a room with a crypt or prince tomb it has seen (a Superboom, then the kill) against more secrets by time, taking the cheapest. Crypt trips come last, after the routes and clears and once every room is open. Never goes for a crypt once the score is met, and never for one it has not seen. Needs a Superboom in your hotbar. Off by default.");
-        d.put("dungeons autopilot/tic tac toe gaps", "While the Tic Tac Toe computer takes its turn (about 3 seconds after each square on Hypixel), leaves to clear and route a nearby room that is still to do, then comes back for the next square. Only a room it can reach well before the reply is worth it.");
-        d.put("dungeons autopilot/allow insta clearing", "Lets the planner count that warping into a room the map has not shown yet clears it outright (an insta clear) and plan the run around it: slow rooms with many mobs save the most. Never a blood rush room or a room whose key is needed.");
-        d.put("dungeons autopilot/intentionally insta clear bad rooms", "Before the Mode starts its work (after Blood First), goes and insta clears every really slow room that can still be insta cleared: big mob rooms such as Slime, Crypt, Pit and Layers, never a 1x1, a mini boss room, a puzzle or a trap room. Only a room nobody has been in and the map has not shown, never a room whose key is needed. A room whose mobs load anyway is left to the Mode. Needs Allow Insta Clearing.");
-        d.put("dungeons autopilot/ice fill first", "When the floor has Ice Fill and Auto Ice Fill is on, go there first and let Auto Ice Fill do it.");
-        d.put("dungeons autopilot/quiz first", "Go to the Quiz first (opening a wither door on the way), doing Ice Fill and rooms that fit between the answers and coming back for each one (needs Auto Quiz).");
-        d.put("dungeons autopilot/skip unnecessary secrets", "As soon as the whole map is known, plans which rooms' secrets the S+ needs (the quickest set over the floor) and leaves the rest out; plans again only if those fall short. Off by default.");
-        d.put("dungeons autopilot/face door on arrival", "Turns you to look at a wither or blood door when Dungeons Autopilot gets there, the same turn as the Interactive Map's Face Door on Arrival. Off by default.");
-        d.put("dungeons autopilot/warp to door before start", "Switched on in the green room before the run starts, it etherwarps you onto the spot right by the Entrance gate (the spot its first warp after the start leaves from best) instead of walking there. Needs an etherwarp item in your hotbar; without one, or with this off, it walks. Off by default.");
-        d.put("dungeons autopilot/secret room before blood", "The room whose door opens into the Blood room: Save For Last secrets it after every other room, Skip leaves its secrets out.");
-        d.put("dungeons autopilot/room order", "The order rooms are taken in: Fastest Time (whatever order is quickest), Largest To Smallest, Smallest To Largest, or Edges In (the far end of each branch of the map first, then back toward the Entrance, one branch at a time). Left click goes forward, right click back.");
-        d.put("dungeons autopilot/puzzle stall timeout", "At the end, how long to stand in an unfinished puzzle for it to be done before moving on.");
-        d.put("dungeons autopilot/route stall timeout", "A route with no node fired for this long is waiting for a walk nobody will make: stopped, and the next room taken.");
-        d.put("dungeons autopilot/clear weapon", "What kills the mobs: the Hyperion's Wither Impact where you land, or the Spirit Sceptre's bat, which also reaches a mob inside a wall. Both picks per mob from what is in your hotbar: the Hyperion for a mob within Wither Impact reach, a group, or a short hop or warp; a Spirit Sceptre bat for a lone mob in sight when the bat is at least 2 ticks faster than the hop or the warp and cast, or when its hop was refused. With only one of the two in the hotbar, Both is that one.");
-        d.put("dungeons autopilot/one-tap warp", "When one bat is sure to kill its mob, At Once moves on as the bat leaves, After Impact moves on when it should land, Off stays on the mob.");
-        d.put("dungeons autopilot/hyperion hops", "ON reaches near mobs with Wither Impact hops (each hop that lands in reach also kills) and far ones by etherwarp; needs a Hyperion in the hotbar.");
-        d.put("dungeons autopilot/clear yellow room", "ON: the Blood Rush clear (Blood Rush: Clear) also clears the yellow miniboss room, after the rooms on the way to Blood; it is never on that way, so OFF leaves it. Every other clear already takes it. Off by default.");
-        d.put("dungeons autopilot/pick up wither keys", "ON: a Wither Key dropped during a clear (within 40 blocks) is fetched before clearing goes on, so the wither door can be opened.");
-        d.put("dungeons autopilot/walk when faster", "Walks short ground distances instead of etherwarping, when the walk is possible.");
-        d.put("dungeons autopilot/predictive bats", "ON aims a Spirit Sceptre bat where a moving mob will be when the bat reaches it; OFF aims at the mob as it stands.");
-        d.put("dungeons autopilot/mob timeout", "How long one starred mob is attacked without dying before it is skipped.");
-        d.put("dungeons autopilot/status hud", "One small HUD showing what Dungeons Autopilot is doing, hidden while nothing runs; move it in the HUD editor.");
-        d.put("dungeons autopilot/chat feedback", "Chat lines for each room it goes to or skips. Stops and server corrections are always said.");
-        d.put("dungeons autopilot/hide when low", "When your health drops under Hide Below during a run, the step lets go at its next safe point and you are taken to the nearest safe room (the Entrance or a cleared room) to heal with Wither Impact (as Healer also sneak and Healing Circle), then it carries on.");
-        d.put("dungeons autopilot/hide below", "The health share that starts a hide.");
-        d.put("dungeons autopilot/wait until", "The health share it waits for before it carries on (always at least 5% above Hide Below).");
     }
 
     private static void part1(Map<String, String> d) {
@@ -740,7 +704,6 @@ final class SettingTooltipsData {
         d.put("auto routes/replan for my range", "Saved path warps are planned with Transmission Tuners. On: any warp longer than your etherwarp reaches is planned again for your range.");
         d.put("auto routes/master mode", "In a Master Mode floor, each crypt, Mimic and Prince kill step uses its weapon once and the route moves on, dead or not. Skip Kills (shown while One Try is on) skips those steps with no use at all. Other floors are unchanged.");
         d.put("auto routes/kill mimic", "After you click a trapped chest, kills the mimic straight down: the Hyperion once, the Spirit Sceptre until it dies (5 s at most), or Both: the Hyperion first, then the Spirit Sceptre if the mimic is still alive.");
-        // Auto Clear's rows are on the Dungeons Autopilot tab (dungeons autopilot/ keys).
         d.put("auto routes/bat weapon", "What a bat node (/ar add bat) uses straight down, again and again, until a secret bat dies near you after one of your uses. Both picks per node: the Hyperion when every bat is inside its blast, the Spirit Sceptre when one is out of range or your mana is low (needs both in the hotbar).");
         d.put("auto routes/bat attack time", "How long a bat node keeps using the Bat Weapon without a bat kill before the route moves on.");
         d.put("auto routes/crypt weapon", "What a crypt node (/ar add crypt) uses straight down until a crypt or prince of yours dies. Both picks per node: the Hyperion when every crypt mob is inside its blast, the Spirit Sceptre when one is out of range or your mana is low (needs both in the hotbar).");
@@ -1213,12 +1176,7 @@ final class SettingTooltipsData {
         d.put("ignore case", "Makes the inventory search ignore upper and lower case.");
         d.put("item browser", "Shows a panel listing every Skyblock item beside your inventory. It filters by the Inventory Search bar at the bottom middle of the screen.");
         d.put("refresh item catalog","Downloads the Skyblock item list again from Hypixel.");
-        d.put("auto quiz", "Talks to Oruo, then clicks the correct answer in the Quiz room the moment its cooldown ends (cheat build only).");
         d.put("quiz first", "Dungeons Autopilot goes to the Quiz first (opening a wither door on the way), doing Ice Fill and rooms that fit between the answers and back for each one (needs Auto Quiz).");
-        d.put("quiz click delay", "Delay before Auto Quiz clicks the answer, 0-2000 ms.");
-        d.put("auto three weirdos", "Opens the correct Three Weirdos chest for you (cheat build only).");
-        d.put("chest open delay", "Delay before Auto Three Weirdos opens the chest, 0-2000 ms. Default 0: the chest is clicked the tick it is known and in reach.");
-        d.put("talk to npcs", "Also right-clicks the three Weirdo NPCs so they speak.");
         d.put("secret aura", "Clicks nearby dungeon secrets for you (cheat build only).");
         d.put("in boss", "Cheat build: the F7/M7 P3 boss levers - turns on the P3 Levers options below, and with Secret Aura on it also clicks the P3 levers when P3 Levers is off.");
         d.put("swing hand", "Swings your arm each time Secret Aura clicks something.");
@@ -1644,21 +1602,7 @@ final class SettingTooltipsData {
         d.put("interactive map/show etherwarp path", "Cheat build: draws a circle at each etherwarp hop of your queued path, joined by lines.");
 
         // ---- Auto Puzzles (cheat build) ----
-        d.put("enable auto puzzles", "Cheat build: master switch for the Auto Puzzles section; each auto also needs its own toggle.");
-        d.put("auto blaze", "Cheat build: shoots the Higher/Lower blazes in order with your shortbow.");
         d.put("auto secret", "Cheat build: once every blaze is dead, walks to the nearest secret and auras it if it's a chest.");
-        d.put("auto creeper beams", "Cheat build: shoots the two matching creeper-beam lanterns with your shortbow.");
-        d.put("creeper beams mode", "Shoot fires your shortbow from the center platform; Melee etherwarps into reach of each lantern and hits it (needs an Aspect of the Void).");
-        d.put("auto ice path", "Cheat build: shoots the silverfish along the solved ice path with your shortbow.");
-        d.put("auto boulder", "Cheat build: with Secret Aura's Chests option on, runs to the bars and lets the aura take the chest; otherwise opens it itself. Walks back out after.");
-        d.put("auto water board", "Cheat build: etherwarps to the puzzle start, then flips the levers in the solved order.");
-        d.put("auto tic tac toe", "Cheat build: walks to the play spot, then plays the best Tic Tac Toe square on your turn.");
-        d.put("grab secret", "Cheat build: right after the first move, etherwarps as close to the room's secret chest as it can, lets Secret Aura take it (or opens it itself if the aura will not), then etherwarps back in front of the board.");
-        d.put("auto teleport maze", "Cheat build: walks the Teleport Maze pads to the exit, then auras the nearest chest on the final pad.");
-        d.put("auto ice fill", "Cheat build: walks the Ice Fill path for you.");
-        d.put("boulder chest wait", "Cheat build: with Secret Aura on, how long Auto Boulder waits at the bars (on top of one second) for the aura before opening the chest itself.");
-        d.put("ice fill delay", "Cheat build: wait in ticks between Auto Ice Fill's movement steps.");
-        d.put("etherwarp reposition", "Cheat build: warps you onto each puzzle's standing spot before the auto starts.");
 
         // ---- Auto Door Opener (cheat build) ----
         // killer560, 2026-09-27: Look At Door (its own camera-turn feature, and the now-stale "In Menus"/"On Key
@@ -1680,7 +1624,6 @@ final class SettingTooltipsData {
         d.put("architect's first draft/auto get from sack", "Cheat build: gets an Architect's First Draft from your sack straight away when a puzzle fails on you.");
         d.put("architect's first draft/auto restart failed puzzles", "Cheat build: when you fail a puzzle, gets an Architect's First Draft into your hotbar (from your sack unless one is there) and uses it to reset the room, whether or not that puzzle's auto is on; with the auto on it then solves the room again, with it off the solving is yours. Other automation waits meanwhile. Off by default.");
         d.put("secret waypoints/show names", "Writes each secret's name above its waypoint in the waypoint's color.");
-        d.put("adaptive ice fill", "Cheat build: Auto Ice Fill waits for the server to count each tile before hopping, so lag cannot break it.");
         d.put("scan all", "Opens every Ender Chest, backpack, wardrobe and pet page one by one so Storage Search remembers them.");
         d.put("show prediction", "On the computer's turn, outlines in yellow a square that is safe to click now: your best move whatever the computer replies. If the computer takes it, your best move is shown instead.");
         d.put("tic tac toe solver/prevent misclicks", "Blocks clicks on every other Tic Tac Toe square while one is highlighted.");
@@ -3142,7 +3085,6 @@ final class SettingTooltipsData {
         d.put("add crypt node key", "Keybind for /ar add crypt: a node that kills the crypt you look at with the Crypt Weapon.");
         d.put("add bat node key", "Keybind for /ar add bat: a node that uses the Bat Weapon straight down until a secret bat near you dies.");
         d.put("add jump node key", "Keybind for /ar add jump <n>: a node that jumps once.");
-        d.put("auto puzzle pathing", "Cheat build: lets Auto Blaze etherwarp straight to a spot it can see by the chest before falling back to the Interactive Map's planned path.");
         d.put("breaker aura/edit mode", "ON: Breaker Aura breaks nothing, so you can change its picked blocks without it swinging (cheat build only).");
         d.put("breaker aura/triggerbot", "Breaks a picked block only while your crosshair is on it. Picked blocks in reach that you are not looking at are left alone, and Breaker Aura never turns your view to reach them. Cheat build only. OFF: every picked block in reach is broken, turning the body toward it when needed.");
         d.put("breaker aura/legit multi break", "Every picked block in reach is broken back to back, one each tick with no gap and no cooldown between them, each on a look the server already has, and Auto Routes breaker nodes do the same. Flags no GrimAC check. OFF: one block per break cycle (Cooldown, or the Interact Delay in legit mode). Turning it on turns Burst Multi Break off.");

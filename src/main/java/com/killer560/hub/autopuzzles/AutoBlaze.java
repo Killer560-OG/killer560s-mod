@@ -1336,8 +1336,8 @@ final class AutoBlaze {
         }
         ShortWalk.Plan plan = ShortWalk.plan(client.level, player, best, sees);
         int ticks = plan == null ? Integer.MAX_VALUE : 2 + (int) Math.ceil(bestD / Math.max(0.05, plan.topSpeed()));
-        if (ticks + com.killer560.hub.autoclear.AutoClearFeature.WALK_MARGIN_TICKS
-                >= com.killer560.hub.autoclear.AutoClearFeature.ETHER_FIXED_TICKS + 2) {
+        if (ticks + com.killer560.hub.autoclear.ClearHooks.WALK_MARGIN_TICKS
+                >= com.killer560.hub.autoclear.ClearHooks.ETHER_FIXED_TICKS + 2) {
             return false;
         }
         walkTries++;

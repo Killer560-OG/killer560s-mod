@@ -473,7 +473,7 @@ public final class SecretAuraFeature {
             return;
         }
         // Nor while Auto Clear kills: a secret taken then is one the room's route later waits for.
-        if (com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks()) {
+        if (com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean()) {
             logHeld("autoClear", "Auto Clear is killing mobs (no route running) target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
@@ -871,7 +871,7 @@ public final class SecretAuraFeature {
                 || !CheatUtils.isOnDungeonServer(client) && !inSim(client)
                 || heldItemPaused(cfg, client.player.getMainHandItem())
                 || routeGate && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
-                || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks()) {
+                || com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean()) {
             return null;   // the last two: a route's non-await node, or Auto Clear killing (tick's same gates)
         }
         RoomEntry room = DungeonModel.currentRoomEntry();

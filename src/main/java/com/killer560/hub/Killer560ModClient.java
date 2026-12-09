@@ -193,12 +193,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.autoroutes.AutoRoutesCommands.register();
         com.killer560.hub.autoroutes.AutoRoutesKeybinds.register();
         com.killer560.hub.autoroutes.AutoRoutesEditInput.register();
-        com.killer560.hub.autoclear.AutoClearFeature.register();
-        // Every Spirit Sceptre bat's life (log only, both builds).
-        com.killer560.hub.autoclear.BatLog.register();
-        com.killer560.hub.util.CommandTreeRefresh.watch(() -> com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabledRaw());
-        com.killer560.hub.autosecret.AutoSecretFeature.register();
-        com.killer560.hub.autosecret.DungeonsAutopilot.register();
+        com.killer560.hub.modules.Modules.loadHere("autoclear");
         com.killer560.hub.autotrap.AutoTrap.register();
         // Insta-clear recorder for Auto Secret: passive, cheat build only (register() is a no-op in legit), idempotent.
         com.killer560.hub.autosecret.InstaClearTracker.register();
@@ -255,9 +250,9 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(new com.killer560.hub.puzzlesolvers.QuizSolverFeature.TimerHudElement());
         com.killer560.hub.puzzlesolvers.IceFillSolverFeature.register();
         com.killer560.hub.puzzlesolvers.WeirdosSolverFeature.register();
-        com.killer560.hub.autopuzzles.AutoPuzzlesFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("autopuzzles");
         // After the auto puzzles' START tick on purpose: a puzzle acting in a tick has it before Auto Clear's melee.
-        com.killer560.hub.autoclear.DefendMelee.register();
+        com.killer560.hub.autoclear.ClearHooks.lateRegister.run();
         com.killer560.hub.storagesearch.StorageSearchFeature.register();
         com.killer560.hub.routes.WaypointRoutesFeature.register();
         com.killer560.hub.dungeonextras.DungeonExtrasFeature.register();

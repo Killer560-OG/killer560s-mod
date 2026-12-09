@@ -88,7 +88,7 @@ public final class AutoClearFeature {
      * landing ({@code ClearExecutor.etherPathFast}). It was 14 while every trip also waited the ~9-tick arrival settle;
      * the 2026-10-19 log had one-to-three-warp trips at 14-16 ticks with it, so about 5 without.
      */
-    public static final int ETHER_FIXED_TICKS = 5;
+    public static final int ETHER_FIXED_TICKS = ClearHooks.ETHER_FIXED_TICKS;
     /** Ticks per warp of a chain once it is going (ClearExecutor issues one hop a tick and waits on the server). */
     static final int ETHER_TICKS_PER_WARP = 2;
     /** A held use repeats every 4 ticks (vanilla {@code rightClickDelay}, javap 26.1.2 and 26.2 - LESSONS). */
@@ -5585,7 +5585,7 @@ public final class AutoClearFeature {
      * ticks when you could've ether warped and then hyped in that same amount of time"): a tie or a one-tick win goes to the
      * warp, which cannot get stuck (one of his six 12-03 walks stuck for 24 ticks on a walk priced 4).
      */
-    public static final int WALK_MARGIN_TICKS = 1;
+    public static final int WALK_MARGIN_TICKS = ClearHooks.WALK_MARGIN_TICKS;
 
     /** The walk running (Phase.WALK): for a mob (ends the moment the weapon reaches it) or to a roam spot. */
     private static boolean walkForMob = false;
@@ -6826,34 +6826,11 @@ public final class AutoClearFeature {
      * crypt and bat nodes.
      */
     public static HitResult airOverAnsweringBlock(Minecraft client, HitResult hit) {
-        if (!(hit instanceof net.minecraft.world.phys.BlockHitResult bh) || hit.getType() != HitResult.Type.BLOCK
-                || !answersRightClick(client.level.getBlockState(bh.getBlockPos()))) {
-            return hit;
-        }
-        if (!bh.getBlockPos().equals(lastSecretMissed)) {
-            lastSecretMissed = bh.getBlockPos().immutable();
-            LOGGER.info("[AutoClear] held use: the look meets {} at {} - used in the air instead, it is left for the route",
-                    client.level.getBlockState(bh.getBlockPos()).getBlock(), bh.getBlockPos().toShortString());
-        }
-        return net.minecraft.world.phys.BlockHitResult.miss(hit.getLocation(), bh.getDirection(), bh.getBlockPos());
+        return HeldUseMiss.airOverAnsweringBlock(client, hit);
     }
 
-    /** A block a right click would take as a secret or a switch: chest, lever, skull, button, door, trapdoor, gate. */
     public static boolean answersRightClick(net.minecraft.world.level.block.state.BlockState st) {
-        return isSecretBlock(st.getBlock()) || st.is(net.minecraft.tags.BlockTags.BUTTONS)
-                || st.is(net.minecraft.tags.BlockTags.DOORS) || st.is(net.minecraft.tags.BlockTags.TRAPDOORS)
-                || st.is(net.minecraft.tags.BlockTags.FENCE_GATES);
-    }
-
-    /** The last secret block a held use was turned away from (logged once per block). */
-    private static BlockPos lastSecretMissed = null;
-
-    /** A block a right click would take as a secret: chest, trapped chest (the mimic's), lever, skull. */
-    static boolean isSecretBlock(net.minecraft.world.level.block.Block b) {
-        return b == net.minecraft.world.level.block.Blocks.CHEST || b == net.minecraft.world.level.block.Blocks.TRAPPED_CHEST
-                || b == net.minecraft.world.level.block.Blocks.LEVER
-                || b == net.minecraft.world.level.block.Blocks.PLAYER_HEAD
-                || b == net.minecraft.world.level.block.Blocks.PLAYER_WALL_HEAD;
+        return HeldUseMiss.answersRightClick(st);
     }
 
     /**

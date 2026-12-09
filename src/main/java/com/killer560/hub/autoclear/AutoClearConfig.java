@@ -147,7 +147,7 @@ public final class AutoClearConfig {
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    public boolean isEnabledRaw() { return enabled || com.killer560.hub.autosecret.DungeonsAutopilot.isOn(); }
+    public boolean isEnabledRaw() { return enabled || ClearHooks.autopilotOn.getAsBoolean(); }
     /** Not saved and not in the menu: the one switch is Dungeons Autopilot's. Tests turn Auto Clear on here. */
     public void setEnabled(boolean v) { enabled = v; }
 

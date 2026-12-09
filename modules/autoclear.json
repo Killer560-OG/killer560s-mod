@@ -1,0 +1,31 @@
+{
+  "id": "autoclear",
+  "name": "Dungeons Autopilot",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autoclear",
+      "autosecret"
+    ],
+    "classes": [
+      "gui/tab/AutoClearTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autoclear/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "legacy",
+    "autopuzzles"
+  ],
+  "entry": "com.killer560.hub.autoclear.AutoClearModule"
+}

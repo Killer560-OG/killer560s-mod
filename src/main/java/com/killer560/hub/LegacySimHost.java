@@ -61,7 +61,7 @@ final class LegacySimHost implements SimHost.Host {
     }
 
     @Override
-    public void puzzleFailed(String roomName) { com.killer560.hub.autopuzzles.AutoPuzzleActivity.simFailed(roomName); }
+    public void puzzleFailed(String roomName) { com.killer560.hub.autopuzzles.PuzzleHooks.simFailed.accept(roomName); }
 
     @Override
     public void quizNewQuestion() { com.killer560.hub.puzzlesolvers.QuizSolverFeature.clearForNewQuestion(); }

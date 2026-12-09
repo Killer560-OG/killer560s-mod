@@ -385,6 +385,33 @@ descriptor claims it; a core tab that names a feature class shows up as `core ->
 
 Still missing in a jar without legacy: the `/killer560` command (Command Prefix is a feature), the Edit HUD key, and
 the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme page). Testkit 1206-core-menu.
+## Dungeon automation (cheatauto-1206)
+
+Two feature modules, both requiring core, the four libraries and legacy:
+
+- `autopuzzles` (Auto Puzzles card): the `autopuzzles` package. Nothing outside it names its classes; other features ask
+  through `autopuzzles/PuzzleHooks` (busy, which puzzle, the work note, the sim's failed puzzle, the Boulder teleport and
+  Creeper Beams sound packets), each "not installed" by default.
+- `autoclear` (Dungeons Autopilot card): the `autoclear` and `autosecret` packages, so Auto Clear, Auto Secret and the
+  Autopilot that runs them. It requires `autopuzzles`; the Auto Puzzles module never names it (its two reads go through
+  `ClearHooks`). Other features ask through `autoclear/ClearHooks` (busy and stop for Activities, the report line, the
+  Autopilot switch, Secret Aura's and the Secret Triggerbot's hold, the map trip's queued clicks and stands, the teleport
+  packet, the held use pick, Water Board's gap check, Party Inner Loop's four calls, the old toggle key).
+
+Both register at their old place in the boot (`Modules.loadHere("autoclear")` and `("autopuzzles")` in
+`Killer560ModClient`), so every tick handler keeps its order; Defend Melee, registered after the auto puzzles' tick on
+purpose, goes in through `ClearHooks.lateRegister` at its old line. Kept in legacy as single classes because other features
+read them: the three settings classes, `AutoClearTargets`, `KeyRooms`, `ChestClearRule`, `CostSamples`, `WeaponReach`,
+`BatLog`, `PartyLoopPlan`, `InstaClearTracker` and `InstaClearStore`, `LeastWarpSearch`, `TourPlanner`, `AutoPuzzleUtil`,
+`FreeCam`, `WaterGates`, and two pieces cut out of the features for Auto Routes: `autosecret/SecretSpots` (the chest that
+has not spawned yet, the body distance) and `autoclear/HeldUseMiss` (a held use that meets a secret block goes in the air).
+The modules' tooltips and blurbs are in their `menu.json`.
+
+Not split yet: Auto Secret from Auto Clear. AutoSecretFeature calls the Autopilot (about 70 calls) and Auto Clear (about
+20) and the Autopilot drives both; one card holds the settings of all three. They are one module until that is untangled.
+Both modules are `cheat: false` for now, like lib-movement: a cheat module is left out of the legit jar, and the legit jar
+still carries these classes. Testkit 1206-modules-cheatauto, 1206-module-alone (`-Pmodules=core,autopuzzles` and
+`core,autoclear`).
 ## Main menu, themes and fonts (mainmenu, menumisc-1206)
 
 `modules/mainmenu.json` (feature, category Cosmetics, no card: it extends Menu Theme) owns `mainmenu`, `menuthemes` and `fonts`

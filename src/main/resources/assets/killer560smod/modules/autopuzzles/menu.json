@@ -1,0 +1,28 @@
+{
+ "blurbs": {
+  "AutoPuzzlesTab": "Solves dungeon puzzles for you."
+ },
+ "tooltips": {
+  "adaptive ice fill": "Cheat build: Auto Ice Fill waits for the server to count each tile before hopping, so lag cannot break it.",
+  "auto blaze": "Cheat build: shoots the Higher/Lower blazes in order with your shortbow.",
+  "auto boulder": "Cheat build: with Secret Aura's Chests option on, runs to the bars and lets the aura take the chest; otherwise opens it itself. Walks back out after.",
+  "auto creeper beams": "Cheat build: shoots the two matching creeper-beam lanterns with your shortbow.",
+  "auto ice fill": "Cheat build: walks the Ice Fill path for you.",
+  "auto ice path": "Cheat build: shoots the silverfish along the solved ice path with your shortbow.",
+  "auto puzzle pathing": "Cheat build: lets Auto Blaze etherwarp straight to a spot it can see by the chest before falling back to the Interactive Map's planned path.",
+  "auto quiz": "Talks to Oruo, then clicks the correct answer in the Quiz room the moment its cooldown ends (cheat build only).",
+  "auto teleport maze": "Cheat build: walks the Teleport Maze pads to the exit, then auras the nearest chest on the final pad.",
+  "auto three weirdos": "Opens the correct Three Weirdos chest for you (cheat build only).",
+  "auto tic tac toe": "Cheat build: walks to the play spot, then plays the best Tic Tac Toe square on your turn.",
+  "auto water board": "Cheat build: etherwarps to the puzzle start, then flips the levers in the solved order.",
+  "boulder chest wait": "Cheat build: with Secret Aura on, how long Auto Boulder waits at the bars (on top of one second) for the aura before opening the chest itself.",
+  "chest open delay": "Delay before Auto Three Weirdos opens the chest, 0-2000 ms. Default 0: the chest is clicked the tick it is known and in reach.",
+  "creeper beams mode": "Shoot fires your shortbow from the center platform; Melee etherwarps into reach of each lantern and hits it (needs an Aspect of the Void).",
+  "enable auto puzzles": "Cheat build: master switch for the Auto Puzzles section; each auto also needs its own toggle.",
+  "etherwarp reposition": "Cheat build: warps you onto each puzzle's standing spot before the auto starts.",
+  "grab secret": "Cheat build: right after the first move, etherwarps as close to the room's secret chest as it can, lets Secret Aura take it (or opens it itself if the aura will not), then etherwarps back in front of the board.",
+  "ice fill delay": "Cheat build: wait in ticks between Auto Ice Fill's movement steps.",
+  "quiz click delay": "Delay before Auto Quiz clicks the answer, 0-2000 ms.",
+  "talk to npcs": "Also right-clicks the three Weirdo NPCs so they speak."
+ }
+}

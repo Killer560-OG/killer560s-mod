@@ -34,7 +34,7 @@ public abstract class HeldUsePickMixin {
         HitResult hit = RouteExecutor.heldUsePick(self);
         if (hit == null) {
             // Auto Clear holds the use key with the body turned and the camera held, by the same rule.
-            hit = com.killer560.hub.autoclear.AutoClearFeature.heldUsePick(self);
+            hit = com.killer560.hub.autoclear.ClearHooks.heldUsePick.apply(self);
         }
         if (hit != null) {
             self.hitResult = hit;

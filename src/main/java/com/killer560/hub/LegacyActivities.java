@@ -22,10 +22,10 @@ final class LegacyActivities {
                 why -> com.killer560.hub.autoroutes.RouteExecutor.stop(why));
         quiet("autoroutes.rotation", () -> com.killer560.hub.autoroutes.RouteRotation.isActive());
         quiet("autoroutes.mimic", () -> com.killer560.hub.autoroutes.MimicKiller.isBusy());
-        Activities.register("autoclear", () -> com.killer560.hub.autoclear.AutoClearFeature.isBusy(),
-                why -> com.killer560.hub.autoclear.AutoClearFeature.cancel());
-        Activities.register("autosecret", () -> com.killer560.hub.autosecret.AutoSecretFeature.isRunning(),
-                why -> com.killer560.hub.autosecret.AutoSecretFeature.stop(why, true));
+        Activities.register("autoclear", () -> com.killer560.hub.autoclear.ClearHooks.clearBusy.getAsBoolean(),
+                why -> com.killer560.hub.autoclear.ClearHooks.clearCancel.run());
+        Activities.register("autosecret", () -> com.killer560.hub.autoclear.ClearHooks.secretRunning.getAsBoolean(),
+                why -> com.killer560.hub.autoclear.ClearHooks.secretStop.accept(why));
         Activities.register("mapwarps", () -> com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy(),
                 why -> com.killer560.hub.livemap.autoclear.ClearExecutor.cancel());
         quiet("blinkcharge", () -> com.killer560.hub.blink.BlinkCharge.isActive());
@@ -42,13 +42,13 @@ final class LegacyActivities {
         quiet("leap", () -> com.killer560.hub.fastleap.LeapManager.isBusy());
 
         // Any auto puzzle, then each one by itself.
-        BooleanSupplier puzzles = () -> com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking();
+        BooleanSupplier puzzles = () -> com.killer560.hub.autopuzzles.PuzzleHooks.working.getAsBoolean();
         Activities.register("autopuzzles", puzzles, puzzles,
-                () -> com.killer560.hub.autopuzzles.AutoPuzzleActivity.what(), why -> { });
+                () -> com.killer560.hub.autopuzzles.PuzzleHooks.what.get(), why -> { });
         for (String puzzle : new String[] {"Beams", "Blaze", "Boulder", "IceFill", "IcePath", "Quiz", "TeleportMaze",
                 "TicTacToe", "Water", "Weirdos"}) {
             quiet("autopuzzles." + puzzle.toLowerCase(java.util.Locale.ROOT),
-                    () -> com.killer560.hub.autopuzzles.AutoPuzzleActivity.isWorking(puzzle));
+                    () -> com.killer560.hub.autopuzzles.PuzzleHooks.workingOn.test(puzzle));
         }
     }
 

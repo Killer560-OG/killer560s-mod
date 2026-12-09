@@ -1,6 +1,5 @@
 package com.killer560.hub.puzzlesolvers.mixin;
 
-import com.killer560.hub.autopuzzles.AutoBeams;
 import com.killer560.hub.puzzlesolvers.TeleportMazeSolverFeature;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
@@ -28,7 +27,7 @@ public abstract class PuzzlePacketMixin {
     private void killer560smod$puzzles$onMovePlayer(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         try {
             TeleportMazeSolverFeature.onPlayerPosition(packet);
-            com.killer560.hub.autopuzzles.AutoBoulder.onServerPosition();
+            com.killer560.hub.autopuzzles.PuzzleHooks.boulderPosition.run();
             com.killer560.hub.autopuzzles.AutoPuzzleUtil.onServerPosition();
         } catch (RuntimeException e) {
             killer560smod$puzzles$hookThrew("movePlayer", e);
@@ -38,7 +37,7 @@ public abstract class PuzzlePacketMixin {
     @Inject(method = "handleSoundEvent", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER), require = 0)
     private void killer560smod$puzzles$onSound(ClientboundSoundPacket packet, CallbackInfo ci) {
         try {
-            AutoBeams.onSound(packet);
+            com.killer560.hub.autopuzzles.PuzzleHooks.beamsSound.accept(packet);
         } catch (RuntimeException e) {
             killer560smod$puzzles$hookThrew("sound", e);
         }

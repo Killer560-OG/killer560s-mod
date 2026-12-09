@@ -139,7 +139,7 @@ public final class AutoWater {
                     cfg.isEtherwarpReposition(), roomStartTick);
         }
         wasInRoom = true;
-        if (com.killer560.hub.autosecret.AutoSecretFeature.gapAway()) {
+        if (com.killer560.hub.autoclear.ClearHooks.gapAway.getAsBoolean()) {
             CAMERA.release(client.player);
             return; // out on a Leave Puzzle Waits gap: marking the room's activity again would hold the clear
         }

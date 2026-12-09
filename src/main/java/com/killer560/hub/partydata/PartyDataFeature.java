@@ -1,6 +1,6 @@
 package com.killer560.hub.partydata;
 
-import com.killer560.hub.autosecret.PartyLoop;
+import com.killer560.hub.autoclear.ClearHooks;
 import com.killer560.hub.autosecret.PartyLoopPlan;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonElement;
@@ -126,7 +126,7 @@ public final class PartyDataFeature {
         LAST_DRAGON_STATE.clear();
         QUEUE.clear();
         PartyRoomIntel.reset();
-        PartyLoop.reset();
+        ClearHooks.partyLoopReset.run();
         loopSentMs = 0;
         loopSentTasks = "";
     }
@@ -155,7 +155,7 @@ public final class PartyDataFeature {
 
     /** Party Inner Loop's own switch and a party room, whatever the other sharing switches say (its own opt-in). */
     private static boolean loopPublishActive() {
-        return PartyLoop.on() && inPartyRoom();
+        return ClearHooks.partyLoopOn.getAsBoolean() && inPartyRoom();
     }
 
     private static long loopSentMs;
@@ -167,7 +167,7 @@ public final class PartyDataFeature {
         if (!loopPublishActive()) {
             return;
         }
-        PartyLoopPlan.Member self = PartyLoop.self();
+        PartyLoopPlan.Member self = ClearHooks.partyLoopSelf.get();
         if (self == null) {
             return;
         }
@@ -529,7 +529,7 @@ public final class PartyDataFeature {
                     }
                 }
             }
-            case PartyDataProtocol.KEY_LOOP -> PartyLoop.offer(PartyDataProtocol.readLoop(from, value));
+            case PartyDataProtocol.KEY_LOOP -> ClearHooks.partyLoopOffer.accept(PartyDataProtocol.readLoop(from, value));
             default -> {
                 // Unknown key (older/newer protocol version, or a foreign client) - ignored, not logged, so
                 // a party with a mismatched build doesn't spam warnings every packet.

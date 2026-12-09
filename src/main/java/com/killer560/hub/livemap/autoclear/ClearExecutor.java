@@ -2585,7 +2585,7 @@ public final class ClearExecutor {
         if (landingAhead() == null || client.level == null
                 || !(client.gameMode instanceof MultiPlayerGameModeInvoker invoker)
                 || com.killer560.hub.util.ActionGate.hisAttackOrSwapQueued(client)
-                || com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0) {
+                || com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0) {
             return false;
         }
         int usesBefore = com.killer560.hub.util.RightClick.usesSent();
@@ -3091,7 +3091,7 @@ public final class ClearExecutor {
         // server teleport, it left his clicks on the warp item (1202-hx-hopclick-held-tp).
         int slot = handBefore;
         if (slot >= 0 && slot != player.getInventory().getSelectedSlot() && pendingItems != null && holdingAny(pendingItems)
-                && com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0 && !hasSwappedThisTick
+                && com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0 && !hasSwappedThisTick
                 && com.killer560.hub.util.HotbarSelect.inTick() && !com.killer560.hub.util.HotbarSelect.swapWouldFlag()) {
             com.killer560.hub.util.HotbarSelect.select(client, player, slot);
             hasSwappedThisTick = true;
@@ -3242,7 +3242,7 @@ public final class ClearExecutor {
             // The server hears the hop's look during the gap, so no extra tick is spent on the turn after it. Not under a
             // click of his that goes out this tick.
             if (!com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)
-                    && com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) == 0
+                    && com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) == 0
                     && com.killer560.hub.util.RightClick.mustTurnFirst(player, serverFeet, yaw, pitch, "[Path] Warp", true)) {
                 BODY.turn(player, yaw, pitch);
             }
@@ -3255,7 +3255,7 @@ public final class ClearExecutor {
             pendingHeldTicks++;
             return;
         }
-        if (com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0) {
+        if (com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0) {
             // His right click goes out in this tick's handleKeybinds, after us, on his crosshair: a block click of his after
             // the hop's bare use_item in one tick is GrimAC PacketOrderN (experimental, 62-argrim-1122-same-plan-use).
             waitReason = "letting his right click go first";
@@ -3328,7 +3328,7 @@ public final class ClearExecutor {
         // (roomsim.SimAbilities), resolving the hop from its own copy of him, so hops chain from the prediction
         // one a tick there too.
         // Where each hop leaves from, for the way back out of a block no planner chain leaves (acquizlate2-1123).
-        com.killer560.hub.autoclear.AutoClearFeature.noteStand(player.blockPosition());
+        com.killer560.hub.autoclear.ClearHooks.noteStand.accept(player.blockPosition());
         hopSendTicks.add(clientTicks);
         if (hopSendTicks.size() > 200) {
             hopSendTicks.remove(0);
@@ -3554,7 +3554,7 @@ public final class ClearExecutor {
                     }
                     // His right click queued for this tick's handleKeybinds goes with HIS item: swapped first, it rode the
                     // warp item (a stick's click became a 12-block Instant Transmission, 1126-hx-greenwarp-same-use).
-                    if (com.killer560.hub.autoclear.AutoClearFeature.hisUseClicksQueued(client) > 0) {
+                    if (com.killer560.hub.autoclear.ClearHooks.hisUseClicksQueued.applyAsInt(client) > 0) {
                         waitReason = "letting his right click go first (with his own item)";
                         swapHeldOn = clientTicks;
                         return false;

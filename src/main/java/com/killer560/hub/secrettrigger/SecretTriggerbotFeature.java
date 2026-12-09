@@ -178,7 +178,7 @@ public final class SecretTriggerbotFeature {
     /** Stands down while the map trip or Auto Clear runs (a swap would fight the executor's hotbar), and while Auto Clear's held use aims the crosshair. */
     private static boolean standsDown() {
         return Activities.isRunning("mapwarps")
-                || com.killer560.hub.autoclear.AutoClearFeature.holdsSecretClicks();
+                || com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean();
     }
 
     /** Drops a pending trigger; if we already swapped for it, swap back (when enabled) once active again. */

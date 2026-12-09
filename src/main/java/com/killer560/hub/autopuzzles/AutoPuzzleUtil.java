@@ -547,7 +547,7 @@ public final class AutoPuzzleUtil {
         LOGGER.info("[PuzzleUtil] map walk queued: target {} exact={} from {} tick={}", fmt(target), exact,
                 Minecraft.getInstance().player == null ? "null" : fmt3(Minecraft.getInstance().player.position()),
                 logTick());
-        AutoPuzzleActivity.note(AutoPuzzleActivity.GENERIC);
+        PuzzleHooks.note.accept(PuzzleHooks.GENERIC);
         if (exact) {
             com.killer560.hub.livemap.autoclear.ClearExecutor.etherPathExact(target, onArrive);
         } else {
@@ -810,7 +810,7 @@ public final class AutoPuzzleUtil {
         }
         // Every puzzle click claims this gate, so the click-only autos (Quiz, Three Weirdos) read as working too, though they
         // never move him.
-        AutoPuzzleActivity.note(AutoPuzzleActivity.GENERIC);
+        PuzzleHooks.note.accept(PuzzleHooks.GENERIC);
         return true;
     }
 
@@ -1033,7 +1033,7 @@ public final class AutoPuzzleUtil {
      *  main-hand swing. Callers claim the tick with {@link #gateWorldClick()} first.
      *  @return false (nothing sent) if the block has no shape */
     public static boolean interactBlock(Minecraft client, BlockPos pos) {
-        AutoPuzzleActivity.note(AutoPuzzleActivity.GENERIC);
+        PuzzleHooks.note.accept(PuzzleHooks.GENERIC);
         BlockState state = client.level.getBlockState(pos);
         VoxelShape shape = state.getShape(client.level, pos);
         if (shape.isEmpty()) {
