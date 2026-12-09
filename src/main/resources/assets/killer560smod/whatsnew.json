@@ -41,7 +41,8 @@
      "Health and Mana Bars now draws and offers only Health, Mana, Defense, Vitality and XP bars (Other Resource Bar and Text removed), and the Drill Fuel Bar, its color and Drill Fuel Text moved into their own Drill Fuel Bar card in Mining (saved values carry over once).",
      "Milestone Display now follows your real milestone: it reads the tab list's Your Milestone level and progress percent live, and the milestone chat line of every class (the Healer wording was never matched, so it stayed at 0).",
      "Every settings text box now has a visible label: RNG Meter's refresh box reads Price Refresh Interval (minutes), and Score Calculator, Posmsg, Leap Menu, Carry Tracker, Simon Says, Terminal Solver, Nickhider, Kick Rejoin, Reforge Helper, Command Prefixes, Crosshair presets and the sliders' number boxes (Exact) are labeled",
-     "P4 Platform Highlight is now per block: each of the nine platform blocks is highlighted only while it is in the world, so a block you break loses its highlight at once and gets it back when the block returns."
+     "P4 Platform Highlight is now per block: each of the nine platform blocks is highlighted only while it is in the world, so a block you break loses its highlight at once and gets it back when the block returns.",
+     "Every menu card now uses the same row spacing: setting rows are the same height and the same distance apart, and section headers have the same size and gaps on every card."
     ]
    }
   ]

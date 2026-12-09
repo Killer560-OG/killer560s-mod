@@ -45,7 +45,18 @@ public class MaskInvincibilityTab extends BaseTab {
         }
         y += 22;
 
-        // Even halves of the tab's content width, like Announce In Chat/To Party below.
+        // Announce To Party is the only announce, full width.
+        widgets.add(onOffButton("Announce To Party", cfg::isAnnounceToParty, cfg::setAnnounceToParty, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Proc Title", cfg::isProcTitle, cfg::setProcTitle, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Proc Sound", cfg::isProcSound, cfg::setProcSound, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+
+        // Even halves of the tab's content width.
         int gateGap = 8;
         int gateW = (contentWidth - gateGap) / 2;
         widgets.add(onOffButton("Only In Dungeons", cfg::isOnlyInDungeons, cfg::setOnlyInDungeons, cfg::save,
@@ -54,17 +65,6 @@ public class MaskInvincibilityTab extends BaseTab {
         widgets.add(onOffButton("Boss Only", cfg::isBossOnly, cfg::setBossOnly, cfg::save,
                 null, contentX + gateW + gateGap, y, gateW, 18));
         y += 22;
-
-        // Announce To Party is the only announce, full width.
-        widgets.add(onOffButton("Announce To Party", cfg::isAnnounceToParty, cfg::setAnnounceToParty, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 24;
-        widgets.add(onOffButton("Proc Title", cfg::isProcTitle, cfg::setProcTitle, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 24;
-        widgets.add(onOffButton("Proc Sound", cfg::isProcSound, cfg::setProcSound, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 24;
 
         hudTextRows(widgets, "mask_invincibility", "", false, contentX, contentWidth);
         return widgets;

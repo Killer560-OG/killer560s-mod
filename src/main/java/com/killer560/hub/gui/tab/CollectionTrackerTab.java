@@ -3,6 +3,7 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.collectiontracker.CollectionTracker;
 import com.killer560.hub.collectiontracker.CollectionTrackerConfig;
 import com.killer560.hub.gui.CommitEditBox;
+import com.killer560.hub.gui.RowLayout;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.profileviewer.data.ExtraTables.CollectionCategory;
@@ -37,18 +38,18 @@ public class CollectionTrackerTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth)) {
             return widgets;
         }
-        y += 24;
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         widgets.add(onOffButton("Show Rate", () -> cfg().isShowRate(), v -> cfg().setShowRate(v), () -> cfg().save(), null,
                 contentX, y, contentWidth, 20));
-        y += 24;
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         widgets.add(onOffButton("Only Recent", () -> cfg().isOnlyRecent(), v -> cfg().setOnlyRecent(v), () -> cfg().save(),
                 requestRebuild, contentX, y, contentWidth, 20));
-        y += 24;
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         if (cfg().isOnlyRecent() || isSearchScan()) {
             widgets.add(steppedSlider(contentX, y, contentWidth, 20, recentText(), CollectionTrackerConfig.RECENT_MIN,
                     CollectionTrackerConfig.RECENT_MAX, cfg().getRecentSeconds(), 5, v -> cfg().setRecentSeconds((int) Math.round(v)),
                     CollectionTrackerTab::recentText, () -> cfg().save()));
-            y += 24;
+            y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         }
         y += 4;
 
@@ -70,7 +71,7 @@ public class CollectionTrackerTab extends BaseTab {
         box.setHint(Component.literal("§8Search Collections"));
         box.setValue(search);
         widgets.add(box);
-        y += 24;
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
 
         List<AbstractWidget> rows = new ArrayList<>();
         List<String[]> keys = new ArrayList<>();
@@ -83,7 +84,7 @@ public class CollectionTrackerTab extends BaseTab {
             keys.add(new String[]{c.name().toLowerCase(Locale.ROOT)});
             for (CollectionItem it : c.items()) {
                 AbstractWidget b = onOffButton(it.name(), () -> cfg().isSelected(it.id()), v -> cfg().setSelected(it.id(), v),
-                        () -> cfg().save(), null, contentX, y, colW, 20);
+                        () -> cfg().save(), null, contentX, y, colW, RowLayout.ROW_H);
                 SettingTooltips.live(b, () -> "Shows " + it.name() + " (" + c.name() + ", " + it.tiers().length
                         + " tiers) on the Collection Tracker HUD: amount, tier, progress to the next tier and gain per hour. Up to "
                         + CollectionTrackerConfig.MAX_SELECTED + " picks.");
@@ -92,8 +93,7 @@ public class CollectionTrackerTab extends BaseTab {
                 keys.add(new String[]{it.name().toLowerCase(Locale.ROOT), c.name().toLowerCase(Locale.ROOT)});
             }
         }
-        int top = y;
-        Runnable layout = () -> place(rows, keys, search, contentX, top, colW + gap);
+        Runnable layout = () -> place(rows, keys, search, contentX, box, colW + gap);
         box.setResponder(text -> {
             search = text;
             layout.run();
@@ -107,8 +107,9 @@ public class CollectionTrackerTab extends BaseTab {
     }
 
     /** Shows the headers and switches matching {@code query} (a category name shows all of it), two switches a row. */
-    private static void place(List<AbstractWidget> rows, List<String[]> keys, String query, int x, int top, int colStep) {
+    private static void place(List<AbstractWidget> rows, List<String[]> keys, String query, int x, AbstractWidget box, int colStep) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        int top = box.getY() + RowLayout.ROW_H + RowLayout.ROW_GAP;
         int y = top;
         int col = 0;
         boolean catHit = false;
@@ -118,7 +119,7 @@ public class CollectionTrackerTab extends BaseTab {
             String[] k = keys.get(i);
             if (w instanceof StringWidget header) {
                 if (col == 1) {
-                    y += 24;
+                    y += RowLayout.ROW_H + RowLayout.ROW_GAP;
                     col = 0;
                 }
                 header.visible = false;
@@ -131,14 +132,14 @@ public class CollectionTrackerTab extends BaseTab {
             if (!show) continue;
             if (pendingHeader != null) {
                 pendingHeader.visible = true;
-                pendingHeader.setY(y + (y == top ? 0 : 4));
-                y += y == top ? 16 : 20;
+                pendingHeader.setY(y + (y == top ? 0 : 2));
+                y += y == top ? 16 : 18;
                 pendingHeader = null;
             }
             w.setX(x + col * colStep);
             w.setY(y);
             if (col == 1) {
-                y += 24;
+                y += RowLayout.ROW_H + RowLayout.ROW_GAP;
             }
             col ^= 1;
         }

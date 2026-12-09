@@ -932,7 +932,7 @@ public class ModScreen extends Screen {
         List<AbstractWidget> built;
         boolean wasOnScreen = BaseTab.setOnScreenBuild(true);
         try {
-            built = tab.buildWidgets(contentX, startY, contentW, this::rebuild);
+            built = RowLayout.build(tab, contentX, startY, contentW, this::rebuild);
         } finally {
             BaseTab.setOnScreenBuild(wasOnScreen);
         }
@@ -1016,7 +1016,7 @@ public class ModScreen extends Screen {
     /** The drawer's narrowest: 340 units of content (22 go to its padding and scrollbar). */
     private static final int DRAWER_MIN = 362;
 
-    private static boolean simpleRow(AbstractWidget w) {
+    static boolean isSimpleRow(AbstractWidget w) {
         return w instanceof SettingsButtonWidget || w instanceof ThemedSliderButton || w instanceof RangeSliderWidget;
     }
 
@@ -1034,7 +1034,7 @@ public class ModScreen extends Screen {
         // rows: simple widgets grouped by identical y
         java.util.TreeMap<Integer, List<AbstractWidget>> rows = new java.util.TreeMap<>();
         for (AbstractWidget w : order) {
-            if (simpleRow(w) && w.visible) {
+            if (isSimpleRow(w) && w.visible) {
                 rows.computeIfAbsent(w.getY(), k -> new ArrayList<>()).add(w);
             }
         }
@@ -1060,7 +1060,7 @@ public class ModScreen extends Screen {
                 }
                 continue;
             }
-            int pitch = h + 2;
+            int pitch = h + RowLayout.ROW_GAP;
             int base = y + shiftAt(shiftFrom, y);
             for (int i = 0; i < row.size(); i++) {
                 AbstractWidget w = row.get(i);
@@ -1092,7 +1092,7 @@ public class ModScreen extends Screen {
      */
     static void widenLoneRows(List<AbstractWidget> widgets, int x, int width) {
         for (AbstractWidget w : widgets) {
-            if (!simpleRow(w) || !w.visible || w.getWidth() >= width) {
+            if (!isSimpleRow(w) || !w.visible || w.getWidth() >= width) {
                 continue;
             }
             if (widgets.stream().noneMatch(o -> o != w && o.visible && o.getY() < w.getY() + w.getHeight() && o.getY() + o.getHeight() > w.getY())) {
