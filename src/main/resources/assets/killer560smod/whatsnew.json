@@ -12,7 +12,8 @@
      "Under the hood: Auction House, Bazaar, chest value, networth and scoreboard data now live in one market library that names no feature, another step toward picking your own features; nothing changes in game.",
      "Auto Routes: Kill Mimic has a new Both setting that uses the Hyperion straight down first and then the Spirit Sceptre if the mimic is still alive; with only one of the two in the hotbar it uses that one.",
      "Under the hood: the main menu and themes, Pack Disabler, Object Hider and Storage Overlay are now their own modules (Storage Overlay on a shared inventory library), another step toward picking your own features; nothing changes in game.",
-     "Under the hood: Dungeons Autopilot (Auto Clear and Auto Secret) and Auto Puzzles are now modules of their own, another step toward picking your own features; nothing changes in game."
+     "Under the hood: Dungeons Autopilot (Auto Clear and Auto Secret) and Auto Puzzles are now modules of their own, another step toward picking your own features; nothing changes in game.",
+     "The dungeon map no longer turns into a garbled picture after you die or the run ends: the end-of-run picture map is no longer read as a dungeon map."
     ]
    }
   ]

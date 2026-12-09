@@ -81,6 +81,11 @@ public final class DungeonRun {
         return liveLevel != null && Minecraft.getInstance().level != liveLevel && canResume();
     }
 
+    /** The score card or EXTRA STATS line of this run was seen: nothing on the map item is a dungeon map any more. */
+    public static boolean ended() {
+        return ended;
+    }
+
     /** This world is a rejoin of the run that was left. */
     public static boolean resumed() {
         return resumed && liveLevel != null && Minecraft.getInstance().level == liveLevel;

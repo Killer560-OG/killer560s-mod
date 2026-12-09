@@ -185,6 +185,20 @@ final class DungeonMapScanner {
         return out;
     }
 
+    /** A dungeon map update changes a few rooms; a read that rewrites over a fifth of the pixels is another picture. */
+    private static boolean foreignImage(byte[] colors) {
+        if (pixels == null) {
+            return false;
+        }
+        int diff = 0;
+        for (int i = 0; i < MAP_SIZE * MAP_SIZE; i++) {
+            if (pixels[i] != colors[i]) {
+                diff++;
+            }
+        }
+        return diff > MAP_SIZE * MAP_SIZE / 5;
+    }
+
     /** @return true when any sampled map pixel changed since the last call (cells were re-classified). */
     static boolean update(Minecraft client) {
         MapItemSavedData data = findDungeonMap(client);
@@ -195,6 +209,10 @@ final class DungeonMapScanner {
                 version++;
             }
             mapItemPresent = false;
+            return false;
+        }
+        // The end card and foreign pictures (a score or title image in slot 9) are not dungeon maps: keep the last good read.
+        if (calibrated && mapItemPresent && (com.killer560.hub.secrets.DungeonRun.ended() || foreignImage(data.colors))) {
             return false;
         }
         if (!mapItemPresent) {
