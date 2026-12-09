@@ -156,6 +156,7 @@ public final class WeirdosSolverFeature {
         if (!isSolution && !isWrong) {
             // Said out loud so a line Hypixel words differently from both lists is seen, not silently dropped.
             LOGGER.info("[WeirdosSolver] Line from \"{}\" matches neither list - not used: \"{}\"", npc, dialogue);
+            deduceIfAllHeard();
             return;
         }
 
@@ -178,9 +179,18 @@ public final class WeirdosSolverFeature {
             }
             LOGGER.info("[WeirdosSolver] Wrong: \"{}\" said \"{}\" - {}'s chest at {} is not it ({} wrong known)",
                     npc, dialogue, npc, chestPos.toShortString(), wrongPositions.size());
-            if (correctPos == null && wrongPositions.size() >= 2) {
-                deduceThirdChest();
-            }
+            deduceIfAllHeard();
+        }
+    }
+
+    /** The third chest is inferred only after all three weirdos have been talked to, never earlier. */
+    static boolean canDeduce(boolean hasCorrect, int wrong, int heard) {
+        return !hasCorrect && wrong >= 2 && heard >= 3;
+    }
+
+    private static void deduceIfAllHeard() {
+        if (canDeduce(correctPos != null, wrongPositions.size(), heardNpcs.size())) {
+            deduceThirdChest();
         }
     }
 
