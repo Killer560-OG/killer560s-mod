@@ -1,9 +1,10 @@
 {
  "blurbs": {
-  "ScreenshotCopyTab": "Copies screenshots."
+  "ScreenshotCopyTab": "Edit screenshots and copy them."
  },
  "tooltips": {
-  "copy screenshots to clipboard": "Copies each screenshot you take to the clipboard so you can paste it with Ctrl+V. Click the screenshot or copied line in chat to open the editor: crop, draw, add text, hide parts.",
-  "screenshot copy": "Copies each F2 screenshot to your clipboard (Windows only). Click its chat line to crop and mark it up."
+  "auto copy screenshots": "Copies each screenshot you take to the clipboard (Windows only) so you can paste it with Ctrl+V.",
+  "screenshot editor": "Click the screenshot line in chat (the [Edit] after its name, or the copied line when Auto Copy Screenshots is on) to open the editor: crop, draw, add text, hide parts. Works with Auto Copy Screenshots off.",
+  "screenshots": "Screenshot Editor (click a screenshot line in chat to crop and mark it up) and Auto Copy Screenshots (each F2 screenshot goes to your clipboard, Windows only). Each has its own switch."
  }
 }

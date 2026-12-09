@@ -37,7 +37,8 @@
      "Zero Ping Etherwarp: uncrouching after a warp no longer makes the view jump up and then back down when the server lands you.",
      "Wither Doors: the Render Distance slider is gone and doors are drawn at any distance, far doors no longer flicker, and a new Show Through Walls switch draws the highlights through walls.",
      "Insta Clear Warning no longer warns when the key was picked up just before the room showed on the map or after the blood door opened, and still warns for a room that cleared with no key while you held another key.",
-     "Arrow Align is split in two: the solver card stays on every build, and Trigger Bot and Aura with all their settings move to a new cheat-only Auto Arrow Align card; no setting changes."
+     "Arrow Align is split in two: the solver card stays on every build, and Trigger Bot and Aura with all their settings move to a new cheat-only Auto Arrow Align card; no setting changes.",
+     "Screenshots: Screenshot Editor and Auto Copy Screenshots are one Misc card with a switch each, both off by default; the editor works with Auto Copy off, Auto Copy with the editor off; the editor starts with the value Screenshot Copy was saved with."
     ]
    }
   ]

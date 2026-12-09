@@ -130,7 +130,8 @@ public final class ScreenshotCopyFeature {
         Minecraft.getInstance().execute(() -> {
             var player = Minecraft.getInstance().player;
             if (player != null) {
-                player.sendSystemMessage(editable(ModChat.line("Killer560's Mod", ModChat.text("Screenshot copied to clipboard!")), fileName));
+                MutableComponent line = ModChat.line("Killer560's Mod", ModChat.text("Screenshot copied to clipboard!"));
+                player.sendSystemMessage(ScreenshotCopyConfig.getInstance().isEditorEnabled() ? editable(line, fileName) : line);
             }
         });
     }
@@ -147,9 +148,9 @@ public final class ScreenshotCopyFeature {
     }
 
     /** Vanilla's "Saved screenshot as ..." line made clickable: the file name keeps vanilla's open-file click, the rest of
-     *  the line and an added [Edit] open the editor. Unchanged when the feature is off or no file is found in it. */
+     *  the line and an added [Edit] open the editor. Unchanged when the Screenshot Editor is off or no file is found in it. */
     public static Component withEdit(Component saved) {
-        if (!ScreenshotCopyConfig.getInstance().isEnabled()) {
+        if (!ScreenshotCopyConfig.getInstance().isEditorEnabled()) {
             return saved;
         }
         String name = savedName(saved);
@@ -179,7 +180,7 @@ public final class ScreenshotCopyFeature {
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal(COMMAND)
-                        .requires(src -> ScreenshotCopyConfig.getInstance().isEnabled())
+                        .requires(src -> ScreenshotCopyConfig.getInstance().isEditorEnabled())
                         .then(ClientCommands.literal("edit")
                                 .then(ClientCommands.argument("file", StringArgumentType.greedyString())
                                         .executes(ctx -> {

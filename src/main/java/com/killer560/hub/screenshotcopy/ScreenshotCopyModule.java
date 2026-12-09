@@ -11,7 +11,7 @@ public final class ScreenshotCopyModule implements ModModule {
         ctx.path("screenshotcopy", "interface/screenshotcopy");
         ctx.menuFile();
         ctx.searchCommand("k560screenshot", "ScreenshotCopyTab");
-        ctx.card("Chat", ScreenshotCopyTab::new);
+        ctx.card("Misc", ScreenshotCopyTab::new);
         ctx.config(ScreenshotCopyConfig::load);
         ScreenshotCopyFeature.register();
     }
