@@ -568,6 +568,7 @@ public final class CryptScanner {
                     : isLedge(level, run) ? "ledge (no floor within " + LEDGE_DROP + " beside it)"
                     : isWalkway(level, run) ? "walkway (flush floor around it)"
                     : isFloorMat(level, run) ? "floor mat (lies flat on the floor)"
+                    : isRedstoneFrame(level, run) ? "redstone frame (slabs round redstone blocks)"
                     : null;
             if (why != null) {
                 note(f.anchor(), "crypt rejected (" + why + ")", counts);
@@ -893,6 +894,28 @@ public final class CryptScanner {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (others.contains(p.offset(dx, dy, dz))) return true;
                     }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A ring of slabs with redstone blocks inside it on its own layer (Redstone Crypt's centerpiece): a block frame, not a tomb. */
+    private static boolean isRedstoneFrame(Level level, List<BlockPos> run) {
+        Set<Long> cells = new HashSet<>();
+        int y = run.get(0).getY();
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (BlockPos p : run) {
+            cells.add(BlockPos.asLong(p.getX(), 0, p.getZ()));
+            minX = Math.min(minX, p.getX());
+            maxX = Math.max(maxX, p.getX());
+            minZ = Math.min(minZ, p.getZ());
+            maxZ = Math.max(maxZ, p.getZ());
+        }
+        for (int x = minX + 1; x < maxX; x++) {
+            for (int z = minZ + 1; z < maxZ; z++) {
+                if (!cells.contains(BlockPos.asLong(x, 0, z)) && level.getBlockState(new BlockPos(x, y, z)).is(Blocks.REDSTONE_BLOCK)) {
+                    return true;
                 }
             }
         }
