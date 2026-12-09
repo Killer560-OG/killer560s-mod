@@ -46,6 +46,7 @@ final class CardBlurbsData {
         d.put("CorrectionAlarmTab", "Siren on a position fix.");
         d.put("ArchitectDraftTab", "Chat link for a draft.");
         d.put("ArrowAlignTab", "Shows the Arrow Align solution.");
+        d.put("AutoArrowAlignTab", "Clicks the frames for you.");
         d.put("AutoKickTab", "Kicks joiners under your limits.");
         d.put("BlessingsTab", "Lists the blessings you hold.");
         d.put("PuzzleHudTab", "Shows each puzzle, who and when.");

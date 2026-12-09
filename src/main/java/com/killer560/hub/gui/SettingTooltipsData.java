@@ -1939,8 +1939,8 @@ final class SettingTooltipsData {
         d.put("ability cooldowns/abilities", "Tick the abilities you want timed; the number is each one's cooldown in seconds.");
         d.put("arrow align", "Shows how many clicks each Arrow Align frame still needs and can block clicks that overshoot.");
         d.put("arrow align/scale", "Size of the click-count number on each Arrow Align frame.");
-        d.put("arrow align/aura", "Cheat build only. Clicks Arrow Align frames in range without you looking at them.");
-        d.put("arrow align/aura cooldown", "Cheat build only. Least time between two Aura clicks, 50-1000 ms (50 ms is one a game tick). Each gap varies a little, the average is what you set.");
+        d.put("auto arrow align/aura", "Cheat build only. Clicks Arrow Align frames in range without you looking at them.");
+        d.put("auto arrow align/aura cooldown", "Cheat build only. Least time between two Aura clicks, 50-1000 ms (50 ms is one a game tick). Each gap varies a little, the average is what you set.");
         d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.");
         d.put("auto close chest", "Closes a dungeon secret chest: with Close On Any Key, the first key or mouse press you make closes it (read the loot first); the cheat build can also close it before it opens.");
         d.put("auto close chest/auto close chest", "Closes a dungeon secret chest: with Close On Any Key, the first key or mouse press you make closes it (read the loot first); the cheat build can also close it before it opens.");
@@ -2007,7 +2007,7 @@ final class SettingTooltipsData {
         // them; every other "new/..." entry was shadowed by a sub-tab or plain key and is gone. Testkit 412 compares
         // every former New row's tooltip with what it showed there.
         d.put("arrow align/prevent misclicks", "Blocks right-clicks on an Arrow Align frame that already points the right way.");
-        d.put("arrow align/trigger bot", "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).");
+        d.put("auto arrow align/trigger bot", "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).");
         d.put("thorn (f4)", "Helpers for the F4/M4 boss Thorn: Spirit Bear kill counter, highlights and stun-spot waypoints.");
         d.put("social", "Friends, best friends and the profile viewer.");
         d.put("cosmetics", "Client-side looks: supporter names and sizes, the Name Changer, Custom Items, the Nickhider, the Ribbon Trail and the Trail.");
@@ -2498,15 +2498,15 @@ final class SettingTooltipsData {
         d.put("ability cooldowns/mage reduction", "Cuts ability cooldown timers while you play Mage.");
         d.put("ability cooldowns/mage cut", "How much shorter ability cooldowns are while you play Mage, as a percentage.");
         d.put("arrow align/highlight color", "Color of the box drawn on frames that still need clicking.");
-        d.put("arrow align/disable trigger bot while crouching", "Cheat build only. On: Trigger Bot sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.");
-        d.put("arrow align/disable aura while crouching", "Cheat build only. On: the Aura sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.");
-        d.put("arrow align/aura clicks per tick", "Cheat build only. How many clicks the Aura may send to one frame in a single tick, 1-7; at 7 every frame is finished in one tick.");
-        d.put("arrow align/turn and click same tick", "Cheat build only. Turns your body to a frame and clicks it in the same tick instead of turning one tick and clicking the next, so each frame costs one tick.");
-        d.put("arrow align/leave last arrow", "Cheat build only. Until stage S3 starts (the Predev stretch) the Aura takes the lowest, leftmost arrow that still needs clicks to one click from done and stops there, so a single click finishes the device once S3 begins.");
-        d.put("arrow align/disable leave last arrow while crouching", "Cheat build only. On: Leave Last Arrow is suspended while you hold the crouch key, so the Aura may click that arrow (if the Aura itself is not disabled by crouching). Off: it keeps holding the arrow back.");
-        d.put("arrow align/trigger bot only during p3", "Cheat build only. On: the Trigger Bot clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.");
-        d.put("arrow align/aura only during p3", "Cheat build only. On: the Aura clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.");
-        d.put("arrow align/trigger bot delay", "Cheat build only: time between Trigger Bot clicks, 50-1000 ms, a fresh random value between the two ends for every click.");
+        d.put("auto arrow align/disable trigger bot while crouching", "Cheat build only. On: Trigger Bot sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.");
+        d.put("auto arrow align/disable aura while crouching", "Cheat build only. On: the Aura sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.");
+        d.put("auto arrow align/aura clicks per tick", "Cheat build only. How many clicks the Aura may send to one frame in a single tick, 1-7; at 7 every frame is finished in one tick.");
+        d.put("auto arrow align/turn and click same tick", "Cheat build only. Turns your body to a frame and clicks it in the same tick instead of turning one tick and clicking the next, so each frame costs one tick.");
+        d.put("auto arrow align/leave last arrow", "Cheat build only. Until stage S3 starts (the Predev stretch) the Aura takes the lowest, leftmost arrow that still needs clicks to one click from done and stops there, so a single click finishes the device once S3 begins.");
+        d.put("auto arrow align/disable leave last arrow while crouching", "Cheat build only. On: Leave Last Arrow is suspended while you hold the crouch key, so the Aura may click that arrow (if the Aura itself is not disabled by crouching). Off: it keeps holding the arrow back.");
+        d.put("auto arrow align/trigger bot only during p3", "Cheat build only. On: the Trigger Bot clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.");
+        d.put("auto arrow align/aura only during p3", "Cheat build only. On: the Aura clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.");
+        d.put("auto arrow align/trigger bot delay", "Cheat build only: time between Trigger Bot clicks, 50-1000 ms, a fresh random value between the two ends for every click.");
         d.put("croesus/highlight runs", "Marks each run in the Croesus menu by what is left in it: solid orange unclaimed, solid magenta worth a Dungeon Chest Key, outlines for runs with nothing to do.");
         d.put("croesus/unclaimed run color", "The tint and border color of a run you have not claimed anything from yet.");
         d.put("croesus/not looked at color", "A run you claimed one chest from whose chests have not been looked at since; drawn as a muted teal outline, no fill. Open the run once and it resolves. Never hidden.");

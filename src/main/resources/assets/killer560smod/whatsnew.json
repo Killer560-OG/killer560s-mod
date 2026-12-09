@@ -36,7 +36,8 @@
      "Works better on macOS and Linux: Prism and Modrinth App accounts and the shared stats folder are found in the right place on every system (including Flatpak Prism and XDG folders), screenshots can be copied to the clipboard on macOS and Linux, ffmpeg imports find Homebrew, Snap and Flatpak installs, Auto Update works with a symlinked mods folder, the screenshot editor no longer fails without system fonts, and Confine Mouse and Spotify say they need Windows on other systems.",
      "Zero Ping Etherwarp: uncrouching after a warp no longer makes the view jump up and then back down when the server lands you.",
      "Wither Doors: the Render Distance slider is gone and doors are drawn at any distance, far doors no longer flicker, and a new Show Through Walls switch draws the highlights through walls.",
-     "Insta Clear Warning no longer warns when the key was picked up just before the room showed on the map or after the blood door opened, and still warns for a room that cleared with no key while you held another key."
+     "Insta Clear Warning no longer warns when the key was picked up just before the room showed on the map or after the blood door opened, and still warns for a room that cleared with no key while you held another key.",
+     "Arrow Align is split in two: the solver card stays on every build, and Trigger Bot and Aura with all their settings move to a new cheat-only Auto Arrow Align card; no setting changes."
     ]
    }
   ]

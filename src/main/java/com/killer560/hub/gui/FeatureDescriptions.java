@@ -22,6 +22,7 @@ final class FeatureDescriptions {
         BY_TAB.put("HomeMainTab", "Update notice, Skyblock Only, the Edit HUD key, HUD Scale, Auto Scale and the HUD editor's snapping.");
         BY_TAB.put("WitherDoorsTab", "Highlights the wither, blood and fairy doors your dungeon map shows, green once you hold a key.");
         BY_TAB.put("SimSettingsTab", "Dungeon Sim settings: Dungeon Breaker charges each secret gives back, Spawn Starred Mobs, and the Next Room and Previous Room keys for route practice.");
+        BY_TAB.put("AutoArrowAlignTab", "Trigger Bot and Aura for the Arrow Align device.");
         BY_TAB.put("AutoSimonSaysTab", "Trigger Bot, Auto Start and Auto Solve for the Simon Says device.");
         BY_TAB.put("HidePlayersTab", "Stops other players rendering: past a distance, in a dungeon, in the boss room or in chosen boss phases.");
         BY_TAB.put("DvdTab", "Bouncing DVD-screensaver boxes of text or a GIF on your screen; several at once.");

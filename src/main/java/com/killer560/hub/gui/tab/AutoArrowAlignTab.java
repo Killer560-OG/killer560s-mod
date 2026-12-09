@@ -1,0 +1,117 @@
+package com.killer560.hub.gui.tab;
+
+import com.killer560.hub.arrowalign.ArrowAlignConfig;
+import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.gui.ThemedSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Auto Arrow Align - the cheat half of Arrow Align (Trigger Bot and Aura with their P3-only, crouch, clicks per tick,
+ *  same-tick turn, Leave Last Arrow and cooldown/range settings), split out of {@link ArrowAlignTab} on 2026-12-02
+ *  (killer560: "split that just like I4 into a legit and a cheat setting"). Cheat build only; same config file and
+ *  keys as before the split, and each switch works without the Arrow Align solver being on. */
+public class AutoArrowAlignTab extends BaseTab {
+
+    public AutoArrowAlignTab() {
+        super("Auto Arrow Align");
+    }
+
+    @Override
+    public boolean isCheatOnly() {
+        return true;
+    }
+
+    /** Trigger Bot and Aura are independent features: the card is ON while either is, OFF only when both are. */
+    @Override
+    public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
+        return switchRows(built, "Trigger Bot", "Aura");
+    }
+
+    @Override
+    public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
+        List<AbstractWidget> widgets = new ArrayList<>();
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            return widgets;
+        }
+        int y = contentY;
+        ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
+        int gap = 8;
+        int col2W = (contentWidth - gap) / 2;
+        int col2aX = contentX;
+        int col2bX = contentX + col2W + gap;
+
+        widgets.add(onOffButton("Trigger Bot", cfg::getTriggerBotRaw, cfg::setTriggerBotEnabled, cfg::save,
+                requestRebuild, col2aX, y, col2W, 18));
+
+        widgets.add(onOffButton("Aura", cfg::getAuraRaw, cfg::setAuraEnabled, cfg::save,
+                requestRebuild, col2bX, y, col2W, 18));
+        y += 22;
+
+        if (cfg.getTriggerBotRaw()) {
+            widgets.add(onOffButton("Trigger Bot Only During P3", cfg::isTriggerBotOnlyP3, cfg::setTriggerBotOnlyP3, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(msRange(contentX, y, contentWidth, "Trigger Bot Delay", cfg.getTriggerBotDelayMin(),
+                    cfg.getTriggerBotDelayMax(), cfg::setTriggerBotDelayRange, cfg::save));
+            y += 22;
+            widgets.add(onOffButton("Disable Trigger Bot While Crouching", cfg::isTriggerBotDisableWhileCrouching,
+                    cfg::setTriggerBotDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
+        }
+
+        if (cfg.getAuraRaw()) {
+            widgets.add(onOffButton("Aura Only During P3", cfg::isAuraOnlyP3, cfg::setAuraOnlyP3, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(onOffButton("Disable Aura While Crouching", cfg::isAuraDisableWhileCrouching,
+                    cfg::setAuraDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(SettingsButtonWidget.cycling(Component.literal("Aura Clicks Per Tick: " + cfg.getAuraClicksPerTick()),
+                    (btn, dir) -> {
+                        cfg.setAuraClicksPerTick((int) SettingsButtonWidget.step(cfg.getAuraClicksPerTick(), 1, 1,
+                                ArrowAlignConfig.MAX_AURA_CLICKS_PER_TICK, dir));
+                        cfg.save();
+                        btn.setMessage(Component.literal("Aura Clicks Per Tick: " + cfg.getAuraClicksPerTick()));
+                    }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
+            widgets.add(onOffButton("Turn And Click Same Tick", cfg::isAuraSameTickTurn, cfg::setAuraSameTickTurn,
+                    cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(onOffButton("Leave Last Arrow", cfg::isAuraLeaveLastArrow, cfg::setAuraLeaveLastArrow,
+                    cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(onOffButton("Disable Leave Last Arrow While Crouching",
+                    cfg::isLeaveLastArrowDisableWhileCrouching, cfg::setLeaveLastArrowDisableWhileCrouching,
+                    cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(msSlider(contentX, y, contentWidth, "Aura Cooldown", cfg::getAuraCooldownMs,
+                    cfg::setAuraCooldownMs, cfg::save));
+            y += 22;
+
+            double minRange = ArrowAlignConfig.MIN_AURA_RANGE;
+            double maxRange = ArrowAlignConfig.MAX_AURA_RANGE;
+            widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, rangeText(cfg),
+                    (cfg.getAuraRange() - minRange) / (maxRange - minRange)) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(rangeText(cfg));
+                }
+
+                @Override
+                protected void applyValue() {
+                    cfg.setAuraRange(minRange + this.value * (maxRange - minRange));
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+        }
+        return widgets;
+    }
+
+    private static Component rangeText(ArrowAlignConfig cfg) {
+        return Component.literal(String.format(Locale.US, "Aura Range: %.1f", cfg.getAuraRange()));
+    }
+}

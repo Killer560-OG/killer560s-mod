@@ -120,6 +120,7 @@ public class DungeonTab extends FolderTab {
             tabs.add(new AutoMaskTab());
             tabs.add(new AutoDialogueTab());
             tabs.add(new AutoI4Tab());
+            tabs.add(new AutoArrowAlignTab());
             tabs.add(new AutoSimonSaysTab());
             tabs.add(new AutoTerminalTab());
             tabs.add(new TerminalTriggerbotTab());
