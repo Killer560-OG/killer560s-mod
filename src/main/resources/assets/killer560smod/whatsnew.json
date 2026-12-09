@@ -33,7 +33,8 @@
      "How Lucky Are You: new drop rows for Big Brain III (Voidgloom III and IV), Sharpness VII (Inferno IV), Counter-Strike V (Mage Outlaw) and Vicious III (Barbarian Duke X); Custom Scoreboard's Garden currency row now reads Brass, as the game does.",
      "AP3: a Blink release cut by a waiting node (phase, leaps, section) now goes on the tick the wait ends instead of being dropped, so S4 node 197 holds at the terminal approach until S3 finishes and the out-core release then completes.",
      "Party Finder: the party hover's missing-stats line now reads only '? = no stats for <name>', without the key, relay or backend reasons (those stay in the log)",
-     "Door Keys: the tracer line is now always in the key's sphere or circle color, so the separate Tracer Color rows are gone; Ender Nodes and Powder Ghast tracers now use their Box Color the same way."
+     "Door Keys: the tracer line is now always in the key's sphere or circle color, so the separate Tracer Color rows are gone; Ender Nodes and Powder Ghast tracers now use their Box Color the same way.",
+     "Removed the Block Ender Pearls In Boss setting; a right click with an Ender Pearl in a boss fight is no longer blocked by the mod."
     ]
    }
   ]

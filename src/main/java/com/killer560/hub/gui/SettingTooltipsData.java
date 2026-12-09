@@ -3158,7 +3158,6 @@ final class SettingTooltipsData {
         d.put("etherwarp waypoints/color", "Marker color for etherwarp nodes.");
         d.put("armor hud/show equipment", "Adds a second lane with your four Skyblock equipment pieces (necklace, cloak, belt, gloves or bracelet). They are read while Hypixel's equipment menu is open and remembered after that.");
         d.put("armor hud/durability bars", "Draws the damage bar under each armor or equipment icon that is worn down.");
-        d.put("block ender pearls in boss", "Cancels your own right click with an Ender Pearl during a dungeon boss fight, so a stray click cannot throw one.");
         d.put("order helper/expired color", "The color of the slot Highlight Expired draws on an expired order.");
         d.put("order helper/highlight auction house", "In Manage Auctions and Your Bids, colors an auction green when it can be claimed and red when it has expired.");
         d.put("inventory walk/screens", "Containers: movement keys work in chests, menus and your inventory. All Screens: in every screen except chat and other text boxes.");
