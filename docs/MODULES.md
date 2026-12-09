@@ -224,6 +224,32 @@ Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` 
 `Networth.View` is now `profileviewer/data/NetworthView`. Testkit 1206-modules-libsocial, 1206-libsocial-only-boot
 (`-Pmodules=lib-social`).
 
+## Movement library (lib-movement, libmovement-1206)
+
+`modules/lib-movement.json` (library, strict, requires core and lib-dungeon) owns the planning and warping engine Auto Clear,
+the Interactive Map, Auto Routes, AP3 and the fairy soul walker share: `TeleportUtils` (etherwarp ray math, the hotbar
+etherwarp item's reach, `hopRange`, `standYOn`), `EtherwarpPathfinder`, `DungeonMapPathfinder`, `EtherSearch`,
+`ExactWarpSearch`, `FloorGraphs`, `LevelEtherGrid`, `WarpGraph`, `WarpPace`, `AirOverride`, Short Walk with its planner and
+physics (`ShortWalk`, `LocalPlanner`, `WalkPhysics`, `WalkTerrain`), Zero Ping Etherwarp's engine and settings
+(`ZeroPingEtherwarp`, `ZpewSource`, `ZeroPingEtherwarpConfig`), `BlinkCharge` with `BlinkConfig` and `BlinkLog`,
+`Ap3RouteCollide` (Blink Charge's collision), and Cheat Utils' shared helpers (`CheatUtils`, `CheatUtilsConfig`).
+It is not marked `cheat` yet: legacy (legit) requires it, and its classes are in today's legit jar; it becomes a cheat
+module when the features that name it leave legacy.
+
+Left with the features on purpose: `ClearExecutor` (the map's trip runner; it keeps `hopRange`, `onPlanner` and
+`clientTick` as its public face), `TripCache`, `AutoClearUtils`, `ClearNode` and `BloodRush` (the executor half), the zpew
+mixins (Zero Ping Etherwarp's card, C28), and the Cheat Utils group's ticks (`cheatutils/CheatUtilsFeatures`, from the
+client entrypoint). Moved into the library instead of hooked: `TripCache.refusesFirst` (pure, now on EtherwarpPathfinder),
+the hotbar etherwarp item read (`EtherwarpHopper.range`/`hotbarItem` forward to `TeleportUtils.etherRange`/`etherItem`),
+`EtherwarpOverlayFeature.standYOn` and `ClearExecutor.hopRange` (both forward), and `BlinkFeature.keysReadUnder` (now on
+BlinkCharge). Zero Ping Etherwarp's Streamer Mode check asks core's `AutoHooks.cheatsDisabled` (the same answer).
+
+Hooks, all in `pathfinding/MoveHooks`, set in `LegacyMovementHooks.install()` (legacy, from `LegacyHooks.install()`), each
+a no-op without it: `ownsMovement` / `driving` (AP3, Auto Routes, the walker and Short Walk; Auto Sprint's
+`modOwnsMovement` and `modDriving` ask these now), `clientTick` (ClearExecutor's tick count), `refusedLandings`,
+`tripJobWaiting`, `blocksChanged` (TripCache), `plannerRan` (ClearExecutor's planner diagnostics), `blinkHolding` (Blink),
+`lastLeapMs` (Fast Leap), `startUseItem` (vanilla's right click through Left Click Etherwarp's invoker), `simCanAct` and
+`simGuest` (the sim). Testkit 1206-modules-libmovement, 1206-libmovement-only-boot (`-Pmodules=lib-movement`).
 ## Dungeon Sim module (sim, sim-1206)
 
 `modules/sim.json` (feature, strict, category Dungeons) owns `roomsim` and `bosssim` (one module: the boss builds into the

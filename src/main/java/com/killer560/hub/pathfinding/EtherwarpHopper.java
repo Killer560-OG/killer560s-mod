@@ -10,8 +10,6 @@ import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -46,35 +44,14 @@ public final class EtherwarpHopper {
 
     /** Skyblock id of an etherwarp-capable hotbar item, or null. */
     public static String hotbarItem() {
-        CompoundTag tag = hotbarTag();
-        return tag == null ? null : tag.getStringOr("id", null);
+        return TeleportUtils.etherItem();
     }
 
     /** Etherwarp range of the hotbar item (57 + tuned transmission), or 0 when there is none. */
     public static double range() {
-        CompoundTag tag = hotbarTag();
-        return tag == null ? 0 : 57.0 + tag.getIntOr("tuned_transmission", 0);
+        return TeleportUtils.etherRange();
     }
 
-    /** The custom data of the first etherwarp-capable hotbar item, or null. */
-    private static CompoundTag hotbarTag() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player == null) return null;
-        for (int slot = 0; slot <= 8; slot++) {
-            CompoundTag tag = tag(player.getInventory().getItem(slot));
-            if (tag != null && (tag.getIntOr("ethermerge", 0) == 1
-                    || "ETHERWARP_CONDUIT".equals(tag.getStringOr("id", null)))) {
-                return tag;
-            }
-        }
-        return null;
-    }
-
-    private static CompoundTag tag(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return null;
-        // Read-only view: range() reads all nine hotbar slots every tick, and copyTag() deep-copied every item's ExtraAttributes each time.
-        return com.killer560.hub.util.ItemNbt.view(stack);
-    }
 
     public static boolean isBusy() { return planning || Activities.isRunning("mapwarps"); }
 

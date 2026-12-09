@@ -1,0 +1,42 @@
+{
+  "id": "lib-movement",
+  "name": "Movement Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "livemap/autoclear/TeleportUtils",
+      "livemap/autoclear/EtherwarpPathfinder",
+      "livemap/autoclear/EtherSearch",
+      "livemap/autoclear/ExactWarpSearch",
+      "livemap/autoclear/FloorGraphs",
+      "livemap/autoclear/LevelEtherGrid",
+      "livemap/autoclear/WarpGraph",
+      "livemap/autoclear/WarpPace",
+      "livemap/autoclear/AirOverride",
+      "pathfinding/MoveHooks",
+      "pathfinding/ShortWalk",
+      "pathfinding/WalkPhysics",
+      "pathfinding/WalkTerrain",
+      "zpew/ZeroPingEtherwarp",
+      "zpew/ZeroPingEtherwarpConfig",
+      "zpew/ZpewSource",
+      "blink/BlinkCharge",
+      "cheatutils/CheatUtils",
+      "cheatutils/CheatUtilsConfig",
+      "pathfinding/LocalPlanner",
+      "blink/BlinkConfig",
+      "blink/BlinkLog",
+      "ap3/Ap3RouteCollide"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "strict": true
+}

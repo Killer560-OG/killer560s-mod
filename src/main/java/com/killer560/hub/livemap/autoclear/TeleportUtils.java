@@ -720,9 +720,9 @@ public final class TeleportUtils {
         if (!com.killer560.hub.util.ClientChunks.allLoaded(level, land.getX() - 16, land.getZ() - 16, land.getX() + 16, land.getZ() + 16)) {
             return true;
         }
-        double range = ClearExecutor.hopRange();
+        double range = hopRange();
         double x = land.getX() + 0.5;
-        double y = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(level, land) + sneakEye();
+        double y = standYOn(level, land) + sneakEye();
         double z = land.getZ() + 0.5;
         for (int pitch : WAY_OUT_PITCHES) {
             for (int yaw = -180; yaw < 180; yaw += 10) {
@@ -825,5 +825,50 @@ public final class TeleportUtils {
             }
         }
         return best;
+    }
+
+    /** The planner's hop range: the hotbar etherwarp item's reach ({@link #etherRange}) less one block, at most 60; the sim's server uses the same rule. */
+    public static double hopRange() {
+        double item = etherRange();
+        return item > 0 ? Math.min(60.0, item - 1.0) : 56.0;
+    }
+
+    /** Skyblock id of an etherwarp-capable hotbar item, or null. */
+    public static String etherItem() {
+        net.minecraft.nbt.CompoundTag tag = hotbarTag();
+        return tag == null ? null : tag.getStringOr("id", null);
+    }
+
+    /** Etherwarp range of the hotbar item (57 + tuned transmission), or 0 when there is none. */
+    public static double etherRange() {
+        net.minecraft.nbt.CompoundTag tag = hotbarTag();
+        return tag == null ? 0 : 57.0 + tag.getIntOr("tuned_transmission", 0);
+    }
+
+    /** The custom data of the first etherwarp-capable hotbar item, or null. */
+    private static net.minecraft.nbt.CompoundTag hotbarTag() {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return null;
+        for (int slot = 0; slot <= 8; slot++) {
+            net.minecraft.nbt.CompoundTag tag = tag(player.getInventory().getItem(slot));
+            if (tag != null && (tag.getIntOr("ethermerge", 0) == 1
+                    || "ETHERWARP_CONDUIT".equals(tag.getStringOr("id", null)))) {
+                return tag;
+            }
+        }
+        return null;
+    }
+
+    private static net.minecraft.nbt.CompoundTag tag(net.minecraft.world.item.ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return null;
+        // Read-only view: all nine hotbar slots are read every tick.
+        return com.killer560.hub.util.ItemNbt.view(stack);
+    }
+
+    /** Where the feet end up when standing on {@code target} - the top of its real collision box. */
+    public static double standYOn(Level level, BlockPos target) {
+        var shape = level.getBlockState(target).getCollisionShape(level, target);
+        double top = shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y);
+        return target.getY() + Math.max(1.0, Math.ceil(top));
     }
 }

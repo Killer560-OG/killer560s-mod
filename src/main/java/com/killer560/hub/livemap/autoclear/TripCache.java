@@ -232,12 +232,6 @@ public final class TripCache {
         return out;
     }
 
-    /** Whether a path from {@code at} starts with a refused warp: its second node's block, or {@code lastLanding} for a
-     *  one-warp path. */
-    static boolean refusesFirst(java.util.Set<Long> refused, List<EtherwarpPathfinder.Node> path, BlockPos lastLanding) {
-        BlockPos b = path.size() > 1 ? path.get(1).pos : lastLanding;
-        return refused != null && b != null && refused.contains(EtherSearch.pack(b.getX(), b.getY(), b.getZ()));
-    }
     private static final AtomicLong epoch = new AtomicLong();
     private static volatile long lastChangeMs;
     private static final java.util.concurrent.atomic.AtomicInteger SIZE = new java.util.concurrent.atomic.AtomicInteger();
@@ -264,7 +258,7 @@ public final class TripCache {
                     continue;
                 }
                 if (!REFUSED.isEmpty() && REFUSED.contains(e.goal.key() + "|" + fromKey(e.from))
-                        || refusesFirst(hops, e.path, e.lastLanding)) {
+                        || EtherwarpPathfinder.refusesFirst(hops, e.path, e.lastLanding)) {
                     refusedSkips++;
                     continue;
                 }
@@ -354,7 +348,7 @@ public final class TripCache {
     public static volatile boolean testNoCorridorDrop;
 
     /** A box of blocks whose etherwarp flags changed (LevelEtherGrid's change check, or a chunk column the client switched to). Every trip with a ray within a block of it is dropped, every other one planned again soon, and every "nothing found" forgotten. */
-    static void blocksChanged(int x0, int y0, int z0, int x1, int y1, int z1) {
+    public static void blocksChanged(int x0, int y0, int z0, int x1, int y1, int z1) {
         epoch.incrementAndGet();
         lastChangeMs = System.currentTimeMillis();
         FAILED.clear();
@@ -455,7 +449,7 @@ public final class TripCache {
 
     /** A batch of the cache's searches is queued or running on the planner thread (the floor graphs' ahead passes give
      *  way to it). */
-    static boolean jobWaiting() {
+    public static boolean jobWaiting() {
         return jobInFlight;
     }
     private static volatile int generation;

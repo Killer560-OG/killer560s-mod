@@ -1,6 +1,5 @@
 package com.killer560.hub.blink;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
@@ -332,21 +331,12 @@ public final class BlinkFeature {
         if (code == KeyUtil.NONE || client.getWindow() == null) {
             return false;
         }
-        if (!keysReadUnder(client)) {
+        if (!BlinkCharge.keysReadUnder(client)) {
             // Chat, pause, the death screen, a mod screen: the key keeps the state it had, so opening one neither ends a
             // hold nor (typing the key's letter) starts one (killer560 2026-10-27: never drop a blink he did not release).
             return keyWasDown;
         }
         return KeyUtil.isBindDown(client.getWindow(), code);
-    }
-
-    /**
-     * Whether Blink's keys are read with the current screen up: none, or a container menu (a terminal, a chest), so
-     * opening one mid-hold does not release it. Chat, signs and the mod's own screens read as up (a letter is typed there).
-     */
-    static boolean keysReadUnder(Minecraft client) {
-        Object screen = McCompat.screen(client);
-        return screen == null || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>;
     }
 
     private static void start(Connection connection, String owner) {

@@ -288,7 +288,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         g.blocksChanged((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
                 (sz << 4) + z1);
         // The precomputed trips through that box are dropped, every other one is planned again soon (TripCache).
-        TripCache.blocksChanged((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
+        com.killer560.hub.pathfinding.MoveHooks.blocksChanged.changed((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
                 (sz << 4) + z1);
     }
 
@@ -410,7 +410,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
 
     /** Whether a gate within 32 blocks of {@code near} is in its barrier phase: the way it shuts is about to open. */
     public static boolean gateDropping(BlockPos near) {
-        long now = ClearExecutor.clientTick();
+        long now = com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong();
         GATE.values().removeIf(t -> now - t > GATE_TICKS);
         for (long p : GATE.keySet()) {
             if (BlockPos.of(p).distSqr(near) <= WATCH_RANGE_SQ) {
@@ -426,7 +426,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             if (GATE.size() >= GATE_MAX) {
                 GATE.clear();
             }
-            GATE.put(pos.asLong(), ClearExecutor.clientTick());
+            GATE.put(pos.asLong(), com.killer560.hub.pathfinding.MoveHooks.clientTick.getAsLong());
         } else if (!GATE.isEmpty()) {
             GATE.remove(pos.asLong());
         }
@@ -463,7 +463,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             if (g != null) {
                 g.columnChanged(chunkX, chunkZ);
             }
-            TripCache.blocksChanged(chunkX << 4, Integer.MIN_VALUE / 2, chunkZ << 4, (chunkX << 4) + 15,
+            com.killer560.hub.pathfinding.MoveHooks.blocksChanged.changed(chunkX << 4, Integer.MIN_VALUE / 2, chunkZ << 4, (chunkX << 4) + 15,
                     Integer.MAX_VALUE / 2, (chunkZ << 4) + 15);
         }
     }

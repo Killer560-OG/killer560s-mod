@@ -229,7 +229,7 @@ public final class BlinkCharge {
         // started; Hypixel puts him back further, where it last accepted him (his 26.3 log 2026-11-11: four shots set back
         // 24-42 blocks to a spot behind the shot's start, and the old "at the start" test counted "0 set back").
         // A leap he clicked moves him far back from a shot's end too (S4: 38 blocks to the teammate): not a refused shot.
-        boolean leaped = System.currentTimeMillis() - com.killer560.hub.fastleap.LeapManager.lastLeapMs() < LEAP_TP_MS;
+        boolean leaped = System.currentTimeMillis() - com.killer560.hub.pathfinding.MoveHooks.lastLeapMs.getAsLong() < LEAP_TP_MS;
         if (ticksSinceShot <= 40 && lastShotFrom != null && lastShotTo != null && to != null && dist > 0.5
                 && !lastShotSetBack && !leaped && undoesShot(to)) {
             shotsSetBack++;
@@ -1527,7 +1527,7 @@ public final class BlinkCharge {
     private static boolean covered() {
         // A Blink hold running shares the same allowance: a shot inside it went out in its burst and drew Timer
         // (1027-blink-c-order (e)); it waits for the hold to end and the bank to be backed again.
-        return unbacked <= 0 && !BlinkFeature.isHolding();
+        return unbacked <= 0 && !com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean();
     }
 
     /** GrimAC's lag allowance covers the bank now (AP3's release node finishes on it, so the shot fires next tick). */
@@ -1837,7 +1837,7 @@ public final class BlinkCharge {
             }
             return;
         }
-        if (!active && !autoRefused && owner == null && !BlinkFeature.isHolding() && listener.getConnection().isConnected()) {
+        if (!active && !autoRefused && owner == null && !com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean() && listener.getConnection().isConnected()) {
             turnOn(listener.getConnection());
             autoOn = true;
             BlinkLog.event("charge started by Multi Warps' Auto Charge (bank up to %d tick(s))", cap());
@@ -1944,7 +1944,7 @@ public final class BlinkCharge {
         if (code == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
             return false;
         }
-        if (!BlinkFeature.keysReadUnder(client)) {
+        if (!keysReadUnder(client)) {
             // Chat, pause, the death screen, a mod screen: the key keeps the state it had (never fires, never starts).
             return keyWasDown;
         }
@@ -2005,7 +2005,7 @@ public final class BlinkCharge {
             return "Hypixel's quiet time after a teleport (" + hypixelQuietLeftMs() + " ms left; last teleport " + agoMs(lastTpMs)
                     + " ago)";
         }
-        return "the bank to be covered (" + (BlinkFeature.isHolding() ? "a Blink hold is running" : unbacked + " tick(s) not backed again yet") + ")";
+        return "the bank to be covered (" + (com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean() ? "a Blink hold is running" : unbacked + " tick(s) not backed again yet") + ")";
     }
 
     /**
@@ -2844,5 +2844,14 @@ public final class BlinkCharge {
 
     private static String fmt(net.minecraft.world.phys.Vec3 v) {
         return String.format(java.util.Locale.ROOT, "(%.2f, %.2f, %.2f)", v.x, v.y, v.z);
+    }
+
+    /**
+     * Whether Blink's keys are read with the current screen up: none, or a container menu (a terminal, a chest), so
+     * opening one mid-hold does not release it. Chat, signs and the mod's own screens read as up (a letter is typed there).
+     */
+    static boolean keysReadUnder(Minecraft client) {
+        Object screen = McCompat.screen(client);
+        return screen == null || screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>;
     }
 }

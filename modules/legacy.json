@@ -7,13 +7,32 @@
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": ["*", "gui/tab"],
+    "packages": [
+      "*",
+      "gui/tab"
+    ],
     "except": "core",
-    "classes": ["gui/CapeDesignerScreen", "gui/profit/ProfitSources", "gui/profit/FloorRates",
-                "gui/profit/BestFloorProfitScreen", "gui/profit/ExperimentsProfitScreen",
-                "gui/profit/BazaarFlipProfitScreen",
-                "interop/ModConflictWarnings", "interop/SharingDefaults", "profileviewer/data/AccessoryBagView",
-                "profileviewer/data/Networth"]
+    "classes": [
+      "gui/CapeDesignerScreen",
+      "gui/profit/BazaarFlipProfitScreen",
+      "gui/profit/BestFloorProfitScreen",
+      "gui/profit/ExperimentsProfitScreen",
+      "gui/profit/FloorRates",
+      "gui/profit/ProfitSources",
+      "interop/ModConflictWarnings",
+      "interop/SharingDefaults",
+      "profileviewer/data/AccessoryBagView",
+      "profileviewer/data/Networth"
+    ]
   },
-  "requires": ["core", "lib-dungeon", "lib-items", "lib-social", "modlist", "quiver", "windowlayout"]
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "modlist",
+    "quiver",
+    "windowlayout"
+  ]
 }

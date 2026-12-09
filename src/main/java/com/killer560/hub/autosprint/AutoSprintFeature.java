@@ -16,20 +16,12 @@ public final class AutoSprintFeature {
 
     /** True while one of the mod's own movers owns the keys this tick, or holds a session that may take them. */
     public static boolean modOwnsMovement() {
-        return com.killer560.hub.ap3.Ap3FreezeState.isFrozen()
-                || com.killer560.hub.ap3.Ap3Executor.isSessionActive()
-                || com.killer560.hub.autoroutes.RouteExecutor.isSessionActive()
-                || com.killer560.hub.pathfinding.AutoWalker.isSessionActive()
-                || com.killer560.hub.pathfinding.ShortWalk.isActive();
+        return com.killer560.hub.pathfinding.MoveHooks.ownsMovement.getAsBoolean();
     }
 
     /** True while a mover is actually driving the player this tick (the keys are the mod's, not his). */
     public static boolean modDriving() {
-        return (com.killer560.hub.ap3.Ap3Executor.isSessionActive()
-                        && (com.killer560.hub.ap3.Ap3Executor.isDriving() || com.killer560.hub.ap3.Ap3Executor.isInputOverridden()))
-                || com.killer560.hub.autoroutes.RouteExecutor.isDriving()
-                || (com.killer560.hub.pathfinding.AutoWalker.isSessionActive() && com.killer560.hub.pathfinding.AutoWalker.isDriving())
-                || com.killer560.hub.pathfinding.ShortWalk.isDriving();
+        return com.killer560.hub.pathfinding.MoveHooks.driving.getAsBoolean();
     }
 
     /** @return the sprint key for this tick's record: held when Auto Sprint is on and he is walking forward himself. */

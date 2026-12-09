@@ -351,11 +351,9 @@ public final class EtherwarpOverlayFeature {
         return 57.0 + data.getIntOr("tuned_transmission", 0);
     }
 
-    /** Where the feet end up when standing on {@code target} - the top of its real collision box. */
+    /** {@link com.killer560.hub.livemap.autoclear.TeleportUtils#standYOn}. */
     public static double standYOn(Level level, BlockPos target) {
-        var shape = level.getBlockState(target).getCollisionShape(level, target);
-        double top = shape.isEmpty() ? 1.0 : shape.max(Direction.Axis.Y);
-        return target.getY() + Math.max(1.0, Math.ceil(top));
+        return com.killer560.hub.livemap.autoclear.TeleportUtils.standYOn(level, target);
     }
 
     /**

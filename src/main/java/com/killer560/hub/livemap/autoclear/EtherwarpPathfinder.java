@@ -200,7 +200,7 @@ public final class EtherwarpPathfinder {
 
         /** The fewest warps from {@code from} into the goal, {@link #TOUR_UNKNOWN} when {@link #tourWarps} must say. */
         public int warps(Vec3 from, BlockPos to, int tileIdx) {
-            if (TripCache.refusedLandings(from) != null) {
+            if (com.killer560.hub.pathfinding.MoveHooks.refusedLandings.apply(from) != null) {
                 return TOUR_UNKNOWN;
             }
             WarpGraph.Goal goal = new WarpGraph.Goal();
@@ -563,7 +563,7 @@ public final class EtherwarpPathfinder {
         goal.y = to.getY();
         goal.z = to.getZ();
         goal.deadEnd = deadEnds(layout);
-        goal.refusedFirst = TripCache.refusedLandings(from);
+        goal.refusedFirst = com.killer560.hub.pathfinding.MoveHooks.refusedLandings.apply(from);
         int tile6 = tileIdx < 0 ? -1 : ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2;
         String kind;
         WarpGraph.Goal exactFallback = null;
@@ -1326,7 +1326,7 @@ public final class EtherwarpPathfinder {
                 boolean quickWasDone = gr.quick.warmDone();
                 int aheadWas = gr.quick.aheadNodes + gr.full.aheadNodes;
                 boolean more = true;
-                gr.aheadYield = () -> clickWaiting.getAsBoolean() || TripCache.jobWaiting();
+                gr.aheadYield = () -> clickWaiting.getAsBoolean() || com.killer560.hub.pathfinding.MoveHooks.tripJobWaiting.getAsBoolean();
                 while (more && !clickWaiting.getAsBoolean() && !(gr.aheadHeld && gr.warmDone())
                         && System.nanoTime() - t0 < WARM_TASK_NANOS) {
                     more = gr.warm(new LevelEtherGrid(level), () -> new LevelEtherGrid(level), workers(),
@@ -1334,7 +1334,7 @@ public final class EtherwarpPathfinder {
                 }
                 warmNanos += System.nanoTime() - t0;
                 if (clickWaiting.getAsBoolean()) {
-                    ClearExecutor.plannerRan("warm-up", g0, "reading changed sections " + ms(t0 - g0) + " ms, re-checking "
+                    com.killer560.hub.pathfinding.MoveHooks.plannerRan.ran("warm-up", g0, "reading changed sections " + ms(t0 - g0) + " ms, re-checking "
                             + (gr.full.revalNodesTotal + gr.quick.revalNodesTotal - nodes0) + " node(s) "
                             + ms(gr.full.revalNanosTotal + gr.quick.revalNanosTotal - reval0) + " ms");
                 }
@@ -1386,12 +1386,19 @@ public final class EtherwarpPathfinder {
         return avoidRefused(from, air, a -> legacyLegs(from, to, cfg, dist, layout, a));
     }
 
+    /** Whether a path from {@code at} starts with a refused warp: its second node's block, or {@code lastLanding} for a
+     *  one-warp path. */
+    static boolean refusesFirst(java.util.Set<Long> refused, List<Node> path, BlockPos lastLanding) {
+        BlockPos b = path.size() > 1 ? path.get(1).pos : lastLanding;
+        return refused != null && b != null && refused.contains(EtherSearch.pack(b.getX(), b.getY(), b.getZ()));
+    }
+
     /** {@code plan} with {@code air}; when its first warp lands on a refused landing, once more with those taken out. */
     static List<Node> avoidRefused(Vec3 from, java.util.Set<Long> air,
                                    java.util.function.Function<java.util.Set<Long>, List<Node>> plan) {
         List<Node> path = plan.apply(air);
-        java.util.Set<Long> refused = TripCache.refusedLandings(from);
-        if (path == null || !TripCache.refusesFirst(refused, path, null)) {
+        java.util.Set<Long> refused = com.killer560.hub.pathfinding.MoveHooks.refusedLandings.apply(from);
+        if (path == null || !refusesFirst(refused, path, null)) {
             return path;
         }
         java.util.Set<Long> without = new java.util.HashSet<>(refused);
@@ -1399,7 +1406,7 @@ public final class EtherwarpPathfinder {
             without.addAll(air);
         }
         List<Node> again = plan.apply(without);
-        boolean ok = again != null && !TripCache.refusesFirst(refused, again, null);
+        boolean ok = again != null && !refusesFirst(refused, again, null);
         LOGGER.info("[Path] room by room began with a warp that never landed from here - planned around it: {}",
                 ok ? again.size() + " warp(s)" : "nothing");
         return ok ? again : null;

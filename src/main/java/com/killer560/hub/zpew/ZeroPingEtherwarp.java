@@ -1,13 +1,12 @@
 package com.killer560.hub.zpew;
 
 import com.killer560.hub.compat.McPackets;
-import com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.modules.Activities;
+import com.killer560.hub.pathfinding.MoveHooks;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import com.killer560.hub.playerstats.PlayerStatsFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -236,7 +235,7 @@ public final class ZeroPingEtherwarp {
     private static boolean held(String what) {
         // Streamer Mode's Disable cheats too: ActionGate refuses every automated action under it, and these sends never
         // pass ActionGate (the same gap as the hold).
-        boolean streamer = com.killer560.hub.streamer.StreamerMode.disablesCheats();
+        boolean streamer = com.killer560.hub.util.AutoHooks.cheatsDisabled.getAsBoolean();
         if (!streamer && !com.killer560.hub.macrostop.MacroStop.emergencyHeld()) return false;
         heldRefused++;
         LOGGER.info("[ZPEW] {} not sent: {}", what, streamer ? "Streamer Mode disables cheats" : "Emergency Cancel Key hold");
@@ -306,8 +305,8 @@ public final class ZeroPingEtherwarp {
         SEEN[source.ordinal()]++;
         ZeroPingEtherwarpConfig zc = ZeroPingEtherwarpConfig.getInstance();
         boolean poor = on() && zc.isManaGate()
-                && !affordable(PlayerStatsFeature.manaNow(), PlayerStatsFeature.manaShortNow(),
-                        PlayerStatsFeature.abilityCost(held, true), pending());
+                && !affordable(MoveHooks.mana.now(), MoveHooks.mana.barSaysShort(),
+                        MoveHooks.mana.cost(held), pending());
         boolean camera = on() && zc.worksFor(source) && !poor;
         // Multi Warps casts its extras from this landing, with or without the camera (Zero Ping Etherwarp may be off).
         boolean multi = extraSending || source.group() == ZpewSource.Group.MANUAL && zc.effectiveWarpsPerTick() > 1;
@@ -377,7 +376,7 @@ public final class ZeroPingEtherwarp {
 
     /** Mana Gate: whether {@code mana} (-1 = no figure seen yet) pays {@code cost} (0 = no lore cost) once more behind {@code pending} unanswered warps. */
     static boolean affordable(long mana, boolean barSaysShort, long cost, int pending) {
-        return !barSaysShort && (mana < 0 || mana >= (cost > 0 ? cost : PlayerStatsFeature.AOTV_MANA) * (pending + 1L));
+        return !barSaysShort && (mana < 0 || mana >= (cost > 0 ? cost : MoveHooks.AOTV_MANA) * (pending + 1L));
     }
 
     /** Camera Delay: the view stays on the player until {@code delayMs} after the (last) use. */
@@ -460,7 +459,7 @@ public final class ZeroPingEtherwarp {
         replaying = true;
         try {
             for (int i = 0; i < n; i++) {
-                ((com.killer560.hub.leftclickew.mixin.LeftClickUseInvoker) client).killer560smod$startUseItem();
+                com.killer560.hub.pathfinding.MoveHooks.startUseItem.accept(client);
             }
         } finally {
             replaying = false;
@@ -723,7 +722,7 @@ public final class ZeroPingEtherwarp {
         LocalPlayer player = mc.player;
         boolean stillOk = player != null && mc.level != null && tracks()
                 && !com.killer560.hub.macrostop.MacroStop.emergencyHeld()
-                && !com.killer560.hub.streamer.StreamerMode.disablesCheats()
+                && !com.killer560.hub.util.AutoHooks.cheatsDisabled.getAsBoolean()
                 && ZeroPingEtherwarpConfig.getInstance().effectiveAimedWarps()
                 && Activities.isRunning("blinkcharge") && com.killer560.hub.blink.BlinkCharge.banked() >= 1
                 && etherwarpRange(player.getItemInHand(InteractionHand.MAIN_HAND)) > 0 && player.getLastSentInput().shift()
@@ -914,7 +913,7 @@ public final class ZeroPingEtherwarp {
 
     /** Where the server puts his feet for a warp onto {@code block}. */
     private static Vec3 landingOn(BlockPos block) {
-        double standY = EtherwarpOverlayFeature.standYOn(Minecraft.getInstance().level, block);
+        double standY = TeleportUtils.standYOn(Minecraft.getInstance().level, block);
         return new Vec3(block.getX() + 0.5, standY + 0.05, block.getZ() + 0.5);
     }
 

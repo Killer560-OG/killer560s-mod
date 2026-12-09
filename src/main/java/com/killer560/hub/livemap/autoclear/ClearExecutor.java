@@ -102,7 +102,7 @@ public final class ClearExecutor {
     private static long ranTo;
 
     /** Planner thread: {@code what} ran from {@code from} to now - said by a trip search that had to queue behind it. */
-    static void plannerRan(String what, long from, String detail) {
+    public static void plannerRan(String what, long from, String detail) {
         ranWhat = detail.isEmpty() ? what : what + " (" + detail + ")";
         ranFrom = from;
         ranTo = System.nanoTime();
@@ -320,16 +320,9 @@ public final class ClearExecutor {
         return out;
     }
 
-    /**
-     * The planner's hop range: the held etherwarp item's own reach (57 plus one per Transmission Tuner, read the
-     * way {@link com.killer560.hub.pathfinding.EtherwarpHopper#range} reads it) less one block of margin, and never
-     * more than 60. It used to be 60 for everyone, which is 61 - 1 for a fully tuned item; with fewer tuners a
-     * 58-60 block hop was planned that Hypixel refuses, and the floor-wide planner reaches for long hops far more
-     * often than the room-by-room one did. The sim's server applies the same 57 + tuners rule.
-     */
+    /** {@link TeleportUtils#hopRange}. */
     public static double hopRange() {
-        double item = com.killer560.hub.pathfinding.EtherwarpHopper.range();
-        return item > 0 ? Math.min(60.0, item - 1.0) : 56.0;
+        return TeleportUtils.hopRange();
     }
 
     /** The reference {@code etherPath}: search on a background thread, then run the smoothed path. */
@@ -1369,7 +1362,7 @@ public final class ClearExecutor {
             reaimed = true;
         }
         String impossible = implausible(at, list, hopRange());
-        if (impossible == null && TripCache.refusesFirst(TripCache.refusedLandings(at), path, lastLanding)) {
+        if (impossible == null && EtherwarpPathfinder.refusesFirst(TripCache.refusedLandings(at), path, lastLanding)) {
             impossible = "its first warp never landed from here before";
         }
         if (impossible == null && lastLanding != null) {

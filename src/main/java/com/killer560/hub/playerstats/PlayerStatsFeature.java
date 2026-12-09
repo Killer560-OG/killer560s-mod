@@ -237,7 +237,7 @@ public final class PlayerStatsFeature {
     /** Set while the action bar reads NOT ENOUGH MANA; cleared by the next line with a mana figure. An Aspect of the Void cast then fails on the server. */
     private static volatile boolean manaShort;
     /** Mana an Aspect of the Void costs (its lore in roomsim/SimItemLore). */
-    public static final long AOTV_MANA = 50;
+    public static final long AOTV_MANA = com.killer560.hub.pathfinding.MoveHooks.AOTV_MANA;
 
     private static void noteManaShort(String raw) {
         if (raw.contains("NOT ENOUGH MANA")) {
