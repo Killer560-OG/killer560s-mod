@@ -274,7 +274,7 @@ public final class SimTerminator {
      */
     static void guestLeftClick(ServerPlayer sp) {
         if (SimCoop.isHost(sp) || !SimAbilities.simServer(sp)
-                || !ITEM_ID.equals(com.killer560.hub.cheatutils.CheatUtils.skyblockId(sp.getMainHandItem()))) return;
+                || !ITEM_ID.equals(com.killer560.hub.util.ItemNbt.skyblockId(sp.getMainHandItem()))) return;
         SimAim.Aim aim = SimAim.of(sp);
         UUID guest = sp.getUUID();
         SimAbilities.onClient(() -> {

@@ -59,7 +59,7 @@ public final class SimClass {
         // The Terminator takes the left click entirely; the beam is for any other item.
         var held = client.player == null ? null : client.player.getMainHandItem();
         if (held != null && SimTerminator.ITEM_ID.equals(
-                com.killer560.hub.cheatutils.CheatUtils.skyblockId(held))) {
+                com.killer560.hub.util.ItemNbt.skyblockId(held))) {
             if (SimTerminator.readyToFire()) {
                 SimTerminator.use(client, true);
             }

@@ -139,7 +139,7 @@ public final class SimKeyRoom {
         if (beforeRoom != null) {
             armed.before = boxes(layout, beforeRoom);
             armed.doorIn = doorIn;
-            for (int c : com.killer560.hub.autoclear.KeyRooms.sideCells(doorIn)) {
+            for (int c : com.killer560.hub.livemap.DungeonLayout.sideCells(doorIn)) {
                 BlockPos at = c < 0 ? null : DungeonLayout.cellCenter(c);
                 if (at != null && armed.insideBefore(at.getX(), at.getZ())) {
                     armed.front = new int[]{at.getX() - 15, at.getZ() - 15, at.getX() + 16, at.getZ() + 16};

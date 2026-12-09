@@ -21,7 +21,7 @@ import net.minecraft.world.item.component.ItemLore;
 
 import com.killer560.hub.compat.McItems;
 import com.killer560.hub.dungeonclass.DungeonClass;
-import com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature;
+import com.killer560.hub.loadoutkeybinds.LoadoutSlots;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -180,7 +180,7 @@ public final class SimWardrobe {
                     s.set(DataComponents.LORE, new ItemLore(lore));
                     if (set == worn) s.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
                 }
-                box.setItem(LoadoutKeybindsFeature.slotOf(n), s);
+                box.setItem(LoadoutSlots.slotOf(n), s);
             }
         }
     }
@@ -200,7 +200,7 @@ public final class SimWardrobe {
     /** The armor slot index (0 helmet .. 3 boots) an item goes in, or -1: a mask or helmet id, else the item's own equippable slot. */
     private static int armorIndex(ItemStack it) {
         var eq = it.get(DataComponents.EQUIPPABLE);
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(it);
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(it);
         if (id != null && (id.contains("MASK") || id.endsWith("_HELMET"))) return 0;
         for (int i = 0; i < 4; i++) if (eq != null && eq.slot() == WORN[i]) return i;
         return -1;
@@ -262,7 +262,7 @@ public final class SimWardrobe {
                     int c = slot - 36;
                     if (c >= 0 && c < WARDROBE_SETS.length) equip(WARDROBE_SETS[c] == worn ? SimArmor.NONE : WARDROBE_SETS[c]);
                 } else {
-                    int n = LoadoutKeybindsFeature.loadoutAt(slot);
+                    int n = LoadoutSlots.loadoutAt(slot);
                     SimArmor set = n == 0 ? SimArmor.NONE : SimLoadout.setAt(n);
                     if (set != SimArmor.NONE && set != worn) {
                         equip(set);

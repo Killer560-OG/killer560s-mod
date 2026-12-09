@@ -228,8 +228,7 @@ Viewer's bag page), `interop/ModConflictWarnings` and `interop/SharingDefaults` 
 
 `modules/sim.json` (feature, strict, category Dungeons) owns `roomsim` and `bosssim` (one module: the boss builds into the
 floor sim), `gui/tab/SimSettingsTab`, the `sim-boss` assets and its `menu.json` (the Sim Settings tooltips and blurb). It
-still requires legacy (the sim calls Auto Clear, the solvers, Blood Camp, the run summary... directly; step C24 puts
-those behind hooks). `roomsim/SimModule` registers it; legacy calls `Modules.loadHere("sim")` at the sim's old place in
+requires only core and the libraries (simlegacy-1206; before it, legacy). `roomsim/SimModule` registers it; legacy calls `Modules.loadHere("sim")` at the sim's old place in
 `Killer560ModClient`, so its event handlers keep their order against every feature registered after it (`loadEntrypoints`
 then skips it). Nothing outside the module names a sim class:
 
@@ -243,6 +242,16 @@ then skips it). Nothing outside the module names a sim class:
 - The room captures are library data: `roomsim/RoomLibrary`, `RoomCaptureRotation` (with `clayCorner`), `RoomLShape`,
   `RoomDoors`, `RoomBraziers`, `RoomTileAudit` are claimed by lib-dungeon (the map's room prediction, Auto Routes'
   recorder and the map logger read them); legacy still starts their load after the title screen.
+- `dungeon/SimHost` (lib-dungeon), the reverse of SimHooks: what the sim asks of other features (Diorite Glass, the boss
+  solvers' restart, etherwarp ray, eye and landing, the etherwarp grid's floor mirror, Secret Waypoints, Auto Puzzles, the
+  Quiz, Weirdos and Water solvers, Interactive Map room spots, Architect's Draft, Autopilot's key range, Auto Routes node
+  counts, friends for co-op invites, Run Summary lines and names, the map's labels, door colors and type order). Legacy
+  answers from `LegacySimHost`; each default is the answer of a jar with the sim but without that feature.
+- Hypixel data the sim shares with features is library code: `puzzlesolvers/WaterBoards`, `bloodcamp/BloodCampData`,
+  `dungeon/ArrowLayouts`, `dungeonalerts/SpringBootsTable`, `loadoutkeybinds/LoadoutSlots`, `secrets/SecretSkulls`,
+  `ScoreCalculator.tabPuzzleName`, `DungeonLayout.sideCells`, the run record and history (`runsummary/RunRecord`,
+  `RunHistoryStore`, `RunSummaryConfig`, `RunMapPainter`), `livemap/HeldMap` and `LiveMapReads` (teammates through
+  `LiveMapReads.teammatesFrom`, set by MapHooks); WebP decoding is core `util/WebpDecode`.
 - The sim module sets the library and core hooks it answers: `PartyTracker.simClasses`, `ServerCommands.localServer`,
   `LiveMapFeature.simFloor/simRoomState`, `DummyLevers.simVersion/simRooms`, two automation.txt lines.
   `DungeonState.simActive` and `HypixelLocation.simGuest` read `SimHooks`.

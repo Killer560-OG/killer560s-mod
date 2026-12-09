@@ -70,7 +70,7 @@ public final class SimState {
         // The floor's y shift belongs to the sim world: RoomDatabase.getCore adds it to every scan, so a leftover one misread every room of a real server.
         SimAltitude.reset();
         SimWitherDoors.clear();
-        com.killer560.hub.livemap.autoclear.LevelEtherGrid.dropMirror();
+        com.killer560.hub.dungeon.SimHost.get().dropFloorMirror();
         active = false;
         mapCode = "";
         com.killer560.hub.secrets.DungeonState.setRoomSim(false);

@@ -5,8 +5,8 @@ import com.google.common.collect.Multimap;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import com.mojang.authlib.properties.PropertyMap;
-import com.killer560.hub.cheatutils.CheatUtils;
-import com.killer560.hub.dungeonalerts.SpringBootsOverlay;
+import com.killer560.hub.util.ItemNbt;
+import com.killer560.hub.dungeonalerts.SpringBootsTable;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -39,7 +39,7 @@ import java.util.UUID;
  * sim's server as Hypixel's server answers them. The launches are server motion packets ({@link SimLaunch#push}), never a
  * client position. Numbers: the projectile paths, burst ranges and pushes are measurements of Hypixel (an the reference
  * addon's P3 sim, facts only); the Spring Boots notes and heights are the ones the mod's own Spring Boots HUD reads on
- * Hypixel ({@link SpringBootsOverlay}, the table). Mana is not modeled in the sim; the Jerry-chine's action bar shows
+ * Hypixel ({@link SpringBootsTable}, the table). Mana is not modeled in the sim; the Jerry-chine's action bar shows
  * the cost the wiki gives.
  */
 public final class SimLaunchItems {
@@ -258,7 +258,7 @@ public final class SimLaunchItems {
             springTicks = 0;
             return;
         }
-        boolean wearing = "SPRING_BOOTS".equals(CheatUtils.skyblockId(sp.getItemBySlot(EquipmentSlot.FEET)));
+        boolean wearing = "SPRING_BOOTS".equals(ItemNbt.skyblockId(sp.getItemBySlot(EquipmentSlot.FEET)));
         if (!wearing || !sp.onGround()) {
             springNotes = 0;
             springTicks = 0;
@@ -266,14 +266,14 @@ public final class SimLaunchItems {
         }
         ServerLevel level = (ServerLevel) sp.level();
         if (sp.isShiftKeyDown()) {
-            if (++springTicks % SPRING_NOTE_TICKS == 0 && springNotes < SpringBootsOverlay.MAX_NOTES) {
+            if (++springTicks % SPRING_NOTE_TICKS == 0 && springNotes < SpringBootsTable.MAX_NOTES) {
                 level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.NOTE_BLOCK_PLING.value(),
-                        SoundSource.PLAYERS, 1f, SpringBootsOverlay.notePitch(springNotes));
+                        SoundSource.PLAYERS, 1f, SpringBootsTable.notePitch(springNotes));
                 springNotes++;
             }
             return;
         }
-        float height = SpringBootsOverlay.heightFor(springNotes);
+        float height = SpringBootsTable.heightFor(springNotes);
         double vy = launchSpeed(height);
         LOGGER.info(String.format(Locale.ROOT, "[Sim] Spring Boots: %d note(s), %.1f blocks, launch vy %.3f",
                 springNotes, height, vy));
@@ -282,7 +282,7 @@ public final class SimLaunchItems {
         lastSpringHeight = height;
         springLaunches++;
         level.playSound(null, sp.getX(), sp.getY(), sp.getZ(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS,
-                1f, SpringBootsOverlay.LAUNCH_PITCH);
+                1f, SpringBootsTable.LAUNCH_PITCH);
         SimLaunch.push(sp, new Vec3(0, vy, 0));
     }
 

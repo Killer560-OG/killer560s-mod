@@ -1,7 +1,6 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.google.gson.reflect.TypeToken;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -17,7 +16,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -25,6 +23,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import com.killer560.hub.compat.McRender;
+import com.killer560.hub.puzzlesolvers.WaterBoards.IdentifierMarker;
+import com.killer560.hub.puzzlesolvers.WaterBoards.LeverBlock;
+import com.killer560.hub.puzzlesolvers.WaterBoards.WoolColor;
 import com.killer560.hub.util.ChatColors;
 
 /**
@@ -34,69 +35,6 @@ import com.killer560.hub.util.ChatColors;
  * non-canceling {@code useItemOn} TAIL injection to know which times are consumed. Lever positions are fixed relative coordinates.
  */
 public final class WaterSolverFeature {
-
-    /** The five wool colors, in the order their indices are written into the solution key. {@link #z} is the room-relative z of the color's column. */
-    public enum WoolColor {
-        PURPLE(19), ORANGE(18), BLUE(17), GREEN(16), RED(15);
-
-        final int z;
-
-        WoolColor(int z) {
-            this.z = z;
-        }
-
-        /** Room-relative z of this color's column, for the sim's practice copy of the board. */
-        public int relZ() { return z; }
-    }
-
-    public enum LeverBlock {
-        COAL(20, 61, 10, "coal_block"),
-        GOLD(20, 61, 15, "gold_block"),
-        QUARTZ(20, 61, 20, "quartz_block"),
-        DIAMOND(10, 61, 20, "diamond_block"),
-        EMERALD(10, 61, 15, "emerald_block"),
-        CLAY(10, 61, 10, "hardened_clay"),
-        WATER(15, 60, 5, "water");
-
-        final int x;
-        final int y;
-        final int z;
-        /** The key this lever is stored under in {@code water-solutions.json} - the file's own spelling. */
-        final String solutionKey;
-        int clicked = 0;
-
-        LeverBlock(int x, int y, int z, String solutionKey) {
-            this.x = x;
-            this.y = y;
-            this.z = z;
-            this.solutionKey = solutionKey;
-        }
-
-        /** Room-relative position, for the sim's practice copy of the board. */
-        public int relX() { return x; }
-
-        public int relY() { return y; }
-
-        public int relZ() { return z; }
-
-        public String solutionKey() { return solutionKey; }
-    }
-
-    /** One of the four blocks that say which board layout is active; tested in {@link #scan}'s order. Published so the sim's practice copy reads the same markers. */
-    public record IdentifierMarker(int x, int y, int z, net.minecraft.world.level.block.Block block,
-                                   int identifier) {
-    }
-
-    public static final List<IdentifierMarker> IDENTIFIER_MARKERS = List.of(
-            new IdentifierMarker(14, 77, 27, Blocks.TERRACOTTA, 0),
-            new IdentifierMarker(16, 78, 27, Blocks.EMERALD_BLOCK, 1),
-            new IdentifierMarker(14, 78, 27, Blocks.DIAMOND_BLOCK, 2),
-            new IdentifierMarker(14, 78, 27, Blocks.QUARTZ_BLOCK, 3));
-
-    private static final Type SOLUTIONS_TYPE =
-            new TypeToken<Map<String, Map<String, Map<String, Map<String, List<Double>>>>>>() {
-            }.getType();
-    private static final Map<String, Map<String, Map<String, Map<String, List<Double>>>>> SOLUTIONS = loadSolutions();
 
     private static final Map<LeverBlock, List<Double>> solutions = new EnumMap<>(LeverBlock.class);
     private static int patternIdentifier = -1;
@@ -113,11 +51,6 @@ public final class WaterSolverFeature {
     public static void keepBoardWhileAway() {
         boardKept = true;
     }
-    /** Zero-time clicks first in lever order, then the timed ones by time; the same order as {@link #compareClick}. */
-    private static final Comparator<Map.Entry<LeverBlock, Double>> CLICK_ORDER = Comparator
-            .comparing((Map.Entry<LeverBlock, Double> e) -> e.getValue() != 0.0)
-            .thenComparingInt(e -> e.getValue() == 0.0 ? e.getKey().ordinal() : Integer.MAX_VALUE)
-            .thenComparingDouble(e -> e.getValue() != 0.0 ? e.getValue() : 0.0);
     /** {@link #remainingClicks} cache; null whenever {@code solutions} or a lever's {@code clicked} changed. */
     private static List<Map.Entry<LeverBlock, Double>> remainingCache = null;
 
@@ -134,11 +67,6 @@ public final class WaterSolverFeature {
         com.killer560.hub.util.PerTickServerClock.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("WaterSolverFeature.tick", com.killer560.hub.util.FeatureBits.register("Water Solver tick", () -> WaterSolverConfig.getInstance().isEnabledRaw()), WaterSolverFeature::tick));
         SolverEspRender.registerRender("Water Solver", () -> WaterSolverConfig.getInstance().isEnabledRaw(), WaterSolverFeature::onWorldRender);
-    }
-
-    private static Map<String, Map<String, Map<String, Map<String, List<Double>>>>> loadSolutions() {
-        return SolverData.load("water-solutions.json", SOLUTIONS_TYPE, Map.of(), "killer560smod-puzzles", "[WaterSolver]",
-                "solutions resource missing - no board will ever get timings", "solutions");
     }
 
     private static void tick(Minecraft client) {
@@ -242,7 +170,7 @@ public final class WaterSolverFeature {
         }
 
         int identifier = -1;
-        for (IdentifierMarker marker : IDENTIFIER_MARKERS) {
+        for (IdentifierMarker marker : WaterBoards.IDENTIFIER_MARKERS) {
             if (level.getBlockState(realPos(marker.x(), marker.y(), marker.z(), clayAndRotation))
                     .is(marker.block())) {
                 identifier = marker.identifier();
@@ -251,15 +179,15 @@ public final class WaterSolverFeature {
         }
         if (identifier == -1) {
             LOG.scan("noid " + extendedSlots, "scan waiting: wool slots " + extendedSlots + " found but none of the "
-                    + IDENTIFIER_MARKERS.size() + " layout marker blocks is present (first marker at "
-                    + realPos(IDENTIFIER_MARKERS.get(0).x(), IDENTIFIER_MARKERS.get(0).y(), IDENTIFIER_MARKERS.get(0).z(),
+                    + WaterBoards.IDENTIFIER_MARKERS.size() + " layout marker blocks is present (first marker at "
+                    + realPos(WaterBoards.IDENTIFIER_MARKERS.get(0).x(), WaterBoards.IDENTIFIER_MARKERS.get(0).y(), WaterBoards.IDENTIFIER_MARKERS.get(0).z(),
                     clayAndRotation).toShortString() + ") - retrying every tick");
             return;
         }
 
         altSet = false;
         boardSlots = extendedSlots.toString();
-        Map<String, List<Double>> leverTimes = bundledSolution(optimized(), identifier, boardSlots);
+        Map<String, List<Double>> leverTimes = WaterBoards.bundledSolution(optimized(), identifier, boardSlots);
         if (leverTimes == null) {
             LOG.scan("nosol " + identifier + " " + extendedSlots, "solution failed: board " + identifier + " slots "
                     + extendedSlots + " optimizedPath=" + optimized()
@@ -287,7 +215,7 @@ public final class WaterSolverFeature {
             lever.clicked = 0;
         }
         for (Map.Entry<String, List<Double>> entry : leverTimes.entrySet()) {
-            LeverBlock lever = fromKey(entry.getKey());
+            LeverBlock lever = WaterBoards.fromKey(entry.getKey());
             if (lever != null) {
                 solutions.put(lever, entry.getValue());
             } else {
@@ -295,57 +223,6 @@ public final class WaterSolverFeature {
             }
         }
         remainingCache = null;
-    }
-
-    private static LeverBlock fromKey(String key) {
-        for (LeverBlock lever : LeverBlock.values()) {
-            if (lever.solutionKey.equals(key)) return lever;
-        }
-        return null;
-    }
-
-    /**
-     * One board's bundled lever timings, published so the sim's practice copy runs on the same numbers (including {@code optimizedPath}).
-     *
-     * @param extendedSlots indices into {@link WoolColor#values()} of the colors pushed out, as the file's own key, e.g. {@code "012"}
-     * @return the times per {@link LeverBlock#solutionKey()}, or null when that board is not in the file
-     */
-    public static Map<String, List<Double>> bundledSolution(boolean optimizedPath, int identifier,
-                                                            String extendedSlots) {
-        return SOLUTIONS
-                .getOrDefault(String.valueOf(optimizedPath), Map.of())
-                .getOrDefault(String.valueOf(identifier), Map.of())
-                .get(extendedSlots);
-    }
-
-    /** {@link #bundledSolution} keyed by the lever enum rather than the file's strings. */
-    public static Map<LeverBlock, List<Double>> bundledSolutionByLever(boolean optimizedPath, int identifier,
-                                                                      String extendedSlots) {
-        Map<String, List<Double>> raw = bundledSolution(optimizedPath, identifier, extendedSlots);
-        if (raw == null) return null;
-        Map<LeverBlock, List<Double>> out = new EnumMap<>(LeverBlock.class);
-        for (Map.Entry<String, List<Double>> entry : raw.entrySet()) {
-            LeverBlock lever = fromKey(entry.getKey());
-            if (lever != null) {
-                out.put(lever, entry.getValue());
-            }
-        }
-        return out;
-    }
-
-    /** The solver's own click ORDER for one board: every remaining click, soonest first (same comparator as {@link #onWorldRender}'s sort). */
-    public static List<Map.Entry<LeverBlock, Double>> bundledClickOrder(boolean optimizedPath, int identifier,
-                                                                       String extendedSlots) {
-        Map<LeverBlock, List<Double>> byLever = bundledSolutionByLever(optimizedPath, identifier, extendedSlots);
-        if (byLever == null) return null;
-        List<Map.Entry<LeverBlock, Double>> flat = new ArrayList<>();
-        for (Map.Entry<LeverBlock, List<Double>> entry : byLever.entrySet()) {
-            for (double time : entry.getValue()) {
-                flat.add(Map.entry(entry.getKey(), time));
-            }
-        }
-        flat.sort(CLICK_ORDER);
-        return flat;
     }
 
     /** Delegates to {@link PuzzleCoords#real}, which carries the sim's floor shift. */
@@ -520,7 +397,7 @@ public final class WaterSolverFeature {
                 flat.add(Map.entry(lever, times.get(i)));
             }
         }
-        flat.sort(CLICK_ORDER);
+        flat.sort(WaterBoards.CLICK_ORDER);
         remainingCache = flat;
         return flat;
     }
@@ -687,7 +564,7 @@ public final class WaterSolverFeature {
 
     /** A board that failed runs the other bundled set next, once (live 12-05: board 2 / 234 failed three runs on the same clicks). */
     private static void trySecondSet() {
-        Map<String, List<Double>> other = altSet || boardSlots == null ? null : bundledSolution(!optimized(), patternIdentifier, boardSlots);
+        Map<String, List<Double>> other = altSet || boardSlots == null ? null : WaterBoards.bundledSolution(!optimized(), patternIdentifier, boardSlots);
         if (other == null || other.equals(boardTimes)) return;
         altSet = true;
         boardTimes = other;

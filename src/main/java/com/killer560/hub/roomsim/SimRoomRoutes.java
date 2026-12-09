@@ -1,7 +1,5 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.autoroutes.Route;
-import com.killer560.hub.autoroutes.RouteStore;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 
@@ -12,7 +10,7 @@ import java.util.Locale;
  * Which sim rooms already have an Auto Route, for the room filters' "Your routes" row ({@link SimRoomFilter}) and All
  * Rooms' route sets ({@link SimRoomCycle}). Eligible: the room database's entry ({@link RoomDatabase#lookupByName}) is
  * not PUZZLE, BLOOD, ENTRANCE or FAIRY and has secrets (an unknown room is not eligible). Has a route: at least one
- * NODE in {@link RouteStore#forRoom}, which is keyed by room name and room-relative, so one entry covers every rotation.
+ * NODE in {@code RouteStore.forRoom}, which is keyed by room name and room-relative, so one entry covers every rotation.
  */
 public final class SimRoomRoutes {
 
@@ -39,8 +37,7 @@ public final class SimRoomRoutes {
 
     /** Auto Routes nodes saved for this room, 0 when it has none. */
     public static int routeNodes(String roomName) {
-        Route route = RouteStore.getInstance().forRoom(roomName);
-        return route == null ? 0 : route.nodes().size();
+        return com.killer560.hub.dungeon.SimHost.get().routeNodes(roomName);
     }
 
     public static boolean matches(String roomName, Filter f) {

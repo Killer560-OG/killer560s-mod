@@ -445,4 +445,15 @@ public final class DungeonLayout {
         // Relative to the door block, which already follows the floor's shift.
         return new Vec3(p.getX() + 0.5, p.getY() + 2.0, p.getZ() + 0.5);
     }
+
+    /** The two room cells a door cell joins ({@code -1} for a side off the grid). */
+    public static int[] sideCells(int door) {
+        int x = door % GRID;
+        int z = door / GRID;
+        boolean alongX = x % 2 != 0;
+        int i1 = alongX ? z * GRID + (x - 1) : (z - 1) * GRID + x;
+        int i2 = alongX ? z * GRID + (x + 1) : (z + 1) * GRID + x;
+        int n = GRID * GRID;
+        return new int[]{i1 >= 0 && i1 < n ? i1 : -1, i2 >= 0 && i2 < n ? i2 : -1};
+    }
 }

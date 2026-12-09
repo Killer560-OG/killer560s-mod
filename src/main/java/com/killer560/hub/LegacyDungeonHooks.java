@@ -16,6 +16,7 @@ final class LegacyDungeonHooks {
     static void install() {
         DungeonModel.install(new com.killer560.hub.livemap.LiveMapRooms());
         com.killer560.hub.livemap.MapHooks.install();
+        com.killer560.hub.dungeon.SimHost.install(new LegacySimHost());
         com.killer560.hub.secrets.DungeonState.simActive(com.killer560.hub.dungeon.SimHooks::isActive);
         ClassOverrides.install(new com.killer560.hub.leapmenu.LeapPartyStore());
         CachedChunks.install((level, pos) -> com.killer560.hub.chunkcache.ChunkCacheManager.isLoadedOrCached(level, pos));

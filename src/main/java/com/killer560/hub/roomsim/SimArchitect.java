@@ -1,6 +1,5 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.architect.ArchitectDraftConfig;
 import com.killer560.hub.util.ModChat;
 
 import net.minecraft.ChatFormatting;
@@ -52,15 +51,16 @@ public final class SimArchitect {
      * @param puzzleName the puzzle, for the message - so a fail in a room he is not looking at still says which
      */
     public static void onPuzzleFail(String puzzleName) {
-        ArchitectDraftConfig cfg = ArchitectDraftConfig.getInstance();
+        boolean[] cfg = com.killer560.hub.dungeon.SimHost.get().architectDraft();
+        boolean autoRestart = cfg[1];
         // Auto Restart Failed Puzzles gets its draft the way Auto Get does (PuzzleRestart then uses it).
-        boolean get = cfg.isAutoGetRaw() || cfg.isAutoRestart();
-        if (!cfg.isClickMessageRaw() && !get) return;
+        boolean get = cfg[0] || autoRestart;
+        if (!cfg[2] && !get) return;
         Minecraft client = Minecraft.getInstance();
         if (!SimState.canAct(client)) return;
         long now = System.currentTimeMillis();
         // Auto Restart hands a draft for every fail: AutoPuzzleActivity already drops the same fail told twice.
-        if (!cfg.isAutoRestart() && now - lastMs < COOLDOWN_MS) return;
+        if (!autoRestart && now - lastMs < COOLDOWN_MS) return;
         lastMs = now;
 
         String label = puzzleName == null || puzzleName.isBlank() ? "A puzzle" : puzzleName;

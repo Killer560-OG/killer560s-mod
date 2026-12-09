@@ -1,9 +1,8 @@
 package com.killer560.hub.mainmenu;
 
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.WebpDecode;
 import com.mojang.blaze3d.platform.NativeImage;
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashSet;
@@ -11,8 +10,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ReloadableTexture;
 import net.minecraft.client.renderer.texture.TextureContents;
@@ -120,7 +117,7 @@ public final class WebpPictures {
             if (in == null) {
                 throw new IOException("missing " + path);
             }
-            NativeImage image = decode(in.readAllBytes());
+            NativeImage image = WebpDecode.decode(in.readAllBytes());
             LOGGER.info("[MainMenu] decoded the preview of {} ({}x{}) in {} ms", k, image.getWidth(), image.getHeight(),
                     (System.nanoTime() - t0) / 1_000_000);
             return new Decoded(image, false);
@@ -132,7 +129,7 @@ public final class WebpPictures {
     private static Decoded decodeFull(Identifier k, java.nio.file.Path file) {
         long t0 = System.nanoTime();
         try {
-            NativeImage image = decode(java.nio.file.Files.readAllBytes(file));
+            NativeImage image = WebpDecode.decode(java.nio.file.Files.readAllBytes(file));
             LOGGER.info("[MainMenu] decoded the downloaded {} ({}x{}) in {} ms", k, image.getWidth(), image.getHeight(),
                     (System.nanoTime() - t0) / 1_000_000);
             return new Decoded(image, true);
@@ -143,43 +140,6 @@ public final class WebpPictures {
 
     /** Test hook: whether {@code name}'s registered picture is the downloaded one. */
     public static boolean fullForTest(String name) { return FULL.contains(id(name)) && REGISTERED.contains(id(name)); }
-
-    /** Decodes WebP bytes into a fresh RGBA NativeImage (caller owns it). */
-    public static NativeImage decode(byte[] bytes) throws IOException {
-        BufferedImage img;
-        ImageReader reader = new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi().createReaderInstance(null);
-        try (ImageInputStream in = new com.twelvemonkeys.imageio.stream.ByteArrayImageInputStream(bytes)) {
-            reader.setInput(in);
-            img = reader.read(0);
-        } finally {
-            reader.dispose();
-        }
-        int w = img.getWidth();
-        int h = img.getHeight();
-        int[] argb;
-        if (img.getType() == BufferedImage.TYPE_INT_ARGB
-                && img.getRaster().getDataBuffer() instanceof DataBufferInt db && db.getNumBanks() == 1
-                && db.getOffset() == 0 && db.getData().length == w * h) {
-            argb = db.getData(); // the reader's own array: no per-pixel colour model calls
-        } else {
-            argb = img.getRGB(0, 0, w, h, null, 0, w);
-        }
-        NativeImage out = new NativeImage(w, h, false);
-        try {
-            int i = 0;
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++, i++) {
-                    int px = argb[i];
-                    // ARGB -> ABGR: keep alpha and green, swap red and blue.
-                    out.setPixelABGR(x, y, (px & 0xFF00FF00) | ((px & 0xFF) << 16) | ((px >>> 16) & 0xFF));
-                }
-            }
-        } catch (RuntimeException e) {
-            out.close();
-            throw e;
-        }
-        return out;
-    }
 
     /** A WebP picture as a vanilla reloadable texture: decoded here, metadata and upload as for a PNG. */
     private static final class Texture extends ReloadableTexture {
@@ -212,7 +172,7 @@ public final class WebpPictures {
             }
             long t0 = System.nanoTime();
             try (InputStream in = resource.open()) {
-                NativeImage image = decode(in.readAllBytes());
+                NativeImage image = WebpDecode.decode(in.readAllBytes());
                 LOGGER.info("[MainMenu] decoded {} ({}x{}) in {} ms", id, image.getWidth(), image.getHeight(),
                         (System.nanoTime() - t0) / 1_000_000);
                 return new TextureContents(image, meta);

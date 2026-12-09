@@ -376,7 +376,7 @@ public final class SimItemLore {
     /** @return true when the stack's tooltip was out of date and has been rewritten. Server thread. */
     static boolean refreshIfStale(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(stack);
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(stack);
         if (id == null) return false;
         String[] text = LORE.get(id.toUpperCase(Locale.ROOT));
         if (text == null || text.length < 2) return false;

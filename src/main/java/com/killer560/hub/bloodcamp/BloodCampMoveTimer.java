@@ -196,7 +196,7 @@ public final class BloodCampMoveTimer {
             long elapsed = elapsedSinceGreeting();
             double gapSeconds = elapsed / 20.0;
             // Every Watcher moves at the floor's fixed time now, whatever the gap; the gap is logged only.
-            moveAtElapsed = fastWatcherMoveTicks(com.killer560.hub.secrets.DungeonState.getFloor());
+            moveAtElapsed = BloodCampData.fastWatcherMoveTicks(com.killer560.hub.secrets.DungeonState.getFloor());
             LOGGER.info("[BloodCamp] Last wave out {} s after the greeting ({} game ticks, {} on the ping clock) on {} -> kill"
                             + " {} server ticks after the greeting ({} ticks away, {} ms of server lag left out).",
                     String.format(Locale.US, "%.2f", gapSeconds), gameTicksSinceGreeting(),
@@ -232,15 +232,6 @@ public final class BloodCampMoveTimer {
         }
     }
 
-    /** Kill time for a floor this cannot read, in ticks after the Watcher's first line (the per-floor time applies to every run). */
-    static final int FAST_WATCHER_MOVE_TICKS = 400;
-
-    /**
-     * The per-floor move times, in server ticks after the first Watcher line, indexed by floor number: Entrance 480, F1 600,
-     * F2-F4 500, F5-F6 470, F7 420 (Master Mode by the same number). A floor this cannot read keeps 400.
-     */
-    private static final int[] FLOOR_MOVE_TICKS = {480, 600, 500, 500, 500, 470, 470, 420};
-
     /** Camp census: skull trips since the greeting, and how many of them were first-wave. */
     private static int censusTrips;
     private static int censusFirst;
@@ -248,21 +239,6 @@ public final class BloodCampMoveTimer {
     static void countTrip(boolean firstWave) {
         censusTrips++;
         if (firstWave) censusFirst++;
-    }
-
-    /** The floor's Watcher move, in server ticks after the greeting (also the sim's camp). */
-    public static int fastWatcherMoveTicks(String floor) {
-        if (floor == null || floor.isEmpty()) {
-            return FAST_WATCHER_MOVE_TICKS;
-        }
-        char last = floor.charAt(floor.length() - 1);
-        if (floor.equalsIgnoreCase("E") || floor.toUpperCase(Locale.ROOT).startsWith("E")) {
-            return FLOOR_MOVE_TICKS[0];
-        }
-        if (last >= '1' && last <= '7') {
-            return FLOOR_MOVE_TICKS[last - '0'];
-        }
-        return FAST_WATCHER_MOVE_TICKS;
     }
 
     /** "That will be enough for now." - the Watcher's last summon (the DungeonListener reads the same line). */
@@ -429,6 +405,6 @@ public final class BloodCampMoveTimer {
         }
     };
 
-    /** Testkit: {@link #fastWatcherMoveTicks}. */
-    public static int fastWatcherMoveTicksForTest(String floor) { return fastWatcherMoveTicks(floor); }
+    /** Testkit: {@link BloodCampData#fastWatcherMoveTicks}. */
+    public static int fastWatcherMoveTicksForTest(String floor) { return BloodCampData.fastWatcherMoveTicks(floor); }
 }

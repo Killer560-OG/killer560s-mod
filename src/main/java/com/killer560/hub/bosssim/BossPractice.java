@@ -117,14 +117,7 @@ public final class BossPractice {
         resetAttempt();
         // The client's solvers drop their progress too (client thread): Simon Says' round memory, the i4 hits and Auto i4's targets.
         boolean ss = device == SS;
-        net.minecraft.client.Minecraft.getInstance().execute(() -> {
-            if (ss) {
-                com.killer560.hub.simonsays.SimonSaysFeature.resetForSimRestart();
-            } else {
-                com.killer560.hub.i4sensors.I4SolverFeature.resetAttempt();
-                com.killer560.hub.i4sensors.AutoI4Feature.resetAttempt();
-            }
-        });
+        net.minecraft.client.Minecraft.getInstance().execute(() -> com.killer560.hub.dungeon.SimHost.get().bossDeviceRestart(ss));
         LOGGER.info("[BossSim] {} practice restarted", NAME[device]);
     }
 

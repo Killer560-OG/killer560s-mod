@@ -28,7 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class SimKeys {
 
     /** Blocks from the player's feet to the stand: {@link com.killer560.hub.doorkeys.DungeonKeys#pickupRange}; the Magnetic Talisman does not apply to keys. */
-    public static double pickupRange() { return com.killer560.hub.autosecret.AutoSecretConfig.getInstance().keyPickupRange(); }
+    public static double pickupRange() { return com.killer560.hub.dungeon.SimHost.get().keyPickupRange(); }
 
     /** Dropped keys not yet picked up: the stand's UUID -> blood key? */
     private static final Map<UUID, Boolean> DROPPED = new ConcurrentHashMap<>();

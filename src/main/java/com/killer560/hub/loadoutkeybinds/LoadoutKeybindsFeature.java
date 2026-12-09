@@ -19,12 +19,7 @@ public final class LoadoutKeybindsFeature {
 
     /** "(N/M) Loadouts": page N of M. */
     public static final Pattern LOADOUT_TITLE = Pattern.compile("\\((\\d)/(\\d)\\) Loadout");
-    static final int[] LOADOUT_SLOTS = {
-            14, 15, 16,
-            23, 24, 25,
-            32, 33, 34,
-            41, 42, 43
-    };
+    static final int[] LOADOUT_SLOTS = LoadoutSlots.LOADOUT_SLOTS;
 
     /** Every page's Next Page / Previous Page arrow. */
     public static final int NEXT_PAGE_SLOT = 44;
@@ -33,19 +28,10 @@ public final class LoadoutKeybindsFeature {
     public static final int MAX_LOADOUT = 9 * 12;
 
     /** The menu slot holding loadout {@code n} (1-12). */
-    public static int slotOf(int n) {
-        return LOADOUT_SLOTS[n - 1];
-    }
+    public static int slotOf(int n) { return LoadoutSlots.slotOf(n); }
 
     /** The loadout number (1-12) whose item sits in menu slot {@code slot}, or 0 for any other slot. */
-    public static int loadoutAt(int slot) {
-        for (int i = 0; i < LOADOUT_SLOTS.length; i++) {
-            if (LOADOUT_SLOTS[i] == slot) {
-                return i + 1;
-            }
-        }
-        return 0;
-    }
+    public static int loadoutAt(int slot) { return LoadoutSlots.loadoutAt(slot); }
 
     private LoadoutKeybindsFeature() {
     }

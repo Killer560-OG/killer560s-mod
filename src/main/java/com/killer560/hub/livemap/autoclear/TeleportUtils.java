@@ -53,9 +53,7 @@ public final class TeleportUtils {
     }
 
     public static Vec3 getLook(float yaw, float pitch) {
-        double f2 = -Math.cos(-pitch * 0.017453292f);
-        return new Vec3(Math.sin(-yaw * 0.017453292f - 3.1415927f) * f2, Math.sin(-pitch * 0.017453292f),
-                Math.cos(-yaw * 0.017453292f - 3.1415927f) * f2);
+        return com.killer560.hub.util.RightClick.look(yaw, pitch);
     }
 
     public static Rotation getDirection(Vec3 from, Vec3 to) {

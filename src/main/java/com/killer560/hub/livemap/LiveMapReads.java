@@ -2,12 +2,11 @@ package com.killer560.hub.livemap;
 
 import net.minecraft.client.Minecraft;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Read-only view of what the live map already knows, for features outside this package (Wither Doors' Fairy Door).
- * Nothing here computes anything new: teammates are {@link InteractiveMapFeature#playersCached} (loaded entities first,
+ * Nothing here computes anything new: teammates are the Interactive Map's cached players (loaded entities first,
  * the rest from the map item's decorations in tab order), and a tile's state is {@link DungeonMapScanner#stateAt}.
  */
 public final class LiveMapReads {
@@ -23,15 +22,10 @@ public final class LiveMapReads {
     }
 
     /** Teammates' positions, the same list the map draws its markers from (dead teammates are left out there). */
-    public static List<Mate> teammates(Minecraft client) {
-        List<Mate> out = new ArrayList<>();
-        for (InteractiveMapFeature.MapPlayer p : InteractiveMapFeature.playersCached(client)) {
-            if (!p.self()) {
-                out.add(new Mate(p.name(), p.worldX(), p.worldZ()));
-            }
-        }
-        return out;
-    }
+    public static List<Mate> teammates(Minecraft client) { return teammatesFrom.apply(client); }
+
+    /** Set by the live map (MapHooks); none without it. */
+    public static java.util.function.Function<Minecraft, List<Mate>> teammatesFrom = client -> List.of();
 
     /** Whether the dungeon map item has been read in this run (false in the sim, p3sim, boss and before the run starts). A run held for a rejoin counts only once this world is that run. */
     public static boolean mapItemCalibrated() {

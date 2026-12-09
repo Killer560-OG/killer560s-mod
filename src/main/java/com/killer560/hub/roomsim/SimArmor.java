@@ -68,7 +68,7 @@ public enum SimArmor {
 
     private static boolean headIntact(SimArmor set) {
         var player = net.minecraft.client.Minecraft.getInstance().player;
-        return player == null || set.pieceId(0).equals(com.killer560.hub.cheatutils.CheatUtils.skyblockId(player.getItemBySlot(EquipmentSlot.HEAD)));
+        return player == null || set.pieceId(0).equals(com.killer560.hub.util.ItemNbt.skyblockId(player.getItemBySlot(EquipmentSlot.HEAD)));
     }
 
     private static final EquipmentSlot[] SLOTS =
@@ -131,12 +131,12 @@ public enum SimArmor {
     /** How a worn piece is kept: its Skyblock id, a vanilla item's registry id, "" for an empty slot. */
     private static String keepId(ItemStack worn) {
         if (worn.isEmpty()) return "";
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(worn);
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(worn);
         return id != null ? id : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(worn.getItem()).toString();
     }
 
     private static boolean ours(ItemStack worn) {
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(worn);
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(worn);
         return id != null && (id.startsWith("INFERNAL_TERROR_") || id.startsWith("THERMODYNAMIC_"));
     }
 

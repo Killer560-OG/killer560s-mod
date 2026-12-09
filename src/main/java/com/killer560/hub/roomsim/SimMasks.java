@@ -1,6 +1,6 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.network.chat.Component;
@@ -61,7 +61,7 @@ public final class SimMasks {
     /** A lethal hit: true when a mask or Phoenix saved the player (the death is cancelled). */
     static boolean saveFromDeath(ServerPlayer sp) {
         long t = now(sp);
-        String head = CheatUtils.skyblockId(sp.getItemBySlot(EquipmentSlot.HEAD));
+        String head = ItemNbt.skyblockId(sp.getItemBySlot(EquipmentSlot.HEAD));
         String line = null;
         int window = INVULN_MASK;
         if (head != null && head.endsWith("BONZO_MASK") && t >= bonzoReady) {

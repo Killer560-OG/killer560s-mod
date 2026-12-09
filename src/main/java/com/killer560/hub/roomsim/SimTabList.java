@@ -264,7 +264,7 @@ public final class SimTabList {
                 rows.add(" ???: [✦]");
                 continue;
             }
-            String shown = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabPuzzleName(placed.name());
+            String shown = com.killer560.hub.scorecalc.ScoreCalculator.tabPuzzleName(placed.name());
             if (SimRoomState.isFailed(placed.name())) {
                 rows.add(" " + shown + ": [✖] (" + self + ")");
             } else if (com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(placed.name())) {

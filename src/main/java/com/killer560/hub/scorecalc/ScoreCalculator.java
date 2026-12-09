@@ -207,4 +207,10 @@ public final class ScoreCalculator {
     }
 
     private static int clamp(int v, int min, int max) { return Math.max(min, Math.min(max, v)); }
+
+    /** The tab list's name for a room database puzzle name: the two blaze rooms are one puzzle, "Higher Or Lower"; every other puzzle room is listed under its own name. */
+    public static String tabPuzzleName(String roomName) {
+        String lower = roomName.trim().toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("higher blaze") || lower.equals("lower blaze") ? "Higher Or Lower" : roomName;
+    }
 }

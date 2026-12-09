@@ -8,7 +8,6 @@ import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.hud.GuiRects;
-import com.killer560.hub.mainmenu.WebpPictures;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -271,7 +270,7 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
     private GuiImages.Image picture(String file) {
         return images.get(file, () -> {
             try (InputStream in = SimHelpScreen.class.getResourceAsStream(ASSETS + file)) {
-                return in == null ? null : WebpPictures.decode(in.readAllBytes());
+                return in == null ? null : com.killer560.hub.util.WebpDecode.decode(in.readAllBytes());
             }
         });
     }

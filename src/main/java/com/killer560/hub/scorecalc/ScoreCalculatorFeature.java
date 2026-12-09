@@ -748,11 +748,7 @@ public final class ScoreCalculatorFeature {
     /** The inputs behind {@link #currentResult()}, or null. */
     public static ScoreCalculator.Inputs currentInputs() { return DungeonState.isInDungeon() ? lastInputs : null; }
 
-    /** The tab list's name for a room database puzzle name: the two blaze rooms are one puzzle, "Higher Or Lower"; every other puzzle room is listed under its own name. */
-    public static String tabPuzzleName(String roomName) {
-        String lower = roomName.trim().toLowerCase(Locale.ROOT);
-        return lower.equals("higher blaze") || lower.equals("lower blaze") ? "Higher Or Lower" : roomName;
-    }
+    public static String tabPuzzleName(String roomName) { return ScoreCalculator.tabPuzzleName(roomName); }
 
     /**
      * A puzzle room's state from the tab list - '✔' done, '✖' failed, '✦' open - or 0 when the tab list does not name

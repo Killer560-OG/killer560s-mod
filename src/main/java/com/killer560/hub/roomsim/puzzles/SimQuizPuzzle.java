@@ -466,7 +466,7 @@ public final class SimQuizPuzzle {
         if (weirdosRoom) {
             // A new round asks the same three again with a new answer, so the last round's highlights go.
             Minecraft.getInstance().execute(
-                    com.killer560.hub.puzzlesolvers.WeirdosSolverFeature::clearForNewRound);
+                    com.killer560.hub.dungeon.SimHost.get()::weirdosNewRound);
         }
     }
 
@@ -542,7 +542,7 @@ public final class SimQuizPuzzle {
             return;
         }
         // Hypixel announces the previous question as answered before the next, the sim does not, so its correct flag comes off by hand.
-        com.killer560.hub.puzzlesolvers.QuizSolverFeature.clearForNewQuestion();
+        com.killer560.hub.dungeon.SimHost.get().quizNewQuestion();
         // The server's own wording so QuizSolverFeature can read it: the options go out one per line, raw, as Oruo sends them.
         ModChat.send("Sim", ModChat.text(pendingQuestion));
         // Hypixel sends the question as a centered line with nothing in front, and the solver is anchored to that.

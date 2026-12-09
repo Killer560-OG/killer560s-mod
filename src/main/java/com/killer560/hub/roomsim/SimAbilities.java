@@ -1,6 +1,6 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -106,7 +106,7 @@ public final class SimAbilities {
         UseBlockCallback.EVENT.addPhaseOrdering(CLICK_RECORD_PHASE, net.fabricmc.fabric.api.event.Event.DEFAULT_PHASE);
         UseBlockCallback.EVENT.register(CLICK_RECORD_PHASE, (player, level, hand, hitResult) -> {
             if (player instanceof ServerPlayer sp && simServer(sp)) {
-                String id = CheatUtils.skyblockId(sp.getItemInHand(hand));
+                String id = ItemNbt.skyblockId(sp.getItemInHand(hand));
                 storedClicks.put(sp.getUUID(), new StoredClick(sp.level().getServer().getTickCount(),
                         hitResult.getBlockPos().immutable(), id, id != null && isAbilityItem(id), false));
                 net.minecraft.world.level.block.Block clicked = level.getBlockState(hitResult.getBlockPos()).getBlock();
@@ -189,7 +189,7 @@ public final class SimAbilities {
             return true;
         }
         Vec3 eye = new Vec3(sp.getX(), sp.getY() + (sp.isShiftKeyDown() ? PAIR_SNEAK_EYE : 1.62), sp.getZ());
-        Vec3 end = eye.add(com.killer560.hub.livemap.autoclear.TeleportUtils.getLook(yaw, pitch).scale(PAIR_TRACE));
+        Vec3 end = eye.add(com.killer560.hub.util.RightClick.look(yaw, pitch).scale(PAIR_TRACE));
         BlockHitResult ray = sp.level().clip(new net.minecraft.world.level.ClipContext(eye, end,
                 net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, sp));
         if (ray == null || ray.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
@@ -237,9 +237,9 @@ public final class SimAbilities {
                 && (clicked instanceof net.minecraft.world.level.block.ButtonBlock
                 || clicked instanceof net.minecraft.world.level.block.LeverBlock
                 || clicked instanceof net.minecraft.world.level.block.ChestBlock
-                || com.killer560.hub.secrets.SecretsFeature.isWitherEssence(level, hit.getBlockPos())
+                || com.killer560.hub.secrets.SecretSkulls.isWitherEssence(level, hit.getBlockPos())
                 // The Redstone Key, and its node once the key is found: a click places or takes it, never an ability.
-                || com.killer560.hub.secrets.SecretsFeature.isRedstoneKey(level, hit.getBlockPos())
+                || com.killer560.hub.secrets.SecretSkulls.isRedstoneKey(level, hit.getBlockPos())
                 || SimRedstoneKey.isReadyNode(hit.getBlockPos())
                 || com.killer560.hub.roomsim.puzzles.SimTicTacToePuzzle.isCell(hit.getBlockPos()));
     }
@@ -253,7 +253,7 @@ public final class SimAbilities {
         Minecraft client = Minecraft.getInstance();
         // A guest predicts too (read-only; its own server, the host, fires the ability).
         if (!(SimState.canAct(client) || SimState.isGuest(client)) || player != client.player) return InteractionResult.PASS;
-        String id = CheatUtils.skyblockId(player.getItemInHand(hand));
+        String id = ItemNbt.skyblockId(player.getItemInHand(hand));
         if (id == null) return InteractionResult.PASS;
         if (onBlock != null) {
             if (!isAbilityItem(id) || blockWins(player, player.level(), onBlock)) return InteractionResult.PASS;
@@ -303,7 +303,7 @@ public final class SimAbilities {
     private static InteractionResult onServerUse(ServerPlayer sp, InteractionHand hand, BlockHitResult onBlock) {
         if (!simServer(sp)) return InteractionResult.PASS;
         ItemStack held = sp.getItemInHand(hand);
-        String id = CheatUtils.skyblockId(held);
+        String id = ItemNbt.skyblockId(held);
         if (id == null) return InteractionResult.PASS;
         // A bare use first: is it the second half of a stored block click (storedClicks)? Then nothing happens.
         if (onBlock == null && takenAsClickHalf(sp, id)) return InteractionResult.FAIL;
@@ -372,10 +372,10 @@ public final class SimAbilities {
         Vec3 look = sp.getLookAngle();
         double eyeForTest = etherwarpEyeForTest;
         Vec3 from = new Vec3(sp.getX(), sp.getY() + (Double.isNaN(eyeForTest)
-                ? com.killer560.hub.livemap.autoclear.TeleportUtils.eyeHeight(true) : eyeForTest), sp.getZ());
+                ? com.killer560.hub.dungeon.SimHost.get().etherwarpEye() : eyeForTest), sp.getZ());
         Vec3 to = from.add(look.scale(range));
-        var hit = com.killer560.hub.livemap.autoclear.TeleportUtils.traverseVoxels(level,
-                from.x, from.y, from.z, to.x, to.y, to.z, true);
+        var hit = com.killer560.hub.dungeon.SimHost.get().etherwarpRay(level,
+                from.x, from.y, from.z, to.x, to.y, to.z);
         if (!hit.succeeded() || hit.pos() == null) {
             // The exact ray the server resolved, so a refused hop can be compared with the plan's.
             com.killer560.hub.util.ModLog.get("killer560smod-sim").info(String.format(java.util.Locale.ROOT,
@@ -385,7 +385,7 @@ public final class SimAbilities {
             return false;
         }
         BlockPos target = hit.pos();
-        double standY = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(level, target);
+        double standY = com.killer560.hub.dungeon.SimHost.get().etherwarpStandY(level, target);
         teleport(sp, target.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, target.getZ() + 0.5);
         return true;
     }

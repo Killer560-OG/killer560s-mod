@@ -27,6 +27,15 @@ public final class MapHooks {
         };
         LiveMapFeature.dungeonTick = MapPainter::onMimicKillTick;
         LiveMapFeature.everyTick = MiniBossMapMarker::tick;
+        LiveMapReads.teammatesFrom = client -> {
+            java.util.List<LiveMapReads.Mate> out = new java.util.ArrayList<>();
+            for (InteractiveMapFeature.MapPlayer p : InteractiveMapFeature.playersCached(client)) {
+                if (!p.self()) {
+                    out.add(new LiveMapReads.Mate(p.name(), p.worldX(), p.worldZ()));
+                }
+            }
+            return out;
+        };
         LiveMapFeature.realBlock = com.killer560.hub.doorhelpers.ClearWitherDoors::real;
         // The world scan runs whenever any of these needs the rooms; the HUD draws only with Live Map on.
         LiveMapFeature.addScanConsumer("LiveMap", () -> LiveMapConfig.getInstance().isEnabled());

@@ -260,26 +260,15 @@ public final class KeyRooms {
         return g == null ? "no key" : "holds the key to the shut " + (g.blood() ? "blood" : "wither") + " door " + g.door();
     }
 
-    /** The two room cells a door cell joins ({@code -1} for a side off the grid). */
-    public static int[] sideCells(int door) {
-        int x = door % DungeonLayout.GRID;
-        int z = door / DungeonLayout.GRID;
-        boolean alongX = x % 2 != 0;
-        int i1 = alongX ? z * DungeonLayout.GRID + (x - 1) : (z - 1) * DungeonLayout.GRID + x;
-        int i2 = alongX ? z * DungeonLayout.GRID + (x + 1) : (z + 1) * DungeonLayout.GRID + x;
-        int n = DungeonLayout.GRID * DungeonLayout.GRID;
-        return new int[]{i1 >= 0 && i1 < n ? i1 : -1, i2 >= 0 && i2 < n ? i2 : -1};
-    }
-
     /** The two rooms a door cell joins ({@code -1} for a side with none). */
     static int[] sides(DungeonLayout layout, int door) {
-        int[] c = sideCells(door);
+        int[] c = DungeonLayout.sideCells(door);
         return new int[]{c[0] < 0 ? -1 : layout.roomOfCell(c[0]), c[1] < 0 ? -1 : layout.roomOfCell(c[1])};
     }
 
     /** The cell of {@code door}'s side that belongs to {@code room}, or -1. */
     static int sideCell(DungeonLayout layout, int door, int room) {
-        for (int c : sideCells(door)) {
+        for (int c : DungeonLayout.sideCells(door)) {
             if (c >= 0 && layout.roomOfCell(c) == room) {
                 return c;
             }
@@ -299,7 +288,7 @@ public final class KeyRooms {
      */
     public static boolean unmadeBehind(int door) {
         Minecraft client = Minecraft.getInstance();
-        int[] c = door < 0 || client.player == null ? null : sideCells(door);
+        int[] c = door < 0 || client.player == null ? null : DungeonLayout.sideCells(door);
         if (c == null || c[0] < 0 || c[1] < 0) {
             return false;
         }

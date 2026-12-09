@@ -189,7 +189,7 @@ public final class SimCreeperPuzzle {
         Integer idx = lanternToPairIndex.get(pos);
         if (idx != null && client.level != null) {
             double d = Math.sqrt(com.killer560.hub.util.BlockHits.boxDistanceSq(eye, pos));
-            if (d > com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH) {
+            if (d > com.killer560.hub.util.TurnFirst.MAX_BLOCK_REACH) {
                 LOGGER.info("Sim creeper beams: a hit on lantern {} from {} blocks (eye to box) is out of reach - refused",
                         pos, String.format(java.util.Locale.ROOT, "%.2f", d));
                 return true;

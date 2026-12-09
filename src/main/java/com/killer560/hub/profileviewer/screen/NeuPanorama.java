@@ -2,8 +2,8 @@ package com.killer560.hub.profileviewer.screen;
 
 import com.killer560.hub.chocolatefactory.egg.HoppityCalendar;
 import com.killer560.hub.mainmenu.ThemeAssets;
-import com.killer560.hub.mainmenu.WebpPictures;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.WebpDecode;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -173,7 +173,7 @@ final class NeuPanorama {
             decoding = CompletableFuture.supplyAsync(() -> {
                 NativeImage[] out = new NativeImage[6];
                 try {
-                    for (int i = 0; i < 6; i++) out[i] = WebpPictures.decode(Files.readAllBytes(files[i]));
+                    for (int i = 0; i < 6; i++) out[i] = WebpDecode.decode(Files.readAllBytes(files[i]));
                     return out;
                 } catch (Exception e) {
                     for (NativeImage im : out) if (im != null) im.close();

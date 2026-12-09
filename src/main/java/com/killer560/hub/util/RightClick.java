@@ -676,8 +676,8 @@ public final class RightClick {
                 || b instanceof TrapDoorBlock || b instanceof FenceGateBlock;
     }
 
-    /** 1.8's look vector ({@code TeleportUtils.getLook}). */
-    private static Vec3 look(float yaw, float pitch) {
+    /** 1.8's look vector (Math.sin, not Mth's table): etherwarp and teleport planning cast along it. */
+    public static Vec3 look(float yaw, float pitch) {
         double f2 = -Math.cos(-pitch * 0.017453292f);
         return new Vec3(Math.sin(-yaw * 0.017453292f - 3.1415927f) * f2, Math.sin(-pitch * 0.017453292f),
                 Math.cos(-yaw * 0.017453292f - 3.1415927f) * f2);

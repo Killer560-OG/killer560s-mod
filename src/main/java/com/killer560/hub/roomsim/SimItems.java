@@ -30,7 +30,7 @@ import com.killer560.hub.compat.McCompat;
  * does not cover.
  *
  * <p>Every item is a plain {@link ItemStack} carrying the real Skyblock id in {@code CUSTOM_DATA} "id" (the inverse
- * of {@link com.killer560.hub.cheatutils.CheatUtils#skyblockId}); the rest of the mod only reads the id.
+ * of {@link com.killer560.hub.util.ItemNbt#skyblockId}); the rest of the mod only reads the id.
  *
  * <p>Same gating as {@link SimAbilities}: nothing is reachable unless {@link SimState#canAct}, and every world
  * change happens on the integrated server's thread against the server's player, which is what makes spawning items
@@ -278,7 +278,7 @@ public final class SimItems {
     private static final java.util.Set<String> TUNABLE = java.util.Set.of(
             "ASPECT_OF_THE_END", "ASPECT_OF_THE_VOID", "ETHERWARP_CONDUIT");
 
-    /** The exact inverse of {@code CheatUtils.skyblockId}: a plain stack with "id" set in CUSTOM_DATA. */
+    /** The exact inverse of {@code ItemNbt.skyblockId}: a plain stack with "id" set in CUSTOM_DATA. */
     private static ItemStack build(GiveItem item) {
         ItemStack stack = item.skin == null ? new ItemStack(item.base, item.count)
                 : SimLaunchItems.head(item.skin, item.displayName);
@@ -398,7 +398,7 @@ public final class SimItems {
             return net.minecraft.world.InteractionResult.SUCCESS;
         }
         if (SimDoors.punch(sp, pos)) return net.minecraft.world.InteractionResult.SUCCESS;
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(sp.getItemInHand(hand));
+        String id = com.killer560.hub.util.ItemNbt.skyblockId(sp.getItemInHand(hand));
         if ("DUNGEONBREAKER".equals(id)) {
             // One charge per block per press. A held button sends START every tick (the client half consumes the
             // click, so isDestroying never latches), so a START for the block just broken while its previous START is

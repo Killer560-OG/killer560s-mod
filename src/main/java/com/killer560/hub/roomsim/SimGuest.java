@@ -91,7 +91,7 @@ public final class SimGuest {
         boolean pressed = attacking && !wasAttacking;
         wasAttacking = attacking;
         if (pressed && SimTerminator.ITEM_ID.equals(
-                com.killer560.hub.cheatutils.CheatUtils.skyblockId(client.player.getMainHandItem()))
+                com.killer560.hub.util.ItemNbt.skyblockId(client.player.getMainHandItem()))
                 && ClientPlayNetworking.canSend(SimCoop.CLICK)) {
             ClientPlayNetworking.send(new SimCoop.Click());
             clicksSent++;

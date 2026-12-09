@@ -15,8 +15,10 @@
                 "livemap/LiveMapFeature", "livemap/DungeonLayout", "livemap/DungeonMapScanner", "livemap/PartyMapIntel",
                 "secrets/DummyLevers", "partydata/PartyRoomIntel",
                 "roomsim/RoomLibrary", "roomsim/RoomCaptureRotation", "roomsim/RoomLShape", "roomsim/RoomDoors",
-                "roomsim/RoomBraziers", "roomsim/RoomTileAudit"]
+                "roomsim/RoomBraziers", "roomsim/RoomTileAudit",
+                "autoroutes/RouteCoords", "runsummary/RunRecord", "runsummary/RunMapPainter", "runsummary/RunHistoryStore", "runsummary/RunSummaryConfig", "secretwaypoints/CryptScanner", "bloodcamp/BloodMobNames", "bloodcamp/BloodCampData", "bloodrush/BloodRushData", "livemap/autoclear/DungeonMapPathfinder", "livemap/HeldMap", "livemap/LiveMapReads", "puzzlesolvers/SolverEspRender", "puzzlesolvers/SolverEspConfig", "puzzlesolvers/WaterBoards", "puzzlesolvers/SolverData", "secrets/SecretSkulls", "dungeonalerts/SpringBootsTable", "loadoutkeybinds/LoadoutSlots"]
   },
+  "assets": ["assets/killer560smod/puzzles/water-solutions.json"],
   "strict": true,
   "requires": ["core"]
 }

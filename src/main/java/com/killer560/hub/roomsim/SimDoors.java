@@ -1,6 +1,6 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -293,7 +293,7 @@ public final class SimDoors {
                 return InteractionResult.SUCCESS;
             }
             ItemStack held = player.getItemInHand(hand);
-            if (!WITHER_KEY_ID.equals(CheatUtils.skyblockId(held))) {
+            if (!WITHER_KEY_ID.equals(ItemNbt.skyblockId(held))) {
                 // keys are the team's, not items (SimKeys): any hand opens it
                 if (hand != InteractionHand.MAIN_HAND || !SimKeys.useWitherKey()) return InteractionResult.PASS;
                 openDoor(client, door, null, player.getUUID());

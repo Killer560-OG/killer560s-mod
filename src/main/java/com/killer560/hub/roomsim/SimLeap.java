@@ -1,6 +1,6 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -225,13 +225,13 @@ public final class SimLeap {
     private static boolean takeOne(ServerPlayer sp) {
         Inventory inv = sp.getInventory();
         ItemStack held = sp.getMainHandItem();
-        if ("SPIRIT_LEAP".equals(CheatUtils.skyblockId(held))) {
+        if ("SPIRIT_LEAP".equals(ItemNbt.skyblockId(held))) {
             held.shrink(1);
             return true;
         }
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
-            if ("SPIRIT_LEAP".equals(CheatUtils.skyblockId(s))) {
+            if ("SPIRIT_LEAP".equals(ItemNbt.skyblockId(s))) {
                 s.shrink(1);
                 return true;
             }

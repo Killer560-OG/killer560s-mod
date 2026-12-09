@@ -197,7 +197,7 @@ public final class BossDevices {
     static void arrows(ServerLevel level, boolean done) {
         takeDownFrames();
         arrowsDone = done;
-        int[][] all = com.killer560.hub.arrowalign.ArrowAlignFeature.solutions();
+        int[][] all = com.killer560.hub.dungeon.ArrowLayouts.solutions();
         solution = all[RNG.nextInt(all.length)];
         for (int i = 0; i < 25; i++) {
             if (solution[i] >= 0) {

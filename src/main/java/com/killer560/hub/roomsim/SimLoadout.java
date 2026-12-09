@@ -96,7 +96,7 @@ public final class SimLoadout {
         int filled = 0;
         for (int i = 0; i < SLOTS; i++) {
             ItemStack stack = client.player.getInventory().getItem(i);
-            String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(stack);
+            String id = com.killer560.hub.util.ItemNbt.skyblockId(stack);
             if (id != null) {
                 next[i] = id;
                 filled++;

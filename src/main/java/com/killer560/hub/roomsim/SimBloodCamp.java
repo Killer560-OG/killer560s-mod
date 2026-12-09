@@ -1,7 +1,6 @@
 package com.killer560.hub.roomsim;
 
-import com.killer560.hub.bloodcamp.BloodCampFeature;
-import com.killer560.hub.bloodcamp.BloodCampMoveTimer;
+import com.killer560.hub.bloodcamp.BloodCampData;
 import com.killer560.hub.bloodcamp.BloodMobNames;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.util.ModLog;
@@ -26,8 +25,8 @@ import java.util.Random;
 /**
  * The Watcher's blood camp in the sim's Blood room (Sim Settings "Watcher Blood Camp", default OFF; OFF keeps the
  * five-second stand-in in {@code BossPortal}). Server thread, every tick. Skulls fly 16.1 blocks (first wave) or 11.9
- * (later) along the path {@link BloodCampFeature} predicts and land as one-HP blood mobs, unhittable until
- * {@link BloodCampMoveTimer#fastWatcherMoveTicks}. Numbers marked "estimated" are in docs/SIM.md.
+ * (later) along the path {@code BloodCampFeature} predicts and land as one-HP blood mobs, unhittable until
+ * {@link BloodCampData#fastWatcherMoveTicks}. Numbers marked "estimated" are in docs/SIM.md.
  */
 public final class SimBloodCamp {
 
@@ -265,11 +264,11 @@ public final class SimBloodCamp {
         String floor = SimState.floorLabel();
         char last = floor.isEmpty() ? 'E' : floor.charAt(floor.length() - 1);
         int n = last >= '1' && last <= '7' ? last - '0' : 0;
-        moveTicks = BloodCampMoveTimer.fastWatcherMoveTicks(floor);
+        moveTicks = BloodCampData.fastWatcherMoveTicks(floor);
         killable = moveTicks;
         List<double[]> cases = cases(level, c);
         java.util.Collections.shuffle(cases, rng);
-        List<String> skins = BloodCampFeature.bloodMobSkins();
+        List<String> skins = BloodCampData.bloodMobSkins();
         List<String> names = BloodMobNames.names().subList(0, BloodMobNames.names().indexOf("Fels"));
         Random boomRng = new Random(mapCode.hashCode() * 31L + 7);
         booms = 0;
@@ -285,7 +284,7 @@ public final class SimBloodCamp {
             TRIPS.get(TRIPS.size() - 1).boomer = boomerEvery > 0 && boomRng.nextInt(boomerEvery) == 0;
         }
         plan();
-        watcher = SimMobs.spawnWatcher(level, center.x, center.y + 4.5, center.z, BloodCampFeature.watcherSkin());
+        watcher = SimMobs.spawnWatcher(level, center.x, center.y + 4.5, center.z, BloodCampData.watcherSkin());
         forceChunks(level, c.getX() >> 4, c.getZ() >> 4, true);
         tick = 0;
         lastKillLine = -KILL_LINE_GAP;

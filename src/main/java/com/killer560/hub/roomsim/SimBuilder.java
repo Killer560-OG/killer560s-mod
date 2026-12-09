@@ -442,7 +442,7 @@ public final class SimBuilder {
                 // The etherwarp pathfinder's view of the new floor (LevelEtherGrid.mirror); last, so everything is in it.
                 int[] mirrorBox = SimBuildQueue.touchedBounds();
                 if (mirrorBox != null) {
-                    int sections = com.killer560.hub.livemap.autoclear.LevelEtherGrid.mirror(level,
+                    int sections = com.killer560.hub.dungeon.SimHost.get().mirrorFloor(level,
                             mirrorBox[0], mirrorBox[1], mirrorBox[2], mirrorBox[3]);
                     LOGGER.info("Sim build: {} section(s) mirrored for the etherwarp pathfinder", sections);
                 }
@@ -1622,7 +1622,7 @@ public final class SimBuilder {
             }
         }
         // The last floor's mirror would be stale.
-        com.killer560.hub.livemap.autoclear.LevelEtherGrid.dropMirror();
+        com.killer560.hub.dungeon.SimHost.get().dropFloorMirror();
         // false: normal F7 (6x6) cell size, not blown up to fill the map.
         com.killer560.hub.livemap.LiveMapFeature.publishSimFloor(cellRoom, cellDoor,
                 new String[]{room.name}, new int[][]{{clayX, clayZ, dbRotation}}, false);

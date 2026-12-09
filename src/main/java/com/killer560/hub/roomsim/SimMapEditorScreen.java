@@ -869,12 +869,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
         }
         // Labels last, so a door never covers a name. The live map's Room Labels setting picks the text; Off and
         // Checkmarks read as Room Name here.
-        com.killer560.hub.livemap.LiveMapConfig labelCfg = com.killer560.hub.livemap.LiveMapConfig.getInstance();
-        int style = labelCfg.getRoomLabels() < 2 ? 3 : labelCfg.getRoomLabels();
-        int textColour = com.killer560.hub.livemap.MapPainter.unopenedTextColor();
-        float want = com.killer560.hub.livemap.MapPainter.LABEL_SCALE * labelCfg.getFontScale() * cell
-                / (float) com.killer560.hub.livemap.MapPainter.ROOM_PITCH_UNITS;
-        StringBuilder drawnNow = new StringBuilder();
+        List<com.killer560.hub.dungeon.SimHost.MapLabel> labels = new ArrayList<>();
         for (Map.Entry<Integer, String> e : placements.entrySet()) {
             String name = e.getValue();
             // Centered in the room's drawn box (an L: its horizontal pair), converted from grid units.
@@ -887,17 +882,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             // Nothing is found in a designer: secrets read 0/N like an unopened room on the live map.
             RoomEntry entry = RoomDatabase.lookupByName(name);
             int secrets = entry == null ? 0 : entry.secrets;
-            java.util.List<String> lines = com.killer560.hub.livemap.MapPainter.labelLines(style,
-                    SimFloorGen.typeOf(name), name.split(" "), secrets,
-                    entry == null ? "?" : com.killer560.hub.livemap.MapPainter.unvisitedSecretsText(secrets), false);
-            if (lines.isEmpty()) continue;
-            drawnNow.append(String.join("|", lines)).append(';');
-            // The dungeon map's own fitting: one word a line, scaled down until it fits the room.
-            com.killer560.hub.livemap.MapPainter.drawFittedLines(g, this.font, lines.toArray(new String[0]),
-                    x0 + (x1 - x0) / 2f, y0 + (y1 - y0) / 2f, x1 - x0 - 4, y1 - y0 - 4, want, textColour,
-                    com.killer560.hub.livemap.MapPainter.labelShadow(labelCfg, textColour, colourFor(name)));
+            labels.add(new com.killer560.hub.dungeon.SimHost.MapLabel(name, SimFloorGen.typeOf(name), secrets,
+                    entry != null, x0, y0, x1, y1, colourFor(name)));
         }
-        labelsDrawn = drawnNow.toString();
+        labelsDrawn = com.killer560.hub.dungeon.SimHost.get().drawMapLabels(g, this.font, cell, labels);
     }
 
     /** A doorway's box {@code {x0, y0, x1, y1}} in grid units for map cell {@code (gx, gz)}: 6/16 of a room's side long (as {@code MapPainter.doorUnits}), spanning the gutter. */
@@ -922,7 +910,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private void drawDoors(GuiGraphicsExtractor g) {
         MapCode.Decoded plan = generated != null ? generated.decoded() : drawnPlan;
         if (plan == null) return;
-        com.killer560.hub.livemap.LiveMapConfig cfg = com.killer560.hub.livemap.LiveMapConfig.getInstance();
+        int[] doorColors = com.killer560.hub.dungeon.SimHost.get().mapDoorColors();
         // Where a real floor would have wither doors (the sim builds none), worked out once per plan.
         if (plan != witherFor) {
             witherFor = plan;
@@ -940,10 +928,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
                 if (type == com.killer560.hub.livemap.DungeonLayout.DOOR_NONE) continue;
                 boolean theoretical = idx < witherDoors.length && witherDoors[idx];
                 boolean normal = type == com.killer560.hub.livemap.DungeonLayout.DOOR_NORMAL && !theoretical;
-                int colour = theoretical ? cfg.getColorWitherDoor() : switch (type) {
-                    case com.killer560.hub.livemap.DungeonLayout.DOOR_WITHER -> cfg.getColorWitherDoor();
-                    case com.killer560.hub.livemap.DungeonLayout.DOOR_BLOOD -> cfg.getColorBlood();
-                    case com.killer560.hub.livemap.DungeonLayout.DOOR_ENTRANCE -> cfg.getColorEntrance();
+                int colour = theoretical ? doorColors[0] : switch (type) {
+                    case com.killer560.hub.livemap.DungeonLayout.DOOR_WITHER -> doorColors[0];
+                    case com.killer560.hub.livemap.DungeonLayout.DOOR_BLOOD -> doorColors[1];
+                    case com.killer560.hub.livemap.DungeonLayout.DOOR_ENTRANCE -> doorColors[2];
                     default -> 0xFF8A6A48;
                 };
                 boolean wither = type == com.killer560.hub.livemap.DungeonLayout.DOOR_WITHER || theoretical;
@@ -980,7 +968,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             int id = plan.cellRoom()[idx];
             if (id < 0 || id >= plan.nameTable().length) continue;
             String name = plan.nameTable()[id];
-            int prio = com.killer560.hub.livemap.MapPainter.typePriority(SimFloorGen.typeOf(name));
+            int prio = com.killer560.hub.dungeon.SimHost.get().mapTypePriority(SimFloorGen.typeOf(name));
             if (prio < best) {
                 best = prio;
                 colour = colourFor(name);

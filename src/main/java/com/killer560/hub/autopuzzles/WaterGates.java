@@ -1,7 +1,7 @@
 package com.killer560.hub.autopuzzles;
 
 import com.killer560.hub.puzzlesolvers.PuzzleCoords;
-import com.killer560.hub.puzzlesolvers.WaterSolverFeature;
+import com.killer560.hub.puzzlesolvers.WaterBoards;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 
@@ -30,7 +30,7 @@ public final class WaterGates {
 
     /** Watch the gates of the room with this clay position and rotation (from {@code currentRoomClayAndRotation}). */
     static void arm(int[] cr) {
-        WaterSolverFeature.WoolColor[] colors = WaterSolverFeature.WoolColor.values();
+        WaterBoards.WoolColor[] colors = WaterBoards.WoolColor.values();
         long[] c = new long[colors.length];
         for (int i = 0; i < colors.length; i++) {
             c[i] = PuzzleCoords.real(15, 56, colors[i].relZ(), cr).asLong();

@@ -1,10 +1,10 @@
 package com.killer560.hub.roomsim.puzzles;
 
 import com.killer560.hub.compat.McBlocks;
-import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
-import com.killer560.hub.puzzlesolvers.WaterSolverFeature;
-import com.killer560.hub.puzzlesolvers.WaterSolverFeature.LeverBlock;
-import com.killer560.hub.puzzlesolvers.WaterSolverFeature.WoolColor;
+import com.killer560.hub.dungeon.SimHost;
+import com.killer560.hub.puzzlesolvers.WaterBoards;
+import com.killer560.hub.puzzlesolvers.WaterBoards.LeverBlock;
+import com.killer560.hub.puzzlesolvers.WaterBoards.WoolColor;
 import com.killer560.hub.roomsim.SimRoomPuzzles;
 import com.killer560.hub.roomsim.SimState;
 import com.killer560.hub.util.FeatureGuard;
@@ -48,8 +48,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * blocks and is named in chat, but nothing is counted and the room never goes red.
  *
  * <p>The board comes from the live solver, not a second copy here: the lever positions ({@link LeverBlock#relX()}), the
- * color columns ({@link WoolColor#relZ()}), the identifying marker blocks ({@link WaterSolverFeature#IDENTIFIER_MARKERS})
- * and the timings ({@link WaterSolverFeature#bundledClickOrder}, honoring the Optimized Path setting). A captured room has
+ * color columns ({@link WoolColor#relZ()}), the identifying marker blocks ({@link WaterBoards#IDENTIFIER_MARKERS})
+ * and the timings ({@link WaterBoards#bundledClickOrder}, honoring the Optimized Path setting). A captured room has
  * every color retracted, so binding picks a board the bundled file contains and pushes its three colors out, which makes
  * the solver work in here. The real room's redstone cannot be replayed, so colors open in the order the water would reach
  * them (nearest the entrance first), spread evenly across the timed clicks.
@@ -465,25 +465,25 @@ public final class SimWaterPuzzle {
 
         if (forcedBoard >= 0) {
             // Testkit: the markers say the forced board (the four share three cells: all cleared, then its own set).
-            for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
+            for (WaterBoards.IdentifierMarker marker : WaterBoards.IDENTIFIER_MARKERS) {
                 BlockPos pos = at(marker.x(), marker.y(), marker.z());
                 if (pos != null) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
             }
-            for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
+            for (WaterBoards.IdentifierMarker marker : WaterBoards.IDENTIFIER_MARKERS) {
                 BlockPos pos = at(marker.x(), marker.y(), marker.z());
                 if (pos != null && marker.identifier() == forcedBoard) {
                     level.setBlock(pos, marker.block().defaultBlockState(), WRITE_FLAGS);
                 }
             }
         }
-        WaterSolverFeature.forgetBoard();
+        SimHost.get().waterForgetBoard();
         int identifier = identifierAt(level);
         if (identifier < 0) {
             // The capture's own marker is the terracotta one, so board 0 is the fallback; better than refusing a room that is a Water Board.
             LOGGER.warn("Sim Water Board: none of the four identifier markers is in the room - assuming board 0");
             identifier = 0;
         }
-        boolean optimized = WaterSolverConfig.getInstance().isOptimizedPath();
+        boolean optimized = SimHost.get().waterOptimizedPath();
         String slots = forcedSlots != null ? forcedSlots : pickBoard(optimized, identifier);
         if (slots == null) {
             LOGGER.warn("Sim Water Board: water-solutions.json has no board for identifier {} with optimizedPath"
@@ -554,15 +554,15 @@ public final class SimWaterPuzzle {
         }
         for (String key : candidates) {
             List<Map.Entry<LeverBlock, Double>> order =
-                    WaterSolverFeature.bundledClickOrder(optimized, identifier, key);
+                    WaterBoards.bundledClickOrder(optimized, identifier, key);
             if (order != null && !order.isEmpty()) return key;
         }
         return null;
     }
 
-    /** The board identifier this room's own marker blocks say, or -1 (the solver's list read through our anchor, see {@link WaterSolverFeature#IDENTIFIER_MARKERS}). */
+    /** The board identifier this room's own marker blocks say, or -1 (the solver's list read through our anchor, see {@link WaterBoards#IDENTIFIER_MARKERS}). */
     private static int identifierAt(ServerLevel level) {
-        for (WaterSolverFeature.IdentifierMarker marker : WaterSolverFeature.IDENTIFIER_MARKERS) {
+        for (WaterBoards.IdentifierMarker marker : WaterBoards.IDENTIFIER_MARKERS) {
             BlockPos pos = at(marker.x(), marker.y(), marker.z());
             if (pos != null && level.getBlockState(pos).is(marker.block())) return marker.identifier();
         }
@@ -900,7 +900,7 @@ public final class SimWaterPuzzle {
         preFlow.clear();
         List<Map.Entry<LeverBlock, Double>> timedOrder = new ArrayList<>();
         for (Map.Entry<LeverBlock, Double> click :
-                WaterSolverFeature.bundledClickOrder(WaterSolverFeature.optimized(), armedIdentifier, armedSlots)) {
+                WaterBoards.bundledClickOrder(SimHost.get().waterActiveSet(), armedIdentifier, armedSlots)) {
             if (click.getValue() == 0.0 && click.getKey() != LeverBlock.WATER) {
                 preFlow.add(click.getKey());
             } else if (click.getValue() != 0.0) {

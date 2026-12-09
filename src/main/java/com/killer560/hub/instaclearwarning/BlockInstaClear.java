@@ -156,7 +156,7 @@ public final class BlockInstaClear {
             return false;
         }
         // The tile in front of the door is the one he stands on the side of; the room behind is the other.
-        int[] sides = KeyRooms.sideCells(door);
+        int[] sides = com.killer560.hub.livemap.DungeonLayout.sideCells(door);
         if (sides[0] < 0 || sides[1] < 0) {
             return false;
         }

@@ -761,7 +761,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     /** The open run page's text, § codes included. For the testkit. */
     public List<String> detailLines() {
-        return detail == null ? List.of() : com.killer560.hub.runsummary.RunDetails.lines(detail);
+        return detail == null ? List.of() : com.killer560.hub.dungeon.SimHost.get().runDetailLines(detail);
     }
 
     private int runAt(double mx, double my) {
@@ -837,7 +837,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
         lines.add("§7" + run.dateText() + "  §8|  §7" + run.map().rooms().size() + " rooms");
         List<String> names = new ArrayList<>();
         for (com.killer560.hub.runsummary.RunRecord.PartyMember m : run.party()) {
-            names.add(com.killer560.hub.runsummary.RunSummaryFeature.currentIgn(m));
+            names.add(com.killer560.hub.dungeon.SimHost.get().currentIgn(m));
         }
         lines.add(names.isEmpty() ? "§7Party: -" : "§7Party: §f" + String.join(", ", names));
         String secrets = run.secretsFound() >= 0

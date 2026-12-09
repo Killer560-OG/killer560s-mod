@@ -158,7 +158,7 @@ public final class SimBreakerState {
         for (net.minecraft.server.level.ServerPlayer sp : server.getPlayerList().getPlayers()) {
             for (net.minecraft.world.item.ItemStack stack : sp.getInventory().getNonEquipmentItems()) {
                 if (stack.isEmpty() || !"DUNGEONBREAKER".equals(
-                        com.killer560.hub.cheatutils.CheatUtils.skyblockId(stack))) {
+                        com.killer560.hub.util.ItemNbt.skyblockId(stack))) {
                     continue;
                 }
                 var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
