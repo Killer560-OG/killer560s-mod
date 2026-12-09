@@ -20,7 +20,8 @@
      "Arrow Align's Only During P3 settings (Trigger Bot and Aura), and every other P3-only automation, no longer start in Phase 1 just because you stand at the device or in the P3 height band: they wait for Goldor's line or a terminal completion line, and never switch on in the middle of a sim boss fight.",
      "Leap Menu: the ghost Teleport to Player menu with nobody to leap to is now one clean themed notice, with no empty gray panel behind it.",
      "Blaze Solver: a Lower or Higher Blaze room reset with the Architect's First Draft now drops the old kill order and blaze state at once and scans again, and a blaze stand kept across a reset whose blaze was respawned is no longer counted dead, so the highlights come back as in a fresh room.",
-     "New Freecam card (Misc, off by default): fly a camera around with the movement keys and mouse while your character stands still; speed, pass-through-blocks and start-at-player settings."
+     "New Freecam card (Misc, off by default): fly a camera around with the movement keys and mouse while your character stands still; speed, pass-through-blocks and start-at-player settings.",
+     "Termism now deals the boards real Floor 7 terminals do: green pane count, Starts With letters and match counts, and Select as five colors dealt six, six, six, five, five under the real item names, and a Rubix board is never already solved."
     ]
    }
   ]

@@ -5,6 +5,7 @@ import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.terminals.HoverTerminalFeature;
 import com.killer560.hub.terminals.TerminalSolverConfig;
+import com.killer560.hub.terminals.TerminalDeals;
 import com.killer560.hub.terminals.TerminalSolverFeature;
 import com.killer560.hub.terminals.TerminalType;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -19,7 +20,6 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -74,9 +74,6 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
 
     private record NamedItem(String name, Item item) {
     }
-
-    // How many random candidate items generateStartsWith draws before keeping the letter with the most pool matches.
-    private static final int CANDIDATE_COUNT = 5;
 
     // Not Hypixel's exact item pool: a hand-picked set of vanilla items covering many starting letters.
     private static final List<NamedItem> STARTS_WITH_POOL = List.of(
@@ -150,16 +147,16 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     private record ColorAlias(DyeColor color, String name, Item texture) {
     }
 
-    // Color aliases like SELECT_PREFIXES, one name per color (practice needs one clean example).
+    // One item name per color, the names the solver's SELECT_PREFIXES know.
     private static final List<ColorAlias> SELECT_POOL = List.of(
-            new ColorAlias(DyeColor.RED, "Rose", McItems.RED_WOOL),
-            new ColorAlias(DyeColor.GREEN, "Cactus", McItems.GREEN_WOOL),
-            new ColorAlias(DyeColor.BLUE, "Lapis", McItems.BLUE_WOOL),
-            new ColorAlias(DyeColor.BROWN, "Cocoa", McItems.BROWN_WOOL),
-            new ColorAlias(DyeColor.WHITE, "Bone", McItems.WHITE_WOOL),
-            new ColorAlias(DyeColor.BLACK, "Ink", McItems.BLACK_WOOL),
-            new ColorAlias(DyeColor.YELLOW, "Dandelion", McItems.YELLOW_WOOL),
-            new ColorAlias(DyeColor.LIGHT_GRAY, "Silver", McItems.LIGHT_GRAY_WOOL)
+            new ColorAlias(DyeColor.RED, "Rose Red", McItems.RED_WOOL),
+            new ColorAlias(DyeColor.GREEN, "Cactus Green", McItems.GREEN_WOOL),
+            new ColorAlias(DyeColor.BLUE, "Lapis Lazuli", McItems.BLUE_WOOL),
+            new ColorAlias(DyeColor.BROWN, "Cocoa Beans", McItems.BROWN_WOOL),
+            new ColorAlias(DyeColor.WHITE, "Bone Meal", McItems.WHITE_WOOL),
+            new ColorAlias(DyeColor.BLACK, "Ink Sack", McItems.BLACK_WOOL),
+            new ColorAlias(DyeColor.YELLOW, "Dandelion Yellow", McItems.YELLOW_WOOL),
+            new ColorAlias(DyeColor.LIGHT_GRAY, "Silver Wool", McItems.LIGHT_GRAY_WOOL)
     );
 
     private final Screen parent;
@@ -578,13 +575,9 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     private void generatePanes() {
         columns = 5;
         int gridSize = columns * 3;
-        // The ceiling is the full grid (gridSize, 15): solvePanes highlights every RED pane, so an all-wrong board is valid.
-        // A single plain roll over 4-15, not weighted toward the top.
-        int minActive = 4;
-        int activeCount = minActive + random.nextInt(gridSize - minActive + 1);
-        List<Integer> active = randomIndices(gridSize, activeCount);
+        List<Integer> lime = randomIndices(gridSize, TerminalDeals.limePanes(random));
         for (int i = 0; i < gridSize; i++) {
-            cells.add(new ItemStack(active.contains(i) ? McItems.RED_STAINED_GLASS_PANE : McItems.LIME_STAINED_GLASS_PANE));
+            cells.add(new ItemStack(lime.contains(i) ? McItems.LIME_STAINED_GLASS_PANE : McItems.RED_STAINED_GLASS_PANE));
         }
     }
 
@@ -592,10 +585,12 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     private void generateRubix() {
         columns = 3;
         int gridSize = columns * 3;
-        for (int i = 0; i < gridSize; i++) {
-            DyeColor color = RUBIX_COLOR_ORDER.get(random.nextInt(RUBIX_COLOR_ORDER.size()));
-            cells.add(new ItemStack(paneItemFor(color)));
-        }
+        do {
+            cells.clear();
+            for (int i = 0; i < gridSize; i++) {
+                cells.add(new ItemStack(paneItemFor(RUBIX_COLOR_ORDER.get(random.nextInt(RUBIX_COLOR_ORDER.size())))));
+            }
+        } while (cells.stream().map(ItemStack::getItem).distinct().count() == 1);
     }
 
     // Numbers is dense, two rows of count/2, numbered 1..count: 14 (7x2) or, on the newer layout, 10 (5x2). The count
@@ -617,15 +612,7 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
     // Starts With is a 3x7.
     private void generateStartsWith() {
         columns = 7;
-        List<NamedItem> pool = new ArrayList<>(STARTS_WITH_POOL);
-        Collections.shuffle(pool, random);
-        // Draw CANDIDATE_COUNT (5) seed items and keep the one whose letter has the most pool matches, so letters that
-        // can support a high matchCount are picked more than their raw item share implies.
-        char letter = pool.subList(0, CANDIDATE_COUNT).stream()
-                .map(item -> Character.toUpperCase(item.name().charAt(0)))
-                .max(Comparator.comparingLong(candidateLetter ->
-                        STARTS_WITH_POOL.stream().filter(i -> Character.toUpperCase(i.name().charAt(0)) == candidateLetter).count()))
-                .orElseThrow();
+        char letter = TerminalDeals.LETTERS[random.nextInt(TerminalDeals.LETTERS.length)].charAt(0);
         targetLetter = String.valueOf(letter);
 
         List<NamedItem> matches = new ArrayList<>();
@@ -641,9 +628,7 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         Collections.shuffle(distractors, random);
 
         int startsWithGridSize = columns * 3;
-        // The ceiling is the whole grid (distractors fill the rest); Math.min against matches.size() guards a small pool.
-        // Max of two rolls biases toward the high end.
-        int matchCount = Math.min(2 + Math.max(random.nextInt(startsWithGridSize - 1), random.nextInt(startsWithGridSize - 1)), matches.size());
+        int matchCount = Math.max(1, Math.min(TerminalDeals.startsWithMatches(random), matches.size()));
         List<NamedItem> chosenMatches = new ArrayList<>(matches.subList(0, matchCount));
         int distractorCount = Math.min(startsWithGridSize - matchCount, distractors.size());
         List<NamedItem> chosenDistractors = new ArrayList<>(distractors.subList(0, distractorCount));
@@ -674,28 +659,26 @@ public class TermismPracticeScreen extends Screen implements com.killer560.hub.g
         ColorAlias target = SELECT_POOL.get(random.nextInt(SELECT_POOL.size()));
         targetColor = target.color();
 
-        List<ColorAlias> distractorPool = new ArrayList<>(SELECT_POOL);
-        distractorPool.remove(target);
-        Collections.shuffle(distractorPool, random);
-
-        // The ceiling is the whole grid (an all-target-color board is valid); Math.min against gridSize keeps
-        // distractorCount from going negative. Min of two rolls biases toward the low end of 2-28.
-        int matchCount = Math.min(2 + Math.min(random.nextInt(gridSize - 1), random.nextInt(gridSize - 1)), gridSize);
+        // Five colors (the target and four others), 6/6/6/5/5 items each, as a real board is dealt.
+        List<ColorAlias> families = new ArrayList<>(SELECT_POOL);
+        families.remove(target);
+        Collections.shuffle(families, random);
+        families = new ArrayList<>(families.subList(0, TerminalDeals.SELECT_COUNTS.length - 1));
+        families.add(0, target);
+        List<Integer> counts = new ArrayList<>(java.util.Arrays.stream(TerminalDeals.SELECT_COUNTS).boxed().toList());
+        Collections.shuffle(counts, random);
         List<ItemStack> combined = new ArrayList<>();
-        for (int i = 0; i < matchCount; i++) {
-            combined.add(namedStack(target.texture(), target.name()));
-        }
-        int distractorCount = gridSize - matchCount;
-        for (int i = 0; i < distractorCount && !distractorPool.isEmpty(); i++) {
-            ColorAlias d = distractorPool.get(i % distractorPool.size());
-            combined.add(namedStack(d.texture(), d.name()));
+        for (int f = 0; f < families.size(); f++) {
+            for (int k = 0; k < counts.get(f); k++) {
+                combined.add(namedStack(families.get(f).texture(), families.get(f).name()));
+            }
         }
         Collections.shuffle(combined, random);
         cells.addAll(combined);
         while (cells.size() < gridSize) {
             cells.add(ItemStack.EMPTY);
         }
-        remainingMatches = matchCount;
+        remainingMatches = counts.get(0);
     }
 
     private void handleCellClick(int index, boolean leftClick) {

@@ -1,5 +1,6 @@
 package com.killer560.hub.bosssim;
 
+import com.killer560.hub.terminals.TerminalDeals;
 import com.killer560.hub.util.ModLog;
 
 import net.minecraft.core.component.DataComponents;
@@ -59,7 +60,7 @@ public final class BossTerminals {
             {"Pumpkin", "pumpkin"}, {"Melon", "melon_slice"}, {"Apple", "apple"}, {"Arrow", "arrow"},
             {"Gunpowder", "gunpowder"}, {"Book", "book"}, {"Wheat", "wheat"}, {"Obsidian", "obsidian"},
             {"Bowl", "bowl"}, {"Brick", "brick"}, {"Carrot", "carrot"}, {"Potato", "potato"}};
-    private static final String[] LETTERS = {"S", "B", "C", "P", "A", "D", "E", "F", "M", "R", "T", "W", "O", "G", "L"};
+    private static final String[] LETTERS = TerminalDeals.LETTERS;
 
     private static final Random RNG = new Random();
     private static int opened;
@@ -70,22 +71,6 @@ public final class BossTerminals {
     /** Forgets every terminal's type (a new fight). */
     static void resetTypes() {
         TYPES.clear();
-    }
-
-    /** Picks from {@code weights} (index = value - {@code first}). */
-    private static int weighted(int first, int... weights) {
-        int sum = 0;
-        for (int w : weights) {
-            sum += w;
-        }
-        int r = RNG.nextInt(sum);
-        for (int i = 0; i < weights.length; i++) {
-            r -= weights[i];
-            if (r < 0) {
-                return first + i;
-            }
-        }
-        return first + weights.length - 1;
     }
 
     private BossTerminals() {
@@ -266,7 +251,7 @@ public final class BossTerminals {
             case PANES -> {
                 t = new Term(type, station, 5, slots(11, 15, 20, 24, 29, 33), "Correct all the panes!");
                 fill(items, t.rows);
-                int on = weighted(0, 8, 24, 36, 44, 40, 16, 5, 4, 3, 1);
+                int on = TerminalDeals.limePanes(RNG);
                 List<Integer> idx = shuffled(t.grid.length);
                 for (int i = 0; i < t.grid.length; i++) {
                     items.set(t.grid[i], pane(idx.get(i) < on ? "lime" : "red", 1));
@@ -293,7 +278,7 @@ public final class BossTerminals {
                 }
                 Collections.shuffle(match, RNG);
                 Collections.shuffle(other, RNG);
-                int want = Math.max(1, Math.min(match.size(), weighted(2, 1, 5, 14, 21, 32, 43, 27, 20, 16, 3, 4)));
+                int want = Math.max(1, Math.min(match.size(), TerminalDeals.startsWithMatches(RNG)));
                 List<String[]> chosen = new ArrayList<>(match.subList(0, want));
                 for (int i = 0; chosen.size() < t.grid.length; i++) {
                     chosen.add(other.get(i % other.size()));
@@ -313,7 +298,7 @@ public final class BossTerminals {
                 Collections.shuffle(families, RNG);
                 families = new ArrayList<>(families.subList(0, 4));
                 families.add(0, color);
-                List<Integer> counts = new ArrayList<>(List.of(6, 6, 6, 5, 5));
+                List<Integer> counts = new ArrayList<>(java.util.Arrays.stream(TerminalDeals.SELECT_COUNTS).boxed().toList());
                 Collections.shuffle(counts, RNG);
                 List<String[]> deal = new ArrayList<>();
                 for (int f = 0; f < 5; f++) {

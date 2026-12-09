@@ -11,7 +11,7 @@
     "classes": ["secrets/DungeonState", "secrets/DungeonRun", "leapmenu/PartyTracker",
                 "fastleap/Floor7Tracker", "scoreboard/ScoreboardData",
                 "scoreboard/ScoreboardPattern", "witherdragons/P5State", "witherdragons/WitherDragon",
-                "terminals/TerminalType", "doorkeys/DungeonKeys", "leveraura/P3SectionTracker", "scorecalc/ScoreCalculator", "pathfinding/IslandDetector",
+                "terminals/TerminalType", "terminals/TerminalDeals", "doorkeys/DungeonKeys", "leveraura/P3SectionTracker", "scorecalc/ScoreCalculator", "pathfinding/IslandDetector",
                 "livemap/LiveMapFeature", "livemap/DungeonLayout", "livemap/DungeonMapScanner", "livemap/PartyMapIntel",
                 "secrets/DummyLevers", "partydata/PartyRoomIntel",
                 "roomsim/RoomLibrary", "roomsim/RoomCaptureRotation", "roomsim/RoomLShape", "roomsim/RoomDoors",
