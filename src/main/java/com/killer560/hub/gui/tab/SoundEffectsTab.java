@@ -17,22 +17,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Misc's Sound Effects: one row per game sound the mod can replace (hits, arrows, pickups, doors, explosions, ...), each
- * sound's name with its switch and the sound it plays instead (Default, a preset, or an imported file, the same list as
- * the click) on ONE line; {@link #keepsRows} stops the narrow drawer stacking them. Off by default. See {@link SoundEffect}.
+ * Misc's Sound Effects: a master switch, a Set All control, then one group per game sound the mod can replace (hits, arrows,
+ * pickups, doors, explosions, ...): its sound selector (Default, a preset or an imported file, the same list as the click)
+ * with its Volume slider under it, a gap between groups. See {@link SoundEffect}.
  */
 public class SoundEffectsTab extends BaseTab {
 
     /** The outcome of the last import, shown under the buttons until the tab is rebuilt by another action. */
     private static String status = "";
+    /** What Set All applies; not saved. */
+    private static String setAllChoice = ClickSounds.DEFAULT_ID;
+    private static float setAllVolume = 1.0f;
 
     public SoundEffectsTab() {
         super("Sound Effects");
-    }
-
-    @Override
-    public boolean keepsRows() {
-        return true;
     }
 
     @Override
@@ -40,39 +38,73 @@ public class SoundEffectsTab extends BaseTab {
         return "Swap hit and death sounds.";
     }
 
-    /** Each effect is its own feature: the card is ON while any row is on (see {@link BaseTab#masterToggles}). */
-    @Override
-    public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, java.util.Arrays.stream(SoundEffect.values()).map(e -> e.label)
-                .toArray(String[]::new));
-    }
-
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         int gap = 8;
-        int half = (contentWidth - gap) * 11 / 20;
+        int half = (contentWidth - gap) / 2;
         int rightW = Math.max(1, contentWidth - half - gap);
         var font = Minecraft.getInstance().font;
+        SoundEffectConfig cfg = SoundEffectConfig.getInstance();
         int y = contentY;
 
+        if (masterClosed(widgets, "Sound Effects", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
+                contentX, y, contentWidth)) {
+            return widgets;
+        }
+        y += 28;
+
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Set All", false));
+        y += 16;
+        widgets.add(SettingsButtonWidget.cycling(setAllText(), (btn, dir) -> {
+                    setAllChoice = ClickSounds.step(setAllChoice, dir);
+                    btn.setMessage(setAllText());
+                    ClickSounds.preview(setAllChoice, setAllVolume);
+                }).bounds(contentX, y, half, 20).build());
+        widgets.add(SettingsButtonWidget.builder(Component.literal("Apply To All"), btn -> {
+                    for (SoundEffect effect : SoundEffect.values()) {
+                        cfg.setChoice(effect, setAllChoice);
+                    }
+                    cfg.save();
+                    requestRebuild.run();
+                }).bounds(contentX + half + gap, y, rightW, 20).build());
+        y += 24;
+        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, setAllVolumeText(),
+                setAllVolume / SoundEffectConfig.MAX_VOLUME) {
+            @Override
+            protected void updateMessage() {
+                setMessage(setAllVolumeText());
+            }
+
+            @Override
+            protected void applyValue() {
+                setAllVolume = Math.round((float) (this.value * SoundEffectConfig.MAX_VOLUME) * 20) / 20f;
+            }
+
+            @Override
+            public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
+                super.onRelease(event);
+                for (SoundEffect effect : SoundEffect.values()) {
+                    cfg.setVolume(effect, setAllVolume);
+                }
+                cfg.save();
+                requestRebuild.run();
+            }
+        });
+        y += 30;
+
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Sounds", false));
+        y += 16;
         for (SoundEffect effect : SoundEffect.values()) {
-            widgets.add(SettingsButtonWidget.builder(switchText(effect), btn -> {
-                        SoundEffectConfig c = SoundEffectConfig.getInstance();
-                        c.setOn(effect, !c.isOn(effect));
-                        c.save();
-                        btn.setMessage(switchText(effect));
-                    }).bounds(contentX, y, half, 20).build());
             widgets.add(SettingsButtonWidget.cycling(choiceText(effect), (btn, dir) -> {
-                        SoundEffectConfig c = SoundEffectConfig.getInstance();
-                        c.setChoice(effect, ClickSounds.step(c.getChoice(effect), dir));
-                        c.save();
+                        cfg.setChoice(effect, ClickSounds.step(cfg.getChoice(effect), dir));
+                        cfg.save();
                         btn.setMessage(choiceText(effect));
-                        ClickSounds.preview(c.getChoice(effect), c.getVolume(effect));
-                    }).bounds(contentX + half + gap, y, rightW, 20).build());
-            y += 24;
+                        ClickSounds.preview(cfg.getChoice(effect), cfg.getVolume(effect));
+                    }).bounds(contentX, y, contentWidth, 20).build());
+            y += 22;
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, volumeText(effect),
-                    SoundEffectConfig.getInstance().getVolume(effect) / SoundEffectConfig.MAX_VOLUME) {
+                    cfg.getVolume(effect) / SoundEffectConfig.MAX_VOLUME) {
                 @Override
                 protected void updateMessage() {
                     setMessage(volumeText(effect));
@@ -80,24 +112,21 @@ public class SoundEffectsTab extends BaseTab {
 
                 @Override
                 protected void applyValue() {
-                    SoundEffectConfig c = SoundEffectConfig.getInstance();
-                    float before = c.getVolume(effect);
-                    c.setVolume(effect, (float) (this.value * SoundEffectConfig.MAX_VOLUME));
-                    if (c.getVolume(effect) != before) {
-                        saveOnRelease(c::save);   // a drag calls this every mouse move
+                    float before = cfg.getVolume(effect);
+                    cfg.setVolume(effect, (float) (this.value * SoundEffectConfig.MAX_VOLUME));
+                    if (cfg.getVolume(effect) != before) {
+                        saveOnRelease(cfg::save);   // a drag calls this every mouse move
                     }
                 }
 
                 @Override
                 public void onRelease(net.minecraft.client.input.MouseButtonEvent event) {
                     super.onRelease(event);
-                    SoundEffectConfig c = SoundEffectConfig.getInstance();
-                    ClickSounds.preview(c.getChoice(effect), c.getVolume(effect));
+                    ClickSounds.preview(cfg.getChoice(effect), cfg.getVolume(effect));
                 }
             });
-            y += 22;
+            y += 34;
         }
-        y += 4;
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Import", false));
         y += 16;
@@ -124,9 +153,12 @@ public class SoundEffectsTab extends BaseTab {
         }
     }
 
-    private static Component switchText(SoundEffect effect) {
-        boolean on = SoundEffectConfig.getInstance().isOn(effect);
-        return Component.literal(effect.label + ": " + (on ? "§aON" : "§cOFF"));
+    private static Component setAllText() {
+        return Component.literal("Set All Sounds: §6" + ClickSounds.label(setAllChoice));
+    }
+
+    private static Component setAllVolumeText() {
+        return Component.literal("Set All Volume: " + Math.round(setAllVolume * 100) + "%");
     }
 
     private static Component volumeText(SoundEffect effect) {
@@ -134,6 +166,6 @@ public class SoundEffectsTab extends BaseTab {
     }
 
     private static Component choiceText(SoundEffect effect) {
-        return Component.literal("§6" + ClickSounds.label(SoundEffectConfig.getInstance().getChoice(effect)));
+        return Component.literal(effect.label + ": §6" + ClickSounds.label(SoundEffectConfig.getInstance().getChoice(effect)));
     }
 }

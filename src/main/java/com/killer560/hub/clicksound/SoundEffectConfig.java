@@ -13,8 +13,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * The Sound Effects tab's settings: per {@link SoundEffect}, whether it is on and which sound replaces the game's.
- * Stored as {@code killer560smod-sound-effects.json}.
+ * The Sound Effects tab's settings: a master switch and, per {@link SoundEffect}, which sound replaces the game's
+ * (Default = the game's own). Stored as {@code killer560smod-sound-effects.json}; an old file's per-row "on" is folded in
+ * on load (a row that was off becomes Default, the master starts on when any row was on).
  */
 public final class SoundEffectConfig {
 
@@ -25,11 +26,11 @@ public final class SoundEffectConfig {
     private static SoundEffectConfig instance;
 
     /** Indexed by {@link SoundEffect#ordinal()}: the game's sounds are checked on every play, so no boxing or iterators. */
-    private final boolean[] on = new boolean[SoundEffect.values().length];
-    private final String[] choice = new String[on.length];
+    private final String[] choice = new String[SoundEffect.values().length];
     /** Per effect loudness, 0..{@link #MAX_VOLUME} (1.0 = the game sound's own volume); an old file has none = 1.0. */
-    private final float[] volume = new float[on.length];
+    private final float[] volume = new float[choice.length];
     public static final float MAX_VOLUME = 2.0f;
+    private boolean enabled;
     private boolean anyOn;
 
     private SoundEffectConfig() {
@@ -52,14 +53,17 @@ public final class SoundEffectConfig {
             try {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
                         .getAsJsonObject();
+                boolean legacyOn = false;
                 for (SoundEffect e : SoundEffect.values()) {
                     if (obj.has(e.key) && obj.get(e.key).isJsonObject()) {
                         JsonObject row = obj.getAsJsonObject(e.key);
-                        cfg.setOn(e, row.has("on") && row.get("on").getAsBoolean());
-                        cfg.setChoice(e, row.has("choice") ? row.get("choice").getAsString() : null);
+                        boolean rowOn = row.has("on") && row.get("on").getAsBoolean();
+                        legacyOn |= rowOn;
+                        cfg.setChoice(e, rowOn && row.has("choice") ? row.get("choice").getAsString() : null);
                         cfg.setVolume(e, com.killer560.hub.util.ConfigJson.getFloat(row, "volume", 1.0f));
                     }
                 }
+                cfg.setEnabled(obj.has("enabled") ? obj.get("enabled").getAsBoolean() : legacyOn);
             } catch (Exception e) {
                 LOGGER.warn("[SoundEffects] could not read {}, using the defaults", CONFIG_PATH, e);
                 cfg = new SoundEffectConfig();
@@ -72,9 +76,10 @@ public final class SoundEffectConfig {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
             JsonObject obj = new JsonObject();
+            obj.addProperty("enabled", enabled);
             for (SoundEffect e : SoundEffect.values()) {
                 JsonObject row = new JsonObject();
-                row.addProperty("on", on[e.ordinal()]);
+                row.addProperty("on", !ClickSounds.DEFAULT_ID.equals(choice[e.ordinal()]));
                 row.addProperty("choice", choice[e.ordinal()]);
                 row.addProperty("volume", volume[e.ordinal()]);
                 obj.add(e.key, row);
@@ -89,22 +94,26 @@ public final class SoundEffectConfig {
         return id == null || id.isBlank() ? ClickSounds.DEFAULT_ID : id.trim();
     }
 
-    /** True while at least one effect is on: the game's sounds are checked only then. */
+    /** True while the master switch is on and at least one effect has a sound: the game's sounds are checked only then. */
     public boolean anyOn() {
         return anyOn;
     }
 
-    public boolean isOn(SoundEffect e) {
-        return on[e.ordinal()];
+    public boolean isEnabled() {
+        return enabled;
     }
 
-    public void setOn(SoundEffect e, boolean value) {
-        on[e.ordinal()] = value;
+    public void setEnabled(boolean value) {
+        enabled = value;
+        refresh();
+    }
+
+    private void refresh() {
         boolean any = false;
-        for (boolean b : on) {
-            any |= b;
+        for (String c : choice) {
+            any |= !ClickSounds.DEFAULT_ID.equals(c);
         }
-        anyOn = any;
+        anyOn = enabled && any;
     }
 
     public String getChoice(SoundEffect e) {
@@ -113,6 +122,7 @@ public final class SoundEffectConfig {
 
     public void setChoice(SoundEffect e, String id) {
         choice[e.ordinal()] = clean(id);
+        refresh();
     }
 
     public float getVolume(SoundEffect e) {

@@ -53,7 +53,7 @@ public final class SoundEffects {
             return in;
         }
         SoundEffect effect = SoundEffect.of(in.getIdentifier());
-        if (effect == null || !cfg.isOn(effect)) {
+        if (effect == null) {
             return in;
         }
         String choice = cfg.getChoice(effect);
