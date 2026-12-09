@@ -38,7 +38,8 @@
      "Custom Scoreboard editor: now looks like the rest of the menu, with every setting as a row with a real ON/OFF switch or value selector, grouped under Appearance, Background Image, Visibility and Lines headers, one short hint at the top, the sample-text note under the preview, and tooltips that no longer cover the row you point at",
      "Auto Ult Wish On Clear: a Healer losing a quarter of max health inside a second (now under half) gets the Wish at once, and own low health is read every tick instead of every fifth, so a burst death no longer outruns it",
      "Chat Hider: new Hide Unknown Command Message switch (on by default) hides Hypixel's \"Unknown command. Type \"/help\" for help. ('what you typed')\" reply when you mistype a command",
-     "Health and Mana Bars now draws and offers only Health, Mana, Defense, Vitality and XP bars (Other Resource Bar and Text removed), and the Drill Fuel Bar, its color and Drill Fuel Text moved into their own Drill Fuel Bar card in Mining (saved values carry over once)."
+     "Health and Mana Bars now draws and offers only Health, Mana, Defense, Vitality and XP bars (Other Resource Bar and Text removed), and the Drill Fuel Bar, its color and Drill Fuel Text moved into their own Drill Fuel Bar card in Mining (saved values carry over once).",
+     "Milestone Display now follows your real milestone: it reads the tab list's Your Milestone level and progress percent live, and the milestone chat line of every class (the Healer wording was never matched, so it stayed at 0)."
     ]
    }
   ]
