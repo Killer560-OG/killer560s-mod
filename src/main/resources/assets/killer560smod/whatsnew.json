@@ -30,7 +30,8 @@
      "Creeper Beams: in Next mode the two sets show again after two pairs are done (a repeated pair in the solution list filled both slots with one line), and the beams hide as soon as a hit finishes the puzzle.",
      "Wither Boss Highlight stops as soon as the boss's death line is heard, even when Hypixel leaves the wither alive at 1 HP, and comes back when the next boss speaks.",
      "Auto Ult Wish On Clear now also uses Wish when your own health falls under 30%, so it works when you play Healer alone, even with the Low Health alert off.",
-     "How Lucky Are You: new drop rows for Big Brain III (Voidgloom III and IV), Sharpness VII (Inferno IV), Counter-Strike V (Mage Outlaw) and Vicious III (Barbarian Duke X); Custom Scoreboard's Garden currency row now reads Brass, as the game does."
+     "How Lucky Are You: new drop rows for Big Brain III (Voidgloom III and IV), Sharpness VII (Inferno IV), Counter-Strike V (Mage Outlaw) and Vicious III (Barbarian Duke X); Custom Scoreboard's Garden currency row now reads Brass, as the game does.",
+     "AP3: a Blink release cut by a waiting node (phase, leaps, section) now goes on the tick the wait ends instead of being dropped, so S4 node 197 holds at the terminal approach until S3 finishes and the out-core release then completes."
     ]
    }
   ]

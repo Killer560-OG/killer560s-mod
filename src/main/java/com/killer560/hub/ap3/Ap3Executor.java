@@ -5705,6 +5705,9 @@ public final class Ap3Executor {
             endReleaseWatch(left);
             return;
         }
+        if (leapGate != null) {
+            releaseResumeBy = tickCounter + RELEASE_RESUME_TICKS; // a held gate may take any time: the clock starts when it lets go
+        }
         if (tickCounter > releaseResumeBy) {
             LOGGER.info("[AP3] blinkrelease #{}: not resumed in {} ticks ({}); {} tick(s) stay banked", number(node),
                     RELEASE_RESUME_TICKS, String.valueOf(shotStopReason(client)), left);
@@ -5782,6 +5785,7 @@ public final class Ap3Executor {
             return "#" + number(actNode) + " " + actNode.type.label() + " sends to the server";
         }
         if (leapGate != null) {
+            lastStopResumable = true; // the release goes on the tick the gate lets go
             return "#" + number(leapGate) + " waits for leaps";
         }
         if (waitUntilMs > 0L) {
