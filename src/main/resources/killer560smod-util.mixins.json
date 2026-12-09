@@ -15,7 +15,8 @@
 		"CustomScoreboardTabOverlayAccessor",
 		"MinecraftProfileKeysAccessor",
 		"PostChainAccessor",
-		"PostPassAccessor"
+		"PostPassAccessor",
+		"SlotClickInvoker"
 	],
 	"injectors": {
 		"defaultRequire": 0

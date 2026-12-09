@@ -9,7 +9,6 @@ final class LegacyItemHooks {
     }
 
     static void install() {
-        SkyblockItemStackFactory.packsOff(() -> com.killer560.hub.interop.DetectedMods.isPackDisablerActive()
-                || com.killer560.hub.packdisabler.PackDisabler.isActive());
+        SkyblockItemStackFactory.packsOff(com.killer560.hub.interop.DetectedMods::isPackDisablerActive);
     }
 }

@@ -1,9 +1,7 @@
 package com.killer560.hub.auction;
 
-import com.killer560.hub.interop.DetectedMods;
 import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.packdisabler.ItemLooks;
-import com.killer560.hub.packdisabler.PackDisabler;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
 import com.killer560.hub.itembrowser.SkyblockItemStackFactory;
 import com.killer560.hub.profileviewer.item.ItemIcons;
@@ -181,7 +179,7 @@ public final class BazaarIcons {
      *  {@code assets/<ns>/items/<path>.json}. A pack disabler means Hypixel's pack never loads, so skip the lookup. */
     public static boolean packModelLoaded(String model) {
         // Either pack disabler (the mod, or ours switched on) means the old look is wanted, not Hypixel's model.
-        if (model == null || DetectedMods.isPackDisablerActive() || PackDisabler.isActive()) {
+        if (model == null || com.killer560.hub.itembrowser.SkyblockItemStackFactory.packsOff()) {
             return false;
         }
         return MODEL_LOADED.computeIfAbsent(model, m -> {

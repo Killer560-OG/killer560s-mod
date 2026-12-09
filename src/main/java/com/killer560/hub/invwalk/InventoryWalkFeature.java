@@ -661,7 +661,7 @@ public final class InventoryWalkFeature {
             return false;
         }
         String title = screen.getTitle().getString();
-        boolean hypixelPage = com.killer560.hub.storageoverlay.StorageOverlayFeature.isStoragePageTitle(title);
+        boolean hypixelPage = com.killer560.hub.storageoverlay.StoragePages.isStoragePageTitle(title);
         if (!hypixelPage && !VANILLA_STORAGE.contains(title)) {
             return false;
         }

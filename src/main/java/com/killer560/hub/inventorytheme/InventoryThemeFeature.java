@@ -3,8 +3,7 @@ package com.killer560.hub.inventorytheme;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.inventorytheme.mixin.InventoryThemeGeometryAccessor;
 import com.killer560.hub.inventorytheme.mixin.InventoryThemeImageButtonSpritesAccessor;
-import com.killer560.hub.storageoverlay.StorageOverlayConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.Minecraft;
@@ -97,12 +96,12 @@ public final class InventoryThemeFeature {
      *  calls ({@code ContainerScreen.extractBackground}/{@code AbstractContainerScreen.extractSlot}) for those
      *  titles, so this feature stands down on any screen it owns rather than race it in mixin order. */
     public static boolean isOwnedByStorageOverlay(String title) {
-        return StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(title);
+        return StoragePages.overlayHides(title);
     }
 
     /** {@link #isOwnedByStorageOverlay(String)} for a screen's title, without flattening it for every slot. */
     public static boolean isOwnedByStorageOverlay(net.minecraft.network.chat.Component title) {
-        return StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(title);
+        return StoragePages.overlayHides(title);
     }
 
     /** True for the player's real offhand slot (container index {@link Inventory#SLOT_OFFHAND}) in an in-scope screen. */

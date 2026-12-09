@@ -20,7 +20,6 @@ import com.killer560.hub.sharesite.ShareToWebsiteConfig;
 import com.killer560.hub.hud.AutoScale;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.hud.HudConfig;
-import com.killer560.hub.mainmenu.MainMenuThemeConfig;
 import com.killer560.hub.util.ExternalOpen;
 import com.killer560.hub.util.KeyUtil;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -321,14 +320,20 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                 MenuTheme current = MenuConfig.getInstance().getTheme();
                 rowsOf.add(java.util.Arrays.stream(MenuTheme.presets()).map(t -> chip(t.label,
                         t == current ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN, () -> pickTheme(t))).toList());
-                MainMenuThemeConfig mm = MainMenuThemeConfig.getInstance();
-                List<IntroButton> styles = new ArrayList<>(java.util.Arrays.stream(MainMenuThemeConfig.SceneMode.values())
-                        .map(m -> chip(m.label + " Main Menu", mm.isEnabled() && m == mm.getSceneMode()
-                                ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN, () -> pickMainMenu(m))).toList());
-                // No custom title screen: Minecraft's own, and nothing downloads.
-                styles.add(chip("Vanilla Main Menu", mm.isEnabled() ? IntroButton.Kind.PLAIN : IntroButton.Kind.CHOSEN,
-                        this::pickVanillaMainMenu));
-                rowsOf.add(styles);
+                var mm = com.killer560.hub.gui.UiHooks.mainMenu;
+                String[] names = mm.styles();
+                if (names.length > 0) {
+                    List<IntroButton> styles = new ArrayList<>();
+                    for (int i = 0; i < names.length; i++) {
+                        int pick = i;
+                        styles.add(chip(names[i] + " Main Menu", pick == mm.style()
+                                ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN, () -> pickMainMenu(pick)));
+                    }
+                    // No custom title screen: Minecraft's own, and nothing downloads.
+                    styles.add(chip("Vanilla Main Menu", mm.style() < 0 ? IntroButton.Kind.CHOSEN : IntroButton.Kind.PLAIN,
+                            this::pickVanillaMainMenu));
+                    rowsOf.add(styles);
+                }
             }
             case BAN_LOGS -> rowsOf.add(yesNo("Yes, share them", banChoice, this::chooseBanLogs));
             case CRASH_REPORTS -> rowsOf.add(yesNo("Yes, send them", crashChoice, this::chooseCrashReports));
@@ -546,26 +551,20 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         MenuConfig cfg = MenuConfig.getInstance();
         cfg.setTheme(t);
         cfg.save();
-        com.killer560.hub.mainmenu.ThemeAssets.requestLook(com.killer560.hub.mainmenu.MainMenuLook.current()); // its download
+        com.killer560.hub.gui.UiHooks.mainMenu.requestLook(); // its download
         guide.setPose(Guide.Pose.CHEER, MenuAnim.changeTime());
         rebuildWidgets();
     }
 
     /** Picks the main menu style: Home > Menu Theme's own Main Menu: Fancy / Simple setting, saved. */
-    public void pickMainMenu(MainMenuThemeConfig.SceneMode mode) {
-        MainMenuThemeConfig cfg = MainMenuThemeConfig.getInstance();
-        cfg.setSceneMode(mode);
-        if (!cfg.isEnabled()) cfg.setThemed(true);
-        cfg.save();
-        com.killer560.hub.mainmenu.ThemeAssets.requestLook(com.killer560.hub.mainmenu.MainMenuLook.current()); // its download
+    public void pickMainMenu(int style) {
+        com.killer560.hub.gui.UiHooks.mainMenu.pickStyle(style);
         rebuildWidgets();
     }
 
     /** Picks no custom title screen: the themed main menu off (Display Options' Themed Main Menu), saved. */
     public void pickVanillaMainMenu() {
-        MainMenuThemeConfig cfg = MainMenuThemeConfig.getInstance();
-        cfg.setThemed(false);
-        cfg.save();
+        com.killer560.hub.gui.UiHooks.mainMenu.pickVanilla();
         rebuildWidgets();
     }
 

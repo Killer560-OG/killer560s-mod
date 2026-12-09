@@ -1,4 +1,4 @@
-package com.killer560.hub.storageoverlay.mixin;
+package com.killer560.hub.util.mixin;
 
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;

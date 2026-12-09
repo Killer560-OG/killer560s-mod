@@ -1,8 +1,7 @@
 package com.killer560.hub.accounts.mixin;
 
 import com.killer560.hub.accounts.gui.AccountSwitcherScreen;
-import com.killer560.hub.mainmenu.MainMenuTheme;
-import com.killer560.hub.mainmenu.MainMenuTitleLayout;
+import com.killer560.hub.gui.UiHooks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -30,17 +29,20 @@ public abstract class TitleScreenMixin extends Screen {
         // listener that runs after this TAIL and after ModMenu. It starts at the old top-left bounds/label.
         boolean themed = false;
         try {
-            themed = MainMenuTheme.active();
+            themed = UiHooks.mainMenu.active();
         } catch (Throwable t) {
-            MainMenuTheme.fail("swap accounts button", t);
+            UiHooks.mainMenu.fail("swap accounts button", t);
         }
         if (themed) {
             try {
-                this.addRenderableWidget(MainMenuTitleLayout.createSwapAccountsButton(
-                        btn -> McCompat.setScreen(Minecraft.getInstance(), new AccountSwitcherScreen(self))));
+                var swap = UiHooks.mainMenu.swapAccountsButton(
+                        btn -> McCompat.setScreen(Minecraft.getInstance(), new AccountSwitcherScreen(self)));
+                if (swap != null) {
+                    this.addRenderableWidget(swap);
+                }
                 return;
             } catch (Throwable t) {
-                MainMenuTheme.fail("swap accounts button", t);
+                UiHooks.mainMenu.fail("swap accounts button", t);
             }
         }
     }

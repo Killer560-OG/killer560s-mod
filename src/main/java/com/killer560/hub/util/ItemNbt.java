@@ -5,6 +5,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Read access to a stack's {@code CUSTOM_DATA} tag (Hypixel's ExtraAttributes) without the deep copy.
@@ -38,5 +42,31 @@ public final class ItemNbt {
     public static String skyblockId(ItemStack stack) {
         CompoundTag tag = view(stack);
         return tag == null ? null : tag.getStringOr("id", null);
+    }
+
+    /** Formatting-stripped lore lines (empty list if none). */
+    public static List<String> lore(ItemStack stack) {
+        List<String> out = new ArrayList<>();
+        if (stack == null || stack.isEmpty()) {
+            return out;
+        }
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore == null) {
+            return out;
+        }
+        for (net.minecraft.network.chat.Component line : lore.lines()) {
+            String s = net.minecraft.ChatFormatting.stripFormatting(line.getString());
+            out.add(s == null ? "" : s);
+        }
+        return out;
+    }
+
+    /** The stack's name without formatting ("" for an empty stack). */
+    public static String plainName(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return "";
+        }
+        String s = net.minecraft.ChatFormatting.stripFormatting(stack.getHoverName().getString());
+        return s == null ? "" : s;
     }
 }

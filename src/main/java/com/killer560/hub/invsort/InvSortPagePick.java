@@ -1,7 +1,7 @@
 package com.killer560.hub.invsort;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
@@ -74,7 +74,7 @@ final class InvSortPagePick {
         Screen screen = McCompat.screen(client);
         if (screen instanceof AbstractContainerScreen<?> acs) {
             String title = acs.getTitle().getString();
-            String key = StorageOverlayFeature.storageKeyForTitle(title);
+            String key = StoragePages.storageKeyForTitle(title);
             if (key != null) {
                 String page = key.substring(key.lastIndexOf('|') + 1);
                 if (InventoryLayoutStore.DUMP_PAGE.matcher(page).matches()) {

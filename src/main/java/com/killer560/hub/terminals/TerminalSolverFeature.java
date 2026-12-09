@@ -2,7 +2,7 @@ package com.killer560.hub.terminals;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
-import com.killer560.hub.storageoverlay.mixin.SlotClickInvoker;
+import com.killer560.hub.util.mixin.SlotClickInvoker;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;

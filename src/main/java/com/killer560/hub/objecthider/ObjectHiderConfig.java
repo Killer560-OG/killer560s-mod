@@ -24,6 +24,9 @@ import java.nio.file.Path;
  */
 public final class ObjectHiderConfig {
 
+    /** Set by the Object Hider module: should this entity be skipped (a hidden player)? */
+    public static volatile java.util.function.Predicate<net.minecraft.world.entity.Entity> hidesEntity = e -> false;
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-objecthider.json");

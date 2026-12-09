@@ -115,6 +115,7 @@
     "killer560smod-pathfinding.mixins.json",
     "killer560smod-itemprotect.mixins.json",
     "killer560smod-reforge.mixins.json",
+    "killer560smod-autopuzzles.mixins.json",
     "killer560smod-objecthider.mixins.json",
     "killer560smod-petwheel.mixins.json",
     "killer560smod-roomsim.mixins.json",

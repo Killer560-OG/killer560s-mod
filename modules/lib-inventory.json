@@ -1,0 +1,23 @@
+{
+  "id": "lib-inventory",
+  "name": "Inventory Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "storageoverlay/StoragePages",
+      "storageoverlay/StorageOverlayCache",
+      "storageoverlay/StorageOverlayConfig",
+      "storageoverlay/StoragePageSlots",
+      "storagesearch/StorageSearchNbtCodec"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "strict": true
+}

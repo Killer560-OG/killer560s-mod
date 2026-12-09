@@ -1,4 +1,4 @@
-package com.killer560.hub.objecthider.mixin;
+package com.killer560.hub.autopuzzles.mixin;
 
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import org.spongepowered.asm.mixin.Mixin;

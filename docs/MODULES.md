@@ -385,6 +385,67 @@ descriptor claims it; a core tab that names a feature class shows up as `core ->
 
 Still missing in a jar without legacy: the `/killer560` command (Command Prefix is a feature), the Edit HUD key, and
 the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme page). Testkit 1206-core-menu.
+## Main menu, themes and fonts (mainmenu, menumisc-1206)
+
+`modules/mainmenu.json` (feature, category Cosmetics, no card: it extends Menu Theme) owns `mainmenu`, `menuthemes` and `fonts`
+(one module: the themes bring fonts, music and backgrounds the main menu draws, and the fonts read the theme's font) plus
+its `menu.json` (the Font, Main Menu and Theme Extras tooltips). It requires legacy (the scenes and chrome use HUD, compat,
+the Mods list). `mainmenu/MainMenuModule` registers it; legacy calls `Modules.loadHere("mainmenu")` at the old place in
+`Killer560ModClient`. What core and legacy ask of it goes through `gui/UiHooks`, whose defaults are a jar without it:
+
+- `UiHooks.mainMenu` (themed title screen on, background, failure report, the Swap Accounts button, the Themed Main Menu
+  switch, the pause-icons setting, the style list the intro offers, picking a style or Minecraft's own screen).
+  Callers: `HomeMainTab`, `DisplayOptionsTab`, `IntroScreen`, the accounts title mixin and their screen background.
+- `UiHooks.assets` (the on-demand download store: the Profile Viewer's panorama and, as `TurnBank.assets`, the recorded
+  turns) and `UiHooks.themeSections` (the Font, Main Menu and Theme Extras sections of the Menu Theme page, which stays
+  in legacy because the menu's own colors are core).
+- `util/WebpDecode` is the WebP decoder, split off `WebpPictures` so the Profile Viewer and the sim help screen decode
+  pictures without the module.
+- The module also sets `UiHooks.fontVersion`, `titleColours` and `sceneChip`, and its config loads and refreshers run
+  through `ctx.config` / `ctx.derived`.
+
+## Pack Disabler, Object Hider and Hide Players (packdisabler, objecthider, menumisc2-1206)
+
+`modules/packdisabler.json` (Cosmetics) owns the Pack Disabler feature and tab; `ItemLooks` stays in lib-items. The item
+library reads `SkyblockItemStackFactory.packsOff()` (Bazaar icons asked Pack Disabler directly before); the module
+replaces the hook with one that includes its own switch, legacy's default knows only the other mod's pack disabler.
+
+`modules/objecthider.json` (HUD, two cards) owns `objecthider`, `ObjectHiderTab` and `HidePlayersTab`. Its settings class
+`ObjectHiderConfig` stays in legacy (`legacy.json` claims it by class): Health and Mana Bars, the map's text shadow key, the
+fire overlay and the Wither glow all read it. Teammates asks the hook `ObjectHiderConfig.hidesEntity`; the grounded-arrow
+invoker Auto Blaze reads moved to `autopuzzles/mixin` (its own mixin config).
+
+Not moved, with the reason: (Storage Overlay moved in libinv-1206, below),
+Custom Scoreboard (`scoreboard` is read by 23 packages as the scoreboard parser: lib-market's step), Health and Mana Bars
+(`hud/BarsSettingsPanel` builds its tab). Testkit: 1206-modules-mainmenu, 1206-modules-hiders, 1206-module-alone on the
+`-Pmodules=core,<id>` jars.
+
+## Inventory library and Storage Overlay (lib-inventory, storageoverlay, libinv-1206)
+
+`modules/lib-inventory.json` (library, strict, requires only core) owns what ten packages read about Hypixel's storage
+pages, as single classes in `storageoverlay`: `StoragePages` (page and backpack titles, the account and profile cache key,
+default labels, the side button drawing and the capture of an opened page, the Storage overview and the Wardrobe into the
+cache), `StorageOverlayCache`, `StorageOverlayConfig` (Storage Item Search and the Profile Viewer read its names and
+colors), `StoragePageSlots` and `storagesearch/StorageSearchNbtCodec`. Legacy requires it and starts the capture
+(`StoragePages.register()`, once-guarded, at Storage Overlay's old place in `Killer560ModClient`), so the cache fills in a
+jar without the overlay. `SlotClickInvoker` moved to `util/mixin` (core: the terminal solver uses it too) and
+`ItemNbt.lore` / `plainName` are core (`CheatUtils` delegates).
+
+`modules/storageoverlay.json` (feature, strict, HUD, requires core, lib-items and lib-inventory, no legacy) owns the rest of
+the package, `StorageOverlayTab`, its mixins and its `menu.json`. `StorageOverlayModule` registers it; legacy calls
+`Modules.loadHere("storageoverlay")`. Hooks, all on `StoragePages`, each default the answer of a jar without the other side:
+
+- `overlay()` (`highlightItem`, `setFocus`, `dumpSlot`), set by the module; `overlayOn()` and `overlayHides(title)` are what
+  Inventory Theme, Inventory Search and Storage Item Search ask instead of the overlay's switch, false without the module.
+- `scan` (Scan All: pages total, done, start) and `searchOpener`, set by Storage Item Search's `register`; the overlay
+  draws neither button without them. `sideButtonWidth`, set by Inventory Sorter's Dump Into Chest.
+- `itemTooltip` (default: vanilla's tooltip), `searchBarRect` and `gridMarks` (Auto Reclaim), set in
+  `LegacyInventoryHooks.install()`.
+
+Lesson: the per-tick re-capture runs while `!overlayOn()`, not while the switch is off, or a jar without the module but
+with the switch saved ON would never fill the cache. Testkit: 1206-modules-libinventory, 1206-module-alone on the
+`-Pmodules=core,storageoverlay` jar; its cases ask `Mod.storagePages()` for the readers. Custom Scoreboard is still not
+moved (lib-market).
 
 ## Market library (lib-market, libmarket-1206)
 

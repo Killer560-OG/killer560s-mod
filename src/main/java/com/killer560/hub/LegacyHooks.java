@@ -22,6 +22,7 @@ final class LegacyHooks {
     static void install() {
         LegacyDungeonHooks.install();
         LegacyItemHooks.install();
+        LegacyInventoryHooks.install();
         LegacySocialHooks.install();
         LegacyMovementHooks.install();
         LegacyMarketHooks.install();
@@ -32,10 +33,8 @@ final class LegacyHooks {
         com.killer560.hub.gui.tab.HomeTab.extraCards = cards -> com.killer560.hub.gui.tab.LegacyMenu.homeCards(cards);
         com.killer560.hub.gui.tab.HomeMainTab.rows = (slot, x, y, width) ->
                 com.killer560.hub.gui.tab.LegacyMenu.homeRows(slot, x, y, width);
-        UiHooks.fontVersion = () -> com.killer560.hub.fonts.FontConfig.version();
         UiHooks.glyphGeneration = () -> com.killer560.hub.livemap.MapDrawCache.fontGeneration();
         UiHooks.hidesCheatUi = () -> com.killer560.hub.streamer.StreamerMode.hidesCheatUi();
-        UiHooks.titleColours = () -> com.killer560.hub.mainmenu.TitleScreenLooks.menuColours();
         UiHooks.rarityBox = (graphics, stack, x, y, size) ->
                 com.killer560.hub.itemrarity.ItemRarityFeature.drawBox(graphics, stack, x, y, size);
         UiHooks.keepAbove = (screen, x, y, w, h) ->
@@ -43,29 +42,6 @@ final class LegacyHooks {
         UiHooks.coverRect = (owner, x0, y0, x1, y1) ->
                 com.killer560.hub.containercover.ContainerCover.coverRectOnCurrentScreen(owner, x0, y0, x1, y1);
         UiHooks.terminalTitle = title -> com.killer560.hub.terminals.TerminalType.match(title) != null;
-        UiHooks.sceneChip = new UiHooks.SceneChip() {
-            @Override
-            public String[] labels() {
-                var modes = com.killer560.hub.mainmenu.MainMenuThemeConfig.SceneMode.values();
-                String[] out = new String[modes.length];
-                for (int i = 0; i < modes.length; i++) {
-                    out[i] = modes[i].label;
-                }
-                return out;
-            }
-
-            @Override
-            public String label() {
-                return com.killer560.hub.mainmenu.MainMenuThemeConfig.getInstance().getSceneMode().label;
-            }
-
-            @Override
-            public void step(int dir) {
-                var c = com.killer560.hub.mainmenu.MainMenuThemeConfig.getInstance();
-                c.setSceneMode(com.killer560.hub.gui.SettingsButtonWidget.step(c.getSceneMode(), dir));
-                c.save();
-            }
-        };
         UiHooks.updates = new UiHooks.Updates() {
             @Override
             public void checkNow() {

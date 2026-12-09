@@ -3,8 +3,7 @@ package com.killer560.hub.storagesearch;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor;
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
-import com.killer560.hub.storageoverlay.StorageOverlayConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.util.ModChat;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -84,10 +83,20 @@ public final class StorageSearchFeature {
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> onScreenInit(screen));
         StorageSearchEsp.register();
         // Callback so the overlay never has to know this feature exists.
-        StorageOverlayFeature.setSearchOpener(() -> {
+        StoragePages.searchOpener = () -> {
             Minecraft client = Minecraft.getInstance();
             McCompat.setScreen(client, new StorageSearchScreen(McCompat.screen(client), ""));
-        });
+        };
+        StoragePages.scan = new StoragePages.Scan() {
+            @Override
+            public int pagesTotal() { return StorageScanAll.pagesTotal(); }
+
+            @Override
+            public int pagesDone() { return StorageScanAll.pagesDone(); }
+
+            @Override
+            public void start() { StorageScanAll.start(true); }
+        };
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(searchCommand("search"));
         });
@@ -242,10 +251,10 @@ public final class StorageSearchFeature {
         if (client.player.connection == null) return;
         setPending(PendingKind.STORAGE, entry.storageKey(), entry.contentIndex(), -1, null);
         // With the overlay on, the real slots are hidden, so the overlay does the highlight and scroll itself.
-        if (StorageOverlayConfig.getInstance().isEnabled()) {
-            StorageOverlayFeature.highlightItem(entry.storageKey(), entry.contentIndex(), HIGHLIGHT_DURATION_MS);
+        if (StoragePages.overlayOn()) {
+            StoragePages.overlay().highlightItem(entry.storageKey(), entry.contentIndex(), HIGHLIGHT_DURATION_MS);
             if (cfg.isFocusSingleStorage() && isOnlyStorageHit(entry.storageKey(), allResults)) {
-                StorageOverlayFeature.setFocus(entry.storageKey());
+                StoragePages.overlay().setFocus(entry.storageKey());
             }
         }
         McCompat.setScreen(client, null);
@@ -287,12 +296,12 @@ public final class StorageSearchFeature {
         if (!cfg.isEnabled()) return;
         if (!(screen instanceof AbstractContainerScreen<?> container)) return;
         String title = container.getTitle().getString();
-        String storageKey = StorageOverlayFeature.storageKeyForTitle(title);
+        String storageKey = StoragePages.storageKeyForTitle(title);
 
         // The cached copy is freshest when the screen closes.
         if (storageKey != null) {
             ScreenEvents.remove(screen).register(s -> {
-                String closingKey = StorageOverlayFeature.storageKeyForTitle(title);
+                String closingKey = StoragePages.storageKeyForTitle(title);
                 if (closingKey != null && StorageOverlayCache.getInstance().hasContents(closingKey)) {
                     StorageSearchTimestamps.mark(closingKey, System.currentTimeMillis());
                 }
@@ -332,7 +341,7 @@ public final class StorageSearchFeature {
         final BlockPos pos = lastLookedChest;
         final String world = Minecraft.getInstance().level == null ? "unknown"
                 : Minecraft.getInstance().level.dimension().identifier().getPath();
-        final String prefix = StorageOverlayFeature.accountProfilePrefix();
+        final String prefix = StoragePages.accountProfilePrefix();
         ScreenEvents.remove(screen).register(s -> {
             try {
                 List<ItemStack> contents = captureTopSlots(container);
@@ -369,7 +378,7 @@ public final class StorageSearchFeature {
             case STORAGE -> {
                 if (!java.util.Objects.equals(pendingKey, storageKey)) return;
                 // With the overlay on, its own grid draws the outline (see openStorageResult).
-                if (StorageOverlayConfig.getInstance().isEnabled()) {
+                if (StoragePages.overlayOn()) {
                     clearPending();
                     return;
                 }
@@ -452,5 +461,5 @@ public final class StorageSearchFeature {
 
     static boolean isEquipmentWardrobeKey(String key) { return key != null && key.contains("|" + EQUIPMENT_WARDROBE_KEY + "_"); }
 
-    private static String extraKey(String localId) { return StorageOverlayFeature.accountProfilePrefix() + "|" + localId; }
+    private static String extraKey(String localId) { return StoragePages.accountProfilePrefix() + "|" + localId; }
 }

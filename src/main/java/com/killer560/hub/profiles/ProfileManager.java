@@ -415,10 +415,6 @@ public final class ProfileManager {
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
                 com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
                 com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
-                // The Themes tab's Font setting.
-                com.killer560.hub.fonts.FontConfig::load,
-                // Each menu theme's music, font and main menu background.
-                com.killer560.hub.menuthemes.ThemeExtrasConfig::load,
                 com.killer560.hub.autocorrect.AutoCorrectConfig::load,
                 com.killer560.hub.trail.TrailConfig::load,
                 com.killer560.hub.trail.RibbonTrailConfig::load,
@@ -496,7 +492,6 @@ public final class ProfileManager {
                 com.killer560.hub.fastleap.FastLeapConfig::load,
                 com.killer560.hub.fastleap.I4LeapConfig::load,
                 com.killer560.hub.fullbright.FullbrightConfig::load,
-                com.killer560.hub.packdisabler.PackDisablerConfig::load,
                 com.killer560.hub.gifplayer.GifPlayerConfig::load,
                 com.killer560.hub.helditem.HeldItemConfig::load,
                 com.killer560.hub.i4sensors.I4SensorsConfig::load,
@@ -520,7 +515,6 @@ public final class ProfileManager {
                 com.killer560.hub.livemap.LiveMapConfig::load,
                 com.killer560.hub.livemap.predict.PredictiveRoomsConfig::load,
                 com.killer560.hub.loadoutkeybinds.LoadoutKeybindsConfig::load,
-                com.killer560.hub.mainmenu.MainMenuThemeConfig::load,
                 com.killer560.hub.mapping.MappingConfig::load,
                 com.killer560.hub.maskinvincibility.MaskInvincibilityConfig::load,
                 com.killer560.hub.mobesp.MobEspConfig::load,
@@ -625,8 +619,6 @@ public final class ProfileManager {
         return new Runnable[]{
                 // Loaded GIF textures + their HUD elements are synced to GifPlayerConfig's enabled files.
                 com.killer560.hub.gifplayer.GifPlayerFeature::reload,
-                // A theme's imported main menu background (killer560smod-menu-themebackgrounds) is read again when next drawn.
-                com.killer560.hub.menuthemes.ThemeBackgroundPlayer::release,
                 // Data a profile carries (ProfileData) that a feature holds in memory: re-read it from disk.
                 com.killer560.hub.cringe.CringeLines::load,
                 // Shared content: re-read only when the profile selects another file.
@@ -636,9 +628,6 @@ public final class ProfileManager {
                 com.killer560.hub.livemap.MapMarks::reloadUserSprites,
                 // DVD runtimes hold the OLD DvdEntry objects; rebuild them from the new ones.
                 com.killer560.hub.dvd.DvdFeature::reloadFromConfig,
-                // Imported fonts ride in profiles (killer560smod-fonts/): list them again and rebuild the chosen one.
-                com.killer560.hub.fonts.FontChoices::rescan,
-                com.killer560.hub.fonts.CustomFonts::markDirty,
         };
     }
 

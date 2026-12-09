@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "StorageOverlayTab": "Ender Chests in a grid."
+ },
+ "tooltips": {
+  "overlay theme": "Switches the storage grid between a Dark and a Light background.",
+  "storage overlay enabled": "Shows every storage you have opened in a grid while a storage menu is open.",
+  "storage overlay/columns": "How many storage panels sit side by side.",
+  "storage overlay/overlay theme": "Amber (the original dark look), Dark (neutral grays) or Light, for the grid and the relocated inventory.",
+  "storage overlay/scale": "Resizes the whole storage overlay, grid and inventory panel together.",
+  "storage overlay/storage overlay enabled": "Shows all your Ender Chest pages and backpacks in a grid beside the menu."
+ }
+}

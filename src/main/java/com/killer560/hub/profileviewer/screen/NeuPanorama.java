@@ -1,7 +1,8 @@
 package com.killer560.hub.profileviewer.screen;
 
 import com.killer560.hub.chocolatefactory.egg.HoppityCalendar;
-import com.killer560.hub.mainmenu.ThemeAssets;
+import com.killer560.hub.gui.UiHooks;
+import com.killer560.hub.util.WebpDecode;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.WebpDecode;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -166,9 +167,11 @@ final class NeuPanorama {
     private boolean load() {
         if (decoding == null) {
             Path[] files = new Path[6];
+            UiHooks.Assets assets = UiHooks.assets;
+            if (assets == null) return false;
             for (int i = 0; i < 6; i++) {
-                ThemeAssets.request(names[i]); // a map lookup once known (unpublished and missing: looked again in 2 min)
-                if ((files[i] = ThemeAssets.ready(names[i])) == null) return false;
+                assets.request(names[i]); // a map lookup once known (unpublished and missing: looked again in 2 min)
+                if ((files[i] = assets.ready(names[i])) == null) return false;
             }
             decoding = CompletableFuture.supplyAsync(() -> {
                 NativeImage[] out = new NativeImage[6];

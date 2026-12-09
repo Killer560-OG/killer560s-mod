@@ -1,6 +1,6 @@
 package com.killer560.hub.storageoverlay;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
@@ -47,7 +47,7 @@ public final class StoragePageSlots {
     public static Kind classify(ItemStack stack) {
         try {
             if (stack == null || stack.isEmpty()) return Kind.NONE;
-            String name = cap(CheatUtils.plainName(stack).strip());
+            String name = cap(ItemNbt.plainName(stack).strip());
             if (name.isEmpty()) return Kind.NONE;
             if (EMPTY_NAME.matcher(name).matches()) return Kind.EMPTY_BACKPACK;
             if (LOCKED_NAME.matcher(name).matches()) return Kind.LOCKED;
@@ -63,7 +63,7 @@ public final class StoragePageSlots {
     }
 
     private static String joinedLore(ItemStack stack) {
-        List<String> lines = CheatUtils.lore(stack);
+        List<String> lines = ItemNbt.lore(stack);
         StringBuilder sb = new StringBuilder();
         for (String line : lines) {
             String t = line.strip();

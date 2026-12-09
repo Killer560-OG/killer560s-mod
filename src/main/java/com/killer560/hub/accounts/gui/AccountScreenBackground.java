@@ -1,6 +1,6 @@
 package com.killer560.hub.accounts.gui;
 
-import com.killer560.hub.mainmenu.MainMenuTheme;
+import com.killer560.hub.gui.UiHooks;
 import com.killer560.hub.compat.McCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -27,9 +27,9 @@ public final class AccountScreenBackground {
     /** Title-screen background applies: theme on (and not failed this session) and no world loaded. */
     public static boolean themed() {
         try {
-            return MainMenuTheme.active() && Minecraft.getInstance().level == null;
+            return UiHooks.mainMenu.active() && Minecraft.getInstance().level == null;
         } catch (Throwable t) {
-            MainMenuTheme.fail("account screen background check", t);
+            UiHooks.mainMenu.fail("account screen background check", t);
             return false;
         }
     }
@@ -41,12 +41,12 @@ public final class AccountScreenBackground {
             return false;
         }
         try {
-            MainMenuTheme.drawBackground(graphics, screen.width, screen.height);
+            UiHooks.mainMenu.drawBackground(graphics, screen.width, screen.height);
             // Vanilla Screen.extractBackground ends with this; keep it so subtitles still show.
             McCompat.extractDeferredSubtitles(Minecraft.getInstance());
             return true;
         } catch (Throwable t) {
-            MainMenuTheme.fail("account screen background", t);
+            UiHooks.mainMenu.fail("account screen background", t);
             return false;
         }
     }

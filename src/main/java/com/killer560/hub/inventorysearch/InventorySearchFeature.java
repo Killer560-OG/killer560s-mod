@@ -2,8 +2,7 @@ package com.killer560.hub.inventorysearch;
 
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.itembrowser.ItemBrowserConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -512,10 +511,10 @@ public final class InventorySearchFeature {
 
         String title = screen.getTitle().getString();
         // With the Storage Overlay on, every real slot of a tracked Ender Chest page/Backpack is hidden and redrawn
-        // in the overlay's own grid, so the per-slot fill never draws there; use StorageOverlayFeature.highlightItem
+        // in the overlay's own grid, so the per-slot fill never draws there; use the overlay's highlightItem
         // (the hook Storage Item Search uses) instead.
-        boolean overlayHiding = StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(title);
-        String overlayKey = overlayHiding ? StorageOverlayFeature.storageKeyForTitle(title) : null;
+        boolean overlayHiding = StoragePages.overlayHides(title);
+        String overlayKey = overlayHiding ? StoragePages.storageKeyForTitle(title) : null;
         if (overlayHiding && overlayKey != null) {
             renderOverlayHighlight(screen, overlayKey, query, cfg);
         } else {
@@ -525,7 +524,7 @@ public final class InventorySearchFeature {
     }
 
     /** Points the Storage Overlay grid at the first match inside the open tracked page (container slots 9..N,
-     *  matching {@code StorageOverlayFeature.captureIfChanged}'s range) only when the query changes: each
+     *  matching {@code StoragePages.captureIfChanged}'s range) only when the query changes: each
      *  {@code highlightItem} re-arms a scroll-to-it that would fight manual scrolling.
      * <p>
      * Limits: {@code highlightItem} tracks one slot, so with several matches only the first is pointed at, and the
@@ -542,7 +541,7 @@ public final class InventorySearchFeature {
         int containerSlotCount = Math.max(0, slots.size() - 36);
         slots.stream().filter(slot -> slot.index >= 9 && slot.index < containerSlotCount && !slot.getItem().isEmpty()
                 && matches(slot.getItem(), query, cfg)).findFirst()
-                .ifPresent(slot -> StorageOverlayFeature.highlightItem(overlayKey, slot.index - 9, OVERLAY_HIGHLIGHT_DURATION_MS));
+                .ifPresent(slot -> StoragePages.overlay().highlightItem(overlayKey, slot.index - 9, OVERLAY_HIGHLIGHT_DURATION_MS));
     }
 
     private static boolean matches(ItemStack stack, String query, InventorySearchConfig cfg) {

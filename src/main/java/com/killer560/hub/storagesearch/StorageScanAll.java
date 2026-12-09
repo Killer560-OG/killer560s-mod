@@ -1,7 +1,7 @@
 package com.killer560.hub.storagesearch;
 
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.storageoverlay.StoragePageSlots;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
@@ -324,7 +324,7 @@ public final class StorageScanAll {
     private static List<Visit> knownPages() {
         List<Visit> out = new ArrayList<>();
         try {
-            String prefix = StorageOverlayFeature.accountProfilePrefix();
+            String prefix = StoragePages.accountProfilePrefix();
             List<String> keys = StorageOverlayCache.getInstance().knownKeysFor(prefix);
             for (int page = 1; page <= 9; page++) {
                 if (keys.contains(prefix + "|enderchest_" + page)) {

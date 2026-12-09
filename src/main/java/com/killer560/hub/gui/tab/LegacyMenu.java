@@ -46,8 +46,8 @@ public final class LegacyMenu {
         List<BaseTab> dungeons = take(pool, dungeon.subTabs());
         List<BaseTab> hudList = new ArrayList<>();
         // Gather the HUD tabs; the order they are shown in is the alphabetical one cheatLast gives every category.
-        for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class, StorageOverlayTab.class,
-                SpringBootsTab.class, HidePlayersTab.class, ObjectHiderTab.class,
+        for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class,
+                SpringBootsTab.class,
                 GifPlayerTab.class, DvdTab.class)) {
             BaseTab t = pool.remove(c);
             if (t != null) {
@@ -113,7 +113,10 @@ public final class LegacyMenu {
                         btn.setMessage(updateNotifyText());
                     }).bounds(x, y, width, 20).build());
             // Themed Main Menu switch (also Menu Theme's Main Menu section).
-            case 1 -> List.of(com.killer560.hub.mainmenu.MainMenuSettings.themedSwitch(x, y, width, () -> { }));
+            case 1 -> {
+                var themed = com.killer560.hub.gui.UiHooks.mainMenu.themedSwitch(x, y, width);
+                yield themed == null ? List.<AbstractWidget>of() : List.of(themed);
+            }
             default -> List.of(
                     // The first-launch tour again.
                     SettingsButtonWidget.builder(Component.literal("Replay Intro"), btn ->

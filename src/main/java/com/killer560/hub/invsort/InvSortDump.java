@@ -7,7 +7,7 @@ import com.killer560.hub.compat.McInput;
 import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.macrostop.MacroStop;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -67,6 +67,7 @@ public final class InvSortDump {
     }
 
     public static void register() {
+        StoragePages.sideButtonWidth = InvSortDump::sideButtonWidth;
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
@@ -117,7 +118,7 @@ public final class InvSortDump {
             return false;
         }
         String title = acs.getTitle().getString().trim();
-        return STORAGE_TITLE.matcher(title).matches() || StorageOverlayFeature.storageKeyForTitle(title) != null;
+        return STORAGE_TITLE.matcher(title).matches() || StoragePages.storageKeyForTitle(title) != null;
     }
 
     /** Width the Storage Overlay's side buttons need so Dump Into Chest fits in the same column (0: no button wanted). */
@@ -145,8 +146,8 @@ public final class InvSortDump {
         }
         Font font = Minecraft.getInstance().font;
         AbstractContainerScreenAccessor geo = (AbstractContainerScreenAccessor) cs;
-        int[] dumpSlot = StorageOverlayFeature.dumpSlot(cs);
-        int[] takeSlot = StorageOverlayFeature.takeSlot(cs);
+        int[] dumpSlot = StoragePages.overlay().dumpSlot(cs);
+        int[] takeSlot = StoragePages.overlay().takeSlot(cs);
         int dumpW = dumpSlot != null ? dumpSlot[2] : font.width(isRunning() && !taking ? "Stop Dumping" : LABEL) + 10;
         int takeW = takeSlot != null ? takeSlot[2] : font.width(isRunning() && taking ? "Stop Taking" : TAKE_LABEL) + 10;
         int dumpX = dumpSlot != null ? dumpSlot[0] : geo.killer560smod$getLeftPos() + 176 - dumpW;
@@ -160,7 +161,7 @@ public final class InvSortDump {
             int by = slot != null ? slot[1] : y;
             com.killer560.hub.containercover.ContainerCover.coverRect(cs, i == 0 ? "invsort.dump" : "invsort.take", x, by, x + w, by + h);
             if (slot != null) {
-                StorageOverlayFeature.drawSideButton(g, x, by, w, h, label, mx, my);
+                StoragePages.drawSideButton(g, x, by, w, h, label, mx, my);
             } else {
                 boolean hover = mx >= x && mx < x + w && my >= by && my < by + h;
                 g.fill(x, by, x + w, by + h, hover ? 0xFF4A3010 : PANEL_BG);
@@ -304,7 +305,7 @@ public final class InvSortDump {
     /** The next container slot to take from that still has room in the inventory, or null. Storage pages skip their navigation row. */
     private static Slot nextTake(Minecraft client, AbstractContainerMenu menu) {
         Inventory inv = client.player.getInventory();
-        int from = StorageOverlayFeature.storageKeyForTitle(running.getTitle().getString().trim()) != null ? 9 : 0;
+        int from = StoragePages.storageKeyForTitle(running.getTitle().getString().trim()) != null ? 9 : 0;
         List<Slot> mine = new ArrayList<>();
         for (Slot s : menu.slots) {
             if (s.container == inv && s.getContainerSlot() <= 35 && s.getContainerSlot() != InventoryLayout.LOCKED_SLOT) {

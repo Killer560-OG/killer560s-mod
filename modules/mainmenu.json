@@ -1,0 +1,25 @@
+{
+  "id": "mainmenu",
+  "name": "Main Menu and Themes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "mainmenu",
+      "menuthemes",
+      "fonts"
+    ],
+    "classes": []
+  },
+  "assets": [
+    "assets/killer560smod/modules/mainmenu/**"
+  ],
+  "entry": "com.killer560.hub.mainmenu.MainMenuModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -8,7 +8,6 @@ public class DisplayTab extends FolderTab {
     public DisplayTab() {
         super("Display", List.of(
                 new DisplayOptionsTab(),
-                new PackDisablerTab(),
                 new ItemRarityTab()
         ));
     }

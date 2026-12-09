@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.UiHooks;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ColorPickerScreen;
@@ -156,14 +157,11 @@ public class MenuThemeTab extends BaseTab {
                     }).bounds(contentX + useW + gap + nameW + gap, y, deleteW, 18).danger(armed).build());
             y += 22;
         }
-        // ---- Font and Main Menu ----
-        y += 6;
-        y = com.killer560.hub.fonts.FontSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
-        y += 6;
-        y = com.killer560.hub.mainmenu.MainMenuSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
-        // ---- Theme Extras: each theme's music, font and background ----
-        y += 6;
-        com.killer560.hub.menuthemes.ThemeExtrasSettings.build(widgets, contentX, y, contentWidth, requestRebuild);
+        // Font, Main Menu and Theme Extras sections (the main menu module adds them).
+        for (UiHooks.ThemeSection section : UiHooks.themeSections) {
+            y += 6;
+            y = section.build(widgets, contentX, y, contentWidth, requestRebuild);
+        }
         return widgets;
     }
 

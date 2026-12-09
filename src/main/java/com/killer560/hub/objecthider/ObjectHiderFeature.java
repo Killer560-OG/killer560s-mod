@@ -5,7 +5,7 @@ import com.killer560.hub.fastleap.Floor7Tracker;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.PlayerKind;
 import com.killer560.hub.dungeon.DungeonModel;
-import com.killer560.hub.objecthider.mixin.AbstractArrowInGroundAccessor;
+import com.killer560.hub.autopuzzles.mixin.AbstractArrowInGroundAccessor;
 import com.killer560.hub.objecthider.mixin.ImageButtonSpritesAccessor;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;

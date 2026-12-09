@@ -1,8 +1,8 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.UiHooks;
 import com.killer560.hub.fullbright.FullbrightConfig;
 import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.mainmenu.MainMenuThemeConfig;
 import com.killer560.hub.window.ConfineMouseConfig;
 import com.killer560.hub.window.WindowModeConfig;
 import com.killer560.hub.window.WindowModeFeature;
@@ -69,13 +69,13 @@ public class DisplayOptionsTab extends BaseTab {
         y += 22;
 
         // Hide Pause Menu Icons: default ON; takes effect the next time the pause menu opens.
-        widgets.add(SettingsButtonWidget.builder(hidePauseIconsText(), btn -> {
-                    MainMenuThemeConfig cfg = MainMenuThemeConfig.getInstance();
-                    cfg.setHidePauseIcons(!cfg.isHidePauseIcons());
-                    cfg.save();
-                    btn.setMessage(hidePauseIconsText());
-                }).bounds(contentX, y, 220, 20).build());
-        y += 22;
+        if (UiHooks.mainMenu.installed()) {
+            widgets.add(SettingsButtonWidget.builder(hidePauseIconsText(), btn -> {
+                        UiHooks.mainMenu.setHidePauseIcons(!UiHooks.mainMenu.hidePauseIcons());
+                        btn.setMessage(hidePauseIconsText());
+                    }).bounds(contentX, y, 220, 20).build());
+            y += 22;
+        }
 
         // The title screen's Swap Accounts screens (and their proxy / session login pages) have their own Theme (Default follows the menu).
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.accounts.gui.AccountSwitcherScreen.THEME_ID, "Swap Accounts Theme",
@@ -97,7 +97,7 @@ public class DisplayOptionsTab extends BaseTab {
 
     private static Component hidePauseIconsText() {
         return Component.literal("Hide Pause Menu Icons: "
-                + (MainMenuThemeConfig.getInstance().isHidePauseIcons() ? "§aON" : "§cOFF"));
+                + (UiHooks.mainMenu.hidePauseIcons() ? "§aON" : "§cOFF"));
     }
 
     private static Component fullbrightText() {

@@ -104,6 +104,10 @@ public final class SkyblockItemStackFactory {
         packsOff = off;
     }
 
+    public static boolean packsOff() {
+        return packsOff.getAsBoolean();
+    }
+
     public static ItemStack build(SkyblockItemEntry entry) {
         VisualKey key = new VisualKey(entry.skinValue(), entry.skinSignature(), entry.material(), entry.itemModel(),
                 entry.itemModel() != null && packsOff.getAsBoolean(),

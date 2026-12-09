@@ -4,7 +4,7 @@ import com.killer560.hub.itemrarity.ItemRarity;
 import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
 import com.killer560.hub.storageoverlay.StorageOverlayConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -69,7 +69,7 @@ public final class StorageSearchIndex {
     public static StorageSearchIndex build(boolean includeInventory) {
         StorageSearchIndex index = new StorageSearchIndex();
         StorageSearchConfig cfg = StorageSearchConfig.getInstance();
-        String prefix = StorageOverlayFeature.accountProfilePrefix();
+        String prefix = StoragePages.accountProfilePrefix();
         StorageOverlayCache cache = StorageOverlayCache.getInstance();
         long fileTime = StorageSearchTimestamps.overlayCacheFileTime();
 
@@ -313,7 +313,7 @@ public final class StorageSearchIndex {
     /** Custom name from Storage Overlay's settings if one was set, else "Ender Chest #3" / "Backpack #5". */
     static String labelFor(String key, String prefix) {
         String custom = StorageOverlayConfig.getInstance().getCustomName(key);
-        String def = StorageOverlayFeature.defaultLabelFor(key, prefix);
+        String def = StoragePages.defaultLabelFor(key, prefix);
         return custom != null && !custom.isBlank() && !custom.equals(def) ? custom + " (" + def + ")" : def;
     }
 

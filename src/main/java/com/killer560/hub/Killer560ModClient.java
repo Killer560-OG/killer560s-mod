@@ -37,7 +37,6 @@ import com.killer560.hub.rngmeter.RngMeterOverlay;
 import com.killer560.hub.simonsays.SimonSaysFeature;
 import com.killer560.hub.splittimers.SplitTimersFeature;
 import com.killer560.hub.spotify.SpotifyLyricsFeature;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
 import com.killer560.hub.ticktimers.TickTimersFeature;
 import com.killer560.hub.termism.TermismMenuScreen;
 import com.killer560.hub.translate.TranslateConfig;
@@ -91,7 +90,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.updatecheck.UpdateCheckFeature.registerStartupNotice();
         com.killer560.hub.autoupdate.AutoUpdateFeature.register();
         com.killer560.hub.reboot.RebootFeature.register();
-        com.killer560.hub.packdisabler.PackDisabler.register();
         HypixelJoinWatcher.register();
         com.killer560.hub.accounts.AccountActivity.register();
         // Auto Report Bans (opt-in, OFF by default): loads its switch, which starts the session log tap when on.
@@ -116,17 +114,15 @@ public class Killer560ModClient implements ClientModInitializer {
         LeapMessageFeature.register();
         GifPlayerFeature.register();
         DvdFeature.register();
-        com.killer560.hub.mainmenu.MainMenuTitleLayout.register();
-        com.killer560.hub.mainmenu.SceneShaders.register();
-        com.killer560.hub.mainmenu.MainMenuScenes.preloadPictures();
-        com.killer560.hub.fonts.CustomFonts.register();
-        com.killer560.hub.menuthemes.ThemeMusic.register();
-        com.killer560.hub.menuthemes.ThemeBackgroundPlayer.register();
+        // Main menu, menu themes and fonts (one module), at their old place in the boot.
+        com.killer560.hub.modules.Modules.loadHere("mainmenu");
         AutoMeowFeature.register();
         com.killer560.hub.architect.ArchitectDraftFeature.register();
         com.killer560.hub.util.SackCommands.register();
         ExperimentsFeature.register();
-        StorageOverlayFeature.register();
+        // The page capture every storage reader needs, then the Storage Overlay module at its old place in the boot.
+        com.killer560.hub.storageoverlay.StoragePages.register();
+        com.killer560.hub.modules.Modules.loadHere("storageoverlay");
         // Terminal Custom GUI hides the whole terminal: no hidden slot hovers or takes input (ContainerCover).
         com.killer560.hub.containercover.ContainerCover.registerFull(
                 s -> com.killer560.hub.terminals.TerminalSolverFeature.isCustomGuiActive());
@@ -345,7 +341,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.hideeffects.HideEffectsFeature.register();
         com.killer560.hub.tabtop.TabOnTop.register();
         com.killer560.hub.itemprotect.ItemProtectFeature.register();
-        com.killer560.hub.objecthider.ObjectHiderFeature.register();
+        // Object Hider and Hide Players (one module), at their old place in the boot.
+        com.killer560.hub.modules.Modules.loadHere("objecthider");
         com.killer560.hub.chattidy.ChatTidy.register();
         com.killer560.hub.endernodes.EnderNodes.register();
         com.killer560.hub.collectiontracker.CollectionTracker.register();

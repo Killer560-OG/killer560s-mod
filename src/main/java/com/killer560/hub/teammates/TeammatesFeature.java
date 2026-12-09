@@ -3,7 +3,7 @@ package com.killer560.hub.teammates;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.PartyTracker;
-import com.killer560.hub.objecthider.ObjectHiderFeature;
+import com.killer560.hub.objecthider.ObjectHiderConfig;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -68,7 +68,7 @@ public final class TeammatesFeature {
             }
             String name = player.getGameProfile().name();
             if (cfg.isSkipDead() && PartyTracker.isDead(name)) continue;
-            if (ObjectHiderFeature.shouldHideEntity(player)) {
+            if (ObjectHiderConfig.hidesEntity.test(player)) {
                 continue;
             }
             if (player.isRemoved() || (!self && player.distanceToSqr(client.player) > rangeSq)) continue;

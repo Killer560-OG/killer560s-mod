@@ -1,0 +1,23 @@
+{
+  "id": "objecthider",
+  "name": "Object Hider and Hide Players",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "objecthider"
+    ],
+    "classes": [
+      "gui/tab/ObjectHiderTab",
+      "gui/tab/HidePlayersTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.objecthider.ObjectHiderModule"
+}

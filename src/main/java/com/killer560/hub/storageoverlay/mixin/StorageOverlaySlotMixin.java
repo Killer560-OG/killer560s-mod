@@ -24,7 +24,7 @@ public abstract class StorageOverlaySlotMixin {
     private void killer560smod$hideStorageSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         if (!StorageOverlayConfig.getInstance().isEnabled()) return;
-        if (StorageOverlayFeature.shouldHideVanilla(self.getTitle())) {
+        if (com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(self.getTitle())) {
             ci.cancel();
         }
     }
@@ -34,7 +34,7 @@ public abstract class StorageOverlaySlotMixin {
     private void killer560smod$hideRelocatedTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         if (!StorageOverlayConfig.getInstance().isEnabled() || hoveredSlot == null) return;
-        if (StorageOverlayFeature.shouldHideVanilla(self.getTitle())) {
+        if (com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(self.getTitle())) {
             ci.cancel();
         }
     }
@@ -44,7 +44,7 @@ public abstract class StorageOverlaySlotMixin {
     private void killer560smod$hideStorageLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
         if (!StorageOverlayConfig.getInstance().isEnabled()) return;
-        if (StorageOverlayFeature.shouldHideVanilla(self.getTitle())) {
+        if (com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(self.getTitle())) {
             ci.cancel();
         }
     }

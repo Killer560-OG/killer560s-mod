@@ -30,7 +30,7 @@ public abstract class StorageOverlayContainerMixin extends Screen {
     private void killer560smod$clickStorageOverlay(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         // Gated on shouldHideVanilla, not activeKey: storageKeyForTitle("Storage") is null, and the overview is clickable.
         String title = this.getTitle().getString();
-        if (!com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() || !StorageOverlayFeature.shouldHideVanilla(title)) {
+        if (!com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() || !com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(title)) {
             return;
         }
         // A click inside the rename box is left to vanilla's EditBox; a click outside commits the rename and still acts.
@@ -46,7 +46,7 @@ public abstract class StorageOverlayContainerMixin extends Screen {
             cir.setReturnValue(true);
             return;
         }
-        String activeKey = StorageOverlayFeature.storageKeyForTitle(title);
+        String activeKey = com.killer560.hub.storageoverlay.StoragePages.storageKeyForTitle(title);
         if (StorageOverlayFeature.handleClick(self, event.x(), event.y(), activeKey, com.killer560.hub.compat.McInput.button(event), event.hasShiftDown())) {
             cir.setReturnValue(true);
             return;
@@ -75,7 +75,7 @@ public abstract class StorageOverlayContainerMixin extends Screen {
     private void killer560smod$scrollStorageOverlay(double mouseX, double mouseY, double scrollX, double scrollY,
                                                        CallbackInfoReturnable<Boolean> cir) {
         String title = this.getTitle().getString();
-        if (!com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() || !StorageOverlayFeature.shouldHideVanilla(title)) {
+        if (!com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() || !com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(title)) {
             return;
         }
         if (StorageOverlayFeature.handleScroll(mouseX, mouseY, scrollY)) {
@@ -89,7 +89,7 @@ public abstract class StorageOverlayContainerMixin extends Screen {
     private void killer560smod$blockDragOnHiddenSlots(MouseButtonEvent event, double dragX, double dragY,
                                                         CallbackInfoReturnable<Boolean> cir) {
         if (StorageOverlayFeature.isRenamePending()) return;
-        if (com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(this.getTitle())) {
+        if (com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() && com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(this.getTitle())) {
             cir.setReturnValue(true);
         }
     }
@@ -98,7 +98,7 @@ public abstract class StorageOverlayContainerMixin extends Screen {
     @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
     private void killer560smod$blockReleaseOnHiddenSlots(MouseButtonEvent event, CallbackInfoReturnable<Boolean> cir) {
         if (StorageOverlayFeature.isRenamePending()) return;
-        if (com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() && StorageOverlayFeature.shouldHideVanilla(this.getTitle())) {
+        if (com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled() && com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(this.getTitle())) {
             cir.setReturnValue(true);
         }
     }

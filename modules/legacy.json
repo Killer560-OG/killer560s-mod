@@ -21,6 +21,7 @@
       "gui/profit/ProfitSources",
       "interop/ModConflictWarnings",
       "interop/SharingDefaults",
+      "objecthider/ObjectHiderConfig",
       "profileviewer/data/AccessoryBagView"
     ]
   },

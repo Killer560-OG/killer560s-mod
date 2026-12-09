@@ -8,7 +8,7 @@ import com.killer560.hub.pricetooltip.ItemKeys;
 import com.killer560.hub.pricetooltip.ItemValueCalc;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.pricetooltip.PriceTooltipConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
@@ -85,7 +85,7 @@ public final class ChestValue {
         if (title.equals("Chest") || title.equals("Large Chest")) {
             return CHESTS;
         }
-        if (StorageOverlayFeature.storageKeyForTitle(title) != null) {
+        if (StoragePages.storageKeyForTitle(title) != null) {
             return title.startsWith("Ender Chest") ? ENDER : BACKPACK;
         }
         if (MinionValue.isTitle(title)) {

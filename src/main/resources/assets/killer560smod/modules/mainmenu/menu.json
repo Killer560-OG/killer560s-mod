@@ -1,0 +1,33 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "menu theme/font": "The font text is drawn in: Minecraft's own, a bundled one (Lato, Space Mono, VT323, Press Start 2P) or one you imported. Characters a font does not have still come from Minecraft's font. Left click goes to the next, right click back.",
+  "menu theme/font applies to": "Mod Menu Only: just the mod's own screens. Everything: every line of text you see - chat, the HUD, scoreboards, tooltips, Minecraft's menus and name tags.",
+  "menu theme/font size": "How big the chosen font's letters are, from 70% to 140%. Minecraft's own font is never resized.",
+  "menu theme/open fonts folder": "Opens the folder imported fonts are read from. Put .ttf or .otf files there, then pick them with Font (or press Reload Fonts).",
+  "menu theme/reload fonts": "Reads the fonts folder again and rebuilds the chosen font.",
+  "menu theme/custom title screen": "OFF shows Minecraft's own title screen (the same switch as Display Options' Themed Main Menu). While it is OFF no theme picture or music is ever downloaded.",
+  "menu theme/delete unused downloaded themes": "Deletes the downloaded main menu pictures and theme music except the ones the main menu uses now. Asks first. A deleted theme downloads again when you pick it.",
+  "menu theme/main menu style": "Match Menu Theme: the main menu uses the mod menu's theme and its background. Separate Theme: a theme of its own. Custom: a theme of its own plus the background, particles, speed and button panel below.",
+  "menu theme/main menu scene": "Fancy: each theme's painted scene. Simple: floating particles in the theme's colors. Left click goes to the next, right click back.",
+  "menu theme/themed vanilla menus": "Draws Minecraft's own menus (Singleplayer, Multiplayer, Options, pause, loading) in the main menu's theme. Nothing is moved or removed.",
+  "menu theme/main menu theme": "The main menu's own theme (Separate Theme and Custom). Custom uses the mod menu's Custom colors. Each theme has its own background: Amber embers, Ocean a waterfall, Dark a starfield, Light soft light, Green fireflies in a forest, Custom an aurora.",
+  "menu theme/background": "Custom: the main menu's animated background. Theme Default is the theme's own.",
+  "menu theme/particles": "Custom: how many embers, drops, stars or lights the background draws. Off draws none.",
+  "menu theme/background speed": "Custom: how fast the background moves.",
+  "menu theme/button panel": "Custom: the frosted panel behind the main menu's buttons.",
+  "menu theme/extras for": "The theme the rows below set up. It starts on the menu's own theme. Left click goes to the next, right click back.",
+  "menu theme/theme music": "Plays the main menu theme's music while the main menu is open; it stops when you join a world or a server. Minecraft's own menu music waits while it plays.",
+  "menu theme/music": "This theme's track: its own loop, Off, any of the bundled loops, or music you imported. Left click goes to the next, right click back.",
+  "menu theme/play preview": "Plays this theme's chosen track once, at Music Volume, so you can hear it here. Press again to stop it; closing the menu stops it too.",
+  "menu theme/stop preview": "Stops the track Play Preview started.",
+  "menu theme/music volume": "How loud theme music plays, 0% to 100%. This is its own volume, not Minecraft's Music slider.",
+  "menu theme/import music": "Imports the sound or video whose path is on the clipboard (Shift + right click the file, Copy as path) and sets it as this theme's music. An .ogg is used as it is; anything else needs ffmpeg and keeps its first 10 minutes.",
+  "menu theme/open music folder": "Opens the folder imported theme music lives in. An .ogg dropped there can be picked with Music.",
+  "menu theme/theme font": "The font this theme brings: Keep Current leaves the Font setting as it is; any other font is used while the mod menu is in this theme. Left click goes to the next, right click back.",
+  "menu theme/theme background": "This theme's main menu background: Theme Scene (its own animated picture) or a video or GIF you imported. Left click goes to the next, right click back.",
+  "menu theme/import background": "Imports the video or GIF whose path is on the clipboard (Shift + right click the file, Copy as path) and sets it as this theme's background. A GIF is used as it is; a video needs ffmpeg and keeps its first minute.",
+  "menu theme/open backgrounds folder": "Opens the folder imported backgrounds live in. It is shared by every instance and Minecraft version on this PC.",
+  "themed main menu": "Draws the title screen in the mod's themes (animated background, framed button column). Off: Minecraft's own title screen. The style and scene rows in Menu Theme show only while it is on and keep their values."
+ }
+}

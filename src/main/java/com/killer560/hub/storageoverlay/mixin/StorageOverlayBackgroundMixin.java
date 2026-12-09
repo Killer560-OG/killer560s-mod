@@ -19,7 +19,7 @@ public abstract class StorageOverlayBackgroundMixin {
                                                        float partialTick, CallbackInfo ci) {
         ContainerScreen self = (ContainerScreen) (Object) this;
         if (StorageOverlayConfig.getInstance().isEnabled()
-                && StorageOverlayFeature.shouldHideVanilla(self.getTitle())) {
+                && com.killer560.hub.storageoverlay.StoragePages.shouldHideVanilla(self.getTitle())) {
             ci.cancel();
         }
     }

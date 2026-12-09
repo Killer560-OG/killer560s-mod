@@ -46,6 +46,88 @@ public final class UiHooks {
         String statusLine();
     }
 
+    /** The themed main menu (title screen, pause menu icons, backgrounds); the defaults are a jar without it. */
+    public interface MainMenu {
+        /** The module is in this jar. */
+        default boolean installed() {
+            return false;
+        }
+
+        /** The themed title screen is on and has not failed this session. */
+        default boolean active() {
+            return false;
+        }
+
+        default void drawBackground(GuiGraphicsExtractor g, int w, int h) {
+        }
+
+        default void fail(String where, Throwable t) {
+        }
+
+        /** The title screen's "Swap Accounts" button, or null. */
+        default net.minecraft.client.gui.components.Button swapAccountsButton(net.minecraft.client.gui.components.Button.OnPress press) {
+            return null;
+        }
+
+        /** The Themed Main Menu ON/OFF row, or null. */
+        default net.minecraft.client.gui.components.AbstractWidget themedSwitch(int x, int y, int w) {
+            return null;
+        }
+
+        /** Starts the download of the chosen look's picture and music. */
+        default void requestLook() {
+        }
+
+        default boolean hidePauseIcons() {
+            return false;
+        }
+
+        /** Sets and saves. */
+        default void setHidePauseIcons(boolean on) {
+        }
+
+        /** The main menu styles (Fancy, Simple, ...), empty without the module. */
+        default String[] styles() {
+            return new String[0];
+        }
+
+        /** The chosen style, or -1 when the title screen is Minecraft's own. */
+        default int style() {
+            return -1;
+        }
+
+        /** Chooses a style (turns the themed main menu on), saved, and starts its download. */
+        default void pickStyle(int i) {
+        }
+
+        /** Minecraft's own title screen, saved. */
+        default void pickVanilla() {
+        }
+    }
+
+    /** The on-demand theme asset store (pictures, music, recorded turns). */
+    public interface Assets {
+        void request(String name);
+
+        /** The cached file once downloaded, else null. */
+        java.nio.file.Path ready(String name);
+
+        java.nio.file.Path cachedNow(String name);
+
+        void runInBackground(Runnable task);
+    }
+
+    /** One section of the Menu Theme page; returns the next y. */
+    public interface ThemeSection {
+        int build(java.util.List<net.minecraft.client.gui.components.AbstractWidget> widgets, int x, int y, int w, Runnable requestRebuild);
+    }
+
+    public static volatile MainMenu mainMenu = new MainMenu() {
+    };
+    /** Null without the main menu module. */
+    public static volatile Assets assets;
+    /** Menu Theme page sections, in order, added by modules. */
+    public static final java.util.List<ThemeSection> themeSections = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** Fonts: bumped when the menu font setting changes. */
     public static IntSupplier fontVersion = () -> 0;
     /** Bumped when a font's glyphs are rebuilt. */

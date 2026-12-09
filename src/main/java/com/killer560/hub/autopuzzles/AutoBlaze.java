@@ -736,7 +736,7 @@ final class AutoBlaze {
                 boolean removed = a.isRemoved();
                 struck |= removed;
                 boolean ended = removed
-                        || ((com.killer560.hub.objecthider.mixin.AbstractArrowInGroundAccessor) a).killer560smod$isInGround();
+                        || ((com.killer560.hub.autopuzzles.mixin.AbstractArrowInGroundAccessor) a).killer560smod$isInGround();
                 // Flying away from the target (past it, a Terminator side arrow falling short or veering off): an arrow
                 // does not turn, so it can no longer be the one that hits it.
                 boolean past = a.getDeltaMovement().dot(targetCentre.subtract(a.position())) <= 0.0;

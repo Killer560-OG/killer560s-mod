@@ -1,0 +1,23 @@
+{
+  "id": "packdisabler",
+  "name": "Pack Disabler",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "packdisabler"
+    ],
+    "classes": [
+      "gui/tab/PackDisablerTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-items",
+    "legacy"
+  ],
+  "entry": "com.killer560.hub.packdisabler.PackDisablerModule"
+}

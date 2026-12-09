@@ -1,0 +1,24 @@
+{
+  "id": "storageoverlay",
+  "name": "Storage Overlay",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "storageoverlay"
+    ],
+    "classes": [
+      "gui/tab/StorageOverlayTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-items",
+    "lib-inventory"
+  ],
+  "strict": true,
+  "entry": "com.killer560.hub.storageoverlay.StorageOverlayModule"
+}

@@ -4,7 +4,7 @@ import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
+import com.killer560.hub.storageoverlay.StoragePages;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
@@ -117,7 +117,7 @@ final class InvSortStorage {
         // backpacks, in number order.
         Map<String, Map<String, Integer>> byPage = new LinkedHashMap<>();
         if (!missing.isEmpty()) {
-            String prefix = StorageOverlayFeature.accountProfilePrefix();
+            String prefix = StoragePages.accountProfilePrefix();
             StorageOverlayCache cache = StorageOverlayCache.getInstance();
             List<String> pages = new ArrayList<>();
             for (String k : cache.knownKeysFor(prefix)) {
@@ -543,7 +543,7 @@ final class InvSortStorage {
     }
 
     private static boolean isPage(AbstractContainerScreen<?> screen, String page) {
-        String key = StorageOverlayFeature.storageKeyForTitle(screen.getTitle().getString());
+        String key = StoragePages.storageKeyForTitle(screen.getTitle().getString());
         return key != null && key.endsWith("|" + page);
     }
 

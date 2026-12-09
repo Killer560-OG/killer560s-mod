@@ -77,26 +77,10 @@ public final class CheatUtils {
 
     /** Formatting-stripped lore lines (empty list if none). */
     public static List<String> lore(ItemStack stack) {
-        List<String> out = new ArrayList<>();
-        if (stack == null || stack.isEmpty()) {
-            return out;
-        }
-        ItemLore lore = stack.get(DataComponents.LORE);
-        if (lore == null) {
-            return out;
-        }
-        for (Component line : lore.lines()) {
-            String s = ChatFormatting.stripFormatting(line.getString());
-            out.add(s == null ? "" : s);
-        }
-        return out;
+        return com.killer560.hub.util.ItemNbt.lore(stack);
     }
 
     public static String plainName(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return "";
-        }
-        String s = ChatFormatting.stripFormatting(stack.getHoverName().getString());
-        return s == null ? "" : s;
+        return com.killer560.hub.util.ItemNbt.plainName(stack);
     }
 }

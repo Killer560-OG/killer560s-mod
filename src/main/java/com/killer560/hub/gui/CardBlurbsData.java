@@ -152,10 +152,7 @@ final class CardBlurbsData {
         d.put("DvdTab", "Bouncing DVD text or GIF boxes.");
         d.put("GifPlayerTab", "Looping GIFs as HUD overlays.");
         d.put("HealthAndManaBarsTab", "Health and mana bars.");
-        d.put("HidePlayersTab", "Hides other players by rule.");
-        d.put("ObjectHiderTab", "Hides screen and world clutter.");
         d.put("SpringBootsTab", "Spring Boots jump height.");
-        d.put("StorageOverlayTab", "Ender Chests in a grid.");
         d.put("AutoCorrectTab", "Fixes typos in your chat.");
         d.put("AutoMeowTab", "Meows back to meows.");
         d.put("ChatEmotesTab", "Emote codes without MVP++.");
@@ -210,7 +207,6 @@ final class CardBlurbsData {
         d.put("AbilityKeybindsTab", "Class ability keys.");
         d.put("ChocolateFactoryTab", "Chocolate Factory helper.");
         d.put("DisplayOptionsTab", "Borderless, main menu, Fullbright.");
-        d.put("PackDisablerTab", "Items without pack textures.");
         d.put("EtherwarpOverlayTab", "Etherwarp landing box.");
         d.put("ExperimentsTab", "Solves Experiments, tracks profit.");
         d.put("PathfindingTab", "Waypoints and a route to missing souls.");

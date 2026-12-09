@@ -10,11 +10,8 @@ public class HudElementsTab extends FolderTab {
         super("Hud Elements", List.of(
                 new GifPlayerTab(),
                 new DvdTab(),
-                new ObjectHiderTab(),
                 // Sits right after Object Hider.
                 new HealthAndManaBarsTab(),
-                new HidePlayersTab(),
-                new StorageOverlayTab(),
                 // The README's HUD features.
                 new SpringBootsTab(),
                 new CustomScoreboardTab(),

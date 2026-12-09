@@ -118,23 +118,6 @@ final class LegacyAutoHooks {
             }
         };
 
-        com.killer560.hub.util.aimbank.TurnBank.assets = new com.killer560.hub.util.aimbank.TurnBank.Assets() {
-            @Override
-            public void request(String name) {
-                com.killer560.hub.mainmenu.ThemeAssets.request(name);
-            }
-
-            @Override
-            public void runInBackground(Runnable task) {
-                com.killer560.hub.mainmenu.ThemeAssets.runInBackground(task);
-            }
-
-            @Override
-            public java.nio.file.Path cachedNow(String name) {
-                return com.killer560.hub.mainmenu.ThemeAssets.cachedNow(name);
-            }
-        };
-
         BlankProfile.extraSwitch("Auto Trap", () -> com.killer560.hub.autotrap.AutoTrap.setEnabled(false));
 
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {

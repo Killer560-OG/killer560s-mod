@@ -300,35 +300,6 @@ final class SettingTooltipsData {
         d.put("menu theme/confirm", "Click again to delete this saved theme.");
         d.put("menu theme/text", "Custom: the color of names, labels and descriptions.");
         d.put("menu theme/switch on", "Custom: the color of a switch that is on.");
-        // Font and Main Menu sections (killer560, 2026-10-15: fonts.FontSettings, mainmenu.MainMenuSettings).
-        d.put("menu theme/font", "The font text is drawn in: Minecraft's own, a bundled one (Lato, Space Mono, VT323, Press Start 2P) or one you imported. Characters a font does not have still come from Minecraft's font. Left click goes to the next, right click back.");
-        d.put("menu theme/font applies to", "Mod Menu Only: just the mod's own screens. Everything: every line of text you see - chat, the HUD, scoreboards, tooltips, Minecraft's menus and name tags.");
-        d.put("menu theme/font size", "How big the chosen font's letters are, from 70% to 140%. Minecraft's own font is never resized.");
-        d.put("menu theme/open fonts folder", "Opens the folder imported fonts are read from. Put .ttf or .otf files there, then pick them with Font (or press Reload Fonts).");
-        d.put("menu theme/reload fonts", "Reads the fonts folder again and rebuilds the chosen font.");
-        d.put("menu theme/custom title screen", "OFF shows Minecraft's own title screen (the same switch as Display Options' Themed Main Menu). While it is OFF no theme picture or music is ever downloaded.");
-        d.put("menu theme/delete unused downloaded themes", "Deletes the downloaded main menu pictures and theme music except the ones the main menu uses now. Asks first. A deleted theme downloads again when you pick it.");
-        d.put("menu theme/main menu style", "Match Menu Theme: the main menu uses the mod menu's theme and its background. Separate Theme: a theme of its own. Custom: a theme of its own plus the background, particles, speed and button panel below.");
-        d.put("menu theme/main menu scene", "Fancy: each theme's painted scene. Simple: floating particles in the theme's colors. Left click goes to the next, right click back.");
-        d.put("menu theme/themed vanilla menus", "Draws Minecraft's own menus (Singleplayer, Multiplayer, Options, pause, loading) in the main menu's theme. Nothing is moved or removed.");
-        d.put("menu theme/main menu theme", "The main menu's own theme (Separate Theme and Custom). Custom uses the mod menu's Custom colors. Each theme has its own background: Amber embers, Ocean a waterfall, Dark a starfield, Light soft light, Green fireflies in a forest, Custom an aurora.");
-        d.put("menu theme/background", "Custom: the main menu's animated background. Theme Default is the theme's own.");
-        d.put("menu theme/particles", "Custom: how many embers, drops, stars or lights the background draws. Off draws none.");
-        d.put("menu theme/background speed", "Custom: how fast the background moves.");
-        d.put("menu theme/button panel", "Custom: the frosted panel behind the main menu's buttons.");
-        // Theme Extras (killer560, 2026-10-21: menuthemes.ThemeExtrasSettings).
-        d.put("menu theme/extras for", "The theme the rows below set up. It starts on the menu's own theme. Left click goes to the next, right click back.");
-        d.put("menu theme/theme music", "Plays the main menu theme's music while the main menu is open; it stops when you join a world or a server. Minecraft's own menu music waits while it plays.");
-        d.put("menu theme/music", "This theme's track: its own loop, Off, any of the bundled loops, or music you imported. Left click goes to the next, right click back.");
-        d.put("menu theme/play preview", "Plays this theme's chosen track once, at Music Volume, so you can hear it here. Press again to stop it; closing the menu stops it too.");
-        d.put("menu theme/stop preview", "Stops the track Play Preview started.");
-        d.put("menu theme/music volume", "How loud theme music plays, 0% to 100%. This is its own volume, not Minecraft's Music slider.");
-        d.put("menu theme/import music", "Imports the sound or video whose path is on the clipboard (Shift + right click the file, Copy as path) and sets it as this theme's music. An .ogg is used as it is; anything else needs ffmpeg and keeps its first 10 minutes.");
-        d.put("menu theme/open music folder", "Opens the folder imported theme music lives in. An .ogg dropped there can be picked with Music.");
-        d.put("menu theme/theme font", "The font this theme brings: Keep Current leaves the Font setting as it is; any other font is used while the mod menu is in this theme. Left click goes to the next, right click back.");
-        d.put("menu theme/theme background", "This theme's main menu background: Theme Scene (its own animated picture) or a video or GIF you imported. Left click goes to the next, right click back.");
-        d.put("menu theme/import background", "Imports the video or GIF whose path is on the clipboard (Shift + right click the file, Copy as path) and sets it as this theme's background. A GIF is used as it is; a video needs ffmpeg and keeps its first minute.");
-        d.put("menu theme/open backgrounds folder", "Opens the folder imported backgrounds live in. It is shared by every instance and Minecraft version on this PC.");
         for (String preset : new String[]{"Amber", "Dark", "Light"}) {
             d.put("menu theme/reset custom to " + preset.toLowerCase(java.util.Locale.ROOT), "Puts Custom's five colors"
                     + " back to the " + preset + " preset it was started from.");
@@ -567,9 +538,6 @@ final class SettingTooltipsData {
         d.put("speed", "Playback or movement speed, where 1 is normal.");
         d.put("open gif / audio folder", "Opens the folder where you drop .gif and audio files. It is shared by every instance and Minecraft version on this PC.");
         d.put("rescan folder", "Reloads the GIF folder so new or removed files show in the lists.");
-        d.put("hide fire overlay", "Hides the full-screen fire effect while you are burning.");
-        d.put("storage overlay enabled", "Shows every storage you have opened in a grid while a storage menu is open.");
-        d.put("overlay theme", "Switches the storage grid between a Dark and a Light background.");
         d.put("hud elements/columns", "How many storages are shown side by side in the grid, 1-5.");
         d.put("columns", "How many columns the grid or panel uses.");
         d.put("+ add new dvd", "Adds a new bouncing DVD-screensaver box and opens its setup.");
@@ -1337,7 +1305,6 @@ final class SettingTooltipsData {
         d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors.");
         d.put("hide pause menu icons", "Removes the row of small icon buttons (Report Bugs, Give Feedback, Friends, Player Reporting) from the pause menu and closes the gap. Turn it off to get them back.");
         d.put("mods screen", "Lists every mod you have loaded, like Mod Menu: icon, name, version, authors, description and links, with a search box and Configure for mods that have a settings screen.");
-        d.put("themed main menu", "Draws the title screen in the mod's themes (animated background, framed button column). Off: Minecraft's own title screen. The style and scene rows in Menu Theme show only while it is on and keep their values.");
         d.put("auto join skyblock", "Runs /skyblock each time you join Hypixel, unless you send a command first.");
         d.put("profile name", "Name for a new settings profile.");
         d.put("show profit", "Whose profit every profit tracker (/profit) counts: This Account (the default) or All Accounts.");
@@ -1810,29 +1777,8 @@ final class SettingTooltipsData {
         d.put("block sound", "Plays a sound when a drop, sale or move is blocked, and a chime when you lock or protect something.");
 
         // Object Hider pack + Terminal QoL + Goldor Frenzy
-        d.put("hide blindness effect", "Removes the blindness effect so P3 blind doesn't black out your screen.");
-        d.put("healer fairy", "Stops the healer's floating fairy model from rendering.");
-        d.put("power orbs", "Stops dungeon support orbs from rendering.");
-        d.put("keep nearby orbs", "Keeps orbs within the radius below visible.");
-        d.put("keep radius", "How close an orb must be to stay visible, 1-20 blocks.");
-        d.put("hide soulweaver skulls", "Stops the skulls spawned by Soulweaver Gloves from rendering.");
-        d.put("archer passive", "Hides the spinning bone meal items the archer passive drops.");
         d.put("sheep", "Hides sheep inside dungeons.");
-        d.put("wither cloak creepers", "Hides the invisible charged creepers Wither Cloak spawns.");
-        d.put("witherborn wither", "Hides the small wither a full F7 armor set (Witherborn) spawns, and its smoke and swirl particles.");
-        d.put("wither shield hearts", "Hides the heart particles from Wither Shield healing.");
-        d.put("dying dragons", "Hides M7 dragons once they start dying so P5 stays readable.");
-        d.put("wither king model", "Hides the Wither King's model and witch particles in the M7 arena.");
-        d.put("boss damage splash", "Hides the floating damage numbers in the boss room.");
-        d.put("clean end", "Hides every mob, player and particle after the boss dies until the chests spawn.");
-        d.put("f3/m3 keep guardians", "Keeps guardians visible on F3/M3 while you sneak, even with Clean End on.");
-        d.put("grounded arrows", "Stops arrows stuck in blocks from rendering.");
-        d.put("death animations", "Hides mobs the moment they die instead of playing the death animation.");
-        d.put("hide dead nametags", "Also hides the nametag above a mob that has just died.");
-        d.put("block break particles", "Hides the block-crack particles from breaking or hitting blocks.");
-        d.put("arrow particles", "Hides the particles arrows make: the crit trail, the tipped-arrow swirl and the bubbles in water.");
         d.put("explosion particles", "Hides the big explosion puff particles.");
-        d.put("smoke particles", "Hides vanilla smoke particles.");
         d.put("terminal solver/terminal protection", "Blocks your first click right after a terminal opens so it can't hit the wrong slot.");
         d.put("terminal solver/threshold", "How long after a terminal opens clicks are ignored, 100-700 ms.");
         d.put("terminal solver/subtract ping", "Takes your ping off the threshold so it stays right when your connection changes.");
@@ -1997,7 +1943,6 @@ final class SettingTooltipsData {
         d.put("auto croesus/min delay", "Cheat build only. Shortest random wait between Auto Croesus's clicks, 100-2000 ms.");
         d.put("auto croesus/max delay", "Cheat build only. Longest random wait between Auto Croesus's clicks, 100-2000 ms.");
         d.put("display options", "Borderless fullscreen, fullbright, Pack Disabler and the Amber main menu theme.");
-        d.put("pack disabler", "Draws SkyBlock items with their pre-resource-pack look. Off by default.");
         d.put("pack disabler/paper menu buttons", "Minecraft 26.3 redrew maps as folded maps. With Pack Disabler on, Hypixel's map buttons (Create Sell Offer, Create Buy Order) are drawn as paper again, close to the old flat sheet. 26.2 already draws the old sheet, so it changes nothing there. On by default.");
         d.put("24h skyblock time", "Shows the SkyBlock clock as 13:40 instead of 1:40pm.");
         d.put("ap3/movement", "Cheat build only. How AP3 moves you between nodes and whether chains roll into the next area.");
@@ -2163,7 +2108,6 @@ final class SettingTooltipsData {
         d.put("boss health/show minions", "Also shows the Guardians, Scarf's undead and Sadan's giants.");
         d.put("maxor's crystals", "Phase 1 crystal helpers: timers, an unplaced-crystal warning, a counter and crystal boxes.");
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
-        d.put("object hider", "Hides clutter such as fairies, support orbs, particles and dying dragons.");
         d.put("p3 nav", "Phase 3 navigation: boxes the next section gate and the terminals and devices you have left.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
         d.put("profile viewer", "Run /pv <name> to open any player's Skyblock profile in game.");
@@ -2270,7 +2214,6 @@ final class SettingTooltipsData {
         d.put("auto simon says/stim", "Cheat build, Rotate mode: between rounds the aim quickly retraces the whole round it just clicked, first button to last, looking only, and ends on the round's first button.");
         d.put("auto simon says/momentum", "Cheat build, Rotate mode: how much speed the aim carries from one click into the next turn, 0 (off) to 100%.");
         d.put("slot binds/remove", "Deletes this slot bind pair. The items are not moved.");
-        d.put("storage overlay/scale", "Resizes the whole storage overlay, grid and inventory panel together.");
         d.put("storage search/open key", "Key that opens Storage Search in-game; /search works too.");
         d.put("teammate highlight/style", "Outline Box draws only the edges; Filled Box also fills the box with a faint tint.");
         d.put("teammate highlight/line width", "Thickness of the box outline, 1-10.");
@@ -2700,9 +2643,6 @@ final class SettingTooltipsData {
         d.put("storage search/esp through walls", "Shows the chest box through blocks.");
         d.put("storage search/chest scan", "How far out to look for chests, in chunks.");
         d.put("storage search/esp time", "How long a clicked chest stays boxed in the world.");
-        d.put("storage overlay/storage overlay enabled", "Shows all your Ender Chest pages and backpacks in a grid beside the menu.");
-        d.put("storage overlay/overlay theme", "Amber (the original dark look), Dark (neutral grays) or Light, for the grid and the relocated inventory.");
-        d.put("storage overlay/columns", "How many storage panels sit side by side.");
         d.put("thorn triggerbot", "Cheat build: in the F4/M4 Thorn fight, holds right click while you hold the Tribal Spear, so its throw keeps Thorn stunned.");
         d.put("thorn (f4)/only when aimed at thorn", "Holds only while your crosshair is on Thorn with no block in the way. Bats and other mobs in between do not stop it.");
         d.put("triggerbot toggle keybind", "A key that turns Thorn Triggerbot on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape, Backspace or Delete clears it.");
@@ -3261,7 +3201,6 @@ final class SettingTooltipsData {
         d.put("legit gfs/inflatable jerry", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("friends list/open friends list (/flcustom)", "Opens this mod's Friends List now. /flcustom does the same from chat.");
         d.put("best friends/open best friends (/bestfriends)", "Opens the Best Friends list now. /bestfriends does the same from chat.");
-        d.put("hide players", "Hides other players' models. Render only; nothing is sent to the server.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. 0 means no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");
@@ -3271,18 +3210,7 @@ final class SettingTooltipsData {
         d.put("hide players/phase 3", "Hides players during Phase 3 (Goldor).");
         d.put("hide players/phase 4", "Hides players during Phase 4 (Necron).");
         d.put("hide players/phase 5", "Hides players during Phase 5 (the Wither King (Master 7)).");
-        d.put("explosions (wither impact)", "Hides the explosion effect of Wither Impact.");
-        d.put("hide text shadow", "Turns off the shadow behind text.");
-        d.put("hide fog", "Turns off the fog.");
-        d.put("fix crimson isle fog", "Corrects the fog on the Crimson Isle.");
-        d.put("hide falling blocks", "Hides falling blocks such as sand and gravel.");
-        d.put("hide lightning", "Hides lightning bolts.");
-        d.put("container text shadow", "Turns off the shadow behind text in containers.");
-        d.put("hide shortbow swing", "Stops the shortbow's swing animation.");
         d.put("hide recipe book button", "Hides the recipe book button in crafting screens.");
-        d.put("cancel vanilla nametags", "Stops Minecraft drawing its own nametags.");
-        d.put("hide item cooldowns", "Stops the cooldown overlay on items.");
-        d.put("hide eat animation", "Stops the eating animation.");
         d.put("etherwarp waypoints/clear this room", "Deletes every etherwarp waypoint in the room you are in.");
         d.put("prefix key opens chat", "Typing the Alternate Prefix character in game opens the chat with it already typed, like / does. Not for a letter or digit, which would clash with its keybind.");
         d.put("etherwarp waypoints/color", "Marker color for etherwarp nodes.");
