@@ -37,7 +37,6 @@ public final class SkyblockGate {
     private static volatile boolean loaded = false;
     private static volatile boolean onSkyblock = false;
     private static long noSidebarSinceMs = 0L;
-    private static int tickCounter = 0;
     /** The sidebar title last read, and whether it said SKYBLOCK (client thread only). */
     private static net.minecraft.network.chat.Component lastTitle;
     private static net.minecraft.locale.Language lastTitleLanguage;
@@ -49,8 +48,6 @@ public final class SkyblockGate {
     public static void register() {
         load();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SkyblockGate", client -> {
-            if (++tickCounter < 5) return;
-            tickCounter = 0;
             try {
                 update(client);
             } catch (RuntimeException e) {

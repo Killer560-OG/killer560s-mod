@@ -49,7 +49,8 @@
      "Water Board Solver: when the board goes wrong (a lever early, late or clicked twice) it now reads the water as it stands, works out the fastest clicks that still finish from there and shows them with their countdowns (\"New plan\" in chat, with how long it takes against a reset); it resets only when nothing finishes faster. Auto Water Board follows the new plan too.",
      "Solver cards: the extra-mark switches now sit inside the Solver Highlight section after its rows instead of above it (Weirdos Show Ruled-Out Chests, Boulder Show All Remaining Clicks, Ice Path Outline Next Stop and Show Silverfish Hitbox, Blaze Show Order Lines and Fill Box).",
      "Solver cards follow one pattern: Blaze Fill Box and Tic Tac Toe Highlight Style are replaced by the shared Solver Highlight Style (your old setting carries over), and Show Order Lines, Show Prediction, tracers, Current Cell Only, Best Pad Only and Draw Line To Livid now sit inside the Solver Highlight section.",
-     "Auto Join Skyblock now joins SkyBlock only once when you connect to Hypixel: leaving SkyBlock afterwards (lobby, limbo, another game) no longer sends you back, and a new connection arms it again."
+     "Auto Join Skyblock now joins SkyBlock only once when you connect to Hypixel: leaving SkyBlock afterwards (lobby, limbo, another game) no longer sends you back, and a new connection arms it again.",
+     "Health and Mana Bars, the vanilla bar hiding, the XP bar hiding and the SkyBlock HUD elements now work only on SkyBlock (the Rift and Dungeons included): in lobbies, other Hypixel games, Limbo and on other servers the vanilla hearts, hunger, armor, XP bar and sidebar show as normal and no custom bars or SkyBlock HUDs draw; entering or leaving SkyBlock swaps within a tick."
     ]
    }
   ]

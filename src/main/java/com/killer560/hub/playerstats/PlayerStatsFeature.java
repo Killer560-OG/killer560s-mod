@@ -120,7 +120,8 @@ public final class PlayerStatsFeature {
     /** Whether vanilla's held-item name is skipped this frame: always, never, or (default) only where it would land on a drawn Health and Mana Bars readout. Skyblock Only. */
     public static boolean hidesHeldItemName(net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
         PlayerStatsConfig.HeldItemName mode = PlayerStatsConfig.getInstance().getHeldItemName();
-        if (mode == PlayerStatsConfig.HeldItemName.SHOWN || !com.killer560.hub.util.SkyblockGate.allows()) return false;
+        if (mode == PlayerStatsConfig.HeldItemName.SHOWN || !com.killer560.hub.util.SkyblockGate.allows()
+                || !com.killer560.hub.util.SkyblockGate.isOnSkyblock()) return false;
         if (mode == PlayerStatsConfig.HeldItemName.HIDDEN) return true;
         // Auto hides the name only under a drawn readout; with the bars off skip measuring the name.
         if (!PlayerStatsConfig.getInstance().isEnabled()) return false;
@@ -143,7 +144,8 @@ public final class PlayerStatsFeature {
     }
 
     private static boolean hidingXp() {
-        return PlayerStatsConfig.getInstance().isHideXpBar() && com.killer560.hub.util.SkyblockGate.allows();
+        return PlayerStatsConfig.getInstance().isHideXpBar() && com.killer560.hub.util.SkyblockGate.allows()
+                && com.killer560.hub.util.SkyblockGate.isOnSkyblock();
     }
 
     /** Hides the vanilla HUD bars our Stat Bars replace, per bar, via Fabric's {@code replaceElement} (re-run every frame, so a toggle or entering The Rift applies at once and nothing can stay hidden). */
@@ -171,7 +173,10 @@ public final class PlayerStatsFeature {
     /** Whether the vanilla XP bar and its level are hidden ({@code hideXpBar}, Skyblock Only). */
     public static boolean hidesVanillaXp() { return hidingXp(); }
 
-    private static boolean suppressing() { return PlayerStatsConfig.getInstance().isEnabled(); }
+    /** Vanilla rows are hidden only where the bars replacing them draw: on SkyBlock / p3sim. */
+    private static boolean suppressing() {
+        return PlayerStatsConfig.getInstance().isEnabled() && com.killer560.hub.util.SkyblockGate.isOnSkyblock();
+    }
 
     /** True while the vanilla heart bar stays visible despite {@code hideVanillaHearts} (hearts mean real HP in The Rift). */
     private static boolean heartsForcedByRift() {
@@ -407,7 +412,8 @@ public final class PlayerStatsFeature {
         boolean stats = cfg.isHideHypixelStatText();
         boolean fuel = com.killer560.hub.util.MiningHooks.hideDrillFuel.getAsBoolean();
         boolean xp = cfg.isHideSkillXpText();
-        if (message == null || resending || !(stats || fuel || xp) || !com.killer560.hub.util.SkyblockGate.allows()) {
+        if (message == null || resending || !(stats || fuel || xp) || !com.killer560.hub.util.SkyblockGate.allows()
+                || !com.killer560.hub.util.SkyblockGate.isOnSkyblock()) {
             return message;
         }
         String raw = message.getString();

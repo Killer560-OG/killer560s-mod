@@ -40,6 +40,10 @@ public final class HudInGameRenderer {
             "room_name",
             "qol_pickup_log");
 
+    /** Elements that make sense off SkyBlock (clock, music, performance, position, chat channel, armor, pickups); every other element in this layer draws only on SkyBlock / p3sim. */
+    private static final Set<String> ANYWHERE_IDS = Set.of("real_time", "spotify_hud", "lag_display", "advanced_position",
+            "blink", "chat_channel", "armor_hud", "qol_pickup_log");
+
     private HudInGameRenderer() {
     }
 
@@ -65,7 +69,7 @@ public final class HudInGameRenderer {
         // Before the gate: a frame that draws no readout must not leave last frame's boxes for the held-item name.
         StatsHud.get().beginFrame();
         // Every readout returns at once while Health and Mana Bars is off, but drawAt still built the whole StatLayout per frame.
-        if (!hudAllowed(client) || !StatsHud.get().enabled()) {
+        if (!hudAllowed(client) || !com.killer560.hub.util.SkyblockGate.isOnSkyblock() || !StatsHud.get().enabled()) {
             return;
         }
         // Health and Mana Bars' Predefined layout reads values and vanilla rows that change between frames.
@@ -91,7 +95,8 @@ public final class HudInGameRenderer {
         // Past every gate that can stop this mod's HUD: the "HUD is live" heartbeat the editor's grace window uses
         // (see HudSeen#markHudFrame). Once per frame.
         HudSeen.markHudFrame();
-        List<HudElement> elements = drawList();
+        drawList();
+        List<HudElement> elements = com.killer560.hub.util.SkyblockGate.isOnSkyblock() ? drawList : anywhereList;
         HudTextCache.begin(); // these elements' String lines keep their visual order between frames
         try {
             for (int i = 0; i < elements.size(); i++) {
@@ -162,6 +167,7 @@ public final class HudInGameRenderer {
     }
 
     private static List<HudElement> drawList = List.of();
+    private static List<HudElement> anywhereList = List.of();
     private static int drawListVersion = -1;
 
     /** The registered elements this layer draws, in registry order; recomputed only when the registry changes (ids never change). */
@@ -169,16 +175,21 @@ public final class HudInGameRenderer {
         int version = com.killer560.hub.hud.HudElementRegistry.version();
         if (version != drawListVersion) {
             List<HudElement> out = new java.util.ArrayList<>();
+            List<HudElement> anywhere = new java.util.ArrayList<>();
             List<HudElement> stats = new java.util.ArrayList<>();
             for (HudElement element : com.killer560.hub.hud.HudElementRegistry.all()) {
                 if (UNDRAWN_ELEMENT_IDS.contains(element.id())) {
                     out.add(element);
+                    if (ANYWHERE_IDS.contains(element.id())) {
+                        anywhere.add(element);
+                    }
                 } else if (StatsHud.get().isStatElementId(element.id())) {
                     // Stat Bars' bars and readouts, by prefix: drawn by their own layer (drawStats).
                     stats.add(element);
                 }
             }
             drawList = out;
+            anywhereList = anywhere;
             statList = stats;
             drawListVersion = version;
         }
