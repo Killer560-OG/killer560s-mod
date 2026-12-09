@@ -270,12 +270,53 @@ public final class IcePathSolverFeature {
             line = built;
             linePath = points;
         }
-        SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 0, context, line, 0.33f, 1.0f, 0.33f, 1f, 3f);
+        List<Vec3> drawn = line;
+        if (fish != null && !fish.isRemoved()) {
+            float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            Vec3 fp = fish.getPosition(partial);
+            if (fp.x != clipX || fp.z != clipZ || line != clipSrc) {
+                clipX = fp.x;
+                clipZ = fp.z;
+                clipSrc = line;
+                clipped = clipAhead(line, fp.x, fp.z);
+            }
+            drawn = clipped;
+        }
+        SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 0, context, drawn, 0.33f, 1.0f, 0.33f, 1f, 3f);
         if (IcePathSolverConfig.getInstance().isShowNextBox() && points.size() > 2) {
             Vec3 next = points.get(1);
             SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 1, context, new AABB(next.x, next.y, next.z, next.x + 1, next.y + 1, next.z + 1),
                     1.0f, 0.33f, 0.33f, 2f);
         }
+    }
+
+    private static double clipX, clipZ;
+    private static List<Vec3> clipSrc, clipped = List.of();
+
+    /**
+     * The line from the point nearest (x, z) on it to its end, so the part already passed is not drawn. Earlier segments win ties; a
+     * fish more than {@code 0.75} blocks off the line (pushed, or the path is being replanned) leaves the whole line.
+     */
+    public static List<Vec3> clipAhead(List<Vec3> pts, double x, double z) {
+        int best = -1;
+        double bestD = 0.75 * 0.75, bestT = 0;
+        for (int i = 0; i + 1 < pts.size(); i++) {
+            Vec3 a = pts.get(i), b = pts.get(i + 1);
+            double dx = b.x - a.x, dz = b.z - a.z, len = dx * dx + dz * dz;
+            double t = len < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len));
+            double ex = a.x + dx * t - x, ez = a.z + dz * t - z, d = ex * ex + ez * ez;
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+                bestT = t;
+            }
+        }
+        if (best < 0) return pts;
+        Vec3 a = pts.get(best), b = pts.get(best + 1);
+        List<Vec3> out = new ArrayList<>(pts.size() - best);
+        if (bestT < 1) out.add(new Vec3(a.x + (b.x - a.x) * bestT, a.y, a.z + (b.z - a.z) * bestT));
+        for (int i = best + 1; i < pts.size(); i++) out.add(pts.get(i));
+        return out;
     }
 
     private static void reset() {

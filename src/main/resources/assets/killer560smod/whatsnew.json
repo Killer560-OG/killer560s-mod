@@ -15,7 +15,8 @@
      "Under the hood: Dungeons Autopilot (Auto Clear and Auto Secret) and Auto Puzzles are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "The dungeon map no longer turns into a garbled picture after you die or the run ends: the end-of-run picture map is no longer read as a dungeon map.",
      "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time and range that updates on every kill and narrows as the camp goes on.",
-     "Quick Drop: a stack the server silently refuses to drop (it pops back into its slot) is now thrown again, up to three times, so items no longer need a second try or a reopened inventory."
+     "Quick Drop: a stack the server silently refuses to drop (it pops back into its slot) is now thrown again, up to three times, so items no longer need a second try or a reopened inventory.",
+     "Ice Path Solver: the part of the line the silverfish has already passed now fades out as it slides, cut smoothly along its current stretch, so the path ahead reads more fluidly."
     ]
    }
   ]
