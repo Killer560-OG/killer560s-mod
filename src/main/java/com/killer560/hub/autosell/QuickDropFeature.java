@@ -46,6 +46,9 @@ public final class QuickDropFeature {
     private static int lastThrownSlot = -1;
     /** "You cannot drop items yet!" is temporary: no throws until this tick. */
     private static int holdUntilTick;
+    /** Throws the server may have silently refused: slot index to the tick it was thrown; a slot still full a few ticks later is thrown again. */
+    private static final java.util.Map<Integer, Integer> pending = new java.util.HashMap<>();
+    private static final java.util.Map<Integer, Integer> retries = new java.util.HashMap<>();
     /** Stacks thrown since the screen opened, for the testkit. */
     private static int thrownCount;
 
@@ -114,6 +117,7 @@ public final class QuickDropFeature {
         lastThrown = AutoSellFeature.keepOrIdentity(slot.getItem(), AutoSellConfig.getInstance().isKeepMaxSkeletonMaster());
         lastThrownTick = tickNo;
         lastThrownSlot = slot.index;
+        pending.put(slot.index, tickNo);
         thrownCount++;
         lastThrowNanos = System.nanoTime();
         client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
@@ -130,6 +134,8 @@ public final class QuickDropFeature {
             screenSeen = screen;
             idleTicks = 0;
             thrown.clear();
+            pending.clear();
+            retries.clear();
         }
         if (!cfg.isQuickDropEnabled() || client.player == null || client.gameMode == null) {
             return;
@@ -138,6 +144,19 @@ public final class QuickDropFeature {
             return;
         }
         AbstractContainerMenu menu = screen.getMenu();
+        pending.entrySet().removeIf(e -> {
+            int age = tickNo - e.getValue();
+            if (age < 4) {
+                return false;
+            }
+            if (menu.getSlot(e.getKey()).getItem().isEmpty()) {
+                return age >= 20;
+            }
+            if (retries.merge(e.getKey(), 1, Integer::sum) <= 3) {
+                thrown.remove(e.getKey());
+            }
+            return true;
+        });
         if (!menu.getCarried().isEmpty() || System.nanoTime() - lastThrowNanos < 60_000_000L) {
             return;
         }

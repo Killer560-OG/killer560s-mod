@@ -14,7 +14,8 @@
      "Under the hood: the main menu and themes, Pack Disabler, Object Hider and Storage Overlay are now their own modules (Storage Overlay on a shared inventory library), another step toward picking your own features; nothing changes in game.",
      "Under the hood: Dungeons Autopilot (Auto Clear and Auto Secret) and Auto Puzzles are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "The dungeon map no longer turns into a garbled picture after you die or the run ends: the end-of-run picture map is no longer read as a dungeon map.",
-     "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time and range that updates on every kill and narrows as the camp goes on."
+     "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time and range that updates on every kill and narrows as the camp goes on.",
+     "Quick Drop: a stack the server silently refuses to drop (it pops back into its slot) is now thrown again, up to three times, so items no longer need a second try or a reopened inventory."
     ]
    }
   ]
