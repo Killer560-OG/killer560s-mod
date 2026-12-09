@@ -26,14 +26,11 @@ public class BlazeSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show Order Lines", cfg::isShowLines, cfg::setShowLines, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 22;
-
-        widgets.add(onOffButton("Fill Box", cfg::isFillBox, cfg::setFillBox, cfg::save,
-                null, contentX, y, contentWidth, 18));
-
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BLAZE, contentX, contentWidth, y, false);
+        SolverEspRows.after(widgets, py -> onOffButton("Show Order Lines", cfg::isShowLines, cfg::setShowLines, cfg::save,
+                null, contentX, py, contentWidth, 18));
+        SolverEspRows.after(widgets, py -> onOffButton("Fill Box", cfg::isFillBox, cfg::setFillBox, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

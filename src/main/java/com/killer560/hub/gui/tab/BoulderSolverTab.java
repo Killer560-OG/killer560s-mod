@@ -26,10 +26,9 @@ public class BoulderSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show All Remaining Clicks", cfg::isShowAllClicks, cfg::setShowAllClicks, cfg::save,
-                null, contentX, y, contentWidth, 18));
-
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BOULDER, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Show All Remaining Clicks", cfg::isShowAllClicks, cfg::setShowAllClicks, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

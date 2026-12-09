@@ -25,13 +25,11 @@ public class IcePathSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Outline Next Stop", cfg::isShowNextBox, cfg::setShowNextBox, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 22;
-        widgets.add(onOffButton("Show Silverfish Hitbox", cfg::isShowHitbox, cfg::setShowHitbox, cfg::save,
-                null, contentX, y, contentWidth, 18));
-
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Outline Next Stop", cfg::isShowNextBox, cfg::setShowNextBox, cfg::save,
+                null, contentX, py, contentWidth, 18));
+        SolverEspRows.after(widgets, py -> onOffButton("Show Silverfish Hitbox", cfg::isShowHitbox, cfg::setShowHitbox, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

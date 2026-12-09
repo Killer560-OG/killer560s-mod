@@ -25,10 +25,9 @@ public class WeirdosSolverTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(onOffButton("Show Ruled-Out Chests", cfg::isShowWrongChests, cfg::setShowWrongChests, cfg::save,
-                null, contentX, y, contentWidth, 18));
-
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WEIRDOS, contentX, contentWidth, y, true);
+        SolverEspRows.after(widgets, py -> onOffButton("Show Ruled-Out Chests", cfg::isShowWrongChests, cfg::setShowWrongChests, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

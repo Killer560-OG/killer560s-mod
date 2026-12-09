@@ -74,6 +74,15 @@ final class SolverEspRows {
                 cfg::save));
     }
 
+    /** Adds a row at the end of the section {@link #append} just wrote (a highlight option such as Show Ruled-Out Chests). */
+    static void after(List<AbstractWidget> widgets, java.util.function.IntFunction<AbstractWidget> row) {
+        int y = 0;
+        for (AbstractWidget w : widgets) {
+            y = Math.max(y, w.getY() + w.getHeight() + 4);
+        }
+        widgets.add(row.apply(y));
+    }
+
     /** One overridable color of a solver: its row label and the color it is drawn in today (the picker's default). */
     private record ColorRow(String label, int argb, boolean theme) {
         ColorRow(String label, int argb) {
