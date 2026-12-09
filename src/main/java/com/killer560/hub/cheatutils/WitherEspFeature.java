@@ -20,6 +20,8 @@ import net.minecraft.world.entity.boss.wither.WitherBoss;
 public final class WitherEspFeature {
 
     private static boolean witherKingPhase = false;
+    /** Boss whose death line was heard: Hypixel can leave the entity alive (1 HP) after it, so no wither counts until the next boss speaks. */
+    private static String deadBoss = null;
     private static Object lastLevel = null;
 
     private WitherEspFeature() {
@@ -28,7 +30,7 @@ public final class WitherEspFeature {
     /** The real-boss filter: a visible WitherBoss that isn't one of the 800-invulnerable-tick display withers. */
     public static boolean isRealWither(Entity entity) {
         return entity instanceof WitherBoss wither && !wither.isRemoved() && !wither.isInvisible()
-                && wither.getInvulnerableTicks() != 800
+                && wither.getInvulnerableTicks() != 800 && deadBoss == null
                 // A dying wither (hp 0 or its death animation running) drops out at once.
                 && !wither.isDeadOrDying() && wither.deathTime == 0;
     }
@@ -39,7 +41,26 @@ public final class WitherEspFeature {
                 && DungeonModel.isInBoss() && !witherKingPhase;
     }
 
+    /** The boss a [BOSS] line is from, "" for none. */
+    private static String speaker(String plain) {
+        if (!plain.startsWith("[BOSS] ")) return "";
+        int colon = plain.indexOf(':', 7);
+        return colon < 0 ? "" : plain.substring(7, colon);
+    }
+
+    private static boolean isDeathLine(String plain) {
+        return plain.equals("[BOSS] Maxor: I'M TOO YOUNG TO DIE AGAIN!")
+                || plain.equals("[BOSS] Storm: I should have known that I stood no chance.")
+                || plain.startsWith("[BOSS] Goldor: You have done it, you destroyed the factory")
+                || plain.startsWith("[BOSS] Necron: All this, for nothing");
+    }
+
     static void onChat(String plain) {
+        if (isDeathLine(plain)) {
+            deadBoss = speaker(plain);
+        } else if (deadBoss != null && !speaker(plain).isEmpty() && !speaker(plain).equals(deadBoss)) {
+            deadBoss = null;
+        }
         if ((plain.startsWith("[BOSS] Wither King:") || plain.startsWith("[BOSS] The Wither King:")) && !witherKingPhase) {
             witherKingPhase = true;
             CheatUtils.LOGGER.info("[WitherEsp] Wither King phase started (P5): boss Wither detection off tick={}",
@@ -54,6 +75,7 @@ public final class WitherEspFeature {
             }
             lastLevel = client.level;
             witherKingPhase = false;
+            deadBoss = null;
         }
     }
 }

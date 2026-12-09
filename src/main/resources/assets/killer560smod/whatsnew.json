@@ -27,7 +27,8 @@
      "Freelook is now cheat build only: its card sits in the cheat block of Misc and the legit jar no longer registers it.",
      "Sound Effects: no per-sound switches, each sound and its volume slider are a group with a gap, a Set All section applies one sound or volume to every row, and the tab has one master switch.",
      "Trajectories: the arc follows the camera between ticks, slows in water, and stops at the first entity in its path.",
-     "Creeper Beams: in Next mode the two sets show again after two pairs are done (a repeated pair in the solution list filled both slots with one line), and the beams hide as soon as a hit finishes the puzzle."
+     "Creeper Beams: in Next mode the two sets show again after two pairs are done (a repeated pair in the solution list filled both slots with one line), and the beams hide as soon as a hit finishes the puzzle.",
+     "Wither Boss Highlight stops as soon as the boss's death line is heard, even when Hypixel leaves the wither alive at 1 HP, and comes back when the next boss speaks."
     ]
    }
   ]
