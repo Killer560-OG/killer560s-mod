@@ -147,13 +147,14 @@ public class GifPlayerTab extends BaseTab {
         }
         for (String name : gifFiles) {
             boolean on = GifPlayerConfig.getInstance().isGifFileEnabled(name);
-            widgets.add(SettingsButtonWidget.builder(fileToggleText(GifPlayerFeature.displayName(name), on), btn -> {
+            widgets.add(fileTip(SettingsButtonWidget.builder(fileToggleText(GifPlayerFeature.displayName(name), on), btn -> {
                         GifPlayerConfig cfg = GifPlayerConfig.getInstance();
                         cfg.setGifFileEnabled(name, !cfg.isGifFileEnabled(name));
                         cfg.save();
                         GifPlayerFeature.reload();
                         requestRebuild.run();
-                    }).bounds(contentX, y, contentWidth, FILE_ROW_H).build());
+                    }).bounds(contentX, y, contentWidth, FILE_ROW_H).build(),
+                    "Shows or hides this GIF or picture on screen. Every one that is on is drawn at once, each with its own position and size in the HUD editor."));
             y += FILE_ROW_H + 2;
         }
         y += 8;
@@ -169,16 +170,23 @@ public class GifPlayerTab extends BaseTab {
         }
         for (String name : audioFiles) {
             boolean on = GifPlayerConfig.getInstance().isAudioFileEnabled(name);
-            widgets.add(SettingsButtonWidget.builder(fileToggleText(name, on), btn -> {
+            widgets.add(fileTip(SettingsButtonWidget.builder(fileToggleText(name, on), btn -> {
                         GifPlayerConfig cfg = GifPlayerConfig.getInstance();
                         cfg.setAudioFileEnabled(name, !cfg.isAudioFileEnabled(name));
                         cfg.save();
                         GifPlayerFeature.reload();
                         requestRebuild.run();
-                    }).bounds(contentX, y, contentWidth, FILE_ROW_H).build());
+                    }).bounds(contentX, y, contentWidth, FILE_ROW_H).build(),
+                    "Turns this audio file on or off. Every file that is on loops at once at the Volume above."));
             y += FILE_ROW_H + 2;
         }
         return widgets;
+    }
+
+    /** A file row's name is the file's, so its hover text is set on the widget rather than looked up by label. */
+    private static SettingsButtonWidget fileTip(SettingsButtonWidget w, String tip) {
+        com.killer560.hub.gui.SettingTooltips.live(w, () -> tip);
+        return w;
     }
 
     private static Float parseFloat(String text) {

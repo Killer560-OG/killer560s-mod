@@ -18,7 +18,8 @@ public final class ObjectHiderModule implements ModModule {
         ctx.blurb("HidePlayersTab", "Hides other players by rule.");
         ctx.blurb("ObjectHiderTab", "Hides screen and world clutter.");
         ctx.tooltip("keep radius", "How close an orb must be to stay visible, 1-20 blocks.");
-        ctx.tooltip("hide fog", "Turns off the fog.");
+        ctx.tooltip("hide fog", "Draws no fog at all, so far terrain stays clear. Only changes how the game draws; nothing is sent.");
+        ctx.tooltip("hide glow outlines", "Removes the glow outline the game draws around glowing mobs and players. Highlights from this mod that use a glow still show.");
         ctx.tooltip("hide falling blocks", "Hides falling blocks such as sand and gravel.");
         ctx.tooltip("hide soulweaver skulls", "Stops the skulls spawned by Soulweaver Gloves from rendering.");
         ctx.tooltip("f3/m3 keep guardians", "Keeps guardians visible on F3/M3 while you sneak, even with Clean End on.");

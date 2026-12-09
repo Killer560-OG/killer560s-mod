@@ -125,6 +125,7 @@ final class SettingTooltipsData {
         mining(d);
         SettingTooltipsMining3.register(d);
         SettingTooltipsQol.register(d);
+        SettingTooltipsAudit.register(d);
         invSortAndAutoSell(d);
         autoKick(d);
         customPartyFinder(d);
@@ -2742,7 +2743,6 @@ final class SettingTooltipsData {
         d.put("auction house/auction house browser", "One switch for the whole Auction House: the custom browser (its keybind or Open Auction House) and Hypixel's real Auction House menus drawn in its look, where every click is the same single click on Hypixel's menu.");
         d.put("auction house/open key", "Optional keybind that opens the Auction House browser.");
         d.put("auction house/open auction house", "Opens the Auction House browser now.");
-        d.put("auction house/ah override", "Makes /ah open this browser instead of Hypixel's menu; the Hypixel AH button still opens Hypixel's.");
         d.put("auction house/listing helper", "In Hypixel's Create BIN Auction menu, shows the lowest similar BIN and an estimated value.");
         d.put("auction house/hypixel menu key", "Hold this key to see Hypixel's own Auction House menu instead of the reskin (Backspace clears it).");
         d.put("auction house/recent searches & items", "Keeps your recent searches and viewed auctions on the left of the Auction House.");
