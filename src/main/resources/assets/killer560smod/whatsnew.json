@@ -27,7 +27,8 @@
      "Door Keys: the key color rows now show each key's actual color (black for a Wither Key, red for a Blood Key) instead of Auto, and a new Reset Key Colors to Default button puts them all back; old settings load as those colors.",
      "Three Weirdos Solver: the third chest is worked out only after you have talked to all three weirdos.",
      "Arrow Align: Leave Last Arrow now keeps the last arrow one click from done even with the Trigger Bot on, and picks it only once every frame has been read.",
-     "Kit Check now checks fixed maximums on every floor: up to 16 Spirit Leaps, 64 Superboom TNT, 64 Decoys and 300 arrows (the defaults), and the Check From Floor setting is gone."
+     "Kit Check now checks fixed maximums on every floor: up to 16 Spirit Leaps, 64 Superboom TNT, 64 Decoys and 300 arrows (the defaults), and the Check From Floor setting is gone.",
+     "Party Finder: a player whose stats could not load because Mojang was busy right after you joined a server is now retried when that wait ends instead of staying on a question mark."
     ]
    }
   ]

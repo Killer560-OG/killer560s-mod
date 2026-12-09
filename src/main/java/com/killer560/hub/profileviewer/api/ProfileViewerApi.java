@@ -729,7 +729,7 @@ public final class ProfileViewerApi {
         synchronized (ProfileViewerApi.class) {
             if (tokenInFlight != null && !tokenInFlight.isDone()) return tokenInFlight;
             if (!MojangBudget.mayCallSessionServer()) {
-                return CompletableFuture.failedFuture(new ApiException("sign-in postponed (Mojang is busy), try again shortly."));
+                return CompletableFuture.failedFuture(new RateLimitedException("sign-in postponed (Mojang is busy), try again shortly.", MojangBudget.waitMs() + 1000));
             }
             CompletableFuture<String> f = fetchBackendToken();
             tokenInFlight = f;

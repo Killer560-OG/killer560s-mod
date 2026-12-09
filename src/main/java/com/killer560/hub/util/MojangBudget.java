@@ -35,6 +35,12 @@ public final class MojangBudget {
         return now >= backoffUntilMs && now - connectAtMs >= QUIET_MS;
     }
 
+    /** Milliseconds until {@link #mayCallSessionServer()} is true again (0 when it already is). */
+    public static long waitMs() {
+        long now = System.currentTimeMillis();
+        return Math.max(0L, Math.max(backoffUntilMs - now, connectAtMs + QUIET_MS - now));
+    }
+
     /** True when {@code e} (or a cause) is a 429 from Mojang; records the back-off. */
     public static boolean noteIf429(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
