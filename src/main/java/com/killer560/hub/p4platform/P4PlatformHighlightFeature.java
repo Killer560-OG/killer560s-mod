@@ -33,8 +33,17 @@ public final class P4PlatformHighlightFeature {
     private static boolean platformActive = false;
     private static boolean wasInDungeon = false;
     private static boolean nearPlatform = false;
-    private static boolean platformBroken = false;
     private static int worldCheckCounter = 0;
+    private static final int FULL = 0x1FF;
+    private static final AABB[] BLOCKS = new AABB[9];
+    static {
+        for (int i = 0; i < 9; i++) {
+            double x = PLATFORM_BOX.minX + i % 3, z = PLATFORM_BOX.minZ + i / 3;
+            BLOCKS[i] = new AABB(x, PLATFORM_BOX.minY, z, x + 1, PLATFORM_BOX.maxY, z + 1);
+        }
+    }
+    /** Bit i set while platform block i is in the world; only blocks present are drawn. */
+    private static int present = 0;
 
     private P4PlatformHighlightFeature() {
     }
@@ -73,38 +82,48 @@ public final class P4PlatformHighlightFeature {
         // Off means no world sampling at all (the chat state above is still tracked); it resamples within 5 ticks of being switched on.
         if (!P4PlatformHighlightConfig.getInstance().isEnabledRaw()) {
             nearPlatform = false;
-            platformBroken = false;
+            present = 0;
             return;
         }
 
-        // World state, sampled off the render thread: whether the 3x3 is still there and whether the player is in the core,
-        // so the highlight also shows in a run where the Core line never arrived.
-        if (++worldCheckCounter < 5) return;
-        worldCheckCounter = 0;
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null || !DungeonState.isF7OrM7()) {
             nearPlatform = false;
-            platformBroken = false;
+            present = 0;
             return;
         }
-        nearPlatform = client.player.position().distanceToSqr(PLATFORM_BOX.getCenter())
-                < NEAR_PLATFORM_RANGE * NEAR_PLATFORM_RANGE;
-        BlockPos center = BlockPos.containing(PLATFORM_BOX.getCenter());
-        if (!client.level.isLoaded(center)) {
-            platformBroken = false; // not loaded - say nothing either way
+        // The near check runs every 5 ticks; the 9 block lookups run every tick while the highlight can show, so a broken block drops at once.
+        if (++worldCheckCounter >= 5) {
+            worldCheckCounter = 0;
+            nearPlatform = client.player.position().distanceToSqr(PLATFORM_BOX.getCenter())
+                    < NEAR_PLATFORM_RANGE * NEAR_PLATFORM_RANGE;
+        }
+        if (!platformActive && !nearPlatform || !client.level.isLoaded(BlockPos.containing(PLATFORM_BOX.getCenter()))) {
+            present = 0;
             return;
         }
-        boolean anySolid = false;
-        for (int x = (int) PLATFORM_BOX.minX; x < (int) PLATFORM_BOX.maxX && !anySolid; x++) {
-            for (int z = (int) PLATFORM_BOX.minZ; z < (int) PLATFORM_BOX.maxZ && !anySolid; z++) {
-                anySolid = !client.level.getBlockState(new BlockPos(x, (int) PLATFORM_BOX.minY, z)).isAir();
-            }
+        present = presentMask(p -> !client.level.getBlockState(p).isAir());
+    }
+
+    /** Bit i of the result is set when {@code solid} says platform block i (x = i % 3, z = i / 3) is present. */
+    public static int presentMask(java.util.function.Predicate<BlockPos> solid) {
+        int mask = 0;
+        for (int i = 0; i < 9; i++) {
+            if (solid.test(new BlockPos((int) BLOCKS[i].minX, (int) BLOCKS[i].minY, (int) BLOCKS[i].minZ))) mask |= 1 << i;
         }
-        platformBroken = !anySolid;
+        return mask;
+    }
+
+    /** The boxes drawn for a presence mask: one merged box while all nine blocks are there, else one per present block. */
+    public static java.util.List<AABB> boxesFor(int mask) {
+        if (mask == FULL) return java.util.List.of(PLATFORM_BOX);
+        java.util.ArrayList<AABB> out = new java.util.ArrayList<>();
+        for (int i = 0; i < 9; i++) if ((mask >> i & 1) != 0) out.add(BLOCKS[i]);
+        return out;
     }
 
     /** @return true when the highlight should be on screen. */
-    private static boolean shouldShow() { return (platformActive || nearPlatform) && !platformBroken; }
+    private static boolean shouldShow() { return (platformActive || nearPlatform) && present != 0; }
 
     private static void onWorldRender(LevelRenderContext context) {
         P4PlatformHighlightConfig cfg = P4PlatformHighlightConfig.getInstance();
@@ -112,7 +131,9 @@ public final class P4PlatformHighlightFeature {
         if (!cfg.isEnabled() || !shouldShow() || !DungeonState.isF7OrM7() || client.level == null) return;
         // Through SolverEspRender, not WorldRenderUtils: the box sits on the faces of the blocks it outlines, so depth-tested it z-fights away.
         // The shared waypoint rows (style, through walls, color slot 0, line width) rule it: cyan unless the player picked one.
-        SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.P4_PLATFORM, 0, context, PLATFORM_BOX,
-                0.2f, 1.0f, 1.0f, 2f);
+        for (AABB box : boxesFor(present)) {
+            SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.P4_PLATFORM, 0, context, box,
+                    0.2f, 1.0f, 1.0f, 2f);
+        }
     }
 }
