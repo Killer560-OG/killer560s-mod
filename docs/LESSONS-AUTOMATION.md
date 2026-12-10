@@ -1502,3 +1502,5 @@ with Charge full: no hold, no bank spent, normal pace), 1111-blink-hyp-quiet row
   never pass real time; the 120 ms drift only lowers the floor). A new bank size goes through
   `limit`, and anything that waits for a bank (AP3's charge node) compares with the limited number or it never finishes.
   Testkit 1205-blink-hypcap-same-* and 1205-ap3-blink-hypcap-20/-max (Hypixel forced by `hypixelForTest`).
+- A test that compares a sent yaw with the asked one allows `PlaceRotationGuard`'s nudge (up to nine 0.01 steps): whether it
+  fires depends on the clicks of the cases run before, so 63-ap3-use-swap passed alone and failed after 63-ap3-use-walk.
