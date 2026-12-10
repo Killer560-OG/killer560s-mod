@@ -137,7 +137,8 @@ public final class ChatTidy {
         if (source != GuiMessageSource.SYSTEM_SERVER || message == null) {
             return false;
         }
-        if (com.killer560.hub.partyinvites.GuildListRequest.hides(ChatObserver.strip(message))) {
+        if (com.killer560.hub.modules.Modules.installed("autoacceptinvites")
+                && com.killer560.hub.partyinvites.GuildListRequest.hides(ChatObserver.strip(message))) {
             return true; // the reply to the mod's own /guild list (already read by Auto Accept Invites)
         }
         int verdict = com.killer560.hub.util.ForagingHooks.gifts.verdict(ChatObserver.strip(message), System.currentTimeMillis());

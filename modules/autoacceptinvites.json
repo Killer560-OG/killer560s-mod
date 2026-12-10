@@ -1,0 +1,28 @@
+{
+  "id": "autoacceptinvites",
+  "name": "Auto Accept Invites",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Social",
+  "section": "",
+  "recommends": [
+    "friendslist",
+    "bestfriends"
+  ],
+  "owns": {
+    "packages": [
+      "partyinvites"
+    ],
+    "classes": [
+      "gui/tab/AutoAcceptInvitesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autoacceptinvites/**"
+  ],
+  "entry": "com.killer560.hub.partyinvites.AutoAcceptInvitesModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

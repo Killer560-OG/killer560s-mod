@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "ProfileViewerTab": "/pv shows any Skyblock profile."
+ },
+ "tooltips": {
+  "profile viewer": "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.",
+  "profile viewer/theme": "The colors /pv draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone."
+ }
+}

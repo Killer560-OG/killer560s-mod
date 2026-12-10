@@ -260,7 +260,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
 
     /** Opens the mod's own profile viewer for a row (/pv is a client command; nothing goes to the server). */
     private void profileView(FriendsListConfig.Friend f) {
-        if (f != null && f.name != null && f.name.matches("[A-Za-z0-9_]{1,16}")) {
+        if (f != null && f.name != null && f.name.matches("[A-Za-z0-9_]{1,16}")
+                && com.killer560.hub.modules.Modules.installed("profileviewer")) {
             com.killer560.hub.profileviewer.ProfileViewerFeature.openDeferred(
                     com.killer560.hub.profileviewer.ProfileViewerFeature.targetForName(f.name));
             statusMessage = "Opening " + f.name + "'s profile";

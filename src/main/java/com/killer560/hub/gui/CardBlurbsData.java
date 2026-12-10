@@ -187,10 +187,6 @@ final class CardBlurbsData {
         d.put("AhFlipperTab", "Finds underpriced BINs on the AH.");
         d.put("AhPriceButtonsTab", "Copies prices on click.");
         d.put("InventorySorterTab", "Sorts to a saved layout.");
-        d.put("BestFriendsTab", "Time partied and runs per player.");
-        d.put("FriendsListTab", "This mod's Friends List for /fl.");
-        d.put("AutoAcceptInvitesTab", "Accepts party invites.");
-        d.put("ProfileViewerTab", "/pv shows any Skyblock profile.");
         d.put("AbilityKeybindsTab", "Class ability keys.");
         d.put("ChocolateFactoryTab", "Chocolate Factory helper.");
         d.put("DisplayOptionsTab", "Borderless, main menu, Fullbright.");

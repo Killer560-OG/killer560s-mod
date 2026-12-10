@@ -1,0 +1,31 @@
+{
+  "id": "friendslist",
+  "name": "Friends List",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Social",
+  "section": "",
+  "recommends": [
+    "profileviewer"
+  ],
+  "owns": {
+    "classes": [
+      "social/FriendsListCommands",
+      "social/FriendsListModule",
+      "social/FriendsListScreen",
+      "social/FriendsListSync",
+      "gui/tab/FriendsListTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/friendslist/**"
+  ],
+  "entry": "com.killer560.hub.social.FriendsListModule",
+  "requires": [
+    "core",
+    "legacy"
+  ],
+  "optional": [
+    "profileviewer"
+  ]
+}

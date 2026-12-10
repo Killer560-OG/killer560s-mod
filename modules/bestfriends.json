@@ -1,0 +1,27 @@
+{
+  "id": "bestfriends",
+  "name": "Best Friends",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Social",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "social/BestFriendsCommands",
+      "social/BestFriendsConfig",
+      "social/BestFriendsModule",
+      "social/BestFriendsScreen",
+      "social/BestFriendsTracker",
+      "gui/tab/BestFriendsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/bestfriends/**"
+  ],
+  "entry": "com.killer560.hub.social.BestFriendsModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

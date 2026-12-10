@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "BestFriendsTab": "Time partied and runs per player."
+ },
+ "tooltips": {
+  "best friends/dungeon only filter": "Hides anyone you have never cleared a dungeon with from the /bestfriends list.",
+  "best friends/open best friends (/bestfriends)": "Opens the Best Friends list now. /bestfriends does the same from chat.",
+  "best friends/sort": "How the /bestfriends list is ordered: time together, runs together, or name.",
+  "best friends/theme": "The colors /bestfriends draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.",
+  "best friends/track party time": "Counts the time you spend in a party with each player and the dungeon runs you clear together, for the /bestfriends list."
+ }
+}

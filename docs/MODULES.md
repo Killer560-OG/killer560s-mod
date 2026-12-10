@@ -511,3 +511,12 @@ it calls Mod Chat and Spotify), Mod Chat and Spotify (Translate, Voice to Text, 
 Command Prefixes (its `/killer560` tree opens the core menu), Chat Keybinds (Insta Clear Warning reads its shortcut list,
 and the tooltip table builds rows from it). Testkit 1209-modules-chat3.
 
+
+## Social features (ms1210-social)
+
+`autoacceptinvites` (Auto Accept Invites), `bestfriends` (Best Friends and its tracker), `friendslist` (`/fl`) and
+`profileviewer` (`/pv`), all `requires core, legacy` and registered at their old place in the boot. The two friend
+stores, `PlayerLookup` and `PlayerHeadRenderer` are in lib-social (Auto Accept Invites, Party Commands, the sim, the
+account list and the leap map read them); `ProfileViewerConfig` was there already. Chat Hider asks
+`Modules.installed("autoacceptinvites")` before the guild-list line test, and the Friends List asks it for
+`profileviewer` before opening a profile. The Social category has no legacy card left. Testkit 1210-modules-social.

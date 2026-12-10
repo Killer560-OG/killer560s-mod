@@ -1191,9 +1191,6 @@ final class SettingTooltipsData {
         d.put("confine mouse in menus", "In borderless fullscreen, keeps the mouse inside the game window while a menu or chest is open. Chat, alt-tab and closing the menu let it go. Only in game: never on the title screen or other menus outside a world. Off by default.");
         d.put("display options/only in dungeons", "Confine Mouse In Menus acts only during a dungeon run.");
         d.put("fullbright", "Renders the world at full brightness in any light.");
-        d.put("profile viewer/theme", "The colors /pv draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("friends list/theme", "The colors the custom Friends List draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("best friends/theme", "The colors /bestfriends draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("pet wheel/theme", "The colors the pet wheel draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for the wheel alone.");
         d.put("auto update/theme", "The colors of the \"updated to\" popup. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for it alone.");
         d.put("window layout/theme", "The colors of the Window Layout picker. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for it alone.");
@@ -1967,7 +1964,6 @@ final class SettingTooltipsData {
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("p3 nav", "Phase 3 navigation: boxes the next section gate and the terminals and devices you have left.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
-        d.put("profile viewer", "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.");
         d.put("rng meter overlay", "Ranks RNG Meter rewards by coins per meter point.");
         d.put("how lucky are you", "Counts slayer and mob kills, Kuudra chests, Nucleus bundles, Superpairs claims, drop lines and dye pickups for How Lucky Are You. Dungeon chests come from your Croesus claim log. Open it with /luck.");
         d.put("how lucky are you/mob kills", "Which mob deaths count as your kills: mobs you hit, any named mob within 8 blocks (ability and bow kills), or none.");
@@ -2586,11 +2582,6 @@ final class SettingTooltipsData {
         d.put("inventory theme/applies to", "Which screens get the theme: only Hypixel and p3sim menus, or every container.");
         d.put("inventory theme/accent source", "Use the Base's accent, or pick your own color for the hover highlight, selected hotbar slot, title text and the bevels.");
         d.put("inventory theme/accent color", "Opens a color picker for the custom accent color.");
-        d.put("best friends/track party time", "Counts the time you spend in a party with each player and the dungeon runs you clear together, for the /bestfriends list.");
-        d.put("best friends/sort", "How the /bestfriends list is ordered: time together, runs together, or name.");
-        d.put("best friends/dungeon only filter", "Hides anyone you have never cleared a dungeon with from the /bestfriends list.");
-        d.put("friends list/party friends on top", "Friends who are in your party are listed first under an In Party header, apart from the rest of your list.");
-        d.put("friends list/use our /fl", "Makes /fl open this mod's Friends List instead of Hypixel's. /flcustom always opens ours.");
         d.put("pet wheel/pet wheel", "Turns on the Pet Wheel for quickly summoning pets.");
         d.put("pet wheel/wheel key", "The key or mouse button that opens the wheel.");
         d.put("pet wheel/mode", "Hold the key and release over a slice, or press the key and then click a slice.");
@@ -2794,12 +2785,6 @@ final class SettingTooltipsData {
     /** Custom Party Finder (killer560's to-do item 1, 2026-10-18). Scoped to the tab's name. */
     private static void autoAcceptInvites(Map<String, String> d) {
         // killer560, 2026-10-20 (partyinvites/).
-        d.put("auto accept invites", "Accepts a party invite for you while you are not in a party.");
-        d.put("auto accept invites/auto accept invites", "Accepts a party invite for you while you are not in a party.");
-        d.put("auto accept invites/only from friends", "Accepts only invites from people on your Hypixel friends list (as last synced by Friends List). With more than one Only From switch on, a match in any of them is enough; with none on, everyone is accepted.");
-        d.put("auto accept invites/only from guild members", "Accepts only invites from guild members. Reads your guild list once each session (from the mod relay, else by sending /guild list and hiding the reply), and keeps it current from guild chat and join, leave and kick lines.");
-        d.put("auto accept invites/only from best friends", "Accepts only invites from players in your Best Friends list (people you have partied with).");
-        d.put("auto accept invites/mode", "All Invites accepts any invite; Reinvites Only accepts one from someone in the party you left in the last 2 minutes.");
     }
 
     private static void customPartyFinder(Map<String, String> d) {
@@ -2978,8 +2963,6 @@ final class SettingTooltipsData {
         d.put("legit gfs/superboom tnt", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("legit gfs/spirit leap", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("legit gfs/inflatable jerry", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
-        d.put("friends list/open friends list (/flcustom)", "Opens this mod's Friends List now. /flcustom does the same from chat.");
-        d.put("best friends/open best friends (/bestfriends)", "Opens the Best Friends list now. /bestfriends does the same from chat.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");

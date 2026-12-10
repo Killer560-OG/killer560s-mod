@@ -288,7 +288,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.armorhud.ArmorHudFeature.Element.INSTANCE);
         HudElementRegistry.register(com.killer560.hub.spotify.SpotifyHud.INSTANCE);
         com.killer560.hub.scoreboard.CustomScoreboardFeature.register();
-        com.killer560.hub.profileviewer.ProfileViewerFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("profileviewer");
         com.killer560.hub.arrowalign.ArrowAlignFeature.register();
         com.killer560.hub.secrettrigger.SecretTriggerbotFeature.register();
         com.killer560.hub.doorhelpers.DoorHelpersFeature.register();
@@ -314,7 +314,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.lfg.LfgFeature.register();
         com.killer560.hub.lfg.LfgCommands.register();
         // Auto Accept Invites, after PartyTracker, whose party it reads.
-        com.killer560.hub.partyinvites.AutoAcceptInvitesFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("autoacceptinvites");
         com.killer560.hub.doorkeys.DoorKeysFeature.register();
         com.killer560.hub.clicksound.ClickSounds.register();
         com.killer560.hub.witherdoors.WitherDoorsFeature.register();
@@ -351,10 +351,8 @@ public class Killer560ModClient implements ClientModInitializer {
         EtherwarpFeature.register();
         com.killer560.hub.autosuperboom.AutoSuperboomFeature.register();
         com.killer560.hub.interop.ModConflictWarnings.register();
-        com.killer560.hub.social.BestFriendsTracker.register();
-        com.killer560.hub.social.BestFriendsCommands.register();
-        com.killer560.hub.social.FriendsListCommands.register();
-        com.killer560.hub.social.FriendsListSync.register();
+        com.killer560.hub.modules.Modules.loadHere("bestfriends");
+        com.killer560.hub.modules.Modules.loadHere("friendslist");
         com.killer560.hub.petwheel.PetWheelFeature.register();
         com.killer560.hub.auction.AuctionHouseFeature.register();
         com.killer560.hub.bazaar.BazaarFeature.register();

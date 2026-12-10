@@ -25,13 +25,12 @@ public final class LegacyMenu {
         FolderTab general = new GeneralTab();
         FolderTab display = new DisplayTab();
         FolderTab chat = new ChatTab();
-        FolderTab social = new SocialTab();
         FolderTab cosmetics = new CosmeticsCategoryTab();
         FolderTab items = new ItemsTab();
         FolderTab hud = new HudElementsTab();
         FolderTab helpers = new HelpersTab();
         FolderTab dungeon = new DungeonTab();
-        List<FolderTab> folders = List.of(general, display, chat, social, cosmetics, items, hud, helpers, dungeon);
+        List<FolderTab> folders = List.of(general, display, chat, cosmetics, items, hud, helpers, dungeon);
         for (FolderTab t : folders) {
             MenuCategories.remember(t, t.name);
         }
@@ -61,7 +60,6 @@ public final class LegacyMenu {
         if (rarity != null) {
             itemsList.add(rarity);
         }
-        List<BaseTab> socialList = take(pool, social.subTabs());
         List<BaseTab> cosmeticsList = take(pool, cosmetics.subTabs());
         List<BaseTab> misc = new ArrayList<>();
         misc.addAll(take(pool, general.subTabs()));
@@ -72,7 +70,6 @@ public final class LegacyMenu {
         out.put("HUD", hudList);
         out.put("Chat", chatList);
         out.put("Items", itemsList);
-        out.put("Social", socialList);
         out.put("Cosmetics", cosmeticsList);
         out.put("Misc", misc);
     }

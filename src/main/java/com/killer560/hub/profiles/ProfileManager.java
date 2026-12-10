@@ -412,7 +412,6 @@ public final class ProfileManager {
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
                 com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
                 com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
-                com.killer560.hub.social.BestFriendsConfig::load,
                 com.killer560.hub.social.FriendsListConfig::load,
                 com.killer560.hub.petwheel.PetWheelConfig::load,
                 com.killer560.hub.auction.AuctionConfig::load,
@@ -458,7 +457,6 @@ public final class ProfileManager {
                 com.killer560.hub.gyrooverlay.GyroOverlayConfig::load,
                 com.killer560.hub.bazaar.BazaarOrderHelperConfig::load,
                 com.killer560.hub.lfg.LfgConfig::load,
-                com.killer560.hub.partyinvites.AutoAcceptInvitesConfig::load,
                 com.killer560.hub.dvd.DvdConfig::load,
                 com.killer560.hub.etherwarp.EtherwarpWaypointsConfig::load,
                 // Not here on purpose: the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp

@@ -1,0 +1,28 @@
+{
+  "id": "profileviewer",
+  "name": "Profile Viewer",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Social",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "profileviewer/screen"
+    ],
+    "classes": [
+      "profileviewer/ProfileViewerFeature",
+      "profileviewer/ProfileViewerModule",
+      "profileviewer/PvReminders",
+      "gui/tab/ProfileViewerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/profileviewer/**"
+  ],
+  "entry": "com.killer560.hub.profileviewer.ProfileViewerModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

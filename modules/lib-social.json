@@ -14,7 +14,11 @@
       "partydata/PartyDataConfig",
       "accadvisor/AccessoryCatalog",
       "accadvisor/AccessoryRanker",
-      "accadvisor/AccessoryAdvisorConfig"
+      "accadvisor/AccessoryAdvisorConfig",
+      "social/BestFriendsStore",
+      "social/FriendsListConfig",
+      "social/PlayerHeadRenderer",
+      "social/PlayerLookup"
     ]
   },
   "requires": [

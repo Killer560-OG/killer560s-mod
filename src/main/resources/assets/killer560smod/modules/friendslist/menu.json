@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "FriendsListTab": "This mod's Friends List for /fl."
+ },
+ "tooltips": {
+  "friends list/open friends list (/flcustom)": "Opens this mod's Friends List now. /flcustom does the same from chat.",
+  "friends list/party friends on top": "Friends who are in your party are listed first under an In Party header, apart from the rest of your list.",
+  "friends list/theme": "The colors the custom Friends List draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.",
+  "friends list/use our /fl": "Makes /fl open this mod's Friends List instead of Hypixel's. /flcustom always opens ours."
+ }
+}

@@ -18,7 +18,8 @@
      "Ice Path Solver: the silverfish hitbox can now be drawn as an outline, a fill or both (Silverfish Hitbox Style), and a new Hide Silverfish setting (off by default) hides the silverfish itself so only its hitbox shows.",
      "Under the hood: Player Cosmetics, Nickhider, Trail and Held Item Transform now load as their own modules, and a copy of the mod built from only some features always includes Player Cosmetics; nothing changes in the normal download.",
      "Fixed a crash that could close the game after a long session: the Java that the Minecraft launcher installs can crash while handing unused memory back to Windows, so the mod now switches that off at start.",
-     "Profit Tracker is its own Misc card for /profit; Chest Value has separate positions for chests and storage pages; Profile Viewer has a real on/off switch, tidier Default pages and a grouped Fishing bestiary."
+     "Profit Tracker is its own Misc card for /profit; Chest Value has separate positions for chests and storage pages; Profile Viewer has a real on/off switch, tidier Default pages and a grouped Fishing bestiary.",
+     "Under the hood: Auto Accept Invites, Best Friends, Friends List and Profile Viewer are now modules of their own, another step toward picking your own features; nothing changes in game."
     ]
    }
   ]
