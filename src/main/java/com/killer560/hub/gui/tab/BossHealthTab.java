@@ -27,6 +27,8 @@ public class BossHealthTab extends BaseTab {
         w.add(toggle(contentX, y, contentWidth, "Show Percent", cfg::isShowPercent, cfg::setShowPercent));
         y += 22;
         w.add(toggle(contentX, y, contentWidth, "Show Minions", cfg::isShowMinions, cfg::setShowMinions));
+        y += 22;
+        w.add(toggle(contentX, y, contentWidth, "Hide Vanilla Boss Bar", cfg::isHideVanillaBar, cfg::setHideVanillaBar));
         hudTextRows(w, "boss_health", "", true, contentX, contentWidth);
         return w;
     }

@@ -139,6 +139,20 @@ public final class BossHealthText {
         };
     }
 
+    /** The name-tag boss (F1-F3, F5, F6) a vanilla bar's name stands for, or null. */
+    static String tagBossForBar(String barName, int floor) {
+        if (barName == null) {
+            return null;
+        }
+        String n = barName.replace("﴾", "").replace("﴿", "").trim();
+        for (String b : tagNames(floor).bosses()) {
+            if (n.equals(b) || ("Livid".equals(b) && n.endsWith(" Livid"))) {
+                return b;
+            }
+        }
+        return null;
+    }
+
     /** The boss-bar boss a bar's stripped name names on this floor, or null. F4 Thorn and the four F7 withers only. */
     public static String barBoss(String barName, int floor) {
         if (barName == null) {
@@ -184,15 +198,20 @@ public final class BossHealthText {
 
     /** One HUD line: name in the boss's color, health colored by how much is left, optional max and percent. */
     static String line(String name, long current, long max, boolean showMax, boolean showPercent, boolean lives) {
+        return line(name, current, max, showMax, showPercent, lives, false);
+    }
+
+    /** {@code estimate}: the number came from the vanilla boss bar, so it reads "~125k/250k (50%)" with the percent always shown. */
+    static String line(String name, long current, long max, boolean showMax, boolean showPercent, boolean lives, boolean estimate) {
         double frac = max > 0 ? Math.max(0, Math.min(1, current / (double) max)) : -1;
         String hpColor = frac < 0 ? "§a" : frac > 0.5 ? "§a" : frac > 0.25 ? "§e" : "§c";
         StringBuilder sb = new StringBuilder();
-        sb.append("§c§l").append(name).append("§r ").append(hpColor).append(format(current));
+        sb.append("§c§l").append(name).append("§r ").append(hpColor).append(estimate ? "~" : "").append(format(current));
         if (showMax && max > 0) {
             sb.append("§7/§a").append(format(max));
         }
         sb.append(lives ? " §clives" : "§c❤");
-        if (showPercent && frac >= 0) {
+        if ((showPercent || estimate) && frac >= 0) {
             sb.append(" §7(").append(Math.round(frac * 100)).append("%)");
         }
         return sb.toString();

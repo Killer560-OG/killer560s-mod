@@ -48,6 +48,11 @@ public final class BossHealthFeature {
 
     private static volatile List<String> lines = List.of();
     private static final Map<String, Long> SEEN_MAX = new HashMap<>();
+    /** Last real health read per name-tag boss this fight; an estimate never shows above it. */
+    private static final Map<String, Long> LAST_REAL = new HashMap<>();
+    /** The floor whose boss room we are in (0 otherwise), set by the tick: which vanilla bars Boss Health replaces. */
+    private static volatile int coverFloor;
+    private static volatile int barsHidden;
     private static Object lastLevel;
     private static int tickCounter;
     private static String loggedNames = "";
@@ -68,10 +73,64 @@ public final class BossHealthFeature {
         return BossHealthConfig.getInstance().isEnabled() ? lines : List.of();
     }
 
+    /** True when the vanilla boss bar named {@code name} is one Boss Health replaces and the Hide switch is on (read by the render mixin). */
+    public static boolean hidesBar(String name) {
+        BossHealthConfig cfg = BossHealthConfig.getInstance();
+        int floor = coverFloor;
+        if (floor == 0 || !cfg.isHideVanillaBar() || !cfg.isEnabled()) {
+            return false;
+        }
+        String n = ChatObserver.strip(name);
+        if (BossHealthText.barBoss(n, floor) == null && BossHealthText.tagBossForBar(n, floor) == null) {
+            return false;
+        }
+        barsHidden++;
+        return true;
+    }
+
+    /** How many bar draws were skipped so far. Read by the testkit. */
+    public static int barsHidden() {
+        return barsHidden;
+    }
+
+    /** The vanilla bar's progress for the name-tag boss {@code boss}, or -1 when no such bar is up. Read before any hiding. */
+    private static float barProgress(Minecraft client, String boss, int floor) {
+        BossHealthOverlay overlay = McCompat.bossOverlay(client);
+        if (overlay == null) {
+            return -1f;
+        }
+        for (LerpingBossEvent event : ((BossHealthOverlayAccessor) overlay).killer560smod$getEvents().values()) {
+            if (boss.equals(BossHealthText.tagBossForBar(ChatObserver.strip(event.getName().getString()), floor))) {
+                return Math.max(0f, Math.min(1f, event.getProgress()));
+            }
+        }
+        return -1f;
+    }
+
+    /** The boss's line from the vanilla bar when its name tag is not in view, or null without a bar. Never above the last real read. */
+    private static String estimate(Minecraft client, BossHealthConfig cfg, String name, int floor, boolean master) {
+        float progress = barProgress(client, name, floor);
+        if (progress < 0) {
+            return null;
+        }
+        long max = Math.max(SEEN_MAX.getOrDefault(name, 0L), BossHealthText.tagMax(name, master));
+        if (max <= 0) {
+            return "§c§l" + name + "§r §a~" + Math.round(progress * 100) + "%";
+        }
+        long current = Math.round(progress * max);
+        Long real = LAST_REAL.get(name);
+        if (real != null && current > real) {
+            current = real;
+        }
+        return BossHealthText.line(name, current, max, cfg.isShowMax(), cfg.isShowPercent(), false, true);
+    }
+
     private static void tick(Minecraft client) {
         if (client.level != lastLevel) {
             lastLevel = client.level;
             SEEN_MAX.clear();
+            LAST_REAL.clear();
+            coverFloor = 0;
             lines = List.of();
         }
         if (++tickCounter < REFRESH_TICKS) {
@@ -100,6 +159,7 @@ public final class BossHealthFeature {
 
     private static List<String> compute(Minecraft client) {
         BossHealthConfig cfg = BossHealthConfig.getInstance();
+        coverFloor = 0;
         if (!cfg.isEnabled() || client.level == null || client.player == null || !DungeonState.isInDungeon()) {
             return List.of();
         }
@@ -109,6 +169,7 @@ public final class BossHealthFeature {
         if (floor < 1 || floor > 7 || !DungeonModel.isInBoss()) {
             return List.of();
         }
+        coverFloor = floor;
         List<String> out = new ArrayList<>();
         // Boss bars first: F4 Thorn and the F7 withers.
         if (floor == 4 || floor == 7) {
@@ -165,11 +226,18 @@ public final class BossHealthFeature {
         for (String name : order) {
             ArmorStand stand = nearest.get(name);
             if (stand == null) {
+                String est = names.bosses().contains(name) ? estimate(client, cfg, name, floor, master) : null;
+                if (est != null) {
+                    out.add(est);
+                }
                 continue;
             }
             BossHealthText.Tag tag = tags.get(stand);
             long seen = Math.max(SEEN_MAX.getOrDefault(name, 0L), tag.health());
             SEEN_MAX.put(name, seen);
+            if (tag.boss()) {
+                LAST_REAL.put(name, tag.health());
+            }
             long max = Math.max(Math.max(BossHealthText.tagMax(name, master), tag.tagMax()), seen);
             out.add(BossHealthText.line(name, tag.health(), max, cfg.isShowMax(), cfg.isShowPercent(), false));
         }

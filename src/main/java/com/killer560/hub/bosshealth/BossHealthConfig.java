@@ -21,6 +21,7 @@ public final class BossHealthConfig {
     private boolean showMax = true;
     private boolean showPercent = false;
     private boolean showMinions = true;
+    private boolean hideVanillaBar = false;
 
     private BossHealthConfig() {
     }
@@ -40,6 +41,7 @@ public final class BossHealthConfig {
             cfg.showMax = ConfigJson.getBool(obj, "showMax", true);
             cfg.showPercent = ConfigJson.getBool(obj, "showPercent", false);
             cfg.showMinions = ConfigJson.getBool(obj, "showMinions", true);
+            cfg.hideVanillaBar = ConfigJson.getBool(obj, "hideVanillaBar", false);
         }
         instance = cfg;
         com.killer560.hub.util.FeatureBits.changed();
@@ -51,6 +53,7 @@ public final class BossHealthConfig {
         obj.addProperty("showMax", showMax);
         obj.addProperty("showPercent", showPercent);
         obj.addProperty("showMinions", showMinions);
+        obj.addProperty("hideVanillaBar", hideVanillaBar);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -67,4 +70,7 @@ public final class BossHealthConfig {
 
     public boolean isShowMinions() { return showMinions; }
     public void setShowMinions(boolean v) { showMinions = v; }
+
+    public boolean isHideVanillaBar() { return hideVanillaBar; }
+    public void setHideVanillaBar(boolean v) { hideVanillaBar = v; }
 }

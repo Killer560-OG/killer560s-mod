@@ -9,7 +9,8 @@
 		"HudTextVisualOrderMixin",
 		"RecipeBookSearchAccessor",
 		"CreativeSearchAccessor",
-		"BossHealthOverlayAccessor"
+		"BossHealthOverlayAccessor",
+		"BossHealthOverlayHideMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
