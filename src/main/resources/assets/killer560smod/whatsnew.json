@@ -10,7 +10,8 @@
      "Wither Door highlights now switch the moment you step into the next room: the door you came through clears and the next one shows at once, without waiting for the dungeon map to update.",
      "Menu: with Show Descriptions off, feature cards shrink to a compact row (name, switch, gear, star), so about twice as many fit on screen.",
      "Blessings HUD: a blessing you have switched on now keeps its line at level 0 in a dungeon (Power: 0) instead of disappearing until you hold one.",
-     "Menu: a feature that is off now shows a red \"OFF: these settings do nothing\" banner with a Turn on button at the top of its card, and its settings are drawn dimmed but stay changeable; the duplicate on/off row inside the card is gone, the switch at the card's top right is the one switch"
+     "Menu: a feature that is off now shows a red \"OFF: these settings do nothing\" banner with a Turn on button at the top of its card, and its settings are drawn dimmed but stay changeable; the duplicate on/off row inside the card is gone, the switch at the card's top right is the one switch",
+     "Under the hood: Auto Correct, Chat Emotes, Chat Hider and Copy Chat, Party Commands, Auto Meow and Cringe are now modules of their own, another step toward picking your own features; nothing changes in game."
     ]
    }
   ]

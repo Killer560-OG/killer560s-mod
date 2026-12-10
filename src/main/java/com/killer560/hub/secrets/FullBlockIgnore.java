@@ -257,7 +257,7 @@ public final class FullBlockIgnore {
         if (forced != null) return forced;
         int idx = LiveMapFeature.currentRoomIndex();
         if (idx < 0) return null;
-        if (SimState.isActive()) {
+        if (com.killer560.hub.modules.Modules.installed("sim") && SimState.isActive()) {
             for (int[] r : SimRoomIndex.identifiedRoomsWithRotation()) {
                 RoomEntry e = SimRoomIndex.roomHasCell(r[0], idx) ? SimRoomIndex.roomEntryAt(r[0]) : null;
                 if (e != null) return new Frame(e.name, e.type, r[1], r[2], r[3], DungeonLayout.simYOffset());

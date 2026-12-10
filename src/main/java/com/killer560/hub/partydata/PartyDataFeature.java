@@ -465,7 +465,10 @@ public final class PartyDataFeature {
         // audit 2026-10-24). The relay's verified sender must also be on HIS team as this client knows it (Hypixel's
         // party list or the dungeon tab list), or the packet is dropped. The relay's own "online" list is not used:
         // it lists whoever joined the room, an intruder included.
-        if (!com.killer560.hub.partycommands.PartyCommandsFeature.isTeammate(from)) {
+        // Without the Party Commands module only the party list counts.
+        if (!(com.killer560.hub.modules.Modules.installed("partycommands")
+                ? com.killer560.hub.partycommands.PartyCommandsFeature.isTeammate(from)
+                : com.killer560.hub.leapmenu.PartyTracker.teammates().stream().anyMatch(n -> n.equalsIgnoreCase(from)))) {
             packetsRejected++;
             return;
         }

@@ -60,7 +60,7 @@ public final class LeapMessageFeature {
         if (cfg.isLeapingToEnabled()) {
             sendLeapingTo(targetName);
         }
-        if (cfg.isCringeEnabled()) {
+        if (cfg.isCringeEnabled() && com.killer560.hub.modules.Modules.installed("cringe")) {
             CringeFeature.sendRandom("pc");
         }
     }

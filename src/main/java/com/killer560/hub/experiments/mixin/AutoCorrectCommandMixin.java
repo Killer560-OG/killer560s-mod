@@ -17,6 +17,6 @@ public abstract class AutoCorrectCommandMixin {
                     target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;sendCommand(Ljava/lang/String;)V"),
             index = 0, require = 0)
     private String killer560smod$correctTypedCommand(String command) {
-        return AutoCorrectFeature.correctOutgoingCommand(command);
+        return com.killer560.hub.modules.Modules.installed("autocorrect") ? AutoCorrectFeature.correctOutgoingCommand(command) : command;
     }
 }

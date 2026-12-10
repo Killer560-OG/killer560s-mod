@@ -1,0 +1,25 @@
+{
+  "id": "partycommands",
+  "name": "Party Commands",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "partycommands"
+    ],
+    "classes": [
+      "gui/tab/PartyCommandsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/partycommands/**"
+  ],
+  "entry": "com.killer560.hub.partycommands.PartyCommandsModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "CringeTab": "The /cringe command."
+ },
+ "tooltips": {
+  "cringe": "Run /cringe to send a random line from cringe-lines.txt, which you can edit.",
+  "cringe/cringe": "Cringe as a whole - off, /cringe and Leap Message's cringe line send nothing.",
+  "open cringe lines folder": "Opens the folder with cringe-lines.txt, the lines /cringe picks from.",
+  "reload lines": "Reloads cringe-lines.txt so your edits apply to /cringe."
+ }
+}

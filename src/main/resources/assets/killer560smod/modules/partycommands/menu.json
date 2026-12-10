@@ -1,0 +1,41 @@
+{
+ "blurbs": {
+  "PartyCommandsTab": "Party command switches."
+ },
+ "tooltips": {
+  "party commands/8ball": "!8ball replies with a random Magic 8-Ball answer.",
+  "party commands/all chat (ac)": "Commands typed in all chat count; replies go to all chat. Party-changing ones still need a teammate.",
+  "party commands/all invite": "!allinvite toggles the party's all-invite setting.",
+  "party commands/boop": "!boop <name> sends /boop to that player.",
+  "party commands/cat fact": "!catfact replies with a random fact about cats.",
+  "party commands/co-op (cc)": "Commands typed in co-op chat count; replies go to co-op chat.",
+  "party commands/coinflip": "!cf / !coinflip replies heads or tails.",
+  "party commands/coords": "!coords / !co replies with your current x, y, z.",
+  "party commands/demote": "!demote applies to the teammate who typed it.",
+  "party commands/dice": "!dice replies with a random number 1-6.",
+  "party commands/discord": "!odin, !od, !killer560 and !k560 reply with this mod's Discord invite link.",
+  "party commands/downtime": "!dt [reason] sets a downtime reminder announced at the end of the run.",
+  "party commands/fps": "!fps replies with your current FPS.",
+  "party commands/guild (gc)": "Commands typed in guild chat count; replies go to guild chat.",
+  "party commands/help": "!help posts the list of commands you have turned on, in the chat it was asked in.",
+  "party commands/holding": "!holding replies with the name of the item in your main hand.",
+  "party commands/invite": "!invite <name> invites that player; a !invite sent to you in a DM invites whoever sent it.",
+  "party commands/kick": "!kick <name> removes that player from the party.",
+  "party commands/kick offline": "!kickoffline removes every offline member from the party.",
+  "party commands/location": "!location replies with your current Skyblock area, read from the tab list.",
+  "party commands/mod chat (kc)": "Commands typed in Mod Chat count; replies go to Mod Chat.",
+  "party commands/party (pc)": "Commands typed in party chat count; replies go to party chat.",
+  "party commands/party commands": "Turns on the Party Commands tab; each command still needs its own toggle.",
+  "party commands/ping": "!ping replies with your current ping to Hypixel.",
+  "party commands/private (msg)": "Commands sent to you in a DM count; the reply is a DM back.",
+  "party commands/promote": "!promote applies to the teammate who typed it.",
+  "party commands/queue floor (!f7/!m7/!t5)": "!f1-!f7, !m1-!m7 and !t1-!t5 queue the party for that floor or tier.",
+  "party commands/reinvite": "!reinv kicks the teammate who typed it and invites them back 5 seconds later.",
+  "party commands/time": "!time replies with the current real-world date and time.",
+  "party commands/tps": "!tps replies with the server's tick rate.",
+  "party commands/transfer to sender": "!ptme or !pt transfers the party to whoever asked.",
+  "party commands/un-downtime": "!undt clears the downtime reminder.",
+  "party commands/warp": "!warp from a teammate warps the party (you must be leader).",
+  "party commands/warp + transfer": "!wt warps the party, then transfers it to whoever asked."
+ }
+}

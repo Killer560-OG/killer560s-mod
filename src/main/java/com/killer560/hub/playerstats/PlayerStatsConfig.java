@@ -194,7 +194,7 @@ public final class PlayerStatsConfig {
                     ? obj.get("predefinedScale").getAsFloat() : cfg.predefinedScale);
             instance = cfg;
             // The Drill Fuel Bar moved to Mining; its saved values go there once and this file stops carrying them.
-            boolean movedFuel = obj.has("hideDrillFuelText");
+            boolean movedFuel = com.killer560.hub.modules.Modules.installed("mining") && obj.has("hideDrillFuelText");
             if (movedFuel) {
                 com.killer560.hub.miningqol.MiningQolConfig.takeDrillFuel(obj);
             }

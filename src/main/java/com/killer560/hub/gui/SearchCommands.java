@@ -32,7 +32,6 @@ public final class SearchCommands {
             Map.entry("calc", "CalculatorTab"),
             Map.entry("remind", "RemindersTab"),
             Map.entry("k560", "CommandPrefixesTab"),
-            Map.entry("cringe", "CringeTab"),
             Map.entry("chmap", "CrystalHollowsMapTab"),
             Map.entry("ew", "EtherwarpTab"),
             Map.entry("language", "TranslateTab"),

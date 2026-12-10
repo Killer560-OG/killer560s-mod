@@ -409,12 +409,10 @@ public final class ProfileManager {
                 com.killer560.hub.islands.IslandConfig::loadAll,
                 com.killer560.hub.updatecheck.UpdateCheckConfig::load,
                 com.killer560.hub.autoupdate.AutoUpdateConfig::load,
-                com.killer560.hub.cringe.CringeConfig::load,
                 com.killer560.hub.clicksound.ClickSoundConfig::load,
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
                 com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
                 com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
-                com.killer560.hub.autocorrect.AutoCorrectConfig::load,
                 com.killer560.hub.trail.TrailConfig::load,
                 com.killer560.hub.trail.RibbonTrailConfig::load,
                 com.killer560.hub.social.BestFriendsConfig::load,
@@ -427,7 +425,6 @@ public final class ProfileManager {
                 com.killer560.hub.spotify.SongShareConfig::load,
                 com.killer560.hub.commandshortcuts.CommandShortcutsConfig::load,
                 com.killer560.hub.autojoinskyblock.AutoJoinSkyblockConfig::load,
-                com.killer560.hub.automeow.AutoMeowConfig::load,
                 com.killer560.hub.architect.ArchitectDraftConfig::load,
                 com.killer560.hub.autopuzzles.AutoPuzzlesConfig::load,
                 com.killer560.hub.discordrpc.DiscordRpcConfig::load,
@@ -440,13 +437,10 @@ public final class ProfileManager {
                 com.killer560.hub.profileviewer.ProfileViewerConfig::load,
                 com.killer560.hub.bloodcamp.BloodCampConfig::load,
                 com.killer560.hub.boss.LividSolverConfig::load,
-                com.killer560.hub.partycommands.PartyCommandsConfig::load,
                 com.killer560.hub.cheatutils.CheatUtilsConfig::load,
                 com.killer560.hub.chocolatefactory.ChocolateFactoryConfig::load,
                 com.killer560.hub.commandkeybinds.CommandKeybindsConfig::load,
                 com.killer560.hub.commandprefix.CommandPrefixConfig::load,
-                com.killer560.hub.copychat.CopyChatConfig::load,
-                com.killer560.hub.chattidy.ChatTidyConfig::load,
                 com.killer560.hub.itemalerts.ItemAlertsConfig::load,
                 com.killer560.hub.imagepreview.ImagePreviewConfig::load,
                 com.killer560.hub.croesus.CroesusConfig::load,
@@ -472,7 +466,6 @@ public final class ProfileManager {
                 com.killer560.hub.lfg.LfgConfig::load,
                 com.killer560.hub.partyinvites.AutoAcceptInvitesConfig::load,
                 com.killer560.hub.dvd.DvdConfig::load,
-                com.killer560.hub.emotes.ChatEmoteConfig::load,
                 com.killer560.hub.etherwarp.EtherwarpWaypointsConfig::load,
                 // Not here on purpose: the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp
                 // Waypoints, Waypoint Routes, Auto Routes, Inventory Sorter layouts. A profile never changes their files, and
@@ -619,7 +612,6 @@ public final class ProfileManager {
                 // Loaded GIF textures + their HUD elements are synced to GifPlayerConfig's enabled files.
                 com.killer560.hub.gifplayer.GifPlayerFeature::reload,
                 // Data a profile carries (ProfileData) that a feature holds in memory: re-read it from disk.
-                com.killer560.hub.cringe.CringeLines::load,
                 // Shared content: re-read only when the profile selects another file.
                 com.killer560.hub.dungeonextras.BreakerAuraStore::reloadIfSwitched,
                 com.killer560.hub.scoreboard.ScoreboardBackgroundImage::reload,

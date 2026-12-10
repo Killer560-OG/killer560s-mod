@@ -153,17 +153,10 @@ final class CardBlurbsData {
         d.put("GifPlayerTab", "Looping GIFs as HUD overlays.");
         d.put("HealthAndManaBarsTab", "Health and mana bars.");
         d.put("SpringBootsTab", "Spring Boots jump height.");
-        d.put("AutoCorrectTab", "Fixes typos in your chat.");
-        d.put("AutoMeowTab", "Meows back to meows.");
-        d.put("ChatEmotesTab", "Emote codes without MVP++.");
-        d.put("ChatHiderTab", "Stacks repeats and hides chat.");
         d.put("CommandKeybindsTab", "Chat keys and shortcuts.");
         d.put("CommandPrefixesTab", "Short names and a . prefix.");
         d.put("ImagePreviewTab", "Shows pictures from chat links.");
-        d.put("CopyChatTab", "Shift or Ctrl click copies chat.");
-        d.put("CringeTab", "The /cringe command.");
         d.put("ModChatTab", "Private chat with mod users.");
-        d.put("PartyCommandsTab", "Party command switches.");
         d.put("SpotifyTab", "Spotify lyrics, HUD and controls.");
         d.put("TranslateTab", "Sends your messages translated.");
         d.put("AuctionHouseTab", "Custom Auction House.");

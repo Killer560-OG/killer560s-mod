@@ -3,9 +3,7 @@ package com.killer560.hub;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.accounts.HypixelJoinWatcher;
 import com.killer560.hub.autojoinskyblock.AutoJoinSkyblockFeature;
-import com.killer560.hub.automeow.AutoMeowFeature;
 import java.util.List;
-import com.killer560.hub.cringe.CringeFeature;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
 import com.killer560.hub.dvd.DvdFeature;
 import com.killer560.hub.etherwarp.EtherwarpFeature;
@@ -116,7 +114,7 @@ public class Killer560ModClient implements ClientModInitializer {
         DvdFeature.register();
         // Main menu, menu themes and fonts (one module), at their old place in the boot.
         com.killer560.hub.modules.Modules.loadHere("mainmenu");
-        AutoMeowFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("automeow");
         com.killer560.hub.architect.ArchitectDraftFeature.register();
         com.killer560.hub.util.SackCommands.register();
         ExperimentsFeature.register();
@@ -309,7 +307,7 @@ public class Killer560ModClient implements ClientModInitializer {
         }
         com.killer560.hub.gui.ModuleKeybinds.register();
         com.killer560.hub.slotbinds.SlotBindsFeature.register();
-        com.killer560.hub.partycommands.PartyCommandsFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("partycommands");
         com.killer560.hub.autokick.AutoKickFeature.register();
         // "/autokick populate [player]" fills the per-floor target times from a real Hypixel clear time.
         com.killer560.hub.autokick.AutoKickCommands.register();
@@ -338,7 +336,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.itemprotect.ItemProtectFeature.register();
         // Object Hider and Hide Players (one module), at their old place in the boot.
         com.killer560.hub.modules.Modules.loadHere("objecthider");
-        com.killer560.hub.chattidy.ChatTidy.register();
+        com.killer560.hub.modules.Modules.loadHere("chattidy");
         com.killer560.hub.endernodes.EnderNodes.register();
         com.killer560.hub.collectiontracker.CollectionTracker.register();
         com.killer560.hub.terminals.TerminalQolFeature.register();
@@ -372,7 +370,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.invsort.InventorySorterCommands.register();
         com.killer560.hub.autosell.AutoSellFeature.register();
         com.killer560.hub.autosell.QuickDropFeature.register();
-        com.killer560.hub.autocorrect.AutoCorrectFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("autocorrect");
         com.killer560.hub.autosell.AutoSellCommands.register();
         com.killer560.hub.autosell.AutoSellToggleKey.register();
         com.killer560.hub.terminals.FakeCursor.register();
@@ -547,36 +545,6 @@ public class Killer560ModClient implements ClientModInitializer {
                     .then(ClientCommands.argument("language", StringArgumentType.greedyString())
                             .suggests(languageSuggestions)
                             .executes(Killer560ModClient::setLanguageFromCommand)));
-
-            SuggestionProvider<FabricClientCommandSource> cringeChannelSuggestions = (context, builder) -> {
-                String remaining = builder.getRemaining().toLowerCase(Locale.US);
-                for (String alias : CringeFeature.channelAliases()) {
-                    if (alias.startsWith(remaining)) {
-                        builder.suggest(alias);
-                    }
-                }
-                return builder.buildFuture();
-            };
-
-            dispatcher.register(ClientCommands.literal("cringe")
-                    .executes(context -> {
-                        if (blockedBySkyblockOnly()) return 0;
-                        CringeFeature.sendRandom();
-                        return 1;
-                    })
-                    .then(ClientCommands.argument("channel", StringArgumentType.word())
-                            .suggests(cringeChannelSuggestions)
-                            .executes(context -> {
-                                if (blockedBySkyblockOnly()) return 0;
-                                String typed = StringArgumentType.getString(context, "channel");
-                                String channel = CringeFeature.resolveChannel(typed);
-                                if (channel == null) {
-                                    ModOverlayMessage.show("§c[Killer560's Mod] Unknown chat channel: " + typed, 3000);
-                                    return 0;
-                                }
-                                CringeFeature.sendRandom(channel);
-                                return 1;
-                            })));
         });
     }
 
@@ -621,7 +589,7 @@ public class Killer560ModClient implements ClientModInitializer {
 
     /** Skyblock Only: feature commands (cringe, posmsg, mod chat, etherwarp add, termism) do nothing outside
      *  Skyblock / p3sim while the toggle is on. Settings/profile/menu commands are never blocked. */
-    private static boolean blockedBySkyblockOnly() {
+    public static boolean blockedBySkyblockOnly() {
         if (com.killer560.hub.util.SkyblockGate.allows()) return false;
         ModOverlayMessage.show("§c[Skyblock Only] Mods are paused outside Skyblock / p3sim.", 3000);
         return true;

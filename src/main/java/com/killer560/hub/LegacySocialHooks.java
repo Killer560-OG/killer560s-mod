@@ -49,8 +49,12 @@ final class LegacySocialHooks {
             return tag.isShareSong() || tag.isShowOthers();
         };
         ModChatFeature.lineListeners = (from, message) -> {
-            com.killer560.hub.partycommands.PartyCommandsFeature.onModChat(from, message);
-            com.killer560.hub.automeow.AutoMeowFeature.onModChat(from, message);
+            if (com.killer560.hub.modules.Modules.installed("partycommands")) {
+                com.killer560.hub.partycommands.PartyCommandsFeature.onModChat(from, message);
+            }
+            if (com.killer560.hub.modules.Modules.installed("automeow")) {
+                com.killer560.hub.automeow.AutoMeowFeature.onModChat(from, message);
+            }
         };
     }
 }

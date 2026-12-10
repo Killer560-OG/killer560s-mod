@@ -1,0 +1,25 @@
+{
+  "id": "emotes",
+  "name": "Chat Emotes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "emotes"
+    ],
+    "classes": [
+      "gui/tab/ChatEmotesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/emotes/**"
+  ],
+  "entry": "com.killer560.hub.emotes.EmotesModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

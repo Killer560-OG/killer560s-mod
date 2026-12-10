@@ -97,7 +97,7 @@ final class LeapChatPanel {
     /** Rewraps the chat history when it or the width changed; keeps a scrolled-back view where it was. */
     private void refresh(Font font) {
         ChatComponent chat = McCompat.chat(Minecraft.getInstance());
-        if (chat == null) {
+        if (chat == null || !com.killer560.hub.modules.Modules.installed("chattidy")) {
             return;
         }
         List<GuiMessage> all = ((com.killer560.hub.chattidy.mixin.ChatTidyAccessor) chat).killer560smod$getAllMessages();

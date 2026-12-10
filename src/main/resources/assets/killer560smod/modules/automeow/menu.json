@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "AutoMeowTab": "Meows back to meows."
+ },
+ "tooltips": {
+  "auto meow": "Replies with a random cat line when another player says meow, purr, nya or mew, in the same chat it came from: party, guild, officer, co-op, a private message (back to that player), all chat or Mod Chat.",
+  "auto meow enabled": "Replies with a random cat line when another player says meow, purr, nya or mew, in the same chat it came from: party, guild, officer, co-op, a private message (back to that player), all chat or Mod Chat.",
+  "auto meow/set": "Applies the percent typed in the box as the cat sound volume.",
+  "play cat noises": "Plays a cat sound each time Auto Meow replies."
+ }
+}

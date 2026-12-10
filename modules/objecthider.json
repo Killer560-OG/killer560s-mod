@@ -17,6 +17,7 @@
   },
   "requires": [
     "core",
+    "chattidy",
     "legacy"
   ],
   "entry": "com.killer560.hub.objecthider.ObjectHiderModule"

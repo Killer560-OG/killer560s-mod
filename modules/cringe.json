@@ -1,0 +1,25 @@
+{
+  "id": "cringe",
+  "name": "Cringe",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "cringe"
+    ],
+    "classes": [
+      "gui/tab/CringeTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/cringe/**"
+  ],
+  "entry": "com.killer560.hub.cringe.CringeModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

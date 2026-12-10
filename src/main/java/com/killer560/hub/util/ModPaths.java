@@ -258,7 +258,6 @@ public final class ModPaths {
         t.put("friendslist", "social/friends");
         t.put("bestfriends", "social/friends");
         t.put("social", "social/friends");
-        t.put("partycommands", "social/partycommands");
         t.put("partydata", "social/partycommands");
         t.put("partyinvites", "social/partyinvites");
         t.put("chatcommands", "social/chatcommands");
@@ -268,15 +267,9 @@ public final class ModPaths {
         t.put("supporters", "social/supporters");
         t.put("playerstats", "social/playerstats");
         t.put("profileviewer", "social/profileviewer");
-        t.put("emotes", "social/emotes");
         t.put("endernodes", "skyblock/endernodes");
         t.put("privacy-fingerprint", "system/privacy");
-        t.put("automeow", "social/automeow");
-        t.put("cringe", "social/cringe");
         t.put("translate", "social/translate");
-        t.put("autocorrect", "social/autocorrect");
-        t.put("copychat", "social/copychat");
-        t.put("chattidy", "social/chattidy");
         // Image Preview: its settings and its picture cache (killer560smod-imagepreview-cache/), 2026-10-27.
         t.put("imagepreview", "social/imagepreview");
         t.put("posmsg", "social/posmsg");

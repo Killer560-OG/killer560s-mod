@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "AutoCorrectTab": "Fixes typos in your chat."
+ },
+ "tooltips": {
+  "auto correct": "Fixes common typing mistakes in the chat messages you send.",
+  "auto correct enabled": "Fixes common typos in the chat you send, like teh to the.",
+  "correct commands": "Also fixes typos in command names you type, like /wardorbe to /wardrobe, and the destination of /warp, like /warp bas to /warp base. The corrected command is what is sent."
+ }
+}

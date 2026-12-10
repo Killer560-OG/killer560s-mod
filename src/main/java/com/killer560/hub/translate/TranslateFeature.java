@@ -96,8 +96,8 @@ public final class TranslateFeature {
         boolean translateActive = cfg.isEnabled() && !cfg.getTargetLanguageCode().isBlank()
                 // Same language: MyMemory would answer "PLEASE SELECT TWO DISTINCT LANGUAGES" with a 200.
                 && !"en".equalsIgnoreCase(cfg.getTargetLanguageCode());
-        boolean autoCorrectActive = AutoCorrectConfig.getInstance().isEnabled();
-        boolean emotesActive = ChatEmoteConfig.getInstance().isEnabled();
+        boolean autoCorrectActive = com.killer560.hub.modules.Modules.installed("autocorrect") && AutoCorrectConfig.getInstance().isEnabled();
+        boolean emotesActive = emotesOn();
 
         if (!translateActive && !autoCorrectActive && !emotesActive) return false;
 
@@ -141,9 +141,13 @@ public final class TranslateFeature {
                 && !"en".equalsIgnoreCase(cfg.getTargetLanguageCode());
         // No Auto Correct here: generated text has no typos and often carries a player name it would mangle.
         boolean autoCorrectActive = false;
-        boolean emotesActive = ChatEmoteConfig.getInstance().isEnabled();
+        boolean emotesActive = emotesOn();
         // addToHistory=false: the player never typed it, so Up Arrow must not recall it.
         processAndSend(message, commandWord, false, translateActive, autoCorrectActive, emotesActive, cfg);
+    }
+
+    private static boolean emotesOn() {
+        return com.killer560.hub.modules.Modules.installed("emotes") && ChatEmoteConfig.getInstance().isEnabled();
     }
 
     private static void processAndSend(String toProcess, String commandWord, boolean addToHistory,
@@ -154,10 +158,16 @@ public final class TranslateFeature {
         String corrected = autoCorrectActive ? AutoCorrectFeature.correct(toProcess) : toProcess;
 
         // Emote triggers convert next and are never sent to a translator; only the body between them is translated.
-        ChatEmoteFeature.Split emoteSplit = emotesActive
-                ? ChatEmoteFeature.split(corrected)
-                : new ChatEmoteFeature.Split("", corrected, "");
-        String correctedWithEmotes = ChatEmoteFeature.join(emoteSplit.prefix(), emoteSplit.body(), emoteSplit.suffix());
+        String prefix = "";
+        String body = corrected;
+        String suffix = "";
+        if (emotesActive) {
+            ChatEmoteFeature.Split split = ChatEmoteFeature.split(corrected);
+            prefix = split.prefix();
+            body = split.body();
+            suffix = split.suffix();
+        }
+        String correctedWithEmotes = emotesActive ? ChatEmoteFeature.join(prefix, body, suffix) : corrected;
 
         Minecraft client = Minecraft.getInstance();
         if (addToHistory) {
@@ -166,7 +176,7 @@ public final class TranslateFeature {
             McCompat.chat(client).addRecentChat(historyText);
         }
 
-        if (!translateActive || !emoteSplit.hasBody()) {
+        if (!translateActive || body.isEmpty()) {
             // Translate is off, or only emote triggers remained.
             if (client.player != null) {
                 sendFinal(client, finalCommandWord, correctedWithEmotes, addToHistory);
@@ -175,7 +185,9 @@ public final class TranslateFeature {
         }
 
         String targetCode = cfg.getTargetLanguageCode();
-        String bodyToTranslate = emoteSplit.body();
+        String bodyToTranslate = body;
+        String emotePrefix = prefix;
+        String emoteSuffix = suffix;
         CompletableFuture<TranslationResult> translating = CompletableFuture.supplyAsync(() -> {
             try {
                 return translate(bodyToTranslate, targetCode);
@@ -199,7 +211,7 @@ public final class TranslateFeature {
                     // Never send a blank payload (a provider once returned "" on a 2xx): it would become a bare "/ac".
                     String bodyOut = (translatedBody != null && !translatedBody.isBlank())
                             ? translatedBody : bodyToTranslate;
-                    String outgoing = ChatEmoteFeature.join(emoteSplit.prefix(), bodyOut, emoteSplit.suffix());
+                    String outgoing = emotesActive ? ChatEmoteFeature.join(emotePrefix, bodyOut, emoteSuffix) : bodyOut;
                     sendFinal(client, finalCommandWord, outgoing, addToHistory);
                 }))
                 .exceptionally(t -> {

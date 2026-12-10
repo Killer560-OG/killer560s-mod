@@ -53,6 +53,7 @@
     "lib-social",
     "lib-movement",
     "lib-market",
+    "lib-inventory",
     "modlist",
     "quiver",
     "windowlayout"

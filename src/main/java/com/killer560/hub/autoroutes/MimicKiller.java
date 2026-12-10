@@ -63,7 +63,7 @@ public final class MimicKiller {
 
     /** Auto Clear (its Secret Aura clicks the trapped chest) needs no Auto Routes switch to have the mimic killed. */
     static boolean worksWithoutRoutes() {
-        return state != State.IDLE || com.killer560.hub.autoclear.AutoClearFeature.isAvailable();
+        return state != State.IDLE || com.killer560.hub.modules.Modules.installed("autoclear") && com.killer560.hub.autoclear.AutoClearFeature.isAvailable();
     }
 
     public static boolean isBusy() {

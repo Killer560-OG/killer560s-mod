@@ -487,3 +487,12 @@ without it: `pricesChanged` (Price Tooltip's cache), `chestEssence` and `chestSe
 `mayorShown`, `bitsRaw` and `powder` (the custom scoreboard's Mayor line and sidebar reads), `profileChanged`
 (the fairy soul store). Testkit
 1206-modules-libmarket, 1206-libmarket-only-boot (`-Pmodules=lib-market`).
+
+## Chat features (ms1209-chat-C2)
+
+Six feature modules in the Chat category, each `requires core, legacy` and registered at its old place in the boot
+(`Modules.loadHere`): `autocorrect`, `emotes` (no register of its own, Translate calls into both), `chattidy` (Chat Hider
+and Copy Chat, one module because the two name each other), `partycommands`, `automeow` and `cringe` (its `/cringe`
+command moved from `Killer560ModClient` into `CringeFeature.registerCommand`). Click Translate and Object Hider require
+`chattidy`. Still in legacy: Translate, Spotify, Mod Chat, Image Preview, Mention Alert, Command Prefixes and Chat Keybinds
+(they name each other or core command trees). Testkit 1209-modules-chat.

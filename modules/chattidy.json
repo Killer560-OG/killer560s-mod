@@ -1,0 +1,27 @@
+{
+  "id": "chattidy",
+  "name": "Chat Hider",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chattidy",
+      "copychat"
+    ],
+    "classes": [
+      "gui/tab/ChatHiderTab",
+      "gui/tab/CopyChatTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chattidy/**"
+  ],
+  "entry": "com.killer560.hub.chattidy.ChatTidyModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

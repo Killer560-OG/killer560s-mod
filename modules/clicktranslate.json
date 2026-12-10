@@ -19,6 +19,7 @@
   ],
   "entry": "com.killer560.hub.clicktranslate.ClickTranslateModule",
   "requires": [
+    "chattidy",
     "legacy"
   ]
 }

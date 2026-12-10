@@ -1,0 +1,25 @@
+{
+  "id": "autocorrect",
+  "name": "Auto Correct",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autocorrect"
+    ],
+    "classes": [
+      "gui/tab/AutoCorrectTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autocorrect/**"
+  ],
+  "entry": "com.killer560.hub.autocorrect.AutoCorrectModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

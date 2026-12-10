@@ -1,0 +1,25 @@
+{
+  "id": "automeow",
+  "name": "Auto Meow",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "automeow"
+    ],
+    "classes": [
+      "gui/tab/AutoMeowTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/automeow/**"
+  ],
+  "entry": "com.killer560.hub.automeow.AutoMeowModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}
