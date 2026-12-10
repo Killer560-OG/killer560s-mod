@@ -57,7 +57,7 @@ public final class ArrowAlignConfig {
     private boolean triggerBotOnlyP3 = false;
     private boolean auraOnlyP3 = false;
     private boolean auraDisableWhileCrouching = true;
-    /** The Aura leaves the lowest, leftmost arrow undone until stage S3 starts. */
+    /** The Aura leaves one arrow undone (the leftmost, then lowest, of the bottom two rows) until stage S3 starts. */
     private boolean auraLeaveLastArrow = true;
     private boolean leaveLastArrowDisableWhileCrouching = true;
     private int auraClicksPerTick = 1;

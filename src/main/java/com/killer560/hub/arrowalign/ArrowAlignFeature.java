@@ -624,7 +624,7 @@ public final class ArrowAlignFeature {
 
     /** The frame the Aura must leave undone, or -1: setting off, Aura off, Disable While Crouching, or S3 started; -2 while a
      *  frame's rotation is still unread (the pick waits, so a frame not read yet cannot lose its place). Chosen once per
-     *  solution: lowest row, then leftmost as the player sees the wall (larger z). */
+     *  solution by {@link #leavesBefore}. */
     private static int heldIndexNow() {
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
         if (!cfg.isAuraLeaveLastArrow() || !cfg.isAuraEnabled() || !beforeS3()) {
@@ -643,7 +643,7 @@ public final class ArrowAlignFeature {
                 if (clicksNeeded(i) == 0) {
                     continue;
                 }
-                if (best < 0 || i % 5 < best % 5 || (i % 5 == best % 5 && i / 5 > best / 5)) {
+                if (best < 0 || leavesBefore(i, best)) {
                     best = i;
                 }
             }
@@ -652,6 +652,17 @@ public final class ArrowAlignFeature {
                     best < 0 ? 0 : clicksNeeded(best));
         }
         return heldIndex;
+    }
+
+    /** The Leave Last Arrow order: a frame in the bottom two rows beats one above them; then the leftmost column as the
+     *  player sees the wall (larger z, grid index / 5); then the lowest row (index % 5). Index = row from the bottom + 5 * z. */
+    static boolean leavesBefore(int a, int b) {
+        boolean lowA = a % 5 < 2;
+        boolean lowB = b % 5 < 2;
+        if (lowA != lowB) {
+            return lowA;
+        }
+        return a / 5 != b / 5 ? a / 5 > b / 5 : a % 5 < b % 5;
     }
 
     /** True in a Floor 7 fight until the P3 stage tracker reaches S3 (the Predev stretch). */
