@@ -66,7 +66,8 @@
      "Boss Health: new Hide Vanilla Boss Bar switch (off by default) hides the game boss bar of the boss Boss Health covers, and when you are out of the boss's render range the line is estimated from that bar and picks the real number back up when you return.",
      "Dungeon Map: Extra Info Scale 1x is now the largest size that still fits two rows of info, and a saved scale from the old 1x is moved to match so your info line keeps the same size.",
      "Custom Mage Beam: new Hide Beam switch (off by default) hides the mage beam completely, with no custom beam drawn either.",
-     "Score Calculator: the 270 and 300 score alerts are now two separate sections, each with its own Title, Party Message and text boxes, also while the calculator is off, and the two Preview title buttons are gone."
+     "Score Calculator: the 270 and 300 score alerts are now two separate sections, each with its own Title, Party Message and text boxes, also while the calculator is off, and the two Preview title buttons are gone.",
+     "Removed the Death Patterns card from the Dungeons menu."
     ]
    }
   ]

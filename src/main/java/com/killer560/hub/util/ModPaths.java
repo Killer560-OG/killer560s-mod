@@ -89,7 +89,8 @@ public final class ModPaths {
             "killer560smod-dungeonwaypoints.json",                             // Dungeon Waypoints, removed 2026-11-09
             "killer560smod-ghostblock.json",                                  // Ghost Block, removed 2026-11-09
             "killer560smod-roompreview.json",                                  // Room Preview, removed (roompreviewdel-1109)
-            "killer560smod-bloodrush-spots.json"                               // Blood Rush learned spots, removed (brboxes-only-1117)
+            "killer560smod-bloodrush-spots.json",                             // Blood Rush learned spots, removed (brboxes-only-1117)
+            "killer560smod-deathpatterns-settings.json", "killer560smod-death-patterns.json" // Death Patterns, removed 12-09
     );
 
     /** Whether {@code name} is one of {@link #RETIRED_NAMES}. */
@@ -106,7 +107,6 @@ public final class ModPaths {
     private static Map<String, String> buildTable() {
         Map<String, String> t = new LinkedHashMap<>();
 
-        t.put("deathpatterns", "dungeons/deathpatterns");
         t.put("kitcheck", "dungeons/kitcheck");
         t.put("ap3", "dungeons/ap3");
         t.put(LEGACY_AP3_DIR, "dungeons/ap3");

@@ -345,24 +345,6 @@ public final class RecordCatalog {
     public static final Kind COVERED_SECRETS = new Kind("killer560smod-covered-secrets.json", null, "covered-secrets.json",
             Scope.GLOBAL, ROOM_COSTS.policy());
 
-    /** Death Patterns: the player's dungeon runs ({@code runs}: startedAtMs, floor) and deaths ({@code deaths}: at, run,
-     *  floor, where, cause, cls, sec), newest first, bounded. */
-    public static final Kind DEATH_PATTERNS = new Kind("killer560smod-death-patterns.json", null, "death-patterns.json",
-            Scope.ACCOUNT, new JsonMerge.Policy() {
-        @Override
-        public Function<JsonElement, String> arrayKey(String path) {
-            return path.equals("runs") ? JsonMerge.fields("startedAtMs") : path.equals("deaths") ? JsonMerge.fields("at") : null;
-        }
-
-        @Override
-        public void finish(JsonObject merged) {
-            for (String[] k : new String[][]{{"runs", "startedAtMs"}, {"deaths", "at"}}) {
-                JsonArray a = sortBy(merged, k[0], k[1], true);
-                while (a != null && a.size() > 300) a.remove(a.size() - 1);
-            }
-        }
-    });
-
     /** Invisibug Highlight's learned Galatea spots: "spots" = [{k ("x,y,z" to 0.1), x, y, z}]; the mod keeps at most 64. */
     public static final Kind INVISIBUG_SPOTS = new Kind("killer560smod-invisibug-spots.json", null, "invisibug-spots.json",
             Scope.GLOBAL, new JsonMerge.Policy() {
@@ -374,7 +356,7 @@ public final class RecordCatalog {
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, DEATH_PATTERNS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */
     static JsonArray sortBy(JsonObject root, String key, String field, boolean descending) {

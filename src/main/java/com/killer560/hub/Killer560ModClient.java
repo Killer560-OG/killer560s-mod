@@ -350,7 +350,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.livemap.predict.RoomPredictor.register();
         HudElementRegistry.register(new com.killer560.hub.livemap.LiveMapHudElement());
         com.killer560.hub.runstats.RunStatsFeature.register();
-        com.killer560.hub.deathpatterns.DeathPatterns.register();
         SecretWaypointsFeature.register();
         EtherwarpFeature.register();
         com.killer560.hub.autosuperboom.AutoSuperboomFeature.register();

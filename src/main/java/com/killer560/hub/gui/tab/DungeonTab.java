@@ -68,7 +68,6 @@ public class DungeonTab extends FolderTab {
                 new RunSummaryTab(),
                 new TeammateLedgerTab(),
                 new RunStatsTab(),
-                new DeathPatternsTab(),
                 new DungeonAlertsTab(),
                 new LowHealthAlertTab(),
                 new BlessingsTab(),
