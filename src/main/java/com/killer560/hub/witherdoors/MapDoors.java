@@ -5,7 +5,9 @@ import com.killer560.hub.livemap.HeldMap;
 import com.killer560.hub.livemap.LiveMapReads;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import com.killer560.hub.compat.McBlocks;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -72,19 +74,30 @@ final class MapDoors {
             return out;
         }
         Vec3 eye = client.player.getEyePosition();
+        DungeonLayout layout = DungeonLayout.current();
+        int here = standingIn(client, layout);
         int shown = 0;
         for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
             if (!HeldMap.isDoorCell(idx)) continue;
-            int type = HeldMap.doorType(idx);
-            if (type != DungeonLayout.DOOR_WITHER && type != DungeonLayout.DOOR_BLOOD) continue;
             int[] s = HeldMap.sides(idx);
-            boolean openA = HeldMap.roomOpened(s[0]);
-            boolean openB = HeldMap.roomOpened(s[1]);
+            // The room he stands in counts as opened whatever the map says: the map item lags his steps by seconds.
+            boolean hereA = here >= 0 && layout.roomOfCell(s[0]) == here;
+            boolean hereB = here >= 0 && layout.roomOfCell(s[1]) == here;
+            BlockPos pos = DungeonLayout.doorBlock(idx);
+            boolean loaded = client.level.isLoaded(pos);
+            int type = HeldMap.doorType(idx);
+            if (type == DungeonLayout.DOOR_NONE && (hereA || hereB) && loaded) {
+                // The map has not drawn this door of his room yet: read its lock block.
+                var block = client.level.getBlockState(pos).getBlock();
+                type = block == Blocks.COAL_BLOCK ? DungeonLayout.DOOR_WITHER
+                        : block == McBlocks.RED_TERRACOTTA ? DungeonLayout.DOOR_BLOOD : type;
+            }
+            if (type != DungeonLayout.DOOR_WITHER && type != DungeonLayout.DOOR_BLOOD) continue;
+            boolean openA = HeldMap.roomOpened(s[0]) || hereA;
+            boolean openB = HeldMap.roomOpened(s[1]) || hereB;
             if (!openA && !openB) {
                 continue; // no opened room reaches it: the door after an unopened Fairy, among others
             }
-            BlockPos pos = DungeonLayout.doorBlock(idx);
-            boolean loaded = client.level.isLoaded(pos);
             boolean fairySide = "FAIRY".equals(HeldMap.roomType(s[0])) || "FAIRY".equals(HeldMap.roomType(s[1]));
             if (fairySide && !loaded) {
                 continue; // past an opened Fairy: only once the door itself is loaded
@@ -121,6 +134,19 @@ final class MapDoors {
         }
         status = "map shows " + shown + " wither/blood door(s), drawing " + out.size();
         return out;
+    }
+
+    /** The room he stands inside the walls of (a step into a doorway is not in it), from his position, or -1. */
+    private static int standingIn(Minecraft client, DungeonLayout layout) {
+        int room = layout.currentRoom();
+        if (room >= 0) {
+            for (int t : layout.tiles(room)) {
+                if (inside(DungeonLayout.cellCenter(t), client.player.getX(), client.player.getZ())) {
+                    return room;
+                }
+            }
+        }
+        return -1;
     }
 
     /** Whether he or a teammate the map places stands inside the tile beyond the door. */

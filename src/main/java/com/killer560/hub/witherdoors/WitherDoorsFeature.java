@@ -54,6 +54,7 @@ public final class WitherDoorsFeature {
     private static long cacheStampMs = 0L;
     /** Matches the scanner's 10-tick (~500ms) rescan cadence. */
     private static final long CACHE_TTL_MS = 500L;
+    private static int lastRoom = -1;
 
     /** Half-width of the highlighted opening and half-thickness of the wall (an approximation). A door is 3 blocks thick
      *  around its anchor block, so {@code HALF_THIN} reaches one block past the anchor each way. */
@@ -179,6 +180,12 @@ public final class WitherDoorsFeature {
             if (cfg.isFairyDoor()) {
                 FairyDoor.tick(client);
             }
+        }
+        // His own room, from his position (never the map): a step into another room switches the doors at once.
+        int room = com.killer560.hub.livemap.DungeonLayout.current().currentRoom();
+        if (room != lastRoom) {
+            lastRoom = room;
+            invalidateCache();
         }
         long now = System.currentTimeMillis();
         if (cacheStampMs != 0L && now - cacheStampMs < CACHE_TTL_MS) return;

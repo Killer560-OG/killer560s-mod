@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-10",
+  "summary": "Wither Door highlights now switch the moment you step into t",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Wither Door highlights now switch the moment you step into the next room: the door you came through clears and the next one shows at once, without waiting for the dungeon map to update."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-09",
   "summary": "Under the hood: etherwarp planning, Short Walk, Zero Ping Et",
   "sections": [

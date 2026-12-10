@@ -180,7 +180,7 @@ public final class HeldMap {
             SIM_VISITED.clear();
             simVersion++;
         }
-        if (tick == simTick) {
+        if (simFrozen || tick == simTick) {
             return;
         }
         simTick = tick;
@@ -295,6 +295,13 @@ public final class HeldMap {
         }
         RoomEntry e = layout.entry(room);
         return (e != null && "FAIRY".equalsIgnoreCase(e.type)) || "Fairy".equalsIgnoreCase(layout.name(room));
+    }
+
+    private static boolean simFrozen;
+
+    /** Test hook: the sim stand-in stops opening rooms, like a map item that has not refreshed. */
+    public static void simFreeze(boolean frozen) {
+        simFrozen = frozen;
     }
 
     /** Test hook: forget who has stood where in the sim (a new run without rebuilding the floor). */
