@@ -55,7 +55,8 @@
      "Blood Camp: Predict End Camp Time is now a Blood Camp setting and shows as a Camp Ends line in the Blood Camp Stats HUD instead of its own Watcher Helper HUD",
      "Secret Waypoints has a new Route Source setting under Community Routes: Prebuilt always shows the community route, Mine shows your own saved Auto Routes route for the room, and Mine First (the default, as before) shows yours where you have one and the community route otherwise.",
      "Map Cycler's Max Re-rolls and Hide Players' Distance sliders now run from 1 up, and the far right end, shown as an infinity sign, means no limit; a 0 no longer exists (an old saved 0 loads as no limit).",
-     "Custom Party Finder: a full party is never listed any more, so the Full: hidden/shown filter is gone and the remaining filters fill the row"
+     "Custom Party Finder: a full party is never listed any more, so the Full: hidden/shown filter is gone and the remaining filters fill the row",
+     "Etherwarp Overlay now outlines a stair by its true outer shape, with no line running across it where its steps meet."
     ]
    }
   ]

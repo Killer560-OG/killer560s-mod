@@ -182,6 +182,8 @@ public final class EtherwarpOverlayFeature {
         for (AABB box : shapeBoxes) {
             boxes.add(towardsCamera(box, cam));
         }
+        // A stair outlines its merged shape (vanilla's edges), so no line runs where its boxes meet.
+        final List<float[]> edges = shapeBoxes.size() > 1 ? outlineEdgesFor(client.level, etherPos.pos(), cam) : null;
         // Color + style are user-picked (defaults: green/red outline). Style semantics match Simon Says. Never let a render
         // exception escape into the frame.
         try {
@@ -194,11 +196,11 @@ public final class EtherwarpOverlayFeature {
                     submit(context, cam, com.killer560.hub.util.EspTypes.fill(thru),
                             (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.filledBoxVertices(pose, buf, b, c[0], c[1], c[2], c[3] * 0.5f)));
                     submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
-                            (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f)));
+                            (pose, buf) -> outline(pose, buf, boxes, edges, cam, c));
                 }
                 // The box's own edges, but only those of the faces turned toward him: back edges would show through a stair's open corner.
                 default -> submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
-                        (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f)));
+                        (pose, buf) -> outline(pose, buf, boxes, edges, cam, c));
             }
         } catch (Exception e) {
             LOGGER.warn("[EtherwarpOverlay] Render failed: {}", e.toString());
@@ -226,6 +228,95 @@ public final class EtherwarpOverlayFeature {
         double k = 1.0 - TOWARDS_CAMERA;
         return new AABB(cam.x + (box.minX - cam.x) * k, cam.y + (box.minY - cam.y) * k, cam.z + (box.minZ - cam.z) * k,
                 cam.x + (box.maxX - cam.x) * k, cam.y + (box.maxY - cam.y) * k, cam.z + (box.maxZ - cam.z) * k);
+    }
+
+    private static void outline(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer buf, List<AABB> boxes,
+                                List<float[]> edges, Vec3 cam, float[] c) {
+        if (edges == null) {
+            boxes.forEach(b -> WorldRenderUtils.frontOutlineVertices(pose, buf, b, cam, c[0], c[1], c[2], 1f, 2f));
+            return;
+        }
+        float k = (float) (1 - TOWARDS_CAMERA);
+        float cx = (float) cam.x, cy = (float) cam.y, cz = (float) cam.z;
+        for (float[] e : edges) {
+            float sx = cx + (e[0] - cx) * k, sy = cy + (e[1] - cy) * k, sz = cz + (e[2] - cz) * k;
+            float ex = cx + (e[3] - cx) * k, ey = cy + (e[4] - cy) * k, ez = cz + (e[5] - cz) * k;
+            float dx = ex - sx, dy = ey - sy, dz = ez - sz;
+            buf.addVertex(pose, sx, sy, sz).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(2f);
+            buf.addVertex(pose, ex, ey, ez).setColor(c[0], c[1], c[2], 1f).setNormal(pose, dx, dy, dz).setLineWidth(2f);
+        }
+    }
+
+    /** Per block state: a multi-box shape's merged outline edges at the origin, {sx,sy,sz,ex,ey,ez, mask of the faces
+     *  it borders (bit axis*2 + (outward normal positive ? 1 : 0))}. Bounded like {@link #SHAPE_BOXES}. Render thread only. */
+    private static final java.util.Map<BlockState, List<float[]>> SHAPE_EDGES = new java.util.HashMap<>();
+
+    /** The edges of the block at {@code pos}'s merged outline shape that border a face turned toward {@code cam}
+     *  (all of them when {@code cam} is null), in world coordinates. No edge lies where two boxes of the shape meet. */
+    public static List<float[]> outlineEdgesFor(Level level, BlockPos pos, Vec3 cam) {
+        BlockState state = level.getBlockState(pos);
+        List<float[]> origin = SHAPE_EDGES.get(state);
+        if (origin == null) {
+            origin = new ArrayList<>();
+            var shape = state.getShape(level, pos);
+            List<AABB> boxes = shape.toAabbs();
+            final List<float[]> out = origin;
+            shape.forAllEdges((x1, y1, z1, x2, y2, z2) -> out.add(edgeWithFaces(boxes, x1, y1, z1, x2, y2, z2)));
+            if (SHAPE_EDGES.size() >= SHAPE_CACHE_MAX) {
+                SHAPE_EDGES.clear();
+            }
+            SHAPE_EDGES.put(state, origin);
+        }
+        double[] p = {pos.getX(), pos.getY(), pos.getZ()};
+        double[] cc = cam == null ? null : new double[]{cam.x, cam.y, cam.z};
+        List<float[]> res = new ArrayList<>(origin.size());
+        for (float[] e : origin) {
+            int mask = (int) e[6];
+            boolean front = cc == null;
+            for (int bit = 0; bit < 6 && !front; bit++) {
+                if ((mask >> bit & 1) == 0) {
+                    continue;
+                }
+                int axis = bit >> 1;
+                double plane = p[axis] + e[axis];
+                front = (bit & 1) == 1 ? cc[axis] > plane : cc[axis] < plane;
+            }
+            if (front) {
+                res.add(new float[]{(float) (p[0] + e[0]), (float) (p[1] + e[1]), (float) (p[2] + e[2]),
+                        (float) (p[0] + e[3]), (float) (p[1] + e[4]), (float) (p[2] + e[5])});
+            }
+        }
+        return res;
+    }
+
+    private static float[] edgeWithFaces(List<AABB> boxes, double x1, double y1, double z1, double x2, double y2, double z2) {
+        double[] m = {(x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2};
+        int ax = x1 != x2 ? 0 : y1 != y2 ? 1 : 2;
+        int b = (ax + 1) % 3, c = (ax + 2) % 3;
+        int mask = 0;
+        for (int o = 0; o < 2; o++) {
+            int ob = o == 0 ? b : c, other = o == 0 ? c : b;
+            for (int so = -1; so <= 1; so += 2) {
+                boolean plus = solidAt(boxes, m, ob, 1, other, so), minus = solidAt(boxes, m, ob, -1, other, so);
+                if (plus != minus) {
+                    mask |= 1 << (ob * 2 + (plus ? 0 : 1));
+                }
+            }
+        }
+        return new float[]{(float) x1, (float) y1, (float) z1, (float) x2, (float) y2, (float) z2, mask};
+    }
+
+    /** Whether the point {@code m} nudged by {@code sa} along axis {@code a} and {@code sb} along axis {@code b} is inside a box. */
+    private static boolean solidAt(List<AABB> boxes, double[] m, int a, int sa, int b, int sb) {
+        double[] q = m.clone();
+        q[a] += sa * 1e-3;
+        q[b] += sb * 1e-3;
+        for (AABB box : boxes) {
+            if (box.contains(q[0], q[1], q[2])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Per block state: the boxes of its outline shape at the origin (a stair is its steps; every other block is its bounding box once, so a cauldron, hopper or fence is one clean box, not its legs and walls).
