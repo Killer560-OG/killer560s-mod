@@ -32,6 +32,8 @@ public class BeamsSolverTab extends BaseTab {
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BEAMS, contentX, contentWidth, y, true);
         SolverEspRows.after(widgets, py -> onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
                 null, contentX, py, contentWidth, 18));
+        SolverEspRows.after(widgets, py -> onOffButton("Hide Other Highlights While Solving", cfg::isHideOtherHighlights,
+                cfg::setHideOtherHighlights, cfg::save, null, contentX, py, contentWidth, 18));
 
         return widgets;
     }

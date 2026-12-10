@@ -127,6 +127,7 @@ public final class McRender {
 
     /** Runs {@code geometry} with the pose translated into camera space and a consumer for {@code type}. */
     public static void inCameraSpace(LevelRenderContext context, RenderType type, Geometry geometry) {
+        if (com.killer560.hub.util.HighlightSuppression.hides()) return;
         PoseStack poseStack = context.poseStack();
         Vec3 cam = cameraPos(context);
         poseStack.pushPose();
@@ -159,6 +160,7 @@ public final class McRender {
                                 net.minecraft.util.FormattedCharSequence text, float x, float y, int colour,
                                 boolean shadow, PoseStack poseStack,
                                 net.minecraft.client.gui.Font.DisplayMode mode, int background, int light) {
+        if (com.killer560.hub.util.HighlightSuppression.hides()) return;
         context.submitNodeCollector().order(0).submitText(poseStack, x, y, text, shadow, mode, light, colour,
                 background, 0);
     }

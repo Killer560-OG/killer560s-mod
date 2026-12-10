@@ -56,6 +56,8 @@ public final class BeamsSolverFeature {
     /** Scans that found no creeper yet; after {@link #CREEPER_WAIT_SCANS} the nearest pair opens for good. */
     private static int creeperMisses;
     private static final int CREEPER_WAIT_SCANS = 40;
+    /** Beams through the creeper that solve the room (any four of the lit pairs). */
+    private static final int BEAMS_TO_SOLVE = 4;
     /** Most blocks sideways each lantern of the opening pair may sit from the creeper (feet and about straight above). */
     private static final double OPENING_REACH = 3.5;
 
@@ -119,6 +121,7 @@ public final class BeamsSolverFeature {
             if (!activePairs.isEmpty()) {
                 activePairs = new ArrayList<>();
             }
+            com.killer560.hub.util.HighlightSuppression.solving(false);
             lastRoomEntry = null;
             return;
         }
@@ -133,6 +136,7 @@ public final class BeamsSolverFeature {
             creeperMisses = 0;
         }
         if (current == null || !"Creeper Beams".equals(current.name)) {
+            com.killer560.hub.util.HighlightSuppression.solving(false);
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "left Creeper Beams: now in " + (current == null ? "no known room" : current.name));
             }
@@ -141,6 +145,7 @@ public final class BeamsSolverFeature {
         int[] clayAndRotation = DungeonModel.currentRoomClayAndRotation();
         Level level = client.level;
         if (clayAndRotation == null || level == null) {
+            com.killer560.hub.util.HighlightSuppression.solving(false);
             LOG.room("wait", "in Creeper Beams but not solving: clay/rotation known=" + (clayAndRotation != null)
                     + " level=" + (level != null) + " - waiting for the map to resolve the room");
             return;
@@ -155,23 +160,32 @@ public final class BeamsSolverFeature {
 
     private static void rescan(Level level, int[] clayAndRotation) {
         if (com.killer560.hub.cheatutils.SecretAuraFeature.puzzleDone("Creeper Beams")) {
-            activePairs = new ArrayList<>();
+            finish();
             return;
         }
         List<ActivePair> found = new ArrayList<>();
+        int joined = 0;
         for (int i = 0; i < CANDIDATES.size(); i++) {
             CandidatePair candidate = CANDIDATES.get(i);
             BlockPos a = realPos(candidate.x1(), candidate.y1(), candidate.z1(), clayAndRotation);
             BlockPos b = realPos(candidate.x2(), candidate.y2(), candidate.z2(), clayAndRotation);
             boolean litA = level.getBlockState(a).is(Blocks.SEA_LANTERN);
             boolean litB = level.getBlockState(b).is(Blocks.SEA_LANTERN);
-            if (litA && litB) {
+            if (!litA && !litB && usedUp(level, a) && usedUp(level, b)) {
+                joined++;
+            } else if (litA && litB) {
                 found.add(new ActivePair(a, b, -1, false, i));
             } else if (litA != litB && (usedUp(level, a) || usedUp(level, b))) {
                 // Misaligned: one lantern of this pair was used up with the wrong partner while its right partner is still lit. Red box and line.
                 found.add(new ActivePair(a, b, -1, true, i));
             }
         }
+        // The fourth joined pair solves the room: the tab list says so only a moment later, and the other lit pairs stay lit.
+        if (joined >= BEAMS_TO_SOLVE) {
+            finish();
+            return;
+        }
+        com.killer560.hub.util.HighlightSuppression.solving(BeamsSolverConfig.getInstance().isHideOtherHighlights());
         // A pair that is no longer lit is done (or was never lit): free its color for a pair seen later.
         java.util.Set<Integer> live = new java.util.HashSet<>();
         for (ActivePair p : found) {
@@ -194,6 +208,12 @@ public final class BeamsSolverFeature {
             if (creeperFeet == null && ++creeperMisses >= CREEPER_WAIT_SCANS) openingUsed = true;
         }
         logScan(found);
+    }
+
+    /** The room is solved: nothing drawn, and the other highlights come back. */
+    private static void finish() {
+        activePairs = new ArrayList<>();
+        com.killer560.hub.util.HighlightSuppression.solving(false);
     }
 
     /** The palette color for a candidate pair: the one it already holds, else the first no other live pair holds. */

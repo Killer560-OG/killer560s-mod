@@ -53,6 +53,8 @@ public final class FeatureBits {
     }
 
     /** A gated setting changed (or a config was reloaded): the bits are recomputed before the next gated call. */
+    public static String name(int id) { return names[id]; }
+
     public static void changed() { dirty = true; }
 
     /** Whether the listener behind bit {@code id} may do anything. One field read and one array read when clean. */

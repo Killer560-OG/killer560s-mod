@@ -141,12 +141,18 @@ public final class FeatureGuard {
             int bit, net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures listener) {
         var inner = com.killer560.hub.perfprobe.PerfProbe.wrapListener(
                 net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures.class, listener);
+        boolean kept = HighlightSuppression.isKept(FeatureBits.name(bit));
         return context -> {
             if (!FeatureBits.on(bit)) {
                 FeatureBits.skipped(bit);
                 return;
             }
-            inner.afterTranslucentFeatures(context);
+            if (kept) HighlightSuppression.keep(true);
+            try {
+                inner.afterTranslucentFeatures(context);
+            } finally {
+                if (kept) HighlightSuppression.keep(false);
+            }
         };
     }
 
@@ -157,6 +163,7 @@ public final class FeatureGuard {
         var inner = com.killer560.hub.perfprobe.PerfProbe.wrapListener(
                 net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentFeatures.class, listener);
         boolean[] ranOn = {true};
+        boolean kept = HighlightSuppression.isKept(FeatureBits.name(bit));
         return context -> {
             if (!FeatureBits.on(bit)) {
                 if (!ranOn[0]) {
@@ -167,7 +174,12 @@ public final class FeatureGuard {
             } else {
                 ranOn[0] = true;
             }
-            inner.afterTranslucentFeatures(context);
+            if (kept) HighlightSuppression.keep(true);
+            try {
+                inner.afterTranslucentFeatures(context);
+            } finally {
+                if (kept) HighlightSuppression.keep(false);
+            }
         };
     }
 
@@ -200,12 +212,18 @@ public final class FeatureGuard {
             int bit, net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentTerrain listener) {
         var inner = com.killer560.hub.perfprobe.PerfProbe.wrapListener(
                 net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.AfterTranslucentTerrain.class, listener);
+        boolean kept = HighlightSuppression.isKept(FeatureBits.name(bit));
         return context -> {
             if (!FeatureBits.on(bit)) {
                 FeatureBits.skipped(bit);
                 return;
             }
-            inner.afterTranslucentTerrain(context);
+            if (kept) HighlightSuppression.keep(true);
+            try {
+                inner.afterTranslucentTerrain(context);
+            } finally {
+                if (kept) HighlightSuppression.keep(false);
+            }
         };
     }
 

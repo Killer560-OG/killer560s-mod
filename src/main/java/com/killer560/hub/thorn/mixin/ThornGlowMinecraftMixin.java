@@ -14,7 +14,7 @@ public abstract class ThornGlowMinecraftMixin {
 
     @Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$thornGlow(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (ThornEspFeature.shouldGlow(entity)) {
+        if (!com.killer560.hub.util.HighlightSuppression.hides() && ThornEspFeature.shouldGlow(entity)) {
             cir.setReturnValue(true);
         }
     }
