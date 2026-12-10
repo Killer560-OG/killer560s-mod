@@ -56,6 +56,7 @@ Problem, then fix; verified only. Part of the GUI lessons: [LESSONS-GUI.md](LESS
 - **A mod-menu tab's buttons act on the config object they were built with.** Health and Mana Bars' lambdas capture
   `PlayerStatsConfig.getInstance()`, and `PlayerStatsConfig.load()` (a profile apply) replaces the instance, so until the tab
   rebuilds a press changes the old object (testkit 893: Bar Style "did nothing" after a reload).
+- **The drawer never shows a card's single switch row** (offbanner-1209): `ModScreen.buildContent` drops the row `masterToggles` names when it is alone on its line, and while the feature is off adds the `PaintedPanel` banner ("OFF: these settings do nothing") and a Turn on button (`pressDrawerMaster`) and lists the built rows in the pane's `dimmed` set (drawn at 40% through `MenuAnim.pushFade`, still clickable). Several independent switches (Dungeon Queue) stay as rows; their banner shows only while all are off and they are not dimmed. A testkit case that pressed a drawer's switch row presses `pressDrawerMaster` or Turn on instead; off-screen builds (`buildWidgets`, `FeatureCards`, search) still have the row. A tab that returns early while off shows only the banner.
 - **A drawer can leave out its card's switch row.** `InventoryThemeTab` builds the switch but never adds it to the widget
   list and returns it from `masterToggle`/`masterToggles`, so the card and the drawer title still flip the setting
   (killer560: "if the setting itself is on then that is on"). Nothing reading a drawer's first row may assume it is the switch.

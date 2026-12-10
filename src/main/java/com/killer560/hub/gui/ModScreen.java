@@ -945,10 +945,37 @@ public class ModScreen extends Screen {
             widenLoneRows(built, contentX, contentW);
         }
         widgets.addAll(built);
+        java.util.Set<AbstractWidget> dimmed = java.util.Set.of();
+        AbstractWidget banner = null;
+        SettingsButtonWidget dropped = null;
         if (openFeature == tab) {
             drawerMaster = MasterSwitch.of(tab.masterToggles(built));
             if (drawerMaster != null) {
                 FeatureCards.setKnownState(tab, drawerMaster.isOn());
+                List<SettingsButtonWidget> parts = drawerMaster.parts();
+                if (parts.size() == 1 && aloneOnLine(parts.get(0), widgets)) {
+                    dropped = parts.get(0);
+                    dropRow(widgets, dropped);
+                }
+                if (!drawerMaster.isOn()) {
+                    dimmed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+                    for (AbstractWidget w : built) {
+                        if (!parts.contains(w)) {
+                            dimmed.add(w);
+                        }
+                    }
+                    for (AbstractWidget w : widgets) {
+                        if (w.getY() >= startY) {
+                            w.setY(w.getY() + BANNER_PITCH);
+                        }
+                    }
+                    banner = offBanner(startY);
+                    widgets.add(0, banner);
+                    AbstractWidget turnOn = SettingsButtonWidget.builder(Component.literal("Turn on"), b -> pressDrawerMaster())
+                            .primary().bounds(contentX + contentW - 62, startY + 2, 58, BANNER_H - 4).build();
+                    SettingTooltips.scope(turnOn, tab.name);
+                    widgets.add(1, turnOn);
+                }
                 // Every module's toggle key, as the drawer's very last row: ModuleKeybinds.
                 int bottom = bottomOf(widgets, startY, true);
                 AbstractWidget keyRow = ModuleKeybinds.row(id(tab), contentX, bottom + 8, contentW);
@@ -961,13 +988,20 @@ public class ModScreen extends Screen {
             String want = pendingFocusLabel.toLowerCase(Locale.ROOT);
             boolean found = false;
             for (AbstractWidget w : widgets) {
-                if (label(w).toLowerCase(Locale.ROOT).contains(want)) {
+                if (w != banner && label(w).toLowerCase(Locale.ROOT).contains(want)) {
                     scrollOffset = Math.max(0, w.getY() - contentY - 24);
                     flashWidget = w;
                     flashUntil = System.currentTimeMillis() + 1600;
                     found = true;
                     break;
                 }
+            }
+            if (!found && dropped != null && label(dropped).toLowerCase(Locale.ROOT).contains(want)) {
+                // The card's own switch, now the drawer's: show the banner if there is one.
+                scrollOffset = 0;
+                flashWidget = banner;
+                flashUntil = System.currentTimeMillis() + 1600;
+                found = true;
             }
             if (!found && !focusRetried) {
                 // A setting found by search can sit in a closed Advanced section: open it (its own saved flag) and look
@@ -998,7 +1032,55 @@ public class ModScreen extends Screen {
         }
         // The pane reaches 4 units above the first row, so a row scrolled to the very top is clear of the clip edge.
         contentPane = new ScrollingContentPane(contentX - 4, contentY - 4, contentW + 8, visibleContentHeight + 4, widgets);
+        contentPane.dimmed = dimmed;
         this.addRenderableWidget(contentPane);
+    }
+
+    /** The OFF banner's height and the room it takes above the rows (the standard row pitch). */
+    static final int BANNER_H = 20;
+    private static final int BANNER_PITCH = 24;
+    /** How strongly the rows of an OFF feature are drawn (they stay usable). */
+    private static final float OFF_ROW_FADE = 0.4f;
+    public static final String BANNER_TEXT = "OFF: these settings do nothing";
+
+    /** The banner across the top of an OFF feature's drawer; the Turn on button is placed on it. */
+    private AbstractWidget offBanner(int y) {
+        return new PaintedPanel(contentX, y, contentW, BANNER_H, Component.literal(BANNER_TEXT), (g, x, by, w, h, hov) -> {
+            GuiRects r = GuiRects.begin(g);
+            r.fill(x, by, x + w, by + h, MenuStyle.RED_BAND);
+            r.outline(x, by, w, h, MenuStyle.RED);
+            r.submit();
+            g.text(font, BANNER_TEXT, x + 7, by + (h - 8) / 2, MenuStyle.RED_TITLE, MenuStyle.TEXT_SHADOW);
+        });
+    }
+
+    /** Whether nothing else shares {@code row}'s line. */
+    private static boolean aloneOnLine(AbstractWidget row, List<AbstractWidget> widgets) {
+        for (AbstractWidget w : widgets) {
+            if (w != row && w.visible && w.getY() < row.getY() + row.getHeight() && w.getY() + w.getHeight() > row.getY()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Takes {@code row} out (the drawer's switch stands for it) and closes its gap. */
+    private static void dropRow(List<AbstractWidget> widgets, AbstractWidget row) {
+        widgets.remove(row);
+        int below = Integer.MAX_VALUE;
+        for (AbstractWidget w : widgets) {
+            if (w.getY() >= row.getY() + row.getHeight()) {
+                below = Math.min(below, w.getY());
+            }
+        }
+        if (below == Integer.MAX_VALUE) {
+            return;
+        }
+        for (AbstractWidget w : widgets) {
+            if (w.getY() >= below) {
+                w.setY(w.getY() - (below - row.getY()));
+            }
+        }
     }
 
     private static int bottomOf(List<AbstractWidget> widgets, int floor, boolean visibleOnly) {
@@ -3365,6 +3447,8 @@ public class ModScreen extends Screen {
         int drawDy;
         float alpha = 1f;
         int clipRight = Integer.MAX_VALUE;
+        /** Rows of an OFF feature, drawn faded but still live. */
+        java.util.Set<AbstractWidget> dimmed = java.util.Set.of();
 
         ScrollingContentPane(int x, int y, int width, int height, List<AbstractWidget> children) {
             super(x, y, width, height, Component.empty());
@@ -3417,10 +3501,16 @@ public class ModScreen extends Screen {
                     if (child.getY() + child.getHeight() <= top || child.getY() >= bottom) {
                         continue;
                     }
-                    if (child instanceof StringWidget s && drawString(graphics, s)) {
-                        continue;
+                    float rowFade = dimmed.contains(child) ? MenuAnim.pushFade(OFF_ROW_FADE) : -1f;
+                    try {
+                        if (!(child instanceof StringWidget s && drawString(graphics, s))) {
+                            child.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                        }
+                    } finally {
+                        if (rowFade >= 0f) {
+                            MenuAnim.popFade(rowFade);
+                        }
                     }
-                    child.extractRenderState(graphics, mouseX, mouseY, partialTick);
                 }
             } finally {
                 // Must run even if a child's render throws, or the rest of the frame inherits this clip.

@@ -215,7 +215,7 @@ gets its owner card in `gui/SearchCommands` (by name, by the handler's class or 
 1102-ui-search-commands walks the live dispatcher and fails on any mod command with neither (killer560, 2026-11-02: "i search
 invsort and the inventory sorter doesnt show up even tho it is the command"). A README name that is not a card name gets a
 `SearchAliases` entry (1102-ui-search-readme searches every one).
-Inside a tab the feature's on/off switch is the first row. A tab that is really several features side by side (Dungeon Queue)
+Inside a tab the feature's on/off switch is still BUILT as the first row (search, card and tests read it), but the drawer no longer SHOWS it (offbanner-1209, killer560 12-09: "I want an option on the setting card to toggle like there is in the top right, but inside the card i want a better way of someone realizing if they didnt actually turn a setting on or off"): `ModScreen.buildContent` drops a single master row and, while the feature is OFF, puts a red "OFF: these settings do nothing" banner with a Turn on button on top and draws the rows dimmed (still usable); the drawer's top-right switch is the one switch. A tab that is really several features side by side (Dungeon Queue)
 has no switch over the whole: each feature keeps its own, and the tab lists them in `BaseTab.masterToggles` so the card
 (`gui/MasterSwitch`) is ON while any is on and OFF only when all are; never add a "X as a whole" row that gates independent
 switches (the 2026-10-13 ones were removed 2026-10-14, files with the old key OFF load with every part OFF). Testkit 515-518.
@@ -332,6 +332,7 @@ RotationPlace / Hitboxes, only behind a logged no-look click (docs/AP3.md, ap3au
 - Parallel agents work in their own worktrees, commit by file name, do not push and do not ship (the train does). Cherry-picks onto `release-1019`
   conflict when the branch was based on an older commit: rebase the agent's branch first.
 - Trap rooms (New Trap, Old Trap) are not functional yet; leave them out of tests until the owner says otherwise.
+- A SHARED MENU LAYOUT CHANGE MOVES NO MARKS (killer560, 2026-12-09: "do not make every one of my settings untested once you make that header change"): km-scripts/untestmarks.py already maps gui/, util/, hud/ and other shared packages to no tab; a commit whose message carries a line `Marks: none` maps to no tab whatever it touches (offbanner-1209). Use it only for a layout or styling change that alters no feature's logic.
 - The `/trades` menu is a container titled "Trades"; Auto Sell's default title pattern matches "sell" or "trade", and a
   saved old pattern is migrated on load.
 - A Shadow Assassin leap blocks right-click on the main server; a route waiting on a chest click must retry on a real
