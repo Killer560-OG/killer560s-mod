@@ -8,7 +8,7 @@ import java.util.Locale;
 /**
  * The browse page's search, filters and sort. Local to the menu: it only reorders and hides what the relay sent.
  * Search needs every word in the leader's name, activity or note; "I meet" hides parties whose checked requirements he
- * is under (an unknown one is not held against it); Hide full drops parties at their size limit; a missing PB
+ * is under (an unknown one is not held against it); a missing PB
  * requirement sorts as the easiest.
  */
 public final class LfgFilter {
@@ -57,16 +57,13 @@ public final class LfgFilter {
     }
 
     public static List<LfgListing> apply(List<LfgListing> all, String query, String activity, boolean meetsOnly,
-                                         boolean hideFull, Sort sort, String self) {
+                                         Sort sort, String self) {
         List<LfgListing> out = new ArrayList<>();
         for (LfgListing l : all) {
             if (!matches(l, query)) {
                 continue;
             }
             if (activity != null && !activity.isEmpty() && !activity.equals(l.activity())) {
-                continue;
-            }
-            if (hideFull && l.size() >= l.max()) {
                 continue;
             }
             if (meetsOnly && LfgRequirements.anyUnmet(LfgRequirements.check(l.category(), l.activity(), l.reqs(), self))) {

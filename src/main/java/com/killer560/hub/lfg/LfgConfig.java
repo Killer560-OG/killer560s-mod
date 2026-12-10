@@ -49,7 +49,6 @@ public final class LfgConfig {
     /** The browse page's sort and filters (local to the menu; the relay never sees them). */
     private LfgFilter.Sort sort = LfgFilter.Sort.NEWEST;
     private boolean meetsOnly = false;
-    private boolean hideFull = true;
     /** The activity filter inside a category ("" = any), e.g. "F7" on the Dungeons page. */
     private final Map<LfgCategory, String> activityFilter = new EnumMap<>(LfgCategory.class);
     private final Map<LfgCategory, Draft> drafts = new EnumMap<>(LfgCategory.class);
@@ -79,7 +78,6 @@ public final class LfgConfig {
                 cfg.autoAcceptRequests = ConfigJson.getBool(obj, "autoAcceptRequests", true);
                 cfg.sort = LfgFilter.Sort.fromId(ConfigJson.getString(obj, "sort", "newest"));
                 cfg.meetsOnly = ConfigJson.getBool(obj, "meetsOnly", false);
-                cfg.hideFull = ConfigJson.getBool(obj, "hideFull", true);
                 JsonObject af = ConfigJson.getObject(obj, "activityFilter");
                 if (af != null) {
                     for (LfgCategory c : LfgCategory.values()) {
@@ -134,7 +132,6 @@ public final class LfgConfig {
             obj.addProperty("autoAcceptRequests", autoAcceptRequests);
             obj.addProperty("sort", sort.id);
             obj.addProperty("meetsOnly", meetsOnly);
-            obj.addProperty("hideFull", hideFull);
             JsonObject af = new JsonObject();
             activityFilter.forEach((c, a) -> af.addProperty(c.id, a));
             obj.add("activityFilter", af);
@@ -222,14 +219,6 @@ public final class LfgConfig {
 
     public void setMeetsOnly(boolean meetsOnly) {
         this.meetsOnly = meetsOnly;
-    }
-
-    public boolean isHideFull() {
-        return hideFull;
-    }
-
-    public void setHideFull(boolean hideFull) {
-        this.hideFull = hideFull;
     }
 
     /** The activity filter for one category, "" for any. */

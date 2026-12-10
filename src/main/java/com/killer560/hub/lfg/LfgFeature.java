@@ -519,7 +519,7 @@ public final class LfgFeature {
     static void onListings(LfgCategory tab, JsonObject body) {
         JsonArray arr = body.has("listings") && body.get("listings").isJsonArray() ? body.getAsJsonArray("listings") : new JsonArray();
         LISTINGS.put(tab, arr.asList().stream().filter(JsonElement::isJsonObject).map(e -> LfgListing.parse(e.getAsJsonObject()))
-                .filter(l -> l != null && (tab == null || l.category() == tab)).limit(200)
+                .filter(l -> l != null && l.size() < l.max() && (tab == null || l.category() == tab)).limit(200)
                 .collect(java.util.stream.Collectors.toCollection(ArrayList::new)));
         changed(null);
     }

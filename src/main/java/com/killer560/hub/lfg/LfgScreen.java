@@ -189,7 +189,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         });
         addRenderableWidget(searchBox);
         boolean floors = tab.activities.size() > 1;
-        int n = floors ? 4 : 3;
+        int n = floors ? 3 : 2;
         int x = listX + searchW + 4;
         int w = (listX + listW - x - (n - 1) * 4) / n;
         // Drop-downs he picks from, not buttons that step.
@@ -211,15 +211,6 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
                 new DropdownWidget.Option<>(true, "Show: only parties that meet my requirements", "Reqs I meet")),
                 cfg.isMeetsOnly(), next -> {
                     cfg.setMeetsOnly(next);
-                    cfg.save();
-                    filtersChanged();
-                }).within(this.width, this.height));
-        x += w + 4;
-        addRenderableWidget(DropdownWidget.of(x, y, w, 18, List.of(
-                new DropdownWidget.Option<>(false, "Show: full parties too", "Full: shown"),
-                new DropdownWidget.Option<>(true, "Show: hide full parties", "Full: hidden")),
-                cfg.isHideFull(), next -> {
-                    cfg.setHideFull(next);
                     cfg.save();
                     filtersChanged();
                 }).within(this.width, this.height));
@@ -246,7 +237,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
     private List<LfgListing> filtered() {
         LfgConfig cfg = LfgConfig.getInstance();
         return LfgFilter.apply(LfgFeature.listings(tab), query, cfg.getActivityFilter(tab), cfg.isMeetsOnly(),
-                cfg.isHideFull(), cfg.getSort(), selfName());
+                cfg.getSort(), selfName());
     }
 
     /** Rebuilds only the rows (so the search box keeps its focus while he types). */
