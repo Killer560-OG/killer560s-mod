@@ -47,7 +47,15 @@ final class LocalPlanner {
      * a soul is in reach from: one block off may be out of reach).
      */
     static List<BlockPos> plan(Level level, BlockPos start, List<BlockPos> goals, double jumpHeight, boolean exact) {
+        return plan(level, start, goals, jumpHeight, exact, RADIUS, HEIGHT, MAX_EXPANSIONS);
+    }
+
+    /** As above with a wider box and expansion budget, for one long walk (Auto Livid to its mid spot). */
+    static List<BlockPos> plan(Level level, BlockPos start, List<BlockPos> goals, double jumpHeight, boolean exact,
+                               int radius, int height, int maxExpansions) {
         if (goals.isEmpty()) return List.of();
+        planRadius = radius;
+        planHeight = height;
         int maxUp = Math.max(1, (int) Math.floor(jumpHeight - 0.05));
         planJump = jumpHeight;
         PriorityQueue<double[]> open = new PriorityQueue<>((a, b) -> Double.compare(a[0], b[0]));
@@ -57,7 +65,7 @@ final class LocalPlanner {
         cost.put(startKey, 0.0);
         open.add(new double[]{heuristic(start, goals), startKey});
         int expansions = 0;
-        while (!open.isEmpty() && expansions < MAX_EXPANSIONS) {
+        while (!open.isEmpty() && expansions < maxExpansions) {
             double[] top = open.poll();
             long key = (long) top[1];
             BlockPos at = BlockPos.of(key);
@@ -198,6 +206,8 @@ final class LocalPlanner {
 
     /** The jump height of the plan being made (one plan at a time, on the render thread). */
     private static double planJump = 1.25;
+    private static int planRadius = RADIUS;
+    private static int planHeight = HEIGHT;
 
     /** Where his feet are standing in this cell: on a low block its top, on a fence or wall below it 0.5 above the cell. */
     static double feetHeight(Level level, BlockPos c) {
@@ -212,8 +222,8 @@ final class LocalPlanner {
     }
 
     private static boolean inBounds(BlockPos p, BlockPos origin) {
-        return Math.abs(p.getX() - origin.getX()) <= RADIUS && Math.abs(p.getZ() - origin.getZ()) <= RADIUS
-                && Math.abs(p.getY() - origin.getY()) <= HEIGHT;
+        return Math.abs(p.getX() - origin.getX()) <= planRadius && Math.abs(p.getZ() - origin.getZ()) <= planRadius
+                && Math.abs(p.getY() - origin.getY()) <= planHeight;
     }
 
     /** A place he can be: room for the body, and something holding him there. A LOW block in the feet cell (collision no taller than {@link #LOW_TOP}: slab, carpet, snow layers) is a floor he stands ON, not a wall. */

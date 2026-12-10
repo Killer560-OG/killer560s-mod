@@ -79,6 +79,7 @@ public final class ShortWalk {
     /** His tick count when the client last answered a server teleport, and whether this walk has pressed a key yet. */
     private static int teleportTick = Integer.MIN_VALUE;
     private static boolean pressed;
+    private static boolean reminderWait;
     /** Testkit counters. */
     private static int walksStarted;
     private static int teleportHolds;
@@ -94,9 +95,16 @@ public final class ShortWalk {
     }
 
     public static Plan plan(Level level, LocalPlayer player, BlockPos goalFeet, Predicate<Vec3> doneAt) {
+        return plan(level, player, goalFeet, doneAt, false);
+    }
+
+    /** {@code far}: a wider search box (64 blocks, 32 up or down) for one long walk, tried only after the normal one found none. */
+    public static Plan plan(Level level, LocalPlayer player, BlockPos goalFeet, Predicate<Vec3> doneAt, boolean far) {
         double jumpH = WalkTerrain.jumpHeight(player);
         BlockPos start = BlockPos.containing(player.getX(), player.getY() + 0.01, player.getZ());
-        List<BlockPos> cells = LocalPlanner.plan(level, start, List.of(goalFeet), jumpH);
+        List<BlockPos> cells = far
+                ? LocalPlanner.plan(level, start, List.of(goalFeet), jumpH, false, 64, 32, 40_000)
+                : LocalPlanner.plan(level, start, List.of(goalFeet), jumpH);
         if (cells.isEmpty()) return null;
         List<BlockPos> withGoal = new ArrayList<>(cells);
         if (!withGoal.get(withGoal.size() - 1).equals(goalFeet) && LocalPlanner.cell(level, goalFeet)) {
@@ -142,6 +150,12 @@ public final class ShortWalk {
 
     /** {@code sprint} false: the walk never sprints (a sprint key released in a tick he attacks draws GrimAC Simulation). */
     public static void start(Plan plan, String who, boolean sprint) {
+        start(plan, who, sprint, false);
+    }
+
+    /** {@code waitReminder}: the first key waits out the tick that resends his standing position (GrimAC Simulation .196 on a sprint step that lands on it, about 1 walk start in 20). */
+    public static void start(Plan plan, String who, boolean sprint, boolean waitReminder) {
+        reminderWait = waitReminder;
         sprintAllowed = sprint;
         active = plan;
         owner = who;
@@ -206,6 +220,9 @@ public final class ShortWalk {
         if (!pressed && player.tickCount == teleportTick) {
             // The first keys and turn wait out the tick that answers a teleport (sprinting off the new spot draws Simulation).
             teleportHolds++;
+            return Status.WALKING;
+        }
+        if (!pressed && reminderWait && ((com.killer560.hub.util.mixin.BlinkReminderAccessor) player).killer560$positionReminder() >= 19) {
             return Status.WALKING;
         }
         pressed = true;

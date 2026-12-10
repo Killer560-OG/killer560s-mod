@@ -50,6 +50,8 @@ public final class AutoM5Feature {
     private static final int CHANNEL_TICKS = 60;
     /** A swap or a cast that cannot go for this long is given up (the fight still runs). */
     private static final int STEP_BUDGET_TICKS = 40;
+    /** Ticks without a real Livid before the run ends: the server replaces its entities, and the solver finds the new one within 10. */
+    private static final int GONE_TICKS = 60;
     private static final String ICE_SPRAY = "ICE_SPRAY_WAND";
     /** The wand's 5 s cooldown. */
     private static final int ICE_COOLDOWN_TICKS = 100;
@@ -70,6 +72,10 @@ public final class AutoM5Feature {
     private static long ticks;
     private static long nextHitTick;
     private static boolean sawLivid;
+    private static int goneFor;
+    private static BlockPos midGoal;
+    private static int walkRetries;
+    private static boolean reachWarned;
     /** Testkit readouts. */
     private static int runs;
     private static int casts;
@@ -153,24 +159,39 @@ public final class AutoM5Feature {
         loadoutAsked = false;
         cast = false;
         sawLivid = false;
+        goneFor = 0;
+        walkRetries = 0;
+        reachWarned = false;
         ragSlot = backSlot = wandSlot = -1;
         ModChat.log("[Auto Livid] started");
         if (cfg.getM5Mode() == LividSolverConfig.M5Mode.DEBUFF_ONLY) {
             phase = Phase.FIGHT;
             return;
         }
-        BlockPos mid = cfg.isM5Mid() ? cfg.getM5MidSpot() : null;
-        ShortWalk.Plan plan = mid == null ? null : ShortWalk.plan(client.level, player, mid, null);
-        if (plan != null) {
-            ShortWalk.start(plan, "Auto Livid");
-            walks++;
-            phase = Phase.WALK;
-        } else {
-            if (mid != null) {
-                ModChat.log("[Auto Livid] no way on foot to mid");
-            }
+        midGoal = cfg.isM5Mid() ? cfg.getM5MidSpot() : null;
+        if (!startWalk(client, player)) {
+            ModChat.log(midGoal == null ? "[Auto Livid] no mid spot to walk to, fighting from here"
+                    : "[Auto Livid] no way on foot to mid, fighting from here");
             phase = Phase.LOADOUT;
         }
+    }
+
+    /** Plans and starts the walk to the mid spot; the wide search box only when the normal one finds no way. */
+    private static boolean startWalk(Minecraft client, LocalPlayer player) {
+        if (midGoal == null) {
+            return false;
+        }
+        ShortWalk.Plan plan = ShortWalk.plan(client.level, player, midGoal, null);
+        if (plan == null) {
+            plan = ShortWalk.plan(client.level, player, midGoal, null, true);
+        }
+        if (plan == null) {
+            return false;
+        }
+        ShortWalk.start(plan, "Auto Livid", true, true);
+        walks++;
+        phase = Phase.WALK;
+        return true;
     }
 
     private static void walk(Minecraft client, LocalPlayer player) {
@@ -179,15 +200,21 @@ public final class AutoM5Feature {
         if (status == ShortWalk.Status.WALKING) {
             return;
         }
+        String name = status.name().toLowerCase(java.util.Locale.ROOT);
+        Activities.stop("shortwalk", "Auto Livid " + name);
         if (status != ShortWalk.Status.ARRIVED) {
-            ModChat.log("[Auto Livid] walk to mid ended: " + status.name().toLowerCase(java.util.Locale.ROOT));
+            if (walkRetries++ < 2 && startWalk(client, player)) {
+                ModChat.log("[Auto Livid] walk to mid " + name + ", planned again from here");
+                return;
+            }
+            ModChat.log("[Auto Livid] walk to mid ended: " + name + ", fighting from here");
         }
-        Activities.stop("shortwalk", "Auto Livid " + status.name().toLowerCase(java.util.Locale.ROOT));
         next(Phase.LOADOUT);
     }
 
     private static void loadout(Minecraft client, LividSolverConfig cfg) {
         if (!cfg.isM5ArmorSwap()) {
+            ModChat.log("[Auto Livid] armor swap is off, skipped");
             next(Phase.BUFF);
         } else if (!loadoutAsked) {
             loadoutAsked = true;
@@ -203,6 +230,7 @@ public final class AutoM5Feature {
 
     private static void buff(Minecraft client, LocalPlayer player, LividSolverConfig cfg, int invuln) {
         if (!cfg.isM5Buff()) {
+            ModChat.log("[Auto Livid] Ragnarock is off, skipped");
             next(Phase.FIGHT);
             return;
         }
@@ -269,12 +297,18 @@ public final class AutoM5Feature {
         Entity livid = LividSolverFeature.realLivid();
         if (livid == null) {
             AIM.tick(client, null, null, false);
-            if (sawLivid && !(debuff && swapBackPending(client, player))) {
+            if (sawLivid && ++goneFor > GONE_TICKS && !(debuff && swapBackPending(client, player))) {
                 end(client, "Livid gone");
             }
             return;
         }
         sawLivid = true;
+        goneFor = 0;
+        double reachTo = debuff ? ICE_RANGE : com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
+        if (!reachWarned && BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > reachTo * reachTo) {
+            reachWarned = true;
+            ModChat.log("[Auto Livid] Livid is out of reach from here");
+        }
         if (debuff || cfg.isM5Aim()) {
             AIM.setSlowness(0.3 + (cfg.getM5Smoothing() - 1) * (3.7 / 9.0));
             Vec3 point = cfg.isM5AimHead() ? livid.getEyePosition() : livid.getBoundingBox().getCenter();
@@ -284,7 +318,7 @@ public final class AutoM5Feature {
             iceSpray(client, player, livid, invuln);
             return;
         }
-        if (!cfg.isM5Kill() || invuln > 0 || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
+        if (!cfg.isM5Kill() || invuln > 0 || player.isSprinting() || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || !(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid) {
             return;
         }
