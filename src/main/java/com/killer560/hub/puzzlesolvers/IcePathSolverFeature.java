@@ -65,6 +65,13 @@ public final class IcePathSolverFeature {
 
     public static boolean isSilverfishMoving() { return moving; }
 
+    /** Hide Silverfish: the tracked silverfish is not drawn while its hitbox is, render only (the entity stays for every scan). */
+    public static boolean shouldHideEntity(net.minecraft.world.entity.Entity entity) {
+        if (entity != silverfish || entity == null) return false;
+        IcePathSolverConfig cfg = IcePathSolverConfig.getInstance();
+        return cfg.isEnabled() && cfg.isShowHitbox() && cfg.isHideSilverfish();
+    }
+
     private static void tick(Minecraft client) { tickInner(client); }
 
     /** One line per reason, per room, so a solver that draws nothing says why. */
@@ -256,9 +263,15 @@ public final class IcePathSolverFeature {
         if (fish != null && !fish.isRemoved() && IcePathSolverConfig.getInstance().isShowHitbox()) {
             float partial = Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false);
             int c = com.killer560.hub.gui.ThemeAccent.accent(0xFFFF8A1F);
-            SolverEspRender.renderOutlineBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 2, context,
-                    fish.getBoundingBox().move(fish.getPosition(partial).subtract(fish.position())),
-                    (c >> 16 & 0xFF) / 255f, (c >> 8 & 0xFF) / 255f, (c & 0xFF) / 255f, 1f, 2f);
+            net.minecraft.world.phys.AABB box = fish.getBoundingBox().move(fish.getPosition(partial).subtract(fish.position()));
+            float r = (c >> 16 & 0xFF) / 255f, g = (c >> 8 & 0xFF) / 255f, b = (c & 0xFF) / 255f;
+            IcePathSolverConfig.HitboxStyle style = IcePathSolverConfig.getInstance().getHitboxStyle();
+            if (style.fills()) {
+                SolverEspRender.renderFilledBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 2, context, box, r, g, b, 0.35f);
+            }
+            if (style.outlines()) {
+                SolverEspRender.renderOutlineBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_PATH, 2, context, box, r, g, b, 1f, 2f);
+            }
         }
         List<Vec3> points = path;
         if (points.isEmpty()) return;

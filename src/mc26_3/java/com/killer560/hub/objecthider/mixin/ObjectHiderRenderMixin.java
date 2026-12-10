@@ -21,7 +21,8 @@ public abstract class ObjectHiderRenderMixin {
                                                         double camZ, float partialTick,
                                                         CallbackInfoReturnable<Boolean> cir) {
         if (ObjectHiderFeature.shouldHideEntity(entity) || com.killer560.hub.boss.LividSolverFeature.shouldHideEntity(entity)
-                || com.killer560.hub.mobesp.GhostMobs.hidden(entity)) {
+                || com.killer560.hub.mobesp.GhostMobs.hidden(entity)
+                || com.killer560.hub.puzzlesolvers.IcePathSolverFeature.shouldHideEntity(entity)) {
             cir.setReturnValue(false);
         }
     }

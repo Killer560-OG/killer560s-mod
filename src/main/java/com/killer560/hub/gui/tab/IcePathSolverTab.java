@@ -1,7 +1,9 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.puzzlesolvers.IcePathSolverConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +32,18 @@ public class IcePathSolverTab extends BaseTab {
                 null, contentX, py, contentWidth, 18));
         SolverEspRows.after(widgets, py -> onOffButton("Show Silverfish Hitbox", cfg::isShowHitbox, cfg::setShowHitbox, cfg::save,
                 null, contentX, py, contentWidth, 18));
+        SolverEspRows.after(widgets, py -> SettingsButtonWidget.cycling(styleText(cfg), (btn, dir) -> {
+            cfg.setHitboxStyle(SettingsButtonWidget.step(cfg.getHitboxStyle(), dir));
+            cfg.save();
+            btn.setMessage(styleText(cfg));
+        }).bounds(contentX, py, contentWidth, 18).build());
+        SolverEspRows.after(widgets, py -> onOffButton("Hide Silverfish", cfg::isHideSilverfish, cfg::setHideSilverfish, cfg::save,
+                null, contentX, py, contentWidth, 18));
 
         return widgets;
+    }
+
+    private static Component styleText(IcePathSolverConfig cfg) {
+        return Component.literal("Silverfish Hitbox Style: §6" + cfg.getHitboxStyle().label);
     }
 }

@@ -1598,6 +1598,8 @@ final class SettingTooltipsData {
         d.put("tic tac toe solver/highlight style", "Whether the Tic Tac Toe square to click is drawn as an outline or filled in.");
         d.put("ice path solver", "Draws the shortest path for pushing the silverfish to the exit.");
         d.put("outline next stop", "Outlines where the silverfish should stop next on the ice path.");
+        d.put("silverfish hitbox style", "Draws the silverfish hitbox as an outline, a see-through fill or both.");
+        d.put("hide silverfish", "Stops drawing the silverfish itself so only its hitbox shows. Needs Show Silverfish Hitbox; the silverfish is still there.");
         d.put("teleport maze solver", "Colors the Teleport Maze pads to show which are used and which are likely exits.");
         d.put("tracer to best pad", "Draws a line to the teleport pad you should try next.");
         d.put("teleport maze solver/tracer color", "Color of the line to the best next pad.");

@@ -16,6 +16,23 @@ public final class IcePathSolverConfig extends SolverConfigBase {
 
     private boolean showNextBox = true;
     private boolean showHitbox = false;
+    private boolean hideSilverfish = false;
+    private HitboxStyle hitboxStyle = HitboxStyle.OUTLINE;
+
+    /** How the silverfish hitbox box is drawn; OUTLINE is what it always drew. */
+    public enum HitboxStyle {
+        FILL("Fill"), OUTLINE("Outline"), FILL_OUTLINE("Fill + Outline");
+
+        public final String label;
+
+        HitboxStyle(String label) {
+            this.label = label;
+        }
+
+        public boolean fills() { return this != OUTLINE; }
+
+        public boolean outlines() { return this != FILL; }
+    }
 
     private IcePathSolverConfig() {
     }
@@ -34,6 +51,8 @@ public final class IcePathSolverConfig extends SolverConfigBase {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.showNextBox = ConfigJson.getBool(obj, "showNextBox", true);
             cfg.showHitbox = ConfigJson.getBool(obj, "showHitbox", false);
+            cfg.hideSilverfish = ConfigJson.getBool(obj, "hideSilverfish", false);
+            cfg.hitboxStyle = ConfigJson.getEnum(obj, "hitboxStyle", HitboxStyle.class, HitboxStyle.OUTLINE);
         }
         instance = cfg;
         com.killer560.hub.util.FeatureBits.changed();
@@ -44,6 +63,8 @@ public final class IcePathSolverConfig extends SolverConfigBase {
         obj.addProperty("enabled", enabled);
         obj.addProperty("showNextBox", showNextBox);
         obj.addProperty("showHitbox", showHitbox);
+        obj.addProperty("hideSilverfish", hideSilverfish);
+        obj.addProperty("hitboxStyle", hitboxStyle.name());
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -54,4 +75,12 @@ public final class IcePathSolverConfig extends SolverConfigBase {
     public boolean isShowHitbox() { return showHitbox; }
 
     public void setShowHitbox(boolean showHitbox) { this.showHitbox = showHitbox; }
+
+    public boolean isHideSilverfish() { return hideSilverfish; }
+
+    public void setHideSilverfish(boolean hideSilverfish) { this.hideSilverfish = hideSilverfish; }
+
+    public HitboxStyle getHitboxStyle() { return hitboxStyle; }
+
+    public void setHitboxStyle(HitboxStyle hitboxStyle) { this.hitboxStyle = hitboxStyle; }
 }
