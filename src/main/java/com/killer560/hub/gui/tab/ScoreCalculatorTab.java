@@ -12,6 +12,7 @@ import com.killer560.hub.scorecalc.ScoreCalculatorConfig;
 import com.killer560.hub.scorecalc.ScoreCalculatorFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -47,22 +48,7 @@ public class ScoreCalculatorTab extends BaseTab {
 
         if (!cfg.isEnabled() && !isSearchScan()) {
             // The 270/300 title popups and party messages work without the calculator; only the chat note needs it.
-            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Score Alerts", false));
-            y += 16;
-            widgets.add(toggle("270 Title", cfg.isTitle270(), v -> cfg.setTitle270(v), cfg, contentX, y, colW));
-            widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 270 Title"),
-                    btn -> ScoreCalculatorFeature.previewAlert(270)).bounds(col2X, y, colW, 18).build());
-            y += 20;
-            widgets.add(toggle("270 Party Message", cfg.isParty270(), v -> cfg.setParty270(v), cfg, contentX, y, colW));
-            y += 20;
-            y = textBox(widgets, "270 Party Message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
-            widgets.add(toggle("300 Title", cfg.isTitle300(), v -> cfg.setTitle300(v), cfg, contentX, y, colW));
-            widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 300 Title"),
-                    btn -> ScoreCalculatorFeature.previewAlert(300)).bounds(col2X, y, colW, 18).build());
-            y += 20;
-            widgets.add(toggle("300 Party Message", cfg.isParty300(), v -> cfg.setParty300(v), cfg, contentX, y, colW));
-            y += 20;
-            y = textBox(widgets, "300 Party Message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
+            scoreAlerts(widgets, cfg, contentX, y, contentWidth);
             return widgets;
         }
 
@@ -112,38 +98,34 @@ public class ScoreCalculatorTab extends BaseTab {
                 cfg.getBatAlertMessage(), cfg::setBatAlertMessage);
         y += 6;
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "270 Score Alert", false));
-        y += 16;
-        widgets.add(toggle("270 Title", cfg.isTitle270(), v -> cfg.setTitle270(v), cfg, contentX, y, colW));
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 270 Title"),
-                btn -> ScoreCalculatorFeature.previewAlert(270)).bounds(col2X, y, colW, 18).build());
-        y += 20;
-        y = textBox(widgets, "270 Title Text", cfg.getTitle270Text(), v -> cfg.setTitle270Text(v), cfg, contentX, y, contentWidth);
-        widgets.add(toggle("270 Party Message", cfg.isParty270(), v -> cfg.setParty270(v), cfg, contentX, y, colW));
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Send 270 Now"),
-                btn -> ScoreCalculatorFeature.sendParty270Now()).bounds(col2X, y, colW, 18).build());
-        y += 20;
-        y = textBox(widgets, "270 Party Message", cfg.getParty270Message(), v -> cfg.setParty270Message(v), cfg, contentX, y, contentWidth);
-        y += 6;
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "300 Score Alert", false));
-        y += 16;
-        widgets.add(toggle("300 Title", cfg.isTitle300(), v -> cfg.setTitle300(v), cfg, contentX, y, colW));
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Preview 300 Title"),
-                btn -> ScoreCalculatorFeature.previewAlert(300)).bounds(col2X, y, colW, 18).build());
-        y += 20;
-        y = textBox(widgets, "300 Title Text", cfg.getTitle300Text(), v -> cfg.setTitle300Text(v), cfg, contentX, y, contentWidth);
-        widgets.add(toggle("300 Party Message", cfg.isParty300(), v -> cfg.setParty300(v), cfg, contentX, y, colW));
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Send 300 Now"),
-                btn -> ScoreCalculatorFeature.sendParty300Now()).bounds(col2X, y, colW, 18).build());
-        y += 20;
-        y = textBox(widgets, "300 Party Message", cfg.getParty300Message(), v -> cfg.setParty300Message(v), cfg, contentX, y, contentWidth);
-        y += 6;
-
+        y = scoreAlerts(widgets, cfg, contentX, y, contentWidth);
         widgets.add(toggle("Score Chat Note", cfg.isChatNote(), v -> cfg.setChatNote(v), cfg, contentX, y, colW));
         widgets.add(toggle("Alert Sound", cfg.isAlertSound(), v -> cfg.setAlertSound(v), cfg, col2X, y, colW));
 
         return widgets;
+    }
+
+    /** The 270 and 300 sections (title, party message, their texts); returns the number to add to the y after them. */
+    private static int scoreAlerts(List<AbstractWidget> widgets, ScoreCalculatorConfig cfg, int x, int y, int w) {
+        int colW = (w - 4) / 2;
+        for (boolean hi : new boolean[] {false, true}) {
+            int n = hi ? 300 : 270;
+            widgets.add(SectionHeaders.row(x, y, w, n + " Score Alert", false));
+            y += 16;
+            widgets.add(toggle(n + " Title", hi ? cfg.isTitle300() : cfg.isTitle270(), hi ? cfg::setTitle300 : cfg::setTitle270, cfg, x, y, colW));
+            y += 20;
+            y = textBox(widgets, n + " Title Text", hi ? cfg.getTitle300Text() : cfg.getTitle270Text(),
+                    hi ? cfg::setTitle300Text : cfg::setTitle270Text, cfg, x, y, w);
+            widgets.add(toggle(n + " Party Message", hi ? cfg.isParty300() : cfg.isParty270(), hi ? cfg::setParty300 : cfg::setParty270, cfg, x, y, colW));
+            widgets.add(SettingsButtonWidget.builder(Component.literal("Send " + n + " Now"),
+                    btn -> { if (hi) ScoreCalculatorFeature.sendParty300Now(); else ScoreCalculatorFeature.sendParty270Now(); })
+                    .bounds(x + colW + 4, y, colW, 18).build());
+            y += 20;
+            y = textBox(widgets, n + " Party Message", hi ? cfg.getParty300Message() : cfg.getParty270Message(),
+                    hi ? cfg::setParty300Message : cfg::setParty270Message, cfg, x, y, w);
+            y += 6;
+        }
+        return y;
     }
 
     private static SettingsButtonWidget colorButton(String label, java.util.function.IntSupplier get,

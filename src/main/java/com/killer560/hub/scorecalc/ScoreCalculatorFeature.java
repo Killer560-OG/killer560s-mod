@@ -642,7 +642,7 @@ public final class ScoreCalculatorFeature {
         }
     }
 
-    /** Manual test from the settings tab: shows the configured title / client note without sending party chat. */
+    /** Shows the configured title and alert sound (no party chat). */
     public static void previewAlert(int milestone) {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
         Minecraft client = Minecraft.getInstance();

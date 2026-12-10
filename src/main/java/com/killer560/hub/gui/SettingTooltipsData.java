@@ -1321,10 +1321,8 @@ final class SettingTooltipsData {
         d.put("count blaze and tic tac toe from chat", "Counts Tic Tac Toe or Higher Or Lower (Blaze) as done for the score before the tab list shows it: Tic Tac Toe when Hypixel sends its solved line or its solver sees the game end in a win or a draw, Blaze when the Blaze Solver sees the last blaze of the room die with no fail line; either one also when a party member says in party chat that it is solved or done (a party message can be wrong). The tab list takes over once it shows the puzzle, and a fail line, a failed tab entry or an Architect's First Draft reset takes it back.");
         d.put("assume spirit pet", "Counts the first team death as -1 score, as if a player had a Spirit pet.");
         d.put("270 title", "Shows a title when your estimated score first reaches 270.");
-        d.put("preview 270 title", "Shows the 270 title now so you can check how it looks.");
         d.put("270 party message", "Sends the message below to party chat when your score first reaches 270.");
         d.put("300 title", "Shows a title when the estimated score first reaches 300 this run.");
-        d.put("preview 300 title", "Shows the 300 title now so you can check how it looks.");
         d.put("300 party message", "Sends the message below to party chat when your score first reaches 300.");
         d.put("score chat note", "Prints the run time and floor in your chat when the score reaches 270 and 300.");
         d.put("alert sound", "Plays a sound with the 270/300 title.");
