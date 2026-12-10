@@ -1,0 +1,10 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "legit gfs": "Turns the Legit GFS keybinds and /k gfs on or off.",
+  "legit gfs/ender pearl": "Click, then press the key that refills this item with /k gfs. Backspace clears it.",
+  "legit gfs/inflatable jerry": "Click, then press the key that refills this item with /k gfs. Backspace clears it.",
+  "legit gfs/spirit leap": "Click, then press the key that refills this item with /k gfs. Backspace clears it.",
+  "legit gfs/superboom tnt": "Click, then press the key that refills this item with /k gfs. Backspace clears it."
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "chocolatefactory",
+  "name": "Chocolate Factory",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chocolatefactory"
+    ],
+    "classes": [
+      "gui/tab/ChocolateFactoryTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chocolatefactory/**"
+  ],
+  "entry": "com.killer560.hub.chocolatefactory.ChocolateFactoryModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -14,21 +14,8 @@ public class HelpersTab extends FolderTab {
         List<BaseTab> tabs = new ArrayList<>(List.of(
                 new ExperimentsTab(),
                 new ProfitTrackerTab(),
-                // How Lucky Are You: drops against the odds, beside the other trackers' settings.
-                new LuckTab(),
-                new WaypointRoutesTab(),
                 new PathfindingTab(),
-                new TrajectoriesTab(),
-                new AbilityKeybindsTab(),
-                new LegitGfsTab(),
-                // The legit helper; Auto Chocolate Factory stays in the cheat block.
-                new ChocolateFactoryTab(),
-                // Ender Nodes (The End): in Misc, not Mining.
-                new EnderNodesTab(),
-                new FingerprintScrambleTab(),
-                // The Kick Duration: the wait to rejoin SkyBlock after a kick.
-                new CalculatorTab(),
-                new RemindersTab()
+                new FingerprintScrambleTab()
         ));
         // The autonomous Experimentation Table macro: cheat build only, so FolderTab draws its accordion header red
         // (AutoExperimentsTab#isCheatOnly). The legit build has no such section.

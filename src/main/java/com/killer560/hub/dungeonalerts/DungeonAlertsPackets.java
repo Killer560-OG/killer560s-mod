@@ -34,7 +34,9 @@ public final class DungeonAlertsPackets {
 
     public static void onSound(ClientboundSoundPacket packet) {
         guard("sound/secret", SecretSound::onSoundPacket, packet);
-        guard("sound/springboots", SpringBootsOverlay::onSoundPacket, packet);
+        if (com.killer560.hub.modules.Modules.installed("springboots")) {
+            guard("sound/springboots", SpringBootsOverlay::onSoundPacket, packet);
+        }
         // Rag Axe reuses this sound-packet bridge rather than a second mixin for the same packet.
         guard("sound/ragaxe", com.killer560.hub.ragaxe.RagAxeFeature::onSoundPacket, packet);
         for (Consumer<ClientboundSoundPacket> reader : com.killer560.hub.util.ReaderHooks.SOUND) {

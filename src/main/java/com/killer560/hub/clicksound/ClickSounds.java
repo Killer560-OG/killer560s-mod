@@ -279,11 +279,12 @@ public final class ClickSounds {
 
     /** {@link #replace(SoundInstance)} for a sound played after {@code delay} ticks (a far sound's extra copies wait too). */
     public static SoundInstance replace(SoundInstance in, int delay) {
-        if (in == null || layering || com.killer560.hub.sounddisabler.SoundDisabler.layering()) {
+        boolean muter = com.killer560.hub.modules.Modules.installed("sounddisabler");
+        if (in == null || layering || muter && com.killer560.hub.sounddisabler.SoundDisabler.layering()) {
             return in;
         }
         // Sound Disabler (2026-11-02) first: a muted sound is dropped before anything replaces or layers it.
-        if (com.killer560.hub.sounddisabler.SoundDisabler.adjust(in, delay) == null) {
+        if (muter && com.killer560.hub.sounddisabler.SoundDisabler.adjust(in, delay) == null) {
             return null;
         }
         // Powder Break Sounds: a block break / hit sound near him while powder mining is dropped or swapped.

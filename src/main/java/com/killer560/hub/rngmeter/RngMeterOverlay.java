@@ -352,7 +352,7 @@ public final class RngMeterOverlay {
 
     /** Hands a slayer meter's selected drop and fill to How Lucky Are You (it raises that drop's odds per kill). */
     private static void noteSelected(String title, SelectedDropInfo sel) {
-        if (sel != null) {
+        if (sel != null && com.killer560.hub.modules.Modules.installed("luck")) {
             com.killer560.hub.luck.LuckDetector.onMeterMenu(normalizeGroupKey(title), sel.name(), sel.current(), sel.required());
         }
     }

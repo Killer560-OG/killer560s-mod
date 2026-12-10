@@ -44,7 +44,9 @@ public final class DungeonAlertsFeature {
         ShadowAssassinAlert.register();
         SecretSound.register();
         TerracottaTimer.register();
-        SpringBootsOverlay.register();
+        if (com.killer560.hub.modules.Modules.installed("springboots")) {
+            SpringBootsOverlay.register();
+        }
         ClassColors.register();
         RoomAlerts.register();
         SecretClicked.register();
@@ -53,7 +55,9 @@ public final class DungeonAlertsFeature {
             if (client.level != lastLevel) {
                 lastLevel = client.level;
                 TerracottaTimer.onWorldChange();
-                SpringBootsOverlay.reset();
+                if (com.killer560.hub.modules.Modules.installed("springboots")) {
+                    SpringBootsOverlay.reset();
+                }
                 ClassColors.onWorldChange();
                 RoomAlerts.onWorldChange();
                 LowHealthAlert.onWorldChange();
@@ -85,7 +89,9 @@ public final class DungeonAlertsFeature {
     /** The lead registers these into {@link HudElementRegistry} (one call each). Same instances are looked
      *  up by id when drawing in-game, so positions come from the HUD editor. */
     public static List<HudElement> hudElements() {
-        return List.of(SpringBootsOverlay.HUD, RoomAlerts.HUD, BreakerChargesHud.HUD);
+        return com.killer560.hub.modules.Modules.installed("springboots")
+                ? List.of(SpringBootsOverlay.HUD, RoomAlerts.HUD, BreakerChargesHud.HUD)
+                : List.of(RoomAlerts.HUD, BreakerChargesHud.HUD);
     }
 
     private static void drawInGame(GuiGraphicsExtractor graphics, HudElement element) {
@@ -105,7 +111,9 @@ public final class DungeonAlertsFeature {
             return;
         }
         TerracottaTimer.onWorldRender(context);
-        SpringBootsOverlay.onWorldRender(context);
+        if (com.killer560.hub.modules.Modules.installed("springboots")) {
+            SpringBootsOverlay.onWorldRender(context);
+        }
         ClassColors.onWorldRender(context);
         SecretClicked.onWorldRender(context);
         WitherKingAlerts.onWorldRender(context);

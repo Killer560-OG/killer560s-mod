@@ -16,7 +16,8 @@
   },
   "requires": [
     "core",
-    "legacy"
+    "legacy",
+    "gfs"
   ],
   "entry": "com.killer560.hub.cheatutils.AutoGfsModule"
 }

@@ -4892,7 +4892,8 @@ public final class AutoClearFeature {
     /** Whether one bat kills a mob with {@code health}: under the kill-proven floor, or under the Intelligence floor. */
     private static OneTapCall oneTapCall(int id, double health) {
         double learned = learnedBatFloor();
-        double intFloor = WeaponReach.batDamageFloor(com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow());
+        double intFloor = WeaponReach.batDamageFloor(
+                com.killer560.hub.modules.Modules.installed("playerstats") ? com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() : -1);
         String figures = String.format(Locale.US, "tag health %s; kill-proven bat damage %s (%d one-bat kill(s));"
                         + " Intelligence floor %s (x%.1f)", health < 0 ? "none" : String.format(Locale.US, "%.0f", health),
                 learned < 0 ? "none" : String.format(Locale.US, "%.0f", learned), oneBatKills.size(),
@@ -5193,8 +5194,9 @@ public final class AutoClearFeature {
      * @return true while it waits this tick
      */
     private static boolean waitForBatInFlight(Minecraft client) {
-        long mana = com.killer560.hub.playerstats.PlayerStatsFeature.manaNow();
-        long max = com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow();
+        boolean bars = com.killer560.hub.modules.Modules.installed("playerstats");
+        long mana = bars ? com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() : -1;
+        long max = bars ? com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() : -1;
         if (mana < 0 || max <= 0 || mana >= max * LOW_MANA_SHARE || batTarget != targetId) {
             return false;
         }

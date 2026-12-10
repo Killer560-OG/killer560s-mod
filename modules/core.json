@@ -29,6 +29,9 @@
     ],
     "classes": [
       "BuildVariant",
+      "gifplayer/GifDecoder",
+      "gifplayer/GifTextureUtil",
+      "imagepreview/ImageDecoding",
       "islands/IslandConfig",
       "ModBoot",
       "ModMenuIntegration",

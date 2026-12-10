@@ -1,0 +1,26 @@
+{
+  "id": "calculator",
+  "name": "Calculator",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "gui/tab/CalculatorTab",
+      "qol/CalcParser",
+      "qol/CalculatorConfig",
+      "qol/CalculatorFeature",
+      "qol/CalculatorModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/calculator/**"
+  ],
+  "entry": "com.killer560.hub.qol.CalculatorModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

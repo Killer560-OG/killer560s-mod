@@ -282,7 +282,8 @@ public final class BazaarView {
             if (Math.abs(f - 1.0f) > 0.001f) {
                 g.pose().scale(1.0f / f, 1.0f / f);
             }
-            int[] real = com.killer560.hub.scoreboard.CustomScoreboardFeature.drawOverBazaar(g);
+            int[] real = com.killer560.hub.modules.Modules.installed("scoreboard")
+                    ? com.killer560.hub.scoreboard.CustomScoreboardFeature.drawOverBazaar(g) : null;
             if (real != null) {
                 int x0 = (int) Math.floor(real[0] / f);
                 int y0 = (int) Math.floor(real[1] / f);

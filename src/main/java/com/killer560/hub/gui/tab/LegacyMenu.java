@@ -19,7 +19,7 @@ public final class LegacyMenu {
     private LegacyMenu() {
     }
 
-    /** Each category's tabs, made by the old folders ({@link DungeonTab}, {@link HudElementsTab}, ...), which keep every
+    /** Each category's tabs, made by the old folders ({@link DungeonTab}, {@link ItemsTab}, ...), which keep every
      *  {@code CHEAT_FEATURES_ENABLED} gate; this only regroups them. */
     public static void categories(Map<String, List<BaseTab>> out) {
         FolderTab general = new GeneralTab();
@@ -27,10 +27,9 @@ public final class LegacyMenu {
         FolderTab chat = new ChatTab();
         FolderTab cosmetics = new CosmeticsCategoryTab();
         FolderTab items = new ItemsTab();
-        FolderTab hud = new HudElementsTab();
         FolderTab helpers = new HelpersTab();
         FolderTab dungeon = new DungeonTab();
-        List<FolderTab> folders = List.of(general, display, chat, cosmetics, items, hud, helpers, dungeon);
+        List<FolderTab> folders = List.of(general, display, chat, cosmetics, items, helpers, dungeon);
         for (FolderTab t : folders) {
             MenuCategories.remember(t, t.name);
         }
@@ -43,17 +42,6 @@ public final class LegacyMenu {
         }
 
         List<BaseTab> dungeons = take(pool, dungeon.subTabs());
-        List<BaseTab> hudList = new ArrayList<>();
-        // Gather the HUD tabs; the order they are shown in is the alphabetical one cheatLast gives every category.
-        for (Class<?> c : List.of(HealthAndManaBarsTab.class, CustomScoreboardTab.class,
-                SpringBootsTab.class,
-                GifPlayerTab.class, DvdTab.class)) {
-            BaseTab t = pool.remove(c);
-            if (t != null) {
-                hudList.add(t);
-            }
-        }
-        hudList.addAll(take(pool, hud.subTabs()));
         List<BaseTab> chatList = take(pool, chat.subTabs());
         List<BaseTab> itemsList = take(pool, items.subTabs());
         BaseTab rarity = pool.remove(ItemRarityTab.class);
@@ -67,7 +55,6 @@ public final class LegacyMenu {
         misc.addAll(take(pool, helpers.subTabs()));
 
         out.put("Dungeons", dungeons);
-        out.put("HUD", hudList);
         out.put("Chat", chatList);
         out.put("Items", itemsList);
         out.put("Cosmetics", cosmeticsList);

@@ -43,7 +43,9 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
     }
 
     public void onMouseCaptured(int button) {
-        applyCapture(com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig.codeForMouseButton(button));
+        if (com.killer560.hub.modules.Modules.installed("abilitykeybinds")) {
+            applyCapture(com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig.codeForMouseButton(button));
+        }
     }
 
     private void applyCapture(int code) {

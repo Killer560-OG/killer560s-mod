@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "CollectionTrackerTab": "Tracks collection gains."
+ },
+ "tooltips": {
+  "collection tracker": "Shows the collections you pick on a movable HUD element (Collection Tracker in Edit HUD): amount, tier, progress to the next tier and gain per hour. Amounts come from your profile through the Profile Viewer's source every 5 minutes (needs the Collections API setting on) and move live from sack messages, pickups and the Collection menu. Off by default.",
+  "collection tracker/only recent": "Lists only the collections whose count went up within the Recent Window; one drops off when its window passes and comes back on its next gain. The Edit HUD preview still shows every pick.",
+  "collection tracker/recent window": "How many seconds (10-300) a collection stays listed after its last gain while Only Recent is on.",
+  "collection tracker/show rate": "Adds how many of each collection you gained per hour this session."
+ }
+}

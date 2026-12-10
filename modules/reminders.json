@@ -1,0 +1,25 @@
+{
+  "id": "reminders",
+  "name": "Reminders",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "gui/tab/RemindersTab",
+      "qol/RemindersConfig",
+      "qol/RemindersFeature",
+      "qol/RemindersModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/reminders/**"
+  ],
+  "entry": "com.killer560.hub.qol.RemindersModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

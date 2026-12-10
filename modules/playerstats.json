@@ -1,0 +1,32 @@
+{
+  "id": "playerstats",
+  "name": "Health and Mana Bars",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "playerstats"
+    ],
+    "classes": [
+      "gui/tab/HealthAndManaBarsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/playerstats/**"
+  ],
+  "entry": "com.killer560.hub.playerstats.PlayerStatsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social",
+    "lib-movement",
+    "legacy",
+    "scoreboard"
+  ],
+  "optional": [
+    "mining"
+  ]
+}

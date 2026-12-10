@@ -1,0 +1,18 @@
+{
+ "blurbs": {
+  "EnderNodesTab": "Marks Ender Nodes in The End."
+ },
+ "tooltips": {
+  "ender nodes": "In The End, finds Ender Nodes by the purple particles the server puts on their open faces and marks them. A node is dropped when it is mined or its particles stop, and everything is forgotten when you change lobby or leave The End. Every part below has its own switch, all off until you turn them on. Draws only: it sends nothing and never moves you.",
+  "ender nodes/box color": "The color of the boxes. Auto follows the menu theme until you pick one. Left click opens the color picker, right click goes back to Auto.",
+  "ender nodes/box style": "How the boxes are drawn: Outline is the wireframe, Fill is a see-through solid box, Fill + Outline is both. Left click steps forward, right click back.",
+  "ender nodes/debug messages": "Prints a chat line for every node found or dropped and for the first few purple particles that did not fit a node, to report when nodes are missed or marked wrongly. Only you see it.",
+  "ender nodes/fill opacity": "How solid the filled box is in the Fill and Fill + Outline styles, from 5% (faint) to 100% (solid).",
+  "ender nodes/highlight boxes": "Marks every Ender Node that has been found with a box, drawn in the Box Style and Box Color below.",
+  "ender nodes/path color": "The color of the path line. Auto uses the Box Color. Left click opens the color picker, right click goes back to Auto.",
+  "ender nodes/path line": "Cheat build. Draws a walkable way along the ground from you to the nearest found node: around walls, up single steps and down short drops. It is worked out again as you move or the blocks on it change, and shows nothing when no way on foot exists or the node is more than about 50 blocks away. It only draws: you do the walking.",
+  "ender nodes/through walls": "Cheat build. Draws the boxes and tracer lines through blocks, so nodes behind walls and under the ground show.",
+  "ender nodes/tracer count": "How many of the nearest nodes get a tracer line.",
+  "ender nodes/tracer lines": "Cheat build. Draws a line from your crosshair to the nearest nodes that have been found."
+ }
+}

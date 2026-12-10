@@ -3,7 +3,6 @@ package com.killer560.hub;
 import com.killer560.hub.gui.UiHooks;
 import com.killer560.hub.gui.profit.ProfitScope;
 import com.killer560.hub.gui.profit.ProfitTracker;
-import com.killer560.hub.hud.GuiOverlays;
 import com.killer560.hub.util.EspDepthTestHook;
 import com.killer560.hub.util.TypingDetector;
 
@@ -28,7 +27,6 @@ final class LegacyHooks {
         LegacyMarketHooks.install();
         LegacyActivities.install();
         LegacyAutoHooks.install();
-        com.killer560.hub.playerstats.StatsHudImpl.install();
         com.killer560.hub.gui.tab.MenuCategories.legacyCards = out -> com.killer560.hub.gui.tab.LegacyMenu.categories(out);
         com.killer560.hub.gui.tab.HomeTab.extraCards = cards -> com.killer560.hub.gui.tab.LegacyMenu.homeCards(cards);
         com.killer560.hub.gui.tab.HomeMainTab.rows = (slot, x, y, width) ->
@@ -62,8 +60,6 @@ final class LegacyHooks {
         TypingDetector.source(screen -> com.killer560.hub.inventorysearch.InventorySearchFeature.isListening()
                 && screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>);
 
-        GuiOverlays.overlay("gif_player", graphics -> com.killer560.hub.gifplayer.GifPlayerFeature.renderOverlay(graphics));
-        GuiOverlays.overlay("dvd", graphics -> com.killer560.hub.dvd.DvdFeature.renderOverlay(graphics));
         EspDepthTestHook.waypointDraw = (ctx, box, throughWalls) ->
                 com.killer560.hub.secretwaypoints.SecretWaypointsRenderer.drawForTest(ctx, box, throughWalls);
 

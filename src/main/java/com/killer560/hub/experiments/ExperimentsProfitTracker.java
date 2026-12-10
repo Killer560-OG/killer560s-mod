@@ -471,7 +471,9 @@ public final class ExperimentsProfitTracker {
                     names.add(reward.name());
                 }
             }
-            com.killer560.hub.luck.LuckDetector.onExperimentClaim(game, session.tier, names);
+            if (com.killer560.hub.modules.Modules.installed("luck")) {
+                com.killer560.hub.luck.LuckDetector.onExperimentClaim(game, session.tier, names);
+            }
         } catch (RuntimeException e) {
             LOGGER.error("How Lucky Are You could not count this experiment", e);
         }

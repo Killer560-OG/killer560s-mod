@@ -1,0 +1,25 @@
+{
+  "id": "gifplayer",
+  "name": "GIF Player",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "gifplayer"
+    ],
+    "classes": [
+      "gui/tab/GifPlayerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/gifplayer/**"
+  ],
+  "entry": "com.killer560.hub.gifplayer.GifPlayerModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

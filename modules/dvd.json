@@ -1,0 +1,26 @@
+{
+  "id": "dvd",
+  "name": "DVD",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "dvd"
+    ],
+    "classes": [
+      "gui/tab/DvdTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/dvd/**"
+  ],
+  "entry": "com.killer560.hub.dvd.DvdModule",
+  "requires": [
+    "core",
+    "gifplayer",
+    "legacy"
+  ]
+}

@@ -9,13 +9,6 @@ final class LegacyMovementHooks {
     }
 
     static void install() {
-        MoveHooks.mana = new MoveHooks.Mana() {
-            @Override public long now() { return com.killer560.hub.playerstats.PlayerStatsFeature.manaNow(); }
-            @Override public boolean barSaysShort() { return com.killer560.hub.playerstats.PlayerStatsFeature.manaShortNow(); }
-            @Override public long cost(net.minecraft.world.item.ItemStack held) {
-                return com.killer560.hub.playerstats.PlayerStatsFeature.abilityCost(held, true);
-            }
-        };
         MoveHooks.ownsMovement = () -> com.killer560.hub.ap3.Ap3FreezeState.isFrozen()
                 || com.killer560.hub.ap3.Ap3Executor.isSessionActive()
                 || com.killer560.hub.autoroutes.RouteExecutor.isSessionActive()

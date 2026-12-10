@@ -2,14 +2,11 @@ package com.killer560.hub;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.accounts.HypixelJoinWatcher;
-import com.killer560.hub.autojoinskyblock.AutoJoinSkyblockFeature;
 import java.util.List;
 import com.killer560.hub.dungeoninfo.DungeonInfoFeature;
-import com.killer560.hub.dvd.DvdFeature;
 import com.killer560.hub.etherwarp.EtherwarpFeature;
 import com.killer560.hub.etherwarp.EtherwarpHudElement;
 import com.killer560.hub.experiments.ExperimentsFeature;
-import com.killer560.hub.gifplayer.GifPlayerFeature;
 import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.tab.TranslateTab;
 import com.killer560.hub.hud.HudConfig;
@@ -98,20 +95,20 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.sharesite.ShareToWebsite.register();
         // Online Count (always on, no setting): an anonymous session id and the island, once a minute on Hypixel.
         com.killer560.hub.onlinecount.OnlinePresence.register();
-        AutoJoinSkyblockFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("autojoinskyblock");
         ProxyConfig.load();
         SpotifyLyricsFeature.init();
         com.killer560.hub.spotify.SongShare.register();
         com.killer560.hub.spotify.SpotifyControls.register();
         com.killer560.hub.spotify.SpotifyHudControls.register();
         MagicFindTracker.register();
-        com.killer560.hub.luck.LuckFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("luck");
         RngMeterOverlay.register();
         RngMeterEngine.PRICES.startAutoRefresh();
         com.killer560.hub.util.OutgoingChat.register();
         LeapMessageFeature.register();
-        GifPlayerFeature.register();
-        DvdFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("gifplayer");
+        com.killer560.hub.modules.Modules.loadHere("dvd");
         // Main menu, menu themes and fonts (one module), at their old place in the boot.
         com.killer560.hub.modules.Modules.loadHere("mainmenu");
         com.killer560.hub.modules.Modules.loadHere("automeow");
@@ -159,7 +156,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.witherdragons.WitherDragonsFeature.register();
         com.killer560.hub.chunkcache.ChunkCacheManager.register();
         com.killer560.hub.pathfinding.PathfindingFeature.register();
-        com.killer560.hub.chocolatefactory.ChocolateFactoryHelper.register();
+        com.killer560.hub.modules.Modules.loadHere("chocolatefactory");
         com.killer560.hub.accadvisor.AccessoryAdvisor.register();
         com.killer560.hub.modules.Modules.loadHere("chestvalue");
         com.killer560.hub.modules.Modules.loadHere("craftcost");
@@ -210,7 +207,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.kitcheck.KitCheckFeature.register();
         com.killer560.hub.milestone.MilestoneFeature.register();
         HudElementRegistry.register(com.killer560.hub.milestone.MilestoneFeature.HUD);
-        com.killer560.hub.sounddisabler.SoundDisabler.register();
+        com.killer560.hub.modules.Modules.loadHere("sounddisabler");
         com.killer560.hub.modules.Modules.loadHere("tooltipscroll");
         com.killer560.hub.enchantcolors.EnchantColorsFeature.register();
         com.killer560.hub.modules.Modules.loadHere("missingenchants");
@@ -251,19 +248,18 @@ public class Killer560ModClient implements ClientModInitializer {
         // After the auto puzzles' START tick on purpose: a puzzle acting in a tick has it before Auto Clear's melee.
         com.killer560.hub.autoclear.ClearHooks.lateRegister.run();
         com.killer560.hub.storagesearch.StorageSearchFeature.register();
-        com.killer560.hub.routes.WaypointRoutesFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("routes");
         com.killer560.hub.dungeonextras.DungeonExtrasFeature.register();
         com.killer560.hub.dungeonqueue.DungeonQueueFeature.register();
         com.killer560.hub.creationcooldown.CreationCooldownFeature.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
         }
         HudElementRegistry.register(com.killer560.hub.creationcooldown.CreationCooldownFeature.HUD);
-        com.killer560.hub.qol.CalculatorFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("calculator");
         com.killer560.hub.qol.WikiLookupFeature.register();
         com.killer560.hub.modules.Modules.loadHere("mentionalert");
-        com.killer560.hub.qol.RemindersFeature.register();
-        com.killer560.hub.qol.PickupLogFeature.register();
-        HudElementRegistry.register(com.killer560.hub.qol.PickupLogFeature.HUD);
+        com.killer560.hub.modules.Modules.loadHere("reminders");
+        com.killer560.hub.modules.Modules.loadHere("pickuplog");
         com.killer560.hub.instaclearwarning.InstaClearWarningFeature.register();
         com.killer560.hub.instaclearwarning.BlockInstaClear.register();
         com.killer560.hub.bloodrush.BloodRushHelperFeature.register();
@@ -284,20 +280,18 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.modules.Modules.loadHere("armorhud");
         com.killer560.hub.modules.Modules.loadHere("inventoryequipment");
         HudElementRegistry.register(com.killer560.hub.spotify.SpotifyHud.INSTANCE);
-        com.killer560.hub.scoreboard.CustomScoreboardFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("scoreboard");
         com.killer560.hub.modules.Modules.loadHere("profileviewer");
         com.killer560.hub.arrowalign.ArrowAlignFeature.register();
         com.killer560.hub.secrettrigger.SecretTriggerbotFeature.register();
         com.killer560.hub.doorhelpers.DoorHelpersFeature.register();
-        HudElementRegistry.register(com.killer560.hub.scoreboard.CustomScoreboardFeature.Element.INSTANCE);
-        com.killer560.hub.playerstats.PlayerStatsFeature.register();
-        com.killer560.hub.playerstats.StatElements.registerAll();
+        com.killer560.hub.modules.Modules.loadHere("playerstats");
         com.killer560.hub.util.SkyblockGate.register();
         com.killer560.hub.spiritleap.SpiritLeapOverlayFeature.register();
         com.killer560.hub.leapmenu.PartyTracker.register();
         com.killer560.hub.leapmenu.LeapRunMemory.register();
-        com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.register();
-        com.killer560.hub.smoothtp.SmoothTeleport.register();
+        com.killer560.hub.modules.Modules.loadHere("etherwarpoverlay");
+        com.killer560.hub.modules.Modules.loadHere("smoothtp");
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             com.killer560.hub.terminatorclicker.TerminatorClickerFeature.register();
         }
@@ -316,9 +310,9 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.clicksound.ClickSounds.register();
         com.killer560.hub.witherdoors.WitherDoorsFeature.register();
         com.killer560.hub.goldor.GoldorTriggerbotFeature.register();
-        com.killer560.hub.trajectories.TrajectoriesFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("trajectories");
         com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature.register();
-        com.killer560.hub.abilitykeybinds.AbilityKeybindsFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("abilitykeybinds");
         com.killer560.hub.p4platform.P4PlatformHighlightFeature.register();
         com.killer560.hub.diorite.DioriteGlassFeature.register();
         com.killer560.hub.partyfinder.PartyFinderOverlay.register();
@@ -333,8 +327,8 @@ public class Killer560ModClient implements ClientModInitializer {
         // Object Hider and Hide Players (one module), at their old place in the boot.
         com.killer560.hub.modules.Modules.loadHere("objecthider");
         com.killer560.hub.modules.Modules.loadHere("chattidy");
-        com.killer560.hub.endernodes.EnderNodes.register();
-        com.killer560.hub.collectiontracker.CollectionTracker.register();
+        com.killer560.hub.modules.Modules.loadHere("endernodes");
+        com.killer560.hub.modules.Modules.loadHere("collectiontracker");
         com.killer560.hub.terminals.TerminalQolFeature.register();
         com.killer560.hub.itembrowser.ItemBrowserFeature.register();
         I4SensorsFeature.register();
@@ -369,7 +363,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.terminals.HoldToClickFeature.register();
         com.killer560.hub.terminals.TerminalExtras.register();
         com.killer560.hub.modules.Modules.loadHere("imagepreview");
-        com.killer560.hub.gfs.LegitGfs.register();
+        com.killer560.hub.modules.Modules.loadHere("gfs");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             com.killer560.hub.zpew.ZeroPingEtherwarp.register();
             com.killer560.hub.streamer.StreamerCommands.register();

@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "GeneralMainTab": "Runs /skyblock when you join."
+ },
+ "tooltips": {
+  "auto join skyblock": "Joins SkyBlock automatically once when you connect to Hypixel, unless you send a command first. Leaving SkyBlock afterwards does not rejoin it."
+ }
+}

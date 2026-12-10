@@ -1,0 +1,41 @@
+{
+ "blurbs": {
+  "CustomScoreboardTab": "A styled sidebar."
+ },
+ "tooltips": {
+  "custom scoreboard": "Replaces the sidebar with a custom styled scoreboard.",
+  "custom scoreboard/<- back": "Goes back one step in the DVD setup.",
+  "custom scoreboard/add event": "Opens a list of the events not in your list; pick one to add it at the bottom (lowest priority).",
+  "custom scoreboard/add line": "Opens a list of the lines not on your board; pick one to add it at the bottom, then drag it where you want it.",
+  "custom scoreboard/add stat": "Opens a list of the stats not in your Chunked Stats line; pick one to add it at the end.",
+  "custom scoreboard/advanced": "Every other Custom Scoreboard setting: the line rules, and the box (background, padding, corners, border, blur).",
+  "custom scoreboard/background": "Draws the translucent box behind the board, with a slightly darker title row like the vanilla scoreboard.",
+  "custom scoreboard/background opacity": "How solid the board's background is, 0-100%: the opacity of the Background Color.",
+  "custom scoreboard/blur (restart)": "Blurs the game behind the scoreboard box (restart Minecraft to apply).",
+  "custom scoreboard/board": "The board's lines: the selected line's settings and the lines not on the board.",
+  "custom scoreboard/border thickness": "Width of the scoreboard outline in pixels (1-5).",
+  "custom scoreboard/bottom color": "Bottom color of the border gradient (used with Gradient Border). Used when Border Style is Custom.",
+  "custom scoreboard/columns": "How many storages are shown side by side in the grid, 1-5.",
+  "custom scoreboard/date format": "The date on the Lobby Code line (today's real date). The SkyBlock date line is Hypixel's own text, so it is shown as it is.",
+  "custom scoreboard/delete": "Removes this DVD box and its settings immediately.",
+  "custom scoreboard/done": "Closes the editor. Every change is already saved.",
+  "custom scoreboard/edit chunked stats": "Opens the Chunked Stats page, where you choose which stats the line shows and in what order.",
+  "custom scoreboard/edit events": "Opens the Events page, where you choose which events the Events line shows and in what order.",
+  "custom scoreboard/image opacity": "How solid the background image is, 5-100%. Only used with Image Background on.",
+  "custom scoreboard/numbers": "Long shows numbers in full (1,234,567); Short shortens them (1.2M).",
+  "custom scoreboard/open visual editor": "Opens the scoreboard editor: drag the board's own lines to reorder them, add or remove lines, and change its Settings.",
+  "custom scoreboard/reload image (none)": "No background.png yet - use Open Image Folder and drop one in first.",
+  "custom scoreboard/remove": "Takes this line off the board (it moves to Not Active).",
+  "custom scoreboard/reset board": "Puts the board back to the default lines in the default order.",
+  "custom scoreboard/reset position": "Puts the board back against the right edge of the screen, vertically centered, where the vanilla scoreboard sits.",
+  "custom scoreboard/scale": "Size of the Storage Overlay (50-200%) or the DVD box.",
+  "custom scoreboard/scoreboard chunked stats": "The stats in the Chunked Stats line, in order. Drag to reorder, trash to remove, Add to put back.",
+  "custom scoreboard/scoreboard events": "Events that can show on the Events line, highest priority first. Drag to reorder, trash to remove, Add to put back.",
+  "custom scoreboard/scoreboard lines": "Your board, top to bottom. Drag a line to move it, the trash can takes it off (Add puts it back), click a line for its own options.",
+  "custom scoreboard/set": "Saves the value typed in the box to its left. Enter in the box does the same.",
+  "custom scoreboard/settings": "The board's look and when it hides; everything else is under Advanced.",
+  "custom scoreboard/theme": "The board's Menu Theme: Default follows the mod menu's theme, or pick a theme or a saved one. Left click goes forward, right click back.",
+  "custom scoreboard/volume": "Loudness of the GIF Player audio, 0-100%.",
+  "custom scoreboard/width": "Width of the GIF box in pixels; type it, then press Set Width."
+ }
+}

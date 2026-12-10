@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "LuckTab": "Your drops against the odds."
+ },
+ "tooltips": {
+  "how lucky are you": "Counts slayer and mob kills, Kuudra chests, Nucleus bundles, Superpairs claims, drop lines and dye pickups for How Lucky Are You. Dungeon chests come from your Croesus claim log. Open it with /luck.",
+  "how lucky are you/magic find": "Magic Find for every tracked drop (capped at 500): the last value Hypixel printed on a drop line, or a value you set.",
+  "how lucky are you/mob kills": "Which mob deaths count as your kills: mobs you hit, any named mob within 8 blocks (ability and bow kills), or none."
+ }
+}

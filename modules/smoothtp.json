@@ -1,0 +1,25 @@
+{
+  "id": "smoothtp",
+  "name": "Smooth Teleport",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "smoothtp"
+    ],
+    "classes": [
+      "gui/tab/SmoothTeleportTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/smoothtp/**"
+  ],
+  "entry": "com.killer560.hub.smoothtp.SmoothTpModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

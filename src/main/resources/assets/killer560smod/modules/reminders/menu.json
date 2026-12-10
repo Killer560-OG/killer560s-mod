@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "RemindersTab": "/remind 10m and a note."
+ },
+ "tooltips": {
+  "reminders": "/remind <time> <note> shows the note in chat, and as a title and with a ping when the time is up if those are on. Kept between sessions.",
+  "reminders/reminder sound": "Plays a ping when a reminder is due.",
+  "reminders/reminder title": "Shows the note as a title when it is due."
+ }
+}

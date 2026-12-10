@@ -28,8 +28,12 @@ public abstract class MiningBlockUpdateMixin {
                 MiningHighlights.onBlockChanged(packet.getPos());
                 com.killer560.hub.miningqol.CommissionProgress.onBlockChanged(packet.getPos());
             }
-            com.killer560.hub.playerstats.PlayerStatsFeature.onBlockChanged(packet.getPos());
-            com.killer560.hub.endernodes.EnderNodes.onBlockChanged(packet.getPos());
+            if (com.killer560.hub.modules.Modules.installed("playerstats")) {
+                com.killer560.hub.playerstats.PlayerStatsFeature.onBlockChanged(packet.getPos());
+            }
+            if (com.killer560.hub.modules.Modules.installed("endernodes")) {
+                com.killer560.hub.endernodes.EnderNodes.onBlockChanged(packet.getPos());
+            }
         } catch (RuntimeException e) {
             killer560smod$mining$threw("blockUpdate", e);
         }
@@ -41,7 +45,9 @@ public abstract class MiningBlockUpdateMixin {
             if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
                 MiningHighlights.onSectionChanged(packet);
             }
-            com.killer560.hub.playerstats.PlayerStatsFeature.onSectionChanged(packet);
+            if (com.killer560.hub.modules.Modules.installed("playerstats")) {
+                com.killer560.hub.playerstats.PlayerStatsFeature.onSectionChanged(packet);
+            }
         } catch (RuntimeException e) {
             killer560smod$mining$threw("sectionUpdate", e);
         }

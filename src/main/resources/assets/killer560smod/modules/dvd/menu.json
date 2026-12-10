@@ -1,0 +1,26 @@
+{
+ "blurbs": {
+  "DvdTab": "Bouncing DVD text or GIF boxes."
+ },
+ "tooltips": {
+  "dvd/<- back": "Goes back one setup step.",
+  "dvd/background": "Draws a dark see-through box behind the DVD text (text boxes only).",
+  "dvd/columns": "How many storages are shown side by side in the grid, 1-5.",
+  "dvd/delete": "Removes this DVD box and its settings right away, with no confirmation.",
+  "dvd/dvd": "DVD as a whole - off, no DVD box is drawn, bounces or plays its sound, whatever each box's own switch says. Your boxes are kept.",
+  "dvd/edit": "Opens this DVD box's setup to change its content, look, speed and effects.",
+  "dvd/height": "Height of the GIF box in pixels (GIF boxes only). Type it, then press Set Height.",
+  "dvd/off": "This DVD box is hidden. Click to show it again.",
+  "dvd/on": "This DVD box is showing. Click to hide it.",
+  "dvd/scale": "Size multiplier for the whole box (1 = normal). Type it, then press Set Scale.",
+  "dvd/set": "Saves what you typed in the box to its left.",
+  "dvd/set height": "Saves the height typed in the box to its left.",
+  "dvd/set scale": "Saves the scale typed in the box to its left.",
+  "dvd/set speed": "Saves the speed typed in the box to its left.",
+  "dvd/set width": "Saves the width typed in the box to its left.",
+  "dvd/speed": "How fast this box moves, as a multiplier (1 = normal). Type it, then press Set Speed.",
+  "dvd/text color": "Opens a color picker for the DVD text; type or paste a hex color there.",
+  "dvd/volume": "Loudness of the GIF Player audio, 0-100%.",
+  "dvd/width": "Width of the GIF box in pixels (GIF boxes only). Type it, then press Set Width."
+ }
+}

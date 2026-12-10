@@ -135,7 +135,6 @@ final class LegacyAutoHooks {
         }
 
         reportLines();
-        com.killer560.hub.scoreboard.ReportLines.install();
     }
 
     /** automation.txt of a bug report; core's own lines sit at 20 and 40. */

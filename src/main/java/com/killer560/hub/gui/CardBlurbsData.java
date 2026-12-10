@@ -13,17 +13,12 @@ final class CardBlurbsData {
         d.put("SecretTab", "Secret sound, boxes and HUD.");
         d.put("FreecamTab", "Fly a camera around freely.");
         // doc-rng-1101 and doc-mining-1101 cards: their tooltips were cut to fit (testkit 1060, uifix-1102).
-        d.put("LuckTab", "Your drops against the odds.");
         d.put("MiningDrillFuelTab", "Held drill fuel as a bar.");
         // staging-mining-3 cards (2026-11-04).
-        d.put("EnderNodesTab", "Marks Ender Nodes in The End.");
         d.put("FingerprintScrambleTab", "Shows servers a plain vanilla game.");
         d.put("BreakerChargesTab", "Dungeon Breaker charges HUD.");
         d.put("CreationCooldownTab", "Dungeon join timer.");
-        d.put("CalculatorTab", "/calc and sums on signs.");
-        d.put("RemindersTab", "/remind 10m and a note.");
         d.put("WikiLookupTab", "Opens the wiki page for an item.");
-        d.put("PickupLogTab", "Items gained and lost.");
         d.put("InstaClearWarningTab", "Lost-key alert.");
         d.put("BloodRushHelperTab", "Rush mob kill spots.");
         d.put("BazaarOrderHelperTab", "Colors outbid and filled orders.");
@@ -37,7 +32,6 @@ final class CardBlurbsData {
         d.put("CrashReportTab", "Opt-in crash reports.");
         d.put("DiscordLinkTab", "Link your Discord account.");
         d.put("ShareToWebsiteTab", "Your run stats on the website.");
-        d.put("CollectionTrackerTab", "Tracks collection gains.");
         d.put("CorrectionAlarmTab", "Siren on a position fix.");
         d.put("ArchitectDraftTab", "Chat link for a draft.");
         d.put("ArrowAlignTab", "Shows the Arrow Align solution.");
@@ -141,11 +135,6 @@ final class CardBlurbsData {
         d.put("SecretAuraTab", "Clicks nearby secrets for you.");
         d.put("TerminalTriggerbotTab", "Opens the aimed terminal.");
         d.put("RelicHelpersTab", "M7 relic timer, cauldrons and times.");
-        d.put("CustomScoreboardTab", "A styled sidebar.");
-        d.put("DvdTab", "Bouncing DVD text or GIF boxes.");
-        d.put("GifPlayerTab", "Looping GIFs as HUD overlays.");
-        d.put("HealthAndManaBarsTab", "Health and mana bars.");
-        d.put("SpringBootsTab", "Spring Boots jump height.");
         d.put("CommandKeybindsTab", "Chat keys and shortcuts.");
         d.put("CommandPrefixesTab", "Short names and a . prefix.");
         d.put("ModChatTab", "Private chat with mod users.");
@@ -173,22 +162,14 @@ final class CardBlurbsData {
         d.put("AhFlipperTab", "Finds underpriced BINs on the AH.");
         d.put("AhPriceButtonsTab", "Copies prices on click.");
         d.put("InventorySorterTab", "Sorts to a saved layout.");
-        d.put("AbilityKeybindsTab", "Class ability keys.");
-        d.put("ChocolateFactoryTab", "Chocolate Factory helper.");
         d.put("DisplayOptionsTab", "Borderless, main menu, Fullbright.");
-        d.put("EtherwarpOverlayTab", "Etherwarp landing box.");
         d.put("ExperimentsTab", "Solves Experiments.");
         d.put("ProfitTrackerTab", "What your trackers earned.");
         d.put("PathfindingTab", "Waypoints and a route to missing souls.");
-        d.put("GeneralMainTab", "Runs /skyblock when you join.");
-        d.put("AutoSprintTab", "Sprints when you walk forward.");
         d.put("BlinkTab", "Charge ticks standing still, then shoot ahead.");
         d.put("TerminatorClickerTab", "Auto-clicks any shortbow.");
         d.put("InventoryWalkTab", "Keep walking while a menu is open.");
         d.put("ZeroPingEtherwarpTab", "Instant etherwarp view.");
-        d.put("SmoothTeleportTab", "Glides the camera.");
-        d.put("TrajectoriesTab", "Bow, shortbow and pearl flight paths.");
-        d.put("WaypointRoutesTab", "Ordered area waypoints.");
         d.put("AutoExperimentsTab", "Plays Experiments.");
         d.put("AutoFairySoulsTab", "Walks to and clicks every soul.");
         d.put("ProfilesTab", "Save, switch and share settings.");

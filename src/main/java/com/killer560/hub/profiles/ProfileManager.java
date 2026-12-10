@@ -391,7 +391,6 @@ public final class ProfileManager {
     private static Runnable[] legacyLoaders() {
         return new Runnable[]{
                 com.killer560.hub.termism.TermismConfig::load,
-                com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig::load,
                 com.killer560.hub.autokick.AutoKickConfig::load,
                 com.killer560.hub.autoclosechest.AutoCloseChestConfig::load,
                 // Missing from this list: applying a profile wrote their file but left the old values in memory, and the next save put them back.
@@ -409,8 +408,6 @@ public final class ProfileManager {
                 com.killer560.hub.autoupdate.AutoUpdateConfig::load,
                 com.killer560.hub.clicksound.ClickSoundConfig::load,
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
-                com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
-                com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
                 com.killer560.hub.social.FriendsListConfig::load,
                 com.killer560.hub.petwheel.PetWheelConfig::load,
                 com.killer560.hub.auction.AuctionConfig::load,
@@ -418,7 +415,6 @@ public final class ProfileManager {
                 com.killer560.hub.bazaar.BazaarConfig::load,
                 com.killer560.hub.spotify.SongShareConfig::load,
                 com.killer560.hub.commandshortcuts.CommandShortcutsConfig::load,
-                com.killer560.hub.autojoinskyblock.AutoJoinSkyblockConfig::load,
                 com.killer560.hub.architect.ArchitectDraftConfig::load,
                 com.killer560.hub.autopuzzles.AutoPuzzlesConfig::load,
                 com.killer560.hub.discordrpc.DiscordRpcConfig::load,
@@ -427,12 +423,10 @@ public final class ProfileManager {
                 com.killer560.hub.doorhelpers.DoorHelpersConfig::load,
                 com.killer560.hub.spotify.SpotifyHudConfig::load,
                 com.killer560.hub.spotify.SpotifyControlsConfig::load,
-                com.killer560.hub.scoreboard.CustomScoreboardConfig::load,
                 com.killer560.hub.profileviewer.ProfileViewerConfig::load,
                 com.killer560.hub.bloodcamp.BloodCampConfig::load,
                 com.killer560.hub.boss.LividSolverConfig::load,
                 com.killer560.hub.cheatutils.CheatUtilsConfig::load,
-                com.killer560.hub.chocolatefactory.ChocolateFactoryConfig::load,
                 com.killer560.hub.commandkeybinds.CommandKeybindsConfig::load,
                 com.killer560.hub.commandprefix.CommandPrefixConfig::load,
                 com.killer560.hub.croesus.CroesusConfig::load,
@@ -446,22 +440,16 @@ public final class ProfileManager {
                 com.killer560.hub.dungeoninfo.DungeonInfoConfig::load,
                 com.killer560.hub.dungeonqueue.DungeonQueueConfig::load,
                 com.killer560.hub.creationcooldown.CreationCooldownConfig::load,
-                com.killer560.hub.qol.CalculatorConfig::load,
                 com.killer560.hub.qol.WikiLookupConfig::load,
-                com.killer560.hub.qol.RemindersConfig::load,
-                com.killer560.hub.qol.PickupLogConfig::load,
                 com.killer560.hub.instaclearwarning.InstaClearWarningConfig::load,
                 com.killer560.hub.bloodrush.BloodRushConfig::load,
                 com.killer560.hub.bazaar.BazaarOrderHelperConfig::load,
                 com.killer560.hub.lfg.LfgConfig::load,
-                com.killer560.hub.dvd.DvdConfig::load,
                 com.killer560.hub.etherwarp.EtherwarpWaypointsConfig::load,
                 // Not here on purpose: the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp
                 // Waypoints, Waypoint Routes, Auto Routes, Inventory Sorter layouts. A profile never changes their files, and
                 // re-reading them would only drop an unsaved edit, stop a running route or discard a recording.
-                com.killer560.hub.etherwarpoverlay.EtherwarpOverlayConfig::load,
                 com.killer560.hub.autosuperboom.AutoSuperboomConfig::load,
-                com.killer560.hub.smoothtp.SmoothTeleportConfig::load,
                 com.killer560.hub.terminatorclicker.TerminatorClickerConfig::load,
                 com.killer560.hub.blink.BlinkConfig::load,
                 com.killer560.hub.invwalk.InventoryWalkConfig::load,
@@ -469,11 +457,9 @@ public final class ProfileManager {
                 com.killer560.hub.leftclickew.LeftClickEtherwarpConfig::load,
                 com.killer560.hub.leftclicksecrets.LeftClickSecretsConfig::load,
                 com.killer560.hub.experiments.ExperimentsConfig::load,
-                com.killer560.hub.luck.LuckConfig::load,
                 com.killer560.hub.fastleap.FastLeapConfig::load,
                 com.killer560.hub.fastleap.I4LeapConfig::load,
                 com.killer560.hub.fullbright.FullbrightConfig::load,
-                com.killer560.hub.gifplayer.GifPlayerConfig::load,
                 com.killer560.hub.i4sensors.I4SensorsConfig::load,
                 com.killer560.hub.inventorysearch.InventorySearchConfig::load,
                 com.killer560.hub.autoreclaim.AutoReclaimConfig::load,
@@ -493,7 +479,6 @@ public final class ProfileManager {
                 com.killer560.hub.modchat.ModChatConfig::load,
                 com.killer560.hub.interop.InteropConfig::load,
                 com.killer560.hub.nofire.NoFireConfig::load,
-                com.killer560.hub.autosprint.AutoSprintConfig::load,
                 com.killer560.hub.objecthider.ObjectHiderConfig::load,
                 com.killer560.hub.terminals.TerminalQolConfig::load,
                 com.killer560.hub.p4platform.P4PlatformHighlightConfig::load,
@@ -501,7 +486,6 @@ public final class ProfileManager {
                 com.killer560.hub.bridge.BridgeConfig::load,
                 com.killer560.hub.melody.MelodyHudConfig::load,
                 com.killer560.hub.partyfinder.PartyFinderOverlayConfig::load,
-                com.killer560.hub.playerstats.PlayerStatsConfig::load,
                 com.killer560.hub.posmsg.PosmsgConfig::load,
                 com.killer560.hub.puzzlesolvers.BeamsSolverConfig::load,
                 com.killer560.hub.puzzlesolvers.BlazeSolverConfig::load,
@@ -516,7 +500,6 @@ public final class ProfileManager {
                 com.killer560.hub.puzzlesolvers.WeirdosSolverConfig::load,
                 com.killer560.hub.reforge.ReforgeHelperConfig::load,
                 com.killer560.hub.rngmeter.RngMeterConfig::load,
-                com.killer560.hub.routes.WaypointRoutesConfig::load,
                 com.killer560.hub.secrets.SecretsConfig::load,
                 com.killer560.hub.secretwaypoints.SecretWaypointsConfig::load,
                 com.killer560.hub.simonsays.SimonSaysConfig::load,
@@ -529,7 +512,6 @@ public final class ProfileManager {
                 com.killer560.hub.storagesearch.StorageSearchConfig::load,
                 com.killer560.hub.terminals.TerminalSolverConfig::load,
                 com.killer560.hub.ticktimers.TickTimersConfig::load,
-                com.killer560.hub.trajectories.TrajectoriesConfig::load,
                 com.killer560.hub.leveraura.LeverAuraConfig::load,
                 // After LeverAuraConfig: an old In Boss file's Lights keys migrate into this one as that loads.
                 com.killer560.hub.terminaltrigger.TerminalTriggerbotConfig::load,
@@ -571,7 +553,6 @@ public final class ProfileManager {
                 com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load,
                 // Each read its file once per session or was never listed, so a profile's value stayed until a restart and the next save wrote the old one back.
                 com.killer560.hub.streamer.StreamerMode::reload,
-                com.killer560.hub.gfs.LegitGfs::reload,
         };
     }
 
@@ -584,16 +565,11 @@ public final class ProfileManager {
 
     private static Runnable[] legacyRefreshers() {
         return new Runnable[]{
-                // Loaded GIF textures + their HUD elements are synced to GifPlayerConfig's enabled files.
-                com.killer560.hub.gifplayer.GifPlayerFeature::reload,
                 // Data a profile carries (ProfileData) that a feature holds in memory: re-read it from disk.
                 // Shared content: re-read only when the profile selects another file.
                 com.killer560.hub.dungeonextras.BreakerAuraStore::reloadIfSwitched,
-                com.killer560.hub.scoreboard.ScoreboardBackgroundImage::reload,
                 // The Dungeon Map's own checkmark sprites (killer560smod-livemap-checkmarks).
                 com.killer560.hub.livemap.MapMarks::reloadUserSprites,
-                // DVD runtimes hold the OLD DvdEntry objects; rebuild them from the new ones.
-                com.killer560.hub.dvd.DvdFeature::reloadFromConfig,
         };
     }
 
@@ -1145,7 +1121,11 @@ public final class ProfileManager {
                         com.killer560.hub.dungeonextras.BreakerAuraStore::reload,
                         com.killer560.hub.invsort.InventoryLayoutStore::reload,
                         com.killer560.hub.autoroutes.RouteStore::reload,
-                        com.killer560.hub.routes.RouteStore::load,
+                        () -> {
+                            if (com.killer560.hub.modules.Modules.installed("routes")) {
+                                com.killer560.hub.routes.RouteStore.load();
+                            }
+                        },
                         com.killer560.hub.etherwarp.EtherwarpWaypointsStore::load,
                         com.killer560.hub.livemap.MapMarks::reloadUserSprites}) {
                     try {

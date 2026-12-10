@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "AutoSprintTab": "Sprints when you walk forward."
+ },
+ "tooltips": {
+  "auto sprint": "Sprints for you whenever you walk forward (not while sneaking). The mod's own movement - AP3, Auto Routes, the pathfinder - always keeps its own sprint choice, and while one of those is moving you no other mod's auto sprint can start a sprint it did not ask for."
+ }
+}

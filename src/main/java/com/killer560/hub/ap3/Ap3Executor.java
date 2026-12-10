@@ -392,7 +392,9 @@ public final class Ap3Executor {
         }
         pendingUserStop = null;
         traceEnd();
-        com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(false);
+        if (com.killer560.hub.modules.Modules.installed("springboots")) {
+            com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(false);
+        }
         activeNode = null;
         step = null;
         alignPredValid = false;
@@ -1403,7 +1405,8 @@ public final class Ap3Executor {
             dropMoversBefore(activeNode);
             alignLandedTick = tickCounter;
         }
-        if (activeNode != null && activeNode.type == Ap3Node.Type.CRYSTAL) {
+        if (activeNode != null && activeNode.type == Ap3Node.Type.CRYSTAL
+                && com.killer560.hub.modules.Modules.installed("springboots")) {
             com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(false);
         }
         // Release the camera as soon as the node is done - a finished LOOK must not keep pulling the view back.
@@ -3406,7 +3409,8 @@ public final class Ap3Executor {
         }
         Input k = p.input.keyPresses;
         double ax = tickState.x, az = tickState.z;
-        tickState.driven = com.killer560.hub.autosprint.AutoSprintFeature.modDriving();
+        tickState.driven = com.killer560.hub.modules.Modules.installed("autosprint")
+                && com.killer560.hub.autosprint.AutoSprintFeature.modDriving();
         Ap3TickAlign.step(tickState, (k.forward() ? 1 : 0) - (k.backward() ? 1 : 0), (k.left() ? 1 : 0) - (k.right() ? 1 : 0),
                 k.shift(), k.sprint(), p.getYRot());
         return tickBoxFor(node).crossed(ax, az, tickState.x, tickState.z);
@@ -5249,6 +5253,10 @@ public final class Ap3Executor {
     }
 
     private static void tickCrystal(Minecraft client, LocalPlayer player, Ap3Node node) {
+        if (!com.killer560.hub.modules.Modules.installed("springboots")) {
+            failNode("crystal #" + number(node) + " needs Spring Boots, which is not in this jar");
+            return;
+        }
         if (step == Step.PREP) {
             com.killer560.hub.dungeonalerts.SpringBootsOverlay.setCountForAp3(true);
             crystalNeed = node.crystalHeight > 0 ? node.crystalHeight : crystalAbove(client, player, node);

@@ -1,0 +1,25 @@
+{
+  "id": "trajectories",
+  "name": "Trajectories",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "trajectories"
+    ],
+    "classes": [
+      "gui/tab/TrajectoriesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/trajectories/**"
+  ],
+  "entry": "com.killer560.hub.trajectories.TrajectoriesModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "collectiontracker",
+  "name": "Collection Tracker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "collectiontracker"
+    ],
+    "classes": [
+      "gui/tab/CollectionTrackerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/collectiontracker/**"
+  ],
+  "entry": "com.killer560.hub.collectiontracker.CollectionTrackerModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

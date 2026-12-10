@@ -1,0 +1,25 @@
+{
+  "id": "luck",
+  "name": "How Lucky Are You",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "luck"
+    ],
+    "classes": [
+      "gui/tab/LuckTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/luck/**"
+  ],
+  "entry": "com.killer560.hub.luck.LuckModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

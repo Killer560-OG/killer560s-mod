@@ -1,0 +1,25 @@
+{
+  "id": "endernodes",
+  "name": "Ender Nodes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "endernodes"
+    ],
+    "classes": [
+      "gui/tab/EnderNodesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/endernodes/**"
+  ],
+  "entry": "com.killer560.hub.endernodes.EnderNodesModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

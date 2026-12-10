@@ -40,12 +40,18 @@ public abstract class CustomScoreboardGuiMixin implements CustomScoreboardFeatur
      *  with the re-entry guard up, so the overlay timer behaves normally and the scoreboard does not read it twice. */
     @Inject(method = "setOverlayMessage(Lnet/minecraft/network/chat/Component;Z)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$captureActionBar(Component message, boolean animateColor, CallbackInfo ci) {
-        if (PlayerStatsFeature.isResending()) {
+        boolean bars = com.killer560.hub.modules.Modules.installed("playerstats");
+        if (bars && PlayerStatsFeature.isResending()) {
             return;
         }
-        PlayerStatsFeature.onActionBar(message);
+        if (bars) {
+            PlayerStatsFeature.onActionBar(message);
+        }
         if (CustomScoreboardFeature.isActive()) {
             ScoreboardData.onActionBar(message);
+        }
+        if (!bars) {
+            return;
         }
         Component replacement = PlayerStatsFeature.actionBarReplacement(message);
         if (replacement == message) {

@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "EtherwarpOverlayTab": "Etherwarp landing box."
+ },
+ "tooltips": {
+  "etherwarp overlay": "Highlights the block you would land on while holding an etherwarp item.",
+  "etherwarp overlay/show through blocks": "Draws the whole landing block even where other blocks in front of it cover part of it, instead of only the parts you can see.",
+  "etherwarp overlay/style": "How the landing box is drawn: Outline, Filled, or Filled+Outline."
+ }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "scoreboard",
+  "name": "Custom Scoreboard",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "scoreboard"
+    ],
+    "classes": [
+      "gui/tab/CustomScoreboardTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/scoreboard/**"
+  ],
+  "entry": "com.killer560.hub.scoreboard.ScoreboardModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-market",
+    "legacy"
+  ]
+}

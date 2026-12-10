@@ -1,0 +1,19 @@
+{
+ "blurbs": {
+  "SpringBootsTab": "Spring Boots jump height."
+ },
+ "tooltips": {
+  "height box": "Draws a box at the height your Spring Boots jump will reach.",
+  "height box color": "Color of the Spring Boots height box.",
+  "height box style": "Draw the Spring Boots height box as an outline, a filled box, or both.",
+  "spring boots overlay": "Shows how many blocks high your Spring Boots jump is charged to.",
+  "spring boots/<- back": "Goes back one step in the DVD setup.",
+  "spring boots/background": "Draws a dark box behind the DVD text.",
+  "spring boots/columns": "How many storages are shown side by side in the grid, 1-5.",
+  "spring boots/delete": "Removes this DVD box and its settings immediately.",
+  "spring boots/scale": "Size of the Storage Overlay (50-200%) or the DVD box.",
+  "spring boots/set": "Saves the value typed in the box to its left. Enter in the box does the same.",
+  "spring boots/volume": "Loudness of the GIF Player audio, 0-100%.",
+  "spring boots/width": "Width of the GIF box in pixels; type it, then press Set Width."
+ }
+}

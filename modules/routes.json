@@ -1,0 +1,25 @@
+{
+  "id": "routes",
+  "name": "Waypoint Routes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "routes"
+    ],
+    "classes": [
+      "gui/tab/WaypointRoutesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/routes/**"
+  ],
+  "entry": "com.killer560.hub.routes.RoutesModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

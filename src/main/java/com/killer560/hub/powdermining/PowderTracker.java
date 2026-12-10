@@ -82,7 +82,8 @@ public final class PowderTracker {
         long[] now = {-1L, -1L, -1L};
         for (String line : lines) {
             java.util.regex.Matcher m = com.killer560.hub.scoreboard.ScoreboardPattern.TAB_POWDER_LINE.matcher(line);
-            Double v = m.matches() ? com.killer560.hub.scoreboard.ScoreboardLine.parse(m.group("amount")) : null;
+            Double v = m.matches() && com.killer560.hub.modules.Modules.installed("scoreboard")
+                    ? com.killer560.hub.scoreboard.ScoreboardLine.parse(m.group("amount")) : null;
             if (v != null) now[typeIndex(m.group("type"))] = Math.round(v);
         }
         boolean on = PowderMiningConfig.getInstance().isPowderTracker();

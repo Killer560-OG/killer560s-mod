@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "CalculatorTab": "/calc and sums on signs."
+ },
+ "tooltips": {
+  "calculator": "/calc <expression> answers in chat, and an expression typed on a sign (Bazaar and Auction House amounts) shows its value above it. + - * / ^, brackets and k m b t.",
+  "calculator/calc command": "/calc <expression> answers in chat. Off, /calc goes to the server as typed.",
+  "calculator/sign preview": "While you edit a sign, a line like 2.5m*3 shows '= 7,500,000' above it. What you typed is sent as typed."
+ }
+}

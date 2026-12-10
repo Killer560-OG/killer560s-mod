@@ -1,0 +1,25 @@
+{
+  "id": "sounddisabler",
+  "name": "Sound Disabler",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "sounddisabler"
+    ],
+    "classes": [
+      "gui/tab/SoundDisablerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/sounddisabler/**"
+  ],
+  "entry": "com.killer560.hub.sounddisabler.SoundDisablerModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

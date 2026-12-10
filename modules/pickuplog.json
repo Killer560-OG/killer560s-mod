@@ -1,0 +1,26 @@
+{
+  "id": "pickuplog",
+  "name": "Item Pickup Log",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "qol/PickupLogConfig",
+      "qol/PickupLogFeature",
+      "qol/PickupLogModule",
+      "gui/tab/PickupLogTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/pickuplog/**"
+  ],
+  "entry": "com.killer560.hub.qol.PickupLogModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items"
+  ]
+}

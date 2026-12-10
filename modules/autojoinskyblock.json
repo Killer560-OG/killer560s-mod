@@ -1,0 +1,25 @@
+{
+  "id": "autojoinskyblock",
+  "name": "Auto Join Skyblock",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autojoinskyblock"
+    ],
+    "classes": [
+      "gui/tab/GeneralMainTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autojoinskyblock/**"
+  ],
+  "entry": "com.killer560.hub.autojoinskyblock.AutoJoinSkyblockModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

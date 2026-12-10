@@ -1,0 +1,17 @@
+{
+ "blurbs": {
+  "GifPlayerTab": "Looping GIFs as HUD overlays."
+ },
+ "tooltips": {
+  "gif player/<- back": "Goes back one step in the DVD setup.",
+  "gif player/background": "Draws a dark box behind the DVD text.",
+  "gif player/columns": "How many storages are shown side by side in the grid, 1-5.",
+  "gif player/delete": "Removes this DVD box and its settings immediately.",
+  "gif player/scale": "Size of the Storage Overlay (50-200%) or the DVD box.",
+  "gif player/set": "Applies the number typed in the box to its left.",
+  "gif player/speed": "GIF playback speed, 0.25x-4x (1 = normal).",
+  "gif player/volume": "Loudness of the GIF Player audio, 0-100%.",
+  "gif player/width": "Width of the GIF box in pixels; type it, then press Set Width.",
+  "gifs": "Shows the GIFs toggled on below as looping HUD overlays."
+ }
+}

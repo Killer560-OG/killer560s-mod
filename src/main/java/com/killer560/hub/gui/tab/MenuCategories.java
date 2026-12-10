@@ -12,7 +12,7 @@ import java.util.Map;
  *
  * <p>This class names no feature tab: the cards come from {@link #legacyCards} (the feature set, {@code LegacyMenu}) and from
  * modules, and a category nobody fills is left out. Each leaf remembers its old category ({@link #legacyCategory}) because
- * category-scoped tooltip keys ("dungeon/mode", "hud elements/scale") use those names.
+ * category-scoped tooltip keys ("dungeon/mode", "items/mode") use those names.
  *
  * <p>Inside a category legit sections come first, then cheat-only ones, each run alphabetical ({@link #cheatLast}).
  */
@@ -102,7 +102,7 @@ public final class MenuCategories {
         return t;
     }
 
-    /** The category name the tab had before the regroup ("Dungeon", "Hud Elements", ...), for category-scoped tooltip keys;
+    /** The category name the tab had before the regroup ("Dungeon", "Display", ...), for category-scoped tooltip keys;
      *  its current category's name for anything newer. */
     public static String legacyCategory(BaseTab tab) {
         String s = LEGACY.get(tab);

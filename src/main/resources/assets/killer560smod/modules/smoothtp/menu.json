@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "SmoothTeleportTab": "Glides the camera."
+ },
+ "tooltips": {
+  "smooth teleport": "Glides your camera to where a teleport ability lands you instead of snapping. Visual only: you are already there, and what you aim at is where you landed.",
+  "smooth teleport/duration": "How long the camera takes to glide to the landing (50-500 ms).",
+  "smooth teleport/etherwarp": "Glide on etherwarps (sneak + right click with an etherwarp item).",
+  "smooth teleport/instant transmission": "Glide on Aspect of the End / Void right-click teleports.",
+  "smooth teleport/other teleports": "Glide on Sinseeker Scythe and Aspect of the Leech teleports.",
+  "smooth teleport/wither impact": "Glide on Hyperion, Astraea, Scylla and Valkyrie teleports."
+ }
+}

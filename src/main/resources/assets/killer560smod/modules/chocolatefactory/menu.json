@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ChocolateFactoryTab": "Chocolate Factory helper."
+ },
+ "tooltips": {
+  "chocolate factory": "Legit helper for the Chocolate Factory menu: highlights the best upgrade and strays, reminds you about the Time Tower. Never clicks.",
+  "chocolate factory/hide outside hoppity's hunt": "Hides the Hoppity egg timers HUD (next egg and the rest) while Hoppity's Hunt is not running.",
+  "chocolate factory/hide while busy": "Hides the Hoppity egg timers HUD while you are busy. For now that means in a dungeon; more events may be added later."
+ }
+}

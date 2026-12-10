@@ -39,7 +39,11 @@ public final class MaskProcSound {
         float volume = cfg.getProcSoundVolume();
         float pitch = cfg.getProcSoundPitch();
         mc.execute(() -> {
-            SoundDisabler.playUnchanged(SimpleSoundInstance.forUI(event, pitch, volume));
+            if (com.killer560.hub.modules.Modules.installed("sounddisabler")) {
+                SoundDisabler.playUnchanged(SimpleSoundInstance.forUI(event, pitch, volume));
+            } else {
+                mc.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, volume));
+            }
             played++;
             lastPlayedId = String.valueOf(event.location());
         });

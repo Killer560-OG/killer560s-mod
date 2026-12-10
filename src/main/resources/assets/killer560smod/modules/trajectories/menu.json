@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "TrajectoriesTab": "Bow, shortbow and pearl flight paths."
+ },
+ "tooltips": {
+  "trajectories": "Draws the flight path and landing spot of your bow shot or Ender Pearl.",
+  "trajectories/bows": "Draws the arrow path and landing spot while you draw a normal bow.",
+  "trajectories/ender pearls": "Draws the throw path and landing spot while you hold an Ender Pearl.",
+  "trajectories/shortbows": "Draws a shortbow's full-power arrow path whenever you hold one, no draw needed; one path per arrow, so three for a Terminator."
+ }
+}

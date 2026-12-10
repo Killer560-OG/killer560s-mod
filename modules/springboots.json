@@ -1,0 +1,25 @@
+{
+  "id": "springboots",
+  "name": "Spring Boots",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "dungeonalerts/SpringBootsOverlay",
+      "dungeonalerts/SpringBootsModule",
+      "gui/tab/SpringBootsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/springboots/**"
+  ],
+  "entry": "com.killer560.hub.dungeonalerts.SpringBootsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "legacy"
+  ]
+}

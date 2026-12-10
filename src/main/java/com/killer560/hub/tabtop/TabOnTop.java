@@ -27,7 +27,8 @@ public final class TabOnTop {
         });
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> HudElementRegistry.addLast(
                 Identifier.fromNamespaceAndPath("killer560smod", "player_list_on_top"), (graphics, deltaTracker) -> {
-                    if (vanilla != null && !AbilityKeybindsFeature.hidesPlayerList(Minecraft.getInstance())) {
+                    if (vanilla != null && !(com.killer560.hub.modules.Modules.installed("abilitykeybinds")
+                            && AbilityKeybindsFeature.hidesPlayerList(Minecraft.getInstance()))) {
                         vanilla.extractRenderState(graphics, deltaTracker);
                     }
                 }));

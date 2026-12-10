@@ -4887,7 +4887,8 @@ public final class RouteExecutor {
                         + "(a block click is unpaired), {} tick(s) so far", what, warpTurnFirstTicks);
                 return false;
             }
-            if (com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
+            if (com.killer560.hub.modules.Modules.installed("playerstats")
+                    && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
                 logHold("mana:" + traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
                         + "action bar says so); the use goes once mana is back", what);
                 return false;
@@ -6180,8 +6181,8 @@ public final class RouteExecutor {
         int held = player.getInventory().getSelectedSlot();
         ArWeaponChoice.Pick pick = ArWeaponChoice.pick(hypeSlot >= 0, sceptreSlot >= 0, hypeSlot == held, sceptreSlot == held,
                 hits, reaches, ticks,
-                com.killer560.hub.playerstats.PlayerStatsFeature.manaNow(),
-                com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow());
+                com.killer560.hub.modules.Modules.installed("playerstats") ? com.killer560.hub.playerstats.PlayerStatsFeature.manaNow() : -1,
+                com.killer560.hub.modules.Modules.installed("playerstats") ? com.killer560.hub.playerstats.PlayerStatsFeature.manaMaxNow() : -1);
         ModChat.log("AutoRoutes", ModChat.dim((bat ? "Bat" : "Crypt") + " node, Both: " + pick.weapon().label() + " - "
                 + pick.why() + " (" + n + " mob(s))"));
         return pick.weapon();

@@ -1,0 +1,22 @@
+{
+ "blurbs": {
+  "WaypointRoutesTab": "Ordered area waypoints."
+ },
+ "tooltips": {
+  "waypoint routes": "Shows ordered waypoint routes for the current Skyblock area.",
+  "waypoint routes/area": "Shows the Skyblock area read from the tab list and the route active there.",
+  "waypoint routes/clear route": "Key that removes every point from this area's route; press it twice within 3 seconds.",
+  "waypoint routes/color": "Color of the selected route's boxes and connecting lines.",
+  "waypoint routes/delete": "Deletes this route and all its points; click twice to confirm.",
+  "waypoint routes/distance": "Shows how many blocks away your next point is.",
+  "waypoint routes/line width": "Thickness of the route lines and point box outlines (1-6).",
+  "waypoint routes/loop": "When you reach the last point, the route starts again from point 1.",
+  "waypoint routes/numbers": "Shows each point's number, and its imported name if it has one, above the point.",
+  "waypoint routes/press any key...": "Press a key to bind it, or Esc to leave it unbound.",
+  "waypoint routes/radius": "How close you need to get to the next point, in blocks, before the route moves on.",
+  "waypoint routes/restart": "Makes point 1 the next target again for the selected route.",
+  "waypoint routes/sure?": "Click again to permanently delete this route.",
+  "waypoint routes/sure? clear": "Click again to remove every point from the selected route.",
+  "waypoint routes/text scale": "Size of the point numbers and distance text (0.5x-3x)."
+ }
+}

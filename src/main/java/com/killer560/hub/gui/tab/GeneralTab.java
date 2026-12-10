@@ -2,25 +2,13 @@ package com.killer560.hub.gui.tab;
 
 import java.util.List;
 
-/** The General category: a folder whose first section, {@link GeneralMainTab}, sits inline at the top, with Etherwarp Overlay below it as a dropdown. */
+/** The General folder: what is left of it. */
 public class GeneralTab extends FolderTab {
 
     public GeneralTab() {
         super("General", List.of(
-                new GeneralMainTab(),
-                new EtherwarpOverlayTab(),
-                // Visual-only camera glide on teleports, beside the other teleport visual.
-                new SmoothTeleportTab(),
-                new AutoSprintTab(),
-                // Writes what the dungeon features log to a per-session file. Recorder only.
-                // Replaces game sounds (arrow and attack hits, block hits, mob deaths, block breaks), none of which one feature owns,
-                // so it is a Misc card of its own.
-                new SoundEffectsTab(),
-                // Mutes game sounds (Bonzo's Staff and others), a Misc card beside Sound Effects.
-                new SoundDisablerTab(),
-                // Picked Skyblock collections on the HUD.
-                new CollectionTrackerTab()
+                // Replaces game sounds no one feature owns, so it is a Misc card of its own.
+                new SoundEffectsTab()
         ));
-        pinFirstSection();
     }
 }
