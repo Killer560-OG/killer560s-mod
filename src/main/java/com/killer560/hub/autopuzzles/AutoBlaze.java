@@ -445,11 +445,16 @@ final class AutoBlaze {
             loggedTarget = blaze;
             shotsHere = 0;
             badSpots.clear();
+            sureTicks = 0;
             LOGGER.info("[AutoPuzzles] Blaze: target 1 of {} is '{}', stand at {}, aiming at y {}", blazes.size(),
                     nameOf(blaze), fmt(blaze.position()), String.format("%.2f", hitboxes.get(0).aabb().getCenter().y));
         }
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
-        float[] hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator);
+        float[] hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, true);
+        boolean sure = hitDir != null;
+        if (!sure) {
+            hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, false);
+        }
         BlockPos standing = BlockPos.containing(player.getX(), Math.ceil(player.getY() - 1.0), player.getZ());
         boolean sameMiss = hitDir != null && repeatsMiss(shotsHere, standing, shotsFrom, hitDir, lastShotAim, !VOLLEY.struck()
                 && nameOf(blaze).equals(lastShotLabel) && blaze.position().equals(lastShotTargetPos));
@@ -521,6 +526,12 @@ final class AutoBlaze {
             }
             return;
         }
+        if (!sure && reposition && sureDone != blaze && movedBareFor != blaze) {
+            engageCamera(player);
+            if (seekSure(client, player, blazes, cr, higher, true)) {
+                return;
+            }
+        }
         AutoPuzzleUtil.BowState bow = AutoPuzzleUtil.holdShortbow(client, player);
         if (bow != AutoPuzzleUtil.BowState.HELD) {
             if (!loggedNotShortbow) {
@@ -560,11 +571,15 @@ final class AutoBlaze {
             shotsHere = 0;
         }
         shotsHere++;
+        if (!sure) {
+            unsureShots++;
+        }
         lastShotAim = new float[] {hitDir[0], hitDir[1]};
         lastShotLabel = nameOf(blaze);
         lastShotTargetPos = blaze.position();
         LOGGER.info("[AutoPuzzles] Blaze: shot at '{}' (id {}, 1 of {}) from {}, yaw {} pitch {}, {} blocks, holding {}"
-                        + " (terminator {}), shot {} from this spot, simulated flight {} tick(s), gate tick {}, visit tick {}",
+                        + " (terminator {}), shot {} from this spot, simulated flight {} tick(s), gate tick {}, visit tick {}"
+                        + (sure ? "" : ", with no margin"),
                 nameOf(blaze), blaze.getId(), blazes.size(),
                 fmt(eye), String.format("%.1f", dir[0]), String.format("%.1f", dir[1]),
                 String.format("%.1f", eye.distanceTo(blaze.position())),
@@ -823,7 +838,86 @@ final class AutoBlaze {
         return out;
     }
 
+    /** Pitch and yaw a shot with a margin must also reach its target at, either way. */
+    private static final float MARGIN_DEG = 0.4f;
+    /** While set, {@link #canHit} only takes shots with a margin: the spot choosers run under it for {@link #seekSure}. */
+    private static boolean sureOnly = false;
+    /** The blaze the search for a shot with a margin is over for (moved once for it, or nothing found), and its ticks spent. */
+    private static Entity sureDone = null;
+    /** The blaze he already moved for while the volley before it flew: its shot goes from there, no second move. */
+    private static Entity movedBareFor = null;
+    private static int sureTicks = 0;
+    private static final int SURE_TICKS = 10;
+    private static int sureMoves = 0;
+    private static int unsureShots = 0;
+
+    /** For the testkit: {moves made for a shot with a margin, shots that went without one} this room visit. */
+    static int[] testSure() {
+        return new int[]{sureMoves, unsureShots};
+    }
+
+    /** For the testkit: {a shot at the next blaze due from where he stands, one with a margin}. */
+    static boolean[] testShot() {
+        Minecraft client = Minecraft.getInstance();
+        List<Entity> blazes = new ArrayList<>(liveBlazes());
+        if (waitingForUpdate) {
+            blazes.remove(currentTarget);
+        }
+        if (client.player == null || blazes.isEmpty()) {
+            return new boolean[2];
+        }
+        List<BlazeHitbox> boxes = hitboxes(blazes, blazes.get(0));
+        boolean terminator = AutoPuzzleUtil.hasTerminator(client.player);
+        Vec3 eye = client.player.getEyePosition();
+        return new boolean[]{canHit(client, client.player, eye, boxes, terminator, false) != null,
+                canHit(client, client.player, eye, boxes, terminator, true) != null};
+    }
+
+    /**
+     * A shot that only just passes the arrow model can miss, so before one goes he moves once to a spot whose shot holds
+     * with {@link #MARGIN_DEG} to spare (walk, listed spot or searched ledge, one warp at most).
+     * @return true while looking or moving; false when the shot from here is all there is
+     */
+    private static boolean seekSure(Minecraft client, LocalPlayer player, List<Entity> blazes, int[] cr, boolean higher,
+                                    boolean counted) {
+        Entity blaze = blazes.get(0);
+        sureOnly = true;
+        try {
+            cyclePosition(client, player, blazes, cr, higher, false);
+        } finally {
+            sureOnly = false;
+        }
+        if (REPOSITION.isActive() || walkDone != null) {
+            sureDone = blaze;
+            sureMoves++;
+            LOGGER.info("[AutoPuzzles] Blaze: the shot at '{}' from {} has no margin - moving first (visit tick {})",
+                    nameOf(blaze), fmt(player.position()), ticks);
+            return true;
+        }
+        if (searchSpots != null && searchFor == blaze && searchIndex >= searchSpots.size()
+                || counted && ++sureTicks > SURE_TICKS) {
+            sureDone = blaze;
+            LOGGER.info("[AutoPuzzles] Blaze: no spot one move away has a shot with a margin at '{}' - shooting from {}"
+                    + " (visit tick {})", nameOf(blaze), fmt(player.position()), ticks);
+            return false;
+        }
+        return true;
+    }
+
     private static float[] canHit(Minecraft client, LocalPlayer player, Vec3 eyePos, List<BlazeHitbox> hitboxes, boolean terminator) {
+        return canHit(client, player, eyePos, hitboxes, terminator, sureOnly);
+    }
+
+    private static boolean reachesWithMargin(Minecraft client, LocalPlayer player, Vec3 origin, float yaw, float pitch,
+                                             List<BlazeHitbox> hitboxes) {
+        return reachesTarget(client, player, origin, yaw, pitch + MARGIN_DEG, hitboxes)
+                && reachesTarget(client, player, origin, yaw, pitch - MARGIN_DEG, hitboxes)
+                && reachesTarget(client, player, origin, yaw + MARGIN_DEG, pitch, hitboxes)
+                && reachesTarget(client, player, origin, yaw - MARGIN_DEG, pitch, hitboxes);
+    }
+
+    private static float[] canHit(Minecraft client, LocalPlayer player, Vec3 eyePos, List<BlazeHitbox> hitboxes, boolean terminator,
+                                  boolean margin) {
         BlazeHitbox target = null;
         for (BlazeHitbox h : hitboxes) {
             if (h.isTarget()) {
@@ -844,7 +938,8 @@ final class AutoBlaze {
             float[] dir = AutoPuzzleUtil.arrowDirection(eyePos, point, terminator);
             Vec3 origin = AutoPuzzleUtil.arrowOrigin(eyePos, dir[0], terminator);
             // The center arrow must reach the target before anything else...
-            if (!reachesTarget(client, player, origin, dir[0], dir[1], hitboxes)) {
+            if (!reachesTarget(client, player, origin, dir[0], dir[1], hitboxes)
+                    || margin && !reachesWithMargin(client, player, origin, dir[0], dir[1], hitboxes)) {
                 continue;
             }
             // ...and EVERY arrow the bow fires must then clear every other blaze for its whole flight, as if the
@@ -869,10 +964,7 @@ final class AutoBlaze {
             // With a little to spare in pitch: a side-arrow shot is taken only where the center arrow had no line, often
             // past a ledge's edge, and one that only just reached missed in 93-solve-higherblaze-speed (2026-10-16).
             if (!reachesTarget(client, player, origin, dir[0], dir[1], hitboxes)
-                    || !reachesTarget(client, player, origin, dir[0], dir[1] + 0.4f, hitboxes)
-                    || !reachesTarget(client, player, origin, dir[0], dir[1] - 0.4f, hitboxes)
-                    || !reachesTarget(client, player, origin, dir[0] + 0.4f, dir[1], hitboxes)
-                    || !reachesTarget(client, player, origin, dir[0] - 0.4f, dir[1], hitboxes)) {
+                    || !reachesWithMargin(client, player, origin, dir[0], dir[1], hitboxes)) {
                 continue;
             }
             for (float side : new float[]{5f, -5f}) {
@@ -940,12 +1032,20 @@ final class AutoBlaze {
             return;
         }
         boolean terminator = AutoPuzzleUtil.hasTerminator(player);
-        if (canHit(client, player, player.getEyePosition(), hitboxes(rest, rest.get(0)), terminator) != null) {
+        List<BlazeHitbox> restBoxes = hitboxes(rest, rest.get(0));
+        if (canHit(client, player, player.getEyePosition(), restBoxes, terminator, true) != null || sureDone == rest.get(0)) {
             movedAhead = true; // the next one is shot from here
             return;
         }
         engageCamera(player);
-        cyclePosition(client, player, rest, cr, higher, false);
+        if (canHit(client, player, player.getEyePosition(), restBoxes, terminator, false) != null) {
+            movedAhead = !seekSure(client, player, rest, cr, higher, false);
+        } else {
+            cyclePosition(client, player, rest, cr, higher, false);
+            if (REPOSITION.isActive() || walkDone != null) {
+                movedBareFor = rest.get(0);
+            }
+        }
         // Not marked done: a route of two warps (the first onto a link spot) takes its second hop on the tick after the
         // first landing, still under the volley, not after its result (93-solve-lowerblaze-timing, 2026-10-16: 4 ticks).
         if ((REPOSITION.isActive() || Activities.isRunning("mapwarps")) && !movedAheadSaid) {
@@ -1160,7 +1260,7 @@ final class AutoBlaze {
                 }
                 return;
             }
-            for (BlockPos link : spots) {
+            for (BlockPos link : sureOnly ? new BlockPos[0] : spots) {
                 BlockPos realLink = PuzzleCoords.real(link, cr);
                 if (AutoPuzzleUtil.at(player, realLink)
                         || AutoPuzzleUtil.etherwarpAim(client.level, player, realLink) == null) {
@@ -1204,6 +1304,9 @@ final class AutoBlaze {
             if (!REPOSITION.start(client, found, true, false, false)) {
                 held("repos" + found, "the reposition refused to start onto searched spot " + AutoPuzzleUtil.fmt(found));
             }
+            return;
+        }
+        if (sureOnly) {
             return;
         }
         // Nowhere better. Stay, hold the bow, and wait for the solver's next scan rather than warping somewhere
@@ -1291,11 +1394,12 @@ final class AutoBlaze {
             walkFor = blazes.get(0);
             walkTries = 0;
         }
-        long key = walkFor.getId() * 31L + feet.asLong();
+        boolean margin = sureOnly;
+        long key = (walkFor.getId() * 31L + feet.asLong()) * 2 + (margin ? 1 : 0);
         if (walkTries >= MAX_WALKS || key == walkKey) {
             return false; // judged from this block for this blaze already
         }
-        java.util.function.Predicate<Vec3> sees = at -> canHit(client, player, at.add(0, STAND_EYE, 0), hitboxes, terminator) != null;
+        java.util.function.Predicate<Vec3> sees = at -> canHit(client, player, at.add(0, STAND_EYE, 0), hitboxes, terminator, margin) != null;
         Vec3 from = new Vec3(player.getX(), landing ? feet.getY() : player.getY(), player.getZ());
         walkKey = key;
         if (sees.test(from)) {
@@ -1381,6 +1485,7 @@ final class AutoBlaze {
     /** Candidate ledges for {@link #searchFor}, nearest first, and how far through them the search has got. */
     private static List<BlockPos> searchSpots = null;
     private static Entity searchFor = null;
+    private static boolean searchSure = false;
     /** The nearest searched spot with a shot that no single warp from here reaches, for the planner. */
     private static final List<BlockPos> farSpots = new ArrayList<>();
     /** Far spot being tried by {@link #hopToFar}, and how far through {@link #searchSpots} that try has got. */
@@ -1435,10 +1540,14 @@ final class AutoBlaze {
     private static BlockPos searchRoom(Minecraft client, LocalPlayer player, List<Entity> blazes,
                                        List<BlazeHitbox> hitboxes, boolean terminator, boolean higher) {
         Entity target = blazes.get(0);
-        if (target != searchFor || searchSpots == null) {
+        boolean fresh = target != searchFor || searchSpots == null;
+        if (fresh || searchSure != sureOnly) {
             searchFor = target;
+            searchSure = sureOnly;
             searchIndex = 0;
-            searchSpots = candidates(client, target, higher);
+            if (fresh) {
+                searchSpots = candidates(client, target, higher);
+            }
             farSpots.clear();
             farIdx = 0;
             hopIdx = 0;
@@ -1925,6 +2034,11 @@ final class AutoBlaze {
         pathTried.clear();
         searchFor = null;
         searchIndex = 0;
+        sureDone = null;
+        movedBareFor = null;
+        sureTicks = 0;
+        sureMoves = 0;
+        unsureShots = 0;
         emptyTicks = 0;
         lastSaid = null;
         loggedTarget = null;
