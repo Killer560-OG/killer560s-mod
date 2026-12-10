@@ -97,8 +97,7 @@ public final class SecretClicked {
         playLocked();
     }
 
-    /** The locked-chest sound (Secret Clicked's setting). Also played by {@link SecretSound} for a click on a chest already
-     *  known locked whose line never came (ChatObserver drops an identical line inside 250 ms). */
+    /** The locked-chest sound (Secret Clicked's setting), played once per locked line. */
     static void playLocked() {
         if (wanted() && DungeonAlertsConfig.getInstance().isSecretClickedLockedSound()) {
             lockedSounds++;

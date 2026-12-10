@@ -260,8 +260,7 @@ public final class SecretSound {
         while (!pendingChests.isEmpty() && (opened || now - pendingChests.peekFirst().at >= wait)) {
             Pending p = pendingChests.pollFirst();
             if (p.knownLocked && !opened) {
-                lockedChestSoundsDropped++; // locked before and no menu: no secret sound, whatever Hypixel's line did
-                SecretClicked.playLocked(); // its own line never came (or was merged as a duplicate): still the locked sound
+                lockedChestSoundsDropped++; // locked before and no menu: no secret sound; the locked sound comes only from a line for a click
                 continue;
             }
             lockedChests.remove(p.pos); // it opened: no longer locked
