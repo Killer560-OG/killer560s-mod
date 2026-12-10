@@ -834,7 +834,7 @@ final class SettingTooltipsData {
         d.put("dungeon map/stream safe", "Cheat build, Funny Map, Windows: anything that records or shares the game (OBS, Discord, the Windows recorder, F2) sees the normal Dungeon Map, while you see the Funny Map in a window over it that capture skips. Stream Safe hides the Funny Map and the mimic room from viewers on the HUD map only: the Interactive Map and other Funny Map extras stay visible. In exclusive fullscreen you see the normal map too. Needs Windows 10 2004 or newer.");
         d.put("mimic room color", "Cheat build: the mimic room's tint. Its alpha is how strongly it is blended over the room's own color (20% red by default).");
         d.put("extra info overlay", "Shows two rows under the Dungeon Map: score, secrets for S+ and crypts, then deaths and the bonus kills - M Mimic, P Prince, B Murkbat bat. Works with Score Calculator off.");
-        d.put("extra info scale", "Size of the Extra Info text under the Dungeon Map, 0.5x to 2x. A row too wide for the map at that size moves its last fields onto another row.");
+        d.put("extra info scale", "Size of the Extra Info text under the Dungeon Map, 0.5x to 2x. 1x is the largest size that still fits two rows at the default Room Size. A row too wide for the map at that size moves its last fields onto another row.");
         d.put("wither door outline", "Draws an outline round each locked wither door on the map, in the color and thickness below. Off by default: wither doors are plain black.");
         d.put("wither door outline color", "Color of the outline round a locked wither door on the map. Amber by default.");
         d.put("wither door outline thickness", "How thick the wither door outline is, 1 to 4 px (2 by default).");

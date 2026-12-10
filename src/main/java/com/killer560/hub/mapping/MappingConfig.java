@@ -24,6 +24,10 @@ public final class MappingConfig {
     /** Extra Info Scale: the overlay's text size against its usual size. 0.5 to 2, 1 by default. */
     public static final float MIN_EXTRA_INFO_SCALE = 0.5f;
     public static final float MAX_EXTRA_INFO_SCALE = 2f;
+    /** Displayed 1.0x is the largest size at which the info strip still fits two rows at the default map (width 128,
+     *  text half size, room 124): the widest row "Score: 302 (S+)   Deaths: 99   M | P | B" is 192 font units, so the
+     *  cap is 124 / (192 * 0.5) = 1.29, floored to a 0.05 step. A smaller Room Size leaves less room and may need a third row. */
+    public static final float EXTRA_INFO_BASE = 1.25f;
     private float extraInfoScale = 1f;
 
     private MappingConfig() {
@@ -47,7 +51,9 @@ public final class MappingConfig {
             MappingConfig cfg = new MappingConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.extraInfoEnabled = ConfigJson.getBool(obj, "extraInfoEnabled", false);
-            cfg.setExtraInfoScale(ConfigJson.getFloat(obj, "extraInfoScale", 1f));
+            float v = ConfigJson.getFloat(obj, "extraInfoScale", 1f);
+            // Files from before the base change stored the old multiplier: keep their on-screen size, once.
+            cfg.setExtraInfoScale(ConfigJson.getBool(obj, "extraInfoScaleV2", false) ? v : v / EXTRA_INFO_BASE);
             instance = cfg;
         } catch (Exception e) {
             instance = new MappingConfig();
@@ -59,6 +65,7 @@ public final class MappingConfig {
         obj.addProperty("enabled", enabled);
         obj.addProperty("extraInfoEnabled", extraInfoEnabled);
         obj.addProperty("extraInfoScale", extraInfoScale);
+        obj.addProperty("extraInfoScaleV2", true);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 

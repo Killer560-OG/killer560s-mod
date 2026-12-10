@@ -79,7 +79,8 @@ public final class LiveMapHudElement extends BasicHud {
     static float extraTextScale() {
         // Times Extra Info Scale (to-do Doc, 2026-11-01: "Make the extra info overlay have a slider bar for the scale").
         return Math.min(1f, mapPx() / EXTRA_TEXT_MAP)
-                * com.killer560.hub.mapping.MappingConfig.getInstance().getExtraInfoScale();
+                * com.killer560.hub.mapping.MappingConfig.getInstance().getExtraInfoScale()
+                * com.killer560.hub.mapping.MappingConfig.EXTRA_INFO_BASE;
     }
 
     /** One Extra Info row: a line's glyphs (8 font units) at {@link #extraTextScale()} and one unit under it. */
