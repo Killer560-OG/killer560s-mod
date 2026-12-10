@@ -119,7 +119,7 @@ public final class MaskInvincibilityFeature {
                     com.killer560.hub.compat.McCompat.setSubtitle(mc, net.minecraft.network.chat.Component.literal(""));
                 }
                 if (cfg.isProcSound()) {
-                    com.killer560.hub.dungeonalerts.DungeonAlertsFeature.playSound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 0.8f);
+                    MaskProcSound.onProc(cfg);
                 }
                 if (cfg.isAnnounceToParty()) {
                     sendPartyChat(t.label + " popped!");

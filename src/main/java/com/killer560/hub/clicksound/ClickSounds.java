@@ -291,6 +291,9 @@ public final class ClickSounds {
         if (powder != in) {
             return powder;
         }
+        if (com.killer560.hub.maskinvincibility.MaskProcSound.hides(in)) {
+            return null;
+        }
         if (!VANILLA_CLICK_ID.equals(in.getIdentifier())) {
             return SoundEffects.replace(in);
         }

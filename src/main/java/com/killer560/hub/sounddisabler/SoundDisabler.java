@@ -125,6 +125,16 @@ public final class SoundDisabler {
         }
     }
 
+    /** Plays {@code s} with every sound hook bypassed: a sound the player picked by name is never muted, swapped or scaled. */
+    public static void playUnchanged(SoundInstance s) {
+        layering = true;
+        try {
+            Minecraft.getInstance().getSoundManager().play(s);
+        } finally {
+            layering = false;
+        }
+    }
+
     /** True while an extra copy of a loud sound is being played, so the hook leaves it alone. */
     public static boolean layering() { return layering; }
 

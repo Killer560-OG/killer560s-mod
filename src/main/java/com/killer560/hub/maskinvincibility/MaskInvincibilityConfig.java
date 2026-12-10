@@ -29,6 +29,10 @@ public final class MaskInvincibilityConfig {
     /** A title on screen when a mask procs. */
     private boolean procTitle = true;
     private boolean procSound = false;
+    /** The Proc Sound: a {@code SecretSound.SoundChoice} name, volume 0-1 and pitch 0-2 (defaults are the old pling). */
+    private String procSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING.name();
+    private float procSoundVolume = 1.0f;
+    private float procSoundPitch = 0.8f;
     private boolean showSpirit = true;
     private boolean showBonzo = true;
     private boolean showPhoenix = true;
@@ -150,6 +154,10 @@ public final class MaskInvincibilityConfig {
             cfg.maskKey = com.killer560.hub.util.KeyUtil.sanitize(
                     ConfigJson.getInt(obj, "maskKey", com.killer560.hub.util.KeyUtil.NONE));
             cfg.phoenixRoute = ConfigJson.getEnum(obj, "phoenixRoute", PhoenixRoute.class, PhoenixRoute.ROD);
+            cfg.procSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(
+                    ConfigJson.getString(obj, "procSoundId", cfg.procSoundId)).name();
+            cfg.procSoundVolume = Math.max(0f, Math.min(1f, ConfigJson.getFloat(obj, "procSoundVolume", 1.0f)));
+            cfg.procSoundPitch = Math.max(0f, Math.min(2f, ConfigJson.getFloat(obj, "procSoundPitch", 0.8f)));
             // Not gated on CHEAT_FEATURES_ENABLED here: isAutoSwapEnabled() gates every read, and gating the raw field
             // would persist false back to disk after a legit-build session.
             instance = cfg;
@@ -167,6 +175,9 @@ public final class MaskInvincibilityConfig {
         obj.addProperty("maskKey", maskKey);
         obj.addProperty("swapStepDelayTicks", swapStepDelayTicks);
         obj.addProperty("phoenixRoute", phoenixRoute.name());
+        obj.addProperty("procSoundId", procSoundId);
+        obj.addProperty("procSoundVolume", procSoundVolume);
+        obj.addProperty("procSoundPitch", procSoundPitch);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -180,6 +191,18 @@ public final class MaskInvincibilityConfig {
     public boolean isProcSound() { return procSound; }
 
     public void setProcSound(boolean v) { this.procSound = v; }
+
+    public String getProcSoundId() { return procSoundId; }
+
+    public void setProcSoundId(String id) { this.procSoundId = id; }
+
+    public float getProcSoundVolume() { return procSoundVolume; }
+
+    public void setProcSoundVolume(float v) { this.procSoundVolume = Math.max(0f, Math.min(1f, v)); }
+
+    public float getProcSoundPitch() { return procSoundPitch; }
+
+    public void setProcSoundPitch(float v) { this.procSoundPitch = Math.max(0f, Math.min(2f, v)); }
 
     public void setProcTitle(boolean procTitle) { this.procTitle = procTitle; }
 
