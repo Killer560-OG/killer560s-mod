@@ -70,6 +70,9 @@ public final class BlazeSolverFeature {
      *  2026-11-27: 6 listed, 10 a scan later, and the "first" of the 6 was really 5th). */
     private static final int SETTLE_TICKS = 10;
     private static boolean settled = false;
+    private static boolean lastKillSent = false;
+    private static boolean sawList = false;
+    private static Entity lastAlive;
     /** The newest listed blaze's entity id and the server-lag mark taken when it was first listed. */
     private static int newestId = Integer.MIN_VALUE;
     private static long newestLag = 0L;
@@ -172,6 +175,9 @@ public final class BlazeSolverFeature {
             orderedBlazes = new ArrayList<>();
             MOBS.clear();
             settled = false;
+            lastKillSent = false;
+            sawList = false;
+            lastAlive = null;
             lastRoomEntry = null;
             return;
         }
@@ -181,6 +187,9 @@ public final class BlazeSolverFeature {
             orderedBlazes = new ArrayList<>();
             MOBS.clear();
             settled = false;
+            lastKillSent = false;
+            sawList = false;
+            lastAlive = null;
         }
         String roomName = current != null ? current.name : null;
         boolean isLower = "Lower Blaze".equals(roomName);
@@ -199,8 +208,46 @@ public final class BlazeSolverFeature {
         resetPending = false;
         tickCounter++;
         // Every tick while a listed room may still be growing, so the autos wait no longer than the list needs.
+        checkLastKill();
         if (!reset && tickCounter % 5 != 0 && (settled || orderedBlazes.isEmpty())) return;
         rescan(client, isLower);
+    }
+
+    /** Every blaze of a settled list is dead or its list emptied: the room is cleared; fires the Puzzle HUD once per room. */
+    private static void checkLastKill() {
+        if (lastKillSent) return;
+        if (!orderedBlazes.isEmpty()) {
+            sawList |= settled;
+            if (!sawList) return;
+            for (Entity e : orderedBlazes) {
+                if (!isDead(e)) {
+                    lastAlive = e;
+                    return;
+                }
+            }
+        } else if (!sawList) {
+            return;
+        }
+        lastKillSent = true;
+        com.killer560.hub.puzzlehud.PuzzleHudFeature.onBlazeCleared(System.currentTimeMillis(), nearestPlayerName());
+    }
+
+    /** Hypixel sends no solved line for this puzzle: the completer is the player nearest the last blaze to die. */
+    private static String nearestPlayerName() {
+        Entity last = lastAlive;
+        if (last == null || last.level() == null) return null;
+        Blaze mob = MOBS.containsKey(last.getId()) ? MOBS.get(last.getId()).blaze() : null;
+        net.minecraft.world.phys.Vec3 at = mob != null ? mob.position() : last.position();
+        String best = null;
+        double bestD = 30 * 30;
+        for (net.minecraft.client.player.AbstractClientPlayer p : last.level() instanceof net.minecraft.client.multiplayer.ClientLevel l ? l.players() : List.<net.minecraft.client.player.AbstractClientPlayer>of()) {
+            double d = p.position().distanceToSqr(at);
+            if (d < bestD) {
+                bestD = d;
+                best = p.getName().getString();
+            }
+        }
+        return best;
     }
 
     private static void rescan(Minecraft client, boolean lowerRoom) {

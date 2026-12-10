@@ -41,6 +41,7 @@ public final class PuzzleHudFeature {
     private static final Pattern FAILED = Pattern.compile("^PUZZLE FAIL! (?:\\[[^\\]]{1,20}\\] )?([A-Za-z0-9_]{1,16}) ");
     private static final int MAX_PUZZLES = 12;
     private static final long WHO_WINDOW_MS = 15_000L;
+    private static final long EARLY_HOLD_MS = 10_000L;
     private static final char DONE = '✔';
     private static final char FAIL = '✖';
     private static final char OPEN = '✦';
@@ -52,6 +53,8 @@ public final class PuzzleHudFeature {
         long start;
         long end;
         String who;
+        /** The last-blaze kill ended it before the tab list did: a stale open row within EARLY_HOLD_MS does not restart it. */
+        boolean early;
 
         Puzzle(String name, long start) {
             this.name = name;
@@ -182,10 +185,14 @@ public final class PuzzleHudFeature {
                 p.start = now; // a puzzle the map listed first: its clock starts when the tab list names it
             }
             char s = m.group(2).charAt(0);
+            if (p.early && s == OPEN && now - p.end < EARLY_HOLD_MS) {
+                s = DONE;
+            }
             if (p.state != s) {
                 p.state = s;
                 p.end = s == OPEN ? 0L : now;
                 p.who = null;
+                p.early = false;
             }
             if (m.group(3) != null) {
                 p.who = m.group(3);
@@ -194,6 +201,19 @@ public final class PuzzleHudFeature {
         if (sawAny) {
             rebuild(now);
         }
+    }
+
+    /** The last blaze of the Higher / Lower Blaze room just died: its row finishes now, not when the tab list catches up. */
+    public static synchronized void onBlazeCleared(long now, String who) {
+        Puzzle p = PUZZLES.get(key("Lower Blaze"));
+        if (p == null || p.state != OPEN || p.start == 0L || !PuzzleHudConfig.getInstance().isEnabled()) {
+            return;
+        }
+        p.state = DONE;
+        p.end = now;
+        p.early = true;
+        p.who = who;
+        rebuild(now);
     }
 
     /** One chat line (stripped); public so the testkit can feed real chat lines. */
