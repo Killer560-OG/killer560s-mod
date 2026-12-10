@@ -1,14 +1,13 @@
 package com.killer560.hub.dungeonqol.mixin;
 
 import com.killer560.hub.dungeonqol.ItemQualityFeature;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -16,22 +15,16 @@ import java.util.List;
 @Mixin(Screen.class)
 public abstract class ItemQualityTooltipMixin {
 
-    @Inject(
+    @ModifyReturnValue(
             method = "getTooltipFromItem(Lnet/minecraft/client/Minecraft;Lnet/minecraft/world/item/ItemStack;)Ljava/util/List;",
             at = @At("RETURN"),
-            cancellable = true,
             require = 0
     )
-    private static void killer560smod$itemQuality(Minecraft client, ItemStack stack,
-                                                  CallbackInfoReturnable<List<Component>> cir) {
+    private static List<Component> killer560smod$itemQuality(List<Component> lines, Minecraft client, ItemStack stack) {
         try {
-            List<Component> lines = cir.getReturnValue();
-            List<Component> out = ItemQualityFeature.addLine(stack, lines);
-            if (out != lines) {
-                cir.setReturnValue(out);
-            }
+            return ItemQualityFeature.addLine(stack, lines);
         } catch (Throwable ignored) {
-            // Visual only; the vanilla tooltip is already the return value.
+            return lines; // visual only
         }
     }
 }

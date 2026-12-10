@@ -203,11 +203,11 @@ public final class MissingEnchantsFeature {
     }
 
     /**
-     * Called from the tooltip mixin: {@code lines} unchanged, or a copy with the hint (no Shift) or the sections (Shift) added.
+     * Called from the tooltip mixin: {@code lines} unchanged, or while Shift is held a copy with the sections added.
      */
     public static List<Component> append(ItemStack stack, List<Component> lines) {
         MissingEnchantsConfig cfg = MissingEnchantsConfig.getInstance();
-        if (!cfg.isEnabled() || stack == null || stack.isEmpty() || lines == null) {
+        if (!cfg.isEnabled() || stack == null || stack.isEmpty() || lines == null || lines.isEmpty() || !shiftDown()) {
             return lines;
         }
         if (data == null) {
@@ -241,12 +241,6 @@ public final class MissingEnchantsFeature {
         }
         List<Component> out = new ArrayList<>(lines.size() + 8);
         out.addAll(lines);
-        if (!shiftDown()) {
-            if (cfg.isHint() && !r.missing.isEmpty()) {
-                out.add(Component.literal("Shift: missing enchants").withStyle(s -> s.withColor(TextColor.fromRgb(0x555555))));
-            }
-            return out.size() == lines.size() ? lines : out;
-        }
         int accent = ThemeAccent.light(0xFFFFAA00) & 0xFFFFFF;
         section(out, "Missing Enchants", r.missing, accent, PER_LINE);
         section(out, "Below Max Level", r.below, accent, 2);

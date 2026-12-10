@@ -1,6 +1,7 @@
 package com.killer560.hub.bazaar.mixin;
 
 import com.killer560.hub.bazaar.BazaarOrderHelper;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.Slot;
@@ -10,7 +11,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -37,16 +37,14 @@ public abstract class BazaarOrderHelperMixin {
         BazaarOrderHelper.drawPartialMark(graphics, (AbstractContainerScreen<?>) (Object) this, slot);
     }
 
-    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true, require = 0)
-    private void killer560smod$orderHelperTooltip(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
+    @ModifyReturnValue(method = "getTooltipFromContainerItem", at = @At("RETURN"), require = 0)
+    private List<Component> killer560smod$orderHelperTooltip(List<Component> lines, ItemStack stack) {
         try {
             List<Component> out = BazaarOrderHelper.appendTooltip((AbstractContainerScreen<?>) (Object) this, stack,
-                    cir.getReturnValue());
-            if (out != null) {
-                cir.setReturnValue(out);
-            }
+                    lines);
+            return out != null ? out : lines;
         } catch (Throwable ignored) {
-            // visual only; the unmodified tooltip is already the return value
+            return lines; // visual only
         }
     }
 }

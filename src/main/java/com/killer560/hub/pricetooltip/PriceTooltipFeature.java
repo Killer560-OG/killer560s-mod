@@ -46,15 +46,16 @@ public final class PriceTooltipFeature {
     /** {@code lines} with this feature's lines appended, or null to leave the tooltip as it is. */
     public static List<Component> append(ItemStack stack, List<Component> lines) {
         try {
-            if (stack == null || stack.isEmpty() || lines == null || !PriceTooltipConfig.getInstance().isEnabled()) return null;
+            if (stack == null || stack.isEmpty() || lines == null || lines.isEmpty() || !PriceTooltipConfig.getInstance().isEnabled()) return null;
             CompoundTag tag = ItemNbt.view(stack);
             if (tag == null || !tag.contains("id")) return null;
             PriceData.touch();
             List<Component> mine = linesFor(stack, tag);
             if (mine.isEmpty()) return null;
-            // Idempotent: getTooltipFromContainerItem can reach getTooltipFromItem, so both hooks may see one list.
-            int at = lines.size() - mine.size();
-            if (at >= 0 && lines.get(at) == mine.get(0)) return null;
+            // Idempotent: getTooltipFromContainerItem reaches getTooltipFromItem, so both hooks see one list.
+            for (Component line : lines) {
+                if (line == mine.get(0)) return null;
+            }
             List<Component> out = new ArrayList<>(lines.size() + mine.size());
             out.addAll(lines);
             out.addAll(mine);

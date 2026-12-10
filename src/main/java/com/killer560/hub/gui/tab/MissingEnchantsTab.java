@@ -22,8 +22,6 @@ public class MissingEnchantsTab extends BaseTab {
         }
         int y = contentY + 26;
         widgets.add(onOffButton("Show Enchants Below Max Level", cfg::isBelowMax, cfg::setBelowMax, cfg::save, null, contentX, y, contentWidth, 20));
-        y += 26;
-        widgets.add(onOffButton("Shift Hint Line", cfg::isHint, cfg::setHint, cfg::save, null, contentX, y, contentWidth, 20));
         return widgets;
     }
 }

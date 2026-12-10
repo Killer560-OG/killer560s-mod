@@ -1,6 +1,7 @@
 package com.killer560.hub.partyfinder.mixin;
 
 import com.killer560.hub.partyfinder.PartyFinderOverlay;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -10,7 +11,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -42,15 +42,14 @@ public abstract class PartyFinderScreenMixin {
         }
     }
 
-    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true, require = 0)
-    private void killer560smod$partyFinderTooltip(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
+    @ModifyReturnValue(method = "getTooltipFromContainerItem", at = @At("RETURN"), require = 0)
+    private List<Component> killer560smod$partyFinderTooltip(List<Component> lines, ItemStack stack) {
         try {
-            List<Component> rewritten = PartyFinderOverlay.rewriteTooltip((AbstractContainerScreen<?>) (Object) this,
-                    stack, cir.getReturnValue());
-            if (rewritten != null) {
-                cir.setReturnValue(rewritten);
-            }
+            List<Component> out = PartyFinderOverlay.rewriteTooltip((AbstractContainerScreen<?>) (Object) this,
+                    stack, lines);
+            return out != null ? out : lines;
         } catch (Throwable ignored) {
+            return lines; // visual only
         }
     }
 }

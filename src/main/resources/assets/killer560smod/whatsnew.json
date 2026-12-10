@@ -20,7 +20,8 @@
      "Fixed a crash that could close the game after a long session: the Java that the Minecraft launcher installs can crash while handing unused memory back to Windows, so the mod now switches that off at start.",
      "Profit Tracker is its own Misc card for /profit; Chest Value has separate positions for chests and storage pages; Profile Viewer has a real on/off switch, tidier Default pages and a grouped Fishing bestiary.",
      "Under the hood: Auto Accept Invites, Best Friends, Friends List and Profile Viewer are now modules of their own, another step toward picking your own features; nothing changes in game.",
-     "Under the hood: Armor HUD, Inventory Equipment, Inventory HUD, Auto Anvil, Chest Value, Craft Cost, Gyrokinetic Wand Overlay, Hide Potion Effects, Item Alerts, Missing Enchants, Revert Master Stars, Scrollable Tooltips, Slot Text and Compactor Preview are now modules of their own, another step toward picking your own features; nothing changes in game."
+     "Under the hood: Armor HUD, Inventory Equipment, Inventory HUD, Auto Anvil, Chest Value, Craft Cost, Gyrokinetic Wand Overlay, Hide Potion Effects, Item Alerts, Missing Enchants, Revert Master Stars, Scrollable Tooltips, Slot Text and Compactor Preview are now modules of their own, another step toward picking your own features; nothing changes in game.",
+     "Missing Enchants now shows on your items while you hold Shift, and the Price Tooltip and Item Quality lines no longer disappear on items whose enchants are recolored. The Shift Hint Line setting is gone."
     ]
    }
   ]

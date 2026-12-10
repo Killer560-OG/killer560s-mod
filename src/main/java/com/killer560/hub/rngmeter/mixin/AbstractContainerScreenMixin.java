@@ -1,6 +1,7 @@
 package com.killer560.hub.rngmeter.mixin;
 
 import com.killer560.hub.rngmeter.RngMeterOverlay;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -47,28 +48,28 @@ public abstract class AbstractContainerScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true)
-    private void killer560smod$appendProfitLine(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
+    @ModifyReturnValue(method = "getTooltipFromContainerItem", at = @At("RETURN"))
+    private List<Component> killer560smod$appendProfitLine(List<Component> lines, ItemStack stack) {
         try {
-            if (!RngMeterOverlay.isRngTitle(this.getTitle())) return;
-            if (!com.killer560.hub.rngmeter.RngMeterConfig.getInstance().isEnabled()) return;
-            List<Component> lines = cir.getReturnValue();
+            if (!RngMeterOverlay.isRngTitle(this.getTitle())) return lines;
+            if (!com.killer560.hub.rngmeter.RngMeterConfig.getInstance().isEnabled()) return lines;
             Long requiredScore = RngMeterOverlay.parseRequiredScore(lines.stream().map(Component::getString).toList());
             if (requiredScore == null) {
-                return;
+                return lines;
             }
             String name = RngMeterOverlay.cleanItemName(stack.getHoverName().getString());
             String line = RngMeterOverlay.buildProfitLine(name, requiredScore);
             if (line == null) {
-                return;
+                return lines;
             }
             // No log here: this runs every frame while hovered.
             List<Component> newLines = new ArrayList<>(lines);
             newLines.add(Component.literal(RngMeterOverlay.buildValueLine(name, requiredScore)));
             newLines.add(Component.literal(line));
-            cir.setReturnValue(newLines);
+            return newLines;
         } catch (Exception e) {
             RngMeterOverlay.logThrottled("Failed to append RNG meter tooltip line", e);
+            return lines;
         }
     }
 }

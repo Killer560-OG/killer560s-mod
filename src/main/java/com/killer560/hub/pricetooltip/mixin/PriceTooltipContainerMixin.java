@@ -1,14 +1,13 @@
 package com.killer560.hub.pricetooltip.mixin;
 
 import com.killer560.hub.pricetooltip.PriceTooltipFeature;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
@@ -21,15 +20,13 @@ public abstract class PriceTooltipContainerMixin extends Screen {
 
     protected PriceTooltipContainerMixin(Component title) { super(title); }
 
-    @Inject(method = "getTooltipFromContainerItem", at = @At("RETURN"), cancellable = true, require = 0)
-    private void killer560smod$appendPrices(ItemStack stack, CallbackInfoReturnable<List<Component>> cir) {
+    @ModifyReturnValue(method = "getTooltipFromContainerItem", at = @At("RETURN"), require = 0)
+    private List<Component> killer560smod$appendPrices(List<Component> lines, ItemStack stack) {
         try {
-            List<Component> withPrices = PriceTooltipFeature.append(stack, cir.getReturnValue());
-            if (withPrices != null) {
-                cir.setReturnValue(withPrices);
-            }
+            List<Component> out = PriceTooltipFeature.append(stack, lines);
+            return out != null ? out : lines;
         } catch (Throwable ignored) {
-            // Visual-only; the unmodified tooltip is already the return value.
+            return lines; // visual only
         }
     }
 }

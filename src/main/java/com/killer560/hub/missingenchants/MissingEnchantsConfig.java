@@ -8,7 +8,7 @@ import com.killer560.hub.util.SkyblockGate;
 
 import java.nio.file.Path;
 
-/** Missing Enchants settings, {@code killer560smod-missingenchants.json}: the switch (ships OFF), Show Enchants Below Max Level (OFF) and the Shift hint (ON). */
+/** Missing Enchants settings, {@code killer560smod-missingenchants.json}: the switch (ships OFF) and Show Enchants Below Max Level (OFF). */
 public final class MissingEnchantsConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-missingenchants.json");
@@ -16,12 +16,10 @@ public final class MissingEnchantsConfig {
 
     private boolean enabled = false;
     private boolean belowMax = false;
-    private boolean hint = true;
 
     private static final BoolFields<MissingEnchantsConfig> BOOLS = new BoolFields<MissingEnchantsConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
-            .add("belowMax", false, c -> c.belowMax, (c, v) -> c.belowMax = v)
-            .add("hint", true, c -> c.hint, (c, v) -> c.hint = v);
+            .add("belowMax", false, c -> c.belowMax, (c, v) -> c.belowMax = v);
 
     private MissingEnchantsConfig() {
     }
@@ -59,8 +57,4 @@ public final class MissingEnchantsConfig {
     public boolean isBelowMax() { return belowMax; }
 
     public void setBelowMax(boolean v) { belowMax = v; }
-
-    public boolean isHint() { return hint; }
-
-    public void setHint(boolean v) { hint = v; }
 }
