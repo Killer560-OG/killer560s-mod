@@ -348,7 +348,7 @@ group's shared settings stay in `CheatUtilsConfig`).
 
 - Cheat Utils group: a member that is a module calls `CheatUtilsGroup.join(startTick, endTick, chat)`; its start tick
   still runs inside the group's one listener, right after Secret Aura's, so the order of the tick's interactions is unchanged.
-- Map Cycler: its run key (`ctx.keybindExtra`) and the `roomcycle` search row (`ctx.searchCommand`) left `LegacyAutoHooks`
+- Map Cycler: the `roomcycle` search row (`ctx.searchCommand`) left `LegacyAutoHooks`
   and `SearchCommands`.
 - Lights Device: the six lever positions are `dungeon/LightsLevers`, so Secret Aura, Secret Triggerbot and
   Full Block Ignore skip them in every jar. A Lever Aura file from before the split hands its Lights options to

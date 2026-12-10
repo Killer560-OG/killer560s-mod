@@ -1,5 +1,6 @@
 package com.killer560.hub.mapcycler;
 
+import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.creationcooldown.CreationCooldownFeature;
 import com.killer560.hub.doorkeys.DungeonKeys;
 import com.killer560.hub.instaclearwarning.InstaClearWarningFeature;
@@ -18,7 +19,13 @@ import com.killer560.hub.util.SkyblockGate;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import com.killer560.hub.util.ItemNbt;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import org.slf4j.Logger;
@@ -65,6 +72,16 @@ public final class MapCyclerFeature {
     enum Phase { WAITING, DECIDING, REROLL, SENT }
 
     private static boolean running;
+    /** The run he was in when he turned it on is already going (or over): it is re-rolled, never judged. */
+    private static boolean stale;
+    /** Mort's run-start line was seen in this world (kept across map resets, unlike a generation). */
+    private static boolean runBegun;
+    private static Object flagLevel;
+    /** The Undersized party screen already clicked (its container id), when, and how many tries. */
+    private static int clickedId = -1;
+    private static long clickedAtMs;
+    private static int clickTries;
+    static int undersizedClicks;
     private static Phase phase = Phase.WAITING;
     private static int seenGen = -1;
     private static long genAtMs;
@@ -111,23 +128,25 @@ public final class MapCyclerFeature {
         return running;
     }
 
-    /** The key and /roomcycle: start, or stop when running. */
+    /** The key and /roomcycle: flip the one switch. */
     public static void toggle() {
         setRunning(!running);
     }
 
+    /** The switch: ON is cycling (it turns itself OFF when it finds a map), saved at once. */
     public static void setRunning(boolean on) {
-        if (on == running) {
+        MapCyclerConfig cfg = MapCyclerConfig.getInstance();
+        cfg.setEnabled(on);
+        cfg.save();
+    }
+
+    /** The switch went ON (MapCyclerConfig.setEnabled): start cycling. A run already in progress is never judged: it is re-rolled. */
+    static void begin() {
+        if (running || !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;
         }
-        if (!on) {
-            stop("Stopped.");
-            return;
-        }
-        if (!MapCyclerConfig.getInstance().isEnabled()) {
-            say(ModChat.bad("Turn Map Cycler on in the menu first."));
-            return;
-        }
+        stale = DungeonState.isInDungeon() && (runBegun || DungeonState.isBossPhaseActive()
+                || ScoreCalculatorFeature.secondsElapsed() > 0);
         running = true;
         phase = Phase.WAITING;
         rerolls = 0;
@@ -143,12 +162,13 @@ public final class MapCyclerFeature {
                 ModChat.text(" room(s) before Blood."));
     }
 
-    /** Stops it; {@code why} is said in chat (null: quietly, e.g. the switch went off). */
+    /** Stops it; {@code why} is said in chat (null: quietly, when the run starts). */
     public static void stop(String why) {
         if (!running) {
             return;
         }
         running = false;
+        MapCyclerConfig.getInstance().finish();
         LOGGER.info("[MapCycler] stopped after {} re-roll(s): {}", rerolls, why);
         if (why != null) {
             say(ModChat.text(why));
@@ -161,7 +181,7 @@ public final class MapCyclerFeature {
     }
 
     static void onChat(String plain) {
-        if (plain == null || !MapCyclerConfig.getInstance().isEnabled()) {
+        if (plain == null) {
             return;
         }
         String line = plain.trim();
@@ -171,6 +191,7 @@ public final class MapCyclerFeature {
         }
         if (ScoreCalculatorFeature.RUN_START.matcher(line).matches()) {
             runStartedGen = DungeonModel.resetGeneration();
+            runBegun = true;
             return;
         }
         if (!running) {
@@ -199,8 +220,12 @@ public final class MapCyclerFeature {
 
     private static void tick(Minecraft client) {
         MapCyclerConfig cfg = MapCyclerConfig.getInstance();
-        if (!cfg.isEnabled()) {
-            return;
+        if (client.level != flagLevel) {
+            flagLevel = client.level;
+            runBegun = false;
+        }
+        if (runBegun && !DungeonState.isInDungeon()) {
+            runBegun = false;
         }
         int gen = DungeonModel.resetGeneration();
         long now = System.currentTimeMillis();
@@ -211,10 +236,16 @@ public final class MapCyclerFeature {
         if (!running || client.player == null) {
             return;
         }
-        boolean inRun = DungeonState.isInDungeon() && !DungeonState.isBossPhaseActive();
+        if (McCompat.screen(client) instanceof AbstractContainerScreen<?> screen && undersized(screen)) {
+            playAnyway(client, screen, now);
+        } else {
+            clickedId = -1;
+        }
+        boolean inRun = DungeonState.isInDungeon() && (stale || !DungeonState.isBossPhaseActive());
         if (phase == Phase.SENT) {
             if (gen != runGen && inRun) {
                 fails = 0;
+                stale = false;
                 newRun(gen, genAtMs);
             } else {
                 if (now - lastSendMs > NO_RUN_MS) {
@@ -238,6 +269,16 @@ public final class MapCyclerFeature {
         if (phase == Phase.WAITING || gen != runGen) {
             // Time from the run's arrival as seen while the switch was on (a run older than that is judged at once).
             newRun(gen, genAtMs);
+        }
+        if (stale) {
+            if (phase == Phase.DECIDING) {
+                reason = "this run is already in progress";
+                phase = Phase.REROLL;
+                LOGGER.info("[MapCycler] re-roll wanted: {}", reason);
+            }
+            long end = CreationCooldownFeature.endsAtMs();
+            reroll(now, end > now ? end + 1_000L : now);
+            return;
         }
         if (bloodOpenGen == gen) {
             stop("The blood door is open; stopped.");
@@ -328,6 +369,7 @@ public final class MapCyclerFeature {
 
     private static void found(String what, int rooms, String tail) {
         running = false;
+        MapCyclerConfig.getInstance().finish();
         LOGGER.info("[MapCycler] {}{}{} after {} re-roll(s)", what, rooms, tail, rerolls);
         say(ModChat.good(what), ModChat.value(String.valueOf(rooms)), ModChat.text(tail));
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.0f));
@@ -366,5 +408,43 @@ public final class MapCyclerFeature {
         phase = Phase.SENT;
         LOGGER.info("[MapCycler] re-roll {}: /{} ({})", rerolls, cmd, reason);
         ModChat.log(FEATURE, ModChat.text("Re-roll " + rerolls + ": " + reason + " (limit " + cfg.getMaxRooms() + ")"));
+    }
+
+    private static boolean undersized(AbstractContainerScreen<?> screen) {
+        String t = ChatFormatting.stripFormatting(screen.getTitle().getString());
+        return t != null && t.toLowerCase(java.util.Locale.ROOT).contains("undersized party");
+    }
+
+    /** Clicks the "Click to play anyway!" item once; again once more after 2 s if the screen stays; then says it failed. */
+    private static void playAnyway(Minecraft client, AbstractContainerScreen<?> screen, long now) {
+        AbstractContainerMenu menu = screen.getMenu();
+        if (menu.containerId == clickedId) {
+            if (now - clickedAtMs < 2_000L || clickTries >= 3) {
+                return;
+            }
+            if (clickTries == 2) {
+                clickTries = 3;
+                say(ModChat.bad("Undersized party: the play anyway click did not close the screen."));
+                return;
+            }
+        } else {
+            clickTries = 0;
+        }
+        int top = menu.slots.size() - 36;
+        for (int i = 0; i < top; i++) {
+            ItemStack item = menu.getSlot(i).getItem();
+            if (!item.isEmpty() && ItemNbt.lore(item).stream().anyMatch(l -> l.toLowerCase(java.util.Locale.ROOT).contains("click to play anyway"))) {
+                if (!ActionGate.tryAct(ActionGate.Actor.MAP_CYCLER_CLICK, screen)) {
+                    return;
+                }
+                client.gameMode.handleContainerInput(menu.containerId, i, 0, ContainerInput.PICKUP, client.player);
+                clickedId = menu.containerId;
+                clickedAtMs = now;
+                clickTries++;
+                undersizedClicks++;
+                ModChat.log(FEATURE, ModChat.text("Undersized party: playing anyway"));
+                return;
+            }
+        }
     }
 }

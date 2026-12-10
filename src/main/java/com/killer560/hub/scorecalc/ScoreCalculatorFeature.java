@@ -119,6 +119,11 @@ public final class ScoreCalculatorFeature {
     private static int puzzlesCompleted = 0;
     private static int puzzlesFailed = 0;
     private static int secondsElapsed = -1;
+
+    /** The sidebar's Time Elapsed in seconds (-1 before a run shows one). */
+    public static int secondsElapsed() {
+        return secondsElapsed;
+    }
     private static boolean tabDataSeen = false;
     private static boolean expectingBloodUpdate = false;
     private static boolean bloodDone = false;

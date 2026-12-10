@@ -61,8 +61,6 @@ public final class ModuleKeybinds {
     /** Structure Scanner, folded into the Crystal Hollows Map tab; its old card id keeps old binds. */
     public static final String STRUCTURE_SCANNER_ID = "StructureScannerTab";
     public static final String STRUCTURE_SCANNER_LABEL = "Scanner Toggle Keybind";
-    /** Map Cycler's run key: starts or stops cycling, like /roomcycle; the card keeps its own switch key. */
-    public static final String MAP_CYCLER_RUN_ID = "MapCyclerRun";
 
     /** A bind saved under a card id that no longer exists, taken over once by the Auto Clear card; NONE when there is none. */
     public static java.util.function.IntSupplier oldBind = () -> KeyUtil.NONE;
@@ -110,6 +108,13 @@ public final class ModuleKeybinds {
             } catch (Exception e) {
                 LOGGER.warn("[Menu] Couldn't read {}: {}", CONFIG_PATH.getFileName(), e.toString());
             }
+        }
+        // Map Cycler's old separate run key becomes the card's toggle key (one switch now), unless it has one.
+        Integer oldRun = m.remove("MapCyclerRun");
+        if (oldRun != null) {
+            m.putIfAbsent("MapCyclerTab", oldRun);
+            binds = m;
+            save();
         }
         binds = m;
         wasDown.clear();

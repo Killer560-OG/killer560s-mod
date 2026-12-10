@@ -7,7 +7,7 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Map Cycler settings ({@link MapCyclerFeature}, roomcycle-1118). Cheat build only; the switch starts OFF. */
+/** Map Cycler settings ({@link MapCyclerFeature}, roomcycle-1118). Cheat build only; the switch is ON only while cycling and always loads OFF. */
 public final class MapCyclerConfig {
 
     public static final Path CONFIG_PATH = ModPaths.config("killer560smod-mapcycler.json");
@@ -42,7 +42,6 @@ public final class MapCyclerConfig {
         MapCyclerConfig cfg = new MapCyclerConfig();
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
-            cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.maxRooms = clamp(ConfigJson.getInt(obj, "maxRooms", 5), MIN_ROOMS, MAX_ROOMS);
             cfg.maxRerolls = NoLimit.of(ConfigJson.getInt(obj, "maxRerolls", 20), MAX_REROLLS_CAP);
             cfg.keepChance = clamp(ConfigJson.getInt(obj, "keepChance", DEFAULT_KEEP_CHANCE), MIN_KEEP_CHANCE, MAX_KEEP_CHANCE);
@@ -72,10 +71,24 @@ public final class MapCyclerConfig {
         return enabled;
     }
 
+    /** ON is cycling ({@link MapCyclerFeature#begin}); it turns itself OFF with a map found. A saved ON loads OFF: nothing cycles at boot. */
     public void setEnabled(boolean value) {
+        if (value == enabled) {
+            return;
+        }
         enabled = value;
-        if (!value) {
-            MapCyclerFeature.stop(null);
+        if (value) {
+            MapCyclerFeature.begin();
+        } else {
+            MapCyclerFeature.stop("Stopped.");
+        }
+    }
+
+    /** The cycle ended on its own: the switch goes OFF and is saved. */
+    void finish() {
+        if (enabled) {
+            enabled = false;
+            save();
         }
     }
 

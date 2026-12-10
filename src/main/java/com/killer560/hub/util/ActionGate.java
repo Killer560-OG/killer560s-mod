@@ -320,7 +320,9 @@ public final class ActionGate {
          *  rate-limits its own kicks well below one per tick on top of whatever this gate adds. */
         AUTO_KICK(Kind.COMMAND),
         /** Map Cycler's /joininstance re-roll (roomcycle-1118): one command at least 30 s apart, nothing lost if a tick late. */
-        MAP_CYCLER(Kind.COMMAND);
+        MAP_CYCLER(Kind.COMMAND),
+        /** Map Cycler's one click on the Undersized party screen's "play anyway" item. */
+        MAP_CYCLER_CLICK(Kind.SCREEN);
 
         private final Kind kind;
         /** Actors that are steps of one sequence (one item use opening the menu its next step clicks) share a flow,

@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.ModuleKeybinds;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.mapcycler.MapCyclerConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -51,8 +50,6 @@ public class MapCyclerTab extends BaseTab {
         y += 22;
         w.add(limitSlider(contentX, y, contentWidth, "Max Re-rolls", MapCyclerConfig.MAX_REROLLS_CAP,
                 cfg::getMaxRerolls, cfg::setMaxRerolls, cfg::save));
-        y += 22;
-        w.add(ModuleKeybinds.row(ModuleKeybinds.MAP_CYCLER_RUN_ID, contentX, y, contentWidth));
         return w;
     }
 }
