@@ -24,6 +24,10 @@ public final class ModBoot implements ClientModInitializer {
     public void onInitializeClient() {
         com.killer560.hub.util.BootTimer.begin();
         ModCompatibility.refuseIfFirmamentPresent();
+        // Some Java builds abort the game when they hand idle memory back to the system.
+        if (com.killer560.hub.crashreport.HeapShrinkGuard.apply()) {
+            LOGGER.info("This Java can crash while shrinking its memory; that shrinking is now off");
+        }
         // The shared record store's account, read once on the client thread so a record touched from another thread
         // still finds its account folder (SharedRecords.accountId).
         com.killer560.hub.shared.SharedRecords.accountId();
