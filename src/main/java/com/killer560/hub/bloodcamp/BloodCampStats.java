@@ -319,7 +319,7 @@ public final class BloodCampStats {
                 out.add("Camp Lag: 0.40s");
             }
             if (cfg.isPredictEnd()) {
-                out.add("Camp Ends: ~23s (est. 18-29s)");
+                out.add("Camp Ends: ~23s");
             }
             return out;
         }

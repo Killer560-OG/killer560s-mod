@@ -21,7 +21,8 @@
      "Profit Tracker is its own Misc card for /profit; Chest Value has separate positions for chests and storage pages; Profile Viewer has a real on/off switch, tidier Default pages and a grouped Fishing bestiary.",
      "Under the hood: Auto Accept Invites, Best Friends, Friends List and Profile Viewer are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "Under the hood: Armor HUD, Inventory Equipment, Inventory HUD, Auto Anvil, Chest Value, Craft Cost, Gyrokinetic Wand Overlay, Hide Potion Effects, Item Alerts, Missing Enchants, Revert Master Stars, Scrollable Tooltips, Slot Text and Compactor Preview are now modules of their own, another step toward picking your own features; nothing changes in game.",
-     "Missing Enchants now shows on your items while you hold Shift, and the Price Tooltip and Item Quality lines no longer disappear on items whose enchants are recolored. The Shift Hint Line setting is gone."
+     "Missing Enchants now shows on your items while you hold Shift, and the Price Tooltip and Item Quality lines no longer disappear on items whose enchants are recolored. The Shift Hint Line setting is gone.",
+     "Blood Camp: the Camp Ends line now shows just the time (Camp Ends: ~43s), without the estimate range after it."
     ]
    }
   ]
@@ -41,7 +42,7 @@
      "Under the hood: the main menu and themes, Pack Disabler, Object Hider and Storage Overlay are now their own modules (Storage Overlay on a shared inventory library), another step toward picking your own features; nothing changes in game.",
      "Under the hood: Dungeons Autopilot (Auto Clear and Auto Secret) and Auto Puzzles are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "The dungeon map no longer turns into a garbled picture after you die or the run ends: the end-of-run picture map is no longer read as a dungeon map.",
-     "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time and range that updates on every kill and narrows as the camp goes on.",
+     "Watcher Helper: new Predict End Camp Time switch (off by default) shows a Camp Ends HUD with an estimated time that updates on every kill.",
      "Quick Drop: a stack the server silently refuses to drop (it pops back into its slot) is now thrown again, up to three times, so items no longer need a second try or a reopened inventory.",
      "Ice Path Solver: the part of the line the silverfish has already passed now fades out as it slides, cut smoothly along its current stretch, so the path ahead reads more fluidly.",
      "Arrow Align's Only During P3 settings (Trigger Bot and Aura), and every other P3-only automation, no longer start in Phase 1 just because you stand at the device or in the P3 height band: they wait for Goldor's line or a terminal completion line, and never switch on in the middle of a sim boss fight.",

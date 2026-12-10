@@ -5,15 +5,12 @@ import com.killer560.hub.bloodcamp.BloodCampStats;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 
-import java.util.Locale;
-
 /**
  * Predict End Camp Time: when "You have proven yourself" will come, re-estimated on every kill and every half second.
  * <p>
  * End = last reference (speak line or last kill) + mobs left x seconds per mob. Seconds per mob start at the floor's prior
  * (the median of the real Watchers: speak to done over the camp size) and blend with this run's own pace, the prior
- * weighing {@link #K0} kills. The band is relative to the time left and narrows as kills arrive, so the estimate starts
- * rough and tightens.
+ * weighing {@link #K0} kills.
  */
 public final class WatcherEndPredictor {
 
@@ -22,12 +19,12 @@ public final class WatcherEndPredictor {
     /** Pseudo-kills the prior weighs against this run's observed pace. */
     private static final double K0 = 3.0;
 
-    private static long doorMs, speakMs, lastKillMs, endMs, lowMs, highMs;
+    private static long doorMs, speakMs, lastKillMs, endMs;
     private static int size, left = -1;
     private static String floor = "";
     private static boolean done;
     private static long tickCount;
-    /** The HUD text, rebuilt only when the displayed second or band changes. */
+    /** The HUD text, rebuilt only when the displayed second changes. */
     private static String text = "";
     private static long textKey = Long.MIN_VALUE;
 
@@ -48,7 +45,7 @@ public final class WatcherEndPredictor {
     }
 
     static synchronized void reset() {
-        doorMs = speakMs = lastKillMs = endMs = lowMs = highMs = 0L;
+        doorMs = speakMs = lastKillMs = endMs = 0L;
         left = -1;
         size = 0;
         done = false;
@@ -116,28 +113,23 @@ public final class WatcherEndPredictor {
         if (end < now) {
             end = now + Math.round(Math.min(rate, 2_000.0));
         }
-        double rel = (speakMs == 0L ? 0.35 : 0.12) + 0.4 / (1 + kills);
         endMs = end;
-        lowMs = now + Math.round((end - now) * (1 - rel));
-        highMs = now + Math.round((end - now) * (1 + rel));
     }
 
     static synchronized long endMsForTest() {
         return endMs;
     }
 
-    /** "Camp Ends: ~23s (est. 18-29s)" at {@code now}, or "" when there is no camp to predict. */
+    /** "Camp Ends: ~23s" at {@code now}, or "" when there is no camp to predict. */
     public static synchronized String text(long now) {
         if (doorMs == 0L || done || endMs == 0L) {
             return "";
         }
         long sec = Math.max(0L, (endMs - now + 500L) / 1000L);
-        long lo = Math.max(0L, (lowMs - now + 500L) / 1000L);
-        long hi = Math.max(lo, (highMs - now + 500L) / 1000L);
-        long key = sec << 40 | lo << 20 | hi;
+        long key = left == 0 ? -1L : sec;
         if (key != textKey) {
             textKey = key;
-            text = left == 0 ? "Camp Ends: any second" : String.format(Locale.ROOT, "Camp Ends: ~%ds (est. %d-%ds)", sec, lo, hi);
+            text = left == 0 ? "Camp Ends: any second" : "Camp Ends: ~" + sec + "s";
         }
         return text;
     }
