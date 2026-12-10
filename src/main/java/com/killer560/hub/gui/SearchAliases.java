@@ -211,7 +211,9 @@ public final class SearchAliases {
             // streamsafemap-1118: the Dungeon Map's Stream Safe row (in its Funny Map section) by the names he may type.
             Map.entry("streamer map", "funny map"),
             Map.entry("hide funny map", "funny map"),
-            Map.entry("stream safe map", "funny map"));
+            Map.entry("stream safe map", "funny map"),
+            Map.entry("hide mage beam", "custom mage beam"),
+            Map.entry("mage beam off", "custom mage beam"));
 
     /** A typed prefix shorter than this only matches the alias when typed in full ("e" alone stays plain). */
     private static final int MIN_PREFIX = 2;

@@ -119,14 +119,17 @@ public final class MageBeamFeature {
     /** Called from {@code DungeonExtrasPacketMixin} on the main thread. @return true to cancel vanilla handling. */
     public static boolean onParticlePacket(ClientboundLevelParticlesPacket packet) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        if (!cfg.isMageBeamEnabled() || !DungeonState.isInDungeon()) {
+        boolean hide = cfg.isMageBeamHidden();
+        if (!(hide || cfg.isMageBeamEnabled()) || !DungeonState.isInDungeon()) {
             return false;
         }
         if (McPackets.particle(packet) == null || McPackets.particle(packet).getType() != ParticleTypes.FIREWORK) {
             return false;
         }
-        onPoint(new Vec3(McPackets.particleX(packet), McPackets.particleY(packet), McPackets.particleZ(packet)));
-        // Custom Mage Beam on means the vanilla firework particles are always hidden.
+        if (!hide) {
+            onPoint(new Vec3(McPackets.particleX(packet), McPackets.particleY(packet), McPackets.particleZ(packet)));
+        }
+        // The vanilla firework particles are always hidden while the card or Hide Beam is on.
         return true;
     }
 
@@ -173,7 +176,7 @@ public final class MageBeamFeature {
 
     static void onWorldRender(LevelRenderContext context) {
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        if (!cfg.isMageBeamEnabled() || BEAMS.isEmpty()) {
+        if (!cfg.isMageBeamEnabled() || BEAMS.isEmpty() || cfg.isMageBeamHidden()) {
             return;
         }
         Vec3 cam = McRender.cameraPos(context);

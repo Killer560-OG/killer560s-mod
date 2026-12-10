@@ -22,6 +22,12 @@ public class CustomMageBeamTab extends BaseTab {
         super("Custom Mage Beam");
     }
 
+    /** Hide Beam runs on its own flag, so the card reads ON while either is on. */
+    @Override
+    public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
+        return switchRows(built, "Custom Mage Beam", "Hide Beam");
+    }
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
@@ -31,11 +37,15 @@ public class CustomMageBeamTab extends BaseTab {
         int col2bX = contentX + col2W + gap;
         int y = contentY;
 
-        if (masterClosed(widgets, "Custom Mage Beam", cfg::isMageBeamEnabled, cfg::setMageBeamEnabled, cfg::save, requestRebuild,
-                contentX, y, contentWidth)) {
+        boolean closed = masterClosed(widgets, "Custom Mage Beam", cfg::isMageBeamEnabled, cfg::setMageBeamEnabled, cfg::save,
+                requestRebuild, contentX, y, contentWidth);
+        y += 26;
+        widgets.add(onOffButton("Hide Beam", cfg::isMageBeamHiddenRaw, cfg::setMageBeamHidden, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
+        if (closed) {
             return widgets;
         }
-        y += 26;
 
         widgets.add(onOffButton("Fade", cfg::isMageBeamFade, cfg::setMageBeamFade, cfg::save,
                 null, col2bX, y, col2W, 18));

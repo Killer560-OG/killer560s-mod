@@ -31,6 +31,7 @@ public final class DungeonExtrasConfig {
     // Custom Mage Beam
     private boolean mageBeamEnabled = false;
     private boolean mageBeamFade = false;
+    private boolean mageBeamHide = false;
     private int mageBeamColor = DEFAULT_BEAM_COLOR;
     private float mageBeamWidth = 2.0f;
     private int mageBeamDurationTicks = 40;
@@ -173,6 +174,7 @@ public final class DungeonExtrasConfig {
                 JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 cfg.mageBeamEnabled = bool(o, "mageBeamEnabled", cfg.mageBeamEnabled);
                 cfg.mageBeamFade = bool(o, "mageBeamFade", cfg.mageBeamFade);
+                cfg.mageBeamHide = bool(o, "mageBeamHide", false);
                 cfg.mageBeamColor = o.has("mageBeamColor") ? o.get("mageBeamColor").getAsInt() : cfg.mageBeamColor;
                 cfg.mageBeamWidth = clamp(o.has("mageBeamWidth") ? o.get("mageBeamWidth").getAsFloat() : cfg.mageBeamWidth, MIN_BEAM_WIDTH, MAX_BEAM_WIDTH);
                 cfg.setMageBeamShape(o.has("mageBeamShape") ? o.get("mageBeamShape").getAsInt() : BEAM_SHAPE_SQUARE);
@@ -244,6 +246,7 @@ public final class DungeonExtrasConfig {
             JsonObject o = new JsonObject();
             o.addProperty("mageBeamEnabled", mageBeamEnabled);
             o.addProperty("mageBeamFade", mageBeamFade);
+            o.addProperty("mageBeamHide", mageBeamHide);
             o.addProperty("mageBeamColor", mageBeamColor);
             o.addProperty("mageBeamWidth", mageBeamWidth);
             o.addProperty("mageBeamDurationTicks", mageBeamDurationTicks);
@@ -306,6 +309,10 @@ public final class DungeonExtrasConfig {
     // ---- Custom Mage Beam (both builds) ----
     public boolean isMageBeamEnabled() { return mageBeamEnabled && com.killer560.hub.util.SkyblockGate.allows(); }
     public void setMageBeamEnabled(boolean v) { mageBeamEnabled = v; com.killer560.hub.util.FeatureBits.changed(); }
+    /** Hide Beam: the mage beam particles are cancelled and no custom beam is drawn; runs on its own, whatever the card switch says. */
+    public boolean isMageBeamHiddenRaw() { return mageBeamHide; }
+    public boolean isMageBeamHidden() { return mageBeamHide && com.killer560.hub.util.SkyblockGate.allows(); }
+    public void setMageBeamHidden(boolean v) { mageBeamHide = v; }
     public boolean isMageBeamFade() { return mageBeamFade; }
     public void setMageBeamFade(boolean v) { mageBeamFade = v; }
     public int getMageBeamColor() { return mageBeamColor; }
