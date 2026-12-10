@@ -27,6 +27,12 @@ public final class FeatureCards {
     /** A feature card's height, and the narrowest it is ever laid out (ModScreen draws every card at these or wider). */
     public static final int CARD_H = 66;
     public static final int CARD_MIN_W = 104;
+    /** The card height with descriptions off: name left, switch right, gear and star on the same two rows. */
+    public static final int CARD_H_COMPACT = 30;
+
+    public static int cardH() {
+        return DescriptionConfig.getInstance().menuShown() ? CARD_H : CARD_H_COMPACT;
+    }
 
     /**
      * The text of one card as ModScreen draws it: the name lines, then the description lines. {@code truncated} is true

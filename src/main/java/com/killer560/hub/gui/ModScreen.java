@@ -1197,7 +1197,11 @@ public class ModScreen extends Screen {
         return gridW - 2 * GRID_PAD - 6;
     }
 
+    private boolean laidCompact;
+
     private void layoutGrid() {
+        int cardH = FeatureCards.cardH();
+        laidCompact = cardH != CARD_H;
         int innerW = gridInnerW();
         int cols = Math.max(1, Math.min(5, (innerW + GAP) / (CARD_MIN_W + GAP)));
         int cardW = (innerW - (cols - 1) * GAP) / cols;
@@ -1209,18 +1213,18 @@ public class ModScreen extends Screen {
             if (it.kind == ItemKind.CARD) {
                 if (col == cols) {
                     col = 0;
-                    y += CARD_H + GAP;
+                    y += cardH + GAP;
                 }
                 it.x = x0 + col * (cardW + GAP);
                 it.y = y;
                 it.w = cardW;
-                it.h = CARD_H;
+                it.h = cardH;
                 col++;
                 first = false;
                 continue;
             }
             if (col > 0) {
-                y += CARD_H + GAP;
+                y += cardH + GAP;
                 col = 0;
             }
             if (it.kind == ItemKind.HEADER && !first) {
@@ -1234,7 +1238,7 @@ public class ModScreen extends Screen {
             first = false;
         }
         if (col > 0) {
-            y += CARD_H + GAP;
+            y += cardH + GAP;
         }
         gridContentH = y - (gridY + GRID_PAD) + GRID_PAD - GAP;
         gridMax = Math.max(0, gridContentH - (gridH - 2 * GRID_PAD) + GRID_PAD);
@@ -1795,7 +1799,7 @@ public class ModScreen extends Screen {
     }
 
     private static int[] cardStar(Item it) {
-        return new int[]{it.x + 5, it.y + it.h - 13, 10, 10};
+        return new int[]{it.h < CARD_H ? it.x + it.w - 25 : it.x + 5, it.y + it.h - 13, 10, 10};
     }
 
     /** Screen bounds {x, y, w, h} of {@code tab}'s card, its switch and its star (each null when not on screen). */
@@ -2478,6 +2482,9 @@ public class ModScreen extends Screen {
     }
 
     private void drawGrid(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+        if (laidCompact == DescriptionConfig.getInstance().menuShown()) {
+            layoutGrid();
+        }
         GuiRects r = GuiRects.begin(g);
         MenuStyle.pageWell(r, gridX, gridY, gridW, gridH);
         r.submit();
@@ -2604,7 +2611,7 @@ public class ModScreen extends Screen {
                 MenuStyle.flat(g, line, x + 7, ty, MenuStyle.DIM);
                 ty += 10;
             }
-            int stx = x + 5;
+            int stx = h < CARD_H ? x + w - 25 : x + 5;
             int sty = y + h - 13;
             if (fav || hover) {
                 g.text(font, fav ? "★" : "☆", stx + 1, sty + 1, fav ? (starHover ? MenuStyle.OR_LIGHT : MenuStyle.OR)
