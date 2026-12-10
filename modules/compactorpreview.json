@@ -1,0 +1,25 @@
+{
+  "id": "compactorpreview",
+  "name": "Compactor Preview",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "compactorpreview"
+    ],
+    "classes": [
+      "gui/tab/CompactorPreviewTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/compactorpreview/**"
+  ],
+  "entry": "com.killer560.hub.compactorpreview.CompactorPreviewModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

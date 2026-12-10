@@ -10,8 +10,6 @@ final class SettingTooltipsAudit {
 
     static void register(Map<String, String> d) {
         d.put("2x powder alert/2x powder alert", "Shows a title when a 2x Powder event starts while you are on a mining island. Display only.");
-        d.put("armor hud/armor hud", "A movable HUD with the four armor pieces you wear, drawn as item icons. Move it in the HUD editor.");
-        d.put("armor hud/layout", "Vertical stacks the icons in a column, Horizontal puts them in a row. Left click goes forward, right click back.");
         d.put("auction house//ah override", "Makes /ah open this browser instead of Hypixel's menu; the Hypixel AH button still opens Hypixel's.");
         d.put("carry tracker/add player", "Starts counting runs for the player named in the box, using the Default Runs below. Enter in the box does the same.");
         d.put("carry tracker/player name", "The Minecraft name of the player you are carrying, up to 16 characters. Press Add Player or Enter to add them.");
@@ -33,7 +31,6 @@ final class SettingTooltipsAudit {
         d.put("dungeons autopilot/party inner loop", "Shares what the pilot is doing with party members who have this on and plans around theirs: a door or room another member owns is left to them.");
         d.put("dungeons autopilot/predict doors", "When nothing is left to clear and 300 is not reached, goes to a door the rooms seen so far prove exists but whose chunk never loaded. Once per door per run; a wrong guess costs one trip.");
         d.put("hide armor/hide armor", "Stops drawing the armor pieces you pick on the players you pick. Only changes what you see; nothing is sent.");
-        d.put("inventory equipment/inventory equipment", "Shows your four equipment pieces (necklace, cloak, belt, gloves or bracelet) in a column left of your inventory. Click it to run /stats. Open /equipment once to load them.");
         d.put("inventory walk/inventory walk", "Cheat build only. Keeps your movement keys working while a menu is open, so you keep walking in your inventory or a chest. Whole key presses only; sneak is never held.");
         d.put("invisibug highlight/invisibug highlight", "On Galatea, boxes the Invisibugs the server marks only with particles, tracks their circles and remembers the spots where they spawn. Display only.");
         d.put("leap counter/alert text", "The title shown when everyone has leaped. & color codes work. Enter or Set saves it; empty shows no title.");

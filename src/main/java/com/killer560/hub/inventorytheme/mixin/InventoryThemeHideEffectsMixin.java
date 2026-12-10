@@ -22,6 +22,9 @@ public abstract class InventoryThemeHideEffectsMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$hideEffects(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        if (!com.killer560.hub.modules.Modules.installed("hideeffects")) {
+            return;
+        }
         if (HideEffectsConfig.getInstance().isHidePotionEffects()) {
             HideEffectsFeature.panelHiddenFrames++;
             ci.cancel();

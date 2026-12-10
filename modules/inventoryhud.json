@@ -1,0 +1,25 @@
+{
+  "id": "inventoryhud",
+  "name": "Inventory HUD",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "inventoryhud"
+    ],
+    "classes": [
+      "gui/tab/InventoryHudTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/inventoryhud/**"
+  ],
+  "entry": "com.killer560.hub.inventoryhud.InventoryHudModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

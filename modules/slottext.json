@@ -1,0 +1,25 @@
+{
+  "id": "slottext",
+  "name": "Slot Text",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "slottext"
+    ],
+    "classes": [
+      "gui/tab/SlotTextTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/slottext/**"
+  ],
+  "entry": "com.killer560.hub.slottext.SlotTextModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

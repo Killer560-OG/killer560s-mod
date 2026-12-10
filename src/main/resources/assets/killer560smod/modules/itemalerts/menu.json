@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "ItemAlertsTab": "Bottle, runebook alerts."
+ },
+ "tooltips": {
+  "bottle display": "Persistent keeps the line until that bottle leaves your inventory; Timed hides it after the seconds below.",
+  "bottle full alert": "A HUD line when a Thunder, Storm or Hurricane Bottle in your inventory reaches its full charge. Only bottles that fill after you join or turn this on alert.",
+  "bottle show time": "How long a Timed bottle alert stays on screen.",
+  "bottle sound": "Plays a pling when a bottle fills.",
+  "runebook display": "Persistent keeps the line until the Runebook leaves your inventory; Timed hides it after the seconds below.",
+  "runebook rarity alert": "A HUD line when the Runebook in your inventory goes up a rarity.",
+  "runebook show time": "How long a Timed Runebook alert stays on screen.",
+  "runebook sound": "Plays a pling when the Runebook goes up a rarity."
+ }
+}

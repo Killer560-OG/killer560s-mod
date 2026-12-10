@@ -1,0 +1,25 @@
+{
+  "id": "chestvalue",
+  "name": "Chest Value",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chestvalue"
+    ],
+    "classes": [
+      "gui/tab/ChestValueTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chestvalue/**"
+  ],
+  "entry": "com.killer560.hub.chestvalue.ChestValueModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "gyrooverlay",
+  "name": "Gyrokinetic Wand Overlay",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "gyrooverlay"
+    ],
+    "classes": [
+      "gui/tab/GyroOverlayTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/gyrooverlay/**"
+  ],
+  "entry": "com.killer560.hub.gyrooverlay.GyroOverlayModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

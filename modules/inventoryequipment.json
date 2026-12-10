@@ -1,0 +1,26 @@
+{
+  "id": "inventoryequipment",
+  "name": "Inventory Equipment",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "inventoryequipment"
+    ],
+    "classes": [
+      "gui/tab/InventoryEquipmentTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/inventoryequipment/**"
+  ],
+  "entry": "com.killer560.hub.inventoryequipment.InventoryEquipmentModule",
+  "requires": [
+    "core",
+    "legacy",
+    "armorhud"
+  ]
+}

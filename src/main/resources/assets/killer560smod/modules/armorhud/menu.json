@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "ArmorHudTab": "Worn armor and equipment HUD."
+ },
+ "tooltips": {
+  "armor hud/armor hud": "A movable HUD with the four armor pieces you wear, drawn as item icons. Move it in the HUD editor.",
+  "armor hud/durability bars": "Draws the damage bar under each armor or equipment icon that is worn down.",
+  "armor hud/layout": "Vertical stacks the icons in a column, Horizontal puts them in a row. Left click goes forward, right click back.",
+  "armor hud/show equipment": "Adds a second lane with your four Skyblock equipment pieces (necklace, cloak, belt, gloves or bracelet). They are read while Hypixel's equipment menu is open and remembered after that."
+ }
+}

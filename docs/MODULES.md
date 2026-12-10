@@ -520,3 +520,12 @@ stores, `PlayerLookup` and `PlayerHeadRenderer` are in lib-social (Auto Accept I
 account list and the leap map read them); `ProfileViewerConfig` was there already. Chat Hider asks
 `Modules.installed("autoacceptinvites")` before the guild-list line test, and the Friends List asks it for
 `profileviewer` before opening a profile. The Social category has no legacy card left. Testkit 1210-modules-social.
+
+## Items features, part 1 (ms1210-items-c5)
+
+`armorhud`, `inventoryequipment` (requires `armorhud`: it reads that module's equipment cache), `inventoryhud`,
+`autoanvil` (card cheat build only), `chestvalue`, `craftcost`, `gyrooverlay`, `hideeffects`, `itemalerts`,
+`missingenchants`, `revertmasterstars`, `tooltipscroll`, `slottext` and `compactorpreview`, all `requires core, legacy`.
+Those with a `register()` run at their old place in the boot. Inventory Theme's potion-panel mixin asks
+`Modules.installed("hideeffects")`, the commission-menu slot mixin asks it for `compactorpreview`, and Slot Text adds its
+per-kind hover texts itself. Testkit 1210-modules-items.

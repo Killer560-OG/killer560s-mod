@@ -1,0 +1,25 @@
+{
+  "id": "autoanvil",
+  "name": "Auto Anvil",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autoanvil"
+    ],
+    "classes": [
+      "gui/tab/AutoAnvilTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autoanvil/**"
+  ],
+  "entry": "com.killer560.hub.autoanvil.AutoAnvilModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

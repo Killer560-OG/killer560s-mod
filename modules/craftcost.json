@@ -1,0 +1,25 @@
+{
+  "id": "craftcost",
+  "name": "Craft Cost",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "craftcost"
+    ],
+    "classes": [
+      "gui/tab/CraftCostTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/craftcost/**"
+  ],
+  "entry": "com.killer560.hub.craftcost.CraftCostModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

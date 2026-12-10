@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "HidePotionEffectsTab": "Hides your potion effects."
+ },
+ "tooltips": {
+  "hide potion effects": "Hides the potion effects panel vanilla draws beside your inventory (Absorption, Haste, Strength...). On by default, with or without the Inventory Theme."
+ }
+}

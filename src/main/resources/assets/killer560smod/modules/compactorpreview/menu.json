@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "CompactorPreviewTab": "Shows Deletor contents."
+ },
+ "tooltips": {
+  "compactor preview": "Hover a Personal Deletor and its tooltip shows a grid of the items it deletes. No need to open it.",
+  "compactor preview/highlight enabled / disabled": "In a skill compactor menu (Personal Mining Compactor and the like), entries that are on get a green slot and entries that are off a red one. Needs Compactor Preview on.",
+  "compactor preview/key": "The key (or mouse button) that shows the grid in While Holding Key mode. Click, then press the key. Backspace clears it.",
+  "compactor preview/show": "On Hover adds the preview to the tooltip whenever you hover the item. While Holding Key adds it only while the key is held. Left click goes forward, right click back.",
+  "compactor preview/skyblock only": "Only show the grid on Hypixel Skyblock."
+ }
+}

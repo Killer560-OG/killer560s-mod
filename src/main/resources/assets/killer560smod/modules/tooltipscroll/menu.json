@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "TooltipScrollTab": "Scroll long tooltips."
+ },
+ "tooltips": {
+  "scrollable tooltips": "Lets the mouse wheel scroll or nudge an item tooltip in inventories and menus."
+ }
+}

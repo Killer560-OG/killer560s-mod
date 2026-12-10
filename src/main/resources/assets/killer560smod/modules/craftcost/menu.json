@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "CraftCostTab": "Bazaar cost of a recipe."
+ },
+ "tooltips": {
+  "craft cost": "While a SkyBlock recipe menu (\"<Item> Recipe\", not the crafting table) is open, a HUD panel lists the ingredients with the Bazaar buy order cost of each (top buy order plus 0.1 coins), the total, the Instant Buy total and what the recipe makes. An ingredient off the Bazaar shows its lowest BIN, else \"not on Bazaar\" and the total gets a +."
+ }
+}

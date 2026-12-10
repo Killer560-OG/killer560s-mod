@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "RevertMasterStarsTab": "Master Stars as red stars."
+ },
+ "tooltips": {
+  "revert master stars": "Turns the Master Star number on item names back into that many red stars."
+ }
+}

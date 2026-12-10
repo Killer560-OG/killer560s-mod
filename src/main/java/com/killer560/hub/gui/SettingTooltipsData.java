@@ -75,8 +75,6 @@ final class SettingTooltipsData {
         d.put("block insta clear doors", "Holds back your click on a shut wither door while the room behind it would be insta cleared (it counts as cleared and its key never drops): until a mob is loaded in that room or someone has stood 15 ticks in front of the door. Never blocks a fairy or blood door or the automations.");
         d.put("requeue same floor", "Sends /joininstance for the floor you are on once the 30 s creation cooldown and Auto Requeue's Requeue Delay have passed. Once a run.");
         d.put("party message", "Sends the text below to party chat. Leave it empty for the default line.");
-        d.put("gyrokinetic wand overlay", "While you hold the Gyrokinetic Wand, draws the 10-block ring its ability pulls mobs from, where you are looking (up to 24 blocks away).");
-        d.put("gyrokinetic wand overlay/style", "Circle Outline, a filled Circle, or a Sphere.");
         d.put("gyro color", "The overlay's color and how see-through it is.");
         d.put("order helper", "In Hypixel's Manage Orders menu, colors each order: green when it is filled or has something to claim, red when another player's order is better (outbid or undercut). The order's tooltip says which, against what price, and how old the Bazaar prices are. Draw only: nothing is clicked.");
         d.put("order helper/highlight outbid", "Yellow slot for a buy order below the best buy order, or a sell offer above the cheapest sell offer, by the mod's Bazaar prices. Prices older than 15 minutes are not used.");
@@ -84,15 +82,6 @@ final class SettingTooltipsData {
         d.put("order helper/highlight filled", "Green slot for an order that is 100% filled or has items or coins to claim.");
         d.put("outbid color", "The outbid / undercut highlight's color and how strong its fill is.");
         d.put("filled color", "The filled / ready to claim highlight's color and how strong its fill is.");
-        d.put("gyrokinetic wand overlay/line width", "How thick the Circle Outline is drawn.");
-        d.put("bottle full alert", "A HUD line when a Thunder, Storm or Hurricane Bottle in your inventory reaches its full charge. Only bottles that fill after you join or turn this on alert.");
-        d.put("bottle sound", "Plays a pling when a bottle fills.");
-        d.put("bottle display", "Persistent keeps the line until that bottle leaves your inventory; Timed hides it after the seconds below.");
-        d.put("bottle show time", "How long a Timed bottle alert stays on screen.");
-        d.put("runebook sound", "Plays a pling when the Runebook goes up a rarity.");
-        d.put("runebook display", "Persistent keeps the line until the Runebook leaves your inventory; Timed hides it after the seconds below.");
-        d.put("runebook show time", "How long a Timed Runebook alert stays on screen.");
-        d.put("runebook rarity alert", "A HUD line when the Runebook in your inventory goes up a rarity.");
         d.put("show", "While Chat Is Open draws the channel line above the chat input; Always draws it as its own HUD element you can move and scale in the HUD editor.");
         d.put("rare room alerts", "Shows a title and plays a sound the first time Trinity, Tomioka or Duncan shows up on the dungeon map.");
         d.put("rare drop alerts", "Shows a title and plays a sound when an Ice Spray Wand or a Skeleton Master Chestplate drops.");
@@ -200,32 +189,11 @@ final class SettingTooltipsData {
     }
 
     private static void slotTextAndCompactor(Map<String, String> d) {
-        d.put("slot text", "Draws small text in the corner of items in menus and your inventory: pet levels, enchanted book levels, minion tiers, skill levels and more. Each kind has its own switch.");
-        d.put("slot text/show", "Always shows the text, only while the key is held, or hides it while the key is held. Left click goes forward, right click back.");
-        d.put("slot text/key", "The key (or mouse button) for the Show setting. Click, then press the key. Backspace clears it.");
-        d.put("slot text/skyblock only", "Only draw slot text on Hypixel Skyblock.");
-        if (LEGACY) for (com.killer560.hub.slottext.SlotTextType t : com.killer560.hub.slottext.SlotTextType.values()) {
-            d.put("slot text/" + t.label.toLowerCase(java.util.Locale.ROOT), t.description);
-        }
-        d.put("compactor preview", "Hover a Personal Deletor and its tooltip shows a grid of the items it deletes. No need to open it.");
-        d.put("compactor preview/show", "On Hover adds the preview to the tooltip whenever you hover the item. While Holding Key adds it only while the key is held. Left click goes forward, right click back.");
-        d.put("compactor preview/highlight enabled / disabled", "In a skill compactor menu (Personal Mining Compactor and the like), entries that are on get a green slot and entries that are off a red one. Needs Compactor Preview on.");
-        d.put("compactor preview/key", "The key (or mouse button) that shows the grid in While Holding Key mode. Click, then press the key. Backspace clears it.");
         d.put("accessory advisor", "While your Accessory Bag is open, a panel beside it lists the accessories worth buying next, with the Magical Power each adds, its price and coins per MP. Open every bag page once so it knows what you own. Drag its title to move it (also in Edit HUD), click the mode button on it to change the mode, click a name to copy it.");
         d.put("accessory advisor/mode", "Best Overall: lowest coins per MP, skipping straight to a higher tier when that is nearly as cheap per MP. Upgrade Only: higher tiers of accessories you own. Buy New: accessories of families you have none of. Cheapest: lowest price first. Cheapest Per MP: every step by coins per MP. Most MP: biggest gain first. Left click goes forward, right click back.");
         d.put("garden plot menu", "While your inventory is open in the Garden, a 5x5 grid of the plots sits beside it with the Barn in the middle. Click a plot to teleport to it with /plottp, the Barn with /plottp barn.");
         d.put("accessory advisor/reset position", "Puts the panel back beside the Accessory Bag after you dragged it somewhere else.");
-        d.put("chest value", "While a chest, Ender Chest page or Backpack is open, a panel beside it lists what is inside with each line's value, highest first, and the total on top. A line is worth the Price Tooltip's Est. Item Value times its count; items with no price show ? and are left out of the total.");
-        d.put("craft cost", "While a SkyBlock recipe menu (\"<Item> Recipe\", not the crafting table) is open, a HUD panel lists the ingredients with the Bazaar buy order cost of each (top buy order plus 0.1 coins), the total, the Instant Buy total and what the recipe makes. An ingredient off the Bazaar shows its lowest BIN, else \"not on Bazaar\" and the total gets a +.");
-        d.put("chest value/sort", "Value: most valuable line first. Name: alphabetical. Left click goes forward, right click back.");
-        d.put("chest value/max lines", "How many item lines the panel lists (3-30); the rest read \"+N more\" and scroll with the mouse wheel over the panel. Left click goes up, right click down.");
-        d.put("chest value/chests", "Show the panel over chests on your island.");
-        d.put("chest value/ender chest", "Show the panel over Ender Chest pages.");
-        d.put("chest value/backpacks", "Show the panel over Backpacks.");
-        d.put("chest value/minions", "Show the panel in a minion's menu: the total of its storage, the coins in its hopper and the fuel, hopper, upgrades and skin it holds, then its lifetime Generated count and, apart from the total, the Craft Cost of the minion from tier I up to its tier.");
-        d.put("chest value/other containers", "Also show it over any other menu that holds only real items (no buttons). May appear over a menu that is not really a container.");
         d.put("accessory advisor/rows", "How many suggestions the panel lists (3-15). Left click goes up, right click down.");
-        d.put("compactor preview/skyblock only", "Only show the grid on Hypixel Skyblock.");
     }
 
     private static void colourPicker(Map<String, String> d) {
@@ -617,10 +585,8 @@ final class SettingTooltipsData {
         d.put("use type color", "Resets this node to its type's color.");
         d.put("delete node", "Removes this node from the chain (/ap3 delete <n>).");
         d.put("re-place last chain node key", "Keybind that moves the last node in this section's chain to where you stand and look.");
-        d.put("scrollable tooltips", "Lets the mouse wheel scroll or nudge an item tooltip in inventories and menus.");
         d.put("invert scroll", "Flips the wheel direction for scrolling and nudging tooltips.");
         d.put("lines per scroll", "How many tooltip lines one wheel notch moves (1-10).");
-        d.put("missing enchants", "Hold Shift over a SkyBlock item to list the normal enchants its type can still take that it does not have. Never lists ultimate enchants or ones that conflict with an enchant on the item.");
         d.put("show enchants below max level", "Also lists the enchants the item has below their highest level (name, level -> max) while Shift is held. Ultimates are left out.");
         d.put("shift hint line", "Shows a dim \"Shift: missing enchants\" line under an item that has enchants to add, until you hold Shift.");
         d.put("hide enchant descriptions", "Removes the gray description lines under each enchant in item tooltips, leaving only the enchant names. Enchanted Books keep theirs unless the next switch is on.");
@@ -988,7 +954,6 @@ final class SettingTooltipsData {
         d.put("arrows at least", "Warns if your quiver holds fewer arrows than this (Off = not checked, 300 at most, the default).");
         d.put("check god potion", "Warns if the tab list shows effects but no God Potion among them. Nothing is said while the tab list has not loaded.");
         d.put("check booster cookie", "Warns if the tab list says your Booster Cookie is not active.");
-        d.put("inventory hud", "Shows your main inventory as a HUD panel.");
         d.put("mini mode", "Draws the panel at half size with smaller item icons.");
         d.put("item counts", "Shows stack size numbers on items.");
         d.put("durability bars", "Shows durability bars and cooldown overlays on items.");
@@ -1114,7 +1079,6 @@ final class SettingTooltipsData {
         d.put("reforge helper/wanted reforges", "The reforges you want, separated by commas, like Fabled, Withered. Clicking a reforge in the menu's list adds or removes it here.");
         d.put("reforge helper/block when wanted", "While the item has a wanted reforge, your click on the Reforge button is canceled before anything is sent.");
         d.put("reforge helper/wanted color", "Color of the outline around an item with a wanted reforge.");
-        d.put("revert master stars", "Turns the Master Star number on item names back into that many red stars.");
         d.put("inventory search", "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator.");
         d.put("auto reclaim", "Fills every item /reclaim gives something back for (recombobulated Special accessories, old Divine Gift, Chance and Luck, Boosters) in any open container, and /autoreclaim lists them.");
         d.put("pull and reclaim", "Cheat build: /autoreclaim also pulls each matching item out of your Ender Chest pages, backpacks and the first Accessory Bag page, then reclaims it through /reclaim one item at a time.");
@@ -1933,12 +1897,6 @@ final class SettingTooltipsData {
         d.put("auto i4/class", "Class the i4 leap goes to. Left click cycles forward, right click back.");
         d.put("auto i4/player", "Type the name of the player the i4 leap goes to.");
         d.put("auto i4/backup", "Who to leap to if no Melody player is known yet. Left click cycles forward, right click back.");
-        d.put("inventory hud/background", "What is drawn behind the panel: None, Panel, or Slots.");
-        d.put("inventory hud/background opacity", "How solid the panel background, its outline and the slot backdrops are, 0-100%. At 0% the whole panel is hidden, items included.");
-        d.put("inventory hud/item opacity", "How solid the items are, 0-100%. Lower fades each item toward its slot color; 100% leaves them untouched.");
-        d.put("inventory hud/key", "Key used by Show. Click, then press a key; Backspace clears it.");
-        d.put("inventory hud/show", "When the panel shows: Always, while you hold the key, or toggled with the key.");
-        d.put("inventory hud/vertical", "Lays the panel out as 3 columns by 9 rows instead of 9 by 3.");
         d.put("item browser/item width (columns)", "How many item columns wide the panel is, 3-20.");
         d.put("item browser/only in inventory", "On: the panel only shows on your inventory screen, not in chests or other menus. Off: it shows in every menu.");
         d.put("item browser/scale", "Resizes the whole panel.");
@@ -2570,7 +2528,6 @@ final class SettingTooltipsData {
         d.put("dungeon queue/save style", "Saves the Party Finder style under the name typed to its left.");
         d.put("posmsg/set to my position", "Saves where you are standing as this waypoint's center.");
         d.put("inventory theme/inventory theme", "Re-skins the chest and inventory screens, and the hotbar: vanilla's own shapes (beveled panel, sunken slots) in the colors of the Theme. The potion effects panel beside the inventory is Hide Potion Effects, a card of its own.");
-        d.put("hide potion effects", "Hides the potion effects panel vanilla draws beside your inventory (Absorption, Haste, Strength...). On by default, with or without the Inventory Theme.");
         d.put("hide effect icons (hud)", "Also hides the effect icons vanilla draws in the top right of the screen while you play. Off by default.");
         d.put("inventory theme/theme", "The colors: Default matches whatever theme the mod menu is on. Scroll to one of the menu's themes (or one you saved), to Vanilla (vanilla's own grays), or to Custom, which shows a Customize row.");
         d.put("inventory theme/customize", "Opens a menu for the Custom look: its Base colors, slot color and accent color.");
@@ -2740,12 +2697,6 @@ final class SettingTooltipsData {
         d.put("auto sell", "Sells every stack on your sell list by itself while a sell screen is open; an item added there is sold without reopening it.");
         // Auto Anvil (killer560, 2026-10-07). Scoped under its own tab name: Min/Max Delay and Close When Done are
         // generic labels other tabs use too.
-        d.put("auto anvil", "In Hypixel's Anvil, combines two identical single-enchant books into the next level, where the anvil can make it (cheat build only).");
-        d.put("auto anvil/combine results again", "Books Auto Anvil just made are paired again, so four III books end as one V.");
-        d.put("auto anvil/start mode", "Start Button shows a Start Auto Anvil button over the anvil menu (click it to start or stop); Auto Start begins by itself when the anvil opens.");
-        d.put("auto anvil/close when done", "Closes the anvil once nothing is left to combine, if anything was combined.");
-        d.put("auto anvil/min delay", "Shortest random wait after the server answers one Auto Anvil click, 50-1000 ms.");
-        d.put("auto anvil/max delay", "Longest random wait after the server answers one Auto Anvil click, 50-1000 ms.");
         d.put("auto melody's harp", "Plays any song you open in Melody's Harp by itself, to the end (cheat build only).");
         d.put("auto melody's harp/auto detect lag", "Follows how fast the note rows really move (a laggy server moves them slower) instead of assuming a fixed speed, to decide how early a click must go.");
         d.put("auto melody's harp/auto detect ping", "Clicks early by your measured ping when it is longer than half a note step, so the click reaches the server while the note is still there.");
@@ -2976,8 +2927,6 @@ final class SettingTooltipsData {
         d.put("etherwarp waypoints/clear this room", "Deletes every etherwarp waypoint in the room you are in.");
         d.put("prefix key opens chat", "Typing the Alternate Prefix character in game opens the chat with it already typed, like / does. Not for a letter or digit, which would clash with its keybind.");
         d.put("etherwarp waypoints/color", "Marker color for etherwarp nodes.");
-        d.put("armor hud/show equipment", "Adds a second lane with your four Skyblock equipment pieces (necklace, cloak, belt, gloves or bracelet). They are read while Hypixel's equipment menu is open and remembered after that.");
-        d.put("armor hud/durability bars", "Draws the damage bar under each armor or equipment icon that is worn down.");
         d.put("order helper/expired color", "The color of the slot Highlight Expired draws on an expired order.");
         d.put("order helper/highlight auction house", "In Manage Auctions and Your Bids, colors an auction green when it can be claimed and red when it has expired.");
         d.put("inventory walk/screens", "Containers: movement keys work in chests, menus and your inventory. All Screens: in every screen except chat and other text boxes.");

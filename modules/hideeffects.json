@@ -1,0 +1,25 @@
+{
+  "id": "hideeffects",
+  "name": "Hide Potion Effects",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "hideeffects"
+    ],
+    "classes": [
+      "gui/tab/HidePotionEffectsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/hideeffects/**"
+  ],
+  "entry": "com.killer560.hub.hideeffects.HideEffectsModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

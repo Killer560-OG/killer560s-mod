@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "InventoryEquipmentTab": "Worn equipment by the inventory."
+ },
+ "tooltips": {
+  "inventory equipment/inventory equipment": "Shows your four equipment pieces (necklace, cloak, belt, gloves or bracelet) in a column left of your inventory. Click it to run /stats. Open /equipment once to load them."
+ }
+}

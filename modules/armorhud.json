@@ -1,0 +1,27 @@
+{
+  "id": "armorhud",
+  "name": "Armor HUD",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [
+    "inventoryequipment"
+  ],
+  "owns": {
+    "packages": [
+      "armorhud"
+    ],
+    "classes": [
+      "gui/tab/ArmorHudTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/armorhud/**"
+  ],
+  "entry": "com.killer560.hub.armorhud.ArmorHudModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -25,6 +25,8 @@ public abstract class CommissionMenuSlotMixin {
             CommissionMenuHighlight.drawSlot(graphics, screen, slot);
         }
         com.killer560.hub.loadoutkeybinds.LoadoutHighlight.drawSlot(graphics, screen, slot);
-        com.killer560.hub.compactorpreview.CompactorMenuHighlight.drawSlot(graphics, screen, slot);
+        if (com.killer560.hub.modules.Modules.installed("compactorpreview")) {
+            com.killer560.hub.compactorpreview.CompactorMenuHighlight.drawSlot(graphics, screen, slot);
+        }
     }
 }

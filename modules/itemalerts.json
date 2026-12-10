@@ -1,0 +1,25 @@
+{
+  "id": "itemalerts",
+  "name": "Item Alerts",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itemalerts"
+    ],
+    "classes": [
+      "gui/tab/ItemAlertsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/itemalerts/**"
+  ],
+  "entry": "com.killer560.hub.itemalerts.ItemAlertsModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

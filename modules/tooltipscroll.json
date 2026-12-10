@@ -1,0 +1,25 @@
+{
+  "id": "tooltipscroll",
+  "name": "Scrollable Tooltips",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "tooltipscroll"
+    ],
+    "classes": [
+      "gui/tab/TooltipScrollTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/tooltipscroll/**"
+  ],
+  "entry": "com.killer560.hub.tooltipscroll.TooltipScrollModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

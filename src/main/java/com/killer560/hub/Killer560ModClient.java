@@ -161,8 +161,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.pathfinding.PathfindingFeature.register();
         com.killer560.hub.chocolatefactory.ChocolateFactoryHelper.register();
         com.killer560.hub.accadvisor.AccessoryAdvisor.register();
-        com.killer560.hub.chestvalue.ChestValue.register();
-        com.killer560.hub.craftcost.CraftCost.register();
+        com.killer560.hub.modules.Modules.loadHere("chestvalue");
+        com.killer560.hub.modules.Modules.loadHere("craftcost");
         HudElementRegistry.register(new com.killer560.hub.witherdragons.WitherDragonsFeature.DragonTimersHudElement());
         HudElementRegistry.register(new com.killer560.hub.witherdragons.KingRelicsFeature.RelicTimerHudElement());
         HudElementRegistry.register(com.killer560.hub.scorecalc.ScoreCalculatorFeature.ScoreHudElement.INSTANCE);
@@ -211,9 +211,9 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.milestone.MilestoneFeature.register();
         HudElementRegistry.register(com.killer560.hub.milestone.MilestoneFeature.HUD);
         com.killer560.hub.sounddisabler.SoundDisabler.register();
-        com.killer560.hub.tooltipscroll.TooltipScrollFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("tooltipscroll");
         com.killer560.hub.enchantcolors.EnchantColorsFeature.register();
-        com.killer560.hub.missingenchants.MissingEnchantsFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("missingenchants");
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.register();
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.hudElements().forEach(HudElementRegistry::register);
         com.killer560.hub.croesus.ChestProfitFeature.register();
@@ -267,8 +267,8 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.instaclearwarning.InstaClearWarningFeature.register();
         com.killer560.hub.instaclearwarning.BlockInstaClear.register();
         com.killer560.hub.bloodrush.BloodRushHelperFeature.register();
-        com.killer560.hub.gyrooverlay.GyroOverlayFeature.register();
-        com.killer560.hub.itemalerts.ItemAlertsFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("gyrooverlay");
+        com.killer560.hub.modules.Modules.loadHere("itemalerts");
         HudElementRegistry.register(com.killer560.hub.instaclearwarning.InstaClearWarningFeature.HUD);
         com.killer560.hub.discordrpc.DiscordRpcFeature.register();
         com.killer560.hub.puzzlesolvers.WaterSolverFeature.register();
@@ -280,12 +280,9 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.boss.LividSolverFeature.register();
         com.killer560.hub.boss.AutoM5Feature.register();
         HudElementRegistry.register(new com.killer560.hub.boss.LividSolverFeature.InvulnTimerHudElement());
-        com.killer560.hub.inventoryhud.InventoryHudFeature.register();
-        HudElementRegistry.register(com.killer560.hub.inventoryhud.InventoryHudFeature.InventoryHudElement.INSTANCE);
-        // Armor HUD: worn armor and the cached Skyblock equipment.
-        com.killer560.hub.armorhud.ArmorHudFeature.register();
-        com.killer560.hub.inventoryequipment.InventoryEquipmentFeature.register();
-        HudElementRegistry.register(com.killer560.hub.armorhud.ArmorHudFeature.Element.INSTANCE);
+        com.killer560.hub.modules.Modules.loadHere("inventoryhud");
+        com.killer560.hub.modules.Modules.loadHere("armorhud");
+        com.killer560.hub.modules.Modules.loadHere("inventoryequipment");
         HudElementRegistry.register(com.killer560.hub.spotify.SpotifyHud.INSTANCE);
         com.killer560.hub.scoreboard.CustomScoreboardFeature.register();
         com.killer560.hub.modules.Modules.loadHere("profileviewer");
@@ -330,7 +327,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.autoreclaim.AutoReclaimFeature.register();
         com.killer560.hub.inventorytheme.InventoryThemeFeature.register();
         com.killer560.hub.inventorytheme.HotbarTheme.register();
-        com.killer560.hub.hideeffects.HideEffectsFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("hideeffects");
         com.killer560.hub.tabtop.TabOnTop.register();
         com.killer560.hub.itemprotect.ItemProtectFeature.register();
         // Object Hider and Hide Players (one module), at their old place in the boot.
@@ -382,7 +379,7 @@ public class Killer560ModClient implements ClientModInitializer {
             com.killer560.hub.islands.AutoHarpFeature.register();
         }
         com.killer560.hub.islands.HarpHelperFeature.register();
-        com.killer560.hub.autoanvil.AutoAnvilFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("autoanvil");
         com.killer560.hub.bazaarflip.BazaarFlipFeature.register();
         com.killer560.hub.bazaaradvisor.BazaarAdvisorFeature.register();
         com.killer560.hub.bazaaradvisor.BazaarAdvisorCommands.register();

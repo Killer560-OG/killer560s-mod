@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "MissingEnchantsTab": "Shift shows missing enchants."
+ },
+ "tooltips": {
+  "missing enchants": "Hold Shift over a SkyBlock item to list the normal enchants its type can still take that it does not have. Never lists ultimate enchants or ones that conflict with an enchant on the item."
+ }
+}

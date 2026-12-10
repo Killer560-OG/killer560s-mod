@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "GyroOverlayTab": "Shows the Gyro wand's pull ring."
+ },
+ "tooltips": {
+  "gyrokinetic wand overlay": "While you hold the Gyrokinetic Wand, draws the 10-block ring its ability pulls mobs from, where you are looking (up to 24 blocks away).",
+  "gyrokinetic wand overlay/line width": "How thick the Circle Outline is drawn.",
+  "gyrokinetic wand overlay/style": "Circle Outline, a filled Circle, or a Sphere."
+ }
+}

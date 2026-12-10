@@ -1,0 +1,14 @@
+{
+ "blurbs": {
+  "InventoryHudTab": "Inventory as a HUD."
+ },
+ "tooltips": {
+  "inventory hud": "Shows your main inventory as a HUD panel.",
+  "inventory hud/background": "What is drawn behind the panel: None, Panel, or Slots.",
+  "inventory hud/background opacity": "How solid the panel background, its outline and the slot backdrops are, 0-100%. At 0% the whole panel is hidden, items included.",
+  "inventory hud/item opacity": "How solid the items are, 0-100%. Lower fades each item toward its slot color; 100% leaves them untouched.",
+  "inventory hud/key": "Key used by Show. Click, then press a key; Backspace clears it.",
+  "inventory hud/show": "When the panel shows: Always, while you hold the key, or toggled with the key.",
+  "inventory hud/vertical": "Lays the panel out as 3 columns by 9 rows instead of 9 by 3."
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "revertmasterstars",
+  "name": "Revert Master Stars",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "revertmasterstars"
+    ],
+    "classes": [
+      "gui/tab/RevertMasterStarsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/revertmasterstars/**"
+  ],
+  "entry": "com.killer560.hub.revertmasterstars.RevertMasterStarsModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

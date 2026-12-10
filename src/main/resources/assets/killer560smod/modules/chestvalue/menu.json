@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "ChestValueTab": "Coins in an open chest."
+ },
+ "tooltips": {
+  "chest value": "While a chest, Ender Chest page or Backpack is open, a panel beside it lists what is inside with each line's value, highest first, and the total on top. A line is worth the Price Tooltip's Est. Item Value times its count; items with no price show ? and are left out of the total.",
+  "chest value/backpacks": "Show the panel over Backpacks.",
+  "chest value/chests": "Show the panel over chests on your island.",
+  "chest value/ender chest": "Show the panel over Ender Chest pages.",
+  "chest value/max lines": "How many item lines the panel lists (3-30); the rest read \"+N more\" and scroll with the mouse wheel over the panel. Left click goes up, right click down.",
+  "chest value/minions": "Show the panel in a minion's menu: the total of its storage, the coins in its hopper and the fuel, hopper, upgrades and skin it holds, then its lifetime Generated count and, apart from the total, the Craft Cost of the minion from tier I up to its tier.",
+  "chest value/other containers": "Also show it over any other menu that holds only real items (no buttons). May appear over a menu that is not really a container.",
+  "chest value/sort": "Value: most valuable line first. Name: alphabetical. Left click goes forward, right click back."
+ }
+}

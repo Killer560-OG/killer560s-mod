@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "SlotTextTab": "Levels and tiers on item slots."
+ },
+ "tooltips": {
+  "slot text": "Draws small text in the corner of items in menus and your inventory: pet levels, enchanted book levels, minion tiers, skill levels and more. Each kind has its own switch.",
+  "slot text/key": "The key (or mouse button) for the Show setting. Click, then press the key. Backspace clears it.",
+  "slot text/show": "Always shows the text, only while the key is held, or hides it while the key is held. Left click goes forward, right click back.",
+  "slot text/skyblock only": "Only draw slot text on Hypixel Skyblock."
+ }
+}
