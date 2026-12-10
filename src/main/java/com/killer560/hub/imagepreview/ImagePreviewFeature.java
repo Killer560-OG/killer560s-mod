@@ -339,10 +339,10 @@ public final class ImagePreviewFeature {
             e.pics = pics;
             e.state = State.READY;
             load(pics.get(0), anyHost);
-        } catch (ImageFetcher.NotAnImage n) {
+        } catch (ImageDecoding.NotAnImage n) {
             e.state = State.IGNORED;
         } catch (Exception ex) {
-            e.error = ex instanceof ImageFetcher.FetchException ? ex.getMessage() : "Couldn't load";
+            e.error = ex instanceof ImageDecoding.FetchException ? ex.getMessage() : "Couldn't load";
             e.state = State.FAILED;
             LOGGER.info("[ImagePreview] {}: {}", e.link, ex.toString());
         }
@@ -362,9 +362,9 @@ public final class ImagePreviewFeature {
         try {
             byte[] bytes = ImageFetcher.picture(p.url, anyHost);
             p.decoded = ImageDecoding.decode(bytes);
-        } catch (ImageFetcher.NotAnImage n) {
+        } catch (ImageDecoding.NotAnImage n) {
             p.ignored = true;
-        } catch (ImageFetcher.FetchException f) {
+        } catch (ImageDecoding.FetchException f) {
             p.error = f.getMessage();
             LOGGER.info("[ImagePreview] {}: {}", p.url, f.getMessage());
         } catch (Throwable t) {

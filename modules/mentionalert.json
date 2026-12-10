@@ -1,0 +1,25 @@
+{
+  "id": "mentionalert",
+  "name": "Chat Mention Alert",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "qol/MentionAlertConfig",
+      "qol/MentionAlertFeature",
+      "qol/MentionAlertModule",
+      "gui/tab/MentionAlertTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/mentionalert/**"
+  ],
+  "entry": "com.killer560.hub.qol.MentionAlertModule",
+  "requires": [
+    "core",
+    "legacy"
+  ]
+}

@@ -261,7 +261,7 @@ public class Killer560ModClient implements ClientModInitializer {
         HudElementRegistry.register(com.killer560.hub.creationcooldown.CreationCooldownFeature.HUD);
         com.killer560.hub.qol.CalculatorFeature.register();
         com.killer560.hub.qol.WikiLookupFeature.register();
-        com.killer560.hub.qol.MentionAlertFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("mentionalert");
         com.killer560.hub.qol.RemindersFeature.register();
         com.killer560.hub.qol.PickupLogFeature.register();
         HudElementRegistry.register(com.killer560.hub.qol.PickupLogFeature.HUD);
@@ -376,7 +376,7 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.terminals.FakeCursor.register();
         com.killer560.hub.terminals.HoldToClickFeature.register();
         com.killer560.hub.terminals.TerminalExtras.register();
-        com.killer560.hub.imagepreview.ImagePreviewFeature.register();
+        com.killer560.hub.modules.Modules.loadHere("imagepreview");
         com.killer560.hub.gfs.LegitGfs.register();
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             com.killer560.hub.zpew.ZeroPingEtherwarp.register();

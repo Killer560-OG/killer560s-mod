@@ -426,11 +426,6 @@ final class SettingTooltipsData {
         d.put("hud elements/<- back", "Goes back one step in the DVD setup.");
         d.put("<- back", "Returns to the main settings page for this feature.");
         // ---- chat-batch (2026-10-08): Chat Hider (was Hide Chat Messages + Chat Tidy), Copy Chat ----
-        d.put("image preview", "With chat open, hovering a link to a picture (imgur, Discord, any .png/.jpg/.gif/.webp link) shows it beside the cursor. The wheel steps through an imgur album; a middle click opens a bigger view. A left click still asks to open the link.");
-        d.put("image preview/max preview size", "The longest side of the floating preview, in screen units. Pictures are never shown larger than their own size, except tiny ones.");
-        d.put("image preview/hosts", "Trusted Hosts Only fetches only imgur and Discord links. Any Host fetches pictures from any site (and reads a page's preview picture), which tells that site your IP address when you hover. Local network addresses are never fetched.");
-        d.put("image preview/play gifs", "Plays animated GIFs in the preview. Off shows the first frame.");
-        d.put("image preview/cache size", "How much disk the downloaded pictures may use. The least recently shown are deleted first.");
         d.put("chat/volume", "Loudness of the Auto Meow cat sound, 0-200%.");
         d.put("hud elements/volume", "Loudness of the GIF Player audio, 0-100%.");
         d.put("volume", "Loudness of this feature's sound, from silent to full.");

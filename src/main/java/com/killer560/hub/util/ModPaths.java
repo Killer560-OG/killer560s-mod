@@ -271,8 +271,6 @@ public final class ModPaths {
         t.put("endernodes", "skyblock/endernodes");
         t.put("privacy-fingerprint", "system/privacy");
         t.put("translate", "social/translate");
-        // Image Preview: its settings and its picture cache (killer560smod-imagepreview-cache/), 2026-10-27.
-        t.put("imagepreview", "social/imagepreview");
         t.put("posmsg", "social/posmsg");
         t.put("bridge", "social/bridge");
 

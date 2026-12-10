@@ -13,6 +13,7 @@
     ],
     "except": "core",
     "classes": [
+      "imagepreview/ImageDecoding",
       "autoclear/AutoClearTargets",
       "autoclear/KeyRooms",
       "autoclear/CostSamples",

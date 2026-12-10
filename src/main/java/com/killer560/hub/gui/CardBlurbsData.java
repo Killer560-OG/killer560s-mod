@@ -22,7 +22,6 @@ final class CardBlurbsData {
         d.put("CreationCooldownTab", "Dungeon join timer.");
         d.put("CalculatorTab", "/calc and sums on signs.");
         d.put("RemindersTab", "/remind 10m and a note.");
-        d.put("MentionAlertTab", "Ping when named in chat.");
         d.put("WikiLookupTab", "Opens the wiki page for an item.");
         d.put("PickupLogTab", "Items gained and lost.");
         d.put("InstaClearWarningTab", "Lost-key alert.");
@@ -155,7 +154,6 @@ final class CardBlurbsData {
         d.put("SpringBootsTab", "Spring Boots jump height.");
         d.put("CommandKeybindsTab", "Chat keys and shortcuts.");
         d.put("CommandPrefixesTab", "Short names and a . prefix.");
-        d.put("ImagePreviewTab", "Shows pictures from chat links.");
         d.put("ModChatTab", "Private chat with mod users.");
         d.put("SpotifyTab", "Spotify lyrics, HUD and controls.");
         d.put("TranslateTab", "Sends your messages translated.");

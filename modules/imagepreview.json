@@ -1,0 +1,26 @@
+{
+  "id": "imagepreview",
+  "name": "Image Preview",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "imagepreview"
+    ],
+    "classes": [
+      "gui/tab/ImagePreviewTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/imagepreview/**"
+  ],
+  "entry": "com.killer560.hub.imagepreview.ImagePreviewModule",
+  "requires": [
+    "core",
+    "chattidy",
+    "legacy"
+  ]
+}

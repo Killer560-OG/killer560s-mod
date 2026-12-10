@@ -1,0 +1,16 @@
+{
+ "blurbs": {
+  "MentionAlertTab": "Ping when named in chat."
+ },
+ "tooltips": {
+  "chat mention alert": "A title and a sound when another player's chat line says your name (or one of your Extra Words) as a whole word. Your own lines and server lines never count. Display only.",
+  "chat mention alert/all chat": "Count mentions in all chat.",
+  "chat mention alert/co-op chat": "Count mentions in co-op chat.",
+  "chat mention alert/extra words": "Other words that count as a mention, comma separated (a nickname, your guild tag). Each 2 to 32 letters.",
+  "chat mention alert/guild chat": "Count mentions in guild and officer chat.",
+  "chat mention alert/mention sound": "Plays a ping.",
+  "chat mention alert/mention title": "Shows 'Mentioned by <player>' and the chat it was in as a title.",
+  "chat mention alert/party chat": "Count mentions in party chat.",
+  "chat mention alert/private messages": "Count mentions in private messages sent to you."
+ }
+}

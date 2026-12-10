@@ -42,6 +42,20 @@ public final class ImageDecoding {
         }
     }
 
+    /** A failure worth showing in the preview ("too large", "HTTP 404"...). */
+    static final class FetchException extends IOException {
+        FetchException(String message) {
+            super(message);
+        }
+    }
+
+    /** The answer was not a picture (and is not one we look inside): show nothing. */
+    static final class NotAnImage extends IOException {
+        NotAnImage(String message) {
+            super(message);
+        }
+    }
+
     private ImageDecoding() {
     }
 
@@ -74,12 +88,12 @@ public final class ImageDecoding {
             try {
                 return new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi().createReaderInstance(null);
             } catch (Throwable t) {
-                throw new ImageFetcher.FetchException("WebP not supported");
+                throw new FetchException("WebP not supported");
             }
         }
         Iterator<ImageReader> it = ImageIO.getImageReadersByFormatName(format);
         if (!it.hasNext()) {
-            throw new ImageFetcher.FetchException(format.toUpperCase(java.util.Locale.ROOT) + " not supported");
+            throw new FetchException(format.toUpperCase(java.util.Locale.ROOT) + " not supported");
         }
         return it.next();
     }
@@ -96,7 +110,7 @@ public final class ImageDecoding {
     static Decoded decode(byte[] bytes) throws IOException {
         String format = sniff(bytes);
         if (format == null) {
-            throw new ImageFetcher.NotAnImage("unknown format");
+            throw new NotAnImage("unknown format");
         }
         ImageReader reader = readerFor(format);
         try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
@@ -104,10 +118,10 @@ public final class ImageDecoding {
             int w = reader.getWidth(0);
             int h = reader.getHeight(0);
             if (w <= 0 || h <= 0) {
-                throw new ImageFetcher.FetchException("Broken picture");
+                throw new FetchException("Broken picture");
             }
             if (w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) {
-                throw new ImageFetcher.FetchException("Too many pixels (" + w + "x" + h + ")");
+                throw new FetchException("Too many pixels (" + w + "x" + h + ")");
             }
             if (format.equals("gif")) {
                 int n = reader.getNumImages(true);
@@ -117,17 +131,17 @@ public final class ImageDecoding {
             }
             BufferedImage img = reader.read(0);
             if (img == null) {
-                throw new ImageFetcher.FetchException("Broken picture");
+                throw new FetchException("Broken picture");
             }
             int[] size = fit(img.getWidth(), img.getHeight(), STILL_TEXTURE_SIDE);
             int[] argb = scale(toArgb(img), size[0], size[1]);
             List<int[]> frames = new ArrayList<>(1);
             frames.add(argb);
             return new Decoded(size[0], size[1], img.getWidth(), img.getHeight(), frames, new int[]{0}, format);
-        } catch (ImageFetcher.FetchException | ImageFetcher.NotAnImage e) {
+        } catch (FetchException | NotAnImage e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            throw new ImageFetcher.FetchException("Broken picture");
+            throw new FetchException("Broken picture");
         } finally {
             reader.dispose();
         }

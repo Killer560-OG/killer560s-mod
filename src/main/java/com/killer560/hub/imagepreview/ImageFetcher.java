@@ -1,5 +1,7 @@
 package com.killer560.hub.imagepreview;
 
+import com.killer560.hub.imagepreview.ImageDecoding.FetchException;
+import com.killer560.hub.imagepreview.ImageDecoding.NotAnImage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -81,20 +83,6 @@ final class ImageFetcher {
     static final AtomicInteger REQUESTS = new AtomicInteger();
 
     private ImageFetcher() {
-    }
-
-    /** A failure worth showing in the preview ("too large", "HTTP 404"...). */
-    static final class FetchException extends IOException {
-        FetchException(String message) {
-            super(message);
-        }
-    }
-
-    /** The answer was not a picture (and is not one we look inside): show nothing. */
-    static final class NotAnImage extends IOException {
-        NotAnImage(String message) {
-            super(message);
-        }
     }
 
     record Body(byte[] bytes, String contentType, String finalUrl) {

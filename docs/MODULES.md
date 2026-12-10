@@ -496,3 +496,14 @@ and Copy Chat, one module because the two name each other), `partycommands`, `au
 command moved from `Killer560ModClient` into `CringeFeature.registerCommand`). Click Translate and Object Hider require
 `chattidy`. Still in legacy: Translate, Spotify, Mod Chat, Image Preview, Mention Alert, Command Prefixes and Chat Keybinds
 (they name each other or core command trees). Testkit 1209-modules-chat.
+
+## Chat features, part 2 (ms1209-chat-C3)
+
+`imagepreview` (Image Preview; requires `chattidy`, whose Chat Hider accessor it uses) and `mentionalert` (Chat Mention
+Alert, its classes in the shared `qol` package), both `requires core, legacy` and registered at their old place in the boot. `imagepreview/ImageDecoding` stays in legacy
+(`legacy.json` owns it): Gif Player's decoder calls it for still pictures, and the two exception types Image Preview throws
+now live in it. Left in legacy on purpose: Translate (Leap Message, Score Calculator and a Name Changer mixin call it, and
+it calls Mod Chat and Spotify), Mod Chat and Spotify (Translate, Voice to Text, Chat Tabs and the F5 name tag name them),
+Command Prefixes (its `/killer560` tree opens the core menu), Chat Keybinds (Insta Clear Warning reads its shortcut list,
+and the tooltip table builds rows from it). Testkit 1209-modules-chat3.
+
