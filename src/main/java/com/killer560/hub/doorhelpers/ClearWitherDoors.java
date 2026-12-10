@@ -137,6 +137,20 @@ public final class ClearWitherDoors {
         }
     }
 
+    /**
+     * A block the server sets (update packet, or a dig's ack) at a door block we show as glass or the player just dug stays
+     * glass, its real state kept: otherwise the real block shows until the next pass.
+     */
+    public static BlockState glassFor(BlockPos pos, BlockState state) {
+        Level level = Minecraft.getInstance().level;
+        if (level == null || level != savedLevel || !(SAVED.containsKey(pos) || pos.equals(digPos))
+                || !(state.is(Blocks.COAL_BLOCK) || state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS))) {
+            return state;
+        }
+        SAVED.put(pos.immutable(), state);
+        return Blocks.GLASS.defaultBlockState();
+    }
+
     /** Puts every real block back where the glass still stands, and forgets them all. */
     static void restore(Minecraft client) {
         if (client.level != null && client.level == savedLevel) {
