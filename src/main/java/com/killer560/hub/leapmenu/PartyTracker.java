@@ -17,6 +17,7 @@ import com.killer560.hub.util.ModLog;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -89,6 +90,9 @@ public final class PartyTracker {
     /** Names as Hypixel spells them, in listing order. Includes yourself when Hypixel lists you. */
     private static final Set<String> MEMBERS = new LinkedHashSet<>();
     private static final Map<String, DungeonClass> CLASSES = new HashMap<>();
+    /** Names only Hypixel's chat gave (party list, joins, Party Finder): real names, since the dungeon tab list shows a
+     *  nicked player's nick. The tab read never touches it. */
+    private static final Map<String, String> CHAT_NAMES = new LinkedHashMap<>();
     /** Lowercase names the dungeon tab list currently shows as "(DEAD)". */
     private static final Set<String> DEAD = new HashSet<>();
     /** Lowercase names that left or were kicked: Hypixel's dungeon tab keeps them until the run ends, so the tab read
@@ -151,6 +155,7 @@ public final class PartyTracker {
         }
         if (plain.startsWith("Party ") && LIST_HEADER.matcher(plain).matches()) {
             MEMBERS.clear();
+            CHAT_NAMES.clear();
             readingList = true;
             inParty = true;
             chatChangeMs = System.currentTimeMillis();
@@ -438,6 +443,7 @@ public final class PartyTracker {
     /** No party: leave, kick, disband, or the tab widget saying none. */
     private static void clearAll() {
         MEMBERS.clear();
+        CHAT_NAMES.clear();
         LEFT_NAMES.clear();
         inParty = false;
         leader = null;
@@ -459,6 +465,7 @@ public final class PartyTracker {
 
     private static void add(String name) {
         inParty = true;
+        CHAT_NAMES.put(name.toLowerCase(Locale.US), name);
         LEFT_NAMES.remove(name.toLowerCase(Locale.US));
         if (MEMBERS.stream().noneMatch(existing -> existing.equalsIgnoreCase(name))) {
             MEMBERS.add(name);
@@ -470,6 +477,7 @@ public final class PartyTracker {
             LEFT_NAMES.add(name.toLowerCase(Locale.US));
         }
         MEMBERS.removeIf(existing -> existing.equalsIgnoreCase(name));
+        CHAT_NAMES.remove(name.toLowerCase(Locale.US));
     }
 
     /** Called once a leap menu's slots have settled - the heads in it are definitely teammates, and the order they
@@ -513,6 +521,11 @@ public final class PartyTracker {
         }
         out.addAll(remaining);
         return out;
+    }
+
+    /** Party members Hypixel's chat named (real names, never a nick from the tab list), you included when it listed you. */
+    public static List<String> chatNames() {
+        return new ArrayList<>(CHAT_NAMES.values());
     }
 
     /** Everyone known to be in your party except you, in Hypixel's listing order. */

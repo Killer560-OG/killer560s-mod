@@ -24,6 +24,9 @@ public final class PlayerNameDisplay {
     private PlayerNameDisplay() {
     }
 
+    /** Set by the Denicker: the tag text for a nicked player, or null. */
+    public static volatile java.util.function.Function<UUID, Component> nickTag = id -> null;
+
     /** @return the Component to paint instead of {@code id}'s real name, or {@code null} to leave it. */
     public static Component displayNameFor(UUID id) {
         if (id == null) return null;
@@ -31,6 +34,8 @@ public final class PlayerNameDisplay {
         // Asked every frame per nametag: look up the IGN only when a mapping could apply.
         String mapped = NameChangerFeature.mappingsOn() ? NameChangerFeature.mappingDisplayFor(PlayerNames.nameFor(id)) : null;
         if (mapped != null) return cached(mapped, false);
+        Component nick = nickTag.apply(id);
+        if (nick != null) return nick;
         return SupportersFeature.displayNameFor(id);
     }
 
@@ -41,7 +46,7 @@ public final class PlayerNameDisplay {
      * One reused Component per display text, so its visual order and the Name Changer / Name Animation scan caches
      * survive between frames. {@code decoded}: via {@link NameColor#toComponent} (the {@code §x} hex escape), else literal.
      */
-    static Component cached(String text, boolean decoded) {
+    public static Component cached(String text, boolean decoded) {
         java.util.Map<String, Component> m = decoded ? DECODED : LITERALS;
         synchronized (m) {
             Component c = m.get(text);

@@ -1,0 +1,23 @@
+{
+  "id": "denicker",
+  "name": "Denicker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "denicker"
+    ],
+    "classes": [
+      "gui/tab/DenickerTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ],
+  "entry": "com.killer560.hub.denicker.DenickerModule"
+}

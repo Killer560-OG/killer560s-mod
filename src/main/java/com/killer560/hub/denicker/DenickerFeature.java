@@ -1,0 +1,277 @@
+package com.killer560.hub.denicker;
+
+import com.killer560.hub.denicker.DenickLogic.Guess;
+import com.killer560.hub.denicker.DenickLogic.Person;
+import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.players.PlayerNames;
+import com.killer560.hub.supporters.PlayerNameDisplay;
+import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.SkyblockGate;
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.chat.Component;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+
+/**
+ * Denicker: says which players around you are nicked and, when the data allows, who they probably are. Reads only what
+ * the server already sends (the player list, your party's chat) plus public Mojang profiles through
+ * {@link PlayerNames}; it never sends a packet and never guesses past {@link DenickLogic}'s signals.
+ * <p>
+ * Nicked: the player's own UUID has no Mojang account, or one with another name (a real player's profile always matches).
+ * Only real-player entries are looked at (version-4 UUIDs; Hypixel's fake tab entries and NPCs are version 2), in a
+ * dungeon only the teammates the tab list shows, and at most {@link #MAX_CHECKS} Mojang lookups a connection.
+ */
+public final class DenickerFeature {
+
+    private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
+    private static final int MAX_CHECKS = 60;
+    private static final int MAX_SEEN = 256;
+    private static final int MAX_LOOKUPS = 12;
+
+    /** One player in the world: the nick or real name, the base64 textures value and the dungeon class the tab shows. */
+    public record Observed(UUID id, String name, String textures, String cls) {
+    }
+
+    /** Test hooks: where lines go, the account check and the skin lookup (defaults: chat, Mojang). */
+    public static volatile Consumer<String> sink = line -> ModChat.send("Denicker", ModChat.text(line));
+    public static volatile Check check = PlayerNames::checkAccountAsync;
+    public static volatile BiConsumer<String, Consumer<String>> texturesLookup = PlayerNames::texturesAsync;
+
+    @FunctionalInterface
+    public interface Check {
+        void run(UUID id, String shown, Consumer<Boolean> real);
+    }
+
+    private static final class Seen {
+        final String name;
+        String skin;
+        String cls;
+        Boolean nicked;
+        boolean checking;
+        boolean announced;
+        int retry;
+        Guess said;
+
+        Seen(String name) {
+            this.name = name;
+        }
+    }
+
+    private static final Map<UUID, Seen> SEEN = new LinkedHashMap<>();
+    /** Lowercase party name -> skin hash ("" when the lookup is pending or the account has no skin). */
+    private static final Map<String, String> CANDIDATE_SKIN = new HashMap<>();
+    private static int checks;
+    private static boolean dirty;
+    private static volatile Map<UUID, String> tags = Map.of();
+
+    private DenickerFeature() {
+    }
+
+    public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DenickerFeature.tick", DenickerFeature::tick));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(ClientCommands.literal("denick")
+                        .executes(ctx -> {
+                            report(null);
+                            return 1;
+                        })
+                        .then(ClientCommands.argument("nick", StringArgumentType.word()).executes(ctx -> {
+                            report(StringArgumentType.getString(ctx, "nick"));
+                            return 1;
+                        }))));
+        PlayerNameDisplay.nickTag = DenickerFeature::tagFor;
+    }
+
+    private static void reset() {
+        SEEN.clear();
+        CANDIDATE_SKIN.clear();
+        checks = 0;
+        tags = Map.of();
+    }
+
+    /** The name tag text for a nicked player while tags are on, else null. Called per name tag per frame: one volatile read and a map get. */
+    public static Component tagFor(UUID id) {
+        String text = tags.get(id);
+        return text == null ? null : PlayerNameDisplay.cached(text, false);
+    }
+
+    private static int tickCounter;
+
+    private static String classNameOf(String name) {
+        var c = PartyTracker.detectedClassOf(name);
+        return c == null ? null : c.name();
+    }
+
+    private static void tick(Minecraft client) {
+        if (++tickCounter % 40 != 0) return;
+        DenickerConfig cfg = DenickerConfig.getInstance();
+        if (!cfg.isEnabled() || !SkyblockGate.allows() || client.player == null || client.getConnection() == null) {
+            if (!tags.isEmpty()) tags = Map.of();
+            return;
+        }
+        boolean dungeon = com.killer560.hub.secrets.DungeonState.isInDungeon();
+        Set<String> teammates = new HashSet<>();
+        if (dungeon) PartyTracker.teammates().forEach(n -> teammates.add(n.toLowerCase(Locale.ROOT)));
+        List<Observed> seen = new ArrayList<>();
+        for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
+            GameProfile profile = info.getProfile();
+            if (profile == null || profile.id().version() != 4 || !NAME.matcher(profile.name()).matches()) continue;
+            if (profile.id().equals(client.player.getUUID())) continue;
+            if (dungeon && !teammates.contains(profile.name().toLowerCase(Locale.ROOT))) continue;
+            var props = profile.properties().get("textures").iterator();
+            seen.add(new Observed(profile.id(), profile.name(), props.hasNext() ? props.next().value() : null,
+                    classNameOf(profile.name())));
+        }
+        scan(seen, PartyTracker.chatNames(), client.player.getGameProfile().name(), DenickerFeature::classNameOf);
+        if (dirty) {
+            dirty = false;
+            rebuildTags(cfg.isTagNames());
+        }
+    }
+
+    /** One pass over the players in the world; everything the feature decides happens here. */
+    public static void scan(List<Observed> players, Collection<String> party, String self, Function<String, String> classOf) {
+        if (SEEN.size() > MAX_SEEN) SEEN.clear();
+        Set<String> present = new HashSet<>();
+        present.add(self.toLowerCase(Locale.ROOT));
+        for (Observed o : players) present.add(o.name().toLowerCase(Locale.ROOT));
+        Set<String> partyLower = new HashSet<>();
+        party.forEach(n -> partyLower.add(n.toLowerCase(Locale.ROOT)));
+        // Party members first: they are who the lookups are for when a lobby is crowded.
+        List<Observed> ordered = new ArrayList<>(players);
+        ordered.sort((a, b) -> Boolean.compare(!partyLower.contains(a.name().toLowerCase(Locale.ROOT)), !partyLower.contains(b.name().toLowerCase(Locale.ROOT))));
+        List<Observed> nicksNow = new ArrayList<>();
+        for (Observed o : ordered) {
+            Seen s = SEEN.computeIfAbsent(o.id(), id -> new Seen(o.name()));
+            s.cls = o.cls();
+            if (s.skin == null) s.skin = DenickLogic.skinHash(o.textures());
+            if (s.nicked == null && !s.checking && checks < MAX_CHECKS) {
+                s.checking = true;
+                checks++;
+                check.run(o.id(), o.name(), real -> {
+                    s.checking = false;
+                    s.nicked = !real;
+                    dirty = true;
+                });
+            }
+            if (Boolean.TRUE.equals(s.nicked)) nicksNow.add(o);
+        }
+        for (Observed o : nicksNow) {
+            Seen s = SEEN.get(o.id());
+            if (!s.announced) {
+                s.announced = true;
+                sink.accept("Nicked player detected: " + s.name);
+                dirty = true;
+            }
+        }
+        if (nicksNow.isEmpty()) return;
+        List<String> missingNames = new ArrayList<>();
+        for (String n : party) {
+            if (!present.contains(n.toLowerCase(Locale.ROOT))) missingNames.add(n);
+        }
+        List<Person> missing = new ArrayList<>();
+        for (String n : missingNames) {
+            String key = n.toLowerCase(Locale.ROOT);
+            if (!CANDIDATE_SKIN.containsKey(key) && CANDIDATE_SKIN.size() < MAX_LOOKUPS) {
+                CANDIDATE_SKIN.put(key, "");
+                texturesLookup.accept(n, value -> {
+                    String hash = DenickLogic.skinHash(value);
+                    if (hash != null) CANDIDATE_SKIN.put(key, hash);
+                    dirty = true;
+                });
+            }
+            String skin = CANDIDATE_SKIN.get(key);
+            missing.add(new Person(n, skin == null || skin.isEmpty() ? null : skin, classOf.apply(n)));
+        }
+        List<Person> nicks = new ArrayList<>();
+        for (Observed o : nicksNow) nicks.add(new Person(o.name(), SEEN.get(o.id()).skin, o.cls()));
+        Map<String, Guess> guesses = DenickLogic.resolve(nicks, missing);
+        for (Observed o : nicksNow) {
+            Seen s = SEEN.get(o.id());
+            Guess g = guesses.get(s.name);
+            if (g != null && !g.equals(s.said)) {
+                s.said = g;
+                s.retry = 0;
+                sink.accept(s.name + (g.certain() ? " is very likely " : " is probably ") + g.ign() + " (" + g.signals() + ")");
+                dirty = true;
+            } else if (g == null && s.retry > 0 && --s.retry == 0) {
+                sink.accept(s.name + ": real name unknown (the party list and skins leave no single match)");
+            }
+        }
+    }
+
+    private static void rebuildTags(boolean on) {
+        Map<UUID, String> next = new HashMap<>();
+        if (on) {
+            SEEN.forEach((id, s) -> {
+                if (Boolean.TRUE.equals(s.nicked)) {
+                    next.put(id, s.said != null ? s.name + " §e[" + s.said.ign() + (s.said.certain() ? "" : "?") + "]"
+                            : s.name + " §c[Nicked]");
+                }
+            });
+        }
+        tags = next;
+    }
+
+    /** /denick and /denick <nick>: the current findings, or look again for one nick. */
+    private static void report(String nick) {
+        if (!DenickerConfig.getInstance().isEnabled()) {
+            sink.accept("Denicker is off. Turn it on in its menu card.");
+            return;
+        }
+        boolean any = false;
+        for (Seen s : SEEN.values()) {
+            if (!Boolean.TRUE.equals(s.nicked) || nick != null && !s.name.equalsIgnoreCase(nick)) continue;
+            any = true;
+            if (nick != null) {
+                s.said = null;
+                s.retry = 3;
+                CANDIDATE_SKIN.clear();
+                sink.accept("Looking again for " + s.name + "...");
+            } else {
+                sink.accept(s.name + (s.said == null ? ": real name unknown"
+                        : (s.said.certain() ? " is very likely " : " is probably ") + s.said.ign() + " (" + s.said.signals() + ")"));
+            }
+        }
+        if (!any) sink.accept(nick == null ? "No nicked players seen." : nick + " is not a nicked player seen here.");
+    }
+
+    /** Test hook: the guess said for a nick name, or null. */
+    public static Guess saidFor(String nick) {
+        for (Seen s : SEEN.values()) if (s.name.equalsIgnoreCase(nick)) return s.said;
+        return null;
+    }
+
+    /** Test hook: whether a player was found nicked (null = not decided yet). */
+    public static Boolean nickedFor(String name) {
+        for (Seen s : SEEN.values()) if (s.name.equalsIgnoreCase(name)) return s.nicked;
+        return null;
+    }
+
+    public static void resetForTest() {
+        reset();
+        dirty = false;
+    }
+}

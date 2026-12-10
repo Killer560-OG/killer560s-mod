@@ -1,6 +1,7 @@
 package com.killer560.hub.players;
 
 import com.killer560.hub.util.ModNet;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
@@ -71,6 +72,8 @@ public final class PlayerNames {
     private static final Set<UUID> IN_FLIGHT_UUID = ConcurrentHashMap.newKeySet();
     private static final Set<String> IN_FLIGHT_NAME = ConcurrentHashMap.newKeySet();
     private static final java.util.Map<String, Long> NAME_FAILED_AT = new ConcurrentHashMap<>();
+
+    private static final JsonObject NO_ACCOUNT = new JsonObject();
 
     private static volatile long lastLocalScanAt = 0L;
 
@@ -256,6 +259,13 @@ public final class PlayerNames {
     }
 
     private static String fetchNameForUuid(UUID id) {
+        JsonObject profile = fetchProfile(id);
+        String name = profile == null || profile == NO_ACCOUNT ? null : ConfigJson.getString(profile, "name", null);
+        return name == null || name.isBlank() ? null : name;
+    }
+
+    /** Mojang's session profile for {@code id}: {@link #NO_ACCOUNT} when none exists, null when it gave no usable answer. */
+    private static JsonObject fetchProfile(UUID id) {
         try {
             if (!com.killer560.hub.util.MojangBudget.mayCallSessionServer()) return null;
             throttle();
@@ -264,23 +274,54 @@ public final class PlayerNames {
                     .header("User-Agent", "Killer560sMod-PlayerNames/1.0")
                     .GET().build();
             HttpResponse<String> resp = ModNet.send(HTTP, req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() == 429) {
+            int code = resp.statusCode();
+            if (code == 429) {
                 com.killer560.hub.util.MojangBudget.note429(0);
                 return null;
             }
-            if (resp.statusCode() / 100 != 2) {
-                if (resp.statusCode() != 404) {
-                    LOGGER.info("[PlayerNames] name refresh failed: HTTP {} ({})", resp.statusCode(), id);
-                }
+            if (code == 204 || code == 404) return NO_ACCOUNT;
+            if (code / 100 != 2) {
+                LOGGER.info("[PlayerNames] name refresh failed: HTTP {} ({})", code, id);
                 return null;
             }
-            JsonObject body = JsonParser.parseString(resp.body()).getAsJsonObject();
-            String name = ConfigJson.getString(body, "name", null);
-            return name == null || name.isBlank() ? null : name;
+            return JsonParser.parseString(resp.body()).getAsJsonObject();
         } catch (Exception e) {
             LOGGER.info("[PlayerNames] name refresh error: {}", e.toString());
             return null;
         }
+    }
+
+    /**
+     * Whether {@code shown} is the name of the real Mojang account behind {@code id}: true when it is, false when no such
+     * account exists or it has another name. Never calls back when Mojang gave no usable answer. Background thread, then the client thread.
+     */
+    public static void checkAccountAsync(UUID id, String shown, Consumer<Boolean> done) {
+        EXECUTOR.execute(() -> {
+            JsonObject profile = fetchProfile(id);
+            if (profile == null) return;
+            boolean real = profile != NO_ACCOUNT && shown.equalsIgnoreCase(ConfigJson.getString(profile, "name", ""));
+            runOnClientThread(() -> done.accept(real));
+        });
+    }
+
+    /** The base64 "textures" property of {@code name}'s account (null when unknown), looked up through the UUID cache and Mojang. */
+    public static void texturesAsync(String name, Consumer<String> done) {
+        resolveAsync(name, id -> {
+            if (id == null) return;
+            EXECUTOR.execute(() -> {
+                JsonObject profile = fetchProfile(id);
+                JsonArray props = profile == null || profile == NO_ACCOUNT || !profile.has("properties") ? null : profile.getAsJsonArray("properties");
+                if (props == null) return;
+                for (var e : props) {
+                    JsonObject prop = e.getAsJsonObject();
+                    if ("textures".equals(ConfigJson.getString(prop, "name", ""))) {
+                        String value = ConfigJson.getString(prop, "value", null);
+                        if (value != null) runOnClientThread(() -> done.accept(value));
+                        return;
+                    }
+                }
+            });
+        });
     }
 
     /** Mojang's lookup responses give the UUID with no dashes. */
