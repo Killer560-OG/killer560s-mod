@@ -140,6 +140,33 @@ public final class PuzzleRestart {
         return n;
     }
 
+    /** Main-inventory slot (9-35) of a draft the sack put outside the hotbar, else -1. */
+    private static int inventoryDraft(Inventory inv) {
+        for (int i = 9; i < 36; i++) {
+            if (isDraft(inv.getItem(i))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * The sack put the draft in the main inventory: swaps it into the selected hotbar slot (one SWAP click on his own
+     * inventory menu, no held-slot change), once the action gate grants the tick. The use goes on a later tick.
+     */
+    private static void pullToHotbar(Minecraft client, LocalPlayer player, int slot) {
+        if (client.gameMode == null || player.containerMenu != player.inventoryMenu
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                || !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD)) {
+            return;
+        }
+        int hotbar = player.getInventory().getSelectedSlot();
+        client.gameMode.handleContainerInput(player.inventoryMenu.containerId, slot, hotbar,
+                net.minecraft.world.inventory.ContainerInput.SWAP, player);
+        swapTick = AutoPuzzleActivity.clock();
+        ModChat.log("Architect", ModChat.text("Restart: moved the draft from inventory slot " + slot + " to the hotbar"));
+    }
+
     private static void giveUp(String why) {
         LOGGER.info("[AutoPuzzles] Restart: gave up on '{}' - {}", room, why);
         ModChat.send("Architect", ModChat.bad("Could not restart " + room + ": " + why + "."));
@@ -184,8 +211,14 @@ public final class PuzzleRestart {
         int waited = AutoPuzzleActivity.clock() - since - ServerLag.ticksSince(lag);
         switch (stage) {
             case FETCH -> {
+                int held = inventoryDraft(inv);
                 if (hotbarDraft(inv) >= 0) {
                     to(Stage.USE);
+                } else if (held >= 0) {
+                    pullToHotbar(client, player, held);
+                    if (waited > FETCH_TICKS) {
+                        giveUp("the Architect's First Draft could not be moved to your hotbar");
+                    }
                 } else if (!asked) {
                     asked = true;
                     // Auto Get From Sack has just asked for one on this fail (its 1 s cooldown can skip a quick second fail); the sim hands it over (SimArchitect).

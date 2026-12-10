@@ -60,7 +60,8 @@
      "Creeper Beams Solver: the beams and boxes vanish in the same tick the fourth beam is joined, and a new Hide Other Highlights While Solving switch (off by default) hides every other highlight, outline, waypoint and glow while the room is unsolved and brings them back when it is solved or you leave it.",
      "Secret Clicked: the locked-chest sound now plays only when the server says that click was locked, never again for a chest you have since unlocked.",
      "Puzzle HUD: the Higher Or Lower timer stops the moment the last blaze dies instead of waiting for the tab list.",
-     "Puzzle HUD: the Higher Or Lower row now shows the player nearest the last blaze to die, since Hypixel sends no solved line for it."
+     "Puzzle HUD: the Higher Or Lower row now shows the player nearest the last blaze to die, since Hypixel sends no solved line for it.",
+     "Auto Restart Failed Puzzles: when the sack puts the Architect's First Draft in the main inventory instead of the hotbar, it is now swapped into your hand and used, so the puzzle restarts."
     ]
    }
   ]
