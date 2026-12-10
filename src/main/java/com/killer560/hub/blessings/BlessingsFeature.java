@@ -91,6 +91,10 @@ public final class BlessingsFeature {
             if (!editor && cfg.isBossOnly() && !com.killer560.hub.dungeon.DungeonModel.isInBoss()) {
                 return out;
             }
+            // A shown blessing keeps its line at level 0, so only draw inside a dungeon.
+            if (!editor && !com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+                return out;
+            }
             Blessing[] all = Blessing.values();
             for (int i = 0; i < all.length; i++) {
                 Blessing blessing = all[i];
@@ -98,9 +102,7 @@ public final class BlessingsFeature {
                     continue;
                 }
                 int level = editor ? EXAMPLE[i] : BlessingTracker.level(blessing);
-                if (level > 0) {
-                    out.add(new Row(lineFor(blessing, level, cfg), cfg.getColor(blessing)));
-                }
+                out.add(new Row(lineFor(blessing, level, cfg), cfg.getColor(blessing)));
             }
             return out;
         }
