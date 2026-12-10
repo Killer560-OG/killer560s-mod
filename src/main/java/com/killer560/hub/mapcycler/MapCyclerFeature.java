@@ -342,7 +342,7 @@ public final class MapCyclerFeature {
             stop("Only " + creator + " (who started this run) can re-roll it; stopped.");
             return;
         }
-        if (cfg.getMaxRerolls() > 0 && rerolls >= cfg.getMaxRerolls()) {
+        if (rerolls >= cfg.getMaxRerolls()) {
             stop("Max Re-rolls (" + cfg.getMaxRerolls() + ") reached; stopped.");
             return;
         }

@@ -49,8 +49,8 @@ public class MapCyclerTab extends BaseTab {
         w.add(valueSlider(contentX, y, contentWidth, "Keep Chance (F7)", "%", MapCyclerConfig.MIN_KEEP_CHANCE,
                 MapCyclerConfig.MAX_KEEP_CHANCE, 1, 0, cfg::getKeepChance, v -> cfg.setKeepChance((int) Math.round(v)), cfg::save));
         y += 22;
-        w.add(valueSlider(contentX, y, contentWidth, "Max Re-rolls (0 = no limit)", "", 0, MapCyclerConfig.MAX_REROLLS_CAP,
-                1, 0, cfg::getMaxRerolls, v -> cfg.setMaxRerolls((int) Math.round(v)), cfg::save));
+        w.add(limitSlider(contentX, y, contentWidth, "Max Re-rolls", MapCyclerConfig.MAX_REROLLS_CAP,
+                cfg::getMaxRerolls, cfg::setMaxRerolls, cfg::save));
         y += 22;
         w.add(ModuleKeybinds.row(ModuleKeybinds.MAP_CYCLER_RUN_ID, contentX, y, contentWidth));
         return w;

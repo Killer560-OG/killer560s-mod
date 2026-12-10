@@ -3141,7 +3141,7 @@ final class SettingTooltipsData {
         d.put("legit gfs/inflatable jerry", "Click, then press the key that refills this item with /k gfs. Backspace clears it.");
         d.put("friends list/open friends list (/flcustom)", "Opens this mod's Friends List now. /flcustom does the same from chat.");
         d.put("best friends/open best friends (/bestfriends)", "Opens the Best Friends list now. /bestfriends does the same from chat.");
-        d.put("hide players/distance", "Only hides players within this many blocks of you. 0 means no limit.");
+        d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");
         d.put("hide players/only in chosen phases", "Only hides players during the boss phases you pick below (Floor 7 and Master 7). With none picked, nothing is hidden.");

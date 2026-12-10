@@ -2,6 +2,7 @@ package com.killer560.hub.mapcycler;
 
 import com.google.gson.JsonObject;
 import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.NoLimit;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
@@ -43,7 +44,7 @@ public final class MapCyclerConfig {
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.maxRooms = clamp(ConfigJson.getInt(obj, "maxRooms", 5), MIN_ROOMS, MAX_ROOMS);
-            cfg.maxRerolls = clamp(ConfigJson.getInt(obj, "maxRerolls", 20), 0, MAX_REROLLS_CAP);
+            cfg.maxRerolls = NoLimit.of(ConfigJson.getInt(obj, "maxRerolls", 20), MAX_REROLLS_CAP);
             cfg.keepChance = clamp(ConfigJson.getInt(obj, "keepChance", DEFAULT_KEEP_CHANCE), MIN_KEEP_CHANCE, MAX_KEEP_CHANCE);
         }
         instance = cfg;
@@ -86,12 +87,13 @@ public final class MapCyclerConfig {
         maxRooms = clamp(value, MIN_ROOMS, MAX_ROOMS);
     }
 
+    /** 1..{@link #MAX_REROLLS_CAP}, or {@link NoLimit#NONE}; a saved or set 0 (the old no limit) is no limit. */
     public int getMaxRerolls() {
         return maxRerolls;
     }
 
     public void setMaxRerolls(int value) {
-        maxRerolls = clamp(value, 0, MAX_REROLLS_CAP);
+        maxRerolls = NoLimit.of(value, MAX_REROLLS_CAP);
     }
 
     /** Percent: an unproven F7 map at least this likely to be within Max Rooms Before Blood is kept (RushOdds). */

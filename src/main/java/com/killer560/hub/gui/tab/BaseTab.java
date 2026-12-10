@@ -3,6 +3,7 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.RangeSliderWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
+import com.killer560.hub.util.NoLimit;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
@@ -362,8 +363,23 @@ public abstract class BaseTab {
     protected static ThemedSliderButton valueSlider(int x, int y, int w, String label, String unit, double min, double max,
                                                     double step, int decimals, java.util.function.DoubleSupplier get,
                                                     DoubleConsumer set, Runnable save) {
+        return valueSlider(x, y, w, label, min, max, step,
+                v -> String.format(Locale.US, "%." + decimals + "f", v) + unit, get, set, save);
+    }
+
+    /** A whole-number limit slider 1..{@code cap} whose right end is the infinity sign and stores {@link NoLimit#NONE}. */
+    protected static ThemedSliderButton limitSlider(int x, int y, int w, String label, int cap,
+                                                    java.util.function.IntSupplier get, java.util.function.IntConsumer set, Runnable save) {
+        return valueSlider(x, y, w, label, 1, cap + 1, 1, v -> v > cap ? NoLimit.SYMBOL : String.valueOf((int) Math.round(v)),
+                () -> get.getAsInt() == NoLimit.NONE ? cap + 1 : get.getAsInt(),
+                v -> set.accept(v > cap ? NoLimit.NONE : (int) Math.round(v)), save);
+    }
+
+    private static ThemedSliderButton valueSlider(int x, int y, int w, String label, double min, double max, double step,
+                                                  Function<Double, String> shown, java.util.function.DoubleSupplier get,
+                                                  DoubleConsumer set, Runnable save) {
         int n = Math.max(1, (int) Math.round((max - min) / step));
-        Function<Double, String> text = v -> label + ": " + String.format(Locale.US, "%." + decimals + "f", v) + unit;
+        Function<Double, String> text = v -> label + ": " + shown.apply(v);
         return new ThemedSliderButton(x, y, w, 18, Component.literal(text.apply(get.getAsDouble())),
                 Math.max(0.0, Math.min(1.0, (get.getAsDouble() - min) / (max - min)))) {
             private double at() {

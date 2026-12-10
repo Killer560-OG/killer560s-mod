@@ -1,6 +1,7 @@
 package com.killer560.hub.objecthider;
 
 import com.killer560.hub.util.BoolFields;
+import com.killer560.hub.util.NoLimit;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -92,7 +93,8 @@ public final class ObjectHiderConfig {
     // The Splits "Hide Not Started" is absent on purpose: Split Timers never draws a split it has not reached.
 
     private boolean hidePlayers = false;
-    private int hidePlayersDistance = 0;
+    public static final int MAX_HIDE_DISTANCE = 128;
+    private int hidePlayersDistance = NoLimit.NONE;
     private boolean hidePlayersDungeonOnly = false;
     private boolean hidePlayersBossOnly = false;
     private boolean hidePlayersPhases = false;
@@ -197,7 +199,7 @@ public final class ObjectHiderConfig {
 
 
 
-                cfg.hidePlayersDistance = Math.max(0, Math.min(128, ConfigJson.getInt(obj, "hidePlayersDistance", 0)));
+                cfg.hidePlayersDistance = NoLimit.of(ConfigJson.getInt(obj, "hidePlayersDistance", 0), MAX_HIDE_DISTANCE);
             } catch (Exception ignored) {
                 // A completely unparseable file falls back to all-defaults (all OFF), like every other config here.
             }
@@ -485,10 +487,10 @@ public final class ObjectHiderConfig {
 
     public void setHidePlayers(boolean v) { hidePlayers = v; }
 
-    /** 0 = no distance cap (hide regardless of range). */
+    /** 1..{@link #MAX_HIDE_DISTANCE} blocks, or {@link NoLimit#NONE} (hide regardless of range); a 0 loaded or set is no limit. */
     public int getHidePlayersDistance() { return hidePlayersDistance; }
 
-    public void setHidePlayersDistance(int v) { hidePlayersDistance = Math.max(0, Math.min(128, v)); }
+    public void setHidePlayersDistance(int v) { hidePlayersDistance = NoLimit.of(v, MAX_HIDE_DISTANCE); }
 
     public boolean isHidePlayersDungeonOnly() { return hidePlayersDungeonOnly; }
 

@@ -53,7 +53,8 @@
      "Health and Mana Bars, the vanilla bar hiding, the XP bar hiding and the SkyBlock HUD elements now work only on SkyBlock (the Rift and Dungeons included): in lobbies, other Hypixel games, Limbo and on other servers the vanilla hearts, hunger, armor, XP bar and sidebar show as normal and no custom bars or SkyBlock HUDs draw; entering or leaving SkyBlock swaps within a tick.",
      "Secret Waypoints no longer shows a Crypt in the middle of Redstone Crypt's redstone skull (a ring of slabs round redstone blocks); the real crypt at the room's side is still shown.",
      "Blood Camp: Predict End Camp Time is now a Blood Camp setting and shows as a Camp Ends line in the Blood Camp Stats HUD instead of its own Watcher Helper HUD",
-     "Secret Waypoints has a new Route Source setting under Community Routes: Prebuilt always shows the community route, Mine shows your own saved Auto Routes route for the room, and Mine First (the default, as before) shows yours where you have one and the community route otherwise."
+     "Secret Waypoints has a new Route Source setting under Community Routes: Prebuilt always shows the community route, Mine shows your own saved Auto Routes route for the room, and Mine First (the default, as before) shows yours where you have one and the community route otherwise.",
+     "Map Cycler's Max Re-rolls and Hide Players' Distance sliders now run from 1 up, and the far right end, shown as an infinity sign, means no limit; a 0 no longer exists (an old saved 0 loads as no limit)."
     ]
    }
   ]

@@ -3,6 +3,7 @@ package com.killer560.hub.objecthider;
 import com.killer560.hub.compat.McPackets;
 import com.killer560.hub.fastleap.Floor7Tracker;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.NoLimit;
 import com.killer560.hub.util.PlayerKind;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.autopuzzles.mixin.AbstractArrowInGroundAccessor;
@@ -476,10 +477,10 @@ public final class ObjectHiderFeature {
         return phaseHides;
     }
 
-    /** Hide Players "Distance": 0 means no cap (hide regardless of range). */
+    /** Hide Players "Distance": {@link NoLimit#NONE} means no cap (hide regardless of range). */
     private static boolean withinHidePlayersDistance(Entity entity, ObjectHiderConfig cfg, Minecraft client) {
         int distance = cfg.getHidePlayersDistance();
-        if (distance <= 0 || client.player == null) return true;
+        if (distance == NoLimit.NONE || client.player == null) return true;
         return client.player.distanceToSqr(entity) <= (double) distance * distance;
     }
 

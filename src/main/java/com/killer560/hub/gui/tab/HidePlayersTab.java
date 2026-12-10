@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SettingsButtonWidget;
-import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.objecthider.ObjectHiderConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -12,9 +11,6 @@ import java.util.List;
 /** Hide Players - stops other players rendering, optionally only past a distance, only in a dungeon, or only in a boss room.
  *  The toggles and the distance slider read and write the {@link ObjectHiderConfig} fields. */
 public class HidePlayersTab extends BaseTab {
-
-    private static final int MIN_DISTANCE = 0;
-    private static final int MAX_DISTANCE = 128;
 
     public HidePlayersTab() {
         super("Hide Players");
@@ -38,21 +34,8 @@ public class HidePlayersTab extends BaseTab {
             y[0] += 24;
         }
         if (cfg.getHidePlayersRaw() || isSearchScan()) {
-            widgets.add(new ThemedSliderButton(contentX + 12, y[0], contentWidth - 12, 18,
-                    distanceText(cfg),
-                    (cfg.getHidePlayersDistance() - MIN_DISTANCE) / (double) (MAX_DISTANCE - MIN_DISTANCE)) {
-                @Override
-                protected void updateMessage() {
-                    setMessage(distanceText(cfg));
-                }
-
-                @Override
-                protected void applyValue() {
-                    cfg.setHidePlayersDistance(
-                            (int) Math.round(MIN_DISTANCE + this.value * (MAX_DISTANCE - MIN_DISTANCE)));
-                    saveOnRelease(() -> cfg.save());
-                }
-            });
+            widgets.add(limitSlider(contentX + 12, y[0], contentWidth - 12, "Distance", ObjectHiderConfig.MAX_HIDE_DISTANCE,
+                    cfg::getHidePlayersDistance, cfg::setHidePlayersDistance, cfg::save));
             y[0] += 22;
             ObjectHiderTab.toggle(widgets, contentX + 12, contentWidth - 12, y, cfg, requestRebuild,
                     "Dungeon Only", cfg::isHidePlayersDungeonOnly, cfg::setHidePlayersDungeonOnly);
@@ -81,8 +64,4 @@ public class HidePlayersTab extends BaseTab {
 
     private static final String[] PHASE_LABELS = {"P1 (Maxor)", "P2 (Storm)", "P3 (Goldor)", "P4 (Necron)", "P5 (Wither King)"};
 
-    private static Component distanceText(ObjectHiderConfig cfg) {
-        int distance = cfg.getHidePlayersDistance();
-        return Component.literal("Distance: " + (distance <= 0 ? "No Limit" : distance + " blocks"));
-    }
 }
