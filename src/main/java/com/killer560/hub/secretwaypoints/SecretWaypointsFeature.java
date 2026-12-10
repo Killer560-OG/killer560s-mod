@@ -951,10 +951,18 @@ public final class SecretWaypointsFeature {
 
     /**
      * The next uncollected leg of the room's community route: its path as a line, its etherwarp, mine and click
-     * spots as boxes. A route of his own for the room wins, and the leg ends where its secret is already taken.
+     * spots as boxes. Route Source picks his own saved route or the community one (Mine First: his own where he has one), and the leg ends where its secret is already taken.
      */
     private static void addCommunityRoute(String room, int clayX, int clayZ, int rotation, SecretWaypointsConfig cfg) {
-        if (!cfg.isCommunityRoutes() || com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room) != null) return;
+        if (!cfg.isCommunityRoutes()) return;
+        com.killer560.hub.autoroutes.Route own = com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room);
+        if (own != null && own.isEmpty()) own = null;
+        SecretWaypointsConfig.RouteSource src = cfg.getRouteSource();
+        if (src != SecretWaypointsConfig.RouteSource.PREBUILT && own != null) {
+            addOwnRoute(own, clayX, clayZ, rotation);
+            return;
+        }
+        if (src == SecretWaypointsConfig.RouteSource.MINE) return;
         List<CommunityRoutes.Step> steps = CommunityRoutes.forRoom(room);
         if (steps == null) return;
         int shift = com.killer560.hub.dungeon.SimHooks.isActive() ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
@@ -980,6 +988,34 @@ public final class SecretWaypointsFeature {
             routeBox(s.interacts(), clayX, clayZ, rotation, shift, 1f, 1f, 0.2f, "Interact");
             return;
         }
+    }
+
+    /** His own saved Auto Routes route for the room, drawn like a community leg: its nodes in order as a line, etherwarp landings, mine/boom spots and item uses as boxes. */
+    private static void addOwnRoute(com.killer560.hub.autoroutes.Route route, int clayX, int clayZ, int rotation) {
+        com.killer560.hub.autoroutes.RouteCoords.Frame f = new com.killer560.hub.autoroutes.RouteCoords.Frame(route.roomName(), clayX, clayZ, rotation);
+        List<net.minecraft.world.phys.Vec3> pts = new ArrayList<>();
+        for (com.killer560.hub.autoroutes.RouteNode n : route.nodesInPathOrder()) {
+            net.minecraft.world.phys.Vec3 at = com.killer560.hub.autoroutes.RouteCoords.toReal(f, n.x, n.y, n.z);
+            pts.add(at);
+            switch (n.type) {
+                case ETHERWARP -> ownBox(n.hasLanding ? com.killer560.hub.autoroutes.RouteCoords.toReal(f, n.landingX, n.landingY, n.landingZ) : at, 0.2f, 0.9f, 1f, "Etherwarp");
+                case BOOM -> ownBox(at, 1f, 0.55f, 0.1f, "Mine");
+                case DUNGEON_BREAKER -> {
+                    for (BlockPos b : n.breakerBlocks) {
+                        ownBox(com.killer560.hub.autoroutes.RouteCoords.toReal(f, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5), 1f, 0.55f, 0.1f, "Mine");
+                    }
+                }
+                case USE_ITEM -> ownBox(at, 1f, 1f, 0.2f, "Interact");
+                default -> { }
+            }
+        }
+        if (pts.size() > 1) routeLines = java.util.Collections.singletonList(pts.toArray(new net.minecraft.world.phys.Vec3[0]));
+    }
+
+    private static void ownBox(net.minecraft.world.phys.Vec3 p, float r, float g, float b, String label) {
+        BlockPos real = BlockPos.containing(p);
+        CACHED.add(new Waypoint(new AABB(real), real.getX() + 0.5, real.getY() + 0.5, real.getZ() + 0.5,
+                r, g, b, 0.55f, real, Kind.ROUTE, label));
     }
 
     /** Test hook: points in the community route line drawn this frame. */

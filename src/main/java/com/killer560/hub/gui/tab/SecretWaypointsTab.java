@@ -63,8 +63,14 @@ public class SecretWaypointsTab extends BaseTab {
         y += 22;
 
         widgets.add(onOffButton("Community Routes", cfg::isCommunityRoutes, cfg::setCommunityRoutes, cfg::save,
-                null, contentX, y, 220, 18));
+                requestRebuild, contentX, y, 220, 18));
         y += 22;
+
+        if (cfg.isCommunityRoutes() || isSearchScan()) {
+            widgets.add(SettingsButtonWidget.cycleEnum(() -> routeSourceText(cfg), cfg::getRouteSource, cfg::setRouteSource, cfg::save)
+                    .bounds(contentX, y, 220, 18).build());
+            y += 22;
+        }
 
         widgets.add(valueSlider(contentX, y, 220, "Waypoint Line Width", "", 1, 6, 0.5, 1, cfg::getLineWidth,
                 v -> cfg.setLineWidth((float) v), cfg::save));
@@ -113,6 +119,14 @@ public class SecretWaypointsTab extends BaseTab {
             case FILL -> "Fill";
             case OUTLINE -> "Outline";
             case FILL_OUTLINE -> "Fill + Outline";
+        });
+    }
+
+    private static Component routeSourceText(SecretWaypointsConfig cfg) {
+        return Component.literal("Route Source: " + switch (cfg.getRouteSource()) {
+            case PREBUILT -> "Prebuilt";
+            case MINE -> "Mine";
+            case MINE_FIRST -> "Mine First";
         });
     }
 

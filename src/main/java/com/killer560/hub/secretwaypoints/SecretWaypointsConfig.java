@@ -17,6 +17,9 @@ public final class SecretWaypointsConfig {
     /** FULL_BLOCK is the 1x1x1 block the secret sits in; HITBOX is the real hitbox of the chest, item or bat. */
     public enum BoxSize { FULL_BLOCK, HITBOX }
 
+    /** Which route Community Routes draws: his own saved Auto Routes route, the downloaded one, or his own where he has one. */
+    public enum RouteSource { PREBUILT, MINE, MINE_FIRST }
+
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-secretwaypoints.json");
 
@@ -59,6 +62,7 @@ public final class SecretWaypointsConfig {
     private boolean hidePrincesAfterOne = true;
     /** Premade per-room routes (see {@link CommunityRoutes}); on by default, shown while Secret Waypoints is on. */
     private boolean communityRoutes = true;
+    private RouteSource routeSource = RouteSource.MINE_FIRST;
 
     private SecretWaypointsConfig() {
     }
@@ -99,6 +103,7 @@ public final class SecretWaypointsConfig {
             cfg.hideCryptsAfterFive = ConfigJson.getBool(obj, "hideCryptsAfterFive", true);
             cfg.hidePrincesAfterOne = ConfigJson.getBool(obj, "hidePrincesAfterOne", true);
             cfg.communityRoutes = ConfigJson.getBool(obj, "communityRoutes", true);
+            cfg.routeSource = ConfigJson.getEnum(obj, "routeSource", RouteSource.class, RouteSource.MINE_FIRST);
             if (!obj.has("noammDefaultsV1")) {
                 // One-time: older files saved the old colors and Full Block size; move them onto the new defaults.
                 SecretWaypointsConfig fresh = new SecretWaypointsConfig();
@@ -147,6 +152,7 @@ public final class SecretWaypointsConfig {
         obj.addProperty("hideCryptsAfterFive", hideCryptsAfterFive);
         obj.addProperty("hidePrincesAfterOne", hidePrincesAfterOne);
         obj.addProperty("communityRoutes", communityRoutes);
+        obj.addProperty("routeSource", routeSource.name());
         ConfigJson.write(CONFIG_PATH, obj);
         // Every setting feeds the cached waypoint snapshot.
         SecretWaypointsFeature.invalidateCache();
@@ -229,4 +235,6 @@ public final class SecretWaypointsConfig {
     public boolean isCommunityRoutes() { return communityRoutes; }
 
     public void setCommunityRoutes(boolean v) { communityRoutes = v; }
+    public RouteSource getRouteSource() { return routeSource; }
+    public void setRouteSource(RouteSource v) { routeSource = v; }
 }
