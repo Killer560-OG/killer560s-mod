@@ -42,8 +42,8 @@ import com.killer560.hub.compat.McCompat;
  * The reference semantics kept: movement keys are held up for the whole leap (or, in Fast mode, only from the menu opening
  * until the click); "Block inputs" blocks keyboard/mouse input for the same window (see {@link #blocksInput()});
  * right-click (use) input is suppressed after using the leap until the leap finishes.
- * The leap cooldown is kept: after a successful leap no new leap uses the item for {@code 48 * mage multiplier}
- * ticks ("On cooldown"), so a queued/auto leap never blocks inputs waiting for a menu that can't open.
+ * The leap cooldown is kept: after a successful leap no new leap uses the item for its cooldown (Spirit Leap 5 s,
+ * Infinileap 2 s, times the mage multiplier) ("On cooldown"), so a queued/auto leap never blocks inputs waiting for a menu that can't open.
  * Escape is never blocked (see {@link FastLeapInput}).
  * <p>
  * Hidden menu (2026-09-15, killer560: "for fastleap dont render the leap menu opening"): when the leap menu this
@@ -150,9 +150,12 @@ public final class LeapManager {
     private static boolean useInputSuppressed = false;
     private static boolean movementSuppressed = false;
     private static long lastLeapMs = 0L;
-    /** The reference {@code leapCD}: ticks until the Spirit Leap is usable again ({@code 48 * mage multiplier} after a leap). */
+    /** The reference {@code leapCD}: ticks until the Spirit Leap is usable again. */
     private static double leapCdTicks = 0.0;
-    private static final double LEAP_COOLDOWN_TICKS = 48.0;
+    /** Hypixel's cooldowns (wiki, his log: 3 s still left 2.7 s after a Spirit Leap): Spirit Leap 5 s, Infinileap 2 s. */
+    private static final double SPIRIT_LEAP_COOLDOWN_TICKS = 100.0;
+    private static final double INFINILEAP_COOLDOWN_TICKS = 40.0;
+    private static boolean lastLeapInfinite;
     /** Return To still to be done after the leap: the slot to swap to (-1 none) and the leap slot it swaps away from. */
     private static int returnTo = -1;
     private static int returnFrom = -1;
@@ -234,6 +237,7 @@ public final class LeapManager {
         }
         Active a = new Active(new Request(new Target("", "your pick"), null, false, false, false, true), false);
         a.usedItem = true;
+        noteLeapItem(client.player.getMainHandItem());
         a.picked = false;
         STEP_LOG.clear();
         suppressUseInput(client);
@@ -363,6 +367,20 @@ public final class LeapManager {
     private static final java.util.regex.Pattern OWN_LEAP_LINE =
             java.util.regex.Pattern.compile("^You have teleported to ([A-Za-z0-9_]{1,16})!$");
 
+    /** Remembers which leap item is in use (it sets the cooldown length). */
+    private static void noteLeapItem(ItemStack stack) {
+        if (isLeapStack(stack)) {
+            lastLeapInfinite = "INFINITE_SPIRIT_LEAP".equals(skyblockId(stack));
+        }
+    }
+
+    /** The cooldown a leap just started: the item's length times the mage multiplier, plus the half round trip the server
+     *  started it before this client could know. */
+    private static double leapCooldown() {
+        double half = Math.ceil(com.killer560.hub.util.PingTracker.automationMs() / 100.0);
+        return (lastLeapInfinite ? INFINILEAP_COOLDOWN_TICKS : SPIRIT_LEAP_COOLDOWN_TICKS) * Teammates.mageCooldownMultiplier() + half;
+    }
+
     /** Test hook: the leap cooldown the manager believes is left, in ticks. */
     public static double cooldownTicks() {
         return leapCdTicks;
@@ -394,7 +412,11 @@ public final class LeapManager {
     static void onChat(String unformatted) {
         java.util.regex.Matcher own = OWN_LEAP_LINE.matcher(unformatted);
         if (own.matches()) {
-            leapCdTicks = Math.max(leapCdTicks, LEAP_COOLDOWN_TICKS * Teammates.mageCooldownMultiplier());
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null) {
+                noteLeapItem(mc.player.getMainHandItem());
+            }
+            leapCdTicks = Math.max(leapCdTicks, leapCooldown());
             return;
         }
         java.util.regex.Matcher cd = COOLDOWN_LINE.matcher(unformatted);
@@ -630,6 +652,7 @@ public final class LeapManager {
         com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[FastLeap] Leap");
         client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
         a.usedItem = true;
+        noteLeapItem(player.getMainHandItem());
         logStep("use");
         a.step = Step.MENU;
         a.gateWaitTicks = 0;
@@ -885,7 +908,7 @@ public final class LeapManager {
         switch (result) {
             case SUCCESS -> {
                 lastLeapMs = System.currentTimeMillis();
-                leapCdTicks = LEAP_COOLDOWN_TICKS * Teammates.mageCooldownMultiplier();
+                leapCdTicks = leapCooldown();
                 if (a.request.queued) {
                     // progress only (the automation chat rule); movement stays held until the teleport
                     ModChat.log(label, ModChat.good("Leaping to "), ModChat.value(a.current.display()));

@@ -79,6 +79,15 @@ public final class QueueLeapScreen extends Screen implements ActionGate.NoSettle
         McCompat.setScreen(minecraft, null);
     }
 
+    /** The leap ended without his pick (Hypixel answered "on cooldown", no menu came): nothing is left to pick, so the boxes go. */
+    @Override
+    public void tick() {
+        if (!done && !LeapManager.awaitingPick()) {
+            done = true;
+            McCompat.setScreen(minecraft, null);
+        }
+    }
+
     @Override
     public void onClose() {
         if (!done) {

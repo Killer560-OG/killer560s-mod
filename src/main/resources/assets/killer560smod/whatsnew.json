@@ -67,7 +67,8 @@
      "Dungeon Map: Extra Info Scale 1x is now the largest size that still fits two rows of info, and a saved scale from the old 1x is moved to match so your info line keeps the same size.",
      "Custom Mage Beam: new Hide Beam switch (off by default) hides the mage beam completely, with no custom beam drawn either.",
      "Score Calculator: the 270 and 300 score alerts are now two separate sections, each with its own Title, Party Message and text boxes, also while the calculator is off, and the two Preview title buttons are gone.",
-     "Removed the Death Patterns card from the Dungeons menu."
+     "Removed the Death Patterns card from the Dungeons menu.",
+     "Queue Leap, Fast Leap and Auto Leap now know each leap item's real cooldown (Spirit Leap 5 s, Infinileap 2 s), so Queue Leap no longer opens its menu while the item is on cooldown, and its boxes close if Hypixel answers that the leap is on cooldown."
     ]
    }
   ]
