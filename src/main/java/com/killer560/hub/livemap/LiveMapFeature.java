@@ -1163,7 +1163,7 @@ public final class LiveMapFeature {
      * alone and is fixed from the run's start (it must not zoom to the rooms revealed so far).
      *
      * <p>{@link DungeonMapScanner#calibrate}'s per-floor start corners put the Entrance at 4x4, Floor 1 at 4 across by 5
-     * down, Floors 2-3 at 5x5, and everything above at the 6-wide grid; {@code FloorSizeLog} samples agree (F4 is 6x5).
+     * down, Floors 2-3 at 5x5, and everything above at the 6-wide grid.
      * Master Mode floors match the same number. Hypixel lays a floor out from the north-west corner, so a small floor
      * occupies slots {@code 0..across-1, 0..down-1}.
      *

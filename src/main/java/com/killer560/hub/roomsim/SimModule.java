@@ -82,7 +82,6 @@ public final class SimModule implements ModModule {
         SimItemLore.register();
         SimPauseEntry.register();
         SimSurvival.register();
-        FloorSizeLog.register();
         SimItems.register();
         SimCoop.register();
         SimBuilder.register();

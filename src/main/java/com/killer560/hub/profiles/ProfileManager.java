@@ -102,10 +102,9 @@ public final class ProfileManager {
             "killer560smod-namechanger-names.json",
             // The profit trackers' Show Profit and Profit Data settings: the same in every profile, so applying one never changes which profit is shown.
             "killer560smod-profit-trackers.json",
-            // Data, not settings: his Bazaar orders as the menu last showed them, seen egg spots, the sim's measured floor sizes and recent rooms, Storage Search's opened chests and pages, and the Egg Tracker's and Luck's old record files.
+            // Data, not settings: his Bazaar orders as the menu last showed them, seen egg spots, the sim's recent rooms, Storage Search's opened chests and pages, and the Egg Tracker's and Luck's old record files.
             "killer560smod-bazaar-orders.json",
             "killer560smod-eggpositions.json",
-            "killer560smod-floor-sizes.json",
             "killer560smod-sim-recent.json",
             "killer560smod-storagesearch-chests.json",
             "killer560smod-storagesearch-extras.json",

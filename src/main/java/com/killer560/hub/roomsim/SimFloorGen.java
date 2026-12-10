@@ -29,7 +29,7 @@ public final class SimFloorGen {
     private static final int ROOM_GRID = (DungeonLayout.GRID + 1) / 2;
 
     /**
-     * Floor sizes. {@code rooms} is the measured room count (largest recorded sample per floor) and only a floor under the
+     * Floor sizes. {@code rooms} is the measured room count and only a floor under the
      * target: a room is not a cell (a 1x2 covers two of the 36 slots), so stopping at N rooms leaves rows empty. F7's 36
      * cells is measured; the smaller floors' {@code cells} are inferred. Every floor fills its own rectangle,
      * {@link #across} x {@link #down} at the grid's north-west corner, the live map's table ({@code LiveMapFeature.floorRooms}).

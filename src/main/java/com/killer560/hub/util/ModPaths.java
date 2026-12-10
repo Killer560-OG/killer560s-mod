@@ -90,7 +90,8 @@ public final class ModPaths {
             "killer560smod-ghostblock.json",                                  // Ghost Block, removed 2026-11-09
             "killer560smod-roompreview.json",                                  // Room Preview, removed (roompreviewdel-1109)
             "killer560smod-bloodrush-spots.json",                             // Blood Rush learned spots, removed (brboxes-only-1117)
-            "killer560smod-deathpatterns-settings.json", "killer560smod-death-patterns.json" // Death Patterns, removed 12-09
+            "killer560smod-deathpatterns-settings.json", "killer560smod-death-patterns.json", // Death Patterns, removed 12-09
+            "killer560smod-floor-sizes.json"                                   // Floor Size chat line and samples, removed (floorsize-del-1209)
     );
 
     /** Whether {@code name} is one of {@link #RETIRED_NAMES}. */
@@ -154,7 +155,7 @@ public final class ModPaths {
             t.put(boss, "dungeons/bosses");
         }
 
-        for (String map : new String[]{"livemap", "mapping", "missingrooms", "floor-sizes", "mapdumps"}) {
+        for (String map : new String[]{"livemap", "mapping", "missingrooms", "mapdumps"}) {
             t.put(map, "dungeons/map");
         }
 

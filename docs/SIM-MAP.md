@@ -19,7 +19,7 @@ Part of the sim docs: [SIM.md](SIM.md).
   (killer560, 2026-10-04: "It shouldn't do this weird fill in and shrink in real dungeons"); both are gone. The outline is
   always `MAP_UNITS` square at the Room Size setting, and `MapPainter.floorFit` scales and centers the floor's whole grid
   inside it from `DungeonState.getFloor()` alone (`MapPainter.floorRooms`: E 4x4, F1 4x5, F2/F3 5x5, F4 6x5, rest 6x6, M
-  floors as their number - from `DungeonMapScanner.calibrate`'s start corners and the FloorSizeLog samples). The sim
+  floors as their number - from `DungeonMapScanner.calibrate`'s start corners). The sim
   reports M7 and always lays out on the 6x6. A drawn room outside the floor's grid widens it rather than overflowing (only
   if the table is wrong). The Interactive Map's `ppu()`/`originX()`/`originY()` use the same fit, and `cellAt` goes through
   them, so clicks still map correctly.
