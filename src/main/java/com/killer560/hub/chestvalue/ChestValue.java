@@ -36,12 +36,14 @@ import java.util.Map;
  * plain item container (island chest, Ender Chest page, Backpack, optionally any other) a panel lists what is inside with
  * each line's value, highest first, and the total on top. A stack is worth what the Price Tooltip's Est. Item Value says
  * ({@link ItemValueCalc}, its Value Mode) times its count. Computed only when a slot's stack, the prices or a setting
- * changed, never per frame. Its place is the HUD element "Chest Value" (Edit HUD), beside the container by default.
+ * changed, never per frame. Edit HUD places "Chest Value (Chests)" and "Chest Value (Storage)"; beside the container by default.
  */
 public final class ChestValue {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-chestvalue");
     private static final String ELEMENT_ID = "chest_value_panel";
+    /** Ender Chest and backpack pages; starts at the first box's saved spot. */
+    private static final String STORAGE_ELEMENT_ID = "chest_value_storage";
     private static final int PAD = 4, LINE = 10, NAME_PX = 120;
     private static final int CHESTS = 0, ENDER = 1, BACKPACK = 2, OTHER = 3, MINION = 4;
 
@@ -56,6 +58,7 @@ public final class ChestValue {
     private static final List<String> SAMPLE = List.of("§lChest Value: §r§6125.4k", "§712x §fEnchanted Diamond  §632k",
             "§71x §fHyperion  §690k", "§724x §fOak Log  §6120");
     private static ContainerOverlayElement element;
+    private static ContainerOverlayElement storageElement;
     private static List<String> lines = List.of();
     private static int panelWidth;
     private static String builtKey = "";
@@ -70,9 +73,12 @@ public final class ChestValue {
     }
 
     public static void register() {
-        element = ContainerOverlayElement.register(ELEMENT_ID, "Chest Value", 150, 40, 10, 30,
+        element = ContainerOverlayElement.register(ELEMENT_ID, "Chest Value (Chests)", 150, 40, 10, 30,
                 () -> ChestValueConfig.getInstance().isEnabled(), ChestValue::drawPanel)
                 .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 150, panelHeight()}).clampOnScreen();
+        storageElement = ContainerOverlayElement.register(STORAGE_ELEMENT_ID, "Chest Value (Storage)", 150, 40, 10, 30,
+                () -> ChestValueConfig.getInstance().isEnabled(), ChestValue::drawPanel)
+                .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 150, panelHeight()}).clampOnScreen().startFrom(element);
         ScreenEvents.AFTER_INIT.register(ChestValue::onScreenInit);
     }
 
@@ -171,7 +177,9 @@ public final class ChestValue {
         panelX = x;
         panelY = acc.killer560smod$getTopPos();
         g.nextStratum();
-        element.draw(g, x, acc.killer560smod$getTopPos(), panelWidth, panelHeight(), ChestValue::drawPanel);
+        // Minion boxes keep the normal position; Ender Chest and backpack pages (overlay on or off) have their own.
+        (kind == ENDER || kind == BACKPACK ? storageElement : element)
+                .draw(g, x, acc.killer560smod$getTopPos(), panelWidth, panelHeight(), ChestValue::drawPanel);
     }
 
     private static void rebuildLines(Minecraft client) {

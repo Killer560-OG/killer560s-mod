@@ -17,33 +17,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Persisted Profile Viewer settings. The Hypixel API key lives only in this file; it is never logged, sent in a URL (the
- * API-Key header) or shown unmasked.
+ * Persisted Profile Viewer settings. An old saved {@code apiKey} is carried through saves and never read.
  */
 public final class ProfileViewerConfig {
-
-    /** Where profile data comes from. See {@code ProfileViewerApi} for the exact fallback order. */
-    public enum Source {
-        AUTO("Auto"),
-        HYPIXEL("Hypixel API"),
-        BACKEND("SkyBlockPV Backend");
-
-        public final String label;
-
-        Source(String label) {
-            this.label = label;
-        }
-
-        public Source next() {
-            Source[] all = values();
-            return all[(ordinal() + 1) % all.length];
-        }
-
-        public Source previous() {
-            Source[] all = values();
-            return all[(all.length + ordinal() - 1) % all.length];
-        }
-    }
 
     /** How /pv is drawn; {@code colours} are the five base colors {@code MenuStyle.derive} takes, null keeps the screen's own Theme. Shapes are drawn by {@code PvStyleChrome}. */
     public enum Style {
@@ -75,16 +51,14 @@ public final class ProfileViewerConfig {
 
     private static ProfileViewerConfig instance;
 
-    private String apiKey = "";
-    // Auto tries your own key first, then the keyless backend.
-    private Source source = Source.AUTO;
+    /** An old saved key: carried through saves, never used. */
+    private String legacyKey = "";
+    /** On: /pv, the keybind and the viewer are ours. Off: another mod's or the server's gets /pv. */
+    private boolean enabled;
     /** GLFW key code, -1 = unbound. Opens the player under the crosshair, or yourself if none. */
     private int openKeyCode = -1;
     private boolean rememberLastPage = true;
     private int lastPage = 0;
-    private boolean showSkin = true;
-    /** While false the mod leaves /pv to the server (the node's requires fails, so the text is sent on). */
-    private boolean pvCommand = true;
     /** Networth page and Basic Info line show the total without cosmetic value. */
     private NetworthView networthView = NetworthView.ALL;
     /** How the Networth page prices items. */
@@ -108,18 +82,12 @@ public final class ProfileViewerConfig {
         if (Files.exists(CONFIG_PATH)) {
             try {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
-                cfg.apiKey = sanitizeKey(ConfigJson.getString(obj, "apiKey", ""));
-                String src = ConfigJson.getString(obj, "source", Source.AUTO.name());
-                try {
-                    cfg.source = Source.valueOf(src);
-                } catch (IllegalArgumentException ignored) {
-                    cfg.source = Source.AUTO;
-                }
+                cfg.legacyKey = ConfigJson.getString(obj, "apiKey", "");
+                // an existing file keeps what "/pv Command" said (no value: its old default, ON); a fresh install stays OFF
+                cfg.enabled = ConfigJson.getBool(obj, "enabled", ConfigJson.getBool(obj, "pvCommand", true));
                 cfg.openKeyCode = ConfigJson.getInt(obj, "openKeyCode", -1);
                 cfg.rememberLastPage = ConfigJson.getBool(obj, "rememberLastPage", true);
                 cfg.lastPage = ConfigJson.getInt(obj, "lastPage", 0);
-                cfg.showSkin = ConfigJson.getBool(obj, "showSkin", true);
-                cfg.pvCommand = ConfigJson.getBool(obj, "pvCommand", true);
                 cfg.networthView = ConfigJson.getEnum(obj, "networthView", NetworthView.class,
                         ConfigJson.getBool(obj, "nonCosmeticNetworth", false) ? NetworthView.NON_COSMETIC : NetworthView.ALL);
                 cfg.networthPricing = ConfigJson.getEnum(obj, "networthPricing", PriceData.Pricing.class, PriceData.Pricing.ITEM_VALUE);
@@ -146,13 +114,11 @@ public final class ProfileViewerConfig {
 
     public synchronized void save() {
         JsonObject obj = new JsonObject();
-        obj.addProperty("apiKey", apiKey);
-        obj.addProperty("source", source.name());
+        if (!legacyKey.isEmpty()) obj.addProperty("apiKey", legacyKey);
+        obj.addProperty("enabled", enabled);
         obj.addProperty("openKeyCode", openKeyCode);
         obj.addProperty("rememberLastPage", rememberLastPage);
         obj.addProperty("lastPage", lastPage);
-        obj.addProperty("showSkin", showSkin);
-        obj.addProperty("pvCommand", pvCommand);
         obj.addProperty("networthView", networthView.name());
         obj.addProperty("networthPricing", networthPricing.name());
         obj.addProperty("style", style.name());
@@ -181,27 +147,9 @@ public final class ProfileViewerConfig {
         }
     }
 
-    /** Keeps only characters that can appear in a Hypixel key (UUID-ish) so a pasted newline/space
-     *  can't break the request header. */
-    public static String sanitizeKey(String raw) {
-        if (raw == null) return "";
-        StringBuilder sb = new StringBuilder(raw.length());
-        for (int i = 0; i < raw.length(); i++) {
-            char c = raw.charAt(i);
-            if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-') {
-                sb.append(c);
-            }
-        }
-        return sb.length() > 64 ? sb.substring(0, 64) : sb.toString();
-    }
+    public synchronized boolean isEnabled() { return enabled; }
 
-    public synchronized String getApiKey() { return apiKey; }
-
-    public synchronized void setApiKey(String apiKey) { this.apiKey = sanitizeKey(apiKey); }
-
-    public synchronized Source getSource() { return source; }
-
-    public synchronized void setSource(Source source) { this.source = source == null ? Source.AUTO : source; }
+    public synchronized void setEnabled(boolean v) { this.enabled = v; }
 
     public synchronized int getOpenKeyCode() { return openKeyCode; }
 
@@ -214,19 +162,6 @@ public final class ProfileViewerConfig {
     public synchronized int getLastPage() { return lastPage; }
 
     public synchronized void setLastPage(int lastPage) { this.lastPage = lastPage; }
-
-    public synchronized boolean isShowSkin() { return showSkin; }
-    public synchronized boolean isPvCommand() { return pvCommand; }
-    public synchronized void setPvCommand(boolean v) { this.pvCommand = v; }
-
-    public synchronized void setShowSkin(boolean showSkin) { this.showSkin = showSkin; }
-
-    public synchronized boolean isNonCosmeticNetworth() { return networthView == NetworthView.NON_COSMETIC; }
-
-    /** The settings switch: on = Non-Cosmetic, off = All Value (a Non-Soulbound view reads as off). */
-    public synchronized void setNonCosmeticNetworth(boolean nonCosmeticNetworth) {
-        this.networthView = nonCosmeticNetworth ? NetworthView.NON_COSMETIC : NetworthView.ALL;
-    }
 
     public synchronized NetworthView getNetworthView() { return networthView; }
 

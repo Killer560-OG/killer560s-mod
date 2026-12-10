@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /luck} (and {@code /profit luck}): How Lucky Are You. Headline cards, the drop list on the left, and on the
+ * {@code /luck}: How Lucky Are You. Headline cards, the drop list on the left, and on the
  * right the selected drop's odds with a calculator (or the latest drops when none is selected), plus switches for
  * profile, group filter, sort and chest odds.
  */

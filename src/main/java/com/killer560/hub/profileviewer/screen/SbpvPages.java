@@ -475,7 +475,7 @@ final class SbpvPages {
     }
 
     /** SimpleSkillTreeVisualizer's grid: one 20 px slot per node at row 9 - y, column x (rows/columns with no node take no room). */
-    private record Tree(int w, int h, int[] x, int[] y, ItemStack[] icons, String[] counts, List<Component>[] tips) {
+    record Tree(int w, int h, int[] x, int[] y, ItemStack[] icons, String[] counts, List<Component>[] tips) {
     }
 
     private static final String[] TREE_KEY = {"hotm", "hotf"}, TREE_SKILL = {"mining", "foraging"},
@@ -488,6 +488,26 @@ final class SbpvPages {
             {Items.EMERALD_BLOCK, Items.REDSTONE_BLOCK, Items.COAL_BLOCK}, {Items.OAK_SAPLING, Items.CHERRY_SAPLING, Items.PALE_OAK_SAPLING}};
     private static final net.minecraft.world.item.Item[][] TREE_NODE_ITEMS = {
             {Items.REDSTONE, Items.DIAMOND, Items.EMERALD, Items.COAL}, {Items.STRIPPED_MANGROVE_LOG, Items.OAK_LOG, Items.STRIPPED_OAK_LOG, Items.PALE_OAK_BUTTON}};
+
+    private static SbProfile treeFor;
+    private static final Tree[] TREE_CACHE = new Tree[2];
+
+    /** The selected loadout's tree of {@code t} (0 = HOTM, 1 = HOTF) for the Default style's Mining and Foraging pages; built once per profile. */
+    static synchronized Tree skillTree(SbProfile p, int t) {
+        if (treeFor != p) {
+            treeFor = p;
+            TREE_CACHE[0] = TREE_CACHE[1] = null;
+        }
+        if (TREE_CACHE[t] == null) {
+            JsonObject st = p.memberObj("skill_tree"), all = ExtraTables.bundled().getAsJsonObject("sbpv_trees");
+            if (st == null || all == null) return null;
+            int slot = Math.max(1, Math.min(5, (int) p.memberNum("skill_tree.selected_skill_tree_slot." + TREE_SKILL[t])));
+            long[] table = ExtraTables.tableLongs(ExtraTables.bundled().get(TREE_KEY[t] + "_levels"));
+            int level = LevelTables.cumulative(table, (long) p.memberNum("skill_tree.experience." + TREE_SKILL[t]), table.length).level();
+            TREE_CACHE[t] = tree(st, all.getAsJsonArray(TREE_KEY[t]), t, slot, level);
+        }
+        return TREE_CACHE[t];
+    }
 
     private static void buildTrees(SbProfile p, Model m) {
         JsonObject st = p.memberObj("skill_tree");
@@ -559,7 +579,9 @@ final class SbpvPages {
         JsonObject nodes = asObj(st, "nodes", TREE_SKILL[t] + suffix), base = asObj(st, "nodes", TREE_SKILL[t]);
         JsonElement selAbility = asObj(st, "selected_ability", null) == null ? null : st.getAsJsonObject("selected_ability").get(TREE_SKILL[t] + suffix);
         String selected = selAbility == null || !selAbility.isJsonPrimitive() ? null : selAbility.getAsString();
-        int abilityLevel = nodes != null && nodes.has(TREE_CORE[t]) && nodes.get(TREE_CORE[t]).getAsInt() >= 1 ? 2 : 1;
+        // Heart of the Mountain level 5 and up always has its Core (Peak) of the Mountain at level 1, whatever the API leaves out (pvlist-1202)
+        int coreMin = t == 0 && treeLevel >= 5 ? 1 : 0;
+        int abilityLevel = Math.max(coreMin, nodes != null && nodes.has(TREE_CORE[t]) ? nodes.get(TREE_CORE[t]).getAsInt() : 0) >= 1 ? 2 : 1;
         java.util.TreeSet<Integer> cols = new java.util.TreeSet<>(), rowSet = new java.util.TreeSet<>();
         for (JsonElement e : rows) {
             cols.add(e.getAsJsonArray().get(2).getAsInt());
@@ -573,6 +595,7 @@ final class SbpvPages {
             String id = r.get(0).getAsString(), type = r.get(1).getAsString(), name = r.get(5).getAsString();
             int max = r.get(4).getAsInt();
             int level = nodes != null && nodes.has(id) && nodes.get(id).isJsonPrimitive() ? nodes.get(id).getAsInt() : -1;
+            if (type.equals("CORE") && level < coreMin) level = coreMin;
             net.minecraft.world.item.Item item;
             boolean disabled = false;
             if (type.equals("CORE")) {

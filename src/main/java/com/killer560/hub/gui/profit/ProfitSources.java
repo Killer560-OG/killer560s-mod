@@ -13,7 +13,6 @@ public final class ProfitSources {
                 com.killer560.hub.croesus.CroesusTrackerScreen.View.OVERVIEW), ProfitSources::croesusSummary);
         ProfitTracker.source(ProfitTracker.FLOORS, BestFloorProfitScreen::new, ProfitSources::floorsSummary);
         ProfitTracker.source(ProfitTracker.EXPERIMENTS, ExperimentsProfitScreen::new, ProfitSources::experimentsSummary);
-        ProfitTracker.source(ProfitTracker.LUCK, com.killer560.hub.luck.LuckScreen::new, ProfitSources::luckSummary);
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ProfitTracker.source(ProfitTracker.BAZAAR_FLIP, BazaarFlipProfitScreen::new, ProfitSources::bazaarFlipSummary);
         }
@@ -57,18 +56,6 @@ public final class ProfitSources {
         }
         return new ProfitTracker.Summary(rows.get(0).floor() + " is best: " + ProfitPanels.coins(rows.get(0).perHour()) + "/h",
                 ProfitPanels.GOOD);
-    }
-
-    private static ProfitTracker.Summary luckSummary() {
-        com.killer560.hub.luck.LuckConfig cfg = com.killer560.hub.luck.LuckConfig.getInstance();
-        com.killer560.hub.luck.LuckStore.Summary s = com.killer560.hub.luck.LuckStore.summarize(
-                com.killer560.hub.luck.LuckStore.rows(null, cfg.getChestOdds(), false));
-        if (s.drops() == 0) {
-            return new ProfitTracker.Summary("Nothing tracked yet", ProfitPanels.DIM);
-        }
-        int pct = (int) Math.round(s.meanPercentile() * 100);
-        return new ProfitTracker.Summary(pct + "% luck, " + s.got() + " drops vs " + com.killer560.hub.luck.LuckMath.expected(s.expected())
-                + " expected", pct >= 50 ? ProfitPanels.GOOD : ProfitPanels.BAD);
     }
 
     private static ProfitTracker.Summary experimentsSummary() {

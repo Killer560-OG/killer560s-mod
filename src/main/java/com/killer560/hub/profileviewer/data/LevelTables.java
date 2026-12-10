@@ -216,21 +216,27 @@ public final class LevelTables {
      * Runecrafting and Social have their own short tables and no overflow.
      */
     public static int uncappedSkillLevel(String id, long xp) {
+        return (int) uncappedSkillLevelExact(id, xp);
+    }
+
+    /** {@link #uncappedSkillLevel} with the progress into the next level as the decimals, cut (never rounded up) to two
+     *  places by the caller's {@link #levelText}. */
+    public static double uncappedSkillLevelExact(String id, long xp) {
         Skill s = skill(id);
         if (s == null || s.totalXp().length == 0) return 0;
         long[] t = s.totalXp();
-        if ("RUNECRAFTING".equals(id) || "SOCIAL".equals(id)) return cumulative(t, xp, t.length).level();
+        if ("RUNECRAFTING".equals(id) || "SOCIAL".equals(id)) {
+            Level l = cumulative(t, xp, t.length);
+            return l.level() + (l.maxed() ? 0 : l.progress());
+        }
         Skill standard = skill("COMBAT");
         if (standard != null && standard.totalXp().length > t.length) {
             t = standard.totalXp();
         }
         Level within = cumulative(t, xp, t.length);
-        return !within.maxed() ? within.level() : overflowLevel(t.length, xp - t[t.length - 1]);
-    }
-
-    /** Levels past {@code fromLevel} for {@code remaining} XP above it, on the growing-step curve. */
-    static int overflowLevel(int fromLevel, long remaining) {
-        int level = fromLevel;
+        if (!within.maxed()) return within.level() + within.progress();
+        int level = t.length;
+        long remaining = xp - t[t.length - 1];
         long slope = OVERFLOW_SLOPE;
         long next = OVERFLOW_FIRST_COST;
         while (remaining >= next && level < 100_000) {
@@ -241,7 +247,13 @@ public final class LevelTables {
                 slope *= 2;
             }
         }
-        return level;
+        return level + (double) remaining / next;
+    }
+
+    /** "50.55": the level and two decimals of progress, cut not rounded (a skill at 50.999 never reads 51.00). */
+    public static String levelText(double exact) {
+        long hundredths = (long) Math.floor(exact * 100 + 1e-6);
+        return hundredths / 100 + "." + String.format(java.util.Locale.ROOT, "%02d", hundredths % 100);
     }
 
     /** Level from a cumulative table where {@code table[i]} is the total XP needed for level i+1. */

@@ -39,9 +39,9 @@ import java.util.regex.Pattern;
 
 /**
  * All network access for the Profile Viewer, on a small daemon executor / the HttpClient's async pool, never the render thread.
- * Sources (ProfileViewerConfig.Source): your own Hypixel key, the relay's shared key, and the keyless SkyBlockPV backend, which
- * signs in through a Mojang joinServer / hasJoined handshake for a 24 h token (the access token only goes to Mojang). No key ships
- * with the mod. Every successful profile list is cached per player for 5 minutes.
+ * Sources, in order: the relay's shared key, then the keyless SkyBlockPV backend, which signs in through a Mojang
+ * joinServer / hasJoined handshake for a 24 h token (the access token only goes to Mojang). No key ships with the mod.
+ * Every successful profile list is cached per player for 5 minutes.
  */
 public final class ProfileViewerApi {
 
@@ -51,7 +51,6 @@ public final class ProfileViewerApi {
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(20);
     private static final String BACKEND = ModNet.url("pv-backend", "https://skyblock-pv.thatgravyboat.tech");
     private static final String HYPIXEL_V2 = "https://api.hypixel.net/v2/";
-    private static final String HYPIXEL_PROFILES = ModNet.url("hypixel", "https://api.hypixel.net/v2/skyblock/profiles?uuid=");
     private static final Pattern NAME = Pattern.compile("^[A-Za-z0-9_]{1,16}$");
 
     private static final AtomicInteger THREADS = new AtomicInteger();
@@ -328,8 +327,8 @@ public final class ProfileViewerApi {
     }
 
     private enum Attempt {
-        // No built-in Hypixel key: shipping one is forbidden by Hypixel's API policy. The keyless SkyBlockPV backend covers everyone without a key.
-        USER_KEY, RELAY, BACKEND
+        // No built-in Hypixel key: shipping one is forbidden by Hypixel's API policy.
+        RELAY, BACKEND
     }
 
 
@@ -392,7 +391,6 @@ public final class ProfileViewerApi {
         CompletableFuture<Raw> raw;
         try {
             raw = runAttempts(attemptOrder(quiet), 0, new ArrayList<>(), attempt -> switch (attempt) {
-                case USER_KEY -> hypixelGet(kind.hypixel + id, ProfileViewerConfig.getInstance().getApiKey(), "Hypixel API (your key)", true);
                 case RELAY -> relayGet(kind.hypixel.substring(HYPIXEL_V2.length()) + id, true);
                 case BACKEND -> backendGet(kind.backend + id, true, true);
             });
@@ -475,8 +473,6 @@ public final class ProfileViewerApi {
                 order.remove(Attempt.BACKEND); // the SkyBlockPV backend has no status route
                 String id = dashless(uuid);
                 raw = runAttempts(order, 0, new ArrayList<>(), attempt -> switch (attempt) {
-                    case USER_KEY -> hypixelGet(ModNet.url("hypixel", HYPIXEL_V2 + "status?uuid=") + id,
-                            ProfileViewerConfig.getInstance().getApiKey(), "Hypixel API (your key)", true);
                     default -> relayGet("status?uuid=" + id, true);
                 }).thenApply(Raw::json);
             }
@@ -539,29 +535,7 @@ public final class ProfileViewerApi {
     }
 
     private static List<Attempt> attemptOrder(boolean quiet) {
-        ProfileViewerConfig cfg = ProfileViewerConfig.getInstance();
-        String userKey = cfg.getApiKey();
-        List<Attempt> order = new ArrayList<>();
-        switch (cfg.getSource()) {
-            // Source=HYPIXEL: Hypixel's own data only (your key, then the relay's shared key); the backend only without a key.
-            case HYPIXEL -> {
-                if (!userKey.isEmpty()) {
-                    order.add(Attempt.USER_KEY);
-                }
-                order.add(Attempt.RELAY);
-                if (userKey.isEmpty()) {
-                    order.add(Attempt.BACKEND);
-                }
-            }
-            case BACKEND -> order.add(Attempt.BACKEND);
-            default -> {
-                if (!userKey.isEmpty()) {
-                    order.add(Attempt.USER_KEY);
-                }
-                order.add(Attempt.RELAY);
-                order.add(Attempt.BACKEND);
-            }
-        }
+        List<Attempt> order = new ArrayList<>(List.of(Attempt.RELAY, Attempt.BACKEND));
         if (quiet && validToken() == null) {
             order.remove(Attempt.BACKEND);
         }
@@ -574,7 +548,6 @@ public final class ProfileViewerApi {
 
     private static String label(Attempt attempt) {
         return switch (attempt) {
-            case USER_KEY -> "Your API key";
             case RELAY -> "Shared Hypixel key";
             case BACKEND -> "SkyBlockPV backend";
         };
@@ -615,14 +588,9 @@ public final class ProfileViewerApi {
 
     private static CompletableFuture<Raw> fetchWithFallback(UUID uuid, boolean quiet) {
         return runAttempts(attemptOrder(quiet), 0, new ArrayList<>(), attempt -> switch (attempt) {
-            case USER_KEY -> hypixel(uuid, ProfileViewerConfig.getInstance().getApiKey(), "Hypixel API (your key)");
             case RELAY -> relayGet("skyblock/profiles?uuid=" + dashless(uuid), false);
             case BACKEND -> backend(uuid, true);
         });
-    }
-
-    private static CompletableFuture<Raw> hypixel(UUID uuid, String key, String label) {
-        return hypixelGet(HYPIXEL_PROFILES + dashless(uuid), key, label, false);
     }
 
     /** One Hypixel v2 read through the relay's shared key (bearer token, no Mojang join); 429 / 503 / no login fall through to the next source. */
@@ -639,42 +607,6 @@ public final class ProfileViewerApi {
             }
             return new Raw(r.body(), "Shared Hypixel key");
         });
-    }
-
-    /** @param notFoundIsEmpty treat 404 as "no data" (garden/museum for a profile that never had one). */
-    private static CompletableFuture<Raw> hypixelGet(String url, String key, String label, boolean notFoundIsEmpty) {
-        if (key == null || key.isEmpty()) return CompletableFuture.failedFuture(new ApiException("no key"));
-        HttpRequest req = request(url).header("API-Key", key).GET().build();
-        return ModNet.sendAsync(HTTP_NO_REDIRECT, req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8)).thenApply(res -> {
-            JsonObject body = parseObject(res.body());
-            if (notFoundIsEmpty && res.statusCode() == 404) return new Raw(null, label);
-            switch (res.statusCode()) {
-                case 200 -> {
-                    if (body == null || (body.has("success") && !body.get("success").getAsBoolean())) {
-                        throw new ApiException("Hypixel returned an unreadable response.");
-                    }
-                    return new Raw(body, label);
-                }
-                case 403 -> throw new ApiException("Hypixel rejected the API key (403). Check the key in settings.");
-                case 429 -> {
-                    Optional<String> reset = res.headers().firstValue("RateLimit-Reset")
-                            .or(() -> res.headers().firstValue("Retry-After"));
-                    throw new RateLimitedException("Hypixel rate limit reached (429)"
-                            + reset.map(s -> " - try again in " + s + "s.").orElse(" - try again shortly."),
-                            retryAfterMs(reset));
-                }
-                default -> {
-                    String cause = body != null && body.has("cause") && body.get("cause").isJsonPrimitive()
-                            ? body.get("cause").getAsString() : "HTTP " + res.statusCode();
-                    throw new ApiException("Hypixel API error: " + sanitizeCause(cause));
-                }
-            }
-        });
-    }
-
-    /** Hypixel's "cause" strings never echo the key, but strip anything key-shaped just in case. */
-    private static String sanitizeCause(String cause) {
-        return cause.replaceAll("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", "<key>");
     }
 
     private static CompletableFuture<Raw> backend(UUID uuid, boolean allowReauth) {
@@ -755,13 +687,6 @@ public final class ProfileViewerApi {
             }
         }
         return token != null && !token.isEmpty() && System.currentTimeMillis() - backendTokenAt < 23L * 60 * 60 * 1000 ? token : null;
-    }
-
-    /** Whether a background caller may ask for data now without a Mojang join: the relay's shared key (any source but the
-     *  backend only), your own key, or a still-fresh backend token. */
-    public static boolean quietOk() {
-        ProfileViewerConfig cfg = ProfileViewerConfig.getInstance();
-        return cfg.getSource() != ProfileViewerConfig.Source.BACKEND || !cfg.getApiKey().isEmpty() || validToken() != null;
     }
 
     private static void saveToken(String name, String token) {

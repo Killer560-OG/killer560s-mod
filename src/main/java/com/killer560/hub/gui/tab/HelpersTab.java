@@ -13,6 +13,7 @@ public class HelpersTab extends FolderTab {
     private static List<BaseTab> buildTabs() {
         List<BaseTab> tabs = new ArrayList<>(List.of(
                 new ExperimentsTab(),
+                new ProfitTrackerTab(),
                 // How Lucky Are You: drops against the odds, beside the other trackers' settings.
                 new LuckTab(),
                 new WaypointRoutesTab(),

@@ -214,7 +214,8 @@ public final class ExtraTables {
 
 
     /** @param icon a vanilla item id ("dragon_egg") or null; @param texture a skull texture or null. */
-    public record BestiaryFamily(String name, String icon, String texture, int cap, List<String> mobs, int[] tiers) {
+    /** @param group the sub category it sits in on the Fishing and Critter Safari pages (Lava, Winter...), else null. */
+    public record BestiaryFamily(String name, String icon, String texture, int cap, List<String> mobs, int[] tiers, String group) {
     }
 
     public record BestiaryCategory(String id, String name, String icon, String texture, List<BestiaryFamily> families) {
@@ -244,12 +245,12 @@ public final class ExtraTables {
             if (cat == null || !cat.has("name")) continue;
             List<BestiaryFamily> families = new ArrayList<>();
             if (SbProfile.asArr(cat.get("mobs")) != null) {
-                addFamilies(families, SbProfile.asArr(cat.get("mobs")), brackets, sets);
+                addFamilies(families, SbProfile.asArr(cat.get("mobs")), null, brackets, sets);
             } else {
                 for (Map.Entry<String, JsonElement> sub : cat.entrySet()) {
                     JsonObject so = SbProfile.asObj(sub.getValue());
                     if (so != null && SbProfile.asArr(so.get("mobs")) != null) {
-                        addFamilies(families, SbProfile.asArr(so.get("mobs")), brackets, sets);
+                        addFamilies(families, SbProfile.asArr(so.get("mobs")), cleanName(SbProfile.str(so, "name", sub.getKey())), brackets, sets);
                     }
                 }
             }
@@ -260,7 +261,7 @@ public final class ExtraTables {
         return out.isEmpty() ? null : Collections.unmodifiableList(out);
     }
 
-    private static void addFamilies(List<BestiaryFamily> out, JsonArray mobs, Map<String, int[]> brackets,
+    private static void addFamilies(List<BestiaryFamily> out, JsonArray mobs, String group, Map<String, int[]> brackets,
                                      Map<String, Map<String, int[]>> sets) {
         for (JsonElement el : mobs) {
             JsonObject m = SbProfile.asObj(el);
@@ -288,7 +289,7 @@ public final class ExtraTables {
                 tiers = t.stream().mapToInt(Integer::intValue).toArray();
             }
             out.add(new BestiaryFamily(cleanName(SbProfile.str(m, "name", "?")), SbProfile.str(m, "item", null),
-                    fixTexture(SbProfile.str(m, "texture", null)), cap, strings(m.get("mobs")), tiers));
+                    fixTexture(SbProfile.str(m, "texture", null)), cap, strings(m.get("mobs")), tiers, group));
         }
     }
 

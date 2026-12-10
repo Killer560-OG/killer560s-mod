@@ -50,7 +50,8 @@ final class FeatureDescriptions {
         BY_TAB.put("MobEspTab", "Boxes or glow on starred mobs, bats and the wither bosses.");
         BY_TAB.put("LeapMenuTab", "A custom leap menu with player heads and class colors, and a message sent when you leap.");
         BY_TAB.put("CroesusTab", "Chest profit in Croesus, a profit logger for claimed chests, and hiding opened runs.");
-        BY_TAB.put("ExperimentsTab", "Solves the Experimentation Table games, and tracks the profit of your sessions.");
+        BY_TAB.put("ExperimentsTab", "Solves the Experimentation Table games.");
+        BY_TAB.put("ProfitTrackerTab", "Opens /profit: the profit of your Experimentation Table sessions, Dungeon Profit, Bazaar Flipper and more, for this account or all of them.");
         BY_TAB.put("InventoryThemeTab", "Re-skins the chest and inventory screens and the hotbar in the menu theme.");
         BY_TAB.put("HidePotionEffectsTab", "Hides the potion effects panel beside your inventory, and the effect icons in the HUD's top right.");
         BY_TAB.put("AutoBloodCampTab", "Cheat build: Trigger Bot and Aura for the Blood Camp mobs.");

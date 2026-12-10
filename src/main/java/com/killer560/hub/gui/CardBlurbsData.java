@@ -195,7 +195,8 @@ final class CardBlurbsData {
         d.put("ChocolateFactoryTab", "Chocolate Factory helper.");
         d.put("DisplayOptionsTab", "Borderless, main menu, Fullbright.");
         d.put("EtherwarpOverlayTab", "Etherwarp landing box.");
-        d.put("ExperimentsTab", "Solves Experiments, tracks profit.");
+        d.put("ExperimentsTab", "Solves Experiments.");
+        d.put("ProfitTrackerTab", "What your trackers earned.");
         d.put("PathfindingTab", "Waypoints and a route to missing souls.");
         d.put("GeneralMainTab", "Runs /skyblock when you join.");
         d.put("AutoSprintTab", "Sprints when you walk forward.");

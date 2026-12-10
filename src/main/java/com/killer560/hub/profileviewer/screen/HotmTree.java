@@ -34,6 +34,8 @@ final class HotmTree {
         int tier() { return 10 - row(); }
     }
 
+    /** The API's key for the Peak of the Mountain node (it was special_0 once). */
+    static final String CORE = "core_of_the_mountain";
     static final int COLS = 7;
     static final int ROWS = 10;
 
@@ -90,7 +92,7 @@ final class HotmTree {
             p("great_explorer", "Great Explorer", 42, 20, Items.TRIPWIRE_HOOK, l -> "+" + (20 + 4 * (l - 1)) + "% treasure chest chance in the Crystal Hollows, " + (1 + l / 5) + " fewer locks."),
             ab("maniac_miner", "Maniac Miner", 43, Items.GOLDEN_PICKAXE, a -> "Ability: +1 Breaking Power and +" + 5 * a + " Mining Fortune per block broken (caps at 1,000) for " + (20 + 5 * a) + "s. Cooldown 60s."),
             p("daily_grind", "Daily Grind", 47, 1, Items.WRITABLE_BOOK, l -> "Your first daily commission on each Mining Island gives 500 Powder times your HOTM level."),
-            p("special_0", "Peak of the Mountain", 49, 10, Items.BEACON, l -> "Level " + l + ": " + PEAK[l - 1] + "."),
+            p(CORE, "Peak of the Mountain", 49, 10, Items.BEACON, l -> "Level " + l + ": " + PEAK[l - 1] + "."),
             p("daily_powder", "Daily Powder", 51, 1, Items.REDSTONE, l -> "The first ore you mine each day gives 500 Powder times your HOTM level."),
             p("daily_effect", "Sky Mall", 55, 1, Items.CLOCK, l -> "A random buff every SkyBlock day on any Mining Island."),
             p("old_school", "Old-School", 56, 20, Items.COAL, l -> "+" + 5 * l + " Ore Fortune."),
@@ -119,10 +121,10 @@ final class HotmTree {
         int cell = Math.max(8, Math.min(w / COLS, h / ROWS));
         int x0 = x + (w - cell * COLS) / 2;
         int box = cell - 2;
-        int peak = nodes.getOrDefault("special_0", 0);
+        int peak = Math.max(hotmLevel >= 5 ? 1 : 0, nodes.getOrDefault(CORE, 0));
         Perk hit = null;
         for (Perk pk : PERKS) {
-            int lv = nodes.getOrDefault(pk.id(), 0);
+            int lv = pk.id().equals(CORE) ? peak : nodes.getOrDefault(pk.id(), 0);
             int px = x0 + pk.col() * cell + 1, py = y + pk.row() * cell + 1;
             boolean open = pk.tier() <= hotmLevel, have = lv > 0, maxed = have && lv >= pk.max();
             boolean sel = pk.ability() && pk.id().equals(selected);
@@ -147,6 +149,31 @@ final class HotmTree {
         if (hit != null && !s.dropdownOpen) {
             s.pendingTooltip = tooltip(hit, nodes.getOrDefault(hit.id(), 0), peak >= 2 ? 2 : 1, hotmLevel, hit.id().equals(selected));
         }
+    }
+
+    /**
+     * The Default style's tree: the real Hypixel menu items per node state (SkillTreeItems, so a texture pack applies), laid
+     * out by the same grid the SkyBlockPV styles use, the largest cell that fits the box.
+     */
+    static void drawGrid(ProfileViewerScreen s, GuiGraphicsExtractor g, SbpvPages.Tree tr, int x, int y, int w, int h, int mx, int my) {
+        int cols = tr.w() / 20, rows = tr.h() / 20;
+        int cell = Math.max(12, Math.min(30, Math.min(w / cols, h / rows)));
+        int x0 = x + (w - cell * cols) / 2, box = cell - 2;
+        float sc = box / 20f;
+        int hit = -1;
+        for (int i = 0; i < tr.icons().length; i++) {
+            int px = x0 + tr.x()[i] / 20 * cell + 1, py = y + tr.y()[i] / 20 * cell + 1;
+            s.slotBox(g, px, py, box, 0);
+            g.pose().pushMatrix();
+            g.pose().translate(px + 2 * sc, py + 2 * sc);
+            g.pose().scale(sc, sc);
+            g.item(tr.icons()[i], 0, 0);
+            g.pose().popMatrix();
+            String c = tr.counts()[i];
+            if (!c.isEmpty()) tx(g, c, px + box - s.font().width(c) - 1, py + box - 8, VALUE);
+            if (mx >= px && mx < px + box && my >= py && my < py + box) hit = i;
+        }
+        if (hit >= 0 && !s.dropdownOpen) s.pendingTooltip = tr.tips()[hit];
     }
 
     private static List<Component> tooltip(Perk pk, int lv, int abilityLevel, int hotmLevel, boolean selected) {

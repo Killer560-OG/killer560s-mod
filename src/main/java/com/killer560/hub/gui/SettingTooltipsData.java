@@ -418,8 +418,8 @@ final class SettingTooltipsData {
         d.put("set", "Saves what is typed in the box to its left. Enter in the box does the same.");
         d.put("click protection", "Blocks clicks on the wrong Chronomatron or Ultrasequencer slot; hold Shift to click anyway.");
         d.put("notify max clicks reached", "Sends a chat message and sound when you hit the max Superpairs click bonus or run out of clicks.");
-        d.put("profit tracker", "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.");
-        d.put("experiments/open /profit", "Opens /profit, the profit trackers' screen.");
+        d.put("experimentation table profit", "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.");
+        d.put("profit tracker/open /profit", "Opens /profit, the profit trackers' screen.");
         d.put("chat translate enabled", "Run /translate to change the language, or pick it below; all your messages are then sent in that language. Your messages are sent to Google Translate (or MyMemory) to be translated.");
         d.put("search", "Type part of a language name to filter the list, then click the language you want.");
         d.put("chat/<- back", "Returns to the feature's main settings.");
@@ -1037,13 +1037,7 @@ final class SettingTooltipsData {
         d.put("border color", "Opens a color picker for the scoreboard outline. Used when Border Style is Custom.");
         d.put("custom scoreboard/border thickness", "Width of the scoreboard outline in pixels (1-5).");
         d.put("open my profile", "Opens the profile viewer on your own Skyblock profile.");
-        d.put("source", "Where profile data comes from: your Hypixel API key, SkyBlockPV, or Auto.");
-        d.put("/pv command", "While OFF the mod leaves /pv alone, so the server's or another mod's /pv runs. The keybind and the buttons still open the viewer.");
         d.put("remember last page", "Reopens the profile viewer on the page you last used.");
-        d.put("show skin", "Shows the player's 3D skin on the profile viewer's main page.");
-        d.put("non-cosmetic networth", "The profile viewer's networth leaves out cosmetic value: pet skins, armor and helmet skins, dyes, runes, and items that are only cosmetic. The Networth page shows both totals either way.");
-        d.put("hypixel api key", "Optional. Paste your own Hypixel API key for faster lookups.");
-        d.put("clear", "Deletes the saved Hypixel API key.");
         d.put("player stats hud", "Shows a HUD line with your health, mana and defense.");
         d.put("show health", "Includes current/max health (HP) in the Stat Bars HUD line.");
         d.put("show mana", "Includes current/max mana (MP) in the Stat Bars HUD line.");
@@ -1197,7 +1191,6 @@ final class SettingTooltipsData {
         d.put("confine mouse in menus", "In borderless fullscreen, keeps the mouse inside the game window while a menu or chest is open. Chat, alt-tab and closing the menu let it go. Only in game: never on the title screen or other menus outside a world. Off by default.");
         d.put("display options/only in dungeons", "Confine Mouse In Menus acts only during a dungeon run.");
         d.put("fullbright", "Renders the world at full brightness in any light.");
-        d.put("profile viewer/style", "How /pv is laid out and drawn: Default (this mod's look), NEU Classic (NotEnoughUpdates' old profile viewer), or SkyBlockPV Light, Dark or Transparent (SkyBlockPV's three themes). Any style but Default brings its own colors in place of the Theme. The Style button inside /pv changes it too.");
         d.put("profile viewer/theme", "The colors /pv draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("friends list/theme", "The colors the custom Friends List draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("best friends/theme", "The colors /bestfriends draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
@@ -1209,7 +1202,7 @@ final class SettingTooltipsData {
         d.put("inventory sorter/theme", "The colors the layouts menu (/invsort) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("storage search/theme", "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("croesus/theme", "The colors the Dungeon Profit screen (/croesus) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
-        d.put("experiments/theme", "The colors /profit and the Experimentation Table profit screen draw in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
+        d.put("profit tracker/theme", "The colors /profit and the Experimentation Table profit screen draw in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("run summary/theme", "The colors the Run Log (/runlog) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.");
         d.put("swap accounts theme", "The colors of the title screen's Swap Accounts page and its proxy and session login pages. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors.");
         d.put("hide pause menu icons", "Removes the row of small icon buttons (Report Bugs, Give Feedback, Friends, Player Reporting) from the pause menu and closes the gap. Turn it off to get them back.");
@@ -1974,11 +1967,11 @@ final class SettingTooltipsData {
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("p3 nav", "Phase 3 navigation: boxes the next section gate and the terminals and devices you have left.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
-        d.put("profile viewer", "Run /pv <name> to open any player's Skyblock profile in game.");
+        d.put("profile viewer", "ON: /pv, the open key and the viewer are this mod's. OFF: this mod steps aside completely, so /pv reaches another mod's viewer or the server. Style, networth view and pricing are changed inside the viewer.");
         d.put("rng meter overlay", "Ranks RNG Meter rewards by coins per meter point.");
         d.put("how lucky are you", "Counts slayer and mob kills, Kuudra chests, Nucleus bundles, Superpairs claims, drop lines and dye pickups for How Lucky Are You. Dungeon chests come from your Croesus claim log. Open it with /luck.");
         d.put("how lucky are you/mob kills", "Which mob deaths count as your kills: mobs you hit, any named mob within 8 blocks (ability and bow kills), or none.");
-        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck and /profit luck).");
+        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck).");
         d.put("drop chat line", "After a tracked drop, prints how many you got against how many the odds expected.");
         d.put("count dye pickups", "Counts a dye that lands in your inventory with no menu open. An item you dropped and picked back up never counts.");
         d.put("chest odds", "Dungeon chest odds: the wiki's chance with no bonuses, or with S+ and every chest bonus (Treasure Artifact, Boss Luck).");
@@ -2009,7 +2002,6 @@ final class SettingTooltipsData {
         d.put("sure? reset every island", "Click once more to clear the found-soul log for every island on this profile.");
         d.put("posmsg/set", "Saves the message typed in the box to the left.");
         d.put("posmsg/color", "Color of this waypoint's ring and its floating label.");
-        d.put("profile viewer/clear", "Deletes the saved Hypixel API key.");
         d.put("rag axe/cooldown", "How long the Ragnarock cooldown countdown runs, in seconds.");
         d.put("rag axe/sound", "Also plays a sound when this rag prompt appears.");
         d.put("m7 wither king line lead", "How early this prompt fires, in milliseconds, before the moment it aims at.");

@@ -273,6 +273,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int h = lines.size() * 12 + 6;
         int x = inPage ? statusButton[0] : Math.max(4, Math.min(statusButton[0], this.width - 4 - w));
         int y = statusButton[1] + statusButton[3] + 1;
+        if (inPage && pvStyle == ProfileViewerConfig.Style.DEFAULT) {
+            // beside the button in the free corner of the right panel, never over the left list (killer560, 2026-12-02)
+            x = statusButton[0] + statusButton[2] + 10;
+            y = statusButton[1] + statusButton[3] - h;
+        }
         if (y + h > (inPage ? panelY + panelH : this.height)) y = Math.max(0, statusButton[1] - 1 - h);
         popup(g, x, y, w, h);
         for (int i = 0; i < lines.size(); i++) {
@@ -403,7 +408,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 }
                 target = new ProfileViewerFeature.Target(displayName, uuid);
                 status = "Loading SkyBlock profiles...";
-                if (ProfileViewerConfig.getInstance().isShowSkin() && skinProfile == null) {
+                if (skinProfile == null) {
                     ProfileViewerApi.fetchSkinProfile(uuid).thenAccept(gp -> minecraftExecute(() -> {
                         if (gen == generation && gp != null) {
                             skinProfile = gp;
@@ -476,7 +481,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
         // NEU and SkyBlockPV stand the player there before its skin arrives (the default skin until then); Default waits for it.
         if (page == PAGE_BASIC && (skinProfile != null || pvStyle != ProfileViewerConfig.Style.DEFAULT && uuid != null)
-                && profile() != null && ProfileViewerConfig.getInstance().isShowSkin()) {
+                && profile() != null) {
             // NEU Classic: in pv_basic's model frame; otherwise at the top of the left box.
             boolean neu = pvStyle == ProfileViewerConfig.Style.NEU;
             int[] m = PvStyleChrome.NEU_BASIC_MODEL;
@@ -884,6 +889,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         hotspots.clear();
         rightHotspots.clear();
         overlayHotspots.clear();
+        rowAlt = 0; // the stripe parity starts the same every frame (it flickered when a page drew an odd row count)
+        rowStep = 11;
         pendingTooltip = null;
         pendingItemTooltip = ItemStack.EMPTY;
 
@@ -1666,7 +1673,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     .append(Component.literal("] ").withStyle(style(0xFF555555)))
                     .append(Component.literal(displayName == null ? "" : displayName).withStyle(style(0xFFFFFFFF)));
         }
-        if (ProfileViewerConfig.getInstance().isShowSkin()) {
+        {
             // Over the head as the world draws a name tag: 0.5 blocks above the 1.8-block body, on a 25 % black box.
             float scale = middle / 3;
             int feet = Math.round(fy + fh / 2f + (0.9f + 0.0625f) * scale);
@@ -1774,9 +1781,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             lines.add("Purse: " + commas(p.purse));
             tips.add(null);
             String solo = p.personalBank > 0 ? SbpvPages.shorten(p.personalBank, 2) : null, coop = p.bank > 0 ? SbpvPages.shorten(p.bank, 2) : null;
-            lines.add("Bank: " + (p.bank < 0 ? "API off" : solo != null && coop != null ? solo + "/" + coop : solo != null ? solo : coop != null ? coop : "0"));
-            if (p.bank < 0) {
-                tips.add(null);
+            lines.add("Bank: " + (!p.bankShared() ? "Not shared" : solo != null && coop != null ? solo + "/" + coop : solo != null ? solo : coop != null ? coop : "0"));
+            if (!p.bankShared()) {
+                tips.add(bankTip(p));
             } else {
                 // MainScreen's bank hover: Solo and Profile bank, then the 7 newest transactions between struck-through rules.
                 List<Component> bt = new ArrayList<>();
@@ -2066,6 +2073,28 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         return cy - 5 + 7;
     }
 
+    /** The Bank row's value: Hypixel's profile (co-op) bank and the member's own, whichever it sent. */
+    private static String bankText(SbProfile p) {
+        if (!p.bankShared()) return "Not shared";
+        if (p.bank >= 0 && p.personalBank >= 0) return shorten(p.bank) + " / " + shorten(p.personalBank);
+        return shorten(Math.max(p.bank, p.personalBank));
+    }
+
+    /** What the Bank row says on hover, and why a number is missing (Hypixel never says "off", it just leaves it out). */
+    private static List<Component> bankTip(SbProfile p) {
+        List<Component> tip = new ArrayList<>();
+        if (!p.bankShared()) {
+            tip.add(Component.literal("Hypixel sent no bank for this profile.").withStyle(style(VALUE)));
+            tip.add(Component.literal("Its Banking API is off for a member, or the bank was never used.").withStyle(style(DIM)));
+            return tip;
+        }
+        if (p.bank >= 0) tip.add(Component.literal("Profile bank: " + commas(p.bank)).withStyle(style(VALUE)));
+        else tip.add(Component.literal("Profile bank: not shared by Hypixel").withStyle(style(DIM)));
+        if (p.personalBank >= 0) tip.add(Component.literal("Personal bank: " + commas(p.personalBank)).withStyle(style(VALUE)));
+        else tip.add(Component.literal("Personal bank: not shared by Hypixel").withStyle(style(DIM)));
+        return tip;
+    }
+
     private void drawBasic(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         if (sbpvStyle()) {
             drawSbpvBasic(g, p, mx, my);
@@ -2083,26 +2112,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         minRowScale = 1f;
         int leftW = 118;
         box(g, contentX, contentY, leftW, contentH);
-        int skinBottom = contentY + 4 + (skinProfile != null && ProfileViewerConfig.getInstance().isShowSkin()
+        int skinBottom = contentY + 4 + (skinProfile != null
                 ? Math.min(120, contentH - 90) + 4 : 0);
         int y = Math.max(skinBottom, contentY + 6);
         int lx = contentX + 6;
         int sw = 106;
         y = stat2(g, lx, y, sw, "SB Level", p.sbLevel + (p.sbLevelProgress > 0 ? "." + String.format(Locale.ROOT, "%02d", p.sbLevelProgress) : ""));
-        y = stat2(g, lx, y, sw, "Fairy Souls", String.valueOf(p.fairySouls));
-        y = stat2(g, lx, y, sw, "Purse", shorten(p.purse));
-        if (p.bank >= 0) {
-            int by = y;
-            y = stat2(g, lx, y, sw, "Bank", shorten(p.bank) + (p.personalBank > 0 ? " / " + shorten(p.personalBank) : ""));
-            if (inside(mx, my, lx, by, sw, 10)) {
-                pendingTooltip = List.of(
-                        Component.literal("Co-op bank: " + commas(p.bank)).withStyle(style(VALUE)),
-                        Component.literal("Personal bank: " + commas(p.personalBank)).withStyle(style(VALUE)));
-            }
-        } else {
-            y = stat2(g, lx, y, sw, "Bank", "API off");
-        }
-        // A line below the bank saying the networth: the same estimate as the Networth page (shared cache); a click opens that page.
+        // Order: SkyBlock level, networth, purse, bank, joined. Same estimate as the Networth page; a click opens it.
         ExtraPages.NetworthState nw = extraPages.networthState(p);
         int ny = y;
         NetworthView nonCos = com.killer560.hub.profileviewer.ProfileViewerConfig.getInstance().getNetworthView();
@@ -2115,8 +2131,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     Component.literal("Click for the Networth page").withStyle(style(DIM)));
         }
         hotspots.add(new Hotspot(lx, ny, sw, 10, () -> setPage(PAGE_NETWORTH)));
-        if (p.motes > 0) {
-            y = stat2(g, lx, y, sw, "Motes", shorten(p.motes));
+        y = stat2(g, lx, y, sw, "Purse", shorten(p.purse));
+        int by = y;
+        y = stat2(g, lx, y, sw, "Bank", bankText(p));
+        if (inside(mx, my, lx, by, sw, 10)) {
+            pendingTooltip = bankTip(p);
         }
         if (p.firstJoin > 0) {
             y = stat2(g, lx, y, sw, "Joined", JOINED_FORMAT
@@ -2134,7 +2153,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         box(g, rx, contentY, rw, contentH);
 
         // Skills: 6 rows, then Slayers: 2 rows; rows close up (21 -> 17) to fit the 202 px panel.
-        int rowH = Math.max(17, Math.min(21, (rh - 31) / 8));
+        int rowH = Math.max(17, Math.min(21, (rh - 47) / 8));
         int sy = contentY + 5;
         if (p.skillXp == null) {
             tx(g, "Skills", rx + 6, sy, ACCENT);
@@ -2161,9 +2180,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 String overflow = null;
                 // The parenthesis is the level with NO cap at all, not the table's 60.
                 if (lvl.maxed()) {
-                    int uncapped = LevelTables.uncappedSkillLevel(id, xp);
-                    if (uncapped > lvl.level()) {
-                        overflow = " (" + uncapped + ")";
+                    double uncapped = LevelTables.uncappedSkillLevelExact(id, xp);
+                    if (uncapped >= lvl.level() + 1) {
+                        overflow = " (" + LevelTables.levelText(uncapped) + ")";
                     }
                 }
                 bar(g, cx, cy, colW, skillIcon(id), name, lvl, mx, my, xp, overflow);
@@ -2172,7 +2191,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             String avg = count == 0 ? "" : String.format(Locale.ROOT, "Skill Avg %.2f", sum / count);
             tx(g, "Skills", rx + 6, sy, ACCENT);
             tx(g, avg, rx + rw - 6 - this.font.width(avg), sy, VALUE);
-            sy += 12 + ((skills.size() + 1) / 2) * rowH + 2;
+            sy += 12 + ((skills.size() + 1) / 2) * rowH + 8;
         }
 
         tx(g, "Slayers", rx + 6, sy, ACCENT);
@@ -2198,6 +2217,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
         String total = "Total XP " + commas(totalXp);
         tx(g, total, rx + rw - 6 - this.font.width(total), sy, VALUE);
+        // fairy souls left the left list (killer560, 2026-12-02): a line under the slayers, when the panel has the room
+        int fy = sy + 12 + 2 * rowH + 4;
+        if (fy + 10 <= contentY + contentH - 3) {
+            tx(g, "Fairy Souls", rx + 6, fy, ACCENT);
+            String fs = String.valueOf(p.fairySouls);
+            tx(g, fs, rx + rw - 6 - this.font.width(fs), fy, VALUE);
+        }
     }
 
     /** NEU Classic's Basic Info (BasicPage): the name on a dark strip over the model, the two weights and the net
@@ -2569,17 +2595,16 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int x = contentX + 6;
         int y = contentY + 5;
         // Class rows shrink to fit a short panel (NEU Classic's 202 px): 20 apart at full size, never under 16.
-        int classH = Math.max(16, Math.min(20, (contentH - 68) / (d.classXp().size() + 1)));
+        int classH = Math.max(16, Math.min(20, (contentH - 80) / (d.classXp().size() + 1)));
         tx(g, "Catacombs", x, y, ACCENT);
         y += 12;
         LevelTables.Level cata = LevelTables.catacombsLevel(d.catacombsXp(), true);
         bar(g, x, y, leftW - 12, new ItemStack(Items.WITHER_SKELETON_SKULL), "Catacombs", cata, mx, my, d.catacombsXp());
-        y += classH + 4;
+        y += classH + 8;
 
-        String selected = d.selectedClass().isEmpty() ? "None" : SbProfile.titleCase(d.selectedClass());
+        // the selected class is the orange band; no name beside the header (killer560, 2026-12-02)
         tx(g, "Classes", x, y, ACCENT);
-        tx(g, selected, x + leftW - 12 - this.font.width(selected), y, VALUE);
-        y += 12;
+        y += 15;
         double classSum = 0;
         for (Map.Entry<String, Long> e : d.classXp().entrySet()) {
             LevelTables.Level lvl = LevelTables.catacombsLevel(e.getValue(), true);
@@ -2591,12 +2616,14 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             bar(g, x, y, leftW - 12, classIcon(e.getKey()), name, lvl, mx, my, e.getValue());
             y += classH;
         }
-        y += 2;
+        y += 6;
         y = stat2(g, x, y, leftW - 12, "Class Average", String.format(Locale.ROOT, "%.2f", d.classXp().isEmpty() ? 0 : classSum / d.classXp().size()));
-        y = stat2(g, x, y, leftW - 12, "Secrets", commas(d.secrets()));
         y = stat2(g, x, y, leftW - 12, "Total Runs", commas(d.totalRuns()));
         if (d.totalRuns() > 0 && y + 9 <= contentY + contentH) {
-            stat2(g, x, y, leftW - 12, "Secrets / Run", String.format(Locale.ROOT, "%.2f", (double) d.secrets() / d.totalRuns()));
+            y = stat2(g, x, y, leftW - 12, "Secrets / Run", String.format(Locale.ROOT, "%.2f", (double) d.secrets() / d.totalRuns()));
+        }
+        if (y + 9 <= contentY + contentH) {
+            stat2(g, x, y, leftW - 12, "Secrets", commas(d.secrets()));
         }
 
         int rx = contentX + leftW + 6;
@@ -2609,13 +2636,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             tx(g, headers[i], cols[i], ty, ACCENT);
         }
         ty += 12;
-        int rowH = Math.max(10, Math.min(12, (contentH - 38) / 17));
+        int rowH = Math.max(10, Math.min(12, (contentH - 46) / 17));
         for (int floor = 0; floor <= 7; floor++) {
             ty = floorRow(g, cols, ty, rowH, floor == 0 ? "Entrance" : "Floor " + floor, d.normal().get(floor), floor % 2 == 0);
         }
-        ty += 4;
+        ty += 7;
         g.fill(cols[0] - 3, ty, contentX + contentW - 6, ty + 1, ACCENT);
-        ty += 3;
+        ty += 5;
         tx(g, "Master Mode", cols[0], ty, ACCENT);
         ty += rowH;
         for (int floor = 1; floor <= 7; floor++) {
@@ -2703,7 +2730,16 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         tx(g, text, x, y, ACCENT);
         dividerPending = true;
         rowAlt = 0;
+        rowStep = 11;
     }
+
+    /** {@link #stat2} with its own row step (a page that spreads its rows over the box). */
+    int stat2(GuiGraphicsExtractor g, int x, int y, int w, String label, String value, int step) {
+        return stat2(g, x, y, w, label, value) - rowStep + step;
+    }
+
+    /** The row step of {@link #stat2} (11); a page that spreads its left column sets it for that column and puts 11 back. */
+    int rowStep = 11;
 
     int stat2(GuiGraphicsExtractor g, int x, int y, int w, String label, String value) {
         if (dividerPending) {
@@ -2714,7 +2750,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.fill(x - 2, y - 1, x + w + 2, y + 10, STRIPE);
         }
         fitRow(g, x, y, w, label, DIM, value, VALUE, 0, 0);
-        return y + 11;
+        return y + rowStep;
     }
 
     /** The smallest scale any fitRow of the current frame used (the testkit reads it; reset by drawBasic). */
@@ -2831,15 +2867,31 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
         }
         // The search box: under the buttons (Default), under the selector (NEU), along the bottom (SkyBlockPV).
-        invSearch.visible = true;
-        invSearch.setX(neu ? panelX + 17 : contentX + 4);
-        invSearch.setY(neu ? panelY + 26 + 34 * 4 + 2 : contentY + contentH - (sbpv ? 16 : 18));
-        invSearch.setWidth(neu ? 100 : sbpv ? Math.min(160, contentW / 2) : navW - 8);
+        int rx = neu ? panelX + 222 : sbpv ? contentX : contentX + navW + 6;
+        int rw = neu ? PvStyleChrome.NEU_W - 226 : sbpv ? contentW : contentW - navW - 6;
+        if (neu || sbpv) {
+            invSearch.visible = true;
+            invSearch.setX(neu ? panelX + 17 : contentX + 4);
+            invSearch.setY(neu ? panelY + 26 + 34 * 4 + 2 : contentY + contentH - 16);
+            invSearch.setWidth(neu ? 100 : Math.min(160, contentW / 2));
+        } else {
+            // Default (killer560, 2026-12-02): only the views that hold many items search, and the box sits in the top
+            // row of that page, beside its Sort button / left of its page arrows, not at the bottom of the nav
+            int v = invView;
+            invSearch.visible = v == PvSearch.INVENTORY || v == PvSearch.ENDER || v == PvSearch.BACKPACKS
+                    || v == PvSearch.WARDROBE || v == PvSearch.ACCESSORIES || v == PvSearch.VAULT;
+            int left = rx + 6 + (v == PvSearch.ACCESSORIES ? 116 : 0);
+            int right = rx + rw - 6 - (v == PvSearch.WARDROBE || v == PvSearch.ACCESSORIES ? 84 : 0);
+            invSearch.setX(left);
+            invSearch.setY(contentY + 3);
+            invSearch.setWidth(Math.max(50, Math.min(150, right - left)));
+            if (!invSearch.visible) {
+                invSearch.setFocused(false);
+            }
+        }
 
         // Everything right of pv_invs' second line (x 221) is the selected inventory's.
         // SkyBlockPV: the views float on the window, no boxes.
-        int rx = neu ? panelX + 222 : sbpv ? contentX : contentX + navW + 6;
-        int rw = neu ? PvStyleChrome.NEU_W - 226 : sbpv ? contentW : contentW - navW - 6;
         if (!sbpv) {
             box(g, rx, contentY, rw, contentH);
         }
@@ -2870,7 +2922,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     drawSbpvInventory(g, inv, mx, my);
                     return;
                 }
-                tx(g, "Inventory" + found(PvSearch.INVENTORY), rx + 6, contentY + 6, ACCENT);
+                invTitle(g, "Inventory", PvSearch.INVENTORY, rx);
                 // Armor (helmet first) + equipment beside the main grid, the hotbar under it: 208 x 78 laid out once,
                 // then sized to the panel like every other grid.
                 scaled(g, rx, rw, top, bottom, 208, 78, mx, my, (lx, ly) -> {
@@ -2891,12 +2943,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
             // Tile every page/backpack in a scrollable grid of panels (like the storage overlay) instead of one page with "< 1/5 >" arrows.
             case PvSearch.ENDER -> {
-                tx(g, "Ender Chest" + found(PvSearch.ENDER), rx + 6, contentY + 6, ACCENT);
+                invTitle(g, "Ender Chest", PvSearch.ENDER, rx);
                 multiPanelGrid(g, rx, rw, top, bottom, marked(PvSearch.ENDER, numbered("Page", inv.enderChest().size())), inv.enderChest(), mx, my);
             }
             case PvSearch.BACKPACKS -> {
                 List<SbProfile.Backpack> bps = inv.backpacks();
-                tx(g, "Backpacks" + found(PvSearch.BACKPACKS), rx + 6, contentY + 6, ACCENT);
+                invTitle(g, "Backpacks", PvSearch.BACKPACKS, rx);
                 if (bps.isEmpty()) {
                     centeredIn(g, "No backpacks.", rx, rw, contentY + contentH / 2 - 4, DIM);
                     return;
@@ -2931,12 +2983,22 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     /** One container shown alone (vault, quiver, fishing bag, potion bag): its title with the match count, then its grid. */
     private void drawBag(GuiGraphicsExtractor g, String title, int view, List<ItemStack> items, String empty, int rx, int rw,
                          int top, int bottom, int mx, int my) {
-        tx(g, title + found(view), rx + 6, contentY + 6, ACCENT);
+        invTitle(g, title, view, rx);
         if (items.isEmpty()) {
             centeredIn(g, empty, rx, rw, contentY + contentH / 2 - 4, DIM);
             return;
         }
         scaled(g, rx, rw, top, bottom, 9 * 18, rowsOf(items) * 18, mx, my, (lx, ly) -> grid(g, items, 0, 0, lx, ly, -1));
+    }
+
+    /** A view's title with its match count; on Default the nav button already names the view, so only the count shows
+     *  (right of the search box). */
+    private void invTitle(GuiGraphicsExtractor g, String title, int view, int rx) {
+        if (pvStyle != ProfileViewerConfig.Style.DEFAULT) {
+            tx(g, title + found(view), rx + 6, contentY + 6, ACCENT);
+        } else if (invFind.active()) {
+            tx(g, found(view).strip(), invSearch.getX() + invSearch.getWidth() + 6, contentY + 6, ACCENT);
+        }
     }
 
     private static int rowsOf(List<ItemStack> items) { return Math.max(1, (items.size() + 8) / 9); }
@@ -3042,12 +3104,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private void pagedGrid(GuiGraphicsExtractor g, String title, List<List<ItemStack>> pages, int rx, int rw, int top,
                            int bottom, int mx, int my, int wardrobeEquipped) {
         if (pages.isEmpty()) {
-            tx(g, title, rx + 6, contentY + 6, ACCENT);
+            if (pvStyle != ProfileViewerConfig.Style.DEFAULT) tx(g, title, rx + 6, contentY + 6, ACCENT);
             centeredIn(g, "Empty.", rx, rw, contentY + contentH / 2 - 4, DIM);
             return;
         }
         invPage = Math.floorMod(invPage, pages.size());
-        pager(g, title + pageFound(PvSearch.WARDROBE), rx, rw, invPage, pages.size(), mx, my);
+        pager(g, pvStyle == ProfileViewerConfig.Style.DEFAULT ? pageFound(PvSearch.WARDROBE).strip() : title + pageFound(PvSearch.WARDROBE), rx, rw, invPage, pages.size(), mx, my);
         int equippedCol = -1;
         if (wardrobeEquipped > 0 && (wardrobeEquipped - 1) / 9 == invPage) {
             equippedCol = (wardrobeEquipped - 1) % 9;
@@ -3265,7 +3327,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     }
 
     private void pager(GuiGraphicsExtractor g, String title, int rx, int rw, int index, int count, int mx, int my) {
-        tx(g, title, rx + 24, contentY + 7, ACCENT);
+        tx(g, title, pvStyle == ProfileViewerConfig.Style.DEFAULT ? invSearch.getX() + invSearch.getWidth() + 6 : rx + 24, contentY + 7, ACCENT);
         if (count <= 1) return;
         String label = (index + 1) + " / " + count;
         int right = rx + rw - 6;
@@ -3285,6 +3347,24 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     void slot(GuiGraphicsExtractor g, int x, int y, ItemStack stack, int mx, int my, boolean highlight) {
         slotBox(g, x, y, 18, highlight ? ACCENT : 0);
         slotItem(g, x, y, stack, mx, my);
+    }
+
+    /** A slot of {@code cell} px with its item scaled to fill it (the Museum grid: "just make the icons a little bit bigger", 2026-12-02). */
+    void slotBig(GuiGraphicsExtractor g, int x, int y, int cell, ItemStack stack, int mx, int my) {
+        slotBox(g, x, y, cell, 0);
+        if (stack.isEmpty()) return;
+        float sc = (cell - 4) / 16f;
+        rarity(g, stack, x + 2, y + 2);
+        g.pose().pushMatrix();
+        g.pose().translate(x + 2, y + 2);
+        g.pose().scale(sc, sc);
+        g.item(stack, 0, 0);
+        g.itemDecorations(this.font, stack, 0, 0);
+        g.pose().popMatrix();
+        if (inside(mx, my, x, y, cell, cell) && !dropdownOpen) {
+            g.fill(x + 1, y + 1, x + cell - 1, y + cell - 1, MenuStyle.alpha(MenuStyle.TXT, 0x40));
+            pendingItemTooltip = stack;
+        }
     }
 
     /** The item of an 18 px slot at x, y, without the cell (the page textures paint their own). */
@@ -3342,7 +3422,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         if (p.pets.isEmpty()) {
             centeredIn(g, "No pets.", gx, gw, contentY + contentH / 2 - 4, DIM);
         }
-        int cell = 20;
+        int cell = 28; // killer560, 2026-12-02: "scale everything up a bit. They're all too small" (was 20)
         int cols = Math.max(1, (gw - 12) / cell);
         int visibleRows = Math.max(1, (contentH - 22) / cell);
         int totalRows = (p.pets.size() + cols - 1) / cols;
@@ -3361,7 +3441,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             if (pet == pinnedPet) {
                 g.outline(x, y, cell, cell, MenuStyle.TXT);
             }
-            g.item(pet.icon(), x + 2, y + 2);
+            g.pose().pushMatrix();
+            g.pose().translate(x + 2, y + 2);
+            g.pose().scale(1.5f, 1.5f);
+            g.item(pet.icon(), 0, 0);
+            g.pose().popMatrix();
             boolean hover = inside(mx, my, x, y, cell, cell) && !dropdownOpen;
             if (hover) {
                 hovered = pet;

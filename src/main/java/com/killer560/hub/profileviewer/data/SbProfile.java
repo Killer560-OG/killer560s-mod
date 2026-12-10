@@ -39,9 +39,13 @@ public final class SbProfile {
     public final int sbLevelProgress;
     public final int fairySouls;
     public final double purse;
-    /** -1 when the Banking API is off. */
+    /** -1 when Hypixel sent no profile bank (solo profiles never carry one; a co-op one only with the Banking API on). */
     public final double bank;
+    /** The member's own bank ({@code profile.bank_account}), -1 when Hypixel sent none. */
     public final double personalBank;
+
+    /** Whether Hypixel sent any bank number; false means "not shared", not proof the API is off. */
+    public boolean bankShared() { return bank >= 0 || personalBank >= 0; }
     public final double motes;
 
     /** null when the Skills API is off. */
@@ -169,7 +173,8 @@ public final class SbProfile {
         motes = num(path(memberObj, "currencies.motes_purse"));
         JsonElement bankEl = path(profile, "banking.balance");
         bank = bankEl == null ? -1 : num(bankEl);
-        personalBank = num(path(memberObj, "profile.bank_account"));
+        JsonElement personalEl = path(memberObj, "profile.bank_account");
+        personalBank = personalEl == null ? -1 : num(personalEl);
         List<BankTx> txs = new ArrayList<>();
         JsonElement txEl = path(profile, "banking.transactions");
         if (txEl != null && txEl.isJsonArray()) {

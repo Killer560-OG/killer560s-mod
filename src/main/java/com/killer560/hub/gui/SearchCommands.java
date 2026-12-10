@@ -53,7 +53,7 @@ public final class SearchCommands {
             Map.entry("bazaarflip", "BazaarFlipTab"),
             Map.entry("bzscan", "BazaarFlipTab"),
             Map.entry("croesus", "CroesusTab"),
-            Map.entry("profit", "ExperimentsTab"),
+            Map.entry("profit", "ProfitTrackerTab"),
             Map.entry("breakeraura", "BreakerAuraTab"),
             Map.entry("k", "LegitGfsTab"),
             Map.entry("luck", "LuckTab"),

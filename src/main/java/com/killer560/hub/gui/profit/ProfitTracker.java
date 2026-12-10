@@ -22,8 +22,6 @@ public enum ProfitTracker {
     /** Coins per hour per floor from the run history and the Croesus claims. */
     FLOORS("Best Floor To Farm", "Coins per hour for each floor", List.of("floors", "bestfloor")),
     EXPERIMENTS("Experimentation Table", "Superpairs, Chronomatron, Ultrasequencer", List.of("etable", "experiments")),
-    /** How Lucky Are You: drops against the odds; also {@code /luck}. */
-    LUCK("How Lucky Are You", "Drops against the odds: chests, slayers, dyes", List.of("luck", "rng")),
     /** Cheat build only: javac folds each choice, so a legit jar's copy has an empty name and no words. */
     BAZAAR_FLIP(com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? "Bazaar Flipper" : "",
             com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? "Bazaar instant buys sold to the NPC" : "",

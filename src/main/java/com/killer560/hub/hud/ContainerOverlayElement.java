@@ -33,6 +33,8 @@ public final class ContainerOverlayElement implements HudElement {
     private volatile java.util.function.Supplier<int[]> previewSize;
     private volatile boolean drawn;
     private boolean clamp;
+    /** A sibling whose saved position this element starts from until it is dragged itself (Chest Value's two boxes). */
+    private ContainerOverlayElement startFrom;
     private int drawnX;
     private int drawnY;
     private float drawnScale = 1f;
@@ -120,6 +122,18 @@ public final class ContainerOverlayElement implements HudElement {
     @Override
     public int defaultY() {
         return autoY;
+    }
+
+    /** Until this element has its own saved position it takes {@code other}'s (clamped as that one is): nothing jumps when one box becomes two. */
+    public ContainerOverlayElement startFrom(ContainerOverlayElement other) {
+        this.startFrom = other;
+        return this;
+    }
+
+    @Override
+    public int[] layoutPosition() {
+        HudConfig cfg = startFrom == null ? null : HudConfig.getInstance();
+        return cfg != null && !cfg.hasPosition(id) && cfg.hasPosition(startFrom.id) ? HudElementRegistry.ownPosition(startFrom) : null;
     }
 
     /** Keeps the whole box on screen when drawn (a saved spot from a bigger window cannot hang off an edge). */

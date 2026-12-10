@@ -42,10 +42,41 @@ public final class ProfileViewerFeature {
         ProfileViewerConfig.getInstance();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ProfileViewerFeature.tick", ProfileViewerFeature::tick));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(command("pv"));
-            // (/pv is the only command)
+            active = dispatcher;
+            // Off: no node at all, so another mod's /pv (or the server's) is not merged into ours.
+            if (ProfileViewerConfig.getInstance().isEnabled()) dispatcher.register(command("pv"));
         });
     }
+
+    /** The dispatcher the last registration callback saw (this world's). */
+    private static volatile com.mojang.brigadier.CommandDispatcher<FabricClientCommandSource> active;
+
+    /** Puts our /pv node into, or takes it out of, the live dispatcher to match the switch (called when it is flipped). */
+    public static void syncCommand() {
+        var d = active;
+        if (d == null) return;
+        var node = d.getRoot().getChild("pv");
+        boolean ours = node != null && node.getCommand() == OPEN_SELF;
+        if (ProfileViewerConfig.getInstance().isEnabled()) {
+            if (!ours) d.register(command("pv")); // merges with another mod's /pv node when there is one
+            return;
+        }
+        if (!ours) return; // not ours (another mod's /pv): leave it
+        try {
+            for (String field : new String[]{"children", "literals"}) {
+                java.lang.reflect.Field f = com.mojang.brigadier.tree.CommandNode.class.getDeclaredField(field);
+                f.setAccessible(true);
+                ((java.util.Map<?, ?>) f.get(d.getRoot())).remove("pv");
+            }
+        } catch (ReflectiveOperationException e) {
+            com.killer560.hub.util.ModLog.get("killer560smod-profileviewer").warn("Could not remove /pv from the dispatcher", e);
+        }
+    }
+
+    private static final com.mojang.brigadier.Command<FabricClientCommandSource> OPEN_SELF = ctx -> {
+        openDeferred(self());
+        return 1;
+    };
 
     private static LiteralArgumentBuilder<FabricClientCommandSource> command(String literal) {
         SuggestionProvider<FabricClientCommandSource> players = (context, builder) -> {
@@ -64,11 +95,7 @@ public final class ProfileViewerFeature {
             return builder.buildFuture();
         };
         return ClientCommands.literal(literal)
-                .requires(src -> ProfileViewerConfig.getInstance().isPvCommand())
-                .executes(ctx -> {
-                    openDeferred(self());
-                    return 1;
-                })
+                .executes(OPEN_SELF)
                 .then(ClientCommands.argument("player", StringArgumentType.word())
                         .suggests(players)
                         .executes(ctx -> {
@@ -116,7 +143,7 @@ public final class ProfileViewerFeature {
     private static void tick(Minecraft client) {
         if (client.player != null) PvReminders.tick();
         int code = ProfileViewerConfig.getInstance().getOpenKeyCode();
-        if (code == com.killer560.hub.util.KeyUtil.NONE || client.player == null || client.getWindow() == null) {
+        if (!ProfileViewerConfig.getInstance().isEnabled() || code == com.killer560.hub.util.KeyUtil.NONE || client.player == null || client.getWindow() == null) {
             keyWasDown = false;
             return;
         }

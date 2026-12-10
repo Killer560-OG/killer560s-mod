@@ -467,7 +467,7 @@ final class ExtraPages {
         int sel = nav(g, names, s.contentX + 4, s.contentY + 4, navW - 8, mx, my);
         int totalMaxed = collTotalMaxed;
         int totalCount = collTotalCount;
-        int ny = s.contentY + 8 + names.length * 19;
+        int ny = s.contentY + 16 + names.length * 19;
         tx(g, "Maxed", s.contentX + 6, ny, DIM);
         ny += 10;
         tx(g, totalMaxed + " / " + totalCount, s.contentX + 6, ny, totalMaxed == totalCount ? MAXED : VALUE);
@@ -477,19 +477,21 @@ final class ExtraPages {
         int rw = s.contentW - navW - 6;
         s.box(g, rx, s.contentY, rw, s.contentH);
         int maxed = collMaxedPerCat[Math.min(sel, collMaxedPerCat.length - 1)];
-        title(g, cat.name(), rx + 6, s.contentY + 5);
-        rightText(g, "Maxed " + maxed + " / " + cat.items().size(), rx + rw - 8, s.contentY + 5, VALUE);
+        // the category is named by the list on the left (killer560, 2026-12-02): only its count here
+        rightText(g, "Maxed " + maxed + " / " + cat.items().size(), rx + rw - 12, s.contentY + 5, VALUE);
 
         int rowH = 22;
-        int top = s.contentY + 18;
-        int visible = Math.max(1, (s.contentH - 22) / rowH);
+        int top = s.contentY + 26;
+        int bottom = s.contentY + s.contentH - 3;
+        int visible = Math.max(1, (bottom - top) / rowH); // whole rows; the next one is drawn clipped at the edge
         int rows = (cat.items().size() + 1) / 2;
         int scroll = clampScroll(rows, visible);
-        int colW = (rw - 20) / 2;
+        int colW = (rw - 30) / 2;
         collRowTexts.clear();
+        g.enableScissor(rx, top - 2, rx + rw, bottom);
         for (int i = scroll * 2; i < cat.items().size(); i++) {
             int row = i / 2 - scroll;
-            if (row >= visible) break;
+            if (top + row * rowH >= bottom) break;
             ExtraTables.CollectionItem it = cat.items().get(i);
             int x = rx + 6 + (i % 2) * (colW + 6);
             int y = top + row * rowH;
@@ -525,7 +527,8 @@ final class ExtraPages {
                 tip(t);
             }
         }
-        scrollbar(g, rx + rw - 5, top, visible * rowH, rows, visible);
+        g.disableScissor();
+        scrollbar(g, rx + rw - 5, s.contentY + 3, s.contentH - 6, rows, visible);
     }
 
 
@@ -538,9 +541,13 @@ final class ExtraPages {
     private static final long[] ROCK_BRACKETS = {2500, 7500, 20000, 100000, 250000};
     private static final String[] ROCK_RARITIES = {"Common", "Uncommon", "Rare", "Epic", "Legendary"};
 
+    /** The profile whose Mining / Foraging page is being drawn (the tree reads its skill_tree). */
+    private SbProfile treeProfile;
+
     private void drawMining(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ProfileExtras ex = extras(g, p);
         if (ex == null) return;
+        treeProfile = p;
         if (s.neuPage()) {
             drawNeuMining(g, ex, mx, my);
             return;
@@ -646,10 +653,10 @@ final class ExtraPages {
         long[] table = ExtraTables.tableLongs(ExtraTables.bundled().get("hotm_levels"));
         LevelTables.Level lvl = thresholdLevel(table, m.hotmXp());
         s.bar(g, x, y, w, new ItemStack(Items.DIAMOND_PICKAXE), "Heart of the Mountain", lvl, mx, my, m.hotmXp());
-        y += 22;
+        y += 32;
         title(g, "Powder", x, y);
         rightText(g, "Available / Total", x + w, y, DIM);
-        y += 11;
+        y += 14;
         String[] names = {"Mithril", "Gemstone", "Glacite"};
         int[] colors = {0xFF00AA00, 0xFFFF55FF, 0xFF55FFFF};
         for (int i = 0; i < 3; i++) {
@@ -659,9 +666,9 @@ final class ExtraPages {
                 tip(List.of(line(names[i] + " Powder", colors[i]), line("Available: " + commas(m.powderAvailable()[i]), TEXT),
                         line("Total: " + commas(m.powderTotal()[i]), TEXT)));
             }
-            y += 10;
+            y += 13;
         }
-        y += 4;
+        y += 10;
         int runs = Integer.MAX_VALUE;
         for (int i = 0; i < 5; i++) {
             ProfileExtras.Crystal c = m.crystals().get(CRYSTALS[i]);
@@ -677,9 +684,9 @@ final class ExtraPages {
         if (m.selectedAbility() != null && !m.selectedAbility().isEmpty()) {
             y = s.stat2(g, x, y, w, "Ability", f().plainSubstrByWidth(SbProfile.titleCase(m.selectedAbility()), 90));
         }
-        y += 4;
+        y += 10;
         title(g, "Forge", x, y);
-        y += 11;
+        y += 14;
         if (m.forge().isEmpty()) {
             tx(g, "Empty", x, y, DIM);
         }
@@ -716,8 +723,12 @@ final class ExtraPages {
             }
         }
         int tx0 = rx + 6 + w + 12, treeTop = s.contentY + 5;
+        SbpvPages.Tree tree = treeProfile == null ? null : SbpvPages.skillTree(treeProfile, 0);
+        if (tree != null) {
+            HotmTree.drawGrid(s, g, tree, tx0, treeTop, rx + rw - 6 - tx0, s.contentY + s.contentH - 4 - treeTop, mx, my);
+            return;
+        }
         title(g, "Perks", tx0, treeTop);
-        rightText(g, String.valueOf(m.nodes().size()), rx + rw - 6, treeTop, VALUE);
         HotmTree.draw(s, g, m.nodes(), m.selectedAbility(), lvl.level(), tx0, treeTop + 11, rx + rw - 6 - tx0,
                 s.contentY + s.contentH - 4 - treeTop - 11, mx, my);
     }
@@ -782,24 +793,26 @@ final class ExtraPages {
         int x = rx + 6;
         int w = (rw - 24) / 2;
         int y = s.contentY + 5;
+        JsonObject fossils = ExtraTables.section("fossils");
+        // one row step for both columns: the fossil list sets it so the page fills its box (10 to 16 px)
+        int step = Math.max(10, Math.min(16, (s.contentH - 10 - 12) / Math.max(1, fossils.size() + 1)));
         title(g, "Glacite Tunnels", x, y);
-        y += 12;
-        y = s.stat2(g, x, y, w, "Mineshafts Entered", commas(m.mineshafts()));
-        y = s.stat2(g, x, y, w, "Corpse Milestone", corpseMilestone(m.corpses()) + " / " + corpseMilestones().size());
-        y += 4;
+        y += step + 2;
+        y = s.stat2(g, x, y, w, "Mineshafts Entered", commas(m.mineshafts()), step);
+        y = s.stat2(g, x, y, w, "Corpse Milestone", corpseMilestone(m.corpses()) + " / " + corpseMilestones().size(), step);
+        y += step / 2;
         title(g, "Corpses Looted", x, y);
-        y += 11;
+        y += step + 1;
         for (String corpse : List.of("lapis", "umber", "tungsten", "vanguard")) {
-            y = s.stat2(g, x, y, w, SbProfile.titleCase(corpse), commas(m.corpses().getOrDefault(corpse, 0)));
+            y = s.stat2(g, x, y, w, SbProfile.titleCase(corpse), commas(m.corpses().getOrDefault(corpse, 0)), step);
         }
 
         int fx = x + w + 12;
         int fy = s.contentY + 5;
-        JsonObject fossils = ExtraTables.section("fossils");
         Set<String> donated = new LinkedHashSet<>(m.fossils());
         title(g, "Fossils", fx, fy);
         rightText(g, donated.size() + " / " + fossils.size(), fx + w, fy, VALUE);
-        fy += 12;
+        fy += step + 2;
         for (Map.Entry<String, JsonElement> e : fossils.entrySet()) {
             JsonObject fo = e.getValue().isJsonObject() ? e.getValue().getAsJsonObject() : new JsonObject();
             boolean have = donated.contains(e.getKey());
@@ -809,7 +822,7 @@ final class ExtraPages {
             if (hover(mx, my, fx, fy, w, 10) && fo.has("pet")) {
                 tip(List.of(line(name, VALUE), line("Pet: " + SbProfile.titleCase(fo.get("pet").getAsString()), DIM)));
             }
-            fy += 10;
+            fy += step;
         }
     }
 
@@ -817,6 +830,7 @@ final class ExtraPages {
     void drawForagingTree(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ProfileExtras ex = extras(g, p);
         if (ex == null) return;
+        treeProfile = p;
         int rw = s.contentW - 30;
         s.box(g, s.contentX, s.contentY, rw, s.contentH);
         drawForaging(g, ex.foraging, s.contentX, rw, mx, my);
@@ -833,10 +847,10 @@ final class ExtraPages {
         long[] table = ExtraTables.tableLongs(ExtraTables.bundled().get("hotf_levels"));
         LevelTables.Level lvl = thresholdLevel(table, fo.hotfXp());
         s.bar(g, x, y, w, new ItemStack(Items.OAK_SAPLING), "Heart of the Forest", lvl, mx, my, fo.hotfXp());
-        y += 22;
+        y += 32;
         title(g, "Whispers", x, y);
         rightText(g, "Available / Total", x + w, y, DIM);
-        y += 11;
+        y += 14;
         y = s.stat2(g, x, y, w, "Forest", shorten(fo.forestAvailable()) + " / " + shorten(fo.forestTotal()));
         y = s.stat2(g, x, y, w, "Desert", shorten(fo.desertAvailable()) + " / " + shorten(fo.desertTotal()));
         if (!fo.treeGifts().isEmpty()) {
@@ -848,9 +862,32 @@ final class ExtraPages {
             }
         }
         int cx = rx + 6 + w + 12;
+        SbpvPages.Tree tree = treeProfile == null || s.neuPage() ? null : SbpvPages.skillTree(treeProfile, 1);
+        if (tree != null) {
+            HotmTree.drawGrid(s, g, tree, cx, s.contentY + 5, rx + rw - 6 - cx, s.contentH - 9, mx, my);
+            return;
+        }
         perkList(g, "Perks", fo.nodes(), cx, s.contentY + 5, rx + rw - 6 - cx, mx, my);
     }
 
+
+    /** Grid rows of a bestiary category: the mobs {@code cols} to a row, plus a name row at the start of each sub category. */
+    private static int bestiaryRows(ExtraTables.BestiaryCategory cat, int cols) {
+        int rows = 0, col = 0;
+        String group = null;
+        for (ExtraTables.BestiaryFamily f : cat.families()) {
+            if (f.group() != null && !f.group().equals(group)) {
+                group = f.group();
+                rows += (col > 0 ? 1 : 0) + 1;
+                col = 0;
+            }
+            if (++col == cols) {
+                col = 0;
+                rows++;
+            }
+        }
+        return rows + (col > 0 ? 1 : 0);
+    }
 
     private void drawBestiary(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ProfileExtras ex = extras(g, p);
@@ -901,15 +938,32 @@ final class ExtraPages {
         int cols = Math.max(1, (rw - 16) / cell);
         int top = s.contentY + 29;
         int visible = Math.max(1, (s.contentH - 33) / cell);
-        int rows = (cat.families().size() + cols - 1) / cols;
+        int rows = bestiaryRows(cat, cols);
         int scroll = clampScroll(rows, visible);
         int startX = rx + (rw - cols * cell) / 2;
-        for (int i = scroll * cols; i < cat.families().size(); i++) {
-            int row = i / cols - scroll;
-            if (row >= visible) break;
+        // Fishing and Critter Safari split into their sub categories (Water, Lava, Winter...): a name row, then that group's mobs
+        int row = 0, col = 0;
+        String group = null;
+        for (int i = 0; i < cat.families().size(); i++) {
             ExtraTables.BestiaryFamily fam = cat.families().get(i);
-            int ix = startX + (i % cols) * cell;
-            int iy = top + row * cell;
+            if (fam.group() != null && !fam.group().equals(group)) {
+                group = fam.group();
+                row += col > 0 ? 1 : 0;
+                col = 0;
+                if (row >= scroll && row - scroll < visible) {
+                    tx(g, group, startX + 2, top + (row - scroll) * cell + 6, ACCENT);
+                }
+                row++;
+            }
+            int ix = startX + col * cell;
+            int iy = top + (row - scroll) * cell;
+            int shown = row - scroll;
+            if (++col == cols) {
+                col = 0;
+                row++;
+            }
+            if (shown < 0) continue;
+            if (shown >= visible) break;
             long k = familyKills(ex, fam);
             int[] tiers = fam.tiers();
             int tier = countAtOrBelow(tiers, k);
@@ -1376,18 +1430,19 @@ final class ExtraPages {
             center(g, "Nothing donated.", rx, rw, DIM);
             return;
         }
-        int cols = Math.max(1, (rw - 16) / 18);
+        int cell = 26;
+        int cols = Math.max(1, (rw - 16) / cell);
         int top = s.contentY + 18;
-        int visible = Math.max(1, (s.contentH - 22) / 18);
+        int visible = Math.max(1, (s.contentH - 22) / cell);
         int rows = (stacks.size() + cols - 1) / cols;
         int scroll = clampScroll(rows, visible);
-        int startX = rx + (rw - cols * 18) / 2;
+        int startX = rx + (rw - cols * cell) / 2;
         for (int i = scroll * cols; i < stacks.size(); i++) {
             int row = i / cols - scroll;
             if (row >= visible) break;
-            s.slot(g, startX + (i % cols) * 18, top + row * 18, stacks.get(i), mx, my, false);
+            s.slotBig(g, startX + (i % cols) * cell, top + row * cell, cell, stacks.get(i), mx, my);
         }
-        scrollbar(g, rx + rw - 5, top, visible * 18, rows, visible);
+        scrollbar(g, rx + rw - 5, top, visible * cell, rows, visible);
     }
 
     private static final String[] NEU_MUSEUM_CATS = {"weapons", "armor", "rarities", "special"};
@@ -1658,30 +1713,31 @@ final class ExtraPages {
         JsonObject tables = ExtraTables.section("rift");
         if (view == 0) {
             int x = rx + 6;
-            int w = 170;
-            int y = s.contentY + 5;
+            int w = Math.max(170, (rw - 26) / 2);
+            int step = 16; // "most of the stuff is just a little bit small" (2026-12-02): rows spread over the box
+            int y = s.contentY + 7;
             title(g, "Information", x, y);
-            y += 12;
-            y = s.stat2(g, x, y, w, "Motes", commas(r.motes()));
-            y = s.stat2(g, x, y, w, "Lifetime Motes", commas(r.lifetimeMotes()));
-            y = s.stat2(g, x, y, w, "Visits", commas(r.visits()));
-            y = s.stat2(g, x, y, w, "Time Sitting", duration(r.secondsSitting()));
+            y += step + 2;
+            y = s.stat2(g, x, y, w, "Motes", commas(r.motes()), step);
+            y = s.stat2(g, x, y, w, "Lifetime Motes", commas(r.lifetimeMotes()), step);
+            y = s.stat2(g, x, y, w, "Visits", commas(r.visits()), step);
+            y = s.stat2(g, x, y, w, "Time Sitting", duration(r.secondsSitting()), step);
             int souls = tables.has("enigma_souls") ? tables.get("enigma_souls").getAsInt() : 52;
-            y = s.stat2(g, x, y, w, "Enigma Souls", r.souls().size() + " / " + souls);
+            y = s.stat2(g, x, y, w, "Enigma Souls", r.souls().size() + " / " + souls, step);
             List<String> cats = ExtraTables.tableStrings(tables.get("montezuma"));
-            y = listStat(g, x, y, w, "Montezuma Cats", r.cats(), cats, "Missing", mx, my);
+            y = listStat(g, x, y, w, "Montezuma Cats", r.cats(), cats, "Missing", step, mx, my);
             List<String> eyes = ExtraTables.tableStrings(tables.get("eyes"));
-            y = listStat(g, x, y, w, "Unlocked Eyes", r.eyes(), eyes, "Locked", mx, my);
+            y = listStat(g, x, y, w, "Unlocked Eyes", r.eyes(), eyes, "Locked", step, mx, my);
             int grub = tables.has("grubber_max") ? tables.get("grubber_max").getAsInt() : 5;
-            s.stat2(g, x, y, w, "Grubber Stacks", r.grubberStacks() + " / " + grub);
+            s.stat2(g, x, y, w, "Grubber Stacks", r.grubberStacks() + " / " + grub, step);
 
             int tx = x + w + 14;
             int tw = rx + rw - 6 - tx;
-            int ty = s.contentY + 5;
+            int ty = s.contentY + 7;
             com.google.gson.JsonArray trophies = tables.has("trophies") ? tables.getAsJsonArray("trophies") : new com.google.gson.JsonArray();
             title(g, "Timecharms", tx, ty);
             rightText(g, r.trophies().size() + " / " + trophies.size(), tx + tw, ty, VALUE);
-            ty += 12;
+            ty += 18;
             for (JsonElement el : trophies) {
                 JsonObject t = el.getAsJsonObject();
                 String id = t.get("id").getAsString();
@@ -1692,13 +1748,17 @@ final class ExtraPages {
                         got = tr;
                     }
                 }
-                g.item(new ItemStack(got != null ? Items.CLOCK : McItems.GRAY_DYE), tx, ty);
-                tx(g, f().plainSubstrByWidth(name, tw - 20), tx + 19, ty + 4, got != null ? TEXT : DIM);
-                if (hover(mx, my, tx, ty, tw, 17)) {
+                g.pose().pushMatrix();
+                g.pose().translate(tx, ty);
+                g.pose().scale(1.25f, 1.25f);
+                g.item(new ItemStack(got != null ? Items.CLOCK : McItems.GRAY_DYE), 0, 0);
+                g.pose().popMatrix();
+                tx(g, f().plainSubstrByWidth(name, tw - 26), tx + 25, ty + 6, got != null ? TEXT : DIM);
+                if (hover(mx, my, tx, ty, tw, 21)) {
                     tip(got == null ? List.of(line(name, DIM), line("Not found", BAD))
                             : List.of(line(name, VALUE), line("Found after " + got.visits() + " visits", TEXT), line(dateTime(got.timestamp()), DIM)));
                 }
-                ty += 18;
+                ty += 23;
             }
             return;
         }
@@ -1719,7 +1779,6 @@ final class ExtraPages {
         int gridX = rx + (rw - 9 * 18) / 2;
         int top = s.contentY + 22;
         if (view == 1) {
-            title(g, "Rift Inventory", rx + 6, s.contentY + 6);
             int sideX = rx + 8;
             for (int i = 0; i < 4; i++) {
                 s.slot(g, sideX, top + i * 18, inv.armor().size() == 4 ? inv.armor().get(3 - i) : ItemStack.EMPTY, mx, my, false);
@@ -1734,19 +1793,18 @@ final class ExtraPages {
             }
         } else {
             if (inv.enderChest().isEmpty()) {
-                title(g, "Rift Ender Chest", rx + 6, s.contentY + 6);
                 center(g, "Empty.", rx, rw, DIM);
                 return;
             }
-            int idx = pager(g, "Rift Ender Chest", rx, s.contentY + 1, rw, inv.enderChest().size(), mx, my);
+            int idx = pager(g, "", rx, s.contentY + 1, rw, inv.enderChest().size(), mx, my);
             s.grid(g, inv.enderChest().get(idx), gridX, top, mx, my, -1);
         }
     }
 
     private int listStat(GuiGraphicsExtractor g, int x, int y, int w, String label, List<String> have, List<String> all,
-                         String missingLabel, int mx, int my) {
+                         String missingLabel, int step, int mx, int my) {
         int ly = y;
-        y = s.stat2(g, x, y, w, label, have.size() + " / " + all.size());
+        y = s.stat2(g, x, y, w, label, have.size() + " / " + all.size(), step);
         if (hover(mx, my, x, ly, w, 10)) {
             List<Component> t = new ArrayList<>();
             List<String> missing = new ArrayList<>();
@@ -1894,14 +1952,15 @@ final class ExtraPages {
         s.box(g, s.contentX, s.contentY, lw, s.contentH);
         int x = s.contentX + 6;
         int w = lw - 12;
-        int y = s.contentY + 5;
+        int y = s.contentY + 6;
+        s.rowStep = 15; // the left column spread over its box (2026-12-02: "a little bit more split so it looks better")
         title(g, "Garden", x, y);
-        y += 12;
+        y += 16;
         if (garden != null) {
             long xp = (long) SbProfile.num(garden.get("garden_experience"));
             long[] levels = ExtraTables.tableCumulative(gardenTables.get("garden_level"));
             s.bar(g, x, y, w, new ItemStack(Items.SUNFLOWER), "Garden Level", thresholdLevel(levels, xp), mx, my, xp);
-            y += 21;
+            y += 28;
             JsonObject comm = SbProfile.asObj(garden.get("commission_data"));
             y = s.stat2(g, x, y, w, "Visitors Served", commas(comm == null ? 0 : SbProfile.num(comm.get("unique_npcs_served"))));
             y = s.stat2(g, x, y, w, "Offers Accepted", commas(comm == null ? 0 : SbProfile.num(comm.get("total_completed"))));
@@ -1933,9 +1992,9 @@ final class ExtraPages {
         y = s.stat2(g, x, y, w, "Brass", commas(fa.copper()));
         int larvaMax = gardenTables.has("max_larva_consumed") ? gardenTables.get("max_larva_consumed").getAsInt() : 5;
         y = s.stat2(g, x, y, w, "Larva Consumed", fa.larvaConsumed() + " / " + larvaMax);
-        y += 4;
-        title(g, "Jacob's Contests", x, y);
         y += 12;
+        title(g, "Jacob's Contests", x, y);
+        y += 16;
         if (!fa.present()) {
             tx(g, "No contest data", x, y, DIM);
         } else {
@@ -1959,6 +2018,7 @@ final class ExtraPages {
             y = s.stat2(g, x, y, w, "Farming Level Cap", fa.levelCapPerk() + " / 10");
             s.stat2(g, x, y, w, "Personal Bests", fa.personalBestsPerk() ? "Unlocked" : "Locked");
         }
+        s.rowStep = 11;
 
         // Crops table
         int rx = s.contentX + lw + 6;
@@ -2115,9 +2175,10 @@ final class ExtraPages {
         s.box(g, s.contentX, s.contentY, lw, s.contentH);
         int x = s.contentX + 6;
         int w = lw - 12;
-        int y = s.contentY + 5;
+        int y = s.contentY + 6;
+        s.rowStep = 16; // spread the left column
         title(g, view == NetworthView.ALL ? "Networth (estimate)" : "Networth (" + view.label.toLowerCase(Locale.ROOT) + ")", x, y);
-        y += 13;
+        y += 17;
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.pose().scale(1.5f, 1.5f);
@@ -2126,14 +2187,14 @@ final class ExtraPages {
         if (hover(mx, my, x, y, w, 13)) {
             tip(List.of(line(commas(r.total(view)) + " coins", VALUE)));
         }
-        y += 18;
+        y += 24;
         s.button(g, x, y, w, 14, "Showing: " + view.label, mx, my, view != NetworthView.ALL, () -> stepNetworth(cfgNw, 1), () -> stepNetworth(cfgNw, -1));
         if (hover(mx, my, x, y, w, 14)) {
             tip(List.of(line("Click for the next total, right click for the previous", DIM),
                     line("All Value: everything. Non-Cosmetic: without pet skins, armor skins, dyes, runes", DIM),
                     line("Non-Soulbound: only what can be traded, without soulbound items and the Museum", DIM)));
         }
-        y += 18;
+        y += 24;
         y = s.stat2(g, x, y, w, "All Value", shorten(r.total()));
         y = s.stat2(g, x, y, w, "Non-Cosmetic", shorten(r.totalNonCosmetic()));
         y = s.stat2(g, x, y, w, "Non-Soulbound", shorten(r.totalNonSoulbound()));
@@ -2145,9 +2206,10 @@ final class ExtraPages {
                     line("Average BIN: the 3 day average lowest BIN, same additions", DIM),
                     line("NPC Sell: the coins an NPC pays for the item itself, nothing added", DIM)));
         }
-        y += 18;
+        y += 24;
         y = s.stat2(g, x, y, w, "Museum", r.museumIncluded() ? "Included" : "Not included");
         s.stat2(g, x, y, w, "Inventory API", p.inventoryApi ? "On" : "Off");
+        s.rowStep = 11;
 
         int rx = s.contentX + lw + 6;
         int rw = s.contentW - lw - 6;

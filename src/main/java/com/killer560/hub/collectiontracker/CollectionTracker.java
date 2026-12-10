@@ -343,7 +343,7 @@ public final class CollectionTracker {
 
     private static void maybeFetchApi(Minecraft client) {
         long now = System.currentTimeMillis();
-        if (!ProfileViewerApi.quietOk() || apiInFlight || now - apiAt < API_REFRESH_MS || now - apiTriedAt < API_RETRY_MS) return;
+        if (apiInFlight || now - apiAt < API_REFRESH_MS || now - apiTriedAt < API_RETRY_MS) return;
         apiTriedAt = now;
         UUID self;
         try {

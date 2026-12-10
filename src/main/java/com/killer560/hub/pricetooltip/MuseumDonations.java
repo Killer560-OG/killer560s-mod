@@ -46,7 +46,7 @@ public final class MuseumDonations {
 
     private static void maybeFetch() {
         long now = System.currentTimeMillis();
-        if (!ProfileViewerApi.quietOk() || now - fetchedAt < REFRESH_MS || now - attemptAt < RETRY_MS || !inFlight.compareAndSet(false, true)) return;
+        if (now - fetchedAt < REFRESH_MS || now - attemptAt < RETRY_MS || !inFlight.compareAndSet(false, true)) return;
         attemptAt = now;
         UUID self;
         try {
