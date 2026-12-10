@@ -35,7 +35,6 @@
       "autosecret/TourPlanner",
       "autopuzzles/FreeCam",
       "autopuzzles/AutoPuzzleUtil",
-      "gui/CapeDesignerScreen",
       "gui/profit/BazaarFlipProfitScreen",
       "gui/profit/BestFloorProfitScreen",
       "gui/profit/ExperimentsProfitScreen",

@@ -354,7 +354,6 @@ public final class ProfileManager {
         Runnable[] loaders = {
                 com.killer560.hub.util.CorrectionAlarmConfig::load,
                 com.killer560.hub.macrostop.MacroStopConfig::load,
-                com.killer560.hub.termism.TermismConfig::load,
                 com.killer560.hub.bugreport.BugReportConfig::load,
                 com.killer560.hub.banreport.BanReportConfig::load,
                 com.killer560.hub.crashreport.CrashReportConfig::load,
@@ -391,6 +390,7 @@ public final class ProfileManager {
      *  where the array is built, so a jar without legacy never runs this. */
     private static Runnable[] legacyLoaders() {
         return new Runnable[]{
+                com.killer560.hub.termism.TermismConfig::load,
                 com.killer560.hub.abilitykeybinds.AbilityKeybindsConfig::load,
                 com.killer560.hub.autokick.AutoKickConfig::load,
                 com.killer560.hub.autoclosechest.AutoCloseChestConfig::load,
@@ -412,15 +412,12 @@ public final class ProfileManager {
                 com.killer560.hub.clicksound.SoundEffectConfig::load,
                 com.killer560.hub.sounddisabler.SoundDisablerConfig::load,
                 com.killer560.hub.collectiontracker.CollectionTrackerConfig::load,
-                com.killer560.hub.trail.TrailConfig::load,
-                com.killer560.hub.trail.RibbonTrailConfig::load,
                 com.killer560.hub.social.BestFriendsConfig::load,
                 com.killer560.hub.social.FriendsListConfig::load,
                 com.killer560.hub.petwheel.PetWheelConfig::load,
                 com.killer560.hub.auction.AuctionConfig::load,
                 com.killer560.hub.auction.AuctionHouseConfig::load,
                 com.killer560.hub.bazaar.BazaarConfig::load,
-                com.killer560.hub.supporters.SupportersConfig::load,
                 com.killer560.hub.spotify.SongShareConfig::load,
                 com.killer560.hub.commandshortcuts.CommandShortcutsConfig::load,
                 com.killer560.hub.autojoinskyblock.AutoJoinSkyblockConfig::load,
@@ -482,7 +479,6 @@ public final class ProfileManager {
                 com.killer560.hub.fastleap.I4LeapConfig::load,
                 com.killer560.hub.fullbright.FullbrightConfig::load,
                 com.killer560.hub.gifplayer.GifPlayerConfig::load,
-                com.killer560.hub.helditem.HeldItemConfig::load,
                 com.killer560.hub.i4sensors.I4SensorsConfig::load,
                 com.killer560.hub.inventoryhud.InventoryHudConfig::load,
                 com.killer560.hub.armorhud.ArmorHudConfig::load,
@@ -509,7 +505,6 @@ public final class ProfileManager {
                 com.killer560.hub.mobesp.MobEspConfig::load,
                 com.killer560.hub.modchat.ModChatConfig::load,
                 com.killer560.hub.interop.InteropConfig::load,
-                com.killer560.hub.namechanger.NameChangerConfig::load,
                 com.killer560.hub.nofire.NoFireConfig::load,
                 com.killer560.hub.autosprint.AutoSprintConfig::load,
                 com.killer560.hub.objecthider.ObjectHiderConfig::load,
@@ -593,7 +588,6 @@ public final class ProfileManager {
                 // Each read its file once per session or was never listed, so a profile's value stayed until a restart and the next save wrote the old one back.
                 com.killer560.hub.streamer.StreamerMode::reload,
                 com.killer560.hub.gfs.LegitGfs::reload,
-                com.killer560.hub.cape.CapeConfig::load,
         };
     }
 

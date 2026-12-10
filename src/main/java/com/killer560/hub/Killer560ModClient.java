@@ -216,7 +216,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.missingenchants.MissingEnchantsFeature.register();
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.register();
         com.killer560.hub.dungeonalerts.DungeonAlertsFeature.hudElements().forEach(HudElementRegistry::register);
-        com.killer560.hub.namechanger.NameChangerFeature.register();
         com.killer560.hub.croesus.ChestProfitFeature.register();
         com.killer560.hub.croesus.AutoCroesusFeature.register();
         com.killer560.hub.croesus.CroesusExtras.register();
@@ -351,7 +350,6 @@ public class Killer560ModClient implements ClientModInitializer {
         SecretWaypointsFeature.register();
         EtherwarpFeature.register();
         com.killer560.hub.autosuperboom.AutoSuperboomFeature.register();
-        com.killer560.hub.trail.TrailFeature.register();
         com.killer560.hub.interop.ModConflictWarnings.register();
         com.killer560.hub.social.BestFriendsTracker.register();
         com.killer560.hub.social.BestFriendsCommands.register();
@@ -362,7 +360,6 @@ public class Killer560ModClient implements ClientModInitializer {
         com.killer560.hub.bazaar.BazaarFeature.register();
         com.killer560.hub.auction.ListingHelperFeature.register();
         com.killer560.hub.reforge.ReforgeHelperFeature.register();
-        com.killer560.hub.supporters.SupportersFeature.register();
         com.killer560.hub.commandshortcuts.CommandShortcutsFeature.register();
         HudElementRegistry.register(new EtherwarpHudElement());
         com.killer560.hub.invsort.InventorySorterExecutor.register();

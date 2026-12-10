@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.copychat.CopyChatFeature;
 import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
@@ -149,18 +148,21 @@ public class CosmeticsTab extends BaseTab {
         y += 22;
 
         // --- Spotify In F5: the Spotify Lyrics tab's Lyrics In F5 rows, built by the same SpotifyF5Rows and sharing their values.
-        y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Spotify In F5", false, spotifyF5Open,
-                () -> {
-                    spotifyF5Open = !spotifyF5Open;
-                    requestRebuild.run();
-                });
-        if (spotifyF5Open) {
-            List<AbstractWidget> f5 = new ArrayList<>();
-            y = SpotifyF5Rows.build(f5, contentX, y, contentWidth, false, requestRebuild) + 4;
-            for (AbstractWidget w : f5) {
-                SettingTooltips.scope(w, "Spotify Lyrics");   // the same hover text as in the Spotify Lyrics tab
+        // Spotify is still legacy: a split jar without it has no such section.
+        if (com.killer560.hub.modules.Modules.installed("legacy")) {
+            y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Spotify In F5", false, spotifyF5Open,
+                    () -> {
+                        spotifyF5Open = !spotifyF5Open;
+                        requestRebuild.run();
+                    });
+            if (spotifyF5Open) {
+                List<AbstractWidget> f5 = new ArrayList<>();
+                y = SpotifyF5Rows.build(f5, contentX, y, contentWidth, false, requestRebuild) + 4;
+                for (AbstractWidget w : f5) {
+                    SettingTooltips.scope(w, "Spotify Lyrics");   // the same hover text as in the Spotify Lyrics tab
+                }
+                widgets.addAll(f5);
             }
-            widgets.addAll(f5);
         }
 
         y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Custom Names", false, customNamesOpen,
@@ -373,7 +375,7 @@ public class CosmeticsTab extends BaseTab {
         int argb = ncCfg.getOwnColor();
         String rawName = plain.isEmpty() ? "" : (argb == NameColor.NONE ? "" : "&" + NameColor.codeFor(argb)) + plain;
         String text = "name=" + rawName + ";scale=" + (float) SupportersAutoShare.sharedScale(SupportersConfig.getInstance().getOwnScale());
-        CopyChatFeature.copyToClipboard(text);
+        net.minecraft.client.Minecraft.getInstance().keyboardHandler.setClipboard(text);
         ModOverlayMessage.show("§a[Cosmetics] Copied - hand this to staff for the Discord bot route.", 3000);
     }
 

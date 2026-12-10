@@ -1,0 +1,38 @@
+{
+  "id": "cosmetics",
+  "name": "Player Cosmetics",
+  "kind": "feature",
+  "cheat": false,
+  "always": true,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "supporters",
+      "namechanger",
+      "trail",
+      "mobskin",
+      "cape"
+    ],
+    "classes": [
+      "gui/tab/CosmeticsTab",
+      "gui/tab/CapeTab",
+      "gui/CapeDesignerScreen",
+      "gui/tab/NickhiderTab",
+      "gui/tab/NameChangerTab",
+      "gui/tab/RibbonTrailTab",
+      "gui/tab/TrailTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/cosmetics/**"
+  ],
+  "entry": "com.killer560.hub.supporters.CosmeticsModule",
+  "requires": [
+    "core",
+    "helditem",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

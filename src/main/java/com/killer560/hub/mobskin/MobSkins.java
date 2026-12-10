@@ -120,7 +120,8 @@ public final class MobSkins {
 
     /** The seen pet behind a {@code pet:} id, or null when there is no such pet or it has no captured head texture. */
     public static PetEntry petFor(String id) {
-        if (!isPet(id)) return null;
+        // The Pet Wheel is still legacy: a split jar without it has no pets to wear.
+        if (!isPet(id) || !com.killer560.hub.modules.Modules.installed("legacy")) return null;
         String uuid = id.substring(PET_PREFIX.length());
         for (PetEntry pet : PetWheelConfig.getInstance().getKnownPets()) {
             if (uuid.equals(pet.uuid()) && pet.skinValue() != null) return pet;
@@ -131,6 +132,7 @@ public final class MobSkins {
     /** Every seen pet with a head texture, as {@code pet:} ids, for the picker. */
     public static List<String> petIds() {
         List<String> out = new ArrayList<>();
+        if (!com.killer560.hub.modules.Modules.installed("legacy")) return out;
         for (PetEntry pet : PetWheelConfig.getInstance().getKnownPets()) {
             if (pet.skinValue() != null) {
                 out.add(PET_PREFIX + pet.uuid());

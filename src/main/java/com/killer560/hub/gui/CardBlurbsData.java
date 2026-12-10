@@ -191,10 +191,6 @@ final class CardBlurbsData {
         d.put("FriendsListTab", "This mod's Friends List for /fl.");
         d.put("AutoAcceptInvitesTab", "Accepts party invites.");
         d.put("ProfileViewerTab", "/pv shows any Skyblock profile.");
-        d.put("NickhiderTab", "Fake names for other players.");
-        d.put("CosmeticsTab", "Name, size, trail and mob looks.");
-        d.put("RibbonTrailTab", "A smooth band trailing behind you.");
-        d.put("TrailTab", "Squares drawn behind you.");
         d.put("AbilityKeybindsTab", "Class ability keys.");
         d.put("ChocolateFactoryTab", "Chocolate Factory helper.");
         d.put("DisplayOptionsTab", "Borderless, main menu, Fullbright.");
@@ -216,7 +212,6 @@ final class CardBlurbsData {
         // Two-line card names leave two short lines (testkit 1060, 2026-10-22: these four were cut mid-sentence).
         d.put("StreamerModeTab", "/streamer hides cheat parts.");
         d.put("BazaarAdvisorTab", "Bazaar buy tips in chat.");
-        d.put("HeldItemTab", "Moves and sizes held items.");
         d.put("ModTagTab", "Marks other mod users.");
     }
 }

@@ -1,0 +1,24 @@
+{
+  "id": "helditem",
+  "name": "Held Item Transform",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "helditem"
+    ],
+    "classes": [
+      "gui/tab/HeldItemTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/helditem/**"
+  ],
+  "entry": "com.killer560.hub.helditem.HeldItemModule",
+  "requires": [
+    "core"
+  ]
+}

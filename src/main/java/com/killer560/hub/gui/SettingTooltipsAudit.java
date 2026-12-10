@@ -48,7 +48,7 @@ final class SettingTooltipsAudit {
         d.put("share to website/share to website", "After each dungeon run, adds the floor, time, boss result, secrets and your own terminal times to your page on the mod's website. Turning it off deletes your page and your board rows.");
         d.put("watcher helper/predict end camp time", "Estimates when the Watcher's mobs will all be dead from the kills so far and how fast you kill, with a range that narrows as kills arrive.");
         d.put("wrong armor alert/wrong armor alert", "While you mine, shows a movable \"Wrong Armor!\" line if any worn slot (an empty one counts) is not a piece of a mining armor set. Mixing pieces of two mining sets is fine.");
-        for (com.killer560.hub.abilitycooldown.ItemAbility a : com.killer560.hub.abilitycooldown.ItemAbility.values()) {
+        if (com.killer560.hub.modules.Modules.installed("abilitycooldown")) for (com.killer560.hub.abilitycooldown.ItemAbility a : com.killer560.hub.abilitycooldown.ItemAbility.values()) {
             d.put("ability cooldowns/" + (a.label() + " (" + a.cooldownSeconds() + "s)").toLowerCase(java.util.Locale.ROOT),
                     "Times " + a.label() + " on the cooldown list; the number is its cooldown in seconds. Off hides just this ability.");
         }

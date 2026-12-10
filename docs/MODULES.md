@@ -53,7 +53,11 @@ two branches that touched different entries conflict on merge.
 Core also claims one single class that sits in a feature package, `routes/AsyncFileWriter` (ProfileManager's background save): it names nothing but
 core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
 
-Flags: `-Pmodules=core` (or `core,x`) builds a jar of exactly those modules plus what they require, named
+A module whose descriptor says `"always": true` is in every picked jar, asked for or not: Player Cosmetics
+(`modules/cosmetics.json`, with the Held Item Transform module and the libraries it requires). The catalog row keeps the
+key, so a builder page can show it as required.
+
+Flags: `-Pmodules=core` (or `core,x`) builds a jar of those modules, the `always` ones and what they require, named
 `...-<variant>-only-core.jar` so it can never pass for a full jar; `-PnoAssemble=true` keeps the plain jar. The proof
 that assembling changes nothing is `python tools/modcheck/compare-jars.py <plain jar> <assembled jar>`: same entry
 names, same bytes in every entry, only `installed-modules.json` added. Run it after any change to the packer.
@@ -363,7 +367,7 @@ group's shared settings stay in `CheatUtilsConfig`).
 - Testkit 1206-modules-cheat2.
 ## The menu without the feature set (modsplit-coremenu-1206)
 
-Core's menu names no feature tab, so a jar without legacy opens it (`-Pmodules=core` shows Home and Profiles). Ownership:
+Core's menu names no feature tab, so a jar without legacy opens it (`-Pmodules=core` shows Home, Profiles and Cosmetics). Ownership:
 legacy claims the package `gui/tab` (a longer claim than core's `gui`), and core claims its own tabs there by class name
 (`BaseTab`, `FolderTab`, `CategoryTab`, `CollapsibleSection`, `KeyCaptureTab`, `MenuCategories`, `HomeTab`, `HomeMainTab`,
 `DescriptionsTab`, `BanReportTab`, `CrashReportTab`, `CorrectionAlarmTab`, `ModulesTab`, `ProfilesTab`). A feature module

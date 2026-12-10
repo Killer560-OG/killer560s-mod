@@ -29,6 +29,7 @@
     ],
     "classes": [
       "BuildVariant",
+      "islands/IslandConfig",
       "ModBoot",
       "ModMenuIntegration",
       "autoupdate/BuildInfo",

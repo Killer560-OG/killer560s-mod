@@ -135,7 +135,8 @@ public final class ModulePack {
 
     /**
      * Builds a jar from the module zips in {@code dir}. {@code ids} null means every module of the catalog (a testing
-     * catalog leaves out those marked {@code omitFrom: testing}); otherwise exactly the ids plus what they require.
+     * catalog leaves out those marked {@code omitFrom: testing}); otherwise the ids, every module marked
+     * {@code always} (Player Cosmetics) and what they require.
      * Returns a one-line summary.
      */
     public static String assemble(Path dir, Collection<String> ids, Path outJar) throws IOException {
@@ -148,8 +149,16 @@ public final class ModulePack {
         List<String> everything = rows.values().stream()
                 .filter(r -> !(testing && ModuleSet.list(r, "omitFrom").contains("testing")))
                 .map(r -> ModuleSet.str(r, "id")).toList();
+        List<String> wanted = new ArrayList<>(ids == null ? everything : ids);
+        if (ids != null) {
+            rows.forEach((id, row) -> {
+                if (ModuleSet.bool(row, "always")) {
+                    wanted.add(id);
+                }
+            });
+        }
         List<String> unknown = new ArrayList<>();
-        List<String> chosen = ModuleSet.of(rows.values()).closure(ids == null ? everything : ids, unknown);
+        List<String> chosen = ModuleSet.of(rows.values()).closure(wanted, unknown);
         if (!unknown.isEmpty() || !chosen.contains(ModuleSet.CORE)) {
             throw new IOException(unknown.isEmpty() ? "a jar needs the core module" : "unknown modules " + unknown);
         }

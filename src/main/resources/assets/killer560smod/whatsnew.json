@@ -15,7 +15,8 @@
      "Removed the Floor Size chat line that printed room counts at every dungeon entry (it only saw part of the floor); its old samples file is moved aside.",
      "Under the hood: Image Preview and Chat Mention Alert are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "Map Cycler: ON now means cycling (the card switch, its Toggle Keybind or /roomcycle; the separate Cycle Keybind is gone) and it turns itself OFF when it finds a map; turning it on inside a run that is already going re-rolls that run at once; it clicks Click to play anyway once on Hypixel's Undersized party screen.",
-     "Ice Path Solver: the silverfish hitbox can now be drawn as an outline, a fill or both (Silverfish Hitbox Style), and a new Hide Silverfish setting (off by default) hides the silverfish itself so only its hitbox shows."
+     "Ice Path Solver: the silverfish hitbox can now be drawn as an outline, a fill or both (Silverfish Hitbox Style), and a new Hide Silverfish setting (off by default) hides the silverfish itself so only its hitbox shows.",
+     "Under the hood: Player Cosmetics, Nickhider, Trail and Held Item Transform now load as their own modules, and a copy of the mod built from only some features always includes Player Cosmetics; nothing changes in the normal download."
     ]
    }
   ]

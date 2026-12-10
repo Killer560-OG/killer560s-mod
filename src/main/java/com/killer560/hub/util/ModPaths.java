@@ -264,8 +264,6 @@ public final class ModPaths {
         t.put("chatcommands", "social/chatcommands");
         t.put("modchat", "social/modchat");
         t.put("playernames", "social/playernames");
-        t.put("namechanger", "social/namechanger");
-        t.put("supporters", "social/supporters");
         t.put("playerstats", "social/playerstats");
         t.put("profileviewer", "social/profileviewer");
         t.put("endernodes", "skyblock/endernodes");
@@ -308,8 +306,6 @@ public final class ModPaths {
         t.put("packdisabler", "interface/packdisabler");
         t.put("nofire", "interface/nofire");
         t.put("objecthider", "interface/objecthider");
-        t.put("trail", "interface/trail");
-        t.put("ribbontrail", "interface/ribbontrail");
         t.put("crosshair", "interface/crosshair");
         t.put("smoothteleport", "interface/smoothteleport");
         t.put("freelook", "interface/freelook");
@@ -318,7 +314,6 @@ public final class ModPaths {
         t.put("realtime", "interface/realtime");
         t.put("lagdisplay", "interface/lagdisplay");
         t.put("trajectories", "interface/trajectories");
-        t.put("helditem", "interface/helditem");
         t.put("position", "interface/position");
         t.put("diorite", "interface/dioriteglass");
         t.put("notify", "interface/notify");
