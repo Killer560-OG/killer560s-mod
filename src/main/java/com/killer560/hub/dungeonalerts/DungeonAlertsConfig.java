@@ -94,6 +94,7 @@ public final class DungeonAlertsConfig {
     // Box On Every Secret (a taken secret must show nothing once taken): OFF, so Secret Clicked
     // draws only a locked chest's red box; ON brings back the 7-second gold box on every secret collected.
     private boolean secretClickedTakenBox = false;
+    private boolean secretClickedPrecise = false;
     private boolean muteChestSounds = false;
     private boolean muteLeverSounds = false;
     // Key Spawn Alert ("Wither Key spawned!"): OFF.
@@ -176,6 +177,7 @@ public final class DungeonAlertsConfig {
                 cfg.secretClickedEnabled = bool(o, "secretClickedEnabled", cfg.secretClickedEnabled);
                 cfg.secretClickedLockedSound = bool(o, "secretClickedLockedSound", cfg.secretClickedLockedSound);
                 cfg.secretClickedTakenBox = bool(o, "secretClickedTakenBox", cfg.secretClickedTakenBox);
+                cfg.secretClickedPrecise = bool(o, "secretClickedPrecise", cfg.secretClickedPrecise);
                 cfg.muteChestSounds = bool(o, "muteChestSounds", cfg.muteChestSounds);
                 cfg.muteLeverSounds = bool(o, "muteLeverSounds", cfg.muteLeverSounds);
                 cfg.keySpawnAlert = bool(o, "keySpawnAlert", cfg.keySpawnAlert);
@@ -230,6 +232,7 @@ public final class DungeonAlertsConfig {
             o.addProperty("secretClickedEnabled", secretClickedEnabled);
             o.addProperty("secretClickedLockedSound", secretClickedLockedSound);
             o.addProperty("secretClickedTakenBox", secretClickedTakenBox);
+            o.addProperty("secretClickedPrecise", secretClickedPrecise);
             o.addProperty("muteChestSounds", muteChestSounds);
             o.addProperty("muteLeverSounds", muteLeverSounds);
             o.addProperty("keySpawnAlert", keySpawnAlert);
@@ -300,6 +303,14 @@ public final class DungeonAlertsConfig {
 
     public void setSecretClickedLockedSound(boolean v) {
         secretClickedLockedSound = v;
+    }
+
+    public boolean isSecretClickedPrecise() {
+        return secretClickedPrecise;
+    }
+
+    public void setSecretClickedPrecise(boolean v) {
+        secretClickedPrecise = v;
     }
 
     public boolean isSecretClickedTakenBox() {

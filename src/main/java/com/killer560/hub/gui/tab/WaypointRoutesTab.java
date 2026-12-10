@@ -183,6 +183,9 @@ public class WaypointRoutesTab extends BaseTab implements KeyCaptureTab {
             y += 28;
         }
 
+        widgets.add(onOffButton("Precise Outline", cfg::isPreciseOutline, cfg::setPreciseOutline, cfg::save,
+                null, contentX, y, col2W, 18));
+        y += 20;
         widgets.add(onOffButton("Line To Next", cfg::isLineToNext, cfg::setLineToNext, cfg::save,
                 null, contentX, y, col2W, 18));
         widgets.add(onOffButton("Route Lines", cfg::isRouteLines, cfg::setRouteLines, cfg::save,

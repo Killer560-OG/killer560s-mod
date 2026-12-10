@@ -135,7 +135,7 @@ public final class EtherwarpFeature {
                 EtherwarpWaypoint w = saved.get(i);
                 blocks[i] = com.killer560.hub.puzzlesolvers.PuzzleCoords.real(toPos(w), new int[]{clayX, clayZ, rotation});
                 boxes[i] = new AABB(blocks[i]).inflate(0.002);
-                entries[i] = new EtherwarpWaypointsRenderer.Entry(boxes[i], rgb[0], rgb[1], rgb[2], alpha);
+                entries[i] = new EtherwarpWaypointsRenderer.Entry(blocks[i], boxes[i], rgb[0], rgb[1], rgb[2], alpha);
                 labels[i] = "#" + w.order;
             }
         }

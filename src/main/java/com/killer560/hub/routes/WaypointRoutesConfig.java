@@ -39,6 +39,7 @@ public final class WaypointRoutesConfig {
     private final int[] keyCodes = {-1, -1, -1, -1, -1};
     private boolean lineToNext = true;
     private boolean routeLines = true;
+    private boolean preciseOutline = false;
     private boolean showNumbers = true;
     private boolean showDistance = true;
     private boolean startAtNearest = true;
@@ -86,6 +87,7 @@ public final class WaypointRoutesConfig {
         }
         cfg.lineToNext = getBool(obj, "lineToNext", true);
         cfg.routeLines = getBool(obj, "routeLines", true);
+        cfg.preciseOutline = getBool(obj, "preciseOutline", false);
         cfg.showNumbers = getBool(obj, "showNumbers", true);
         cfg.showDistance = getBool(obj, "showDistance", true);
         cfg.startAtNearest = getBool(obj, "startAtNearest", true);
@@ -113,6 +115,7 @@ public final class WaypointRoutesConfig {
             }
             obj.addProperty("lineToNext", lineToNext);
             obj.addProperty("routeLines", routeLines);
+            obj.addProperty("preciseOutline", preciseOutline);
             obj.addProperty("showNumbers", showNumbers);
             obj.addProperty("showDistance", showDistance);
             obj.addProperty("startAtNearest", startAtNearest);
@@ -151,6 +154,10 @@ public final class WaypointRoutesConfig {
     public void setLineToNext(boolean lineToNext) { this.lineToNext = lineToNext; }
 
     public boolean isRouteLines() { return routeLines; }
+
+    public boolean isPreciseOutline() { return preciseOutline; }
+
+    public void setPreciseOutline(boolean preciseOutline) { this.preciseOutline = preciseOutline; }
 
     public void setRouteLines(boolean routeLines) { this.routeLines = routeLines; }
 

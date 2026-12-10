@@ -46,6 +46,10 @@ public class EtherwarpTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
+        widgets.add(onOffButton("Precise Outline", cfg::isPreciseOutline, cfg::setPreciseOutline, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+
         widgets.add(onOffButton("Through Walls", cfg::isThroughWalls, cfg::setThroughWalls, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;

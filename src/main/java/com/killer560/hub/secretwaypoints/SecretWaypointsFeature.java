@@ -607,9 +607,8 @@ public final class SecretWaypointsFeature {
             if (a <= 0f) {
                 a = 1f;
             }
-            // The tomb as it stands, legs to tallest top (CryptScanner.tombBox): HITBOX uses real shapes, FULL_BLOCK whole blocks.
-            double[] tb = CryptScanner.tombBox(client.level, f,
-                    cfg.getBoxSize() != SecretWaypointsConfig.BoxSize.HITBOX);
+            // The tomb as it stands, legs to tallest top.
+            double[] tb = CryptScanner.tombBox(client.level, f);
             AABB box = new AABB(tb[0], tb[1], tb[2], tb[3], tb[4], tb[5]);
             Kind kind = isPrince ? Kind.PRINCE : Kind.CRYPT;
             CACHED.add(new Waypoint(box,
@@ -910,7 +909,7 @@ public final class SecretWaypointsFeature {
                         }
                         continue;
                     }
-                    AABB box = boxFor(real, Kind.LEVER, cfg.getBoxSize());
+                    AABB box = boxFor(real, Kind.LEVER);
                     CACHED.add(new Waypoint(box,
                             (box.minX + box.maxX) * 0.5, (box.minY + box.maxY) * 0.5,
                             (box.minZ + box.maxZ) * 0.5,
@@ -1063,7 +1062,7 @@ public final class SecretWaypointsFeature {
                 wg = 0f;
                 wb = 0f;
             }
-            AABB box = boxFor(real, kind, cfg.getBoxSize());
+            AABB box = boxFor(real, kind);
             CACHED.add(new Waypoint(box,
                     (box.minX + box.maxX) * 0.5, (box.minY + box.maxY) * 0.5, (box.minZ + box.maxZ) * 0.5,
                     wr, wg, wb, a, real, kind, labelFor(kind, group)));
@@ -1091,12 +1090,11 @@ public final class SecretWaypointsFeature {
         return level != null && level.isLoaded(pos) && level.getBlockState(pos).getBlock() == Blocks.TRAPPED_CHEST;
     }
 
-    /** Full-block or hitbox-sized box; the HITBOX numbers follow the vanilla shapes of what the waypoint marks. */
-    private static AABB boxFor(BlockPos pos, Kind kind, SecretWaypointsConfig.BoxSize size) {
+    /** A box the size of what the waypoint marks, after the vanilla shapes. */
+    private static AABB boxFor(BlockPos pos, Kind kind) {
         double x = pos.getX();
         double y = pos.getY();
         double z = pos.getZ();
-        if (size == SecretWaypointsConfig.BoxSize.FULL_BLOCK) return new AABB(x, y, z, x + 1, y + 1, z + 1);
         return switch (kind) {
             case CHEST -> new AABB(x + 0.0625, y, z + 0.0625, x + 0.9375, y + 0.875, z + 0.9375);
             // Larger than the dropped item's real footprint, which reads small on screen; also the redstone key box.

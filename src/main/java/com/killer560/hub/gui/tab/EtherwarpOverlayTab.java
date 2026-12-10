@@ -43,7 +43,7 @@ public class EtherwarpOverlayTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        widgets.add(onOffButton("Full Block Box", cfg::isFullBlock, cfg::setFullBlock, cfg::save,
+        widgets.add(onOffButton("Precise Outline", cfg::isPreciseOutline, cfg::setPreciseOutline, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
 

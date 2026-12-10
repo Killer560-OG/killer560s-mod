@@ -25,7 +25,7 @@ public final class EtherwarpWaypointsRenderer {
     }
 
     /** One box to draw - built by {@link EtherwarpFeature} for the waypoints of the room you're in. */
-    public record Entry(AABB box, float r, float g, float b, float a) {
+    public record Entry(net.minecraft.core.BlockPos pos, AABB box, float r, float g, float b, float a) {
     }
 
     /** Called from {@link EtherwarpFeature#register()} so the pipelines exist before the renderer's first draw. */
@@ -49,6 +49,7 @@ public final class EtherwarpWaypointsRenderer {
         boolean outline = style != EtherwarpWaypointsConfig.Style.FILLED;
         final float lineWidth = EtherwarpWaypointsConfig.getInstance().getLineWidth();
         float fillAlphaScale = style == EtherwarpWaypointsConfig.Style.FILL_AND_OUTLINE ? 0.5f : 1.0f;
+        final boolean precise = EtherwarpWaypointsConfig.getInstance().isPreciseOutline();
 
         try {
             // Two flat passes, never interleaved - see this class's doc for why. Two separate inCameraSpace
@@ -58,7 +59,7 @@ public final class EtherwarpWaypointsRenderer {
                         throughWalls ? ThroughWalls.FILLED : com.killer560.hub.util.EspTypes.FILLED,
                         (pose, fillBuffer) -> {
                             for (Entry e : entries) {
-                                com.killer560.hub.util.BoxVerts.filledBox(pose.pose(), fillBuffer, e.box(), e.r(), e.g(), e.b(),
+                                com.killer560.hub.util.BlockOutline.fill(pose.pose(), fillBuffer, precise ? e.pos() : null, e.box(), e.r(), e.g(), e.b(),
                                         e.a() * fillAlphaScale);
                             }
                         });
@@ -68,7 +69,7 @@ public final class EtherwarpWaypointsRenderer {
                         throughWalls ? ThroughWalls.LINES : com.killer560.hub.util.EspTypes.LINES,
                         (pose, lineBuffer) -> {
                             for (Entry e : entries) {
-                                com.killer560.hub.util.BoxVerts.lineBox(pose, lineBuffer, e.box(), e.r(), e.g(), e.b(), 1f, lineWidth);
+                                com.killer560.hub.util.BlockOutline.lines(pose, lineBuffer, precise ? e.pos() : null, e.box(), e.r(), e.g(), e.b(), 1f, lineWidth);
                             }
                         });
             }

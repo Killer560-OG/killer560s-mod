@@ -49,6 +49,7 @@ public final class EtherwarpWaypointsConfig {
     private int color = DEFAULT_COLOR;
     /** Draw through walls. Off by default: these boxes mark a spot you are already standing next to, so the depth-tested look is kept. */
     private boolean throughWalls = false;
+    private boolean preciseOutline = false;
     private double highlightDistance = 64.0;
     private float lineWidth = 2f;
 
@@ -84,6 +85,14 @@ public final class EtherwarpWaypointsConfig {
 
     public void setColor(int argb) {
         color = argb;
+    }
+
+    public boolean isPreciseOutline() {
+        return preciseOutline;
+    }
+
+    public void setPreciseOutline(boolean preciseOutline) {
+        this.preciseOutline = preciseOutline;
     }
 
     public boolean isThroughWalls() {
@@ -135,6 +144,7 @@ public final class EtherwarpWaypointsConfig {
             cfg.highlightBlocks = ConfigJson.getBool(obj, "highlightBlocks", cfg.highlightBlocks);
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, cfg.style);
             cfg.throughWalls = ConfigJson.getBool(obj, "throughWalls", cfg.throughWalls);
+            cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
             cfg.highlightDistance = Math.max(8.0, Math.min(128.0,
                     ConfigJson.getDouble(obj, "highlightDistance", cfg.highlightDistance)));
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2f));
@@ -166,6 +176,7 @@ public final class EtherwarpWaypointsConfig {
         obj.addProperty("style", style.name());
         obj.addProperty("color", color);
         obj.addProperty("throughWalls", throughWalls);
+        obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("highlightDistance", highlightDistance);
         obj.addProperty("lineWidth", lineWidth);
         ConfigJson.write(CONFIG_PATH, obj);

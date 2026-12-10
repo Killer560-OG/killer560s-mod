@@ -23,7 +23,8 @@
      "Under the hood: Armor HUD, Inventory Equipment, Inventory HUD, Auto Anvil, Chest Value, Craft Cost, Gyrokinetic Wand Overlay, Hide Potion Effects, Item Alerts, Missing Enchants, Revert Master Stars, Scrollable Tooltips, Slot Text and Compactor Preview are now modules of their own, another step toward picking your own features; nothing changes in game.",
      "Missing Enchants now shows on your items while you hold Shift, and the Price Tooltip and Item Quality lines no longer disappear on items whose enchants are recolored. The Shift Hint Line setting is gone.",
      "Blood Camp: the Camp Ends line now shows just the time (Camp Ends: ~43s), without the estimate range after it.",
-     "Clear Wither Doors: clicking a wither door no longer flashes its real block; the glass now stays when the server resends the block after a click."
+     "Clear Wither Doors: clicking a wither door no longer flashes its real block; the glass now stays when the server resends the block after a click.",
+     "Etherwarp Overlay: new Precise Outline switch traces a block's exact shape, such as a cauldron's legs, and the Full Block Box option is gone. Etherwarp Waypoints, Secret Waypoints, Waypoint Routes and Secret Clicked have the same switch."
     ]
    }
   ]

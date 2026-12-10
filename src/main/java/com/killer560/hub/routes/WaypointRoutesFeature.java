@@ -11,6 +11,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
+import com.killer560.hub.util.BlockOutline;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 
@@ -348,14 +349,15 @@ public final class WaypointRoutesFeature {
         for (int i = 0; i < size; i++) {
             Route.Point p = pts.get(i);
             AABB box = new AABB(p.x(), p.y(), p.z(), p.x() + 1, p.y() + 1, p.z() + 1);
+            BlockPos precise = cfg.isPreciseOutline() ? new BlockPos(p.x(), p.y(), p.z()) : null;
             if (i == target) {
-                WorldRenderUtils.renderFilledBox(context, box, hc[0], hc[1], hc[2], 0.4f);
-                WorldRenderUtils.renderOutlineBox(context, box, hc[0], hc[1], hc[2], 1f, thickness + 1f);
+                BlockOutline.renderFill(context, precise, box, hc[0], hc[1], hc[2], 0.4f);
+                BlockOutline.renderLines(context, precise, box, hc[0], hc[1], hc[2], 1f, thickness + 1f);
             } else if (i == upcoming) {
-                WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.2f);
-                WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 0.9f, thickness);
+                BlockOutline.renderFill(context, precise, box, c[0], c[1], c[2], 0.2f);
+                BlockOutline.renderLines(context, precise, box, c[0], c[1], c[2], 0.9f, thickness);
             } else {
-                WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 0.55f, thickness);
+                BlockOutline.renderLines(context, precise, box, c[0], c[1], c[2], 0.55f, thickness);
             }
         }
 

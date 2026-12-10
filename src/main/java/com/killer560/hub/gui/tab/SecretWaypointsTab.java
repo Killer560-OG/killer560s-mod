@@ -35,7 +35,8 @@ public class SecretWaypointsTab extends BaseTab {
         widgets.add(SettingsButtonWidget.cycleEnum(() -> styleText(cfg), cfg::getStyle, cfg::setStyle, cfg::save).bounds(contentX, y, 220, 18).build());
         y += 22;
 
-        widgets.add(SettingsButtonWidget.cycleEnum(() -> boxSizeText(cfg), cfg::getBoxSize, cfg::setBoxSize, cfg::save).bounds(contentX, y, 220, 18).build());
+        widgets.add(onOffButton("Precise Outline", cfg::isPreciseOutline, cfg::setPreciseOutline, cfg::save,
+                null, contentX, y, 220, 18));
         y += 22;
 
         widgets.add(onOffButton("Through Walls", cfg::isThroughWalls, cfg::setThroughWalls, cfg::save,
@@ -128,10 +129,5 @@ public class SecretWaypointsTab extends BaseTab {
             case MINE -> "Mine";
             case MINE_FIRST -> "Mine First";
         });
-    }
-
-    private static Component boxSizeText(SecretWaypointsConfig cfg) {
-        return Component.literal("Waypoint Box: "
-                + (cfg.getBoxSize() == SecretWaypointsConfig.BoxSize.FULL_BLOCK ? "Full Block" : "Hitbox Only"));
     }
 }

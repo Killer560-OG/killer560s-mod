@@ -2,7 +2,6 @@ package com.killer560.hub.dungeonalerts;
 
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
-import com.killer560.hub.util.WorldRenderUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -10,6 +9,7 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.AABB;
+import com.killer560.hub.util.BlockOutline;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -115,6 +115,7 @@ public final class SecretClicked {
             return;
         }
         boolean everySecret = DungeonAlertsConfig.getInstance().isSecretClickedTakenBox();
+        boolean precise = DungeonAlertsConfig.getInstance().isSecretClickedPrecise();
         boolean any = false;
         for (Box b : boxes) {
             if (!b.locked && !everySecret) {
@@ -122,8 +123,9 @@ public final class SecretClicked {
             }
             any = true;
             float[] c = b.locked ? RED : GOLD;
-            WorldRenderUtils.renderFilledBox(context, b.aabb, c[0], c[1], c[2], c[3] * 0.35f);
-            WorldRenderUtils.renderOutlineBox(context, b.aabb, c[0], c[1], c[2], c[3], 2f);
+            BlockPos exact = precise ? BlockPos.containing(b.aabb.minX, b.aabb.minY, b.aabb.minZ) : null;
+            BlockOutline.renderFill(context, exact, b.aabb, c[0], c[1], c[2], c[3] * 0.35f);
+            BlockOutline.renderLines(context, exact, b.aabb, c[0], c[1], c[2], c[3], 2f);
         }
         if (any) {
             boxesDrawnFrames++;

@@ -1015,7 +1015,7 @@ final class SettingTooltipsData {
         d.put("smooth teleport/wither impact", "Glide on Hyperion, Astraea, Scylla and Valkyrie teleports.");
         d.put("smooth teleport/other teleports", "Glide on Sinseeker Scythe and Aspect of the Leech teleports.");
         d.put("show when failed", "Also highlights the target when the etherwarp would fail.");
-        d.put("full block box", "ON boxes the whole block; OFF follows its real shape.");
+        d.put("precise outline", "ON traces the block's exact shape, such as a cauldron's legs; OFF draws a plain box.");
         d.put("slot binds", "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.");
         d.put("bind key", "Key to create or delete a bind: hover a slot and press it, then hover a second slot and press it again.");
         d.put("remove", "Deletes this slot bind pair.");
@@ -2075,7 +2075,7 @@ final class SettingTooltipsData {
         d.put("dungeon map/border color", "Outline color around the HUD map; set alpha to 0 for no border.");
         d.put("current room", "Highlight color over the room you are standing in; alpha 0 turns it off.");
         d.put("sure? reset best time", "Click once more to wipe your best crystal placement time for good.");
-        d.put("secret waypoints/waypoint box", "Full Block draws the whole block the secret is in; Hitbox Only draws its real hitbox.");
+        d.put("secret waypoints/precise outline", "ON traces the exact shape of chests, levers and essence skulls; OFF draws a plain box.");
         d.put("secret waypoints/through walls", "Draws the waypoints through walls.");
         d.put("secret waypoints/chest color", "Color of the chest waypoints.");
         d.put("secret waypoints/item color", "Color of the item waypoints.");

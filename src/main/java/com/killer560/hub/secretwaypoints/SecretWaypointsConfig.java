@@ -14,9 +14,6 @@ public final class SecretWaypointsConfig {
 
     public enum Style { FILL, OUTLINE, FILL_OUTLINE }
 
-    /** FULL_BLOCK is the 1x1x1 block the secret sits in; HITBOX is the real hitbox of the chest, item or bat. */
-    public enum BoxSize { FULL_BLOCK, HITBOX }
-
     /** Which route Community Routes draws: his own saved Auto Routes route, the downloaded one, or his own where he has one. */
     public enum RouteSource { PREBUILT, MINE, MINE_FIRST }
 
@@ -32,7 +29,7 @@ public final class SecretWaypointsConfig {
     private Style style = Style.FILL_OUTLINE;
     private float lineWidth = 2f;
     private boolean throughWalls = true;
-    private BoxSize boxSize = BoxSize.HITBOX;
+    private boolean preciseOutline = false;
     // Public so the color pickers can offer "Set Default".
     public static final int DEFAULT_CHEST_COLOR = 0xFF00FF00;
     public static final int DEFAULT_ITEM_COLOR = 0xFF0086FF;
@@ -88,7 +85,7 @@ public final class SecretWaypointsConfig {
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, Style.FILL_OUTLINE);
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2f));
             cfg.throughWalls = ConfigJson.getBool(obj, "throughWalls", true);
-            cfg.boxSize = ConfigJson.getEnum(obj, "boxSize", BoxSize.class, BoxSize.HITBOX);
+            cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", false);
             cfg.showNames = ConfigJson.getBool(obj, "showNames", false);
             cfg.chestColor = ConfigJson.getInt(obj, "chestColor", cfg.chestColor);
             cfg.itemColor = ConfigJson.getInt(obj, "itemColor", cfg.itemColor);
@@ -105,14 +102,13 @@ public final class SecretWaypointsConfig {
             cfg.communityRoutes = ConfigJson.getBool(obj, "communityRoutes", true);
             cfg.routeSource = ConfigJson.getEnum(obj, "routeSource", RouteSource.class, RouteSource.MINE_FIRST);
             if (!obj.has("noammDefaultsV1")) {
-                // One-time: older files saved the old colors and Full Block size; move them onto the new defaults.
+                // One-time: older files saved the old colors; move them onto the new defaults.
                 SecretWaypointsConfig fresh = new SecretWaypointsConfig();
                 cfg.chestColor = fresh.chestColor;
                 cfg.itemColor = fresh.itemColor;
                 cfg.witherColor = fresh.witherColor;
                 cfg.batColor = fresh.batColor;
                 cfg.redstoneKeyColor = fresh.redstoneKeyColor;
-                cfg.boxSize = BoxSize.HITBOX;
             } else if (!obj.has("colorPassV2")) {
                 // One-time: move chest (old magenta) and bat (old green) only if still the old default.
                 if (cfg.chestColor == 0xFFFF00FF) {
@@ -135,7 +131,7 @@ public final class SecretWaypointsConfig {
         obj.addProperty("style", style.name());
         obj.addProperty("lineWidth", lineWidth);
         obj.addProperty("throughWalls", throughWalls);
-        obj.addProperty("boxSize", boxSize.name());
+        obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("showNames", showNames);
         obj.addProperty("noammDefaultsV1", true);
         obj.addProperty("colorPassV2", true);
@@ -174,9 +170,9 @@ public final class SecretWaypointsConfig {
 
     public void setThroughWalls(boolean throughWalls) { this.throughWalls = throughWalls; }
 
-    public BoxSize getBoxSize() { return boxSize; }
+    public boolean isPreciseOutline() { return preciseOutline; }
 
-    public void setBoxSize(BoxSize boxSize) { this.boxSize = boxSize; }
+    public void setPreciseOutline(boolean preciseOutline) { this.preciseOutline = preciseOutline; }
 
     public boolean isShowNames() { return showNames; }
 

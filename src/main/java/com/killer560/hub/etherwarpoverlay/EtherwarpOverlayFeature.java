@@ -1,6 +1,7 @@
 package com.killer560.hub.etherwarpoverlay;
 
 import com.killer560.hub.util.mixin.CustomDataTagAccessor;
+import com.killer560.hub.util.BlockOutline;
 import com.killer560.hub.util.WorldRenderUtils;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
@@ -174,33 +175,41 @@ public final class EtherwarpOverlayFeature {
         }
         lastOutcome = "drawn " + etherPos.pos().toShortString() + (etherPos.succeeded() ? " ok" : " failed");
 
-        List<AABB> shapeBoxes = cfg.isFullBlock() ? List.of(new AABB(etherPos.pos())) : realBoxesFor(client.level, etherPos.pos());
-        // Pulled 1% toward the camera so lines on the block's own faces never tie with them for depth. Scaling about the eye
-        // keeps the same pixels; only depth changes.
         Vec3 cam = McRender.cameraPos(context);
-        final List<AABB> boxes = new ArrayList<>(shapeBoxes.size());
-        for (AABB box : shapeBoxes) {
-            boxes.add(towardsCamera(box, cam));
-        }
-        // A stair outlines its merged shape (vanilla's edges), so no line runs where its boxes meet.
-        final List<float[]> edges = shapeBoxes.size() > 1 ? outlineEdgesFor(client.level, etherPos.pos(), cam) : null;
+        BlockOutline precise = cfg.isPreciseOutline() ? BlockOutline.of(client.level, etherPos.pos()) : null;
         // Color + style are user-picked (defaults: green/red outline). Style semantics match Simon Says. Never let a render
         // exception escape into the frame.
         try {
             float[] c = WorldRenderUtils.argbToFloats(etherPos.succeeded() ? cfg.getSafeColor() : cfg.getFailedColor());
             final boolean thru = cfg.isShowThroughBlocks();
-            switch (cfg.getStyle()) {
-                case FILLED -> submit(context, cam, com.killer560.hub.util.EspTypes.fill(thru),
-                        (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.filledBoxVertices(pose, buf, b, c[0], c[1], c[2], c[3])));
-                case FILLED_OUTLINE -> {
-                    submit(context, cam, com.killer560.hub.util.EspTypes.fill(thru),
-                            (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.filledBoxVertices(pose, buf, b, c[0], c[1], c[2], c[3] * 0.5f)));
-                    submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
-                            (pose, buf) -> outline(pose, buf, boxes, edges, cam, c));
+            EtherwarpOverlayConfig.Style style = cfg.getStyle();
+            float fillAlpha = style == EtherwarpOverlayConfig.Style.FILLED ? c[3] : c[3] * 0.5f;
+            McRender.Geometry fill;
+            McRender.Geometry lines;
+            // The geometry is pulled 1% toward the camera so lines on the block's own faces never tie with them for depth.
+            // Scaling about the eye keeps the same pixels; only depth changes.
+            float scale = 1f;
+            if (precise != null) {
+                scale = (float) (1 - TOWARDS_CAMERA);
+                fill = (pose, buf) -> precise.drawFill(pose.pose(), buf, c[0], c[1], c[2], fillAlpha);
+                lines = (pose, buf) -> precise.drawLines(pose, buf, c[0], c[1], c[2], 1f, 2f);
+            } else {
+                List<AABB> shapeBoxes = realBoxesFor(client.level, etherPos.pos());
+                List<AABB> boxes = new ArrayList<>(shapeBoxes.size());
+                for (AABB box : shapeBoxes) {
+                    boxes.add(towardsCamera(box, cam));
                 }
-                // The box's own edges, but only those of the faces turned toward him: back edges would show through a stair's open corner.
-                default -> submit(context, cam, com.killer560.hub.util.EspTypes.lines(thru),
-                        (pose, buf) -> outline(pose, buf, boxes, edges, cam, c));
+                // A stair outlines its merged shape, so no line runs where its boxes meet.
+                List<float[]> edges = shapeBoxes.size() > 1 ? outlineEdgesFor(client.level, etherPos.pos(), cam) : null;
+                fill = (pose, buf) -> boxes.forEach(b -> WorldRenderUtils.filledBoxVertices(pose, buf, b, c[0], c[1], c[2], fillAlpha));
+                // Only the edges of the faces turned toward him: back edges would show through a stair's open corner.
+                lines = (pose, buf) -> outline(pose, buf, boxes, edges, cam, c);
+            }
+            if (style != EtherwarpOverlayConfig.Style.OUTLINE) {
+                submit(context, cam, scale, com.killer560.hub.util.EspTypes.fill(thru), fill);
+            }
+            if (style != EtherwarpOverlayConfig.Style.FILLED) {
+                submit(context, cam, scale, com.killer560.hub.util.EspTypes.lines(thru), lines);
             }
         } catch (Exception e) {
             LOGGER.warn("[EtherwarpOverlay] Render failed: {}", e.toString());
@@ -212,9 +221,10 @@ public final class EtherwarpOverlayFeature {
      * type writes depth, so a chest (a block ENTITY drawn after) would paint over the box. Collector geometry is drawn by
      * {@code CustomFeatureRenderer} after the model parts of the same pass, so it lands on top.
      */
-    private static void submit(LevelRenderContext context, Vec3 cam, RenderType type, McRender.Geometry geometry) {
+    private static void submit(LevelRenderContext context, Vec3 cam, float scale, RenderType type, McRender.Geometry geometry) {
         PoseStack poseStack = context.poseStack();
         poseStack.pushPose();
+        poseStack.scale(scale, scale, scale);
         poseStack.translate(-cam.x, -cam.y, -cam.z);
         context.submitNodeCollector().order(0).submitCustomGeometry(poseStack, type, geometry::draw);
         poseStack.popPose();

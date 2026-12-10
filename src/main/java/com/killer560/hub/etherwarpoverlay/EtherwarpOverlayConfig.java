@@ -44,7 +44,8 @@ public final class EtherwarpOverlayConfig {
 
     private boolean enabled = false;
     private boolean showWhenFailed = true;
-    private boolean fullBlock = false;
+    /** Traces the target block's exact shape instead of its box. */
+    private boolean preciseOutline = false;
     /** Draws the box through blocks in front of it, so the whole target block shows. */
     private boolean showThroughBlocks = false;
     /** Moves the crosshair onto the spot the server's etherwarp ray meets. */
@@ -75,7 +76,7 @@ public final class EtherwarpOverlayConfig {
             EtherwarpOverlayConfig cfg = new EtherwarpOverlayConfig();
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
             cfg.showWhenFailed = ConfigJson.getBool(obj, "showWhenFailed", cfg.showWhenFailed);
-            cfg.fullBlock = ConfigJson.getBool(obj, "fullBlock", cfg.fullBlock);
+            cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
             cfg.showThroughBlocks = ConfigJson.getBool(obj, "showThroughBlocks", cfg.showThroughBlocks);
             cfg.serverCrosshair = ConfigJson.getBool(obj, "serverCrosshair", cfg.serverCrosshair);
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, cfg.style);
@@ -91,7 +92,7 @@ public final class EtherwarpOverlayConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("showWhenFailed", showWhenFailed);
-        obj.addProperty("fullBlock", fullBlock);
+        obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("showThroughBlocks", showThroughBlocks);
         obj.addProperty("serverCrosshair", serverCrosshair);
         obj.addProperty("style", style.name());
@@ -132,12 +133,12 @@ public final class EtherwarpOverlayConfig {
         this.showThroughBlocks = showThroughBlocks;
     }
 
-    public boolean isFullBlock() {
-        return fullBlock;
+    public boolean isPreciseOutline() {
+        return preciseOutline;
     }
 
-    public void setFullBlock(boolean fullBlock) {
-        this.fullBlock = fullBlock;
+    public void setPreciseOutline(boolean preciseOutline) {
+        this.preciseOutline = preciseOutline;
     }
 
     public Style getStyle() {

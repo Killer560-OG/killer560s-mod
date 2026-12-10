@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import com.killer560.hub.util.BlockOutline;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -77,6 +78,7 @@ public final class SecretWaypointsRenderer {
         // Snapshot of what passed the cull: on 26.2 inCameraSpace queues its callback and runs it later in the
         // frame, after the tick may have changed the live list and the shared `visible` scratch.
         final float lineWidth = SecretWaypointsConfig.getInstance().getLineWidth();
+        final boolean precise = SecretWaypointsConfig.getInstance().isPreciseOutline();
         final SecretWaypointsFeature.Waypoint[] snap = new SecretWaypointsFeature.Waypoint[count];
         for (int i = 0; i < count; i++) {
             snap[i] = waypoints.get(vis[i]);
@@ -90,7 +92,7 @@ public final class SecretWaypointsRenderer {
                         com.killer560.hub.util.EspTypes.fill(throughWalls),
                         (pose, fillBuffer) -> {
                             for (SecretWaypointsFeature.Waypoint wp : snap) {
-                                filledBox(pose.pose(), fillBuffer, wp.box(), wp.r(), wp.g(), wp.b(),
+                                BlockOutline.fill(pose.pose(), fillBuffer, precise ? blockOf(wp) : null, wp.box(), wp.r(), wp.g(), wp.b(),
                                         wp.a() * fillAlphaScale);
                             }
                         });
@@ -100,7 +102,7 @@ public final class SecretWaypointsRenderer {
                         com.killer560.hub.util.EspTypes.lines(throughWalls),
                         (pose, lineBuffer) -> {
                             for (SecretWaypointsFeature.Waypoint wp : snap) {
-                                lineBox(pose, lineBuffer, wp.box(), wp.r(), wp.g(), wp.b(), 1f, lineWidth);
+                                BlockOutline.lines(pose, lineBuffer, precise ? blockOf(wp) : null, wp.box(), wp.r(), wp.g(), wp.b(), 1f, lineWidth);
                             }
                         });
             }
@@ -114,6 +116,14 @@ public final class SecretWaypointsRenderer {
             drawn = 0;
         }
         return drawn;
+    }
+
+    /** The block Precise Outline traces for a waypoint; null for one that marks no single block (item, bat, tomb, route). */
+    private static net.minecraft.core.BlockPos blockOf(SecretWaypointsFeature.Waypoint wp) {
+        return switch (wp.kind()) {
+            case CHEST, WITHER, LEVER -> wp.pos();
+            default -> null;
+        };
     }
 
     /** Community route paths: one strip per path. {@code lines} is never changed after it is handed over. */

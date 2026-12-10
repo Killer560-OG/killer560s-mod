@@ -843,9 +843,9 @@ public final class CryptScanner {
      * The box a find's waypoint is drawn as, {minX, minY, minZ, maxX, maxY, maxZ}: its blocks as they stand, down through
      * the layer it stands on and up to the top of its tallest block. The bottom is the layer under the find (legs or
      * body) when more than half its footprint has a block there; the top is the highest shape among its blocks (half a
-     * block over bottom slabs, a whole block for double slabs, gold or full blocks). {@code wholeBlocks} rounds the top up.
+     * block over bottom slabs, a whole block for double slabs, gold or full blocks).
      */
-    public static double[] tombBox(Level level, Found f, boolean wholeBlocks) {
+    public static double[] tombBox(Level level, Found f) {
         // The tomb's lowest slab layer (a gold block beside a lid can sit lower), else its lowest block.
         int baseY = Integer.MAX_VALUE;
         for (BlockPos p : f.blocks()) {
@@ -867,9 +867,6 @@ public final class CryptScanner {
             var shape = state.getShape(level, p);
             double t = shape.isEmpty() ? p.getY() + 1.0 : p.getY() + shape.max(Direction.Axis.Y);
             top = Math.max(top, t);
-        }
-        if (wholeBlocks) {
-            top = Math.ceil(top);
         }
         int bottom = baseY;
         int held = 0;

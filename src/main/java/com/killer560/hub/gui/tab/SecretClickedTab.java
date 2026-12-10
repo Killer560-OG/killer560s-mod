@@ -32,6 +32,7 @@ public class SecretClickedTab extends BaseTab {
         if (cfg.isSecretClickedEnabled() || isSearchScan()) {
             y = toggle(w, contentX, y, contentWidth, "Locked Chest Sound", cfg::isSecretClickedLockedSound, cfg::setSecretClickedLockedSound);
             y = toggle(w, contentX, y, contentWidth, "Box On Every Secret", cfg::isSecretClickedTakenBox, cfg::setSecretClickedTakenBox);
+            y = toggle(w, contentX, y, contentWidth, "Precise Outline", cfg::isSecretClickedPrecise, cfg::setSecretClickedPrecise);
         }
         y += 4;
         y = toggle(w, contentX, y, contentWidth, "Mute Chest Sounds", cfg::isMuteChestSounds, cfg::setMuteChestSounds);
