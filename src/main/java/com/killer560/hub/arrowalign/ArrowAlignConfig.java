@@ -59,8 +59,9 @@ public final class ArrowAlignConfig {
     private boolean auraDisableWhileCrouching = true;
     /** The Aura leaves one arrow undone (the leftmost, then lowest, of the bottom two rows) until stage S3 starts. */
     private boolean auraLeaveLastArrow = true;
-    private boolean leaveLastArrowDisableWhileCrouching = true;
     private int auraClicksPerTick = 1;
+    private int triggerBotClicksPerTick = 1;
+    private boolean triggerBotLeaveLastArrow = false;
     /** Turn the body to a frame and click it in the same tick; off = turn one tick, click the next. */
     private boolean auraSameTickTurn = false;
     private boolean auraEnabled = false;
@@ -101,7 +102,7 @@ public final class ArrowAlignConfig {
             .add("triggerBotDisableWhileCrouching", true, c -> c.triggerBotDisableWhileCrouching, (c, v) -> c.triggerBotDisableWhileCrouching = v)
             .add("auraDisableWhileCrouching", true, c -> c.auraDisableWhileCrouching, (c, v) -> c.auraDisableWhileCrouching = v)
             .add("auraLeaveLastArrow", true, c -> c.auraLeaveLastArrow, (c, v) -> c.auraLeaveLastArrow = v)
-            .add("leaveLastArrowDisableWhileCrouching", true, c -> c.leaveLastArrowDisableWhileCrouching, (c, v) -> c.leaveLastArrowDisableWhileCrouching = v)
+            .add("triggerBotLeaveLastArrow", false, c -> c.triggerBotLeaveLastArrow, (c, v) -> c.triggerBotLeaveLastArrow = v)
             .add("auraSameTickTurn", false, c -> c.auraSameTickTurn, (c, v) -> c.auraSameTickTurn = v)
             .add("auraEnabled", false, c -> c.auraEnabled, (c, v) -> c.auraEnabled = v);
 
@@ -130,6 +131,7 @@ public final class ArrowAlignConfig {
                 cfg.setTriggerBotDelayRange(RateMs.fromCps(cps + 2), RateMs.fromCps(cps));
             }
             cfg.setAuraClicksPerTick(ConfigJson.getInt(obj, "auraClicksPerTick", 1));
+            cfg.setTriggerBotClicksPerTick(ConfigJson.getInt(obj, "triggerBotClicksPerTick", 1));
             if (obj.has("auraCooldownMs") || obj.has("auraCps")) {
                 cfg.setAuraCooldownMs(RateMs.read(obj, "auraCooldownMs", "auraCps", DEFAULT_AURA_COOLDOWN_MS));
             } else if (obj.has("auraMinDelayMs") || obj.has("auraMaxDelayMs")) {
@@ -153,6 +155,7 @@ public final class ArrowAlignConfig {
         obj.addProperty("triggerBotDelayMin", triggerBotDelayMin);
         obj.addProperty("triggerBotDelayMax", triggerBotDelayMax);
         obj.addProperty("auraClicksPerTick", auraClicksPerTick);
+        obj.addProperty("triggerBotClicksPerTick", triggerBotClicksPerTick);
         obj.addProperty("auraCooldownMs", auraCooldownMs);
         obj.addProperty("auraRange", auraRange);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -321,20 +324,28 @@ public final class ArrowAlignConfig {
         this.auraSameTickTurn = v;
     }
 
+    public int getTriggerBotClicksPerTick() {
+        return triggerBotClicksPerTick;
+    }
+
+    public void setTriggerBotClicksPerTick(int n) {
+        this.triggerBotClicksPerTick = Math.max(1, Math.min(MAX_AURA_CLICKS_PER_TICK, n));
+    }
+
+    public boolean isTriggerBotLeaveLastArrow() {
+        return triggerBotLeaveLastArrow;
+    }
+
+    public void setTriggerBotLeaveLastArrow(boolean v) {
+        this.triggerBotLeaveLastArrow = v;
+    }
+
     public boolean isAuraLeaveLastArrow() {
         return auraLeaveLastArrow;
     }
 
     public void setAuraLeaveLastArrow(boolean v) {
         this.auraLeaveLastArrow = v;
-    }
-
-    public boolean isLeaveLastArrowDisableWhileCrouching() {
-        return leaveLastArrowDisableWhileCrouching;
-    }
-
-    public void setLeaveLastArrowDisableWhileCrouching(boolean v) {
-        this.leaveLastArrowDisableWhileCrouching = v;
     }
 
     public boolean isAuraEnabled() {

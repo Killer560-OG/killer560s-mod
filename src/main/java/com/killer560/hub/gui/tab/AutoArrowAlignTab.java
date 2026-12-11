@@ -61,6 +61,12 @@ public class AutoArrowAlignTab extends BaseTab {
             widgets.add(msRange(contentX, y, contentWidth, "Trigger Bot Delay", cfg.getTriggerBotDelayMin(),
                     cfg.getTriggerBotDelayMax(), cfg::setTriggerBotDelayRange, cfg::save));
             y += 22;
+            widgets.add(clicksPerTickRow(contentX, y, contentWidth, "Trigger Bot Clicks Per Tick",
+                    cfg::getTriggerBotClicksPerTick, cfg::setTriggerBotClicksPerTick, cfg));
+            y += 22;
+            widgets.add(onOffButton("Leave Last Arrow", cfg::isTriggerBotLeaveLastArrow, cfg::setTriggerBotLeaveLastArrow,
+                    cfg::save, null, contentX, y, contentWidth, 18));
+            y += 22;
             widgets.add(onOffButton("Disable Trigger Bot While Crouching", cfg::isTriggerBotDisableWhileCrouching,
                     cfg::setTriggerBotDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
             y += 28;
@@ -75,22 +81,13 @@ public class AutoArrowAlignTab extends BaseTab {
             widgets.add(onOffButton("Disable Aura While Crouching", cfg::isAuraDisableWhileCrouching,
                     cfg::setAuraDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;
-            widgets.add(SettingsButtonWidget.cycling(Component.literal("Aura Clicks Per Tick: " + cfg.getAuraClicksPerTick()),
-                    (btn, dir) -> {
-                        cfg.setAuraClicksPerTick((int) SettingsButtonWidget.step(cfg.getAuraClicksPerTick(), 1, 1,
-                                ArrowAlignConfig.MAX_AURA_CLICKS_PER_TICK, dir));
-                        cfg.save();
-                        btn.setMessage(Component.literal("Aura Clicks Per Tick: " + cfg.getAuraClicksPerTick()));
-                    }).bounds(contentX, y, contentWidth, 18).build());
+            widgets.add(clicksPerTickRow(contentX, y, contentWidth, "Aura Clicks Per Tick", cfg::getAuraClicksPerTick,
+                    cfg::setAuraClicksPerTick, cfg));
             y += 22;
             widgets.add(onOffButton("Turn And Click Same Tick", cfg::isAuraSameTickTurn, cfg::setAuraSameTickTurn,
                     cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;
             widgets.add(onOffButton("Leave Last Arrow", cfg::isAuraLeaveLastArrow, cfg::setAuraLeaveLastArrow,
-                    cfg::save, null, contentX, y, contentWidth, 18));
-            y += 22;
-            widgets.add(onOffButton("Disable Leave Last Arrow While Crouching",
-                    cfg::isLeaveLastArrowDisableWhileCrouching, cfg::setLeaveLastArrowDisableWhileCrouching,
                     cfg::save, null, contentX, y, contentWidth, 18));
             y += 22;
             widgets.add(msSlider(contentX, y, contentWidth, "Aura Cooldown", cfg::getAuraCooldownMs,
@@ -114,6 +111,15 @@ public class AutoArrowAlignTab extends BaseTab {
             });
         }
         return widgets;
+    }
+
+    private static AbstractWidget clicksPerTickRow(int x, int y, int width, String label,
+            java.util.function.IntSupplier get, java.util.function.IntConsumer set, ArrowAlignConfig cfg) {
+        return SettingsButtonWidget.cycling(Component.literal(label + ": " + get.getAsInt()), (btn, dir) -> {
+            set.accept((int) SettingsButtonWidget.step(get.getAsInt(), 1, 1, ArrowAlignConfig.MAX_AURA_CLICKS_PER_TICK, dir));
+            cfg.save();
+            btn.setMessage(Component.literal(label + ": " + get.getAsInt()));
+        }).bounds(x, y, width, 18).build();
     }
 
     private static Component rangeText(ArrowAlignConfig cfg) {

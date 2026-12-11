@@ -500,6 +500,7 @@ public final class ArrowAlignFeature {
         if (!sendClick(client, index, now)) {
             return; // gate held this tick back - nothing sent, so the due tick stays where it is
         }
+        sendExtraClicks(client, index, now, cfg.getTriggerBotClicksPerTick());
         // From the due tick, not from now, so the band's average survives tick rounding.
         nextTriggerClickDueTick = Math.max(nextTriggerClickDueTick, tick - 1) + rollTriggerGapTicks(cfg);
     }
@@ -555,11 +556,7 @@ public final class ArrowAlignFeature {
             return;
         }
         lastAuraIndex = target;
-        for (int extra = 1; extra < cfg.getAuraClicksPerTick() && auraClicksLeft(target) > 0; extra++) {
-            if (!sendClick(client, target, now, false, false)) {
-                break;
-            }
-        }
+        sendExtraClicks(client, target, now, cfg.getAuraClicksPerTick());
         // A click that needed a turn first counts from the turn's tick, or every turn tick would be added to the gap.
         long base = auraTurnStartTick >= 0 ? auraTurnStartTick : tick;
         auraTurnStartTick = -1L;
@@ -567,6 +564,15 @@ public final class ArrowAlignFeature {
         // cooldown set even where the gap is a fraction of a tick. One click a tick at most, so 50 ms is the floor.
         double gapMs = cfg.getAuraCooldownMs() * (0.9 + ThreadLocalRandom.current().nextDouble() * 0.2);
         nextAuraClickDueTick = Math.max(nextAuraClickDueTick, base - 1) + gapMs / 50.0;
+    }
+
+    /** The rest of Clicks Per Tick on the frame just clicked, as far as it still takes them. */
+    private static void sendExtraClicks(Minecraft client, int index, long now, int perTick) {
+        for (int extra = 1; extra < perTick && auraClicksLeft(index) > 0; extra++) {
+            if (!sendClick(client, index, now, false, false)) {
+                break;
+            }
+        }
     }
 
     /** Which frame the Aura clicks next: the one it is on if the look still reaches it; else any frame on the look,
@@ -622,26 +628,24 @@ public final class ArrowAlignFeature {
         return onLook >= 0 ? onLook : nearest;
     }
 
-    /** The frame the Aura must leave undone, or -1: setting off, Aura off, Disable While Crouching, or S3 started; -2 while a
-     *  frame's rotation is still unread (the pick waits, so a frame not read yet cannot lose its place). Chosen once per
-     *  solution by {@link #leavesBefore}. */
+    /** The frame left undone, or -1: Leave Last Arrow off on both the Aura and the Trigger Bot (or that one off), or S3
+     *  started; -2 while a frame's rotation is still unread (the pick waits, so a frame not read yet cannot lose its place). Chosen once per solution by
+     *  {@link #leavesBefore}, an already solved frame included. */
     private static int heldIndexNow() {
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
-        if (!cfg.isAuraLeaveLastArrow() || !cfg.isAuraEnabled() || !beforeS3()) {
-            return -1;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (cfg.isLeaveLastArrowDisableWhileCrouching() && mc.player != null && mc.player.isShiftKeyDown()) {
+        boolean wanted = cfg.isAuraEnabled() && cfg.isAuraLeaveLastArrow()
+                || cfg.isTriggerBotEnabled() && cfg.isTriggerBotLeaveLastArrow();
+        if (!wanted || !beforeS3()) {
             return -1;
         }
         if (heldIndex == -2) {
             int best = -1;
             for (int i = 0; i < 25; i++) {
-                if (frames[i] != null && observed[i] < 0) {
-                    return -2;
-                }
-                if (clicksNeeded(i) == 0) {
+                if (frames[i] == null) {
                     continue;
+                }
+                if (observed[i] < 0) {
+                    return -2;
                 }
                 if (best < 0 || leavesBefore(i, best)) {
                     best = i;
@@ -684,12 +688,30 @@ public final class ArrowAlignFeature {
                 && com.killer560.hub.util.BlockHits.boxDistanceSq(eye, frame.getBoundingBox()) <= rangeSq;
     }
 
-    /** Clicks the Aura may still send to a frame: all it needs, except the Leave Last Arrow frame, left ONE click from done
-     *  so the device completes on one click once S3 starts. */
+    /** Clicks the Aura or Trigger Bot may still send to a frame: all it needs, except the Leave Last Arrow frame, left ONE click from done
+     *  (turned all the way round if it was already solved) so the device completes on one click once S3 starts. */
     private static int auraClicksLeft(int index) {
         int needed = clicksNeeded(index);
         int held = heldIndexNow();
-        return held == -2 ? 0 : index == held ? Math.max(0, needed - 1) : needed;
+        if (held < 0) {
+            return held == -2 ? 0 : needed;
+        }
+        if (index == held) {
+            // A completed device refuses clicks, so there is nothing to turn back.
+            return totalServerClicksNeeded() == 0 || onlyUnsolved(-1) ? 0 : (needed - 1) & 7;
+        }
+        // While the held frame still reads solved, finishing the last other one would complete the device.
+        return needed > 0 && clicksNeeded(held) == 0 && onlyUnsolved(index) ? needed - 1 : needed;
+    }
+
+    /** No frame but {@code index} still needs a click, counting clicks in flight. */
+    private static boolean onlyUnsolved(int index) {
+        for (int i = 0; i < 25; i++) {
+            if (i != index && clicksNeeded(i) > 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // Rendering (solver)
