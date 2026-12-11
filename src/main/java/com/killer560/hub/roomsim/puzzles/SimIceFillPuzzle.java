@@ -301,7 +301,7 @@ public final class SimIceFillPuzzle {
         for (int cz : new int[]{15, 17}) {
             BlockPos spot = SimRoomPuzzles.capturedPos(p, 30, 75, cz);
             if (level.getBlockState(spot).isAir()) {
-                level.setBlockAndUpdate(spot, Blocks.CHEST.defaultBlockState());
+                placeReward(level, spot);
                 rewards++;
             } else {
                 LOGGER.warn("Sim ice fill: no air at the reward-chest spot {} (capture 30,75,{}) - holds {}. "
@@ -332,7 +332,7 @@ public final class SimIceFillPuzzle {
                     torch |= level.getBlockState(t).is(Blocks.TORCH) || level.getBlockState(t).is(Blocks.WALL_TORCH);
                 }
                 if (torch) {
-                    level.setBlockAndUpdate(b.above(), Blocks.CHEST.defaultBlockState());
+                    placeReward(level, b.above());
                     rewards++;
                     LOGGER.info("Sim ice fill: reward chest on the pedestal at {}", b);
                 }
@@ -343,6 +343,16 @@ public final class SimIceFillPuzzle {
                 found.get(0).size(), found.get(1).size(), found.get(2).size(), exits, drained, ironBars.size(),
                 rewards);
         return true;
+    }
+
+    /** Reward chests, which are not secrets. A reset leaves them standing, so only {@link #forget} unmarks them. */
+    private static final List<BlockPos> REWARDS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    private static void placeReward(ServerLevel level, BlockPos at) {
+        BlockPos pos = at.immutable();
+        level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+        com.killer560.hub.roomsim.SimMimic.markPuzzleReward(pos);
+        REWARDS.add(pos);
     }
 
     private static List<Set<BlockPos>> newSectionList() {
@@ -431,6 +441,8 @@ public final class SimIceFillPuzzle {
      * still wants those blocks taken away calls {@link #clearPlaced} first.
      */
     public static void forget() {
+        REWARDS.forEach(com.killer560.hub.roomsim.SimMimic::unmarkPuzzleReward);
+        REWARDS.clear();
         placedBlocks = List.of();
         sections = List.of();
         exitTiles = List.of();

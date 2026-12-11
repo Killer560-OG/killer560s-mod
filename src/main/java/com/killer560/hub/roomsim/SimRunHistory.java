@@ -129,6 +129,8 @@ public final class SimRunHistory {
             ModChat.send("Sim", ModChat.text("Could not turn that run's map into a sim map."));
             return;
         }
+        // A map code carries no floor number; the mimic and sidebar read the label. Master floors count as their F floor.
+        SimState.setFloorLabel(run.floor() == null ? null : run.floor().replace('M', 'F'));
         SimWorld.open(client, code, c -> SimBuilder.build(c, code), "Rebuilding " + run.floorLabel());
     }
 

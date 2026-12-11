@@ -441,6 +441,12 @@ public final class SimQuizPuzzle {
             }
         }
         built = true;
+        // Chests exist for Three Weirdos and the standalone arena; they are not secrets.
+        if (weirdosRoom || quizButtons == null) {
+            for (BlockPos pos : positions) {
+                com.killer560.hub.roomsim.SimMimic.markPuzzleReward(pos);
+            }
+        }
         char[] letters = {'ⓐ', 'ⓑ', 'ⓒ'};
         for (int i = 0; i < 3; i++) {
             // No chest in a bound Quiz room (the pillar's buttons are the answer); a standalone arena has no pillars,
@@ -692,7 +698,17 @@ public final class SimQuizPuzzle {
     private static volatile String boundRoom = null;
 
     /** Drops this puzzle's bookkeeping WITHOUT touching the world, for a floor about to be rebuilt (held positions are absolute). */
+    private static void unmarkChests() {
+        BlockPos[] positions = chestPos;
+        if (positions != null) {
+            for (BlockPos pos : positions) {
+                com.killer560.hub.roomsim.SimMimic.unmarkPuzzleReward(pos);
+            }
+        }
+    }
+
     public static void forget() {
+        unmarkChests();
         forgetOruo();
         ORUO_IDS.clear();
         pendingQuestion = null;
@@ -716,6 +732,7 @@ public final class SimQuizPuzzle {
     }
 
     public static void reset() {
+        unmarkChests();
         BlockPos[] positions = chestPos;
         List<UUID> labels = new ArrayList<>(LABELS);
         for (UUID[] pair : NPC_IDS) {

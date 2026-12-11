@@ -558,7 +558,12 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             return;
         }
         Map<Integer, String> drawing = new LinkedHashMap<>(placements);
+        String labelWas = SimState.floorLabel();
+        SimState.setFloorLabel(floor.code);
         int built = SimFloorGen.buildExplicit(this.minecraft, placements);
+        if (built <= 0) {
+            SimState.setFloorLabel(labelWas);
+        }
         if (built == -2) {
             status = "not built: some rooms cannot be reached from the Entrance (a puzzle or trap has one door)";
         }

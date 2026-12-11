@@ -263,6 +263,7 @@ public final class BossSim {
             com.killer560.hub.roomsim.SimWorld.showLoading(client, "Building the F7 boss");
             buildAndBegin(client);
         } else if (SimState.canOpen(client)) {
+            com.killer560.hub.roomsim.SimState.setFloorLabel("F7");
             SimWorld.open(client, "", BossSim::buildAndBegin, "Building the F7 boss");
         } else {
             pendingStart = null;

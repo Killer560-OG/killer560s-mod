@@ -360,6 +360,8 @@ public final class SimTeleportMazePuzzle {
     /** Feet block the center's pad sends him back to; null until bound. */
     private static volatile BlockPos returnSpot = null;
     private static volatile BlockPos rewardChest = null;
+    /** The chest marked as not a secret; it outlives a reset (the chest stays standing), so only forget unmarks it. */
+    private static volatile BlockPos markedChest = null;
     private static volatile BlockPos centreMin = null;
     private static volatile BlockPos centreMax = null;
     private static volatile long lastRefusalMs = 0L;
@@ -404,6 +406,8 @@ public final class SimTeleportMazePuzzle {
         if (level.getBlockState(chest).isAir() || level.getBlockState(chest).is(Blocks.CHEST)) {
             level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
             rewardChest = chest;
+            com.killer560.hub.roomsim.SimMimic.markPuzzleReward(chest);
+            markedChest = chest;
         } else {
             rewardChest = null;
             com.killer560.hub.util.ModLog.get("killer560smod-roomsim").warn(
@@ -525,6 +529,11 @@ public final class SimTeleportMazePuzzle {
         built = false;
         storedOrigin = null;
         boundAnchor = null;
+        BlockPos marked = markedChest;
+        if (marked != null) {
+            com.killer560.hub.roomsim.SimMimic.unmarkPuzzleReward(marked);
+            markedChest = null;
+        }
         clearBound();
     }
 

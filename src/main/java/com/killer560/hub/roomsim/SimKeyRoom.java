@@ -252,7 +252,7 @@ public final class SimKeyRoom {
             if ((!a.made || flipAtClickForTest) && !a.entered && !a.lost && !a.dropped) {
                 // Hypixel judges the insta clear at the click, not when the blocks go a few ticks later.
                 a.lost = true;
-                SimRoomState.markCleared(a.name);
+                clearWithoutKills(a.name);
                 LOGGER.info("Sim key room: {} insta cleared at the click - its {} is lost", a.name, a.blood ? "Blood Key" : "Wither Key");
             }
         }
@@ -338,9 +338,14 @@ public final class SimKeyRoom {
         SimKeys.drop(Minecraft.getInstance(), at, a.blood);
     }
 
+    /** An insta clear counts toward Cleared % and score like any other, once a room. */
+    private static void clearWithoutKills(String name) {
+        if (SimRoomState.markCleared(name)) SimScore.countRoomOnce(name);
+    }
+
     private static void instaClear(Armed a, boolean keyless, String why) {
         a.lost = true;
-        SimRoomState.markCleared(a.name);
+        clearWithoutKills(a.name);
         LOGGER.info("Sim {}: {} insta cleared - {}{}", keyless ? "insta room" : "key room", a.name, why,
                 keyless ? "" : "; its " + (a.blood ? "Blood Key" : "Wither Key") + " is lost");
     }
@@ -370,7 +375,7 @@ public final class SimKeyRoom {
                     }
                     if (Boolean.FALSE.equals(a.doorWasOpen) && open && !a.made && !a.entered && !a.dropped) {
                         a.lost = true;
-                        SimRoomState.markCleared(a.name);
+                        clearWithoutKills(a.name);
                         LOGGER.info("Sim key room: {} insta cleared - the wither door into it opened before its mobs were"
                                 + " made ({} tick(s) in the tile in front); its {} is lost", a.name, a.frontTicks,
                                 a.blood ? "Blood Key" : "Wither Key");
