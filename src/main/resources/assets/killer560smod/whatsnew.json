@@ -12,7 +12,8 @@
      "The chest window that Secret Aura, Auto Routes, AP3 or Auto Weirdos opens during an automatic run is closed at once, even with Auto Close Chest off; a chest you open yourself stays open.",
      "Bug reports no longer include your friends list, other players' names, logins or history. Hide Non Rank Invites now works, and another player's message can no longer be hidden as a Discord warning, stop Quick Drop or change the score count.",
      "F7: standing at the P3 devices while Storm is still alive no longer makes the mod think P3 has started, so Leave Last Arrow, the predev leap spot and the other Storm phase features keep working until Goldor speaks.",
-     "Auto Clear: a trip into the next room is now priced by the warps of the route it really flies instead of a straight line through the walls, and long warp chains by this run's own measured pace, so its plans weigh entry trips at their real time."
+     "Auto Clear: a trip into the next room is now priced by the warps of the route it really flies instead of a straight line through the walls, and long warp chains by this run's own measured pace, so its plans weigh entry trips at their real time.",
+     "Fixed the Mod User Tag, supporter names and Class Colors hiding each other: name tags and the tab list now show all of them together, and the tag and class colors no longer go missing on colored tab list rows."
     ]
    }
   ]

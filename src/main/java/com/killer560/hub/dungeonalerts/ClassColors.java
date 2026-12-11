@@ -174,7 +174,8 @@ public final class ClassColors {
                 return -1;
             }
             int end = idx + name.length();
-            boolean startOk = idx == 0 || !isNameChar(text.charAt(idx - 1));
+            // A color code before the name ("§aName") ends in a letter but is still a word start.
+            boolean startOk = idx == 0 || !isNameChar(text.charAt(idx - 1)) || idx >= 2 && text.charAt(idx - 2) == '§';
             boolean endOk = end >= text.length() || !isNameChar(text.charAt(end));
             if (startOk && endOk) {
                 return idx;

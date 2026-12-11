@@ -73,7 +73,8 @@ public final class ModUserTabTag {
         }
         String variant = lookup(profileName, own, showOwn, seeOthers, shareAs);
         if (variant == null && source != null) {
-            variant = scan(source.getString(), own, showOwn, seeOthers, shareAs);
+            // Codes stripped: "§bName" would otherwise read as the word "bName".
+            variant = scan(com.killer560.hub.util.ChatObserver.strip(source), own, showOwn, seeOthers, shareAs);
         }
         ROWS.put(info, new Row(source, profileName, own, showOwn, shareAs, seeOthers, version, variant));
         return variant;

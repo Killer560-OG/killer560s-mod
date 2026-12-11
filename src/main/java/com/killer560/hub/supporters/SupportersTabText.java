@@ -14,7 +14,8 @@ import java.util.WeakHashMap;
  * the display text over a supporter's exact IGN found as a whole word.
  * <p>
  * Case-sensitive on purpose (keeps a supporter called "Mage" off "(Mage 50)"). Results are cached per
- * {@link PlayerInfo} against the display-name object and index; the index rebuilds at most once a second.
+ * {@link PlayerInfo} against the incoming row (class colors can restyle it) and the index; the index rebuilds at most
+ * once a second.
  * Render thread only.
  */
 public final class SupportersTabText {
@@ -24,7 +25,7 @@ public final class SupportersTabText {
     private static Map<String, String> index = Map.of();
     private static long indexAt = 0L;
 
-    private record Row(Component source, Map<String, String> index, Component result) {
+    private record Row(Component shown, Map<String, String> index, Component result) {
     }
 
     private static final Map<PlayerInfo, Row> ROWS = new WeakHashMap<>();
@@ -37,21 +38,20 @@ public final class SupportersTabText {
         if (info == null || shown == null || !SupportersFeature.cosmeticsActive()) {
             return null; // per row per frame: this is the common case
         }
-        Component source = info.getTabListDisplayName();
-        if (source == null) {
+        if (info.getTabListDisplayName() == null) {
             return null; // the UUID path covers it
         }
         Map<String, String> idx = index();
         if (idx.isEmpty()) return null;
         Row row = ROWS.get(info);
-        if (row != null && row.source() == source && row.index() == idx) return row.result();
+        if (row != null && row.index() == idx && row.shown().equals(shown)) return row.result();
         Component result;
         try {
             result = compute(shown, idx);
         } catch (RuntimeException e) {
             result = null;
         }
-        ROWS.put(info, new Row(source, idx, result));
+        ROWS.put(info, new Row(shown, idx, result));
         return result;
     }
 

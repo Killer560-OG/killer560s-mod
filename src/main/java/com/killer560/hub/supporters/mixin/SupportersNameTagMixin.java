@@ -5,10 +5,9 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Nametag half of supporter names, via {@link PlayerNameDisplay} so a local Name Changer rename still wins.
@@ -18,13 +17,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(EntityRenderer.class)
 public abstract class SupportersNameTagMixin {
 
-    @Inject(method = "getNameTag(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/network/chat/Component;",
-            at = @At("RETURN"), cancellable = true, require = 0)
-    private void killer560smod$supportersNameTag(Entity entity, CallbackInfoReturnable<Component> cir) {
-        if (!(entity instanceof Player)) return;
+    @ModifyReturnValue(method = "getNameTag(Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/network/chat/Component;",
+            at = @At("RETURN"), require = 0)
+    private Component killer560smod$supportersNameTag(Component shown, Entity entity) {
+        if (!(entity instanceof Player)) return shown;
         Component replaced = PlayerNameDisplay.displayNameFor(entity.getUUID());
-        if (replaced != null) {
-            cir.setReturnValue(replaced);
-        }
+        return replaced != null ? replaced : shown;
     }
 }

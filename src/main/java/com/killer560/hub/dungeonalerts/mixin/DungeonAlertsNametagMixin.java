@@ -4,10 +4,9 @@ import com.killer560.hub.dungeonalerts.ClassColors;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.player.Player;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Class Colors draws its own class-colored nametag for a dungeon teammate, so the vanilla tag is dropped for that player. Same
@@ -17,12 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(AvatarRenderer.class)
 public abstract class DungeonAlertsNametagMixin {
 
-    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"), cancellable = true,
+    @ModifyReturnValue(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"),
             require = 0)
-    private void killer560smod$classColorHideVanillaTag(Avatar entity, double distanceSq,
-                                                         CallbackInfoReturnable<Boolean> cir) {
-        if (cir.getReturnValueZ() && entity instanceof Player p && ClassColors.replacesVanillaNametag(p)) {
-            cir.setReturnValue(false);
-        }
+    private boolean killer560smod$classColorHideVanillaTag(boolean original, Avatar entity, double distanceSq) {
+        return original && !(entity instanceof Player p && ClassColors.replacesVanillaNametag(p));
     }
 }
