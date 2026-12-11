@@ -1803,6 +1803,7 @@ final class SettingTooltipsData {
         d.put("boss health/show max health", "Adds the boss's full health after its current health.");
         d.put("boss health/show percent", "Adds how much health is left as a percent.");
         d.put("boss health/show minions", "Also shows the Guardians, Scarf's undead and Sadan's giants.");
+        d.put("boss health/hide vanilla boss bar", "Hides the game's own boss bar for the boss that Boss Health is showing. Off by default.");
         d.put("maxor's crystals", "Phase 1 crystal helpers: timers, an unplaced-crystal warning, a counter and crystal boxes.");
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("p3 nav", "Phase 3 navigation: boxes the next section gate and the terminals and devices you have left.");
@@ -2056,6 +2057,7 @@ final class SettingTooltipsData {
         d.put("rag axe/mage reduction", "Shortens the ability cooldown countdown while you play Mage.");
         d.put("rag axe/mage cut", "How much shorter the cooldown is on Mage, as a percentage.");
         d.put("custom mage beam/fade", "Fades the custom Mage beam out instead of vanishing all at once.");
+        d.put("custom mage beam/hide beam", "Hides the mage beam completely, with no custom beam either; works even with Custom Mage Beam off.");
         d.put("custom mage beam/width", "How thick the custom Mage beam is drawn.");
         d.put("custom mage beam/duration", "How long each custom Mage beam stays drawn, 5-100 ticks.");
         d.put("custom mage beam/shape", "How the custom Mage beam is drawn: Square, Flat or Cylinder.");
@@ -2336,6 +2338,7 @@ final class SettingTooltipsData {
         d.put("dungeon queue/save style", "Saves the Party Finder style under the name typed to its left.");
         d.put("posmsg/set to my position", "Saves where you are standing as this waypoint's center.");
         d.put("inventory theme/inventory theme", "Re-skins the chest and inventory screens, and the hotbar: vanilla's own shapes (beveled panel, sunken slots) in the colors of the Theme. The potion effects panel beside the inventory is Hide Potion Effects, a card of its own.");
+        d.put("inventory theme", "Recolors chest and inventory screens, and the hotbar, to match a theme.");
         d.put("hide effect icons (hud)", "Also hides the effect icons vanilla draws in the top right of the screen while you play. Off by default.");
         d.put("inventory theme/theme", "The colors: Default matches whatever theme the mod menu is on. Scroll to one of the menu's themes (or one you saved), to Vanilla (vanilla's own grays), or to Custom, which shows a Customize row.");
         d.put("inventory theme/customize", "Opens a menu for the Custom look: its Base colors, slot color and accent color.");
@@ -2729,9 +2732,12 @@ final class SettingTooltipsData {
         d.put("rare drop sound", "Plays a pling when a rare drop alert shows. Off keeps the alert silent.");
         d.put("dimensional slash sound", "Plays a pling when the Dimensional Slash alert shows. Off keeps the alert silent.");
         d.put("mask invincibility/proc sound", "Plays a pling when a mask's invincibility pops. Off by default.");
+        d.put("mask invincibility/pitch", "How high or low the proc sound plays; 1.0 is normal.");
+        d.put("mask invincibility/test", "Plays the proc sound once with the sound, volume and pitch set here.");
         d.put("terracotta timer/text size", "How large the countdown text over each terracotta is, from 1x to 4x (2x by default).");
         d.put("terracotta timer/show", "Shows the countdown in seconds (like 12.34s) or in server ticks (like 247t); click to switch.");
         d.put("secret waypoints/community routes", "In a room where you have no route of your own, draws the premade community route (downloaded once a day).");
+        d.put("secret waypoints/route source", "Prebuilt shows the community route, Mine your own Auto Routes route, Mine First yours where you have one.");
         d.put("shortbow auto clicker", "Cheat build: while you hold a shortbow and keep the use key down, sends a left click swing at a random rate between the two Clicks Per Second values. Nothing is attacked or dug.");
         d.put("shortbow auto clicker/clicks per second", "Lowest and highest swings per second, 3-15; each click picks a new rate in between.");
         d.put("wither dragons/auto debuff", "Cheat build: in M7 prefires Last Breath, jumps, sprays Ice Spray on the dragon's spawn tick, then swaps to your damage weapon and hits it while it is in the killbox.");
