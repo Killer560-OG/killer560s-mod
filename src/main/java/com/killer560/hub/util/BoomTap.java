@@ -13,6 +13,15 @@ public final class BoomTap {
     private BoomTap() {
     }
 
+    /** {@link #send} and the swing at the head of this tick's movement packet, behind his click (else GrimAC PacketOrderI). */
+    public static void atMove(Minecraft client, LocalPlayer player, BlockPos target, Direction face) {
+        DigWindow.reserve(target);
+        BeforeMove.atMove(() -> {
+            send(client, player, target, face);
+            com.killer560.hub.compat.McCompat.swingAttack(player);
+        });
+    }
+
     /**
      * Packet for packet what a vanilla tap on {@code target} sends: START through the block-prediction sequence with the
      * face the ray struck, then ABORT with face DOWN (vanilla's stopDestroyBlock always says DOWN; an ABORT carrying the

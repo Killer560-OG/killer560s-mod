@@ -6621,8 +6621,7 @@ public final class RouteExecutor {
                 final BlockPos tapAt = boomTarget;
                 final Direction tapFace = hit.getDirection();
                 if (com.killer560.hub.util.DigAim.heardLookStrikes(player, tapAt)) {
-                    BoomTap.send(client, player, tapAt, tapFace);
-                    com.killer560.hub.compat.McCompat.swingAttack(player);
+                    BoomTap.atMove(client, player, tapAt, tapFace);
                 } else {
                     turnBody(player, player.getYRot() + Mth.wrapDegrees(boomAimYaw - player.getYRot()),
                             Mth.clamp(boomAimPitch, -90f, 90f));

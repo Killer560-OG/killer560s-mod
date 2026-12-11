@@ -4107,8 +4107,7 @@ public final class AutoClearFeature {
             action = "his click goes this tick";
             return true;
         }
-        com.killer560.hub.util.BoomTap.send(client, player, hit.getBlockPos(), hit.getDirection());
-        com.killer560.hub.compat.McCompat.swingAttack(player);
+        com.killer560.hub.util.BoomTap.atMove(client, player, hit.getBlockPos(), hit.getDirection());
         midasBooms++;
         midasWait = 0;
         action = "Superboom on " + what;

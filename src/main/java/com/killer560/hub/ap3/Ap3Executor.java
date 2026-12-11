@@ -2588,6 +2588,7 @@ public final class Ap3Executor {
                 // vanilla sends (DOWN) - any other abort face is GrimAC PositionBreakB on every later dig. The START goes
                 // through vanilla's block-prediction sequence (BoomTap): sent bare it carried sequence 0, and GrimAC's
                 // BadPacketsH (experimental) wants every START/use to carry the last sequence + 1 (gridexp-1102).
+                // Already at the head of sendPosition: queueing would send it at the next tick's start, ahead of his dig (MultiBreak).
                 com.killer560.hub.util.BoomTap.send(client, player, boomTarget, b.getDirection());
                 com.killer560.hub.compat.McCompat.swingAttack(player);
                 boomLog(node, String.format(Locale.US, "use sent: Superboom tap on %s from (%.2f, %.2f, %.2f) at look %.2f/%.2f",

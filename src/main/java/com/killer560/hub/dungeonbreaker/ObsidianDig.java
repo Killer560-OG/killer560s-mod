@@ -295,23 +295,32 @@ public final class ObsidianDig {
         sendAction(client, player, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, false);
     }
 
-    /** A sequenced dig packet through vanilla's prediction, with NO local block change - the server decides. */
+    /** A sequenced dig packet through vanilla's prediction, with NO local block change - the server decides. It goes at
+     *  the head of this tick's movement packet, behind his click, or his use after it is GrimAC PacketOrderI. */
     private void sendAction(Minecraft client, LocalPlayer player, ServerboundPlayerActionPacket.Action action,
                             boolean stop) {
         final BlockPos at = pos;
         final Direction f = face;
-        if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
-            invoker.killer560smod$invokeStartPrediction(client.level, sequence -> {
-                if (stop) {
-                    stopSeq = sequence;
-                } else {
-                    startSeq = sequence;
-                }
-                return new ServerboundPlayerActionPacket(action, at, f, sequence);
-            });
+        com.killer560.hub.util.DigWindow.reserve(at);
+        if (stop) {
+            stopSeq = -1;
         } else {
-            player.connection.send(new ServerboundPlayerActionPacket(action, at, f));
+            startSeq = -1;
         }
+        com.killer560.hub.util.BeforeMove.atMove(() -> {
+            if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
+                invoker.killer560smod$invokeStartPrediction(client.level, sequence -> {
+                    if (stop) {
+                        stopSeq = sequence;
+                    } else {
+                        startSeq = sequence;
+                    }
+                    return new ServerboundPlayerActionPacket(action, at, f, sequence);
+                });
+            } else {
+                player.connection.send(new ServerboundPlayerActionPacket(action, at, f));
+            }
+        });
     }
 
     /** The owner's gate (ActionGate) refused this tick, so the STOP or restart waits a tick. Rate-limited. */

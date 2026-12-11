@@ -135,8 +135,8 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
   tick flags as well. Auto Routes' breaker dug at START_CLIENT_TICK and his right click went in handleKeybinds after
   it: 3 PacketOrderI per fall with right click held. `RouteExecutor.sendBreak` now sends every breaker START and its
   swing at the head of `sendPosition` (`BeforeMove.atMove`), behind his click and in the same server tick (no tick
-  added, so the fall's lead is unchanged); his left click still makes it wait a tick (his own dig is MultiBreak). Not
-  moved yet: the boom tap (START + ABORT at START), obsidian's START, Breaker Aura (it waits a tick for his click).
+  added, so the fall's lead is unchanged); his left click still makes it wait a tick (his own dig is MultiBreak). The
+  boom tap (`util/BoomTap.atMove`: also AP3, Auto Clear's altar, Pocket Break Out, the wither door tap) and ObsidianDig's START and STOP go at the move head too (digorder-1205); Breaker Aura still waits a tick for his click.
   Testkit 62-argrim-1127-breakerfall-same-* / same0-* assert his use shares the dig's server tick and never follows it.
 - **A teleport does not move the client's last-sent look (etherpath-click-1129).** 26.3's `handleMovePlayer` answers a
   teleport with an accept that carries the new look, but leaves `LocalPlayer.yRotLast/xRotLast` at the old values, while

@@ -570,8 +570,7 @@ final class PocketBreakOut {
         if (breaker) {
             RouteExecutor.digBlock(mc, p, wall);
         } else {
-            com.killer560.hub.util.BoomTap.send(mc, p, hit.getBlockPos(), hit.getDirection());
-            com.killer560.hub.compat.McCompat.swingAttack(p);
+            com.killer560.hub.util.BoomTap.atMove(mc, p, hit.getBlockPos(), hit.getDirection());
         }
         sends++;
         waiting = 0;

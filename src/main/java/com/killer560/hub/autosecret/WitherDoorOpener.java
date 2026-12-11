@@ -200,17 +200,7 @@ final class WitherDoorOpener {
             if (!com.killer560.hub.util.DigWindow.mayDigOrHold(lock)) {
                 return; // a dig already went this server tick (GrimAC MultiBreak): next tick
             }
-            // Vanilla's tap: START through its block prediction (BadPacketsH), the ABORT a released button sends, a swing.
-            if (client.gameMode instanceof com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker invoker) {
-                invoker.killer560smod$invokeStartPrediction(client.level, seq -> new ServerboundPlayerActionPacket(
-                        ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, lock, hit.getDirection(), seq));
-            } else {
-                player.connection.send(new ServerboundPlayerActionPacket(
-                        ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, lock, hit.getDirection()));
-            }
-            player.connection.send(new ServerboundPlayerActionPacket(
-                    ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, lock, net.minecraft.core.Direction.DOWN));
-            com.killer560.hub.compat.McCompat.swingAttack(player);
+            com.killer560.hub.util.BoomTap.atMove(client, player, lock, hit.getDirection());
             LOGGER.info("[AutoSecret] left-clicked the {} door at {} (face {})", blood ? "blood" : "wither",
                     lock.toShortString(), hit.getDirection());
             step = Step.IDLE;
