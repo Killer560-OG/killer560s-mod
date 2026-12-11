@@ -1279,6 +1279,9 @@ final class Ap3RouteRunner {
                 anchorY[k + 1] = g.y;
             }
             long t0 = System.nanoTime();
+            Reads reads = new Reads(level, Mth.floor(minX), bandLo, Mth.floor(minZ),
+                    Mth.floor(minX + (w - 1) * CELL) - Mth.floor(minX) + 1, bandHi - bandLo + 6,
+                    Mth.floor(minZ + (h - 1) * CELL) - Mth.floor(minZ) + 1);
             for (int i = 0; i < w; i++) {
                 for (int j = 0; j < h; j++) {
                     double cx = minX + (i + 0.5) * CELL;
@@ -1292,10 +1295,10 @@ final class Ap3RouteRunner {
                             refY = anchorY[k];
                         }
                     }
-                    snap.readCell(level, cx, cz, refY, bandLo, bandHi, i * h + j);
+                    snap.readCell(reads, cx, cz, refY, bandLo, bandHi, i * h + j);
                 }
             }
-            snap.readBoxes(level, bandLo, bandHi);
+            snap.readBoxes(reads, bandLo, bandHi);
             snap.addBlockNodes(level, feetY);
             snap.addGhostBlocks();
             snap.gateFloors(gates);
@@ -1388,7 +1391,8 @@ final class Ap3RouteRunner {
          * state's real collision shape - so a stair contributes its two boxes, a slab its one, and a fence its post
          * and rails. Blocks Breaker Aura is going to break contribute nothing, exactly as they do to the grids.
          */
-        private void readBoxes(ClientLevel level, int bandLo, int bandHi) {
+        private void readBoxes(Reads reads, int bandLo, int bandHi) {
+            ClientLevel level = reads.level;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             int bx0 = Mth.floor(minX);
             int bx1 = Mth.floor(minX + (w - 1) * CELL);
@@ -1412,21 +1416,14 @@ final class Ap3RouteRunner {
                             continue;
                         }
                         pos.set(bx, y, bz);
-                        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
-                        if (!state.getFluidState().isEmpty()) {
+                        Read read = reads.at(pos);
+                        if (read.fluid()) {
                             hazards.add(bx, y, bz, bx + 1.0, y + 1.0, bz + 1.0);
                             // ...and fall through. A WATERLOGGED stair, slab, fence or trapdoor has a fluid state
                             // AND a collision shape; skipping it here made the planner sweep straight through the
                             // stairs it was supposed to climb.
                         }
-                        if (com.killer560.hub.modules.Modules.installed("dungeonextras") && BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
-                            continue;
-                        }
-                        net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, pos);
-                        if (shape.isEmpty()) {
-                            continue;
-                        }
-                        for (AABB b : shape.toAabbs()) {
+                        for (AABB b : read.boxes()) {
                             world.add(bx + b.minX, y + b.minY, bz + b.minZ,
                                     bx + b.maxX, y + b.maxY, bz + b.maxZ);
                         }
@@ -1471,8 +1468,9 @@ final class Ap3RouteRunner {
          * killer560's ground profiles came back as row after row of X. A roof is not a wall; it is something with a
          * floor under it.
          */
-        private void readCell(ClientLevel level, double x, double z, double feetY, int bandLo, int bandHi,
+        private void readCell(Reads reads, double x, double z, double feetY, int bandLo, int bandHi,
                               int cell) {
+            ClientLevel level = reads.level;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             int bx = Mth.floor(x);
             int bz = Mth.floor(z);
@@ -1490,13 +1488,13 @@ final class Ap3RouteRunner {
                     continue;
                 }
                 pos.set(bx, y, bz);
-                if (!level.getBlockState(pos).getFluidState().isEmpty()) {
+                if (reads.at(pos).fluid()) {
                     // Lava or water: somewhere the route may not be. Keep the column blocked but go on looking, so
                     // a pool on a balcony does not blind the floor below it.
                     fluid = true;
                     continue;
                 }
-                double top = topAt(level, pos, x - bx, z - bz);
+                double top = topAt(reads, pos, x - bx, z - bz);
                 if (Double.isNaN(top)) {
                     continue;
                 }
@@ -1514,7 +1512,7 @@ final class Ap3RouteRunner {
                 }
                 for (int up = 0; up < 3; up++) {
                     pos.set(bx, firstBlock + up, bz);
-                    if (!Double.isNaN(topAt(level, pos, x - bx, z - bz))) {
+                    if (!Double.isNaN(topAt(reads, pos, x - bx, z - bz))) {
                         break;
                     }
                     head += 1.0;
@@ -1560,17 +1558,9 @@ final class Ap3RouteRunner {
         }
 
         /** The top of whatever collides at this spot inside the block, or NaN when nothing does. */
-        private static double topAt(ClientLevel level, BlockPos pos, double fx, double fz) {
-            if (com.killer560.hub.modules.Modules.installed("dungeonextras") && BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
-                return Double.NaN;
-            }
-            net.minecraft.world.phys.shapes.VoxelShape shape =
-                    level.getBlockState(pos).getCollisionShape(level, pos);
-            if (shape.isEmpty()) {
-                return Double.NaN;
-            }
+        private static double topAt(Reads reads, BlockPos pos, double fx, double fz) {
             double best = Double.NaN;
-            for (AABB box : shape.toAabbs()) {
+            for (AABB box : reads.at(pos).boxes()) {
                 if (fx >= box.minX - 1.0E-7 && fx <= box.maxX + 1.0E-7
                         && fz >= box.minZ - 1.0E-7 && fz <= box.maxZ + 1.0E-7) {
                     double top = pos.getY() + box.maxY;
@@ -1761,6 +1751,63 @@ final class Ap3RouteRunner {
                 }
             }
             return any;
+        }
+    }
+
+    /** One block as a snapshot sees it: holds a fluid, and the boxes that collide (none for one Breaker Aura will take). */
+    private record Read(boolean fluid, List<AABB> boxes) {
+        static final Read AIR = new Read(false, List.of());
+    }
+
+    /**
+     * Each block read once per snapshot: four half-block cells and the box pass all ask about the same one, and
+     * building a shape's box list every time was most of the snapshot's cost.
+     */
+    private static final class Reads {
+        final ClientLevel level;
+        private final int x0, y0, z0, nx, ny, nz;
+        private final Read[] cache;
+        private final java.util.IdentityHashMap<net.minecraft.world.phys.shapes.VoxelShape, List<AABB>> shapes =
+                new java.util.IdentityHashMap<>();
+
+        Reads(ClientLevel level, int x0, int y0, int z0, int nx, int ny, int nz) {
+            this.level = level;
+            this.x0 = x0;
+            this.y0 = y0;
+            this.z0 = z0;
+            this.nx = nx;
+            this.ny = ny;
+            this.nz = nz;
+            this.cache = new Read[nx * ny * nz];
+        }
+
+        Read at(BlockPos pos) {
+            int x = pos.getX() - x0, y = pos.getY() - y0, z = pos.getZ() - z0;
+            if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) {
+                return read(pos);
+            }
+            int i = (x * nz + z) * ny + y;
+            Read r = cache[i];
+            if (r == null) {
+                cache[i] = r = read(pos);
+            }
+            return r;
+        }
+
+        private Read read(BlockPos pos) {
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+            boolean fluid = !state.getFluidState().isEmpty();
+            if (state.isAir()) {
+                return Read.AIR;
+            }
+            List<AABB> boxes = List.of();
+            if (!(com.killer560.hub.modules.Modules.installed("dungeonextras") && BreakerAuraFeature.plannerTreatsAsAir(level, pos))) {
+                net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, pos);
+                if (!shape.isEmpty()) {
+                    boxes = shapes.computeIfAbsent(shape, net.minecraft.world.phys.shapes.VoxelShape::toAabbs);
+                }
+            }
+            return fluid || !boxes.isEmpty() ? new Read(fluid, boxes) : Read.AIR;
         }
     }
 

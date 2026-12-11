@@ -4,6 +4,7 @@ import com.killer560.hub.BuildVariant;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomsim.RoomLibrary;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ClientChunks;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
@@ -187,6 +188,12 @@ public final class MapLogger {
         String line = "[MapLog] room=" + room + " origin=(" + originX + "," + originZ + ")" + where + " "
                 + (pos == null ? "" : detail + " ") + what;
         LOGGER.debug(line);
+        // A disk write can block for a second: never on the game thread.
+        SharedWriter.submit(() -> append(line));
+    }
+
+    /** Shared writer thread only, which owns {@link #out}. */
+    private static void append(String line) {
         try {
             if (out == null) {
                 open();

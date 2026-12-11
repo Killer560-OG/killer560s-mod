@@ -384,103 +384,138 @@ public final class CryptScanner {
      * whole ({@link #whole}).
      */
     public static List<Found> scan(Level level, int[] bounds) {
-        List<Found> out = new ArrayList<>();
-        if (level == null || bounds == null) return out;
-        Set<BlockPos> slabs = new HashSet<>();
-        Set<BlockPos> bottoms = new HashSet<>();
-        List<BlockPos> crowns = new ArrayList<>();
-        Set<BlockPos> lidChecked = new HashSet<>();
-        Set<BlockPos> brazierChecked = new HashSet<>();
-        List<BlockPos> lidPrinces = new ArrayList<>();
-        List<BlockPos> goldSeen = new ArrayList<>();
-        SCAN_VERDICT.clear();
-        for (int cx = bounds[0] >> 4; cx <= (bounds[2] >> 4); cx++) {
-            for (int cz = bounds[1] >> 4; cz <= (bounds[3] >> 4); cz++) {
-                if (!com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)) continue;
-                var chunk = level.getChunk(cx, cz);
-                int x0 = Math.max(bounds[0], cx << 4);
-                int x1 = Math.min(bounds[2], (cx << 4) + 15);
-                int z0 = Math.max(bounds[1], cz << 4);
-                int z1 = Math.min(bounds[3], (cz << 4) + 15);
-                var sections = chunk.getSections();
-                for (int i = 0; i < sections.length; i++) {
-                    var section = sections[i];
-                    if (section == null || section.hasOnlyAir() || !section.maybeHas(st ->
-                            st.is(Blocks.SMOOTH_STONE_SLAB) || st.is(Blocks.GOLD_BLOCK) || st.is(Blocks.SEA_LANTERN)
-                                    || st.is(Blocks.SMOOTH_STONE) || st.is(Blocks.OBSIDIAN))) {
-                        continue;
+        if (level == null || bounds == null) return new ArrayList<>();
+        return new Job(level, bounds).step(Long.MAX_VALUE);
+    }
+
+    /** {@link #scan} in pieces, for a caller on the tick: a room read cold can take tens of milliseconds. */
+    static final class Job {
+        final Level level;
+        final int[] bounds;
+        private final Set<BlockPos> slabs = new HashSet<>();
+        private final Set<BlockPos> bottoms = new HashSet<>();
+        private final List<BlockPos> crowns = new ArrayList<>();
+        private final Set<BlockPos> lidChecked = new HashSet<>();
+        private final Set<BlockPos> brazierChecked = new HashSet<>();
+        private final List<BlockPos> lidPrinces = new ArrayList<>();
+        private final List<BlockPos> goldSeen = new ArrayList<>();
+        private int cx, cz, section;
+
+        Job(Level level, int[] bounds) {
+            this.level = level;
+            this.bounds = bounds;
+            this.cx = bounds[0] >> 4;
+            this.cz = bounds[1] >> 4;
+            SCAN_VERDICT.clear();
+        }
+
+        /** Reads for about {@code budgetNanos}; the finds once the whole room is read, else null (call again). */
+        List<Found> step(long budgetNanos) {
+            long start = System.nanoTime();
+            while (cx <= (bounds[2] >> 4)) {
+                if (cz > (bounds[3] >> 4)) {
+                    cx++;
+                    cz = bounds[1] >> 4;
+                    continue;
+                }
+                if (com.killer560.hub.util.ClientChunks.isLoaded(level, cx, cz)) {
+                    var chunk = level.getChunk(cx, cz);
+                    var sections = chunk.getSections();
+                    while (section < sections.length) {
+                        read(chunk, sections[section], section++);
+                        if (System.nanoTime() - start >= budgetNanos) return null;
                     }
-                    int baseY = chunk.getSectionYFromSectionIndex(i) << 4;
-                    for (int x = x0; x <= x1; x++) {
-                        for (int z = z0; z <= z1; z++) {
-                            for (int ly = 0; ly < 16; ly++) {
-                                BlockState state = section.getBlockState(x & 15, ly, z & 15);
-                                if (state.is(Blocks.SMOOTH_STONE_SLAB)) {
-                                    BlockPos at = new BlockPos(x, baseY + ly, z);
-                                    slabs.add(at);
-                                    if (isLidSlab(state)) {
-                                        bottoms.add(at);
-                                    }
-                                    if (lidChecked.add(at)) {
-                                        List<BlockPos> hit = sarcophagusPrince(level, at, lidChecked);
-                                        if (!hit.isEmpty()) {
-                                            note(at, "prince rule sarcophagus matched",
-                                                    "blocks=" + hit.size() + " (bottom slabs on polished andesite with a head beside)");
-                                        }
-                                        lidPrinces.addAll(hit);
-                                    }
-                                    if (brazierChecked.add(at)) {
-                                        List<BlockPos> hit = brazierPrince(level, at, brazierChecked);
-                                        if (!hit.isEmpty()) {
-                                            note(at, "brazier:", "prince rule brazier matched",
-                                                    "lid slabs=" + hit.size() + " (lid shape with 2+ hopper-on-anvil braziers within "
-                                                            + BRAZIER_REACH + ")");
-                                        }
-                                        lidPrinces.addAll(hit);
-                                    }
-                                } else if (state.is(Blocks.SMOOTH_STONE)) {
-                                    BlockPos at = new BlockPos(x, baseY + ly, z);
-                                    if (lidChecked.add(at)) {
-                                        List<BlockPos> hit = lidPrince(level, at, lidChecked);
-                                        if (!hit.isEmpty()) {
-                                            note(at, "prince rule smooth-stone lid matched",
-                                                    "blocks=" + hit.size() + " (open smooth stone lid ringed by bottom slabs)");
-                                        }
-                                        lidPrinces.addAll(hit);
-                                    }
-                                } else if (state.is(Blocks.OBSIDIAN)) {
-                                    BlockPos at = new BlockPos(x, baseY + ly, z);
-                                    if (lidChecked.add(at)) {
-                                        List<BlockPos> hit = obsidianPrince(level, at, lidChecked);
-                                        if (!hit.isEmpty()) {
-                                            note(at, "prince rule obsidian matched",
-                                                    "blocks=" + hit.size() + " (obsidian run with an open top beside a bottom slab)");
-                                        }
-                                        lidPrinces.addAll(hit);
-                                    }
-                                } else if (state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.SEA_LANTERN)) {
-                                    BlockPos at = new BlockPos(x, baseY + ly, z);
-                                    if (state.is(Blocks.GOLD_BLOCK) && goldSeen.size() < 64) {
-                                        goldSeen.add(at);
-                                    }
-                                    if (isPrinceCrown(level, at)) {
-                                        crowns.add(at);
-                                        note(at, "prince crown found", state.is(Blocks.GOLD_BLOCK)
-                                                ? "gold block with a smooth stone slab beside, air above"
-                                                : "sea lantern walled by polished andesite, air above");
-                                    } else if (state.is(Blocks.GOLD_BLOCK)) {
-                                        // Sea lanterns are room lighting: only a rejected gold block is logged.
-                                        note(at, "prince crown rejected",
-                                                "gold block: covered above or no smooth stone slab beside");
-                                    }
+                }
+                section = 0;
+                cz++;
+            }
+            return finish(level, bounds, slabs, bottoms, crowns, lidPrinces, goldSeen);
+        }
+
+        private void read(net.minecraft.world.level.chunk.LevelChunk chunk,
+                          net.minecraft.world.level.chunk.LevelChunkSection section, int i) {
+            if (section == null || section.hasOnlyAir() || !section.maybeHas(st ->
+                    st.is(Blocks.SMOOTH_STONE_SLAB) || st.is(Blocks.GOLD_BLOCK) || st.is(Blocks.SEA_LANTERN)
+                            || st.is(Blocks.SMOOTH_STONE) || st.is(Blocks.OBSIDIAN))) {
+                return;
+            }
+            int x0 = Math.max(bounds[0], cx << 4);
+            int x1 = Math.min(bounds[2], (cx << 4) + 15);
+            int z0 = Math.max(bounds[1], cz << 4);
+            int z1 = Math.min(bounds[3], (cz << 4) + 15);
+            int baseY = chunk.getSectionYFromSectionIndex(i) << 4;
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    for (int ly = 0; ly < 16; ly++) {
+                        BlockState state = section.getBlockState(x & 15, ly, z & 15);
+                        if (state.is(Blocks.SMOOTH_STONE_SLAB)) {
+                            BlockPos at = new BlockPos(x, baseY + ly, z);
+                            slabs.add(at);
+                            if (isLidSlab(state)) {
+                                bottoms.add(at);
+                            }
+                            if (lidChecked.add(at)) {
+                                List<BlockPos> hit = sarcophagusPrince(level, at, lidChecked);
+                                if (!hit.isEmpty()) {
+                                    note(at, "prince rule sarcophagus matched",
+                                            "blocks=" + hit.size() + " (bottom slabs on polished andesite with a head beside)");
                                 }
+                                lidPrinces.addAll(hit);
+                            }
+                            if (brazierChecked.add(at)) {
+                                List<BlockPos> hit = brazierPrince(level, at, brazierChecked);
+                                if (!hit.isEmpty()) {
+                                    note(at, "brazier:", "prince rule brazier matched",
+                                            "lid slabs=" + hit.size() + " (lid shape with 2+ hopper-on-anvil braziers within "
+                                                    + BRAZIER_REACH + ")");
+                                }
+                                lidPrinces.addAll(hit);
+                            }
+                        } else if (state.is(Blocks.SMOOTH_STONE)) {
+                            BlockPos at = new BlockPos(x, baseY + ly, z);
+                            if (lidChecked.add(at)) {
+                                List<BlockPos> hit = lidPrince(level, at, lidChecked);
+                                if (!hit.isEmpty()) {
+                                    note(at, "prince rule smooth-stone lid matched",
+                                            "blocks=" + hit.size() + " (open smooth stone lid ringed by bottom slabs)");
+                                }
+                                lidPrinces.addAll(hit);
+                            }
+                        } else if (state.is(Blocks.OBSIDIAN)) {
+                            BlockPos at = new BlockPos(x, baseY + ly, z);
+                            if (lidChecked.add(at)) {
+                                List<BlockPos> hit = obsidianPrince(level, at, lidChecked);
+                                if (!hit.isEmpty()) {
+                                    note(at, "prince rule obsidian matched",
+                                            "blocks=" + hit.size() + " (obsidian run with an open top beside a bottom slab)");
+                                }
+                                lidPrinces.addAll(hit);
+                            }
+                        } else if (state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.SEA_LANTERN)) {
+                            BlockPos at = new BlockPos(x, baseY + ly, z);
+                            if (state.is(Blocks.GOLD_BLOCK) && goldSeen.size() < 64) {
+                                goldSeen.add(at);
+                            }
+                            if (isPrinceCrown(level, at)) {
+                                crowns.add(at);
+                                note(at, "prince crown found", state.is(Blocks.GOLD_BLOCK)
+                                        ? "gold block with a smooth stone slab beside, air above"
+                                        : "sea lantern walled by polished andesite, air above");
+                            } else if (state.is(Blocks.GOLD_BLOCK)) {
+                                // Sea lanterns are room lighting: only a rejected gold block is logged.
+                                note(at, "prince crown rejected",
+                                        "gold block: covered above or no smooth stone slab beside");
                             }
                         }
                     }
                 }
             }
         }
+    }
 
+    private static List<Found> finish(Level level, int[] bounds, Set<BlockPos> slabs, Set<BlockPos> bottoms,
+                                      List<BlockPos> crowns, List<BlockPos> lidPrinces, List<BlockPos> goldSeen) {
+        List<Found> out = new ArrayList<>();
         // Princes: one per connected group of crown blocks, with a lantern's andesite ring as part of it.
         Set<BlockPos> princeBlocks = new HashSet<>(lidPrinces);
         for (BlockPos c : crowns) {

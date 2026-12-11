@@ -59,7 +59,7 @@ public final class InstaClearTracker {
 
     private static final InstaClearStore STORE = new InstaClearStore();
     private static Path file;
-    private static boolean loaded;
+    private static volatile boolean loaded;
     private static boolean registered;
 
     private static Object lastLevel;
@@ -112,6 +112,8 @@ public final class InstaClearTracker {
         }
         registered = true;
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("InstaClearTracker", client -> tick(client)));
+        // The file is megabytes: parse it before the first room needs it.
+        com.killer560.hub.shared.SharedWriter.submit(InstaClearTracker::ensureLoaded);
         LOGGER.info("[InstaClear] recorder registered, evidence at {}", path());
     }
 
@@ -613,10 +615,15 @@ public final class InstaClearTracker {
     }
 
     private static void ensureLoaded() {
+        if (!loaded) {
+            load();
+        }
+    }
+
+    private static synchronized void load() {
         if (loaded) {
             return;
         }
-        loaded = true;
         try {
             if (STORE.load(path())) {
                 LOGGER.info("[InstaClear] loaded {} observation(s) from {}", STORE.size(), path());
@@ -630,6 +637,7 @@ public final class InstaClearTracker {
             file = path().resolveSibling("insta-clear.unreadable-" + System.currentTimeMillis() + ".json");
             STORE.fromJson(null);
         }
+        loaded = true;
     }
 
     /** An older file was just migrated in memory: the original is copied aside unchanged first, then the migrated store is written over it. */
@@ -651,13 +659,13 @@ public final class InstaClearTracker {
                 InstaClearStore.VERSION, aside.getFileName());
     }
 
-    /** The snapshot is built here, the disk write runs on the shared writer (a close lands on the client tick). */
+    /** Only the copy is made here (a close lands on the client tick); the JSON and the write run on the shared writer. */
     private static void save() {
         Path target = path();
-        String text = STORE.snapshot();
+        InstaClearStore copy = STORE.copy();
         com.killer560.hub.shared.SharedWriter.submit(() -> {
             try {
-                InstaClearStore.write(target, text);
+                copy.save(target);
             } catch (Exception e) {
                 LOGGER.warn("[InstaClear] could not save {}", target, e);
             }
@@ -696,8 +704,8 @@ public final class InstaClearTracker {
 
     /** Points the store at {@code path} (any file) and loads it; null goes back to the real file. */
     public static void testUseFile(String path) {
-        file = path == null ? null : Path.of(path);
         com.killer560.hub.shared.SharedWriter.drain(2000);
+        file = path == null ? null : Path.of(path);
         loaded = false;
         PENDING.clear();
         ensureLoaded();

@@ -314,6 +314,8 @@ public final class SecretWaypointsFeature {
             lastLoggedFrame = null;
             COLLECTED.clear();
             CRYPTS.clear();
+            CRYPT_SCANS.clear();
+            cryptJob = null;
             LEVERS_BY_CHUNK.clear();
             WATCHED_ITEMS.clear();
             princeFallen = false;
@@ -328,6 +330,7 @@ public final class SecretWaypointsFeature {
             lastRoomIdx = roomNow;
             invalidateCache();
         }
+        scanCrypts(inDungeon);
         refreshCacheIfStale(inDungeon);
         dropOpenedCrypts(Minecraft.getInstance());
         watchPickups(Minecraft.getInstance());
@@ -552,6 +555,79 @@ public final class SecretWaypointsFeature {
     private static final java.util.Map<Long, List<BlockPos>> LEVERS_BY_CHUNK = new java.util.HashMap<>();
 
     /**
+     * A scanned room is read again after 1 s, then 2, 4, 8 and every 10 while nothing new turns up (its blocks can
+     * still be arriving at first), or as soon as more of its chunks are loaded.
+     */
+    private static final long CRYPT_RESCAN_MIN_MS = 1_000L;
+    private static final long CRYPT_RESCAN_MAX_MS = 10_000L;
+    private static final long CRYPT_SCAN_NANOS_PER_TICK = 3_000_000L;
+    /** Room corner -> {when it was last read whole, how many of its chunks were loaded then, wait before the next}. */
+    private static final java.util.Map<Long, long[]> CRYPT_SCANS = new java.util.HashMap<>();
+    private static CryptScanner.Job cryptJob;
+    private static int cryptJobChunks;
+    /** Whole-room reads finished, for the testkit. */
+    private static int cryptScans;
+
+    /** Finds the current room's tombs into {@link #CRYPTS}, a few milliseconds a tick. */
+    private static void scanCrypts(boolean inDungeon) {
+        SecretWaypointsConfig cfg = SecretWaypointsConfig.getInstance();
+        Minecraft client = Minecraft.getInstance();
+        int room = inDungeon && cfg.isEnabled() && (cfg.isShowCrypts() || cfg.isShowPrinces()) && client.level != null
+                && client.player != null ? DungeonModel.currentRoomIndex() : -1;
+        int[] bounds = room < 0 ? null : DungeonModel.roomWorldBounds(room);
+        if (bounds == null) {
+            cryptJob = null;
+            return;
+        }
+        long key = ((long) bounds[0] << 32) ^ (bounds[1] & 0xFFFFFFFFL);
+        if (cryptJob == null || cryptJob.level != client.level || !java.util.Arrays.equals(cryptJob.bounds, bounds)) {
+            int loaded = 0;
+            for (int cx = bounds[0] >> 4; cx <= bounds[2] >> 4; cx++) {
+                for (int cz = bounds[1] >> 4; cz <= bounds[3] >> 4; cz++) {
+                    if (com.killer560.hub.util.ClientChunks.isLoaded(client.level, cx, cz)) loaded++;
+                }
+            }
+            long[] last = CRYPT_SCANS.get(key);
+            if (last != null && last[1] == loaded && System.currentTimeMillis() - last[0] < last[2]) {
+                cryptJob = null;
+                return;
+            }
+            if (last == null) {
+                LOGGER.info("[SecretWaypoints] crypt scan on room {} bounds={},{}..{},{}", room, bounds[0], bounds[1],
+                        bounds[2], bounds[3]);
+            }
+            cryptJob = new CryptScanner.Job(client.level, bounds);
+            cryptJobChunks = loaded;
+        }
+        List<CryptScanner.Found> found = cryptJob.step(CRYPT_SCAN_NANOS_PER_TICK);
+        if (found == null) return;
+        cryptJob = null;
+        cryptScans++;
+        boolean added = false;
+        for (CryptScanner.Found f : found) {
+            if (f.type() == CryptScanner.Type.PRINCE) {
+                // A crypt whose lid turns out to have the prince's gold beside it (CryptScanner.goldBeside) is that prince:
+                // drop the crypt this run already holds for the same blocks, unless it was already opened.
+                java.util.Set<BlockPos> mine = new java.util.HashSet<>(f.blocks());
+                added |= CRYPTS.entrySet().removeIf(e -> !e.getValue().done && e.getValue().found.type() == CryptScanner.Type.CRYPT
+                        && !java.util.Collections.disjoint(mine, e.getValue().found.blocks()));
+            }
+            if (CRYPTS.putIfAbsent(f.anchor(), new CryptState(f)) == null) {
+                added = true;
+                LOGGER.info("[SecretWaypoints] {} added for the run: anchor={} blocks={} box={},{},{}..{},{},{}", f.type(),
+                        f.anchor().toShortString(), f.blocks().size(), f.minX(), f.minY(), f.minZ(), f.maxX(), f.maxY(),
+                        f.maxZ());
+            }
+        }
+        long[] last = CRYPT_SCANS.get(key);
+        CRYPT_SCANS.put(key, new long[]{System.currentTimeMillis(), cryptJobChunks,
+                added || last == null ? CRYPT_RESCAN_MIN_MS : Math.min(last[2] * 2, CRYPT_RESCAN_MAX_MS)});
+        if (added) {
+            invalidateCache();
+        }
+    }
+
+    /**
      * Crypt and prince waypoints: same rules as every other waypoint here, but positions come from the room's blocks
      * (see {@link CryptScanner}). A shut tomb is drawn; once most of its blocks are gone the waypoint goes for the run.
      */
@@ -572,24 +648,6 @@ public final class SecretWaypointsFeature {
                 LOGGER.info("[SecretWaypoints] crypt scan skipped: room {} has no world bounds yet", currentIdx);
             }
             return;
-        }
-        if (changed("crypts", "scan:" + currentIdx)) {
-            LOGGER.info("[SecretWaypoints] crypt scan on room {} bounds={},{}..{},{} showCrypts={} showPrinces={}",
-                    currentIdx, bounds[0], bounds[1], bounds[2], bounds[3], crypts, princes);
-        }
-        for (CryptScanner.Found f : CryptScanner.scan(client.level, bounds)) {
-            if (f.type() == CryptScanner.Type.PRINCE) {
-                // A crypt whose lid turns out to have the prince's gold beside it (CryptScanner.goldBeside) is that prince:
-                // drop the crypt this run already holds for the same blocks, unless it was already opened.
-                java.util.Set<BlockPos> mine = new java.util.HashSet<>(f.blocks());
-                CRYPTS.entrySet().removeIf(e -> !e.getValue().done && e.getValue().found.type() == CryptScanner.Type.CRYPT
-                        && !java.util.Collections.disjoint(mine, e.getValue().found.blocks()));
-            }
-            if (CRYPTS.putIfAbsent(f.anchor(), new CryptState(f)) == null) {
-                LOGGER.info("[SecretWaypoints] {} added for the run: anchor={} blocks={} box={},{},{}..{},{},{}", f.type(),
-                        f.anchor().toShortString(), f.blocks().size(), f.minX(), f.minY(), f.minZ(), f.maxX(), f.maxY(),
-                        f.maxZ());
-            }
         }
         boolean cryptsDone = crypts && cryptsEnough(cfg, client);
         boolean princesDone = princes && princesEnough(cfg);

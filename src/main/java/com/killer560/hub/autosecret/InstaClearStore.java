@@ -438,12 +438,20 @@ final class InstaClearStore {
         write(file, GSON.toJson(toJson()));
     }
 
-    /** The JSON text a save would write, taken on the caller's thread so the write itself can run elsewhere. */
-    synchronized String snapshot() {
-        return GSON.toJson(toJson());
+    /** What a save would write, copied cheaply (an {@code Obs} is not changed once added) so another thread can serialize it. */
+    synchronized InstaClearStore copy() {
+        InstaClearStore c = new InstaClearStore();
+        c.minSuccesses = minSuccesses;
+        c.windowSeconds = windowSeconds;
+        rooms.forEach((room, keys) -> {
+            Map<String, List<Obs>> m = new TreeMap<>(keys);
+            m.replaceAll((key, list) -> new ArrayList<>(list));
+            c.rooms.put(room, m);
+        });
+        return c;
     }
 
-    static void write(Path file, String text) throws java.io.IOException {
+    private static void write(Path file, String text) throws java.io.IOException {
         Path parent = file.getParent();
         if (parent != null) {
             Files.createDirectories(parent);
