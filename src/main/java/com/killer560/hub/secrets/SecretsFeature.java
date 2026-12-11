@@ -91,6 +91,21 @@ public final class SecretsFeature {
     public static final HitboxSizer CHEST_SIZER = new HitboxSizer(14, 14, 14);
     public static final HitboxSizer SKULL_SIZER = new HitboxSizer(8, 8, 8);
 
+    /** Minecraft 1.8.9's lever selection box (BlockLever.setBlockBoundsBasedOnState, MCP 9.19: wall 0.375 deep, 0.375 wide, y 0.2-0.8
+     *  hugging the block it hangs on; floor 0.5 square, y 0-0.6; ceiling 0.5 square, y 0.4-1). Indexed by wall facing N/E/S/W (0-3), 4 floor, 5 ceiling. */
+    private static final VoxelShape[] LEVER_189 = {
+            Shapes.box(0.3125, 0.2, 0.625, 0.6875, 0.8, 1.0), Shapes.box(0.0, 0.2, 0.3125, 0.375, 0.8, 0.6875),
+            Shapes.box(0.3125, 0.2, 0.0, 0.6875, 0.8, 0.375), Shapes.box(0.625, 0.2, 0.3125, 1.0, 0.8, 0.6875),
+            Shapes.box(0.25, 0.0, 0.25, 0.75, 0.6, 0.75), Shapes.box(0.25, 0.4, 0.25, 0.75, 1.0, 0.75)};
+
+    public static VoxelShape lever189(net.minecraft.world.level.block.state.properties.AttachFace face, net.minecraft.core.Direction facing) {
+        return switch (face) {
+            case FLOOR -> LEVER_189[4];
+            case CEILING -> LEVER_189[5];
+            case WALL -> switch (facing) { case NORTH -> LEVER_189[0]; case EAST -> LEVER_189[1]; case SOUTH -> LEVER_189[2]; default -> LEVER_189[3]; };
+        };
+    }
+
     public static HitboxSizer.Mount mount(net.minecraft.world.level.block.state.properties.AttachFace face) {
         return switch (face) {
             case FLOOR -> HitboxSizer.Mount.FLOOR;

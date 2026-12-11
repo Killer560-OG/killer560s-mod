@@ -1,10 +1,9 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.secrets.SecretsConfig;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -46,28 +45,27 @@ public class FullBlockTab extends BaseTab {
                 null, contentX, y, 220, 20));
         y += 24;
         y = blockType(widgets, contentX, y, requestRebuild, "Levers",
-                cfg0::isLeversEnabled, cfg0::setLeversEnabled, false,
+                cfg0::isLeversEnabled, cfg0::setLeversEnabled,
                 cfg0::getLeverShape, cfg0::setLeverShape,
                 cfg0::getLeverWidthPct, cfg0::setLeverWidthPct, cfg0::getLeverHeightPct, cfg0::setLeverHeightPct,
                 cfg0::getLeverLengthPct, cfg0::setLeverLengthPct);
         y = blockType(widgets, contentX, y, requestRebuild, "Buttons",
-                cfg0::isButtonsEnabled, cfg0::setButtonsEnabled, true,
+                cfg0::isButtonsEnabled, cfg0::setButtonsEnabled,
                 cfg0::getButtonShape, cfg0::setButtonShape,
                 cfg0::getButtonWidthPct, cfg0::setButtonWidthPct, cfg0::getButtonHeightPct, cfg0::setButtonHeightPct,
                 cfg0::getButtonLengthPct, cfg0::setButtonLengthPct);
         y = blockType(widgets, contentX, y, requestRebuild, "Chests",
-                cfg0::isChestsEnabled, cfg0::setChestsEnabled, false,
+                cfg0::isChestsEnabled, cfg0::setChestsEnabled,
                 cfg0::getChestShape, cfg0::setChestShape,
                 cfg0::getChestWidthPct, cfg0::setChestWidthPct, cfg0::getChestHeightPct, cfg0::setChestHeightPct,
                 cfg0::getChestLengthPct, cfg0::setChestLengthPct);
         y = blockType(widgets, contentX, y, requestRebuild, "Wither Essence",
-                cfg0::isEssenceEnabled, cfg0::setEssenceEnabled, false,
+                cfg0::isEssenceEnabled, cfg0::setEssenceEnabled,
                 cfg0::getEssenceShape, cfg0::setEssenceShape,
                 cfg0::getEssenceWidthPct, cfg0::setEssenceWidthPct, cfg0::getEssenceHeightPct, cfg0::setEssenceHeightPct,
                 cfg0::getEssenceLengthPct, cfg0::setEssenceLengthPct);
         y += 4;
-        widgets.add(new StringWidget(contentX, y, contentWidth, 12,
-                Component.literal("Restrict when these apply:"), Minecraft.getInstance().font));
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Where It Applies", true));
         y += 16;
 
         widgets.add(onOffButton("Dungeons Only", () -> cfg().isDungeonsOnly(), v -> cfg().setDungeonsOnly(v), () -> cfg().save(),
@@ -81,14 +79,13 @@ public class FullBlockTab extends BaseTab {
     }
 
     /** One block type: its on/off toggle, then (while on) its Shape, then (only on Custom) its three size sliders.
-     *  Buttons cycle Flat / Full / Custom; the other types never had a Flat shape, so they cycle Full / Custom. */
+     *  Buttons cycle Flat / Full / Custom, levers Full / 1.8.9 / Custom; the other types cycle Full / Custom. */
     private static SecretsConfig cfg() {
         return SecretsConfig.getInstance();
     }
 
     private static int blockType(List<AbstractWidget> widgets, int x, int y, Runnable requestRebuild, String name,
                                  java.util.function.BooleanSupplier enabled, java.util.function.Consumer<Boolean> setEnabled,
-                                 boolean hasFlat,
                                  java.util.function.Supplier<SecretsConfig.Shape> shape,
                                  java.util.function.Consumer<SecretsConfig.Shape> setShape,
                                  java.util.function.IntSupplier w, java.util.function.IntConsumer setW,
@@ -100,7 +97,7 @@ public class FullBlockTab extends BaseTab {
             return y + 2;
         }
         widgets.add(SettingsButtonWidget.cycling(shapeText(name, shape.get()), (btn, dir) -> {
-                    setShape.accept(nextShape(dir, shape.get(), hasFlat));
+                    setShape.accept(nextShape(dir, shape.get(), name));
                     SecretsConfig.getInstance().save();
                     requestRebuild.run();
                 }).bounds(x + 10, y, 210, 20).build());
@@ -113,20 +110,15 @@ public class FullBlockTab extends BaseTab {
         return y + 2;
     }
 
-    private static SecretsConfig.Shape nextShape(int dir, SecretsConfig.Shape current, boolean hasFlat) {
-        if (dir < 0) {
-            // The same ring backward: FULL -> FLAT (or CUSTOM without Flat) -> CUSTOM -> FULL.
-            return switch (current) {
-                case FULL -> hasFlat ? SecretsConfig.Shape.FLAT : SecretsConfig.Shape.CUSTOM;
-                case FLAT -> SecretsConfig.Shape.CUSTOM;
-                case CUSTOM -> SecretsConfig.Shape.FULL;
-            };
-        }
-        return switch (current) {
-            case FLAT -> SecretsConfig.Shape.FULL;
-            case FULL -> SecretsConfig.Shape.CUSTOM;
-            case CUSTOM -> hasFlat ? SecretsConfig.Shape.FLAT : SecretsConfig.Shape.FULL;
+    /** The ring a block type's Shape button cycles; left click forward, right click back, wrapping. */
+    private static SecretsConfig.Shape nextShape(int dir, SecretsConfig.Shape current, String name) {
+        SecretsConfig.Shape[] ring = switch (name) {
+            case "Buttons" -> new SecretsConfig.Shape[] {SecretsConfig.Shape.FLAT, SecretsConfig.Shape.FULL, SecretsConfig.Shape.CUSTOM};
+            case "Levers" -> new SecretsConfig.Shape[] {SecretsConfig.Shape.FULL, SecretsConfig.Shape.V1_8_9, SecretsConfig.Shape.CUSTOM};
+            default -> new SecretsConfig.Shape[] {SecretsConfig.Shape.FULL, SecretsConfig.Shape.CUSTOM};
         };
+        int i = java.util.Arrays.asList(ring).indexOf(current);
+        return ring[Math.floorMod(i + (dir < 0 ? -1 : 1), ring.length)];
     }
 
     private static Component shapeText(String name, SecretsConfig.Shape shape) {
@@ -134,6 +126,7 @@ public class FullBlockTab extends BaseTab {
             case FLAT -> "Flat";
             case FULL -> "Full";
             case CUSTOM -> "Custom";
+            case V1_8_9 -> "1.8.9";
         };
         return Component.literal(singular(name) + " Shape: \u00a7b" + label);
     }

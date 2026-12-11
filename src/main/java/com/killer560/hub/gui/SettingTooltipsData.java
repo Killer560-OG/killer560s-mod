@@ -1480,7 +1480,7 @@ final class SettingTooltipsData {
         d.put("status", "Shows whether Discord Rich Presence is connected.");
         d.put("what to show", "Chooses which details are shown on your Discord profile.");
         d.put("terminals to auto-click", "Chooses which terminal types are clicked automatically (cheat build only).");
-        d.put("restrict when these apply", "Limits the enlarged hitboxes to dungeons or the boss fight.");
+        d.put("where it applies", "Limits the enlarged hitboxes to dungeons or the boss fight.");
         d.put("overlay colors", "Colors the terminal solver uses for its highlights.");
         d.put("active profile", "Shows which saved settings profile is loaded right now.");
         d.put("currently", "Shows the language currently selected; pick another below.");
@@ -2400,7 +2400,7 @@ final class SettingTooltipsData {
         d.put("full block/height", "How tall the hitbox is; far left is normal, far right is a full block.");
         d.put("full block/length", "How far the hitbox reaches; far left is normal, far right is a full block.");
         d.put("full block/button shape", "Flat covers the face the button sits on, Full is the whole block, Custom lets you set the size.");
-        d.put("full block/lever shape", "Full is the whole block; Custom lets you set the size yourself.");
+        d.put("full block/lever shape", "Full is the whole block; 1.8.9 is the small lever box Minecraft 1.8.9 used; Custom lets you set the size yourself. Right click goes back.");
         d.put("full block/chest shape", "Full is the whole block; Custom lets you set the size yourself.");
         d.put("full block/essence shape", "Full is the whole block; Custom lets you set the size yourself.");
         d.put("thorn (f4)/overkill to party", "Also sends each Spirit Bear's overkill count to party chat (/pc).");

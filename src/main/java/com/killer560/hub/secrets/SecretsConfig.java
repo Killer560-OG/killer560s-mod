@@ -24,8 +24,8 @@ public final class SecretsConfig {
     // false = "Flat" (a wider but still thin, face-hugging shape). true = "Full Box" (the entire 1x1x1 cube).
     private boolean buttonsFullBox = false;
     /** CUSTOM: each axis 0 = vanilla size, 100 = a full block along it. */
-    public enum Shape { FLAT, FULL, CUSTOM }
-    // Buttons: Flat / Full / Custom. Levers, Chests, Essence: Full / Custom only.
+    public enum Shape { FLAT, FULL, CUSTOM, V1_8_9 }
+    // Buttons: Flat / Full / Custom. Levers: Full / 1.8.9 / Custom. Chests, Essence: Full / Custom.
     private Shape buttonShape = Shape.FLAT;
     private Shape leverShape = Shape.FULL;
     private Shape chestShape = Shape.FULL;
@@ -156,13 +156,13 @@ public final class SecretsConfig {
     }
 
     public Shape getButtonShape() { return buttonShape; }
-    public void setButtonShape(Shape v) { buttonShape = v; buttonsFullBox = v == Shape.FULL; }
+    public void setButtonShape(Shape v) { buttonShape = v == Shape.V1_8_9 ? Shape.FULL : v; buttonsFullBox = v == Shape.FULL; }
     public Shape getLeverShape() { return leverShape; }
     public void setLeverShape(Shape v) { leverShape = v == Shape.FLAT ? Shape.FULL : v; }
     public Shape getChestShape() { return chestShape; }
-    public void setChestShape(Shape v) { chestShape = v == Shape.FLAT ? Shape.FULL : v; }
+    public void setChestShape(Shape v) { chestShape = v == Shape.FLAT || v == Shape.V1_8_9 ? Shape.FULL : v; }
     public Shape getEssenceShape() { return essenceShape; }
-    public void setEssenceShape(Shape v) { essenceShape = v == Shape.FLAT ? Shape.FULL : v; }
+    public void setEssenceShape(Shape v) { essenceShape = v == Shape.FLAT || v == Shape.V1_8_9 ? Shape.FULL : v; }
 
     public int getButtonWidthPct() { return buttonWidthPct; }
     public void setButtonWidthPct(int v) { buttonWidthPct = clampPct(v); }

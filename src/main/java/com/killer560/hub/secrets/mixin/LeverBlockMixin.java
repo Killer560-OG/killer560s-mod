@@ -22,6 +22,11 @@ public abstract class LeverBlockMixin {
     private void killer560smod$expandShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
         if (!SecretsFeature.shouldExpandLevers() || com.killer560.hub.secrets.FullBlockIgnore.keepVanilla(com.killer560.hub.secrets.FullBlockIgnore.Kind.LEVER, pos)) return;
         com.killer560.hub.secrets.SecretsConfig cfg = com.killer560.hub.secrets.SecretsConfig.getInstance();
+        if (cfg.getLeverShape() == com.killer560.hub.secrets.SecretsConfig.Shape.V1_8_9) {
+            cir.setReturnValue(SecretsFeature.lever189(state.getValue(net.minecraft.world.level.block.LeverBlock.FACE),
+                    state.getValue(net.minecraft.world.level.block.LeverBlock.FACING)));
+            return;
+        }
         if (cfg.getLeverShape() == com.killer560.hub.secrets.SecretsConfig.Shape.CUSTOM) {
             cir.setReturnValue(SecretsFeature.LEVER_SIZER.attached(
                     SecretsFeature.mount(state.getValue(net.minecraft.world.level.block.LeverBlock.FACE)),
