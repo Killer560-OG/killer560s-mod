@@ -101,6 +101,7 @@
     "killer560smod-enchantcolors.mixins.json",
     "killer560smod-harphelper.mixins.json",
     "killer560smod-missingenchants.mixins.json",
+    "killer560smod-itemcompare.mixins.json",
     "killer560smod-chroma.mixins.json",
     "killer560smod-itembrowser.mixins.json",
     "killer560smod-pricetooltip.mixins.json",

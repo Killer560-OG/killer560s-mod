@@ -94,6 +94,8 @@ public final class SearchAliases {
             Map.entry("commission ores", "commission block colors"),
             Map.entry("enchants missing", "missing enchants"),
             Map.entry("shift enchants", "missing enchants"),
+            Map.entry("stat compare", "item compare"),
+            Map.entry("gear compare", "item compare"),
             Map.entry("custom enchant colors", "enchants"),
             Map.entry("enchant colors", "enchants"),
             Map.entry("hide enchant descriptions", "enchants"),

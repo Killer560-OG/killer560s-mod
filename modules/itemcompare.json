@@ -1,0 +1,26 @@
+{
+  "id": "itemcompare",
+  "name": "Item Compare",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itemcompare"
+    ],
+    "classes": [
+      "gui/tab/ItemCompareTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/itemcompare/**"
+  ],
+  "entry": "com.killer560.hub.itemcompare.ItemCompareModule",
+  "requires": [
+    "core",
+    "reforge",
+    "lib-items"
+  ]
+}

@@ -195,6 +195,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("tooltipscroll");
         Modules.loadHere("enchantcolors");
         Modules.loadHere("missingenchants");
+        Modules.loadHere("itemcompare");
         Modules.loadHere("dungeonalerts");
         Modules.loadHere("croesus");
         Modules.loadHere("carrytracker");

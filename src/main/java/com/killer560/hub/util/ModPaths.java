@@ -291,6 +291,7 @@ public final class ModPaths {
         t.put("modlist", "interface/modlist");
         t.put("enchantcolors", "interface/enchantcolors");
         t.put("missingenchants", "interface/enchantcolors");
+        t.put("itemcompare", "interface/itemcompare");
         t.put("itemrarity", "interface/itemrarity");
         t.put("slottext", "interface/slottext");
         t.put("compactorpreview", "interface/compactorpreview");

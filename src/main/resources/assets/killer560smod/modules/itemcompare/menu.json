@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "ItemCompareTab": "Compares armor and weapon stats."
+ },
+ "tooltips": {
+  "item compare": "Hover armor or a weapon and its tooltip adds each stat's difference from the piece you wear in that slot (armor) or the item in your hand (weapons), green for more and red for less, plus a one-line verdict. Pure tooltip text."
+ }
+}
