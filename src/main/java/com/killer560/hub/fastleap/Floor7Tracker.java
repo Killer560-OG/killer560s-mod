@@ -108,6 +108,8 @@ public final class Floor7Tracker {
     private static Phase phase = Phase.UNKNOWN;
     private static Stage stage = Stage.UNKNOWN;
     private static int simRestarts;
+    private static boolean stormDead;
+    private static final String STORM_DEATH_LINE = "[BOSS] Storm: I should have known that I stood no chance.";
 
     private Floor7Tracker() {
     }
@@ -156,6 +158,7 @@ public final class Floor7Tracker {
         switch (unformatted) {
             case "[BOSS] Maxor: WELL! WELL! WELL! LOOK WHO'S HERE!" -> {
                 Stage.resetAll();
+                stormDead = false;
                 if (isOnP3Sim()) {
                     onSimRestart("Maxor");
                 } else {
@@ -170,6 +173,7 @@ public final class Floor7Tracker {
                     updateState(Phase.P2, null);
                 }
             }
+            case STORM_DEATH_LINE -> stormDead = true;
             case "[BOSS] Goldor: Who dares trespass into my domain?" -> {
                 Stage.resetAll();
                 // On Hypixel P3 always opens at S1; the mod's boss sim can start a fight at any section, with the
@@ -217,22 +221,26 @@ public final class Floor7Tracker {
         LOGGER.info("[FastLeap] No Goldor line seen - inferred P3 {} from {}", stage, why);
     }
 
-    /** Ticks in a row the player has stood in the P3 band while the chat phase still said before P3. */
+    /** Ticks in a row the player has stood in the P3 band while Goldor's line was due. */
     private static int p3BandTicks;
     /** One second in the band: P3's floor lies between P2 and P4, so a full second there is being in P3. */
     private static final int P3_BAND_TICKS = 20;
+    /** After Storm's death line Goldor's follows in about 60 ticks, so the fallback waits well past that. */
+    private static final int AFTER_STORM_TICKS = 100;
 
     /**
-     * Position fallback for a missed Goldor line (never from a heard P1, nor in a sim fight, whose own lines are the phase): Terminal Aura, AP3 and Fast Leap's P3 parts all wait for the chat phase to say P3. If it still says P1, P2 or nothing after the player has stood in P3's height band for {@link #P3_BAND_TICKS} ticks, P3 starts at the section he is in. A heard Goldor line still sets P3 the moment it arrives.
+     * Position fallback for a missed Goldor line (not in a sim fight, whose own lines are the phase). Height alone proves nothing while Storm lives: pre-device players stand in P3 for his whole fight, so after a heard Storm it needs his death line first. With no boss line heard at all (a rejoin), standing in P3 is enough.
      */
     static void tick() {
-        if (!beforeP3(phase) || phase == Phase.P1 || DungeonState.isSimBoss() || !inF7Boss() || getPhaseAt() != Phase.P3) {
+        if (!(phase == Phase.UNKNOWN || phase == Phase.P2 && stormDead)
+                || DungeonState.isSimBoss() || !inF7Boss() || getPhaseAt() != Phase.P3) {
             p3BandTicks = 0;
             return;
         }
-        if (++p3BandTicks >= P3_BAND_TICKS) {
+        int need = phase == Phase.P2 ? AFTER_STORM_TICKS : P3_BAND_TICKS;
+        if (++p3BandTicks >= need) {
             p3BandTicks = 0;
-            inferP3("standing in P3 for " + P3_BAND_TICKS + " ticks");
+            inferP3("standing in P3 for " + need + " ticks");
         }
     }
 
@@ -269,6 +277,7 @@ public final class Floor7Tracker {
 
     static void onWorldChange() {
         p3BandTicks = 0;
+        stormDead = false;
         Stage.resetAll();
         phase = Phase.UNKNOWN;
         stage = Stage.UNKNOWN;
