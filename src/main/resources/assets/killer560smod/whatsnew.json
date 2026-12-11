@@ -25,7 +25,8 @@
      "Fewer freezes in dungeons: clearing a room, the map logger, starting an Auto Routes trap walk or AP3 path, and the Secret Waypoints crypt search no longer stall the game.",
      "Arrow Align: Leave Last Arrow (Aura and Trigger Bot) now lets go of the held arrow when P3 starts instead of when S3 starts.",
      "Dungeon sim: new Autostep Talisman and Gravity Talisman settings in Sim Settings: walk straight up single full blocks without jumping (off while sneaking) and fall with the stronger gravity, as on Hypixel; saved with the sim loadout",
-     "Ice Path Solver: Hide Silverfish now also hides the TNT block on the silverfish's head, so only the hitbox shows."
+     "Ice Path Solver: Hide Silverfish now also hides the TNT block on the silverfish's head, so only the hitbox shows.",
+     "Under the hood: Descriptions and Correction Alarm are now optional modules for jars built from a pick of modules; Auto Update stays in every jar. Nothing changes in a full jar."
     ]
    }
   ]

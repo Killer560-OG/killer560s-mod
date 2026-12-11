@@ -1,0 +1,21 @@
+{
+  "id": "correctionalarm",
+  "name": "Correction Alarm",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "correctionalarm"
+    ],
+    "classes": [
+      "gui/tab/CorrectionAlarmTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.correctionalarm.CorrectionAlarmModule"
+}

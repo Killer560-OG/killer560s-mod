@@ -22,7 +22,6 @@ public class HomeTab extends FolderTab {
         // cheat build Correction Alarm 100 and Streamer Mode 110. Testkit 519 holds the order.
         Map<Integer, BaseTab> cards = new TreeMap<>();
         cards.put(0, new HomeMainTab());
-        cards.put(20, new DescriptionsTab());
         cards.put(40, new AutoUpdateTab());
         // Built as a card, but Home shows Menu Theme as its own row.
         cards.put(50, new MenuThemeTab());
@@ -32,14 +31,11 @@ public class HomeTab extends FolderTab {
         // Discord Link: link your Discord with a one-time code; named on crash reports.
         cards.put(80, new DiscordLinkTab());
         cards.put(90, new ShareToWebsiteTab());
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            cards.put(100, new CorrectionAlarmTab());
-        }
         // Only a jar built from a pick of modules says what it holds.
         if (!com.killer560.hub.modules.Modules.full()) {
             cards.put(120, new ModulesTab());
         }
-        // Click Sounds 10, Discord Rich Presence 30 and Streamer Mode 110 are modules' (ModuleContext.homeCard).
+        // Click Sounds 10, Descriptions 20, Discord Rich Presence 30, Correction Alarm 100 and Streamer Mode 110 are modules' (ModuleContext.homeCard).
         com.killer560.hub.modules.Modules.homeCards(cards);
         return new ArrayList<>(cards.values());
     }

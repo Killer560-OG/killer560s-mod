@@ -26,6 +26,8 @@ public final class ModSounds {
 
     private static long lastAlarmMs;
     private static int alarmsPlayed;
+    /** Set by the Correction Alarm module: the volume now, 0 when the alarm is off. Unset (module not in the jar): silent. */
+    public static volatile java.util.function.Supplier<Float> alarmVolume;
     private static int alarmsSuppressed;
 
     private ModSounds() {
@@ -36,9 +38,9 @@ public final class ModSounds {
      * Safe from any thread. Does nothing when the alarm is switched off or its volume is 0.
      */
     public static void playCorrectionAlarm() {
-        CorrectionAlarmConfig cfg = CorrectionAlarmConfig.getInstance();
-        float volume = cfg.getVolume();
-        if (!cfg.isEnabled() || volume <= 0f) return;
+        java.util.function.Supplier<Float> source = alarmVolume;
+        float volume = source == null ? 0f : source.get();
+        if (volume <= 0f) return;
         synchronized (ModSounds.class) {
             long now = System.currentTimeMillis();
             if (lastAlarmMs != 0L && now - lastAlarmMs < ALARM_MIN_GAP_MS) {

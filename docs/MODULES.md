@@ -93,9 +93,10 @@ each behind `Modules.installed`, so no feature class loads at boot; the other `F
 DungeonHooks, InventoryHooks, ItemHooks, MarketHooks, MovementHooks, SimHost, SocialHooks) do the same for their area. The accessors core uses (`BlinkReminderAccessor`, `CustomDataTagAccessor`, `MultiPlayerGameModeInvoker`,
 `ZpewKeyMappingAccessor`, `ZpewMinecraftAccessor`) live in `util/mixin` and `killer560smod-util.mixins.json`.
 
-Never core, always their own optional module: Click Sounds, Discord Rich Presence, Auto Update, Menu Theme and Streamer
-Mode. `autoupdate` is out of core's packages (core keeps only `autoupdate/BuildInfo`, which also holds the repository
-name). Still to invert: the Menu Theme box
+Never core, always their own optional module: Click Sounds, Discord Rich Presence, Menu Theme, Streamer Mode, Descriptions and
+Correction Alarm (the last two since force-only-autoupdate, killer560 12-11: only Auto Update is forced). Auto Update stays core: its
+package and tab are core's, so every jar has it. Without the Descriptions module the one-line texts always show
+(`DescriptionConfig`); without Correction Alarm `ModSounds.alarmVolume` is unset and nothing sounds, while a correction still stops nothing. Still to invert: the Menu Theme box
 inside ModScreen (core must draw Amber without the module), the hud editor's Health and Mana Bars code
 (`playerstats`), `bugreport/ReportSnapshot`, `ServerTickClock`.
 

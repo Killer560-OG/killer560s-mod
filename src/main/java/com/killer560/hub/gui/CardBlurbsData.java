@@ -22,7 +22,6 @@ final class CardBlurbsData {
         d.put("CrashReportTab", "Opt-in crash reports.");
         d.put("DiscordLinkTab", "Link your Discord account.");
         d.put("ShareToWebsiteTab", "Your run stats on the website.");
-        d.put("CorrectionAlarmTab", "Siren on a position fix.");
         d.put("CarryTrackerTab", "Counts runs per carried player.");
         d.put("BloodCampTab", "Predicts where blood mobs land.");
         d.put("ClassOverridesTab", "Set teammates' classes.");

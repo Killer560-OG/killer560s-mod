@@ -354,7 +354,6 @@ public final class ProfileManager {
     /** Every config's {@code load()}, nothing else. Returns the failures. */
     private static int reloadConfigsOnly() {
         Runnable[] loaders = {
-                com.killer560.hub.util.CorrectionAlarmConfig::load,
                 com.killer560.hub.macrostop.MacroStopConfig::load,
                 com.killer560.hub.bugreport.BugReportConfig::load,
                 com.killer560.hub.banreport.BanReportConfig::load,

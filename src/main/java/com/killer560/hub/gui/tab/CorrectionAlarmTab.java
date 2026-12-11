@@ -3,7 +3,7 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
-import com.killer560.hub.util.CorrectionAlarmConfig;
+import com.killer560.hub.correctionalarm.CorrectionAlarmConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 

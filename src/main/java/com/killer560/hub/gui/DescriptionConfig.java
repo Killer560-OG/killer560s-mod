@@ -52,6 +52,11 @@ public final class DescriptionConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
+    /** Without the Descriptions module nothing can hide them. */
+    private static boolean shownAlways() {
+        return !com.killer560.hub.modules.Modules.installed("descriptions");
+    }
+
     /** The tab's switch over both rows. */
     public boolean isEnabled() {
         return enabled;
@@ -63,12 +68,12 @@ public final class DescriptionConfig {
 
     /** Whether the feature cards in the mod menu show their one-line description now: the switch and the row both on. */
     public boolean menuShown() {
-        return enabled && showMenu;
+        return shownAlways() || enabled && showMenu;
     }
 
     /** Whether the HUD editor shows its hint lines now: the switch and the row both on. */
     public boolean editorShown() {
-        return enabled && showEditor;
+        return shownAlways() || enabled && showEditor;
     }
 
     /** The Show Descriptions row's own value (what {@link #menuShown} uses while the switch is on). */
