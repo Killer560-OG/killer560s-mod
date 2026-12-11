@@ -65,11 +65,21 @@ public final class IcePathSolverFeature {
 
     public static boolean isSilverfishMoving() { return moving; }
 
-    /** Hide Silverfish: the tracked silverfish is not drawn while its hitbox is, render only (the entity stays for every scan). */
+    /** Hide Silverfish: the tracked silverfish and what rides or stands on it (the TNT) are not drawn while its hitbox is, render only (the entity stays for every scan). */
     public static boolean shouldHideEntity(net.minecraft.world.entity.Entity entity) {
-        if (entity != silverfish || entity == null) return false;
+        Silverfish fish = silverfish;
+        if (fish == null || entity == null || entity != fish && !isRider(entity, fish)) return false;
         IcePathSolverConfig cfg = IcePathSolverConfig.getInstance();
         return cfg.isEnabled() && cfg.isShowHitbox() && cfg.isHideSilverfish();
+    }
+
+    /** What the server puts on the silverfish's head (the TNT): a passenger, or a stand/display/block entity standing on it. */
+    private static boolean isRider(net.minecraft.world.entity.Entity e, Silverfish fish) {
+        if (e.getVehicle() == fish) return true;
+        if (!(e instanceof net.minecraft.world.entity.decoration.ArmorStand || e instanceof net.minecraft.world.entity.Display
+                || e instanceof net.minecraft.world.entity.item.FallingBlockEntity || e instanceof net.minecraft.world.entity.item.PrimedTnt)) return false;
+        double dy = e.getY() - fish.getY();
+        return dy > -1.0 && dy < 2.5 && Math.abs(e.getX() - fish.getX()) < 0.8 && Math.abs(e.getZ() - fish.getZ()) < 0.8;
     }
 
     private static void tick(Minecraft client) { tickInner(client); }
