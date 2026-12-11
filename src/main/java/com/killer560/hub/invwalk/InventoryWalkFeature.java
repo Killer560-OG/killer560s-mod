@@ -167,6 +167,9 @@ public final class InventoryWalkFeature {
         }
         if (player != null) {
             sendWalkHeld(client);
+            if (client.getConnection() != null) {
+                MenuChain.everyTick(client);
+            }
         }
         if (menuWalking) {
             unmaskedTicks = 0;
@@ -191,6 +194,7 @@ public final class InventoryWalkFeature {
             }
             carrying.clear();
             walkHeld.clear();
+            MenuChain.reset();
         } else if (!heldClicks.isEmpty()) {
             // Before the screen check: a close is held after its screen has gone, and still needs its still tick.
             heldClickTicks++;
@@ -204,9 +208,12 @@ public final class InventoryWalkFeature {
                 }
                 flushClicks(client, "one keyless tick left (own inventory, then its close)");
                 pauseLeft = 0;
-            } else if (!inv && readyToSend(player)) {
+            } else if (!inv && readyToSend(player) && !MenuChain.inFlight()) {
                 flushClicks(client, "he is standing still");
-                pauseLeft = Math.max(pauseLeft, AFTER_CLICK_STILL_TICKS);
+                if (active) {
+                    // Not when the menu has gone: a pause left over would stop him in the next menu, unheard by the server.
+                    pauseLeft = Math.max(pauseLeft, AFTER_CLICK_STILL_TICKS);
+                }
             } else if (heldClickTicks > GIVE_UP_TICKS) {
                 gaveUp++;
                 int before = heldClicks.size();
@@ -237,7 +244,14 @@ public final class InventoryWalkFeature {
             LOGGER.info("[InvWalk] on in {} (title \"{}\") at {}", activeScreen, screen.getTitle().getString(), fmt(activeStart));
         }
         activeTicks++;
-        if (screen != menuScreen) {
+        if (screen != menuScreen && menuScreen != null && MenuChain.takeSwap()) {
+            // Menu Chain's fresh open of the same menu: only its age starts again.
+            if (lookToggledIn == menuScreen) {
+                lookToggledIn = screen;
+            }
+            menuScreen = screen;
+            menuTicks = 0;
+        } else if (screen != menuScreen) {
             menuSummary(player);
             menuScreen = screen;
             menuTicks = 0;
@@ -251,6 +265,9 @@ public final class InventoryWalkFeature {
         menuWalking = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isMenuWalk()
                 && screen instanceof AbstractContainerScreen<?> cs && cs.getMenu().containerId != 0;
         setMasking(client, menuWalking);
+        if (menuWalking) {
+            MenuChain.menuTick(client, ((AbstractContainerScreen<?>) screen).getMenu(), menuTicks);
+        }
 
         List<String> held = new ArrayList<>();
         boolean paused = pauseLeft > 0 || !heldClicks.isEmpty();
@@ -383,6 +400,20 @@ public final class InventoryWalkFeature {
      * a sneak.
      */
     public static boolean onPacketSent(Packet<?> packet) {
+        if (MenuChain.onPacketSent(packet)) {
+            return true;
+        }
+        if (MenuChain.ours()) {
+            return false;
+        }
+        boolean held = menuWalkSent(packet);
+        if (packet instanceof ServerboundContainerClickPacket c) {
+            MenuChain.onClick(c, held && heldClicks.peekLast() == packet);
+        }
+        return held;
+    }
+
+    private static boolean menuWalkSent(Packet<?> packet) {
         if (packet instanceof ServerboundPlayerInputPacket) {
             owedInput = null;
         } else if ((owedInput != null || owedSprint != null)
@@ -401,7 +432,8 @@ public final class InventoryWalkFeature {
             }
             owedSprint = null;
         }
-        if (mayOpenMenu(packet)) {
+        if (!masking && mayOpenMenu(packet)) {
+            // Not from inside a menu: the hold is already on there, and one left running past its close stops him unheard.
             inputHoldUntilMs = System.currentTimeMillis() + OPEN_RACE_MS;
         }
         if (sendingHeld) {
@@ -723,6 +755,11 @@ public final class InventoryWalkFeature {
         return serverStill();
     }
 
+    /** The server's last input has a movement key, or it has him sprinting (Menu Chain starts only then). */
+    static boolean serverMoving() {
+        return moving(serverInput) || Boolean.TRUE.equals(serverSprinting);
+    }
+
     private static boolean moving(Input in) {
         return in != null && (in.forward() || in.backward() || in.left() || in.right() || in.jump() || in.shift());
     }
@@ -788,9 +825,10 @@ public final class InventoryWalkFeature {
                         + "his still tick" : "");
         sendingHeld = true;
         com.killer560.hub.blink.BlinkFeature.clicksJoinHold = joinHold;
+        int chainMenu = MenuChain.shownId();
         try {
             while (!heldClicks.isEmpty()) {
-                Packet<?> p = heldClicks.pollFirst();
+                Packet<?> p = MenuChain.retarget(heldClicks.pollFirst(), chainMenu);
                 if (client.getConnection() != null) {
                     client.getConnection().send(p);
                 }

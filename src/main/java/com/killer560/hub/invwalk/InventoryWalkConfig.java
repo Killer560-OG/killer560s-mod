@@ -60,6 +60,8 @@ public final class InventoryWalkConfig {
     private LookMode lookMode = LookMode.HOLD;
     /** Menu Walk: in a Hypixel menu that closes on movement the server keeps the keys he walked in with. */
     private boolean menuWalk = false;
+    /** Menu Chain: with Menu Walk, the server opens a fresh copy of the menu before Hypixel main's age close. */
+    private boolean menuChain = false;
     /** Arrow Keys Turn: with a menu open the arrow keys turn his view, at this many degrees a second. */
     private boolean arrowTurn = false;
     private int arrowTurnSpeed = 180;
@@ -88,6 +90,7 @@ public final class InventoryWalkConfig {
             cfg.carryInChests = ConfigJson.getBool(obj, "carryInChests", cfg.carryInChests);
             cfg.lookMode = ConfigJson.getEnum(obj, "lookMode", LookMode.class, cfg.lookMode);
             cfg.menuWalk = ConfigJson.getBool(obj, "menuWalk", cfg.menuWalk);
+            cfg.menuChain = ConfigJson.getBool(obj, "menuChain", cfg.menuChain);
             cfg.arrowTurn = ConfigJson.getBool(obj, "arrowTurn", cfg.arrowTurn);
             cfg.setArrowTurnSpeed(ConfigJson.getInt(obj, "arrowTurnSpeed", cfg.arrowTurnSpeed));
         }
@@ -106,6 +109,7 @@ public final class InventoryWalkConfig {
         obj.addProperty("carryInChests", carryInChests);
         obj.addProperty("lookMode", lookMode.name());
         obj.addProperty("menuWalk", menuWalk);
+        obj.addProperty("menuChain", menuChain);
         obj.addProperty("arrowTurn", arrowTurn);
         obj.addProperty("arrowTurnSpeed", arrowTurnSpeed);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -117,6 +121,14 @@ public final class InventoryWalkConfig {
 
     public void setMenuWalk(boolean on) {
         this.menuWalk = on;
+    }
+
+    public boolean isMenuChain() {
+        return menuChain;
+    }
+
+    public void setMenuChain(boolean on) {
+        this.menuChain = on;
     }
 
     public boolean isArrowTurn() {

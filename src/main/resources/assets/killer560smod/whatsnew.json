@@ -16,7 +16,8 @@
      "Fixed the Mod User Tag, supporter names and Class Colors hiding each other: name tags and the tab list now show all of them together, and the tag and class colors no longer go missing on colored tab list rows.",
      "Dungeon sim: an insta cleared room now counts toward Cleared % and score, the Ice Fill, Three Weirdos and Teleport Maze reward chests no longer count as secrets, and a rebuilt past run keeps its own floor number, so it gets its mimic.",
      "Under the hood: the mod is now fully split into modules; the old catch-all part is gone, and every feature starts and loads its settings through its own module. Nothing changes in game.",
-     "Auto Croesus, Reroll Protection and the reroll advice never act on a chest holding a drop with no price, the Bazaar Flipper sizes orders for unstackable items correctly, and the Blood Rush Splits HUD now shows in game."
+     "Auto Croesus, Reroll Protection and the reroll advice never act on a chest holding a drop with no price, the Bazaar Flipper sizes orders for unstackable items correctly, and the Blood Rush Splits HUD now shows in game.",
+     "Inventory Walk: new Menu Chain (cheat, off by default, under Menu Walk) keeps a menu open while you sprint on Hypixel main by opening it again before the server closes it: the SkyBlock Menu opened by your star; a click of yours waits for Menu Walk's still tick and lands in the open menu, Escape closes it, and it does not start when your ping is too high. Menu Walk no longer starts a menu stopped after a click that went out once the last menu had closed."
     ]
    }
   ]
@@ -29,6 +30,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Inventory Walk: new Menu Chain switch under Menu Walk (cheat build, off by default) keeps a Hypixel main menu open while you walk: the server opens a fresh copy of it before it would close, by using the item you opened it with again (the SkyBlock Menu star), with no command and no key change.",
      "Wither Door highlights now switch the moment you step into the next room: the door you came through clears and the next one shows at once, without waiting for the dungeon map to update.",
      "Menu: with Show Descriptions off, feature cards shrink to a compact row (name, switch, gear, star), so about twice as many fit on screen.",
      "Blessings HUD: a blessing you have switched on now keeps its line at level 0 in a dungeon (Power: 0) instead of disappearing until you hold one.",

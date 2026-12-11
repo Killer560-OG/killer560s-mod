@@ -140,10 +140,13 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat", true));
         y += 16;
         w.add(onOffButton(MENU_WALK, cfg::isMenuWalk, cfg::setMenuWalk, cfg::save, null, contentX, y, contentWidth, ROW));
+        y += ROW + 4;
+        w.add(onOffButton(MENU_CHAIN, cfg::isMenuChain, cfg::setMenuChain, cfg::save, null, contentX, y, contentWidth, ROW));
         return w;
     }
 
     static final String MENU_WALK = "Menu Walk (flags Grim)";
+    static final String MENU_CHAIN = "Menu Chain";
 
     private static Component screensText(InventoryWalkConfig cfg) {
         return Component.literal("Screens: " + cfg.getScreens().label);
