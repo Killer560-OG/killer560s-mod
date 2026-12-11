@@ -53,17 +53,23 @@ public final class SimonSaysConfig {
     private boolean autoSolveEnabled = false;
     private boolean autoSolveRotate = false;
     // Auto-solve pacing: land the WHOLE device attempt (all rounds) within Target +/- Variance overall (jittered),
-    // not per round. 11s is about the fastest Rotate Mode can land a device; the slider and setter share
-    // MIN_/MAX_CLICK_TIMER_TARGET_MS.
-    public static final int MIN_CLICK_TIMER_TARGET_MS = 11_000;
-    public static final int MAX_CLICK_TIMER_TARGET_MS = 13_000;
-    private int clickTimerTargetMs = 12_800;
-    // More jitter than 250ms would throw the result outside the 11-13s target window.
+    // not per round. The four-round device's reveals alone take about 7.5 s: No Rotate bottoms out near 8.5 s, Rotate
+    // near 10 s, and a target under that just clicks as fast as it can.
+    public static final int MIN_CLICK_TIMER_TARGET_MS = 8_000;
+    public static final int MAX_CLICK_TIMER_TARGET_MS = 11_000;
+    private static final int DEFAULT_CLICK_TIMER_TARGET_MS = 9_100;
+    /** What the removed fifth round took at the same click pace; a target saved for five rounds (11-13 s) drops by it. */
+    private static final int FIFTH_ROUND_MS = 3_700;
+    private int clickTimerTargetMs = DEFAULT_CLICK_TIMER_TARGET_MS;
+    // More jitter than 250ms would throw the result well off the target.
     public static final int MAX_CLICK_TIMER_VARIANCE_MS = 250;
     private int clickTimerVarianceMs = 100;
     // Alternative pacing: a flat ms between clicks instead of an overall-duration target.
     private boolean autoSolveFixedDelayMode = false;
     private int autoSolveFixedDelayMs = 150;
+    // Fixed Delay only: each click waits an extra random 0..this ms.
+    public static final int MAX_FIXED_DELAY_RANDOM_MS = 500;
+    private int autoSolveFixedDelayRandomMs = 0;
     // Rotate mode only. Stim: between rounds the aim retraces the whole round it just finished, first button to last,
     // look only (never clicks), and ends back on the round's first button. An old file's "autoSolveStimButtons" is ignored.
     private boolean autoSolveStim = false;
@@ -140,11 +146,15 @@ public final class SimonSaysConfig {
             cfg.setTriggerBotDelayMs(getInt(obj, "triggerBotDelayMs", 0));
             cfg.autoSolveEnabled = getBool(obj, "autoSolveEnabled", false);
             cfg.autoSolveRotate = getBool(obj, "autoSolveRotate", false);
-            // Through the setter's clamp so a value saved under the old 1-60s range lands inside 11-13s.
-            cfg.setClickTimerTargetMs(getInt(obj, "clickTimerTargetMs", 12_800));
+            // "clickTimerTargetMs" is the five-round key, read only until the new one has been saved.
+            cfg.setClickTimerTargetMs(obj.has("timerTargetMs") ? getInt(obj, "timerTargetMs", DEFAULT_CLICK_TIMER_TARGET_MS)
+                    : obj.has("clickTimerTargetMs")
+                    ? Math.max(11_000, Math.min(13_000, getInt(obj, "clickTimerTargetMs", 12_800))) - FIFTH_ROUND_MS
+                    : DEFAULT_CLICK_TIMER_TARGET_MS);
             cfg.setClickTimerVarianceMs(getInt(obj, "clickTimerVarianceMs", 100));
             cfg.autoSolveFixedDelayMode = getBool(obj, "autoSolveFixedDelayMode", false);
             cfg.autoSolveFixedDelayMs = getInt(obj, "autoSolveFixedDelayMs", 150);
+            cfg.setAutoSolveFixedDelayRandomMs(getInt(obj, "autoSolveFixedDelayRandomMs", 0));
             cfg.autoSolveStim = getBool(obj, "autoSolveStim", false);
             cfg.setAutoSolveMomentum(getInt(obj, "autoSolveMomentum", 0));
             cfg.autoStartEnabled = getBool(obj, "autoStartEnabled", false);
@@ -181,10 +191,11 @@ public final class SimonSaysConfig {
         obj.addProperty("triggerBotDelayMs", triggerBotDelayMs);
         obj.addProperty("autoSolveEnabled", autoSolveEnabled);
         obj.addProperty("autoSolveRotate", autoSolveRotate);
-        obj.addProperty("clickTimerTargetMs", clickTimerTargetMs);
+        obj.addProperty("timerTargetMs", clickTimerTargetMs);
         obj.addProperty("clickTimerVarianceMs", clickTimerVarianceMs);
         obj.addProperty("autoSolveFixedDelayMode", autoSolveFixedDelayMode);
         obj.addProperty("autoSolveFixedDelayMs", autoSolveFixedDelayMs);
+        obj.addProperty("autoSolveFixedDelayRandomMs", autoSolveFixedDelayRandomMs);
         obj.addProperty("autoSolveStim", autoSolveStim);
         obj.addProperty("autoSolveMomentum", autoSolveMomentum);
         obj.addProperty("autoStartEnabled", autoStartEnabled);
@@ -328,6 +339,12 @@ public final class SimonSaysConfig {
     }
 
     public int getAutoSolveFixedDelayMs() { return autoSolveFixedDelayMs; }
+
+    public int getAutoSolveFixedDelayRandomMs() { return autoSolveFixedDelayRandomMs; }
+
+    public void setAutoSolveFixedDelayRandomMs(int ms) {
+        this.autoSolveFixedDelayRandomMs = Math.max(0, Math.min(MAX_FIXED_DELAY_RANDOM_MS, ms));
+    }
 
     public void setAutoSolveFixedDelayMs(int autoSolveFixedDelayMs) {
         this.autoSolveFixedDelayMs = Math.max(0, Math.min(3000, autoSolveFixedDelayMs));

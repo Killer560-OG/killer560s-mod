@@ -307,7 +307,7 @@ final class SettingTooltipsData {
         d.put("pacing", "How Auto Solve times its clicks: fixed delay or a target total time (cheat build only).");
         d.put("dungeon/click delay", "Milliseconds (0-3000) Auto Solve waits between clicks (cheat build only).");
         d.put("click delay", "Minimum time in milliseconds between clicks for this feature.");
-        d.put("timer target", "Total time (11-13s) Auto Solve aims to take for the whole device (cheat build only).");
+        d.put("timer target", "Total time (8-11 s) Auto Solve aims to take for the whole device; Rotate needs about 10 s or more (cheat build only).");
         d.put("variance", "Random jitter up to 250 ms added to the target time (cheat build only).");
         d.put("auto restart ss", "Clicks the start button again when the device breaks (cheat build only).");
         d.put("restart key", "Keybind that restarts Simon Says by clicking the start button (cheat build only).");
@@ -1895,6 +1895,7 @@ final class SettingTooltipsData {
         d.put("auto simon says/trigger bot delay", "Cheat build: how long (0-500 ms) your crosshair must stay on the button before it clicks. Clicks go out on the game tick, so it rounds up to whole 50 ms ticks.");
         d.put("auto simon says/mode", "Cheat build: how Auto Solve clicks, turning your camera to each button (Rotate) or not (No Rotate).");
         d.put("auto simon says/click delay", "Cheat build: time (0-3000 ms) Auto Solve waits between clicks.");
+        d.put("auto simon says/delay randomization", "Cheat build: each click waits Click Delay plus a new random 0 to this many ms (0 = off).");
         d.put("auto simon says/delay", "Cheat build: time between Auto Start clicks on the start button, 1-20 ticks.");
         d.put("auto simon says/clicks", "Cheat build: how many times (0-20) the start button is clicked; 0 turns clicking off.");
         d.put("auto simon says/stim", "Cheat build, Rotate mode: between rounds the aim quickly retraces the whole round it just clicked, first button to last, looking only, and ends on the round's first button.");

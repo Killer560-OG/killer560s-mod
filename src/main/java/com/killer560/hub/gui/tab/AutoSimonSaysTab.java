@@ -143,7 +143,7 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
 
             if (cfg.isAutoSolveFixedDelayMode()) {
                 double fixedDelayNorm = cfg.getAutoSolveFixedDelayMs() / 3000.0;
-                widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
+                widgets.add(new ThemedSliderButton(col2aX, y, col2W, 18,
                         Component.literal("Click Delay: " + cfg.getAutoSolveFixedDelayMs() + " ms"), fixedDelayNorm) {
                     @Override
                     protected void updateMessage() {
@@ -153,6 +153,21 @@ public class AutoSimonSaysTab extends BaseTab implements KeyCaptureTab {
                     @Override
                     protected void applyValue() {
                         cfg.setAutoSolveFixedDelayMs((int) Math.round(this.value * 3000));
+                        saveOnRelease(() -> cfg.save());
+                    }
+                });
+
+                double randomNorm = cfg.getAutoSolveFixedDelayRandomMs() / (double) SimonSaysConfig.MAX_FIXED_DELAY_RANDOM_MS;
+                widgets.add(new ThemedSliderButton(col2bX, y, col2W, 18,
+                        Component.literal("Delay Randomization: " + cfg.getAutoSolveFixedDelayRandomMs() + " ms"), randomNorm) {
+                    @Override
+                    protected void updateMessage() {
+                        setMessage(Component.literal("Delay Randomization: " + cfg.getAutoSolveFixedDelayRandomMs() + " ms"));
+                    }
+
+                    @Override
+                    protected void applyValue() {
+                        cfg.setAutoSolveFixedDelayRandomMs((int) Math.round(this.value * SimonSaysConfig.MAX_FIXED_DELAY_RANDOM_MS / 10.0) * 10);
                         saveOnRelease(() -> cfg.save());
                     }
                 });

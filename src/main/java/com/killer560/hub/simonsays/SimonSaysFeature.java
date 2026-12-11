@@ -211,6 +211,8 @@ public final class SimonSaysFeature {
         return total;
     }
     private static long lastAutoClickAtMs = 0L;
+    /** Fixed Delay's random extra for the next click, drawn when the last one is booked. */
+    private static int fixedDelayExtraMs = 0;
     private static BlockPos lastAutoClickedPos = null;
     private static long autoSolveDeadlineMs = 0L;
     private static long autoSolveNextClickAtMs = 0L;
@@ -1353,10 +1355,10 @@ public final class SimonSaysFeature {
         BlockPos nextLantern = clickInOrder.get(clickNeeded);
         BlockPos nextButton = nextLantern.west();
         // Feint (Rotate Mode): reaches toward the NEXT button before correcting back. Only on a round's 2nd-4th click
-        // (clickNeeded 1..3) and with a Timer Target over 12 s, since it adds settle time; null when the next position is unknown.
+        // (clickNeeded 1..3) and with a Timer Target over 10.5 s, since it adds settle time; null when the next position is unknown.
         int rotateFeintPeekIndex = clickNeeded + 1;
         boolean rotateFeintEligiblePosition = clickNeeded >= 1 && clickNeeded <= 3
-                && cfg.getClickTimerTargetMs() > 12000;
+                && cfg.getClickTimerTargetMs() > 10_500;
         BlockPos rotateNextHint = rotateFeintEligiblePosition && rotateFeintPeekIndex < clickInOrder.size()
                 ? clickInOrder.get(rotateFeintPeekIndex).west() : null;
 
@@ -1402,7 +1404,7 @@ public final class SimonSaysFeature {
             boolean sameTarget = nextButton.equals(lastAutoClickedPos);
             boolean dueNow;
             if (cfg.isAutoSolveFixedDelayMode()) {
-                long minDelayFixed = Math.max(cfg.getAutoSolveFixedDelayMs(), sameTarget ? 300 : 0);
+                long minDelayFixed = Math.max(cfg.getAutoSolveFixedDelayMs() + fixedDelayExtraMs, sameTarget ? 300 : 0);
                 dueNow = now - lastAutoClickAtMs >= minDelayFixed;
             } else {
                 // The window arms on the attempt's first click (bookAutoSolveClick); until then the first click is due at once.
@@ -1506,7 +1508,10 @@ public final class SimonSaysFeature {
         lastAutoClickedPos = clickedButton;
         autoSolveClicksDoneThisAttempt++;
 
-        if (cfg.isAutoSolveFixedDelayMode()) return;
+        if (cfg.isAutoSolveFixedDelayMode()) {
+            fixedDelayExtraMs = java.util.concurrent.ThreadLocalRandom.current().nextInt(cfg.getAutoSolveFixedDelayRandomMs() + 1);
+            return;
+        }
 
         if (!autoSolveArmed) {
             // Arm the Target +/- Variance window once per device attempt, on its first click; the deadline is the raw target
@@ -2283,7 +2288,7 @@ public final class SimonSaysFeature {
 
     private static final class PartyProgress {
         int progress;
-        int total = 5;
+        int total;
         long startedAtMs;
         long lastUpdateMs;
     }

@@ -31,7 +31,8 @@
      "The duplicate class warning is now only in Kit Check: Dungeon Alerts no longer has its own copy, its sound and party message switches moved to Kit Check, it works with Kit Check off too, and a switch you had on in either place stays on.",
      "Auto Restart Failed Puzzles now holds you still while it works your inventory, so an Architect's First Draft used while you walk no longer sends you to Limbo, and the item the draft pushed out of your hotbar is put back in its slot.",
      "Price Tooltip: the museum line counts an upgraded donation, reads Borrowed for an item you took back out, refreshes every 2 minutes, and no longer says Not Donated when there is no museum data for you.",
-     "Blood Camp: the Camp Ends time is a better estimate. It misses by less on average, and bad misses are much rarer, especially in the middle of the camp and on Master 7."
+     "Blood Camp: the Camp Ends time is a better estimate. It misses by less on average, and bad misses are much rarer, especially in the middle of the camp and on Master 7.",
+     "Auto Simon Says: the Timer Target is now 8 to 11 seconds (9.1 by default) for the four-round device, a saved target comes down with it, and Fixed Delay pacing has a new Delay Randomization slider."
     ]
    }
   ]
