@@ -1,0 +1,27 @@
+{
+  "id": "inventorytheme",
+  "name": "Inventory Theme",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "inventorytheme"
+    ],
+    "classes": [
+      "gui/tab/InventoryThemeTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/inventorytheme/**"
+  ],
+  "entry": "com.killer560.hub.inventorytheme.InventoryThemeModule",
+  "requires": [
+    "core",
+    "terminals",
+    "lib-movement",
+    "lib-inventory"
+  ]
+}

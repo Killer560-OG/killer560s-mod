@@ -225,7 +225,7 @@ public final class TranslateFeature {
         if (!"kc".equalsIgnoreCase(commandWord)) {
             // A line over 256 characters makes the packet encoder throw, and a section sign or control character gets
             // a kick: strip those and cap the line (as Spotify lyrics' chatSafe), counting "/" and the command.
-            text = com.killer560.hub.spotify.SpotifyLyricsFeature.chatSafe(text,
+            text = com.killer560.hub.util.OutgoingChat.chatSafe(text,
                     commandWord == null ? "" : "/" + commandWord + " ");
             if (text.isEmpty()) {
                 return;

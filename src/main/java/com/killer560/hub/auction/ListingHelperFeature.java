@@ -1,6 +1,6 @@
 package com.killer560.hub.auction;
 
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.profileviewer.item.LegacyItems;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;

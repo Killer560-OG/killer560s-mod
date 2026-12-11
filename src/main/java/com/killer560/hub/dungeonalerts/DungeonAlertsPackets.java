@@ -16,58 +16,72 @@ import java.util.function.Consumer;
  *  arguments, not capturing lambdas: these run for every sound and block packet, and a lambda per packet is garbage. */
 public final class DungeonAlertsPackets {
 
+    private static final org.slf4j.Logger LOGGER =
+            com.killer560.hub.util.ModLog.get("killer560smod-dungeonalerts");
+
     private DungeonAlertsPackets() {
     }
 
     public static void onInitializeBorder(ClientboundInitializeBorderPacket packet) {
+        if (!com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            return;
+        }
         guard("border", ShadowAssassinAlert::onInitializeBorder);
     }
 
     /** True to cancel this sound packet (Mute Chest/Lever Sounds). */
     public static boolean muteSound(ClientboundSoundPacket packet) {
         try {
-            return SecretClicked.shouldMute(packet);
+            return com.killer560.hub.modules.Modules.installed("dungeonalerts") && SecretClicked.shouldMute(packet);
         } catch (RuntimeException e) {
             return false; // never let a sound packet throw on the packet path
         }
     }
 
     public static void onSound(ClientboundSoundPacket packet) {
-        guard("sound/secret", SecretSound::onSoundPacket, packet);
+        if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            guard("sound/secret", SecretSound::onSoundPacket, packet);
+        }
         if (com.killer560.hub.modules.Modules.installed("springboots")) {
             guard("sound/springboots", SpringBootsOverlay::onSoundPacket, packet);
         }
         // Rag Axe reuses this sound-packet bridge rather than a second mixin for the same packet.
-        guard("sound/ragaxe", com.killer560.hub.ragaxe.RagAxeFeature::onSoundPacket, packet);
+        if (com.killer560.hub.modules.Modules.installed("ragaxe")) {
+            guard("sound/ragaxe", com.killer560.hub.ragaxe.RagAxeFeature::onSoundPacket, packet);
+        }
         for (Consumer<ClientboundSoundPacket> reader : com.killer560.hub.util.ReaderHooks.SOUND) {
             guard("sound/reader", reader, packet);
         }
         guard("sound/beacontuner", com.killer560.hub.util.ForagingHooks.beaconSound, packet);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            guard("sound/harp", com.killer560.hub.islands.AutoHarpFeature::onSound, packet);
+            if (com.killer560.hub.modules.Modules.installed("harp")) guard("sound/harp", com.killer560.hub.islands.AutoHarpFeature::onSound, packet);
         }
     }
 
     public static void onTakeItem(ClientboundTakeItemEntityPacket packet, ClientLevel level) {
-        guard("takeItem", SecretSound::onTakeItem, packet, level);
+        if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            guard("takeItem", SecretSound::onTakeItem, packet, level);
+        }
         // Secret Waypoints rides the same hook: an item picked up next to an ITEM waypoint takes that waypoint down.
         guard("takeItem/waypoints", com.killer560.hub.secretwaypoints.SecretWaypointsFeature::onItemTaken, packet, level);
     }
 
     public static void onRemoveEntities(ClientboundRemoveEntitiesPacket packet, ClientLevel level) {
-        guard("removeEntities", SecretSound::onRemoveEntities, packet, level);
+        if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            guard("removeEntities", SecretSound::onRemoveEntities, packet, level);
+        }
     }
 
     public static void onBlockUpdate(ClientboundBlockUpdatePacket packet) {
         // Only Terracotta Timer and Dimensional Slash read block updates: with both off, skip the gate and guard on every block packet.
-        if (!blockWatchers()) {
+        if (!com.killer560.hub.modules.Modules.installed("dungeonalerts") || !blockWatchers()) {
             return;
         }
         guard("blockUpdate", DungeonAlertsPackets::terracottaBlock, packet);
     }
 
     public static void onSectionUpdate(ClientboundSectionBlocksUpdatePacket packet) {
-        if (!blockWatchers() || !com.killer560.hub.util.SkyblockGate.allows()) {
+        if (!com.killer560.hub.modules.Modules.installed("dungeonalerts") || !blockWatchers() || !com.killer560.hub.util.SkyblockGate.allows()) {
             return;
         }
         guard("sectionUpdate", DungeonAlertsPackets::terracottaSection, packet);
@@ -102,7 +116,7 @@ public final class DungeonAlertsPackets {
         try {
             action.run();
         } catch (RuntimeException e) {
-            DungeonAlertsFeature.LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
+            LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
         }
     }
 
@@ -113,7 +127,7 @@ public final class DungeonAlertsPackets {
         try {
             action.accept(arg);
         } catch (RuntimeException e) {
-            DungeonAlertsFeature.LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
+            LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
         }
     }
 
@@ -124,7 +138,7 @@ public final class DungeonAlertsPackets {
         try {
             action.accept(a, b);
         } catch (RuntimeException e) {
-            DungeonAlertsFeature.LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
+            LOGGER.error("[DungeonAlerts] {} handler threw", what, e);
         }
     }
 }

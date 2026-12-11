@@ -1,0 +1,22 @@
+{
+ "blurbs": {
+  "EnchantColorsTab": "Hide lore, color names."
+ },
+ "tooltips": {
+  "bold perfect": "Also renders a maxed enchant in bold.",
+  "enchant colors": "Recolors enchantment names in Hypixel item lore by tier.",
+  "enchants/bold": "Renders every Ultimate enchant in bold.",
+  "enchants/chroma size": "How wide each band of the Perfect Chroma rainbow is. Higher is wider.",
+  "enchants/chroma speed": "How fast the Perfect Chroma rainbow flows across the tooltip.",
+  "enchants/good": "Color for an enchant at its good level, like Sharpness V.",
+  "enchants/great": "Color for an enchant above good but below max, like Sharpness VI.",
+  "enchants/perfect": "Color for a maxed enchant when Perfect Chroma is off.",
+  "enchants/poor": "Color for an enchant below its good level, like Sharpness I-IV.",
+  "enchants/true max detection": "ON colors an enchant at its real maximum (Giant Killer VII, not V) as Perfect; OFF never calls anything above good level Perfect.",
+  "only known enchantments": "ON recolors only enchants this mod knows; OFF recolors every enchant.",
+  "perfect chroma": "Shows a maxed enchant as an animated rainbow that flows diagonally, top left to bottom right, across the whole tooltip.",
+  "ultimate color": "Opens a color picker for the shared Ultimate enchant color.",
+  "ultimate override": "Gives every Ultimate enchant one shared color.",
+  "unknown enchants": "Color for enchants this mod does not have a tier for yet."
+ }
+}

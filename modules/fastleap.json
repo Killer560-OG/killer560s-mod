@@ -1,0 +1,23 @@
+{
+  "id": "fastleap",
+  "name": "Fast Leap",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "fastleap"
+    ],
+    "classes": [
+      "gui/tab/FastLeapTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.fastleap.FastLeapModule"
+}

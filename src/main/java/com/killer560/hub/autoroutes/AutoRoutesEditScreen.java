@@ -3,12 +3,10 @@ package com.killer560.hub.autoroutes;
 import com.killer560.hub.gui.ThemedEditBox;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
-import com.killer560.hub.ap3.Ap3Node;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
-import com.killer560.hub.pathfinding.EtherwarpHopper;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -371,7 +369,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             status = "§c" + axis + " is not a number.";
             return;
         }
-        double out = axis.equals("Y") ? Ap3Node.snapY(v + step) : RouteNode.snapBlockCentre(v + step);
+        double out = axis.equals("Y") ? RouteNode.snapY(v + step) : RouteNode.snapBlockCentre(v + step);
         set(axis, fmt(out));
         status = "§7Moved - press Save to apply";
     }
@@ -436,7 +434,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                 status = "§cA coordinate is not a number - nothing was changed.";
                 return false;
             }
-            Vec3 r = RouteCoords.toRelative(frame, RouteNode.snapBlockCentre(nx), Ap3Node.snapY(ny),
+            Vec3 r = RouteCoords.toRelative(frame, RouteNode.snapBlockCentre(nx), RouteNode.snapY(ny),
                     RouteNode.snapBlockCentre(nz));
             if (Math.abs(r.x) > RouteStore.MAX_ABS_COORD || Math.abs(r.y) > RouteStore.MAX_ABS_COORD
                     || Math.abs(r.z) > RouteStore.MAX_ABS_COORD) {
@@ -505,7 +503,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         Vec3 feet = RouteCoords.toReal(frame, n.relativePos());
         Vec3 eye = new Vec3(feet.x, feet.y + TeleportUtils.eyeHeight(true), feet.z);
-        double range = Math.max(1.0, EtherwarpHopper.range());
+        double range = Math.max(1.0, com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange());
         TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, RouteCoords.toRealYaw(frame, n.yaw), n.pitch, range);
         if (hit.succeeded() && hit.pos() != null) {
             n.setLanding(RouteCoords.toRelative(frame, new Vec3(hit.pos().getX() + 0.5, hit.pos().getY() + 1.05,

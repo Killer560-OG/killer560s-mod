@@ -485,7 +485,7 @@ public final class BossArena {
         for (int i = 0; i < cells.length; i++) {
             BlockState st = states[cells[i]];
             if (st.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock
-                    && com.killer560.hub.dungeon.SimHost.get().isPillarGlass(
+                    && com.killer560.hub.dungeon.SimHost.pillarGlass.test(
                             new BlockPos(x0 + i % w, y0 + i / (w * d), z0 + (i / w) % d), st)) {
                 if (diorite < 0) {
                     diorite = (short) states.length;

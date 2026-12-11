@@ -1,0 +1,30 @@
+{
+  "id": "autoreclaim",
+  "name": "Auto Reclaim",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autoreclaim"
+    ],
+    "classes": [
+      "gui/tab/AutoReclaimTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autoreclaim/**"
+  ],
+  "entry": "com.killer560.hub.autoreclaim.AutoReclaimModule",
+  "requires": [
+    "core",
+    "accadvisor",
+    "croesus",
+    "experiments",
+    "lib-items",
+    "lib-movement",
+    "lib-inventory"
+  ]
+}

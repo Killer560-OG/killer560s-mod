@@ -19,7 +19,6 @@
   ],
   "entry": "com.killer560.hub.qol.RemindersModule",
   "requires": [
-    "core",
-    "legacy"
+    "core"
   ]
 }

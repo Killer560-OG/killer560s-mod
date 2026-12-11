@@ -112,6 +112,9 @@ public final class ItemRarityFeature {
     }
 
     private static boolean themedInner(GuiGraphicsExtractor graphics, int x, int y, boolean hotbar, int color, int ring) {
+        if (!com.killer560.hub.modules.Modules.installed("inventorytheme")) {
+            return false;
+        }
         return hotbar ? com.killer560.hub.inventorytheme.HotbarTheme.fillCell(graphics, x, y, color, ring)
                 : com.killer560.hub.inventorytheme.InventoryThemeFeature.fillSlotInner(graphics, x, y, color, ring);
     }

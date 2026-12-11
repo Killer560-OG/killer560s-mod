@@ -1,0 +1,24 @@
+{
+ "blurbs": {
+  "ArrowAlignTab": "Shows the Arrow Align solution.",
+  "AutoArrowAlignTab": "Clicks the frames for you."
+ },
+ "tooltips": {
+  "arrow align": "Shows how many clicks each Arrow Align frame still needs and can block clicks that overshoot.",
+  "arrow align/highlight color": "Color of the box drawn on frames that still need clicking.",
+  "arrow align/prevent misclicks": "Blocks right-clicks on an Arrow Align frame that already points the right way.",
+  "arrow align/scale": "Size of the click-count number on each Arrow Align frame.",
+  "auto arrow align/aura": "Cheat build only. Clicks Arrow Align frames in range without you looking at them.",
+  "auto arrow align/aura clicks per tick": "Cheat build only. How many clicks the Aura may send to one frame in a single tick, 1-7; at 7 every frame is finished in one tick.",
+  "auto arrow align/aura cooldown": "Cheat build only. Least time between two Aura clicks, 50-1000 ms (50 ms is one a game tick). Each gap varies a little, the average is what you set.",
+  "auto arrow align/aura only during p3": "Cheat build only. On: the Aura clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.",
+  "auto arrow align/disable aura while crouching": "Cheat build only. On: the Aura sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.",
+  "auto arrow align/disable trigger bot while crouching": "Cheat build only. On: Trigger Bot sends no click while you hold the crouch key. Off: it keeps clicking while you crouch.",
+  "auto arrow align/leave last arrow": "Cheat build only. Until stage S3 starts (the Predev stretch) the Aura and Trigger Bot leave one arrow one click from done (the leftmost, then the lowest, of the bottom two rows; any arrow if none are there), turning it all the way round if it was already solved, so a single click finishes the device once S3 begins.",
+  "auto arrow align/trigger bot": "Clicks blood mobs and Arrow Align frames for you once your crosshair is on them (cheat build only).",
+  "auto arrow align/trigger bot delay": "Cheat build only: time between Trigger Bot clicks, 50-1000 ms, a fresh random value between the two ends for every click.",
+  "auto arrow align/trigger bot only during p3": "Cheat build only. On: the Trigger Bot clicks only while the F7/M7 boss is in phase 3; in every other phase it does nothing. The solver display is not affected. Off: it clicks whenever the device is solved.",
+  "auto arrow align/turn and click same tick": "Cheat build only. Turns your body to a frame and clicks it in the same tick instead of turning one tick and clicking the next, so each frame costs one tick.",
+  "auto arrow align/trigger bot clicks per tick": "Cheat build only. How many clicks the Trigger Bot may send to the frame under your crosshair in a single tick, 1-7; at 7 that frame is finished in one tick."
+ }
+}

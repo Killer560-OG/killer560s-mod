@@ -1,0 +1,27 @@
+{
+  "id": "dungeonqueue",
+  "name": "Dungeon Queue",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "dungeonqueue",
+      "partyfinder"
+    ],
+    "classes": [
+      "gui/tab/DungeonQueueTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/dungeonqueue/**"
+  ],
+  "entry": "com.killer560.hub.dungeonqueue.DungeonQueueModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

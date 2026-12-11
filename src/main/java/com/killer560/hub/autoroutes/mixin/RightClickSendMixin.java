@@ -47,11 +47,11 @@ public abstract class RightClickSendMixin {
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundInteractPacket
                     || packet instanceof net.minecraft.network.protocol.game.ServerboundPunchPacket) {
                 // Anything that acts on the world: the next node starts in the same tick only if none went.
-                com.killer560.hub.autoroutes.RouteExecutor.onActionPacket();
+                if (com.killer560.hub.modules.Modules.installed("autoroutes")) com.killer560.hub.autoroutes.RouteExecutor.onActionPacket();
             }
             if (packet instanceof net.minecraft.network.protocol.game.ServerboundClientTickEndPacket) {
                 // Click-gap clock: the server judges a use against a click by the ticks between them.
-                com.killer560.hub.autoroutes.RouteExecutor.onTickEndSent();
+                com.killer560.hub.util.ClickGap.onTickEndSent();
             }
             if (packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundUseItemOnPacket
                     || packet instanceof ServerboundUseItemPacket) {
@@ -68,15 +68,17 @@ public abstract class RightClickSendMixin {
                 } else if (packet instanceof ServerboundUseItemOnPacket useOn) {
                     RightClick.onUseOn(mc.player, useOn);
                     com.killer560.hub.util.MiningHooks.treasureUse.accept(McPackets.useItemOnHitResult(useOn).getBlockPos());
-                    com.killer560.hub.dungeonalerts.SecretSound.onUseSent(McPackets.useItemOnHitResult(useOn).getBlockPos());
-                    com.killer560.hub.autoroutes.RouteExecutor.onBlockClickSent(mc.player, McPackets.useItemOnHand(useOn));
+                    if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+                        com.killer560.hub.dungeonalerts.SecretSound.onUseSent(McPackets.useItemOnHitResult(useOn).getBlockPos());
+                    }
+                    com.killer560.hub.util.ClickGap.onBlockClickSent(mc.player, McPackets.useItemOnHand(useOn));
                 } else {
                     RightClick.onUse(mc.player, (ServerboundUseItemPacket) packet);
                     com.killer560.hub.autoclear.BatLog.onUseSent(mc.player, (ServerboundUseItemPacket) packet);
-                    com.killer560.hub.autoroutes.RouteExecutor.onItemUseSent(mc.player,
+                    com.killer560.hub.util.ClickGap.onItemUseSent(mc.player,
                             McPackets.useItemHand((ServerboundUseItemPacket) packet));
                 }
-                if (!(packet instanceof ServerboundMovePlayerPacket)) {
+                if (!(packet instanceof ServerboundMovePlayerPacket) && com.killer560.hub.modules.Modules.installed("autoroutes")) {
                     // A use as it leaves the client: what a sceptre BAT node counts its first downward uses by.
                     com.killer560.hub.autoroutes.AwaitEvents.onUseSent();
                     // His own right click mid-route: its teleport is not a server correction.

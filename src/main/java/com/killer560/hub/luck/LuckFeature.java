@@ -23,7 +23,7 @@ public final class LuckFeature {
     private LuckFeature() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
+    /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() {
         LuckConfig.getInstance();
         LuckDetector.register();

@@ -181,7 +181,7 @@ public final class MobSkinRender {
         ms.scoreText = ps.scoreText;
         // Song Tag's lines ride on the state too, or they vanish under a mob skin: the song AND the lyric. Copy every
         // SongTagState field.
-        if (com.killer560.hub.modules.Modules.installed("legacy")
+        if (com.killer560.hub.modules.Modules.installed("spotify")
                 && (Object) ms instanceof com.killer560.hub.spotify.SongTagState mt
                 && (Object) ps instanceof com.killer560.hub.spotify.SongTagState pt) {
             mt.killer560smod$setSongTag(pt.killer560smod$songTag());

@@ -20,7 +20,6 @@
   "entry": "com.killer560.hub.imagepreview.ImagePreviewModule",
   "requires": [
     "core",
-    "chattidy",
-    "legacy"
+    "chattidy"
   ]
 }

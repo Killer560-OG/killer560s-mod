@@ -206,7 +206,19 @@
   "worm alert/spawn title": "Shows \"Worm!\" on screen when one spawns.",
   "worm alert/spawn sound": "Plays a pling when one spawns.",
   "worm alert/scatha alert": "Shows \"SCATHA!\" when a Scatha's nametag appears near you within 10 seconds of a spawn.",
-  "worm alert/cooldown hud": "A HUD counting the 30 second cooldown before the next worm can spawn, and the worms this session. Move it in the HUD editor."
+  "worm alert/cooldown hud": "A HUD counting the 30 second cooldown before the next worm can spawn, and the worms this session. Move it in the HUD editor.",
+  "2x powder alert/2x powder alert": "Shows a title when a 2x Powder event starts while you are on a mining island. Display only.",
+  "chest loot compact/chest loot compact": "In the Crystal Hollows, replaces the long chat block a treasure chest prints with one short line of what it gave; Show picks which items it lists.",
+  "lockpick helper/lockpick helper": "In the Crystal Hollows, boxes where to click a treasure chest's lock and marks the chest face you are on.",
+  "wrong armor alert/wrong armor alert": "While you mine, shows a movable \"Wrong Armor!\" line if any worn slot (an empty one counts) is not a piece of a mining armor set. Mixing pieces of two mining sets is fine.",
+  "profit per hour/open /profit": "Opens the profit trackers screen.",
+  "nucleus run profit/open /profit": "Opens the profit trackers screen.",
+  "swap to drill on pigeon/rank drills by": "Powder Bonus: the hotbar drill with the biggest bonus for the powder of the commissions you claim (its own \"Grants +N% ... Powder\" line plus an installed upgrade module that states one; conditional lines like Stellar Bonus never count), ties by Compact level. Compact Level: the highest Compact level first, then the bigger powder bonus.",
+  "commission block colors": "While a collector commission is open, the ores it needs stand out and the other ores are dimmed. Only the drawing changes.",
+  "deployables": "Finds placed lanterns (Dwarven, Mithril, Titanium, Glacite, Will-o'-wisp) by Hypixel's timer label over them, draws the 30 block area they buff and keeps their time left on a HUD. Draws only.",
+  "drill fuel bar/drill fuel bar": "Your held drill's fuel as a movable bar (Edit HUD). Hypixel only puts the fuel on the action bar while a drill is in your hand, so the bar shows only then.",
+  "drill fuel bar/drill fuel color": "Color of the Drill Fuel Bar.",
+  "drill fuel bar/drill fuel text": "Takes Hypixel's \"1,650/3k Drill Fuel\" segment out of the action bar while you hold a drill, leaving the rest of the line. Works whether or not the bar is on."
  },
  "blurbs": {
   "MiningAbilityReadyTab": "Pickaxe ability ready popup.",
@@ -249,6 +261,7 @@
   "SkyMallDisplayTab": "Today's Sky Mall buff.",
   "MiningDeployablesTab": "Lantern range circles and timers.",
   "GhostEspTab": "Outlines the Mist's Ghosts.",
-  "MiningTitaniumTab": "Outlines Titanium blocks."
+  "MiningTitaniumTab": "Outlines Titanium blocks.",
+  "MiningDrillFuelTab": "Held drill fuel as a bar."
  }
 }

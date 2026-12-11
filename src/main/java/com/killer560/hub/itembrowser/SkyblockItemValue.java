@@ -1,7 +1,6 @@
 package com.killer560.hub.itembrowser;
 
 import com.killer560.hub.rngmeter.RngItem;
-import com.killer560.hub.rngmeter.RngMeterEngine;
 import com.killer560.hub.rngmeter.RngSource;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
@@ -29,12 +28,12 @@ public final class SkyblockItemValue {
         if (id == null || id.isEmpty()) {
             return null;
         }
-        return RngMeterEngine.PRICES.getPrice(new RngItem("", "", id, RngSource.BAZAAR, 0, false));
+        return com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(new RngItem("", "", id, RngSource.BAZAAR, 0, false));
     }
 
     /** Changes whenever the shared price engine finishes a refresh; the browser re-sorts a value sort on it. */
     public static long priceStamp() {
-        return RngMeterEngine.PRICES.getLastRefreshedAtMs();
+        return com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getLastRefreshedAtMs();
     }
 
     /** Live unit price for an item stack, or null if it couldn't be identified or has no known price. */

@@ -239,7 +239,7 @@ public final class BeaconReadyAlert {
                 shownColor = drawColor;
                 shown = Component.literal(t).withStyle(Style.EMPTY.withColor(TextColor.fromRgb(drawColor & 0xFFFFFF)));
             }
-            com.killer560.hub.dungeonalerts.DungeonAlertsFeature.renderWorldText(context, shown, at.getX() + 0.5, at.getY() + 1.7, at.getZ() + 0.5, 1.5f);
+            com.killer560.hub.util.Alerts.renderWorldText(context, shown, at.getX() + 0.5, at.getY() + 1.7, at.getZ() + 0.5, 1.5f);
         }
     }
 

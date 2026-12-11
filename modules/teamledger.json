@@ -1,0 +1,27 @@
+{
+  "id": "teamledger",
+  "name": "Teammate Ledger",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "teamledger"
+    ],
+    "classes": [
+      "gui/tab/TeammateLedgerTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/teamledger/**"
+  ],
+  "entry": "com.killer560.hub.teamledger.TeamLedgerModule",
+  "requires": [
+    "core",
+    "runsummary",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

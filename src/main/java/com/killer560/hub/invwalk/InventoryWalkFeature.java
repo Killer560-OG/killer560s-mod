@@ -536,14 +536,14 @@ public final class InventoryWalkFeature {
     private static void standUpForMenu(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || !mc.isSameThread()
-                || !p.getLastSentInput().shift() || !com.killer560.hub.livemap.autoclear.ClearExecutor.sneakIsOurs()) {
+                || !p.getLastSentInput().shift() || !com.killer560.hub.pathfinding.MoveHooks.sneakIsOurs.getAsBoolean()) {
             return;
         }
         Input in = p.getLastSentInput();
         Input up = new Input(in.forward(), in.backward(), in.left(), in.right(), in.jump(), false, in.sprint());
         sendRaw(new ServerboundPlayerInputPacket(up));
         ((com.killer560.hub.util.mixin.BlinkReminderAccessor) p).killer560$setLastSentInput(up);
-        com.killer560.hub.livemap.autoclear.ClearExecutor.menuStoodUp();
+        com.killer560.hub.pathfinding.MoveHooks.menuStoodUp.run();
         com.killer560.hub.pathfinding.ShortWalk.yieldInput(com.killer560.hub.pathfinding.ShortWalk.YIELD_REPEAT);
     }
 

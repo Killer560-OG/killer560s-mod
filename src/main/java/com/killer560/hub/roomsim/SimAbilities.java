@@ -372,9 +372,9 @@ public final class SimAbilities {
         Vec3 look = sp.getLookAngle();
         double eyeForTest = etherwarpEyeForTest;
         Vec3 from = new Vec3(sp.getX(), sp.getY() + (Double.isNaN(eyeForTest)
-                ? com.killer560.hub.dungeon.SimHost.get().etherwarpEye() : eyeForTest), sp.getZ());
+                ? com.killer560.hub.dungeon.SimHost.ether.eye() : eyeForTest), sp.getZ());
         Vec3 to = from.add(look.scale(range));
-        var hit = com.killer560.hub.dungeon.SimHost.get().etherwarpRay(level,
+        var hit = com.killer560.hub.dungeon.SimHost.ether.ray(level,
                 from.x, from.y, from.z, to.x, to.y, to.z);
         if (!hit.succeeded() || hit.pos() == null) {
             // The exact ray the server resolved, so a refused hop can be compared with the plan's.
@@ -385,7 +385,7 @@ public final class SimAbilities {
             return false;
         }
         BlockPos target = hit.pos();
-        double standY = com.killer560.hub.dungeon.SimHost.get().etherwarpStandY(level, target);
+        double standY = com.killer560.hub.dungeon.SimHost.ether.standY(level, target);
         teleport(sp, target.getX() + 0.5, standY + ETHERWARP_LANDING_OFFSET, target.getZ() + 0.5);
         return true;
     }

@@ -287,6 +287,9 @@ public final class KeyRooms {
      * mob is loaded behind, or someone has stood {@link #MADE_TICKS} in the tile in front. The sim's armed rooms always hold mobs.
      */
     public static boolean unmadeBehind(int door) {
+        if (!com.killer560.hub.modules.Modules.installed("instaclearwarning")) {
+            return false;   // who has stood where is Insta Clear Warning's count
+        }
         Minecraft client = Minecraft.getInstance();
         int[] c = door < 0 || client.player == null ? null : DungeonLayout.sideCells(door);
         if (c == null || c[0] < 0 || c[1] < 0) {

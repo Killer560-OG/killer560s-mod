@@ -1,0 +1,24 @@
+{
+  "id": "chunkcache",
+  "name": "Chunk Cache",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "chunkcache/ChunkCacheModule",
+      "gui/tab/ChunkCacheTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chunkcache/**"
+  ],
+  "entry": "com.killer560.hub.chunkcache.ChunkCacheModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

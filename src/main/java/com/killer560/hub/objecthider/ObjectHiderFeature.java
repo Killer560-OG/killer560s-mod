@@ -425,7 +425,8 @@ public final class ObjectHiderFeature {
         if (particle == null) {
             return false;
         }
-        if (com.killer560.hub.scorecalc.ScoreWarnings.hidesPortalParticle(particle)) {
+        if (com.killer560.hub.modules.Modules.installed("scorecalc")
+                && com.killer560.hub.scorecalc.ScoreWarnings.hidesPortalParticle(particle)) {
             return true;
         }
         ObjectHiderConfig cfg = ObjectHiderConfig.getInstance();
@@ -478,7 +479,7 @@ public final class ObjectHiderFeature {
             int p = Floor7Tracker.getPhase().ordinal(); // UNKNOWN 0, P1..P5 1..5
             phaseHides = p > 0 && cfg.isHidePlayersPhase(p);
             if (phaseHides && p == 3) { // P3: only in the chosen sections S1..S4 (the core, S5, follows P3 itself)
-                int s = com.killer560.hub.ap3.Ap3Feature.currentSectionNumber();
+                int s = com.killer560.hub.fastleap.Floor7Tracker.currentSectionNumber();
                 phaseHides = s < 1 || s > 4 || cfg.isHidePlayersSection(s);
             }
         }

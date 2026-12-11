@@ -1,0 +1,30 @@
+{
+  "id": "pricetooltip",
+  "name": "Price Tooltip",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "pricetooltip/mixin"
+    ],
+    "classes": [
+      "gui/tab/PriceTooltipTab",
+      "pricetooltip/MuseumDonations",
+      "pricetooltip/PriceTooltipFeature",
+      "pricetooltip/PriceTooltipModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/pricetooltip/**"
+  ],
+  "entry": "com.killer560.hub.pricetooltip.PriceTooltipModule",
+  "requires": [
+    "core",
+    "lib-items",
+    "lib-social",
+    "lib-market"
+  ]
+}

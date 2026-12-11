@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "RagAxeTab": "Ragnarock Axe timers and prompts."
+ },
+ "tooltips": {
+  "rag axe": "Ragnarock Axe helper with cast detection, timers and rag now prompts.",
+  "rag axe/cooldown": "How long the Ragnarock cooldown countdown runs, in seconds.",
+  "rag axe/mage cut": "How much shorter the cooldown is on Mage, as a percentage.",
+  "rag axe/mage reduction": "Shortens the ability cooldown countdown while you play Mage.",
+  "rag axe/sound": "Also plays a sound when this rag prompt appears."
+ }
+}

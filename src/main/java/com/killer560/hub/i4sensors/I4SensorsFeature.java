@@ -103,7 +103,7 @@ public final class I4SensorsFeature {
             if (p.getGameProfile().name().equals(m.group(1))) {
                 if (isOnDevice(p.position())) {
                     solvedPopups++;
-                    com.killer560.hub.dungeonalerts.DungeonAlertsFeature.showTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
+                    com.killer560.hub.util.Alerts.showTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
                 }
                 return;
             }

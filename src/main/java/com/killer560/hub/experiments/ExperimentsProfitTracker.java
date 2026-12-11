@@ -10,7 +10,6 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.rngmeter.HypixelMarketPrices;
 import com.killer560.hub.rngmeter.RngItem;
 import com.killer560.hub.rngmeter.RngItemNames;
-import com.killer560.hub.rngmeter.RngMeterEngine;
 import com.killer560.hub.rngmeter.RngSource;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
@@ -568,7 +567,7 @@ public final class ExperimentsProfitTracker {
 
     /** Best-effort display name -> Hypixel internal id. Unresolvable names just stay unpriced. */
     private static String resolveId(String name) {
-        HypixelMarketPrices prices = RngMeterEngine.PRICES;
+        HypixelMarketPrices prices = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED;
         String lower = name.toLowerCase(Locale.US);
         if (lower.endsWith("experience bottle")) {
             if (lower.startsWith("colossal")) return "COLOSSAL_EXP_BOTTLE";
@@ -636,7 +635,7 @@ public final class ExperimentsProfitTracker {
 
     private static Double priceOf(String name, String id) {
         RngSource source = id.startsWith("PET_") ? RngSource.AH : RngSource.BAZAAR;
-        Long price = RngMeterEngine.PRICES.getPrice(new RngItem("Experiments", name, id, source, 0L, false));
+        Long price = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(new RngItem("Experiments", name, id, source, 0L, false));
         return price == null ? null : price.doubleValue();
     }
 

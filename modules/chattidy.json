@@ -22,6 +22,6 @@
   "entry": "com.killer560.hub.chattidy.ChatTidyModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-dungeon"
   ]
 }

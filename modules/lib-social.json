@@ -2,13 +2,22 @@
   "id": "lib-social",
   "name": "Social Library",
   "kind": "library",
+  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": ["relay", "players", "interop", "modchat", "profileviewer/api", "profileviewer/data"],
+    "packages": [
+      "relay",
+      "players",
+      "interop",
+      "modchat",
+      "profileviewer/api",
+      "profileviewer/data"
+    ],
     "classes": [
+      "spotify/ChatDestination",
       "profileviewer/item/PetIcons",
       "profileviewer/ProfileViewerConfig",
       "partydata/PartyDataConfig",
@@ -18,7 +27,14 @@
       "social/BestFriendsStore",
       "social/FriendsListConfig",
       "social/PlayerHeadRenderer",
-      "social/PlayerLookup"
+      "social/PlayerLookup",
+      "partyfinder/DungeonClass",
+      "partyfinder/PartyFinderLoreCache",
+      "partyfinder/PartyFinderParser",
+      "partyfinder/PartyFinderStatsApi",
+      "lfg/LfgCategory",
+      "lfg/LfgCommandGate",
+      "lfg/LfgListing"
     ]
   },
   "requires": [

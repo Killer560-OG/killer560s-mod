@@ -1,0 +1,25 @@
+{
+  "id": "blessings",
+  "name": "Blessings",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "blessings"
+    ],
+    "classes": [
+      "gui/tab/BlessingsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/blessings/**"
+  ],
+  "entry": "com.killer560.hub.blessings.BlessingsModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

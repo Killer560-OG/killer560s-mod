@@ -10,7 +10,7 @@ import com.killer560.hub.bazaarflip.autopilot.FlipAction;
 import com.killer560.hub.bazaarflip.autopilot.FlipAutopilot;
 import com.killer560.hub.bazaarflip.autopilot.FlipOrder;
 import com.killer560.hub.bazaarflip.autopilot.FlipPricing;
-import com.killer560.hub.bazaarflip.mixin.SignEditScreenAccessor;
+import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;

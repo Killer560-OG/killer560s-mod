@@ -5,7 +5,7 @@ import com.killer560.hub.itemprotect.ItemProtect;
 import com.killer560.hub.itemprotect.ItemProtectConfig;
 import com.killer560.hub.itemprotect.ItemProtectFeature;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
@@ -254,7 +254,9 @@ public final class SlotBindsFeature {
             if (held.startSlot != null && cfg.isBound(held.startSlot.index)) {
                 pressBind(cfg, pendingSlot, held.startSlot.index); // first press on a bound slot only removes the bind
             } else if (heldMs < QUICK_PRESS_MS) {
-                ItemProtectFeature.toggleProtectFromSlot(held.startSlot);
+                if (com.killer560.hub.modules.Modules.installed("itemprotect")) {
+                    ItemProtectFeature.toggleProtectFromSlot(held.startSlot);
+                }
             }
             return;
         }

@@ -2,7 +2,6 @@ package com.killer560.hub.kitcheck;
 
 import com.killer560.hub.auction.BoosterCookie;
 import com.killer560.hub.cheatutils.CheatUtils;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.quiver.QuiverDisplayFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
@@ -99,7 +98,7 @@ public final class KitCheckFeature {
         if (missing.isEmpty() && notes.isEmpty()) {
             return true;
         }
-        DungeonAlertsFeature.showTitle(missing.isEmpty() ? "§eParty check" : "§cKit short",
+        com.killer560.hub.util.Alerts.showTitle(missing.isEmpty() ? "§eParty check" : "§cKit short",
                 "§e" + (missing.isEmpty() ? lastNotes : lastReport), 0, 60, 10);
         if (!missing.isEmpty()) {
             ModChat.send("Kit Check", ModChat.bad("Short: " + lastReport),

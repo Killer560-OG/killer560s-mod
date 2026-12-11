@@ -1,0 +1,30 @@
+{
+  "id": "scorecalc",
+  "name": "Score Calculator",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "scorecalc"
+    ],
+    "classes": [
+      "gui/tab/ScoreCalculatorTab",
+      "gui/tab/ScoreWarningTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/scorecalc/**"
+  ],
+  "entry": "com.killer560.hub.scorecalc.ScoreCalcModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social",
+    "lib-movement",
+    "lib-market",
+    "livemap"
+  ]
+}

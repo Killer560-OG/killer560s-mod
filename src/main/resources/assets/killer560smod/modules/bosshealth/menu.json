@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "BossHealthTab": "Every boss's health on screen."
+ },
+ "tooltips": {
+  "boss health/hide vanilla boss bar": "Hides the game's own boss bar for the boss that Boss Health is showing. Off by default.",
+  "boss health": "Shows the health of whichever Catacombs boss is up, F1 to M7, and its minions.",
+  "boss health/boss health": "Shows a movable line with each boss's current health while you are in the boss room.",
+  "boss health/show max health": "Adds the boss's full health after its current health.",
+  "boss health/show minions": "Also shows the Guardians, Scarf's undead and Sadan's giants.",
+  "boss health/show percent": "Adds how much health is left as a percent."
+ }
+}

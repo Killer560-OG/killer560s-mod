@@ -19,7 +19,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 
 /**
- * The themed main menu, the menu themes (music, fonts, backgrounds) and the fonts as one module. Legacy loads it at its old
+ * The themed main menu, the menu themes (music, fonts, backgrounds) and the fonts as one module. ModBoot loads it at its old
  * place in the boot ({@code Modules.loadHere("mainmenu")}); everything the menu and other features ask of it goes through
  * {@link UiHooks}.
  */

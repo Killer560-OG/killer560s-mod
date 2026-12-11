@@ -16,8 +16,10 @@
   },
   "requires": [
     "core",
-    "legacy",
-    "gfs"
+    "gfs",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.cheatutils.AutoGfsModule"
 }

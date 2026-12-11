@@ -333,7 +333,7 @@ public final class FrameStats {
         sb.append(" | screen ").append(screen == null ? "none" : screen.getClass().getSimpleName());
         sb.append(", world ").append(mc.level == null ? "none" : mc.level.dimension().identifier().toString());
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            boolean blink = com.killer560.hub.modules.Modules.installed("legacy") && com.killer560.hub.blink.BlinkFeature.isHolding()
+            boolean blink = com.killer560.hub.modules.Modules.installed("lib-movement") && com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean()
                     || Activities.isRunning("blinkcharge");
             sb.append(" | Blink ").append(onOff(blink))
                     .append(", Auto Routes ").append(onOff(Activities.isRunning("autoroutes")))

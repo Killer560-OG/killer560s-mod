@@ -1,11 +1,12 @@
 # Modules
 
-Step 1 of the module split: the registration API only. No feature is a module yet; `modules/core.json` and
-`modules/legacy.json` (legacy owns every package core does not) describe today's jar. Design and plan live in
-killer560s-mod-logs/modsplit-1205 (DESIGN.md, PLAN.md).
+Every feature is a module (`modules/<id>.json`); what no descriptor claims is core. Since ms1210-final there is no
+legacy module: `Modules.BUILT_IN` is core alone. Design and plan live in killer560s-mod-logs/modsplit-1205 (DESIGN.md,
+PLAN.md).
 
 A module is a class implementing `modules/ModModule` and listed under the `killer560smod:module` entrypoint of
-fabric.mod.json. After every feature's own registration, `Killer560ModClient` calls `Modules.loadEntrypoints()`; each
+fabric.mod.json. `ModBoot` registers a module at its old place in the boot with `Modules.loadHere(id)` (and a later
+step of it with `Modules.at(id, point)`, which calls `ModModule.at(point)`), then `Modules.loadEntrypoints()` the rest; each
 `register(ModuleContext ctx)` runs inside `FeatureGuard.module`, so one that throws is logged and skipped.
 `Modules.add(id, body)` / `Modules.unregister(id)` do the same at runtime (a module added or removed in game; the
 menu picks it up at its next build). `Modules.present(id)` answers optional-feature questions.
@@ -22,7 +23,7 @@ menu build, so it builds the tab only. Testkit: 1205-modules-registry.
 
 Descriptor fields the site builder reads (killer560s-mod-logs/modsplit-1205/SITE-SPEC.md): `category` (menu category),
 `section` (sub-section or group name inside it, e.g. Secrets), and `recommends` (ids that pair well with this module,
-for example Autopilot recommends the auto puzzles; a suggestion on the page, never a requirement). core and legacy leave
+for example Autopilot recommends the auto puzzles; a suggestion on the page, never a requirement). core leaves
 them empty; the build rejects a feature module whose category is not a menu category, a library or system module
 that has one, and a recommends, requires or optional id that names no module.
 
@@ -34,8 +35,7 @@ Every jar is now an assembled one. After the normal compile and the jar task's o
   `build/modcheck/<mc>-<variant>.txt`): descriptor problems, classes no module owns, owned classes and entry classes
   that do not exist, and every reference from a module to one it does not require (from the constant pools). Warn-only,
   one summary line per module pair, except for a module whose descriptor says `"strict": true`: that fails the build.
-  Step 3 (core-invert) brings core's references into legacy to zero and then sets core strict; the count is the
-  `core -> legacy` line of the report.
+  Core may name the `always` libraries; every other core reference into a module sits behind `Modules.installed`.
 - the split and the assembler (`modules/pack/ModulePack`, run inside the jar task): the jar is cut into
   `build/modules/<mc>-<variant>/<id>.zip` plus `catalog.json` (each module's descriptor fields, its mixin configs, zip
   size and sha256, and a content hash), then put back together from those zips. Entries move as stored bytes
@@ -54,7 +54,9 @@ Core also claims one single class that sits in a feature package, `routes/AsyncF
 core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
 
 A module whose descriptor says `"always": true` is in every picked jar, asked for or not: Player Cosmetics
-(`modules/cosmetics.json`, with the Held Item Transform module and the libraries it requires). The catalog row keeps the
+(`modules/cosmetics.json`, with the Held Item Transform module and the libraries it requires) and the six base libraries
+(lib-dungeon, lib-items, lib-social, lib-movement, lib-inventory, lib-market), which core names directly. `lib-auto`
+(the automation engines) is optional, and core asks `Modules.installed("lib-auto")` before naming it. The catalog row keeps the
 key, so a builder page can show it as required.
 
 Flags: `-Pmodules=core` (or `core,x`) builds a jar of those modules, the `always` ones and what they require, named
@@ -63,14 +65,10 @@ that assembling changes nothing is `python tools/modcheck/compare-jars.py <plain
 names, same bytes in every entry, only `installed-modules.json` added. Run it after any change to the packer.
 
 `Modules.installed(id)` says whether a module's code is in this jar (always true in a jar the assembler did not
-write). The client entrypoint is `ModBoot` (core): core's first block (paths, profiles, ActionGate, ViewFreeze, config
-migrations, render batching), then `Killer560ModClient` (every feature's registration, owned by legacy) only when
-legacy is installed, then the module entrypoints. It must stay a separate class: the JVM verifies a whole class when it
-loads, and verifying `Killer560ModClient` loads feature classes (a `new XScreen(..)` passed as a Screen), so a jar
-without them died before its first line. Core's own later lines in `Killer560ModClient` (ServerLag, HotbarSelect,
-BeforeMove, the menu key, Auto Update, crash and ban reports) move up into `ModBoot` as step 3 and Phase C untangle
-them; until then a jar without legacy has none of those. Testkit 1205-core-only-boot boots such a jar to the title
-screen and SKIPs on a full jar.
+write). The client entrypoint is `ModBoot` (core): the whole boot in its old order, each feature line a
+`Modules.loadHere` / `Modules.at` call, so no feature class is named there (the JVM verifies a whole class when it loads,
+and a `new XScreen(..)` passed as a Screen loads XScreen). Testkit 1205-core-only-boot boots a core-only jar to the
+title screen and SKIPs on a full jar.
 
 Lessons: Loom writes fabric.mod.json with a default `Gson`, so the assembler must too or a full jar's file changes
 bytes; Loom adds `META-INF/jars/*` without a directory entry; the bash `java` on this PC is 21, so a build step that
@@ -90,10 +88,9 @@ Core asks an optional feature through a hook the feature sets, never by naming i
   `ProfitTracker.installer` (run before the first question, so nothing loads at boot), `ProfitScope.skyblockProfile`,
   `launcherAccounts` and `onRename`.
 
-`LegacyHooks.install()` (legacy, first line of `Killer560ModClient`) sets all of them with lambdas, so no feature class
-loads at boot; a feature that becomes a module takes its lines into its own `register`. `gui/profit/ProfitSources`, the
-five feature profit screens, `FloorRates` and `gui/CapeDesignerScreen` are feature code and are claimed by legacy as
-single classes. The accessors core uses (`BlinkReminderAccessor`, `CustomDataTagAccessor`, `MultiPlayerGameModeInvoker`,
+`FeatureHooks.install()` (core, early in `ModBoot`) sets the ones whose feature has no module entry yet with lambdas,
+each behind `Modules.installed`, so no feature class loads at boot; the other `Feature*` classes (Activities, AutoHooks,
+DungeonHooks, InventoryHooks, ItemHooks, MarketHooks, MovementHooks, SimHost, SocialHooks) do the same for their area. The accessors core uses (`BlinkReminderAccessor`, `CustomDataTagAccessor`, `MultiPlayerGameModeInvoker`,
 `ZpewKeyMappingAccessor`, `ZpewMinecraftAccessor`) live in `util/mixin` and `killer560smod-util.mixins.json`.
 
 Never core, always their own optional module: Click Sounds, Discord Rich Presence, Auto Update, Menu Theme and Streamer
@@ -261,7 +258,6 @@ floor sim), `gui/tab/SimSettingsTab`, the `sim-boss` assets and its `menu.json` 
 requires only core and the libraries (simlegacy-1206; before it, legacy). `roomsim/SimModule` registers it; legacy calls `Modules.loadHere("sim")` at the sim's old place in
 `Killer560ModClient`, so its event handlers keep their order against every feature registered after it (`loadEntrypoints`
 then skips it). Nothing outside the module names a sim class:
-
 - `dungeon/SimHooks` (lib-dungeon): what the features ask the sim (active, can act, guest, generated floor, arrival
   hold, plan-built boss, Terror armor, keys, locked doors, key rooms, boss portal, a miniboss seen for the sim's mob
   looks, sim commands, break rules, run started/armed, theoretical wither doors, room state, room index, puzzle height,
@@ -275,8 +271,8 @@ then skips it). Nothing outside the module names a sim class:
 - `dungeon/SimHost` (lib-dungeon), the reverse of SimHooks: what the sim asks of other features (Diorite Glass, the boss
   solvers' restart, etherwarp ray, eye and landing, the etherwarp grid's floor mirror, Secret Waypoints, Auto Puzzles, the
   Quiz, Weirdos and Water solvers, Interactive Map room spots, Architect's Draft, Autopilot's key range, Auto Routes node
-  counts, friends for co-op invites, Run Summary lines and names, the map's labels, door colors and type order). Legacy
-  answers from `LegacySimHost`; each default is the answer of a jar with the sim but without that feature.
+  counts, mod users for co-op invites, Run Summary lines and names, the map's labels, door colors and type order). One slot
+  per answering feature ("Sim hooks" below); each default is the answer of a jar with the sim but without that feature.
 - Hypixel data the sim shares with features is library code: `puzzlesolvers/WaterBoards`, `bloodcamp/BloodCampData`,
   `dungeon/ArrowLayouts`, `dungeonalerts/SpringBootsTable`, `loadoutkeybinds/LoadoutSlots`, `secrets/SecretSkulls`,
   `ScoreCalculator.tabPuzzleName`, `DungeonLayout.sideCells`, the run record and history (`runsummary/RunRecord`,
@@ -316,6 +312,8 @@ sources. `MenuCategories` adds the Mining and Foraging category only when a modu
   away with the libraries. Nothing in core or legacy names them any more. The config file prefix rows in `ModPaths` and the HUD
   ids in `HudInGameRenderer` stay central (data only; the paths must be known at the early config migration).
 - Registration now happens at the end of boot (after every legacy feature), not in the middle of `Killer560ModClient`.
+- A tab, hover text or blurb added to Mining or Foraging goes in the descriptor and its `menu.json`, never the central
+  files (Drill Fuel Bar missed both; ms1210-miningforaging). `gui/tab/MiningQolRows` stays outside: `IslandFeatureTab` uses it.
 - Testkit 1206-logic-feature-modules (module present = category, hooks and hover text present; absent = none); the jar without
   all three is the testing jar.
 
@@ -394,7 +392,7 @@ the Menu Theme row of Home (it draws Amber and its buttons need the Menu Theme p
 Two feature modules, both requiring core, the four libraries and legacy:
 
 - `autopuzzles` (Auto Puzzles card): the `autopuzzles` package. Nothing outside it names its classes; other features ask
-  through `autopuzzles/PuzzleHooks` (busy, which puzzle, the work note, the sim's failed puzzle, the Boulder teleport and
+  through `autopuzzles/PuzzleHooks` (busy, which puzzle, the work note, the Boulder teleport and
   Creeper Beams sound packets), each "not installed" by default.
 - `autoclear` (Dungeons Autopilot card): the `autoclear` and `autosecret` packages, so Auto Clear, Auto Secret and the
   Autopilot that runs them. It requires `autopuzzles`; the Auto Puzzles module never names it (its two reads go through
@@ -529,3 +527,164 @@ account list and the leap map read them); `ProfileViewerConfig` was there alread
 Those with a `register()` run at their old place in the boot. Inventory Theme's potion-panel mixin asks
 `Modules.installed("hideeffects")`, the commission-menu slot mixin asks it for `compactorpreview`, and Slot Text adds its
 per-kind hover texts itself. Testkit 1210-modules-items.
+
+## Chat leftovers, Mod User Tag and Items part 2 (ms1210-chatrest)
+
+Eighteen modules: `translate`, `spotify`, `commandprefix`, `chatkeybinds` (the `commandkeybinds` and `commandshortcuts`
+packages), `modchat` (the card only: the channel stays in lib-social), `modusers`, `loadoutkeybinds`, `slotbinds`,
+`storagesearch`, `inventorysearch`, `itemrarity`, `inventorytheme`, `pricetooltip`, `itembrowser`, `harp` (Harp Helper
+and Auto Harp), `invsort`, `autosell` and `trading` (Auction House, Bazaar, Order Helper, Bazaar Advisor, AH Flipper,
+AH Price Buttons and Bazaar Flipper, one module because they open and price through each other).
+
+Shared pieces that stay in legacy although their feature moved: `ItemRarityFeature` and its config, the accessor in
+`slotbinds/mixin`, `bazaarflip/mixin/SignEditScreenAccessor`, `BazaarFlipProfitLog`, `auction/BazaarIcons`,
+`itembrowser/NeuItemData`. `spotify/ChatDestination` is lib-social's (Voice to Text uses it).
+
+Helpers moved to core so no caller names an optional tab or feature: `OutgoingChat.generated` (a line the mod writes
+itself; Translate takes it over) and `OutgoingChat.chatSafe`, `KeyUtil.bindDisplayName` (was
+`CommandKeybindsTab.bindName`), `ColorSwatch.button` (was `BazaarOrderHelperTab.colorButton`). Testkit
+1210-modules-chatrest.
+## Sim hooks (ms1210-simhooks)
+
+`dungeon/SimHost` (lib-dungeon) is one public static slot per feature the sim asks, so each feature module sets only its
+own from its `register` and nothing else changes when it leaves legacy. Slots and who answers them (set in
+`LegacySimHost.install()`, one statement per feature, each a lambda so nothing loads at boot, until the feature's own
+phase moves the statement into its module):
+
+- `ether` (eye, ray, stand height, floor mirror and its drop): lib-movement's `TeleportUtils` and `LevelEtherGrid`, set
+  by the sim module itself (`roomsim/SimEtherMath`; the sim requires lib-movement).
+- `solvers` (Quiz and Weirdos resets, Water Board's Optimized Path, active set and forget): the `puzzlesolvers` module.
+- `map` (`drawLabels`, `doorColors`, `typePriority`) and `roomSpot` (the Interactive Map's room spot,
+  `AutoClearUtils.roomOverride`): the map module.
+- `runs` (detail lines, current name): Run Summary. `architectDraft`: Architect's First Draft. `pillarGlass`: Diorite Glass.
+- `deviceRestart` is a chain: each solver adds its reset with `SimHost.onDeviceRestart` (Simon Says on `true`, I4 Solver
+  and Auto I4 on `false`, in that order).
+- `essenceTaken`: Secret Waypoints. `keyPickupRange`: the Dungeons Autopilot module (`AutoSecretConfig`). `routeNodes`:
+  Auto Routes. `modUsers`: Mod User Tag (`ModUsers.names`); the sim reads friends and best friends from lib-social itself.
+- `puzzleFailed`: set by `AutoPuzzlesModule` (`PuzzleHooks.simFailed` is gone).
+
+Legacy names no sim class any more (`FullBlockIgnore` asks `SimHooks` for the sim's rooms). Testkit 1210-modules-simhooks.
+
+## Auto Routes and the Autopilot (ms1210-routes)
+
+`autoroutes` (cards Auto Routes and Auto Trap, one module because the two name each other) owns `autoroutes` and
+`autotrap` and the trap route assets; it requires core, the libraries and legacy, and is registered at Auto Routes' old
+place in the boot (Auto Trap's own `register` stays at its later line). It sets `SimHost.routeNodes`; the Dungeons
+Autopilot module sets `SimHost.keyPickupRange` and now requires `autoroutes`. Auto Routes asks the Autopilot only behind
+`Modules.installed("autoclear")`, and legacy and core ask Auto Routes only behind `Modules.installed("autoroutes")`.
+
+- `autoroutes/mixin` is claimed by legacy: its send, teleport and click taps feed RightClick, HotbarSelect, DigWindow,
+  Secret Sound and the rest of the mod, so they must be in a jar without Auto Routes.
+- Moved out so nothing loses it without the module: the click-gap clock (`util/ClickGap`; the terminal solver and the
+  Interactive Map's warps read it), the Superboom tap (`util/BoomTap`) and its hotbar slot (`ItemIdentity.superboomSlot`),
+  the warp landing ring (`WarpPace`), and the eased rotation `autoroutes/RouteRotation` (claimed by lib-movement: AP3,
+  Relic Helpers and `ViewAim` turn with it).
+
+Testkit 1210-modules-routes.
+## AP3 (ap3, modsplit-ap3-1206)
+
+`modules/ap3.json` (feature, Dungeons; requires the libraries and legacy for now) owns the `ap3` package, the AP3 and
+Freeze State cards (`gui/tab/Ap3Tab`, `FreezeStateTab`) and `assets/killer560smod/ap3-routes/**`. `ap3/Ap3Module` registers at
+AP3's old place in the boot (`Modules.loadHere("ap3")`): the feature, its HUD, edit input, `/ap3`, keybinds, the `ap3` activity,
+the three AP3 lines of the bug report snapshot, its bug report file, the shared-content re-read, two profile config loads and
+the two cards. Its tooltips and blurbs are in `assets/killer560smod/modules/ap3/menu.json` (the keys that start with "ap3" or
+"freeze state", and the node-label rows only AP3 uses).
+
+How the rest of the mod reads AP3 without naming it: `MoveHooks.ap3` (`Ap3Reads`: Freeze State's hold and free camera, AP3's walk
+view, session ownership and driving for Auto Sprint, his held hand for Left Click Etherwarp, the pick a route leans on for
+Breaker Aura), `pathfinding/TrapWalk` (the path walker and aligner Auto Routes drives, with its saved-walk records; without the
+module a walk is refused at once), `Floor7Tracker.currentPhase/currentSectionNumber` (moved out of AP3), `RouteNode.snapY` and the
+align size limits (AP3's node reads them from there), `BugReportFeature.CONTENT` and `ProfileManager.SHARED_STORES`. Testkit
+1206-modules-ap3.
+
+## Blink, Inventory Walk, Zero Ping Etherwarp, Etherwarp Overlay (modsplit-blinkiw-1206)
+
+Three feature modules on lib-movement: `blink` (Blink and Inventory Walk in one, because they name each other:
+`BlinkFeature`, `BlinkHud`, `BlinkRender`, `BlinkCommands`, the `invwalk` package and both cards), `zpew` (the
+Etherwarp card, Zero Ping Etherwarp's mixins) and `etherwarpoverlay` (the card and its crosshair mixin). Each registers its
+card (`ctx.card`), tooltips and blurb (`menu.json`) and starts its feature's `register()`; their central rows are gone.
+`EtherwarpOverlayFeature` and `EtherwarpOverlayConfig` moved into lib-movement as single classes (the sim, Ice Fill, Auto
+Routes and Commission Route use their ray math). The `leftclickew` package (Left Click Etherwarp, its settings and the
+`Minecraft` mixin) is lib-movement's too: the mixin also holds AP3's held-back act and takes Left Click Secrets' clicks, so
+it must stay when Zero Ping Etherwarp is left out; those two reach it through hooks. `BlinkCharge`, `BlinkConfig`,
+`ZeroPingEtherwarp` and its config stay in the library as before; lib-movement now requires lib-items (Left Click
+Etherwarp reads `ItemIdentity`).
+
+Hooks in `pathfinding/MoveHooks`: set by the `blink` module: `blinkHolding` (Blink's hold: the frame stats line, the bug
+report, `BlinkCharge`), `invWalkHeld` and `invWalkResync` (Auto Routes' held-close check, Smooth Teleport's resync test),
+and core's `AutoHooks.serverStill` (Inventory Walk; the Inventory Sorter reads it too). Set by `LegacyMovementHooks`:
+`auraHoldsUse` (Secret Aura's click has this tick), `leftClickSecret` and `leftClickSecretHeld` (Left Click Secrets),
+`sneakIsOurs` and `menuStoodUp` (the Interactive Map's trip runner, which Inventory Walk's stand-up for a menu asks).
+AP3's held-back act is `MoveHooks.ap3.holdsHand()`. `blink` requires lib-inventory (storage page titles) and loads at its
+old place in the boot, as does `etherwarpoverlay`. Without the module or feature each hook answers "not holding, nothing
+held, no resync, still". `ap3`, `blink` and `zpew` are `cheat: false` for now, like lib-movement (the legit jar still
+carries their classes, as before the split); their cards, and Blink and Inventory Walk themselves, register only when
+`CHEAT_FEATURES_ENABLED`. Testkit 1206-modules-blinkiw, 1206-module-alone.
+## Remaining cheat cards (ms1210-cheatcards)
+
+Eighteen modules: terminatorclicker, goldor, autosuperboom, terminaltrigger, diorite, doorhelpers, maskinvincibility,
+i4sensors, bloodcamp, streamer, dungeonextras, dungeonbreaker, fastleap, terminals, secretaura, croesus, experiments,
+pathfinding. A card that shares a package with a cheat card moved with it. All are `cheat: false` (the legit jar keeps
+the same classes as before); cheat cards and cheat registration sit behind `BuildVariant.CHEAT_FEATURES_ENABLED`.
+
+- Engines other features call stay in legacy as single classes: the breaker engine (BreakerCharges, BreakerGuard,
+  ObsidianDig, DungeonBreakerConfig and its mixin), DungeonExtrasConfig, BreakerAuraStore, LeapManager, Teammates,
+  PosmsgTargets, FastLeapConfig, SecretAuraFeature, FullBlockIgnore, LeverAura, TerminalLayouts. Legacy cannot require a
+  module that requires legacy (a cycle fails the jar task), so every other legacy call is guarded with `Modules.installed`.
+- `AbstractContainerScreenAccessor` and Auto Correct's command mixin moved from experiments/mixin to util/mixin, so a
+  jar without experiments keeps them.
+- Interactive Map stays in legacy: its engine belongs to the map, which is not split yet.
+- Tooltips and blurbs for these cards are still in core's data files.
+- Test: testkit 1210-modules-cheatcards.
+## Dungeon leftovers (ms1210-dungeonrest)
+
+Modules `autoclosechest`, `witherdragons`, `chunkcache` (card and start only; the cache is lib-dungeon's), `rngmeter`,
+`mobesp` (Dungeon ESP and ghost mobs) and `dungeonalerts`. Three packet bridges and their mixins stay in legacy because they
+feed other features too: `autoclosechest/mixin` (util/ChestWindows), `witherdragons/WitherDragonsPackets` (Maxor,
+Blessings, the server tick clock) and `dungeonalerts/DungeonAlertsPackets` (Rag Axe, Harp, Secret Waypoints, the sound
+readers). Each call from them into its module sits behind `Modules.installed`.
+
+What a dozen features borrowed from Dungeon Alerts is core now: `util/Alerts` (title, UI sound, world text) and
+`util/SoundChoice`. The secret drop names are `dungeon/SecretDrops`.
+
+Still in legacy: the Dungeon Map's painter, settings, predictor and glue (named by the Interactive Map, the clear
+executor and many modules; `legacy` cannot require a module that requires `legacy`, so they wait for D-pre).
+
+## Legacy handed out (ms1210-dpre1, D-pre step 1)
+
+Legacy keeps only the boot glue: `Killer560ModClient`, the ten `Legacy*` classes, `gui/tab/LegacyMenu` and the old
+folder tabs (DungeonTab, GeneralTab, DisplayTab, HelpersTab, ItemsTab, ChatTab, CosmeticsCategoryTab). No module requires
+it any more (156 did); each requires what it names instead.
+
+- Core took the mod's own services: accounts, Auto Update, Update Check, What's New, the intro, Reboot, Online Count,
+  Discord Link, Share To Website, the Proxy Client, partydata, bridge, islands, chroma and the container cover mixin, the
+  Home cards of those (AutoUpdateTab, DiscordLinkTab, ShareToWebsiteTab, InteropTab, FingerprintScrambleTab, MenuThemeTab),
+  shared row helpers (IslandFeatureTab, IslandRows, SolverEspRows, MiningQolRows), ObjectHiderConfig, the Item Rarity
+  engine (ItemRarityFeature/Config, used by nine modules), BazaarIcons, ModConflictWarnings and SharingDefaults.
+- The three mixin accessors many modules used moved to `util/mixin`: `KeyMappingKeyAccessor`, `SignEditScreenAccessor`,
+  and `hoveredSlot` joined util's `AbstractContainerScreenAccessor` (the slotbinds and bazaarflip mixin configs are gone).
+  `Killer560ModClient.blockedBySkyblockOnly` is `SkyblockGate.blocksCommand`; `LegacyDungeonHooks.runStarted` is
+  `ClearHooks.runStarted`.
+- New modules below legacy (legacy requires them because `Killer560ModClient` still registers them): clicksound,
+  discordrpc, carrytracker, etherwarp, secretwaypoints, dungeoninfo, itemhighlight, displayoptions (Fullbright, No Fire,
+  Tab On Top), profittracker, secrets, and the library `lib-auto` (the automation engines other modules share: the
+  autoclear/autosecret/autopuzzles leftovers, the breaker engine, Fast Leap's LeapManager, Secret Aura's engine, Lever Aura,
+  cheatutils, autodebuff, TerminalLayouts, Shortbows, the clear executor in livemap/autoclear, the Auto Routes mixins and
+  the dungeonalerts / witherdragons / autoclosechest packet bridges). `livemap` now owns the whole Dungeon Map and no
+  longer requires legacy. NeuItemData and ChocolateFactoryMenu are lib-items'.
+- Next (step 2): give each of those an entry `ModModule` that does what `Killer560ModClient` does for it now, called by
+  `Modules.loadHere` at the same place, then remove it from legacy's requires so it becomes optional.
+
+## Legacy gone (ms1210-final, D-pre steps 2-7)
+
+- `Killer560ModClient`, `gui/tab/LegacyMenu`, the old folder tabs and `modules/legacy.json` are deleted; `ModBoot` holds
+  the boot and `Modules.BUILT_IN` is `core`. The ten `Legacy*` classes are core's `Feature*` classes, every reference in
+  them outside core and the `always` libraries behind `Modules.installed`.
+- The ten modules legacy used to register (clicksound, discordrpc, carrytracker, etherwarp, secretwaypoints, dungeoninfo,
+  itemhighlight, displayoptions, profittracker, secrets) and `lib-auto` (`autodebuff/LibAutoModule`) have entry classes
+  that do it, called with `Modules.loadHere`/`Modules.at` where the old lines stood, so handlers keep their order.
+  Home cards from a module go through `ModuleContext.homeCard(slot, tab)` (Click Sounds 10, Discord Rich Presence 30,
+  Streamer Mode 110); core's own cards and Mod & HUD rows are in `HomeTab`/`HomeMainTab`.
+- `ProfileManager.featureLoaders()` keeps the old order; a module's loader is `on(id, () -> X.load())`, a lambda run
+  only when that module is in the jar (testkit 320 still sees every config class named).
+- Old hover keys of the removed folder tabs: `MenuCategories.OLD_FOLDER`.

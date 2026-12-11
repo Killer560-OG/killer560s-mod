@@ -1,0 +1,23 @@
+{
+  "id": "dungeonbreaker",
+  "name": "Dungeon Breaker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "dungeonbreaker"
+    ],
+    "classes": [
+      "gui/tab/DungeonBreakerTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.dungeonbreaker.DungeonBreakerModule"
+}

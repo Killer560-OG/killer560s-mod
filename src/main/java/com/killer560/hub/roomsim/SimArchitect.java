@@ -51,7 +51,7 @@ public final class SimArchitect {
      * @param puzzleName the puzzle, for the message - so a fail in a room he is not looking at still says which
      */
     public static void onPuzzleFail(String puzzleName) {
-        boolean[] cfg = com.killer560.hub.dungeon.SimHost.get().architectDraft();
+        boolean[] cfg = com.killer560.hub.dungeon.SimHost.architectDraft.get();
         boolean autoRestart = cfg[1];
         // Auto Restart Failed Puzzles gets its draft the way Auto Get does (PuzzleRestart then uses it).
         boolean get = cfg[0] || autoRestart;

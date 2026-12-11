@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "ModChatTab": "Private chat with mod users."
+ },
+ "tooltips": {
+  "mod chat": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
+  "mod chat/log to chat": "Prints received mod chat into your chat (on by default); off shows each message briefly instead.",
+  "mod chat/mod chat": "A private chat with other mod users: /kc <message> sends one line, /chat k makes your typed chat go there.",
+  "mod chat/room": "Party keeps mod chat to your party; Lobby reaches every mod user on your current server."
+ }
+}

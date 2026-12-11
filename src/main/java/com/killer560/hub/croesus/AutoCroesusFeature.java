@@ -230,7 +230,7 @@ public final class AutoCroesusFeature {
         }
         int[] pos = resolveStartButtonPosition().clone();
         float scale = resolveStartButtonScale();
-        pos[1] = (int) com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(McCompat.screen(Minecraft.getInstance()), pos[0], pos[1],
+        pos[1] = (int) com.killer560.hub.gui.UiHooks.keepAbove.y(McCompat.screen(Minecraft.getInstance()), pos[0], pos[1],
                 START_BUTTON_WIDTH * scale, START_BUTTON_HEIGHT * scale); // clear of the search bar
         // This, not the element's render() (only the HUD editor's preview), is where the button appears, so the "on screen" stamp is taken here.
         HudSeen.markDrawn(START_BUTTON_ELEMENT_ID);
@@ -1057,7 +1057,7 @@ public final class AutoCroesusFeature {
         }
         // See the RUN_VIEW price wait: a cold launch can reach the first run view before the Bazaar feed lands.
         if (!DungeonChestValuer.pricesReady()) {
-            com.killer560.hub.rngmeter.RngMeterEngine.PRICES.refreshIfStale();
+            com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.refreshIfStale();
         }
         LOGGER.info("[Croesus] Auto Croesus started (min profit {}k, delay {}-{}ms, keys={}, kismets={}, npc bound={})",
                 cfg.getAutoMinProfitK(), cfg.getAutoMinDelayMs(), cfg.getAutoMaxDelayMs(),

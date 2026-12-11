@@ -169,7 +169,7 @@ public class AutoMaskTab extends BaseTab implements KeyCaptureTab {
     }
 
     private Component swapKeyLabel(MaskInvincibilityConfig cfg) {
-        return capturing ? Component.literal("Press any key...") : Component.literal("Swap Key: " + CommandKeybindsTab.bindName(cfg.getSwapKey()));
+        return capturing ? Component.literal("Press any key...") : Component.literal("Swap Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getSwapKey()));
     }
 
     private static Component swapOrderLabel(MaskInvincibilityConfig cfg) {

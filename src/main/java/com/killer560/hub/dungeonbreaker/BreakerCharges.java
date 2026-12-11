@@ -70,8 +70,9 @@ public final class BreakerCharges {
         notedPos = null;
         notedState = null;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || state.isAir() || ObsidianDig.isObsidian(state) || BreakerAuraFeature.BLACKLIST.contains(state.getBlock())
-                || !com.killer560.hub.witherdoors.WitherDoorsFeature.runStarted() || !sync(mc.player.getMainHandItem())) {
+        if (mc.player == null || state.isAir() || ObsidianDig.isObsidian(state) || com.killer560.hub.modules.Modules.installed("dungeonextras")
+                && BreakerAuraFeature.BLACKLIST.contains(state.getBlock())
+                || !com.killer560.hub.autoclear.ClearHooks.runStarted() || !sync(mc.player.getMainHandItem())) {
             return;
         }
         if (charges > 0) {

@@ -243,7 +243,7 @@ public final class LiveMapFeature {
         }
     }
 
-    // Hooks the features set (LegacyDungeonHooks): this grid lives in the dungeon library and names no feature.
+    // Hooks the features set (FeatureDungeonHooks): this grid lives in the dungeon library and names no feature.
     /** Runs on every grid reset (the map's mimic marks, Party Data's run). */
     public static Runnable onReset = () -> { };
     /** Runs each dungeon tick outside boss, before the scan (the map's mimic kill latch). */

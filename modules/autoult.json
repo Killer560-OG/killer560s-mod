@@ -16,7 +16,10 @@
   },
   "requires": [
     "core",
-    "legacy"
+    "dungeonalerts",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.cheatutils.AutoUltModule"
 }

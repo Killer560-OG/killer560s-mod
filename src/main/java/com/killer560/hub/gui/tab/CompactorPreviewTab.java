@@ -87,6 +87,6 @@ public class CompactorPreviewTab extends BaseTab implements KeyCaptureTab {
     }
 
     private Component keyText(CompactorPreviewConfig cfg) {
-        return capturing ? Component.literal("Press any key...") : Component.literal("Key: " + CommandKeybindsTab.bindName(cfg.getKeyCode()));
+        return capturing ? Component.literal("Press any key...") : Component.literal("Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getKeyCode()));
     }
 }

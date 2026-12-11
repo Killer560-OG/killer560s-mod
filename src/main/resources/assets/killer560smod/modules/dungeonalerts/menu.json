@@ -1,0 +1,30 @@
+{
+ "blurbs": {
+  "ClassColorsTab": "Class colors on names.",
+  "BreakerChargesTab": "Dungeon Breaker charges HUD.",
+  "TerracottaTimerTab": "Terracotta respawn timer.",
+  "DungeonAlertsTab": "Titles and sounds.",
+  "LowHealthAlertTab": "Warns when a teammate is low."
+ },
+ "tooltips": {
+  "breaker charges": "Shows your Dungeon Breaker's charges as a HUD line in dungeons. Move it in the HUD editor.",
+  "class colors": "Colors dungeon teammates by their class in the tab list and on nametags.",
+  "class colors/nametags": "Draws a class-colored tag like [M] Name above each teammate.",
+  "class colors/tab list": "Colors each teammate's name in the tab list by dungeon class.",
+  "dungeon alerts/alert color": "Color of the Shadow Assassin alert title.",
+  "dungeon alerts/cleared color": "Color of the Room Cleared alert text.",
+  "dungeon alerts/display time": "How long the room alert text stays up, 0.5-3.0 seconds.",
+  "dungeon alerts/on-screen text": "Shows the room name and alert as orange text on screen.",
+  "dungeon alerts/room cleared": "Alerts when a room's objective is cleared, for any room on the map.",
+  "dungeon alerts/secrets color": "Color of the Secrets Done alert text.",
+  "dungeon alerts/secrets done": "Alerts once every secret in the room you're standing in is found.",
+  "low health alert": "Shows a title and plays a sound when a teammate's health turns red on the dungeon sidebar.",
+  "low health alert/alert at yellow health": "Also alerts one tier earlier, when a teammate's health turns yellow (\"getting low\", higher sound), not only red.",
+  "low health alert/alert for yourself": "Also alerts when your own health (read from the action bar) drops under 30%, or 50% for \"getting low\", once until it recovers. Works whatever your class.",
+  "low health alert/alert sound": "Plays a sound with the low health title.",
+  "low health alert/only while healer": "Alerts only while you are playing Healer.",
+  "terracotta timer": "Shows a respawn countdown over each broken terracotta in the F6/M6 boss.",
+  "terracotta timer/show": "Shows the countdown in seconds (like 12.34s) or in server ticks (like 247t); click to switch.",
+  "terracotta timer/text size": "How large the countdown text over each terracotta is, from 1x to 4x (2x by default)."
+ }
+}

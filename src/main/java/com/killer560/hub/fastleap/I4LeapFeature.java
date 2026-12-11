@@ -154,6 +154,7 @@ public final class I4LeapFeature {
     /** The device on your pad has started and not completed while Auto i4 is on (it still has shots to do). */
     static boolean autoI4StillShooting() {
         return deviceStarted && !deviceCompleted
+                && com.killer560.hub.modules.Modules.installed("i4sensors")
                 && com.killer560.hub.i4sensors.I4SensorsConfig.getInstance().isAutoI4Enabled();
     }
 

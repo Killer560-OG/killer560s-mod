@@ -68,7 +68,8 @@ public final class PvJoinLink {
         Matcher m = PF_JOINED.matcher(plain);
         if (!m.matches()) {
             m = PARTY_JOINED.matcher(plain);
-            if (!m.matches() || !(DungeonState.isInDungeon() || QueuedFloorDetector.hasDetection())) {
+            if (!m.matches() || !(DungeonState.isInDungeon()
+                    || com.killer560.hub.modules.Modules.installed("autokick") && QueuedFloorDetector.hasDetection())) {
                 return;
             }
         }

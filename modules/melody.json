@@ -1,0 +1,27 @@
+{
+  "id": "melody",
+  "name": "Team Melody",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "melody"
+    ],
+    "classes": [
+      "gui/tab/TeamMelodyTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/melody/**"
+  ],
+  "entry": "com.killer560.hub.melody.MelodyModule",
+  "requires": [
+    "core",
+    "terminals",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

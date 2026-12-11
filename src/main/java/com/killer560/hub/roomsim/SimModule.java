@@ -34,7 +34,7 @@ import net.minecraft.world.level.BlockGetter;
 import java.util.List;
 
 /**
- * The Dungeon Sim (roomsim + bosssim) as one module. Legacy loads it at the sim's old place in the boot
+ * The Dungeon Sim (roomsim + bosssim) as one module. ModBoot loads it at the sim's old place in the boot
  * ({@code Modules.loadHere("sim")}), so its event handlers keep their order against every feature's.
  */
 public final class SimModule implements ModModule {
@@ -42,6 +42,7 @@ public final class SimModule implements ModModule {
     @Override
     public void register(ModuleContext ctx) {
         SimHooks.install(new Answers());
+        com.killer560.hub.dungeon.SimHost.ether = new SimEtherMath();
         PartyTracker.simClasses(name -> SimState.isActive() ? SimClasses.mateClass(name) : null);
         ServerCommands.localServer = SimCommandRoots::answers;
         LiveMapFeature.simFloor = SimWitherDoors::publish;

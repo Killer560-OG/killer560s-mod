@@ -1,7 +1,7 @@
 package com.killer560.hub.terminals;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.mixin.SlotClickInvoker;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
@@ -333,7 +333,9 @@ public final class TerminalSolverFeature {
         // Reset even with the toggle below off, so a stale opened-at time never gives a bogus duration later.
         terminalOpenedAtMs = 0L;
         // Posted by Terminal Timers once the "completed a terminal!" line confirms a real solve.
-        com.killer560.hub.splittimers.TerminalTimersFeature.onTerminalClosed(currentType.displayName(), seconds);
+        if (com.killer560.hub.modules.Modules.installed("splittimers")) {
+            com.killer560.hub.splittimers.TerminalTimersFeature.onTerminalClosed(currentType.displayName(), seconds);
+        }
     }
 
     /** {@link #refreshState} only runs in a screen's render pass, so a close to NO screen was unseen and a same-type
@@ -835,13 +837,13 @@ public final class TerminalSolverFeature {
     /** Bursts sent and the clicks in the last one, since the game started (the testkit reads them). */
     static int burstsSent;
     static int lastBurstClicks;
-    /** {@link com.killer560.hub.autoroutes.RouteExecutor#tickEndsSent} at the last auto click. The server reads a tick as
+    /** {@link com.killer560.hub.util.ClickGap#tickEndsSent} at the last auto click. The server reads a tick as
      *  the packets between two tick-end packets, but frames after a tick's end packet still count as that ActionGate
      *  tick, so a click there and one in the next tick would share one server tick. */
     private static int clickWireTick = Integer.MIN_VALUE;
 
     private static boolean clickedThisWireTick() {
-        return com.killer560.hub.autoroutes.RouteExecutor.tickEndsSent() == clickWireTick;
+        return com.killer560.hub.util.ClickGap.tickEndsSent() == clickWireTick;
     }
 
     /** @return the clicks still needed on this board: every red pane for Numbers (its highlights show only the next few),
@@ -1109,7 +1111,7 @@ public final class TerminalSolverFeature {
             return false;
         }
         lastClickProgressMs = System.currentTimeMillis();
-        clickWireTick = com.killer560.hub.autoroutes.RouteExecutor.tickEndsSent();
+        clickWireTick = com.killer560.hub.util.ClickGap.tickEndsSent();
         if (clickType == ContainerInput.PICKUP) {
             // A real PICKUP predicts the pickup locally during the call above (see handleCustomGuiClick's matching comment).
             screen.getMenu().setCarried(ItemStack.EMPTY);

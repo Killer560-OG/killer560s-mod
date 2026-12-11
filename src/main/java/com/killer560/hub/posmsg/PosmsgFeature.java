@@ -62,7 +62,8 @@ public final class PosmsgFeature {
     public static void register() {
         PosmsgConfig.getInstance();
         ChatObserver.subscribe(message -> {
-            if (LeapMessageFeature.isLeapLine(ChatObserver.strip(message))) {
+            if (com.killer560.hub.modules.Modules.installed("leapmenu")
+                    && LeapMessageFeature.isLeapLine(ChatObserver.strip(message))) {
                 leapLineSeenMs = nowMs();
             }
         });

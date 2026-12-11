@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "ItemRarityTab": "Rarity item backgrounds."
+ },
+ "tooltips": {
+  "item rarity backgrounds": "Draws a rarity-colored square, circle or outline behind Skyblock items.",
+  "item rarity backgrounds/opacity": "How solid the rarity color is, 10-100%.",
+  "item rarity backgrounds/outline width": "How thick the rarity outline is, 1-4 pixels.",
+  "item rarity backgrounds/skyblock only": "Only colors items while you are on Hypixel or p3sim; OFF also colors them on other servers.",
+  "item rarity backgrounds/style": "Shape drawn behind each item: Square, Circle, or Outline. Left click cycles forward, right click back."
+ }
+}

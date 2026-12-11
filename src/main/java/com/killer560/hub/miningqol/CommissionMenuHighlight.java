@@ -2,7 +2,7 @@ package com.killer560.hub.miningqol;
 
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.croesus.DungeonChestValuer;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.GuiGraphicsExtractor;

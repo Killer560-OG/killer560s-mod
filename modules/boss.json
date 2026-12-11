@@ -1,0 +1,29 @@
+{
+  "id": "boss",
+  "name": "Livid Solver",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "boss"
+    ],
+    "classes": [
+      "gui/tab/LividSolverTab",
+      "gui/tab/AutoLividTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/boss/**"
+  ],
+  "entry": "com.killer560.hub.boss.BossModule",
+  "requires": [
+    "core",
+    "bloodcamp",
+    "lib-dungeon",
+    "lib-items",
+    "lib-movement"
+  ]
+}

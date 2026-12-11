@@ -128,7 +128,6 @@ public final class ModPaths {
         t.put("autotrap", "dungeons/autotrap");
         t.put("blink", "dungeons/blink");
         t.put("terminatorclicker", "dungeons/terminatorclicker");
-        t.put("invwalk", "skyblock/invwalk");
         t.put("zpew", "dungeons/zpew");
         t.put("leftclickew", "dungeons/leftclickew");
         t.put("leftclicksecrets", "dungeons/leftclicksecrets");

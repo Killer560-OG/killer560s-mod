@@ -1,0 +1,25 @@
+{
+  "id": "enchantcolors",
+  "name": "Enchants",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "enchantcolors"
+    ],
+    "classes": [
+      "gui/tab/EnchantColorsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/enchantcolors/**"
+  ],
+  "entry": "com.killer560.hub.enchantcolors.EnchantColorsModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

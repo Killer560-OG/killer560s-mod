@@ -1,0 +1,28 @@
+{
+  "id": "inventorysearch",
+  "name": "Inventory Search",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "inventorysearch"
+    ],
+    "classes": [
+      "gui/tab/InventorySearchTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/inventorysearch/**"
+  ],
+  "entry": "com.killer560.hub.inventorysearch.InventorySearchModule",
+  "requires": [
+    "core",
+    "inventorytheme",
+    "terminals",
+    "lib-items",
+    "lib-inventory"
+  ]
+}

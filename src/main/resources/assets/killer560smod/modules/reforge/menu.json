@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "ReforgeHelperTab": "Shows each reforge's stats."
+ },
+ "tooltips": {
+  "reforge helper": "In the Blacksmith's Reforge Item menu, lists every reforge the item can roll with its stats, and stops you rolling away one you want.",
+  "reforge helper/block when wanted": "While the item has a wanted reforge, your click on the Reforge button is canceled before anything is sent.",
+  "reforge helper/wanted color": "Color of the outline around an item with a wanted reforge.",
+  "reforge helper/wanted reforges": "The reforges you want, separated by commas, like Fabled, Withered. Clicking a reforge in the menu's list adds or removes it here."
+ }
+}

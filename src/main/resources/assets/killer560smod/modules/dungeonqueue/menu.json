@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "DungeonQueueTab": "Re-queue and Party Finder."
+ },
+ "tooltips": {
+  "dungeon queue/highlight": "Colors each party head in Party Finder as joinable or blocked.",
+  "dungeon queue/party finder style": "How party member lines look in Party Finder tooltips.",
+  "dungeon queue/party finder style preview": "A preview of how a party member line looks in Party Finder tooltips with the style chosen above.",
+  "dungeon queue/save style": "Saves the Party Finder style under the name typed to its left."
+ }
+}

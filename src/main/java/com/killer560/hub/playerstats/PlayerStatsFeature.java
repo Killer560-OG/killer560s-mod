@@ -215,7 +215,7 @@ public final class PlayerStatsFeature {
         } catch (RuntimeException e) {
             // Packet path: never throws.
         }
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.modules.Modules.installed("i4sensors")) {
             com.killer560.hub.i4sensors.TerrorAim.noteActionBar(message.getString());
         }
         if (!PlayerStatsConfig.getInstance().isEnabled()) return;
@@ -245,7 +245,7 @@ public final class PlayerStatsFeature {
             manaSeenMax = num(m.group(2));
         }
         Matcher h = HEALTH_REGEX.matcher(raw);
-        if (h.find()) {
+        if (h.find() && com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
             com.killer560.hub.dungeonalerts.LowHealthAlert.onSelfHealth(num(h.group(1)), num(h.group(2)));
         }
     }

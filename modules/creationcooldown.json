@@ -1,0 +1,26 @@
+{
+  "id": "creationcooldown",
+  "name": "Creation Cooldown",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "creationcooldown"
+    ],
+    "classes": [
+      "gui/tab/CreationCooldownTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/creationcooldown/**"
+  ],
+  "entry": "com.killer560.hub.creationcooldown.CreationCooldownModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

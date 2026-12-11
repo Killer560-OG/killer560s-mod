@@ -597,7 +597,7 @@ public final class RngMeterOverlay {
         String id = resolveId(name);
         Long price = id == null ? null : RngMeterEngine.PRICES.getPrice(new RngItem("", name, id, RngSource.BAZAAR, requiredScore, false));
         return "§b§lKiller560's Mod: §" + (price == null ? "7Value: unknown"
-                : "bValue: " + com.killer560.hub.pricetooltip.PriceTooltipFeature.coins(price) + " coins");
+                : "bValue: " + (com.killer560.hub.modules.Modules.installed("pricetooltip") ? com.killer560.hub.pricetooltip.PriceTooltipFeature.coins(price) : String.valueOf(price)) + " coins");
     }
 
     /** One line of the ranking panel: text, color, and its offset below the panel's top. */

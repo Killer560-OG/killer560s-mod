@@ -20,6 +20,6 @@
   "entry": "com.killer560.hub.sounddisabler.SoundDisablerModule",
   "requires": [
     "core",
-    "legacy"
+    "clicksound"
   ]
 }

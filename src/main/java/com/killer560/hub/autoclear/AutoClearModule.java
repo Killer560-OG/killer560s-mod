@@ -1,9 +1,11 @@
 package com.killer560.hub.autoclear;
 
 import com.killer560.hub.BuildVariant;
+import com.killer560.hub.autosecret.AutoSecretConfig;
 import com.killer560.hub.autosecret.AutoSecretFeature;
 import com.killer560.hub.autosecret.DungeonsAutopilot;
 import com.killer560.hub.autosecret.PartyLoop;
+import com.killer560.hub.dungeon.SimHost;
 import com.killer560.hub.gui.tab.AutoClearTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
@@ -36,6 +38,7 @@ public final class AutoClearModule implements ModModule {
         ClearHooks.partyLoopSelf = PartyLoop::self;
         ClearHooks.partyLoopOffer = PartyLoop::offer;
         ClearHooks.lateRegister = DefendMelee::register;
+        SimHost.keyPickupRange = () -> AutoSecretConfig.getInstance().keyPickupRange();
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", AutoClearTab::new);
         }

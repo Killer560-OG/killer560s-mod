@@ -16,17 +16,7 @@ public final class LeapMenuFeature {
     }
 
     public static List<Player> currentPartyMembers() {
-        Minecraft client = Minecraft.getInstance();
-        List<Player> result = new ArrayList<>();
-        if (client.level == null || client.player == null) {
-            return result;
-        }
-        for (Player p : client.level.players()) {
-            if (p != client.player) {
-                result.add(p);
-            }
-        }
-        return result;
+        return PartyTracker.playersHere();
     }
 
     /** The 4 spots for the class you are playing: teammates moved by hand (the saved spots) keep their spot, and

@@ -92,14 +92,14 @@ public final class SimSecrets {
             sp.sendSystemMessage(net.minecraft.network.chat.Component.literal("Wither essence collected")
                     .withStyle(net.minecraft.ChatFormatting.GREEN));
             net.minecraft.client.Minecraft.getInstance().execute(() ->
-                    com.killer560.hub.dungeon.SimHost.get().essenceCollected(at));
+                    com.killer560.hub.dungeon.SimHost.essenceTaken.accept(at));
             return;
         }
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
         client.execute(() -> {
             // Secret Waypoints marks a click on the waypoint's exact block itself; a buried essence is placed
             // up to two blocks above its database position, so the sim says where it really was.
-            com.killer560.hub.dungeon.SimHost.get().essenceCollected(at);
+            com.killer560.hub.dungeon.SimHost.essenceTaken.accept(at);
             ModChat.send("Sim", ModChat.good("Wither essence collected"));
         });
     }

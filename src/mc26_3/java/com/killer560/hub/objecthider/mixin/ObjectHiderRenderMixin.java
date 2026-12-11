@@ -20,9 +20,9 @@ public abstract class ObjectHiderRenderMixin {
     private void killer560smod$objectHider$shouldRender(Entity entity, Frustum frustum, double camX, double camY,
                                                         double camZ, float partialTick,
                                                         CallbackInfoReturnable<Boolean> cir) {
-        if (ObjectHiderFeature.shouldHideEntity(entity) || com.killer560.hub.boss.LividSolverFeature.shouldHideEntity(entity)
-                || com.killer560.hub.mobesp.GhostMobs.hidden(entity)
-                || com.killer560.hub.puzzlesolvers.IcePathSolverFeature.shouldHideEntity(entity)) {
+        if (ObjectHiderFeature.shouldHideEntity(entity) || com.killer560.hub.modules.Modules.installed("boss") && com.killer560.hub.boss.LividSolverFeature.shouldHideEntity(entity)
+                || com.killer560.hub.modules.Modules.installed("mobesp") && com.killer560.hub.mobesp.GhostMobs.hidden(entity)
+                || com.killer560.hub.modules.Modules.installed("puzzlesolvers") && com.killer560.hub.puzzlesolvers.IcePathSolverFeature.shouldHideEntity(entity)) {
             cir.setReturnValue(false);
         }
     }

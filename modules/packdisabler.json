@@ -17,7 +17,7 @@
   "requires": [
     "core",
     "lib-items",
-    "legacy"
+    "lib-social"
   ],
   "entry": "com.killer560.hub.packdisabler.PackDisablerModule"
 }

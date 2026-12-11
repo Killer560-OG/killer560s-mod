@@ -148,8 +148,8 @@ public class CosmeticsTab extends BaseTab {
         y += 22;
 
         // --- Spotify In F5: the Spotify Lyrics tab's Lyrics In F5 rows, built by the same SpotifyF5Rows and sharing their values.
-        // Spotify is still legacy: a split jar without it has no such section.
-        if (com.killer560.hub.modules.Modules.installed("legacy")) {
+        // A split jar without Spotify has no such section.
+        if (com.killer560.hub.modules.Modules.installed("spotify")) {
             y = CollapsibleSection.header(widgets, contentX, y, contentWidth, "Spotify In F5", false, spotifyF5Open,
                     () -> {
                         spotifyF5Open = !spotifyF5Open;
@@ -157,7 +157,7 @@ public class CosmeticsTab extends BaseTab {
                     });
             if (spotifyF5Open) {
                 List<AbstractWidget> f5 = new ArrayList<>();
-                y = SpotifyF5Rows.build(f5, contentX, y, contentWidth, false, requestRebuild) + 4;
+                if (com.killer560.hub.modules.Modules.installed("spotify")) y = SpotifyF5Rows.build(f5, contentX, y, contentWidth, false, requestRebuild) + 4;
                 for (AbstractWidget w : f5) {
                     SettingTooltips.scope(w, "Spotify Lyrics");   // the same hover text as in the Spotify Lyrics tab
                 }

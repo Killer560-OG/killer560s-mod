@@ -35,9 +35,14 @@ public final class WatcherEndPredictor {
     private WatcherEndPredictor() {
     }
 
+    /** False in a jar without Blood Camp, which holds the switch. */
+    private static boolean predictOn() {
+        return com.killer560.hub.modules.Modules.installed("bloodcamp") && BloodCampConfig.getInstance().isPredictEndOn();
+    }
+
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (doorMs != 0L && !done && ++tickCount % 10 == 0 && BloodCampConfig.getInstance().isPredictEndOn()) {
+            if (doorMs != 0L && !done && ++tickCount % 10 == 0 && predictOn()) {
                 sample(BloodCampStats.mobsLeftNow(), System.currentTimeMillis());
             }
         });
@@ -64,7 +69,7 @@ public final class WatcherEndPredictor {
 
     /** One chat line (stripped) at {@code now}; runs whether or not Watcher Helper is on. */
     static synchronized void onLine(String plain, long now) {
-        if (!BloodCampConfig.getInstance().isPredictEndOn() || !DungeonState.isInDungeon()) {
+        if (!predictOn() || !DungeonState.isInDungeon()) {
             return;
         }
         if ("Starting in 1 second.".equals(plain)) {

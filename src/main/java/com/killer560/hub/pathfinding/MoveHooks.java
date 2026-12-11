@@ -1,15 +1,20 @@
 package com.killer560.hub.pathfinding;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
-/** What the movement library asks features it cannot name; set by LegacyMovementHooks (docs/MODULES.md, "Movement library"). */
+/** What the movement library asks features it cannot name; set by FeatureMovementHooks and the Blink module (docs/MODULES.md, "Movement library"). */
 public final class MoveHooks {
 
     private MoveHooks() {
@@ -35,7 +40,19 @@ public final class MoveHooks {
     public static BooleanSupplier blinkHolding = () -> false;
     /** Millis of the last leap. */
     public static LongSupplier lastLeapMs = () -> 0L;
-    /** Vanilla's right click (Minecraft.startUseItem). */
+    /** Inventory Walk: clicks it holds back this tick, and whether a server position is its expected resync (from, to). */
+    public static IntSupplier invWalkHeld = () -> 0;
+    public static BiPredicate<Vec3, Vec3> invWalkResync = (from, to) -> false;
+    /** Secret Aura's click has this tick: his own right click waits. */
+    public static BooleanSupplier auraHoldsUse = () -> false;
+    /** Left Click Secrets takes this left click / holds the attack while its key is down (leftDown). */
+    public static Predicate<Minecraft> leftClickSecret = client -> false;
+    public static BiPredicate<Minecraft, Boolean> leftClickSecretHeld = (client, leftDown) -> false;
+    /** The Interactive Map's trip runner holds his sneak; it learns the menu stood him up. */
+    public static BooleanSupplier sneakIsOurs = () -> false;
+    public static Runnable menuStoodUp = () -> {
+    };
+    /** Vanilla's right click (Minecraft.startUseItem), through Left Click Etherwarp's invoker. */
     public static Consumer<Minecraft> startUseItem = client -> {
     };
 
@@ -54,6 +71,55 @@ public final class MoveHooks {
         boolean barSaysShort();
 
         long cost(net.minecraft.world.item.ItemStack held);
+    }
+
+    /** AP3's state as the other features read it; set by the AP3 module, all false or NaN without it. */
+    public static Ap3Reads ap3 = new Ap3Reads() {
+    };
+
+    public interface Ap3Reads {
+        /** Freeze State holds the character. */
+        default boolean frozen() {
+            return false;
+        }
+
+        /** Freeze State or a running AP3 session owns the movement. */
+        default boolean owns() {
+            return false;
+        }
+
+        /** AP3 drives the keys, or holds them overridden. */
+        default boolean driving() {
+            return false;
+        }
+
+        /** AP3 holds his hand for an armed act this tick. */
+        default boolean holdsHand() {
+            return false;
+        }
+
+        /** Freeze State's free camera. */
+        default float freezeYaw() {
+            return Float.NaN;
+        }
+
+        default float freezePitch() {
+            return Float.NaN;
+        }
+
+        /** The view AP3 keeps while a walk or align turns the real body. */
+        default float walkYaw() {
+            return Float.NaN;
+        }
+
+        default float walkPitch() {
+            return Float.NaN;
+        }
+
+        /** The running route leans on this standing block. */
+        default boolean keeps(Level level, BlockPos pos) {
+            return false;
+        }
     }
 
     @FunctionalInterface

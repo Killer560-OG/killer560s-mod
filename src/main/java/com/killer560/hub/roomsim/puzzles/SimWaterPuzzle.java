@@ -468,14 +468,14 @@ public final class SimWaterPuzzle {
                 }
             }
         }
-        SimHost.get().waterForgetBoard();
+        SimHost.solvers.waterForgetBoard();
         int identifier = identifierAt(level);
         if (identifier < 0) {
             // The capture's own marker is the terracotta one, so board 0 is the fallback; better than refusing a room that is a Water Board.
             LOGGER.warn("Sim Water Board: none of the four identifier markers is in the room - assuming board 0");
             identifier = 0;
         }
-        boolean optimized = SimHost.get().waterOptimizedPath();
+        boolean optimized = SimHost.solvers.waterOptimizedPath();
         String slots = forcedSlots != null ? forcedSlots : pickBoard(optimized, identifier);
         if (slots == null) {
             LOGGER.warn("Sim Water Board: water-solutions.json has no board for identifier {} with optimizedPath"
@@ -893,7 +893,7 @@ public final class SimWaterPuzzle {
         preFlow.clear();
         List<Map.Entry<LeverBlock, Double>> timedOrder = new ArrayList<>();
         for (Map.Entry<LeverBlock, Double> click :
-                WaterBoards.bundledClickOrder(SimHost.get().waterActiveSet(), armedIdentifier, armedSlots)) {
+                WaterBoards.bundledClickOrder(SimHost.solvers.waterActiveSet(), armedIdentifier, armedSlots)) {
             if (click.getValue() == 0.0 && click.getKey() != LeverBlock.WATER) {
                 preFlow.add(click.getKey());
             } else if (click.getValue() != 0.0) {

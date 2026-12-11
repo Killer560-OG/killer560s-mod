@@ -1785,7 +1785,7 @@ public final class Ap3Executor {
 
     /** Phases finished so far this run: P3 sections done (1-4) plus Maxor crystal phases. Never drops within a run. */
     private static int phasesFinished() {
-        int n = com.killer560.hub.maxor.MaxorCrystalsFeature.phasesDone();
+        int n = com.killer560.hub.modules.Modules.installed("maxor") ? com.killer560.hub.maxor.MaxorCrystalsFeature.phasesDone() : 0;
         for (int s = 1; s <= 4; s++) {
             if (com.killer560.hub.leveraura.P3SectionTracker.sectionDone(s)) {
                 n++;
@@ -1802,7 +1802,8 @@ public final class Ap3Executor {
         if (!node.phaseWait) {
             return false;
         }
-        int s = com.killer560.hub.p3nav.P3NavFeature.sectionAt(node.x, node.y, node.z);
+        int s = com.killer560.hub.modules.Modules.installed("p3nav")
+                ? com.killer560.hub.p3nav.P3NavFeature.sectionAt(node.x, node.y, node.z) : 0;
         int now = com.killer560.hub.leveraura.P3SectionTracker.section();
         return s == 0 || now < s || !(now > 4 || com.killer560.hub.leveraura.P3SectionTracker.running());
     }
@@ -1813,6 +1814,7 @@ public final class Ap3Executor {
 
     private static boolean crystalsOk(Ap3Node node) {
         return node.crystalWait == 0 || gateCrystalSkipped || testMode
+                || !com.killer560.hub.modules.Modules.installed("maxor")
                 || com.killer560.hub.maxor.MaxorCrystalsFeature.phasesDone() >= node.crystalWait;
     }
 
@@ -2584,9 +2586,9 @@ public final class Ap3Executor {
                 }
                 // Same tap Auto Routes' superboom sends: a START on the face the eye sees, and the ABORT with the face
                 // vanilla sends (DOWN) - any other abort face is GrimAC PositionBreakB on every later dig. The START goes
-                // through vanilla's block-prediction sequence (sendBoomTap): sent bare it carried sequence 0, and GrimAC's
+                // through vanilla's block-prediction sequence (BoomTap): sent bare it carried sequence 0, and GrimAC's
                 // BadPacketsH (experimental) wants every START/use to carry the last sequence + 1 (gridexp-1102).
-                com.killer560.hub.autoroutes.RouteExecutor.sendBoomTap(client, player, boomTarget, b.getDirection());
+                com.killer560.hub.util.BoomTap.send(client, player, boomTarget, b.getDirection());
                 com.killer560.hub.compat.McCompat.swingAttack(player);
                 boomLog(node, String.format(Locale.US, "use sent: Superboom tap on %s from (%.2f, %.2f, %.2f) at look %.2f/%.2f",
                         boomTarget.toShortString(), player.getX(), player.getY(), player.getZ(), player.getYRot(),
@@ -4960,10 +4962,10 @@ public final class Ap3Executor {
                 //
                 // P2 has five targets (predev, green, yellow, purple, py) and S5 none, so neither has a single
                 // default - those leaps need a class or IGN.
-                Phase phase = Ap3Feature.currentPhase();
+                Phase phase = com.killer560.hub.fastleap.Floor7Tracker.currentPhase();
                 LeapTarget target = switch (phase) {
                     case P1 -> LeapTarget.P1;
-                    case P3 -> switch (Ap3Feature.currentSectionNumber()) {
+                    case P3 -> switch (com.killer560.hub.fastleap.Floor7Tracker.currentSectionNumber()) {
                         case 1 -> LeapTarget.S1;
                         case 2 -> LeapTarget.S2;
                         case 3 -> LeapTarget.S3;
@@ -4977,7 +4979,7 @@ public final class Ap3Executor {
                 if (target == null) {
                     leapFailed(node, "Fast Leap has no single target where you are"
                             + (phase == Phase.UNKNOWN ? "" : " (" + phase.name()
-                                    + (phase == Phase.P3 ? " S" + Ap3Feature.currentSectionNumber() : "") + ")")
+                                    + (phase == Phase.P3 ? " S" + com.killer560.hub.fastleap.Floor7Tracker.currentSectionNumber() : "") + ")")
                             + " - give leap #" + number(node) + " a class or IGN");
                     return false;
                 }
@@ -6877,7 +6879,8 @@ public final class Ap3Executor {
         boolean ground = player.onGround();
         double push = ground ? player.getSpeed() : player.isSprinting() ? Ap3AlignMath.AIR_SPEED_SPRINTING : Ap3AlignMath.AIR_SPEED;
         double friction = ground ? 0.6 * Ap3AlignMath.FRICTION_SCALE : Ap3AlignMath.FRICTION_SCALE;
-        boolean digTurn = com.killer560.hub.util.HandDigAim.turnedThisTick() || com.killer560.hub.dungeonextras.BreakerAim.turnedThisTick();
+        boolean digTurn = com.killer560.hub.util.HandDigAim.turnedThisTick() || com.killer560.hub.modules.Modules.installed("dungeonextras")
+                && com.killer560.hub.dungeonextras.BreakerAim.turnedThisTick();
         // A jump under an aura's turn made on an EARLIER tick: the keys were already re-picked at the turned yaw, so the
         // yaw looks unchanged here, but the sprint-jump boost would still follow it (leverjump-1111: Lever Aura turned
         // him at tick 274, flicked at 275 as node 23's jump went, and the jump at yaw 88.7 put him in the lava).
@@ -7300,7 +7303,7 @@ public final class Ap3Executor {
     private static boolean rawDown(com.mojang.blaze3d.platform.Window window, net.minecraft.client.KeyMapping mapping) {
         try {
             com.mojang.blaze3d.platform.InputConstants.Key key =
-                    ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey();
+                    ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey();
             if (!com.killer560.hub.compat.McInput.isKeyboard(key)) {
                 return false;
             }

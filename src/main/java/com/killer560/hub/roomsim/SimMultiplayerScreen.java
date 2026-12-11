@@ -487,7 +487,9 @@ public final class SimMultiplayerScreen extends Screen {
         java.util.function.Consumer<String> add = n -> {
             if (n != null && n.matches("[A-Za-z0-9_]{1,16}") && out.size() < 50) out.putIfAbsent(n.toLowerCase(java.util.Locale.ROOT), n);
         };
-        com.killer560.hub.dungeon.SimHost.get().knownPlayers(add);
+        com.killer560.hub.social.FriendsListConfig.getInstance().friends().forEach(f -> add.accept(f.name));
+        com.killer560.hub.social.BestFriendsStore.records().forEach(r -> add.accept(r.lastKnownName));
+        com.killer560.hub.dungeon.SimHost.modUsers.accept(add);
         var user = Minecraft.getInstance().getUser();
         if (user != null) out.remove(user.getName().toLowerCase(java.util.Locale.ROOT));
         return new ArrayList<>(out.values());

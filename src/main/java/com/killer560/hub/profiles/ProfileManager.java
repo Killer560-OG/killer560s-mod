@@ -367,9 +367,7 @@ public final class ProfileManager {
                 com.killer560.hub.hud.HudConfig::load,
         };
         int failed = run(loaders, "A config failed to reload after applying a profile");
-        if (com.killer560.hub.modules.Modules.installed("legacy")) {
-            failed += run(legacyLoaders(), "A config failed to reload after applying a profile");
-        }
+        failed += run(featureLoaders(), "A config failed to reload after applying a profile");
         return failed + com.killer560.hub.modules.Modules.runConfigLoaders();
     }
 
@@ -386,190 +384,89 @@ public final class ProfileManager {
         return failed;
     }
 
-    /** The loaders of features outside core. Its own method: a method reference to a class the jar lacks fails
-     *  where the array is built, so a jar without legacy never runs this. */
-    private static Runnable[] legacyLoaders() {
+    /** The loaders of features outside core; a module's own goes through {@link #on}, which skips it in a jar without
+     *  that module (a method reference to a class the jar lacks would fail where the array is built). */
+    private static Runnable[] featureLoaders() {
         return new Runnable[]{
-                com.killer560.hub.termism.TermismConfig::load,
-                com.killer560.hub.autokick.AutoKickConfig::load,
-                com.killer560.hub.autoclosechest.AutoCloseChestConfig::load,
                 // Missing from this list: applying a profile wrote their file but left the old values in memory, and the next save put them back.
-                com.killer560.hub.autodebuff.AutoDebuffConfig::load,
-                com.killer560.hub.autosell.AutoSellConfig::load,
-                com.killer560.hub.autoclear.AutoClearConfig::load,
-                com.killer560.hub.autosecret.AutoSecretConfig::load,
-                com.killer560.hub.bazaarflip.BazaarFlipConfig::load,
-                com.killer560.hub.ahflip.AhFlipConfig::load,
+                on("lib-auto", () -> com.killer560.hub.autodebuff.AutoDebuffConfig.load()),
+                on("lib-auto", () -> com.killer560.hub.autoclear.AutoClearConfig.load()),
+                on("lib-auto", () -> com.killer560.hub.autosecret.AutoSecretConfig.load()),
                 com.killer560.hub.sharesite.ShareToWebsiteConfig::load,
                 com.killer560.hub.intro.IntroConfig::load,
-                com.killer560.hub.invsort.InventorySorterConfig::load,
                 com.killer560.hub.islands.IslandConfig::loadAll,
                 com.killer560.hub.updatecheck.UpdateCheckConfig::load,
                 com.killer560.hub.autoupdate.AutoUpdateConfig::load,
-                com.killer560.hub.clicksound.ClickSoundConfig::load,
-                com.killer560.hub.clicksound.SoundEffectConfig::load,
+                on("clicksound", () -> com.killer560.hub.clicksound.ClickSoundConfig.load()),
+                on("clicksound", () -> com.killer560.hub.clicksound.SoundEffectConfig.load()),
                 com.killer560.hub.social.FriendsListConfig::load,
-                com.killer560.hub.petwheel.PetWheelConfig::load,
-                com.killer560.hub.auction.AuctionConfig::load,
-                com.killer560.hub.auction.AuctionHouseConfig::load,
-                com.killer560.hub.bazaar.BazaarConfig::load,
-                com.killer560.hub.spotify.SongShareConfig::load,
-                com.killer560.hub.commandshortcuts.CommandShortcutsConfig::load,
-                com.killer560.hub.architect.ArchitectDraftConfig::load,
-                com.killer560.hub.autopuzzles.AutoPuzzlesConfig::load,
-                com.killer560.hub.discordrpc.DiscordRpcConfig::load,
-                com.killer560.hub.arrowalign.ArrowAlignConfig::load,
-                com.killer560.hub.secrettrigger.SecretTriggerbotConfig::load,
-                com.killer560.hub.doorhelpers.DoorHelpersConfig::load,
-                com.killer560.hub.spotify.SpotifyHudConfig::load,
-                com.killer560.hub.spotify.SpotifyControlsConfig::load,
+                on("lib-auto", () -> com.killer560.hub.autopuzzles.AutoPuzzlesConfig.load()),
+                on("discordrpc", () -> com.killer560.hub.discordrpc.DiscordRpcConfig.load()),
                 com.killer560.hub.profileviewer.ProfileViewerConfig::load,
-                com.killer560.hub.bloodcamp.BloodCampConfig::load,
-                com.killer560.hub.boss.LividSolverConfig::load,
                 com.killer560.hub.cheatutils.CheatUtilsConfig::load,
-                com.killer560.hub.commandkeybinds.CommandKeybindsConfig::load,
-                com.killer560.hub.commandprefix.CommandPrefixConfig::load,
-                com.killer560.hub.croesus.CroesusConfig::load,
-                com.killer560.hub.diorite.DioriteGlassConfig::load,
-                com.killer560.hub.doorkeys.DoorKeysConfig::load,
-                com.killer560.hub.witherdoors.WitherDoorsConfig::load,
-                com.killer560.hub.goldor.GoldorTriggerbotConfig::load,
-                com.killer560.hub.dungeonalerts.DungeonAlertsConfig::load,
-                com.killer560.hub.dungeonbreaker.DungeonBreakerConfig::load,
-                com.killer560.hub.dungeonextras.DungeonExtrasConfig::load,
-                com.killer560.hub.dungeoninfo.DungeonInfoConfig::load,
-                com.killer560.hub.dungeonqueue.DungeonQueueConfig::load,
-                com.killer560.hub.creationcooldown.CreationCooldownConfig::load,
-                com.killer560.hub.qol.WikiLookupConfig::load,
-                com.killer560.hub.instaclearwarning.InstaClearWarningConfig::load,
-                com.killer560.hub.bloodrush.BloodRushConfig::load,
-                com.killer560.hub.bazaar.BazaarOrderHelperConfig::load,
-                com.killer560.hub.lfg.LfgConfig::load,
-                com.killer560.hub.etherwarp.EtherwarpWaypointsConfig::load,
+                on("lib-auto", () -> com.killer560.hub.dungeonbreaker.DungeonBreakerConfig.load()),
+                on("lib-auto", () -> com.killer560.hub.dungeonextras.DungeonExtrasConfig.load()),
+                on("dungeoninfo", () -> com.killer560.hub.dungeoninfo.DungeonInfoConfig.load()),
+                on("etherwarp", () -> com.killer560.hub.etherwarp.EtherwarpWaypointsConfig.load()),
                 // Not here on purpose: the stores of shared content (ProfileData.SHARED_NAMES) - Etherwarp
                 // Waypoints, Waypoint Routes, Auto Routes, Inventory Sorter layouts. A profile never changes their files, and
                 // re-reading them would only drop an unsaved edit, stop a running route or discard a recording.
-                com.killer560.hub.autosuperboom.AutoSuperboomConfig::load,
-                com.killer560.hub.terminatorclicker.TerminatorClickerConfig::load,
                 com.killer560.hub.blink.BlinkConfig::load,
-                com.killer560.hub.invwalk.InventoryWalkConfig::load,
                 com.killer560.hub.zpew.ZeroPingEtherwarpConfig::load,
                 com.killer560.hub.leftclickew.LeftClickEtherwarpConfig::load,
-                com.killer560.hub.leftclicksecrets.LeftClickSecretsConfig::load,
-                com.killer560.hub.experiments.ExperimentsConfig::load,
-                com.killer560.hub.fastleap.FastLeapConfig::load,
-                com.killer560.hub.fastleap.I4LeapConfig::load,
-                com.killer560.hub.fullbright.FullbrightConfig::load,
-                com.killer560.hub.i4sensors.I4SensorsConfig::load,
-                com.killer560.hub.inventorysearch.InventorySearchConfig::load,
-                com.killer560.hub.autoreclaim.AutoReclaimConfig::load,
-                com.killer560.hub.inventorytheme.InventoryThemeConfig::load,
+                on("lib-auto", () -> com.killer560.hub.fastleap.FastLeapConfig.load()),
+                on("displayoptions", () -> com.killer560.hub.fullbright.FullbrightConfig.load()),
                 com.killer560.hub.itembrowser.ItemBrowserConfig::load,
                 com.killer560.hub.itemprotect.ItemProtectConfig::load,
                 com.killer560.hub.itemrarity.ItemRarityConfig::load,
                 com.killer560.hub.accadvisor.AccessoryAdvisorConfig::load,
-                com.killer560.hub.leapmenu.LeapMenuConfig::load,
-                com.killer560.hub.leapmessage.LeapMessageConfig::load,
-                com.killer560.hub.livemap.LiveMapConfig::load,
-                com.killer560.hub.livemap.predict.PredictiveRoomsConfig::load,
-                com.killer560.hub.loadoutkeybinds.LoadoutKeybindsConfig::load,
-                com.killer560.hub.mapping.MappingConfig::load,
-                com.killer560.hub.maskinvincibility.MaskInvincibilityConfig::load,
-                com.killer560.hub.mobesp.MobEspConfig::load,
+                on("livemap", () -> com.killer560.hub.livemap.LiveMapConfig.load()),
+                on("livemap", () -> com.killer560.hub.livemap.predict.PredictiveRoomsConfig.load()),
+                on("livemap", () -> com.killer560.hub.mapping.MappingConfig.load()),
                 com.killer560.hub.modchat.ModChatConfig::load,
                 com.killer560.hub.interop.InteropConfig::load,
-                com.killer560.hub.nofire.NoFireConfig::load,
+                on("displayoptions", () -> com.killer560.hub.nofire.NoFireConfig.load()),
                 com.killer560.hub.objecthider.ObjectHiderConfig::load,
-                com.killer560.hub.terminals.TerminalQolConfig::load,
-                com.killer560.hub.p4platform.P4PlatformHighlightConfig::load,
                 com.killer560.hub.partydata.PartyDataConfig::load,
                 com.killer560.hub.bridge.BridgeConfig::load,
-                com.killer560.hub.melody.MelodyHudConfig::load,
-                com.killer560.hub.partyfinder.PartyFinderOverlayConfig::load,
-                com.killer560.hub.posmsg.PosmsgConfig::load,
-                com.killer560.hub.puzzlesolvers.BeamsSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.BlazeSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.BoulderSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.IceFillSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.IcePathSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.TeleportMazeSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.TicTacToeSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.QuizSolverConfig::load,
                 com.killer560.hub.puzzlesolvers.SolverEspConfig::load,
-                com.killer560.hub.puzzlesolvers.WaterSolverConfig::load,
-                com.killer560.hub.puzzlesolvers.WeirdosSolverConfig::load,
-                com.killer560.hub.reforge.ReforgeHelperConfig::load,
                 com.killer560.hub.rngmeter.RngMeterConfig::load,
-                com.killer560.hub.secrets.SecretsConfig::load,
-                com.killer560.hub.secretwaypoints.SecretWaypointsConfig::load,
-                com.killer560.hub.simonsays.SimonSaysConfig::load,
-                com.killer560.hub.slotbinds.SlotBindsConfig::load,
-                com.killer560.hub.spiritleap.SpiritLeapOverlayConfig::load,
-                com.killer560.hub.splittimers.BloodRushSplitsConfig::load,
-                com.killer560.hub.splittimers.SplitTimersConfig::load,
-                com.killer560.hub.splittimers.TerminalTimersConfig::load,
+                on("secrets", () -> com.killer560.hub.secrets.SecretsConfig.load()),
+                on("secretwaypoints", () -> com.killer560.hub.secretwaypoints.SecretWaypointsConfig.load()),
                 com.killer560.hub.storageoverlay.StorageOverlayConfig::load,
-                com.killer560.hub.storagesearch.StorageSearchConfig::load,
-                com.killer560.hub.terminals.TerminalSolverConfig::load,
-                com.killer560.hub.ticktimers.TickTimersConfig::load,
-                com.killer560.hub.leveraura.LeverAuraConfig::load,
+                on("lib-auto", () -> com.killer560.hub.leveraura.LeverAuraConfig.load()),
                 // After LeverAuraConfig: an old In Boss file's Lights keys migrate into this one as that loads.
-                com.killer560.hub.terminaltrigger.TerminalTriggerbotConfig::load,
-                com.killer560.hub.witherdragons.RelicHelpersConfig::load,
-                com.killer560.hub.autoroutes.AutoRoutesConfig::load,
-                com.killer560.hub.ap3.Ap3Config::load,
-                com.killer560.hub.ap3.Ap3Store::reloadIfSwitched,
-                com.killer560.hub.leapcounter.LeapCounterConfig::load,
-                com.killer560.hub.kitcheck.KitCheckConfig::load,
-                com.killer560.hub.milestone.MilestoneConfig::load,
-                com.killer560.hub.itemhighlight.DungeonItemHighlightConfig::load,
-                com.killer560.hub.enchantcolors.EnchantColorsConfig::load,
+                on("itemhighlight", () -> com.killer560.hub.itemhighlight.DungeonItemHighlightConfig.load()),
                 com.killer560.hub.pricetooltip.PriceTooltipConfig::load,
-                com.killer560.hub.chunkcache.ChunkCacheConfig::load,
-                com.killer560.hub.pathfinding.PathfindingConfig::load,
-                com.killer560.hub.f7spots.F7SpotsConfig::load,
-                com.killer560.hub.p3nav.P3NavConfig::load,
-                com.killer560.hub.p3status.P3StatusConfig::load,
-                com.killer560.hub.maxor.MaxorConfig::load,
-                com.killer560.hub.bosshealth.BossHealthConfig::load,
-                com.killer560.hub.blessings.BlessingsConfig::load,
-                com.killer560.hub.puzzlehud.PuzzleHudConfig::load,
-                com.killer560.hub.reparty.RepartyConfig::load,
-                com.killer560.hub.splittimers.WatcherHelperConfig::load,
-                com.killer560.hub.dungeonqol.DungeonQolConfig::load,
-                com.killer560.hub.carrytracker.CarryTrackerConfig::load,
+                on("carrytracker", () -> com.killer560.hub.carrytracker.CarryTrackerConfig.load()),
                 com.killer560.hub.runsummary.RunSummaryConfig::load,
-                com.killer560.hub.runstats.RunStatsConfig::load,
-                com.killer560.hub.teammates.TeammatesConfig::load,
-                com.killer560.hub.ragaxe.RagAxeConfig::load,
-                com.killer560.hub.thorn.ThornConfig::load,
-                com.killer560.hub.witherdragons.WitherDragonsConfig::load,
-                com.killer560.hub.scorecalc.ScoreCalculatorConfig::load,
-                com.killer560.hub.translate.TranslateConfig::load,
-                // Own file and enabled switch, and no *Config class for the blank profile's walk to find.
-                com.killer560.hub.autotrap.AutoTrap::load,
                 // Each wrote their files, and the next save put the old in-memory values back.
-                com.killer560.hub.modusers.ModUserConfig::load,
-                com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load,
                 // Each read its file once per session or was never listed, so a profile's value stayed until a restart and the next save wrote the old one back.
-                com.killer560.hub.streamer.StreamerMode::reload,
+        };
+    }
+
+    /** {@code load} when module {@code id} is in the jar; a lambda, so the class is only touched then. */
+    private static Runnable on(String id, Runnable load) {
+        return () -> {
+            if (com.killer560.hub.modules.Modules.installed(id)) {
+                load.run();
+            }
         };
     }
 
     /** Derived runtime state not re-read from config on its own; {@code window} false leaves the real window alone (the blank profile's temporary reloads). */
     private static int refreshDerivedState() {
-        int failed = com.killer560.hub.modules.Modules.installed("legacy")
-                ? run(legacyRefreshers(), "A feature failed to refresh after applying a profile") : 0;
+        int failed = run(featureRefreshers(), "A feature failed to refresh after applying a profile");
         return failed + com.killer560.hub.modules.Modules.runDerived();
     }
 
-    private static Runnable[] legacyRefreshers() {
+    private static Runnable[] featureRefreshers() {
         return new Runnable[]{
                 // Data a profile carries (ProfileData) that a feature holds in memory: re-read it from disk.
                 // Shared content: re-read only when the profile selects another file.
-                com.killer560.hub.dungeonextras.BreakerAuraStore::reloadIfSwitched,
+                on("lib-auto", () -> com.killer560.hub.dungeonextras.BreakerAuraStore.reloadIfSwitched()),
                 // The Dungeon Map's own checkmark sprites (killer560smod-livemap-checkmarks).
-                com.killer560.hub.livemap.MapMarks::reloadUserSprites,
+                on("livemap", () -> com.killer560.hub.livemap.MapMarks.reloadUserSprites()),
         };
     }
 
@@ -1110,24 +1007,30 @@ public final class ProfileManager {
     private static String lastSyncedProfile;
     private static java.util.concurrent.ScheduledExecutorService autoSaveExecutor;
 
+    /** Re-reads of a module's shared-content stores, run after the shared-content merge. */
+    public static final List<Runnable> SHARED_STORES = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     /** Starts the auto-save / import poll. Call once from client init. */
     public static synchronized void startBackgroundTasks() {
         if (autoSaveExecutor != null) return;
         // Once per instance (a marker file after): every profile's old copy of shared content joins the live files, and
         // the stores that may already hold the old live copy read again.
-        if (SharedContent.mergeOnce(PROFILES_DIR) > 0 && com.killer560.hub.modules.Modules.installed("legacy")) {
+        if (SharedContent.mergeOnce(PROFILES_DIR) > 0) {
             runOnClientThread(() -> {
-                for (Runnable r : new Runnable[]{com.killer560.hub.ap3.Ap3Store::reload,
-                        com.killer560.hub.dungeonextras.BreakerAuraStore::reload,
-                        com.killer560.hub.invsort.InventoryLayoutStore::reload,
-                        com.killer560.hub.autoroutes.RouteStore::reload,
+                List<Runnable> stores = new ArrayList<>(SHARED_STORES);
+                stores.addAll(List.<Runnable>of(
+                        on("lib-auto", () -> com.killer560.hub.dungeonextras.BreakerAuraStore.reload()),
+                        () -> {
+                            if (com.killer560.hub.modules.Modules.installed("autoroutes")) com.killer560.hub.autoroutes.RouteStore.reload();
+                        },
                         () -> {
                             if (com.killer560.hub.modules.Modules.installed("routes")) {
                                 com.killer560.hub.routes.RouteStore.load();
                             }
                         },
-                        com.killer560.hub.etherwarp.EtherwarpWaypointsStore::load,
-                        com.killer560.hub.livemap.MapMarks::reloadUserSprites}) {
+                        on("etherwarp", () -> com.killer560.hub.etherwarp.EtherwarpWaypointsStore.load()),
+                        on("livemap", () -> com.killer560.hub.livemap.MapMarks.reloadUserSprites())));
+                for (Runnable r : stores) {
                     try {
                         r.run();
                     } catch (Throwable t) {

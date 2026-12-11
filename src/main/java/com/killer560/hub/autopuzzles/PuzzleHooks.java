@@ -17,7 +17,6 @@ public final class PuzzleHooks {
     public static volatile Predicate<String> workingOn = p -> false;
     public static volatile Supplier<String> what = () -> "";
     public static volatile Consumer<String> note = tag -> { };
-    public static volatile Consumer<String> simFailed = room -> { };
     public static volatile Runnable boulderPosition = () -> { };
     public static volatile Consumer<ClientboundSoundPacket> beamsSound = p -> { };
 

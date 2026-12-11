@@ -1,0 +1,31 @@
+{
+  "id": "leapmenu",
+  "name": "Leap Menu",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "leapmenu",
+      "spiritleap",
+      "leapmessage"
+    ],
+    "classes": [
+      "gui/tab/LeapMenuTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/leapmenu/**"
+  ],
+  "entry": "com.killer560.hub.leapmenu.LeapMenuModule",
+  "requires": [
+    "core",
+    "fastleap",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "livemap"
+  ]
+}

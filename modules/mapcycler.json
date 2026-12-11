@@ -16,7 +16,10 @@
   },
   "requires": [
     "core",
-    "legacy"
+    "creationcooldown",
+    "instaclearwarning",
+    "scorecalc",
+    "lib-dungeon"
   ],
   "entry": "com.killer560.hub.mapcycler.MapCyclerModule"
 }

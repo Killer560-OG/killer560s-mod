@@ -271,7 +271,7 @@ public final class InventorySearchFeature {
      * has already translated by leftPos/topPos). Public for the testkit.
      */
     public static void drawSlotHighlight(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
-        if (com.killer560.hub.bazaar.BazaarReskin.isHiding(screen) || com.killer560.hub.auction.ah.AhReskin.isHiding(screen)) {
+        if ((com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.bazaar.BazaarReskin.isHiding(screen)) || (com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.auction.ah.AhReskin.isHiding(screen))) {
             return;
         }
         if (!slotMatches(slot.getItem())) {
@@ -357,9 +357,10 @@ public final class InventorySearchFeature {
         if (!InventorySearchConfig.getInstance().isEnabled() && !ItemBrowserConfig.getInstance().isEnabled()) {
             return false;
         }
-        return !com.killer560.hub.bazaar.BazaarReskin.isHiding(screen)
-                && !com.killer560.hub.auction.ah.AhReskin.isHiding(screen)
-                && !com.killer560.hub.spiritleap.SpiritLeapOverlayFeature.isHiding(screen)
+        return !(com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.bazaar.BazaarReskin.isHiding(screen))
+                && !(com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.auction.ah.AhReskin.isHiding(screen))
+                && !(com.killer560.hub.modules.Modules.installed("leapmenu")
+                && com.killer560.hub.spiritleap.SpiritLeapOverlayFeature.isHiding(screen))
                 && !com.killer560.hub.terminals.TerminalSolverFeature.isCustomGuiActive();
     }
 

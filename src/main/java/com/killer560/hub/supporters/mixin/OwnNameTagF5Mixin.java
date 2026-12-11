@@ -27,7 +27,7 @@ public abstract class OwnNameTagF5Mixin {
             return false;
         }
         // Your own song or lyric line hangs over the name, so it shows while one is up even with the setting off.
-        return SupportersConfig.getInstance().isOwnNameInF5() || (com.killer560.hub.modules.Modules.installed("legacy")
+        return SupportersConfig.getInstance().isOwnNameInF5() || (com.killer560.hub.modules.Modules.installed("spotify")
                 && com.killer560.hub.spotify.SongTagDraw.hasOwnLine());
     }
 }

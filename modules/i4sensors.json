@@ -1,0 +1,26 @@
+{
+  "id": "i4sensors",
+  "name": "i4 Sensors and Auto i4",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "i4sensors"
+    ],
+    "classes": [
+      "gui/tab/I4SensorsTab",
+      "gui/tab/AutoI4Tab"
+    ]
+  },
+  "requires": [
+    "core",
+    "maskinvincibility",
+    "fastleap",
+    "lib-dungeon",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.i4sensors.I4SensorsModule"
+}

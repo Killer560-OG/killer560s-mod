@@ -1,5 +1,6 @@
 package com.killer560.hub.dungeonalerts;
 
+import com.killer560.hub.util.SoundChoice;
 import com.killer560.hub.compat.McPackets;
 import com.killer560.hub.secrets.DungeonState;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -32,57 +33,13 @@ import java.util.function.Supplier;
  */
 public final class SecretSound {
 
-    public enum SoundChoice {
-        EXPERIENCE_ORB("Experience Orb", () -> SoundEvents.EXPERIENCE_ORB_PICKUP),
-        PLING("Note Pling", () -> SoundEvents.NOTE_BLOCK_PLING.value()),
-        HARP("Note Harp", () -> SoundEvents.NOTE_BLOCK_HARP.value()),
-        BELL("Note Bell", () -> SoundEvents.NOTE_BLOCK_BELL.value()),
-        CHIME("Note Chime", () -> SoundEvents.NOTE_BLOCK_CHIME.value()),
-        AMETHYST("Amethyst Chime", () -> SoundEvents.AMETHYST_BLOCK_CHIME),
-        LEVEL_UP("Level Up", () -> SoundEvents.PLAYER_LEVELUP),
-        ARROW_HIT("Arrow Hit", () -> SoundEvents.ARROW_HIT_PLAYER),
-        ITEM_PICKUP("Item Pickup", () -> SoundEvents.ITEM_PICKUP),
-        VILLAGER_YES("Villager Yes", () -> SoundEvents.VILLAGER_YES),
-        ANVIL("Anvil Land", () -> SoundEvents.ANVIL_LAND),
-        BLAZE_HURT("Blaze Hurt", () -> SoundEvents.BLAZE_HURT);
-
-        public final String label;
-        private final Supplier<SoundEvent> sound;
-
-        SoundChoice(String label, Supplier<SoundEvent> sound) {
-            this.label = label;
-            this.sound = sound;
-        }
-
-        public SoundEvent sound() {
-            return sound.get();
-        }
-
-        public static SoundChoice byName(String name) {
-            for (SoundChoice c : values()) {
-                if (c.name().equals(name)) {
-                    return c;
-                }
-            }
-            return EXPERIENCE_ORB;
-        }
-    }
-
     enum SecretType { CHEST, LEVER, WITHER_ESSENCE, REDSTONE_KEY, BAT, ITEM }
 
     private static final Set<String> WITHER_ESSENCE = Set.of("2865274b-3097-394e-8149-ec629c72d850", "e0f3e929-869e-3dca-9504-54c666ee6f23");
     private static final Set<String> REDSTONE_KEY = Set.of("fed95410-aba1-39df-9b95-1d4f361eb66e");
-    private static final List<String> DUNGEON_ITEM_DROPS = List.of(
-            "Health Potion VIII Splash Potion", "Healing Potion 8 Splash Potion",
-            "Healing Potion VIII Splash Potion", "Healing VIII Splash Potion",
-            "Healing 8 Splash Potion", "Decoy", "Inflatable Jerry", "Spirit Leap",
-            "Trap", "Training Weights", "Defuse Kit", "Dungeon Chest Key",
-            "Treasure Talisman", "Revive Stone", "Architect's First Draft",
-            "Secret Dye", "Candycomb");
 
-    /** Whether an item with this (formatting-stripped) name is one of the dungeon secret item drops. */
     public static boolean isDungeonItemDrop(String name) {
-        return name != null && DUNGEON_ITEM_DROPS.contains(name);
+        return com.killer560.hub.dungeon.SecretDrops.isDungeonItemDrop(name);
     }
 
     private static long lastChestMs = System.currentTimeMillis();
@@ -218,7 +175,7 @@ public final class SecretSound {
             return; // cheap test first: most removed items are far away, and the name below builds a string
         }
         String name = ChatFormatting.stripFormatting(item.getItem().getHoverName().getString());
-        if (name == null || !DUNGEON_ITEM_DROPS.contains(name)) {
+        if (name == null || !com.killer560.hub.dungeon.SecretDrops.NAMES.contains(name)) {
             return;
         }
         LOGGER.info("[SecretSound] secret item: " + name);

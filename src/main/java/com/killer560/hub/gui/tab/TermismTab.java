@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 
-/** Opens {@link TermismMenuScreen}, the practice mode. {@code /termism} (registered in Killer560ModClient) opens the same screen directly. */
+/** Opens {@link TermismMenuScreen}, the practice mode. {@code /termism} (registered in ModBoot) opens the same screen directly. */
 public class TermismTab extends BaseTab {
 
     public TermismTab() {

@@ -1,0 +1,23 @@
+{
+  "id": "modchat",
+  "name": "Mod Chat",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "gui/tab/ModChatTab",
+      "modchat/ModChatModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/modchat/**"
+  ],
+  "entry": "com.killer560.hub.modchat.ModChatModule",
+  "requires": [
+    "core",
+    "lib-social"
+  ]
+}

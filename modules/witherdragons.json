@@ -1,0 +1,35 @@
+{
+  "id": "witherdragons",
+  "name": "Wither Dragons and King Relics",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "witherdragons/KingRelic",
+      "witherdragons/KingRelicsFeature",
+      "witherdragons/RelicHelpersConfig",
+      "witherdragons/RelicHelpersFeature",
+      "witherdragons/WitherDragonsConfig",
+      "witherdragons/WitherDragonsFeature",
+      "witherdragons/WitherDragonsModule",
+      "gui/tab/WitherDragonsTab",
+      "gui/tab/RelicHelpersTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/witherdragons/**"
+  ],
+  "entry": "com.killer560.hub.witherdragons.WitherDragonsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement",
+    "splittimers",
+    "bosshealth",
+    "lib-auto"
+  ]
+}

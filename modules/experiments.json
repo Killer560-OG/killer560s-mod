@@ -1,0 +1,26 @@
+{
+  "id": "experiments",
+  "name": "Experiments and Auto Experiments",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "experiments"
+    ],
+    "classes": [
+      "gui/profit/ExperimentsProfitScreen",
+      "gui/tab/ExperimentsTab",
+      "gui/tab/AutoExperimentsTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "croesus",
+    "lib-items",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.experiments.ExperimentsModule"
+}

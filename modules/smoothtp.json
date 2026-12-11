@@ -20,6 +20,6 @@
   "entry": "com.killer560.hub.smoothtp.SmoothTpModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-movement"
   ]
 }

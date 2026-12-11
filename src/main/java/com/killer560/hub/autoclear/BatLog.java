@@ -267,7 +267,8 @@ public final class BatLog {
     private static Entity nearestToLook(Minecraft client, LocalPlayer player, Vec3 eye, Vec3 look) {
         Entity best = null;
         double bestAngle = TARGET_CONE_DEG;
-        List<Entity> starred = MobEspFeature.starredMobs(client);
+        List<Entity> starred = com.killer560.hub.modules.Modules.installed("mobesp")
+                ? MobEspFeature.starredMobs(client) : List.of();
         for (int pass = 0; pass < 2 && best == null; pass++) {
             Iterable<Entity> pool = pass == 0 ? starred
                     : client.level.getEntities(player, new AABB(eye, eye).inflate(TARGET_RANGE),

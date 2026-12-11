@@ -1,0 +1,30 @@
+{
+  "id": "invsort",
+  "name": "Inventory Sorter",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "invsort"
+    ],
+    "classes": [
+      "gui/tab/InventorySorterTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/invsort/**"
+  ],
+  "entry": "com.killer560.hub.invsort.InvSortModule",
+  "requires": [
+    "core",
+    "loadoutkeybinds",
+    "slotbinds",
+    "autosell",
+    "lib-items",
+    "lib-inventory",
+    "lib-auto"
+  ]
+}

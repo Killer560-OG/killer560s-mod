@@ -19,7 +19,6 @@
   ],
   "entry": "com.killer560.hub.autojoinskyblock.AutoJoinSkyblockModule",
   "requires": [
-    "core",
-    "legacy"
+    "core"
   ]
 }

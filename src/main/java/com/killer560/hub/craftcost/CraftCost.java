@@ -4,7 +4,7 @@ import com.killer560.hub.clicksound.ClickSounds;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.croesus.DungeonChestValuer;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
 import com.killer560.hub.pricetooltip.ItemKeys;
@@ -218,7 +218,7 @@ public final class CraftCost {
 
     /** Remembers a click on a grid ingredient and how many of it this menu needs, for the recipe it may open. */
     private static void noteIngredientClick(AbstractContainerScreen<?> screen) {
-        Slot hov = ((com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor) screen).killer560smod$getHoveredSlot();
+        Slot hov = ((com.killer560.hub.util.mixin.AbstractContainerScreenAccessor) screen).killer560smod$getHoveredSlot();
         int at = hov == null || !hov.hasItem() || layout.rows().isEmpty() ? -1 : screen.getMenu().slots.indexOf(hov);
         String id = at < 0 || java.util.Arrays.stream(GRID).noneMatch(g -> g == at) ? null : id(hov.getItem());
         if (id != null) {

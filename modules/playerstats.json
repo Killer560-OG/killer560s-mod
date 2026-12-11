@@ -23,7 +23,6 @@
     "lib-dungeon",
     "lib-social",
     "lib-movement",
-    "legacy",
     "scoreboard"
   ],
   "optional": [

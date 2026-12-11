@@ -34,7 +34,39 @@ public class HomeMainTab extends BaseTab implements KeyCaptureTab {
         List<AbstractWidget> at(int slot, int x, int y, int width);
     }
 
-    public static Rows rows = (slot, x, y, width) -> List.of();
+    public static Rows rows = HomeMainTab::coreRows;
+
+    private static List<AbstractWidget> coreRows(int slot, int x, int y, int width) {
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        return switch (slot) {
+            case 0 -> List.of(SettingsButtonWidget.builder(updateNotifyText(), btn -> {
+                        var ucfg = com.killer560.hub.updatecheck.UpdateCheckConfig.getInstance();
+                        ucfg.setNotifyOnStart(!ucfg.isNotifyOnStart());
+                        ucfg.save();
+                        btn.setMessage(updateNotifyText());
+                    }).bounds(x, y, width, 20).build());
+            // Themed Main Menu switch (also Menu Theme's Main Menu section).
+            case 1 -> {
+                var themed = UiHooks.mainMenu.themedSwitch(x, y, width);
+                yield themed == null ? List.<AbstractWidget>of() : List.of(themed);
+            }
+            default -> List.of(
+                    // The first-launch tour again.
+                    SettingsButtonWidget.builder(Component.literal("Replay Intro"), btn ->
+                                    com.killer560.hub.intro.IntroLauncher.replay(com.killer560.hub.compat.McCompat.screen(mc)))
+                            .bounds(x, y, width, 20).build(),
+                    // What's New also opens from here, so it is reachable with the custom title screen off.
+                    SettingsButtonWidget.builder(Component.literal("What's New"), btn ->
+                                    com.killer560.hub.compat.McCompat.setScreen(mc,
+                                            new com.killer560.hub.whatsnew.WhatsNewScreen(com.killer560.hub.compat.McCompat.screen(mc))))
+                            .bounds(x, y + 26, width, 20).build());
+        };
+    }
+
+    private static Component updateNotifyText() {
+        return Component.literal("Notify Me Of Updates: "
+                + (com.killer560.hub.updatecheck.UpdateCheckConfig.getInstance().isNotifyOnStart() ? "§aON" : "§cOFF"));
+    }
 
     private static int addRows(List<AbstractWidget> widgets, int slot, int x, int y, int width) {
         List<AbstractWidget> extra = rows.at(slot, x, y, width);

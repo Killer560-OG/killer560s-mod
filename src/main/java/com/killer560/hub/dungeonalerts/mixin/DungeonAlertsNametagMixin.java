@@ -19,6 +19,7 @@ public abstract class DungeonAlertsNametagMixin {
     @ModifyReturnValue(method = "shouldShowName(Lnet/minecraft/world/entity/Avatar;D)Z", at = @At("RETURN"),
             require = 0)
     private boolean killer560smod$classColorHideVanillaTag(boolean original, Avatar entity, double distanceSq) {
-        return original && !(entity instanceof Player p && ClassColors.replacesVanillaNametag(p));
+        return original && !(entity instanceof Player p && com.killer560.hub.modules.Modules.installed("dungeonalerts")
+                && ClassColors.replacesVanillaNametag(p));
     }
 }

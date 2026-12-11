@@ -1,0 +1,34 @@
+{
+  "id": "autoroutes",
+  "name": "Auto Routes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autoroutes",
+      "autotrap"
+    ],
+    "classes": [
+      "gui/tab/AutoRoutesTab",
+      "gui/tab/AutoTrapTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/autotrap/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "secretwaypoints",
+    "livemap",
+    "lib-auto",
+    "secrets"
+  ],
+  "entry": "com.killer560.hub.autoroutes.AutoRoutesModule"
+}

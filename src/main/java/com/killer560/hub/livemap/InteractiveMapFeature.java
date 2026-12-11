@@ -249,7 +249,7 @@ public final class InteractiveMapFeature {
             ModChat.send(CHAT, ModChat.bad("That room is unknown"));
             return;
         }
-        if (com.killer560.hub.autoroutes.AutoRoutesFeature.onMapRoomClicked(layout, room)) {
+        if (com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.AutoRoutesFeature.onMapRoomClicked(layout, room)) {
             return;
         }
         AutoClearUtils.pathToSpot(layout, room, tile, x, z);
@@ -267,7 +267,7 @@ public final class InteractiveMapFeature {
 
     /** The double-press action: this room's Auto Routes START node, or the room's own spot when it has none. */
     private static void startNodeGoal(DungeonLayout layout, int room, int tile) {
-        if (com.killer560.hub.autoroutes.AutoRoutesFeature.warpToStartNode(layout, room)) {
+        if (com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.AutoRoutesFeature.warpToStartNode(layout, room)) {
             return;
         }
         // Auto Routes is the only place this mod stores "where a secret route for this room begins", so a room
@@ -318,7 +318,9 @@ public final class InteractiveMapFeature {
         // this is the one place the precedence has to be stated - before the goal runs, and before the decision
         // below about whether it can run now, since a route left playing would steer against either answer.
         // No setting: he asked for the map to win.
-        com.killer560.hub.autoroutes.AutoRoutesFeature.cancelForInteractiveMap("Interactive Map");
+        if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
+            com.killer560.hub.autoroutes.AutoRoutesFeature.cancelForInteractiveMap("Interactive Map");
+        }
         boolean busy = ClearExecutor.isBusy() || pendingGoal != null;
         if (!busy) {
             DungeonLayout layout = DungeonLayout.capture();
@@ -390,7 +392,7 @@ public final class InteractiveMapFeature {
             ModChat.send(CHAT, ModChat.bad("That room is unknown"));
             return;
         }
-        if (com.killer560.hub.autoroutes.AutoRoutesFeature.onMapRoomClicked(layout, room)) {
+        if (com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.AutoRoutesFeature.onMapRoomClicked(layout, room)) {
             return;
         }
         AutoClearUtils.pathToRoom(layout, room, tile, 0);
@@ -522,7 +524,7 @@ public final class InteractiveMapFeature {
 
         List<String> party = PartyTracker.teammates();
         Map<String, Player> entities = new HashMap<>();
-        for (Player p : LeapMenuFeature.currentPartyMembers()) {
+        for (Player p : com.killer560.hub.leapmenu.PartyTracker.playersHere()) {
             if (isTeammate(p, party)) {
                 entities.put(p.getGameProfile().name().toLowerCase(Locale.US), p);
             }

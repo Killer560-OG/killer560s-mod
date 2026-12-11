@@ -1006,8 +1006,8 @@ public final class ClearExecutor {
             // autopilot-prerun-1126: on the start's own tick the map is in hand while the bricks still stand (the barriers
             // come a tick later), and the first trip planned in that world found nothing and failed (11 ticks lost after
             // the gate opened). Bricks in the doorway itself are the gate too.
-            boolean brickGate = map && (com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, c).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
-                    || com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, c.above()).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS));
+            boolean brickGate = map && (com.killer560.hub.livemap.LiveMapFeature.realBlock.apply(client.level, c).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
+                    || com.killer560.hub.livemap.LiveMapFeature.realBlock.apply(client.level, c.above()).is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS));
             if (map && !barrierGate && !brickGate) {
                 continue;
             }
@@ -1016,7 +1016,7 @@ public final class ClearExecutor {
                 for (int dz = -3; dz <= 3; dz++) {
                     for (int dy = -2; dy <= 5; dy++) {
                         m.set(c.getX() + dx, c.getY() + dy, c.getZ() + dz);
-                        net.minecraft.world.level.block.state.BlockState st = com.killer560.hub.doorhelpers.ClearWitherDoors.real(client.level, m);
+                        net.minecraft.world.level.block.state.BlockState st = com.killer560.hub.livemap.LiveMapFeature.realBlock.apply(client.level, m);
                         if ((!map || brickGate) && st.is(net.minecraft.world.level.block.Blocks.INFESTED_CHISELED_STONE_BRICKS)
                                 || barrierGate && st.is(net.minecraft.world.level.block.Blocks.BARRIER)) {
                             out.add(m.immutable());
@@ -2223,7 +2223,7 @@ public final class ClearExecutor {
         lateSearchStart();
         hasSwappedThisTick = swappedOnTick == clientTicks;
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED
-                && !com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isChargedChain()
+                && !(com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isChargedChain())
                 && (nodes != null && !nodes.isEmpty() || issued.size() > confirmed)) {
             // A path's warps are going out or in flight: nothing of it waits behind Blink Charge's answers.
             com.killer560.hub.blink.BlinkCharge.noteRoute("Interactive Map");
@@ -2694,7 +2694,7 @@ public final class ClearExecutor {
             }
             if (match >= 0) {
                 if (match == issued.size() - 1) {
-                    com.killer560.hub.autoroutes.RouteExecutor.noteLandingTicks((int) (clientTicks - lastIssueTick));
+                    WarpPace.noteLandingTicks((int) (clientTicks - lastIssueTick));
                 }
                 confirmed = match + 1;
                 lastGood = issued.get(match);
@@ -2724,11 +2724,11 @@ public final class ClearExecutor {
         }
         // A server stall since the last progress is not the warp failing: the deadline grows by the stall (0 when
         // the server keeps time, so the normal case is exactly STALL_TICKS). A warp in flight with no answer is judged
-        // lost by RouteExecutor's ring (RouteExecutor.lostWarpTicks: the slowest recent landing + 3): Hypixel never answers a use it dropped, and
+        // lost by WarpPace's ring (WarpPace.lostWarpTicks: the slowest recent landing + 3): Hypixel never answers a use it dropped, and
         // the old 20 ticks idled a whole second per lost warp (his acslow-1121 log, door 81).
         // A hop still held (his clicks go first) has not been sent, so it is never judged lost nor banned.
         boolean inFlight = confirmed < sentHops();
-        int deadline = inFlight ? com.killer560.hub.autoroutes.RouteExecutor.lostWarpTicks() : STALL_TICKS;
+        int deadline = inFlight ? WarpPace.lostWarpTicks() : STALL_TICKS;
         // No mana: the hop waits for it unsent (doInteract) and the server refuses one already sent, so neither is a warp
         // that "never landed": the clock stands still while a hop is held, and a refused one is not banned (pipesnoland-1202:
         // 12-01 23:00 Pipes, four plans from the same spot each timed out, banned its first hop and ended in "no etherwarp path").
@@ -3251,7 +3251,7 @@ public final class ClearExecutor {
             pendingHeldTicks++;
             return;
         }
-        if (com.killer560.hub.autoroutes.RouteExecutor.clickGapPending(player)) {
+        if (com.killer560.hub.util.ClickGap.pending(player)) {
             waitReason = "the click-gap (a block click with this item went under two ticks ago)";
             pendingHeldTicks++;
             // The server hears the hop's look during the gap, so no extra tick is spent on the turn after it. Not under a
@@ -3371,7 +3371,8 @@ public final class ClearExecutor {
      * Map (its presses, Go + Secret, Auto Blood Rush, Auto Routes' Go To and start-node trips, puzzle walk-ins).
      */
     static com.killer560.hub.zpew.ZpewSource hopSource() {
-        if (com.killer560.hub.pathfinding.EtherwarpHopper.owns(activeNode)) {
+        if (com.killer560.hub.modules.Modules.installed("pathfinding")
+                && com.killer560.hub.pathfinding.EtherwarpHopper.owns(activeNode)) {
             return com.killer560.hub.zpew.ZpewSource.PATHFINDING;
         }
         if (Activities.isRunning("autosecret")) {

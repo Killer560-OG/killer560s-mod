@@ -1,0 +1,28 @@
+{
+  "id": "spotify",
+  "name": "Spotify",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "spotify"
+    ],
+    "classes": [
+      "gui/tab/SpotifyF5Rows",
+      "gui/tab/SpotifyTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/spotify/**"
+  ],
+  "entry": "com.killer560.hub.spotify.SpotifyModule",
+  "requires": [
+    "core",
+    "cosmetics",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

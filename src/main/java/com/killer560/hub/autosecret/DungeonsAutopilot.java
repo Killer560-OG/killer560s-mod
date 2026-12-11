@@ -10,7 +10,6 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.witherdoors.WitherDoorsFeature;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
@@ -124,7 +123,7 @@ public final class DungeonsAutopilot {
     }
 
     private static boolean runGoing() {
-        return DungeonState.isInDungeon() && !DungeonModel.isInBoss() && WitherDoorsFeature.runStarted();
+        return DungeonState.isInDungeon() && !DungeonModel.isInBoss() && com.killer560.hub.autoclear.ClearHooks.runStarted();
     }
 
     private static void stop(String why) {

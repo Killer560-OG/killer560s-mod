@@ -1,0 +1,22 @@
+{
+  "id": "terminatorclicker",
+  "name": "Terminator Clicker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "terminatorclicker"
+    ],
+    "classes": [
+      "gui/tab/TerminatorClickerTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.terminatorclicker.TerminatorClickerModule"
+}

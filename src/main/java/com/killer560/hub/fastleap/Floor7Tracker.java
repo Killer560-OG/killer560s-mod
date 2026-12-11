@@ -366,4 +366,28 @@ public final class Floor7Tracker {
     private static boolean in(double v, double min, double max) {
         return v >= min && v <= max;
     }
+
+    /**
+     * The boss phase you are in: chat-driven first; when no boss dialogue has been heard yet this world (a mid-run
+     * rejoin; p3sim before its Maxor line) the position-based phase is used. UNKNOWN outside the F7/M7 boss.
+     */
+    public static Phase currentPhase() {
+        if (!inF7Boss()) {
+            return Phase.UNKNOWN;
+        }
+        Phase chat = getPhase();
+        return chat != Phase.UNKNOWN ? chat : getPhaseAt();
+    }
+
+    /** The P3 section you are standing in (1-5), position first, else the chat-tracked stage; 0 when unknown or not P3. */
+    public static int currentSectionNumber() {
+        if (currentPhase() != Phase.P3) {
+            return 0;
+        }
+        Stage at = getStageAt();
+        if (at == Stage.UNKNOWN) {
+            at = getStage();
+        }
+        return at.number;
+    }
 }

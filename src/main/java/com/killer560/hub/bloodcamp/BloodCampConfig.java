@@ -81,8 +81,8 @@ public final class BloodCampConfig {
     private boolean countdownStartSound = true;
     private boolean killSound = true;
     /** Two different default sounds: "a mob is on its way" versus "hit it now". */
-    private String countdownStartSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING.name();
-    private String killSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.ARROW_HIT.name();
+    private String countdownStartSoundId = com.killer560.hub.util.SoundChoice.PLING.name();
+    private String killSoundId = com.killer560.hub.util.SoundChoice.ARROW_HIT.name();
     private float soundVolume = DEFAULT_SOUND_VOLUME;
     /** Auto Blood Camp acts only while his dungeon class is Mage. Cheat. */
     private boolean mageOnly = false;
@@ -464,13 +464,13 @@ public final class BloodCampConfig {
         this.killSound = killSound;
     }
 
-    /** A {@link com.killer560.hub.dungeonalerts.SecretSound.SoundChoice} name. */
+    /** A {@link com.killer560.hub.util.SoundChoice} name. */
     public String getCountdownStartSoundId() {
         return countdownStartSoundId;
     }
 
     public void setCountdownStartSoundId(String id) {
-        this.countdownStartSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(id).name();
+        this.countdownStartSoundId = com.killer560.hub.util.SoundChoice.byName(id).name();
     }
 
     public String getKillSoundId() {
@@ -478,7 +478,7 @@ public final class BloodCampConfig {
     }
 
     public void setKillSoundId(String id) {
-        this.killSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(id).name();
+        this.killSoundId = com.killer560.hub.util.SoundChoice.byName(id).name();
     }
 
     public float getSoundVolume() {

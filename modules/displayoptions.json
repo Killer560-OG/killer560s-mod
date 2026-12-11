@@ -1,0 +1,24 @@
+{
+  "id": "displayoptions",
+  "name": "Display Options",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "fullbright",
+      "nofire",
+      "tabtop"
+    ],
+    "classes": [
+      "gui/tab/DisplayOptionsTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "windowlayout"
+  ],
+  "entry": "com.killer560.hub.tabtop.DisplayOptionsModule"
+}

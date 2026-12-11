@@ -23,6 +23,7 @@ public final class ModuleContext {
     private final String id;
     private boolean open = true;
     final Map<String, List<Supplier<BaseTab>>> cards = new LinkedHashMap<>();
+    final Map<Integer, Supplier<BaseTab>> homeCards = new LinkedHashMap<>();
     final List<Runnable> configs = new ArrayList<>();
     final List<Runnable> derived = new ArrayList<>();
     private final Map<String, String> tooltips = new LinkedHashMap<>();
@@ -99,6 +100,13 @@ public final class ModuleContext {
         cards.computeIfAbsent(category, k -> new ArrayList<>()).add(tab);
     }
 
+    /** A card on Home at {@code slot} (HomeTab lists every position). */
+    public void homeCard(int slot, Supplier<BaseTab> tab) {
+        if (ok()) {
+            homeCards.put(slot, tab);
+        }
+    }
+
     /** A config's {@code load()}, run when a profile is applied (what ProfileManager.reloadConfigsOnly does for core's list). */
     public void config(Runnable load) {
         if (ok()) {
@@ -160,6 +168,15 @@ public final class ModuleContext {
     public void activity(String activityId, BooleanSupplier busy, Runnable stop) {
         if (ok()) {
             Activities.register(activityId, busy, stop);
+            activities.add(activityId);
+        }
+    }
+
+    /** The same for one that also holds his movement keys and has a name for chat lines. */
+    public void activity(String activityId, BooleanSupplier busy, BooleanSupplier driving,
+                         java.util.function.Supplier<String> label, Consumer<String> stop) {
+        if (ok()) {
+            Activities.register(activityId, busy, driving, label, stop);
             activities.add(activityId);
         }
     }

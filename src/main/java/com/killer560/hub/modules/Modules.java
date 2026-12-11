@@ -24,8 +24,8 @@ public final class Modules {
 
     static final Logger LOGGER = ModLog.get("killer560smod-modules");
     public static final String ENTRYPOINT = "killer560smod:module";
-    /** The two modules that always exist: core, and legacy (everything not yet moved into its own module). */
-    private static final List<String> BUILT_IN = List.of("core", "legacy");
+    /** The module that always exists. */
+    private static final List<String> BUILT_IN = List.of("core");
 
     private static final List<ModuleContext> LOADED = new CopyOnWriteArrayList<>();
     /** Set once the boot entrypoints ran; a later register/unregister rebuilds the menu (client thread). */
@@ -115,7 +115,19 @@ public final class Modules {
     }
 
     public static boolean register(String id, ModModule module) {
+        INSTANCES.put(id, module);
         return add(id, module::register);
+    }
+
+    /** Registered entry objects by id, for {@link #at}. */
+    private static final Map<String, ModModule> INSTANCES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Runs module {@code id}'s {@link ModModule#at} step {@code point} when it is registered (a no-op otherwise). */
+    public static void at(String id, String point) {
+        ModModule m = INSTANCES.get(id);
+        if (m != null && present(id)) {
+            FeatureGuard.module(id + "." + point, () -> m.at(point));
+        }
     }
 
     /** Runs {@code body} against a fresh context. Replaces an earlier registration of the same id. */
@@ -174,6 +186,19 @@ public final class Modules {
             }
         }
         return out;
+    }
+
+    /** Home's cards from modules, by position (HomeTab lists core's). */
+    public static void homeCards(Map<Integer, BaseTab> out) {
+        for (ModuleContext c : LOADED) {
+            c.homeCards.forEach((slot, tab) -> {
+                try {
+                    out.put(slot, tab.get());
+                } catch (Throwable t) {
+                    LOGGER.error("[{}] Home card failed to build", c.id(), t);
+                }
+            });
+        }
     }
 
     /** Runs the contributed config loaders (profile apply); returns how many threw. */

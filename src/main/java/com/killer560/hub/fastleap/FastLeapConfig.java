@@ -23,6 +23,8 @@ import java.util.Map;
  */
 public final class FastLeapConfig {
 
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-fastleap");
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-fastleap.json");
@@ -294,7 +296,7 @@ public final class FastLeapConfig {
                 cfg.useClassTargets = obj.has("useClassTargets") ? bool(obj, "useClassTargets", false)
                         : cfg.classTargetCount() > 0;
             } catch (Exception e) {
-                FastLeapFeature.LOGGER.warn("[FastLeap] Failed to read {} - using defaults", CONFIG_PATH, e);
+                LOGGER.warn("[FastLeap] Failed to read {} - using defaults", CONFIG_PATH, e);
                 cfg = new FastLeapConfig();
             }
         }
@@ -354,7 +356,7 @@ public final class FastLeapConfig {
             obj.add("targets", t);
             Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
         } catch (Exception e) {
-            FastLeapFeature.LOGGER.warn("[FastLeap] Failed to save {}", CONFIG_PATH, e);
+            LOGGER.warn("[FastLeap] Failed to save {}", CONFIG_PATH, e);
         }
     }
 
@@ -475,7 +477,7 @@ public final class FastLeapConfig {
             }
         }
         if (changed > 0) {
-            FastLeapFeature.LOGGER.info("[FastLeap] {} leap target(s) saved by player name were turned into classes (or emptied)", changed);
+            LOGGER.info("[FastLeap] {} leap target(s) saved by player name were turned into classes (or emptied)", changed);
         }
     }
 

@@ -1,6 +1,5 @@
 package com.killer560.hub.powdermining;
 
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -40,7 +39,7 @@ public final class PowderBreakSound {
 
     /** The Test button. */
     public static void play(PowderMiningConfig cfg) {
-        DungeonAlertsFeature.playSound(cfg.getBreakSoundChoice().sound(), cfg.getBreakSoundVolume(),
+        com.killer560.hub.util.Alerts.playSound(cfg.getBreakSoundChoice().sound(), cfg.getBreakSoundVolume(),
                 cfg.getBreakSoundPitch());
     }
 }

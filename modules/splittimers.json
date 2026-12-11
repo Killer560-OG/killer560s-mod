@@ -1,0 +1,29 @@
+{
+  "id": "splittimers",
+  "name": "Split Timers, Terminal Timers and Watcher Helper",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "splittimers"
+    ],
+    "classes": [
+      "gui/tab/SplitTimersTab",
+      "gui/tab/TerminalTimersTab",
+      "gui/tab/WatcherHelperTab",
+      "gui/tab/BloodRushSplitsRows"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/splittimers/**"
+  ],
+  "entry": "com.killer560.hub.splittimers.SplitTimersModule",
+  "requires": [
+    "core",
+    "terminals",
+    "lib-dungeon"
+  ]
+}

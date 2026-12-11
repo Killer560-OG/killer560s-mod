@@ -1419,7 +1419,7 @@ final class Ap3RouteRunner {
                             // AND a collision shape; skipping it here made the planner sweep straight through the
                             // stairs it was supposed to climb.
                         }
-                        if (BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
+                        if (com.killer560.hub.modules.Modules.installed("dungeonextras") && BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
                             continue;
                         }
                         net.minecraft.world.phys.shapes.VoxelShape shape = state.getCollisionShape(level, pos);
@@ -1561,7 +1561,7 @@ final class Ap3RouteRunner {
 
         /** The top of whatever collides at this spot inside the block, or NaN when nothing does. */
         private static double topAt(ClientLevel level, BlockPos pos, double fx, double fz) {
-            if (BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
+            if (com.killer560.hub.modules.Modules.installed("dungeonextras") && BreakerAuraFeature.plannerTreatsAsAir(level, pos)) {
                 return Double.NaN;
             }
             net.minecraft.world.phys.shapes.VoxelShape shape =

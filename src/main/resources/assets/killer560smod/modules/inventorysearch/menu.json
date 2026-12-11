@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "InventorySearchTab": "Ctrl+F finds slots."
+ },
+ "tooltips": {
+  "inventory search": "Press Ctrl+F in any inventory to search; matching slots are filled red. Type a sum (5k*3, 2s+10) to use it as a calculator.",
+  "inventory search/highlight color": "The color filled behind every item that matches your search.",
+  "inventory search/ignore case": "Matches regardless of upper or lower case.",
+  "inventory search/search bar scale": "Resizes the floating search bar.",
+  "inventory search/search lore": "Also matches an item's lore text, not just its name."
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "ticktimers",
+  "name": "Tick Timers",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "ticktimers"
+    ],
+    "classes": [
+      "gui/tab/TickTimersTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/ticktimers/**"
+  ],
+  "entry": "com.killer560.hub.ticktimers.TickTimersModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

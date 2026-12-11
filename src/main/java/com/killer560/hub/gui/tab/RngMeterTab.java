@@ -2,7 +2,6 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.rngmeter.RngMeterConfig;
-import com.killer560.hub.rngmeter.RngMeterEngine;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -70,9 +69,9 @@ public class RngMeterTab extends BaseTab {
         intervalField.pressOnEnter(intervalFieldSet);
         y += 30;
 
-        var prices = RngMeterEngine.PRICES;
+        var prices = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED;
         widgets.add(SettingsButtonWidget.builder(prices.isRefreshing() ? Component.literal("Refreshing...") : Component.literal("Refresh Now"), btn -> {
-                    RngMeterEngine.PRICES.refreshAsync();
+                    com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.refreshAsync();
                     requestRebuild.run();
                 }).bounds(contentX, y, 140, 20).build());
         y += 26;

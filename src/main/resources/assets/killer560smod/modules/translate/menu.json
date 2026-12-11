@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "TranslateTab": "Sends your messages translated."
+ },
+ "tooltips": {
+  "translate/language": "The language your chat is translated into; /language opens this picker.",
+  "translate/search": "Type part of a language name to filter the list, then click one to select it."
+ }
+}

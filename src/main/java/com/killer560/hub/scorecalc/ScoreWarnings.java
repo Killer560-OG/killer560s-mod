@@ -1,7 +1,6 @@
 package com.killer560.hub.scorecalc;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.translate.TranslateFeature;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -250,7 +249,7 @@ public final class ScoreWarnings {
                 show("§c" + count, "", cfg.isScoreWarningSound());
                 ModChat.send("Score Warning", ModChat.text("Crypt reminder: "), ModChat.value(count));
                 if (cfg.isCryptReminderParty()) {
-                    TranslateFeature.sendGenerated(count, "pc");
+                    com.killer560.hub.util.OutgoingChat.generated.accept(count, "pc");
                 }
             }
         }

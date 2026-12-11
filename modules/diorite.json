@@ -1,0 +1,22 @@
+{
+  "id": "diorite",
+  "name": "Diorite Glass",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "diorite"
+    ],
+    "classes": [
+      "gui/tab/DioriteGlassTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "entry": "com.killer560.hub.diorite.DioriteModule"
+}

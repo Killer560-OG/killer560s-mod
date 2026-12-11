@@ -13,7 +13,8 @@ public abstract class WitherGlowEntityMixin {
 
     @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$cheatutilsWitherColor(CallbackInfoReturnable<Integer> cir) {
-        Integer color = MobEspFeature.glowColor((Entity) (Object) this);
+        Integer color = com.killer560.hub.modules.Modules.installed("mobesp")
+                ? MobEspFeature.glowColor((Entity) (Object) this) : null;
         if (color == null) {
             color = com.killer560.hub.util.MiningHooks.glowColor.apply((Entity) (Object) this);
         }

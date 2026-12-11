@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "P4PlatformHighlightTab": "Boxes the P4 platform."
+ },
+ "tooltips": {
+  "p4 platform highlight": "F7/M7 only: boxes the platform you mine through to reach Necron.",
+  "p4 platform highlight/color": "Color of the platform box and its fill."
+ }
+}

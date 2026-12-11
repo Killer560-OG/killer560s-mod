@@ -8,7 +8,7 @@ import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.itemrarity.ItemRarity;

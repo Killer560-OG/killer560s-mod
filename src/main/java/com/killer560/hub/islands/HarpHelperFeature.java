@@ -4,7 +4,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudInGameRenderer;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.FeatureGuard;
@@ -247,8 +247,8 @@ public final class HarpHelperFeature {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
-        com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor acc =
-                (com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor) screen;
+        com.killer560.hub.util.mixin.AbstractContainerScreenAccessor acc =
+                (com.killer560.hub.util.mixin.AbstractContainerScreenAccessor) screen;
         List<Slot> slots = screen.getMenu().slots;
         for (int i = 0; i < COLUMNS && FIRST_SLOT + i < slots.size(); i++) {
             String label = keyLabel(i);

@@ -1,6 +1,6 @@
 package com.killer560.hub.terminals;
 
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ActionGate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;

@@ -15,7 +15,8 @@ public abstract class DoorGlassLevelMixin {
     @ModifyVariable(method = "setServerVerifiedBlockState", at = @At("HEAD"), argsOnly = true, ordinal = 0, require = 0)
     private BlockState killer560smod$doorGlass(BlockState state, BlockPos pos) {
         try {
-            return ClearWitherDoors.wanted() ? ClearWitherDoors.glassFor(pos, state) : state;
+            return com.killer560.hub.modules.Modules.installed("doorhelpers") && ClearWitherDoors.wanted()
+                    ? ClearWitherDoors.glassFor(pos, state) : state;
         } catch (RuntimeException e) {
             return state; // a throw on the packet path disconnects him
         }

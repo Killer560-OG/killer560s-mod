@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "PuzzleHudTab": "Shows each puzzle, who and when."
+ },
+ "tooltips": {
+  "puzzle hud": "Shows the dungeon's puzzles on a HUD: done, failed or still open, who solved or failed each and how long it took.",
+  "puzzle hud/hide in boss": "Hides the Puzzle HUD while you are in a boss fight."
+ }
+}

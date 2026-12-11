@@ -1,0 +1,27 @@
+{
+  "id": "dungeonqol",
+  "name": "Room Name, Item Quality and Iced Mob Boxes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "dungeonqol"
+    ],
+    "classes": [
+      "gui/tab/RoomNameTab",
+      "gui/tab/ItemQualityTab",
+      "gui/tab/IcedMobsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/dungeonqol/**"
+  ],
+  "entry": "com.killer560.hub.dungeonqol.DungeonQolModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

@@ -174,51 +174,28 @@ public final class DungeonAlertsFeature {
         return LiveMapFeature.isInBoss();
     }
 
-    /** Vanilla title/subtitle with explicit fade/stay/fade ticks. */
     public static void showTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
-        showTitle(Component.literal(title), Component.literal(subtitle), fadeIn, stay, fadeOut);
+        com.killer560.hub.util.Alerts.showTitle(title, subtitle, fadeIn, stay, fadeOut);
     }
 
     static void showTitle(Component title, Component subtitle, int fadeIn, int stay, int fadeOut) {
-        Minecraft client = Minecraft.getInstance();
-        McCompat.setTimes(client, fadeIn, stay, fadeOut);
-        McCompat.setTitle(client, title);
-        McCompat.setSubtitle(client, subtitle);
+        com.killer560.hub.util.Alerts.showTitle(title, subtitle, fadeIn, stay, fadeOut);
     }
 
-    /** Local UI sound, same call the {@code playSoundAtPlayer} / Essential's {@code USound.playSoundStatic} make. */
     public static void playSound(SoundEvent sound, float volume, float pitch) {
-        soundsPlayed++;
-        Minecraft client = Minecraft.getInstance();
-        client.execute(() -> client.getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume)));
+        com.killer560.hub.util.Alerts.playSound(sound, volume, pitch);
     }
-
-    private static volatile int soundsPlayed;
 
     /** For the testkit: sounds requested through {@link #playSound} since the client started. */
     public static int soundsPlayed() {
-        return soundsPlayed;
+        return com.killer560.hub.util.Alerts.soundsPlayed();
     }
 
-    /** Billboarded, see-through world text - same transform BloodCampFeature.renderTimerText uses (proven on
-     *  26.1.2). Legacy section-sign color codes in {@code text} are honored by the font. */
     static void renderWorldText(LevelRenderContext context, String text, double x, double y, double z, float scale) {
         renderWorldText(context, Component.literal(text), x, y, z, scale);
     }
 
     public static void renderWorldText(LevelRenderContext context, Component text, double x, double y, double z, float scale) {
-        Minecraft client = Minecraft.getInstance();
-        Font font = client.font;
-        Vec3 cam = McRender.cameraPos(context);
-        PoseStack poseStack = context.poseStack();
-        poseStack.pushPose();
-        poseStack.translate(x - cam.x, y - cam.y, z - cam.z);
-        com.killer560.hub.compat.McRender.rotate(poseStack, McRender.cameraRotation(context));
-        float s = 0.025f * scale;
-        poseStack.scale(s, -s, s);
-        float width = McRender.textWidth(font, text);
-        int background = (int) (0.25f * 255f) << 24;
-        McRender.drawText(context, font, text, -width / 2f, -font.lineHeight / 2f, 0xFFFFFFFF, false, poseStack, Font.DisplayMode.SEE_THROUGH, background, 0xF000F0);
-        poseStack.popPose();
+        com.killer560.hub.util.Alerts.renderWorldText(context, text, x, y, z, scale);
     }
 }

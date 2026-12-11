@@ -16,7 +16,7 @@ public final class AutoKickCommands {
     private AutoKickCommands() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, alongside {@code AutoKickFeature.register()}. */
+    /** Call once from {@code ModBoot#onInitializeClient}, alongside {@code AutoKickFeature.register()}. */
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("autokick")

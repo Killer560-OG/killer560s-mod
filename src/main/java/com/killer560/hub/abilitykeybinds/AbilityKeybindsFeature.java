@@ -110,7 +110,7 @@ public final class AbilityKeybindsFeature {
         }
         InputConstants.Key want = AbilityKeybindsConfig.isMouseCode(code)
                 ? McInput.storedButtonInput(AbilityKeybindsConfig.mouseButton(code)) : McInput.storedKeyInput(code);
-        InputConstants.Key bound = ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) client.options.keyPlayerList)
+        InputConstants.Key bound = ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) client.options.keyPlayerList)
                 .killer560smod$getKey();
         return bound != null && want != InputConstants.UNKNOWN && bound.getValue() == want.getValue() && bound.getType() == want.getType();
     }

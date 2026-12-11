@@ -1,0 +1,37 @@
+{
+  "id": "ap3",
+  "name": "AP3",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "ap3"
+    ],
+    "classes": [
+      "gui/tab/Ap3Tab",
+      "gui/tab/FreezeStateTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/ap3/**",
+    "assets/killer560smod/ap3-routes/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.ap3.Ap3Module",
+  "optional": [
+    "autosprint",
+    "maxor",
+    "p3nav",
+    "springboots"
+  ]
+}

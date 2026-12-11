@@ -1,0 +1,26 @@
+{
+  "id": "maskinvincibility",
+  "name": "Mask Invincibility, Mask Keybinds and Auto Mask",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "maskinvincibility"
+    ],
+    "classes": [
+      "gui/tab/MaskInvincibilityTab",
+      "gui/tab/MaskKeybindsTab",
+      "gui/tab/AutoMaskTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.maskinvincibility.MaskInvincibilityModule"
+}

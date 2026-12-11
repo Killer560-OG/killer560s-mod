@@ -1,0 +1,24 @@
+{
+  "id": "bloodcamp",
+  "name": "Blood Camp and Auto Blood Camp",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "bloodcamp"
+    ],
+    "classes": [
+      "gui/tab/BloodCampTab",
+      "gui/tab/AutoBloodCampTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.bloodcamp.BloodCampModule"
+}

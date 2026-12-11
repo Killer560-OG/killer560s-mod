@@ -1,0 +1,36 @@
+{
+ "blurbs": {
+  "SpotifyTab": "Spotify lyrics, HUD and controls."
+ },
+ "tooltips": {
+  "spotify lyrics/always show controls": "Always draws the control row (back, rewind, play/pause, skip, next, volume) under the Spotify HUD, not only with chat open. Clicking it still needs chat open, where the mouse is free. Off by default.",
+  "spotify lyrics/display censor": "What the Spotify HUD, your F5 lines and other players' shared lines star out. All: every swear word. Minimal: slurs only. None: nothing. Chat lyrics use their own Chat Censor.",
+  "spotify lyrics/f5 colors": "Menu Theme: your F5 lines use the Spotify HUD's theme colors. Custom: pick the text color and the color of the word being sung.",
+  "spotify lyrics/f5 highlight color": "The color of the word being sung in F5 lyric lines.",
+  "spotify lyrics/f5 text color": "The color of your F5 song and lyric lines, and of other players' shared lyric lines.",
+  "spotify lyrics/hide when paused": "Hides the Spotify HUD while Spotify is paused. Off or on, the HUD and your F5 lines go away once a song has been paused for over a minute.",
+  "spotify lyrics/highlight word in f5": "Lights up the word being sung in your F5 lyric line, the same word and colors as the Spotify HUD's Word Highlight. On by default.",
+  "spotify lyrics/hud lyrics": "Shows the current lyric line in the Spotify HUD.",
+  "spotify lyrics/music source": "Which player the lyrics, HUD, F5 lines and controls follow. Music Players: also Apple Music, iTunes, Tidal and other players, and browser tabs that name an album (Spotify's web player, YouTube Music). Anything Playing: any video too. A playing Spotify app always comes first.",
+  "spotify lyrics/my lyrics in f5": "Shows the lyric line being sung above your own head in third person (F5), with your name under it. Only you see it; nothing is sent. Works for everyone. On by default.",
+  "spotify lyrics/my name in f5": "Shows your own nametag above you in F5, the same switch as in Player Cosmetics.",
+  "spotify lyrics/next key": "A key that skips to the next song in Spotify. Backspace unbinds.",
+  "spotify lyrics/play/pause key": "A key that pauses or resumes Spotify in game (not while typing or in a menu). Backspace unbinds.",
+  "spotify lyrics/previous key": "A key that goes back a song in Spotify. Backspace unbinds.",
+  "spotify lyrics/rewind key": "A key that jumps back by the Rewind/Skip Step. Backspace unbinds.",
+  "spotify lyrics/rewind/skip step": "How far Rewind and Skip Ahead (the HUD's buttons and the keys) jump: 5, 10, 15 or 30 seconds.",
+  "spotify lyrics/send lyrics to chat": "Posts the song you are playing on Spotify, or its lyrics, to the chat you pick.",
+  "spotify lyrics/share current word": "With lyrics shared, also sends when each word starts, so other players see the word you are on lit. On by default.",
+  "spotify lyrics/share what": "What Share My Song sends: the song name, the lyric line you are on, or both. Supporters only, like Share My Song.",
+  "spotify lyrics/skip ahead key": "A key that jumps forward by the Rewind/Skip Step. Backspace unbinds.",
+  "spotify lyrics/smooth lyric scroll": "Slides the Spotify HUD's lyric rows up when a line ends, instead of jumping. On by default.",
+  "spotify lyrics/song in f5": "Shows the song's title and artist above your own head in third person (F5). Only you see it; nothing is sent. Works for everyone. Off by default.",
+  "spotify lyrics/spotify hud": "Shows a panel with the song, its time and the lyric being sung; move it in Edit HUD.",
+  "spotify lyrics/spotify volume": "Spotify's own volume slider when Windows can reach it in the Spotify app's window, else Spotify's slider in the Windows volume mixer. Needs Spotify to have played sound once.",
+  "spotify lyrics/volume down key": "A key that turns Spotify down by the Volume Key Step. Backspace unbinds.",
+  "spotify lyrics/volume key step": "How much one press of Volume Up or Volume Down changes Spotify's volume.",
+  "spotify lyrics/volume up key": "A key that turns Spotify up by the Volume Key Step. Backspace unbinds.",
+  "spotify lyrics/word highlight": "Lights up the word being sung in the Spotify HUD's lyric line.",
+  "spotify lyrics/word-timed lyrics": "Also asks Kugou's public lyrics service (no account) for lyrics with a time for every word, so the lit word is the one being sung, not an estimate. Only the artist, title and length are sent, as for lrclib. Most popular songs have them; others use lrclib's line times. On by default."
+ }
+}

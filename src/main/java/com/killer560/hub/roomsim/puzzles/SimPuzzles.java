@@ -191,7 +191,7 @@ public final class SimPuzzles {
         if (roomName != null) {
             com.killer560.hub.roomsim.SimRoomState.markFailed(roomName);
             // Hypixel's fail line names the player; the sim has one player and no line.
-            com.killer560.hub.dungeon.SimHost.get().puzzleFailed(roomName);
+            com.killer560.hub.dungeon.SimHost.puzzleFailed.accept(roomName);
         }
         com.killer560.hub.roomsim.SimArchitect.onPuzzleFail(puzzleName);
     }

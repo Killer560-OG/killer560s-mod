@@ -1,0 +1,25 @@
+{
+  "id": "itemprotect",
+  "name": "Item Protection",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itemprotect"
+    ],
+    "classes": [
+      "gui/tab/ItemProtectTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/itemprotect/**"
+  ],
+  "entry": "com.killer560.hub.itemprotect.ItemProtectModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

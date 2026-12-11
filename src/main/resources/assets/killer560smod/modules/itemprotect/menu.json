@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "ItemProtectTab": "Stops you losing gear."
+ },
+ "tooltips": {
+  "item protection": "Turns on the guards that stop you losing your own gear.",
+  "item protection/lock in place": "Protected items can't be clicked at all - not moved, swapped or thrown in any menu (what Slot Lock did).",
+  "item protection/remove": "Takes this name off the protected-names list.",
+  "item protection/show star": "Draws the small star in the top-right corner of every protected item. Off hides it; the items stay protected.",
+  "item protection/star color": "Color of the small star drawn in the top-right corner of every protected item."
+ }
+}

@@ -245,8 +245,15 @@ public final class RunSummaryFeature {
         return new RunRecord.MapSnapshot(fresh.roomOfCell(), fresh.doorOfCell(), rooms);
     }
 
+    private static final boolean SPLIT_TIMERS = com.killer560.hub.modules.Modules.installed("splittimers");
+
+    private static long lagNowMs() {
+        return SPLIT_TIMERS ? SplitTimersFeature.lagNowMs() : -1L;
+    }
+
     /** Closes a split segment whenever Split Timers moves on, from that feature's own public getters. */
     private static void pollSplits() {
+        if (!SPLIT_TIMERS) return;
         String label = SplitTimersFeature.getCurrentSegmentLabel();
         long start = SplitTimersFeature.getCurrentSegmentStartedAtMs();
         if (label == null || start <= 0L) return;
@@ -437,7 +444,7 @@ public final class RunSummaryFeature {
         Matcher defeated = DEFEATED.matcher(raw);
         if (defeated.matches()) {
             long now = System.currentTimeMillis();
-            runEndLag = SplitTimersFeature.lagNowMs();
+            runEndLag = lagNowMs();
             closeCurrentSplit(now, runEndLag);
             runEndMs = now;
             hypixelTime = defeated.group(2) == null ? null : defeated.group(2).trim();
@@ -451,7 +458,7 @@ public final class RunSummaryFeature {
         if (EXTRA_STATS.matcher(raw).find()) {
             if (runEndMs <= 0L) {
                 long now = System.currentTimeMillis();
-                runEndLag = SplitTimersFeature.lagNowMs();
+                runEndLag = lagNowMs();
                 closeCurrentSplit(now, runEndLag);
                 runEndMs = now;
             }
@@ -490,8 +497,8 @@ public final class RunSummaryFeature {
         }
         lastDevicePlain = plain;
         lastDeviceAtMs = now;
-        long segmentStart = SplitTimersFeature.getCurrentSegmentStartedAtMs();
-        String phase = SplitTimersFeature.getCurrentSegmentLabel();
+        long segmentStart = SPLIT_TIMERS ? SplitTimersFeature.getCurrentSegmentStartedAtMs() : 0L;
+        String phase = SPLIT_TIMERS ? SplitTimersFeature.getCurrentSegmentLabel() : null;
         DEVICES.add(new RunRecord.Device(m.group(1), m.group(3), parseInt(m.group(4), 0), parseInt(m.group(5), 0),
                 phase, segmentStart > 0L ? now - segmentStart : -1L));
     }
@@ -546,9 +553,9 @@ public final class RunSummaryFeature {
             return;
         }
         long end = runEndMs > 0L ? runEndMs : System.currentTimeMillis();
-        long endLag = runEndMs > 0L ? runEndLag : SplitTimersFeature.lagNowMs();
+        long endLag = runEndMs > 0L ? runEndLag : lagNowMs();
         closeCurrentSplit(end, endLag);
-        long splitStart = SplitTimersFeature.getRunStartedAtMs();
+        long splitStart = SPLIT_TIMERS ? SplitTimersFeature.getRunStartedAtMs() : 0L;
         if (splitStart > 0L && splitStart < end) runStartMs = splitStart; // one run start with Split Timers
         String resolvedFloor = floor;
         if ((resolvedFloor == null || resolvedFloor.isBlank()) && lastEstimate != null) {
@@ -584,7 +591,7 @@ public final class RunSummaryFeature {
                 false,
                 buildPartyRows(Minecraft.getInstance()),
                 mapSnapshot,
-                new RunRecord.Share(runStartMs > 0L ? tickMs(end - runStartMs, SplitTimersFeature.getRunStartLagMs(), endLag) : RunRecord.UNKNOWN_LONG,
+                new RunRecord.Share(runStartMs > 0L ? tickMs(end - runStartMs, SPLIT_TIMERS ? SplitTimersFeature.getRunStartLagMs() : -1L, endLag) : RunRecord.UNKNOWN_LONG,
                         partyFirst, partyLast, partyChanged));
         // Run History, the carry tracker and the chat summary are Run Summary's own; sharing alone only uploads.
         if (RunSummaryConfig.getInstance().isEnabled()) {
@@ -610,7 +617,7 @@ public final class RunSummaryFeature {
         }
         if (!cfg.isChatSummary()) return;
         // Split Timers already prints its per-phase block: when it does, our compact summary drops its phase lines.
-        boolean splitTimersPrints = cfg.isAvoidDuplicateChat()
+        boolean splitTimersPrints = SPLIT_TIMERS && cfg.isAvoidDuplicateChat()
                 && SplitTimersConfig.getInstance().isEnabled()
                 && SplitTimersConfig.getInstance().isAnnounceInChat();
         for (String line : chatLines(stored, !splitTimersPrints)) {

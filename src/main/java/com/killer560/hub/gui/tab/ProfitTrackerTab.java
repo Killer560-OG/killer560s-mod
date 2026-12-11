@@ -26,11 +26,13 @@ public class ProfitTrackerTab extends BaseTab {
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
-        ExperimentsConfig cfg = ExperimentsConfig.getInstance();
         int half = (contentWidth - GAP) / 2;
         int y = contentY;
-        widgets.add(onOffButton("Experimentation Table Profit", cfg::isProfitTrackerEnabled, cfg::setProfitTrackerEnabled,
-                cfg::save, null, contentX, y, half, 20));
+        if (com.killer560.hub.modules.Modules.installed("experiments")) {
+            ExperimentsConfig cfg = ExperimentsConfig.getInstance();
+            widgets.add(onOffButton("Experimentation Table Profit", cfg::isProfitTrackerEnabled, cfg::setProfitTrackerEnabled,
+                    cfg::save, null, contentX, y, half, 20));
+        }
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open /profit"), btn ->
                 com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
                         new com.killer560.hub.gui.profit.ProfitHubScreen(

@@ -20,6 +20,8 @@
   "entry": "com.killer560.hub.chestvalue.ChestValueModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-items",
+    "lib-market",
+    "lib-inventory"
   ]
 }

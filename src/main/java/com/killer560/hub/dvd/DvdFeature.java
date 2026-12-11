@@ -449,8 +449,8 @@ public final class DvdFeature {
     }
 
     /** The game sound a {@code builtin:} choice names (Level Up for an unknown name). */
-    public static com.killer560.hub.dungeonalerts.SecretSound.SoundChoice builtinChoice(String choice) {
-        return com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(choice.substring(BUILTIN_PREFIX.length()));
+    public static com.killer560.hub.util.SoundChoice builtinChoice(String choice) {
+        return com.killer560.hub.util.SoundChoice.byName(choice.substring(BUILTIN_PREFIX.length()));
     }
 
     /** The label a corner sound choice shows as. */

@@ -47,7 +47,9 @@ public abstract class LiveMapPacketListenerMixin {
         try {
             ClearExecutor.onServerPositionPacket();
             // Auto Routes' landing check: a teleport really happened (see RouteExecutor#landed).
-            com.killer560.hub.autoroutes.RouteExecutor.onServerPositionPacket();
+            if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
+                com.killer560.hub.autoroutes.RouteExecutor.onServerPositionPacket();
+            }
             // Auto Clear: tells its own hops' landings from a server correction (which it never stops on).
             com.killer560.hub.autoclear.ClearHooks.onServerPosition.run();
             // A walk does not start its keys in the tick that answers this teleport.

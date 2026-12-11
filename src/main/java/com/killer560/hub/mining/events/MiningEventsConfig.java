@@ -6,7 +6,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.killer560.hub.dungeonalerts.SecretSound;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
@@ -30,7 +29,7 @@ public final class MiningEventsConfig {
     private boolean enabled = false;
     private boolean startTitle = true;
     private boolean startSound = true;
-    private SecretSound.SoundChoice sound = SecretSound.SoundChoice.PLING;
+    private com.killer560.hub.util.SoundChoice sound = com.killer560.hub.util.SoundChoice.PLING;
     private boolean timerHud = true;
     private boolean endingSoon = false;
     /** Events whose alerts are switched off, by {@link MiningEvent#name()}. Every event alerts by default. */
@@ -54,7 +53,7 @@ public final class MiningEventsConfig {
                 cfg.enabled = ConfigJson.getBool(o, "enabled", cfg.enabled);
                 cfg.startTitle = ConfigJson.getBool(o, "startTitle", cfg.startTitle);
                 cfg.startSound = ConfigJson.getBool(o, "startSound", cfg.startSound);
-                SecretSound.SoundChoice s = SecretSound.SoundChoice.byName(ConfigJson.getString(o, "sound", cfg.sound.name()));
+                com.killer560.hub.util.SoundChoice s = com.killer560.hub.util.SoundChoice.byName(ConfigJson.getString(o, "sound", cfg.sound.name()));
                 cfg.sound = s == null ? cfg.sound : s;
                 cfg.timerHud = ConfigJson.getBool(o, "timerHud", cfg.timerHud);
                 cfg.endingSoon = ConfigJson.getBool(o, "endingSoon", cfg.endingSoon);
@@ -119,12 +118,12 @@ public final class MiningEventsConfig {
         startSound = v;
     }
 
-    public SecretSound.SoundChoice getSound() {
+    public com.killer560.hub.util.SoundChoice getSound() {
         return sound;
     }
 
-    public void setSound(SecretSound.SoundChoice v) {
-        sound = v == null ? SecretSound.SoundChoice.PLING : v;
+    public void setSound(com.killer560.hub.util.SoundChoice v) {
+        sound = v == null ? com.killer560.hub.util.SoundChoice.PLING : v;
     }
 
     public boolean isTimerHud() {

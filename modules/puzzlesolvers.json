@@ -1,0 +1,39 @@
+{
+  "id": "puzzlesolvers",
+  "name": "Puzzle Solvers",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "puzzlesolvers"
+    ],
+    "classes": [
+      "gui/tab/PuzzleSolversTab",
+      "gui/tab/BoulderSolverTab",
+      "gui/tab/QuizSolverTab",
+      "gui/tab/IceFillSolverTab",
+      "gui/tab/IcePathSolverTab",
+      "gui/tab/WeirdosSolverTab",
+      "gui/tab/WaterSolverTab",
+      "gui/tab/BeamsSolverTab",
+      "gui/tab/BlazeSolverTab",
+      "gui/tab/TicTacToeSolverTab",
+      "gui/tab/TeleportMazeSolverTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/puzzlesolvers/**"
+  ],
+  "entry": "com.killer560.hub.puzzlesolvers.PuzzleSolversModule",
+  "requires": [
+    "core",
+    "scorecalc",
+    "puzzlehud",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
+  ]
+}

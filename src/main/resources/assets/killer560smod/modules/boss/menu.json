@@ -1,0 +1,25 @@
+{
+ "blurbs": {
+  "LividSolverTab": "Outlines the real Livid.",
+  "AutoLividTab": "Fights Livid, or ice sprays it."
+ },
+ "tooltips": {
+  "auto livid": "Cheat build: runs the Livid fight for you on F5 and M5, either all of it or just the Ice Spray.",
+  "auto livid/aim at head": "Aims at Livid's head instead of the middle of its body.",
+  "auto livid/armor swap": "Auto Livid selects the chosen /loadouts loadout after the walk.",
+  "auto livid/auto aim": "Turns your view to the real Livid with a smooth, human-paced aim.",
+  "auto livid/auto kill": "Hits the real Livid when your crosshair is on it, in reach and your weapon is charged.",
+  "auto livid/auto livid": "Cheat build: from Livid's first line, runs the Floor 5 boss fight for you, in the mode below.",
+  "auto livid/loadout": "Which /loadouts loadout (1-12) Auto Livid selects.",
+  "auto livid/mode": "Full Auto walks to mid, swaps loadout, casts the Ragnarock and fights the real Livid. Debuff Only just casts the Ice Spray Wand at it.",
+  "auto livid/ragnarock buff": "Casts the Ragnarock so its 3 s channel ends as Livid's invulnerability does, then swaps back.",
+  "auto livid/set mid here": "Saves the block you stand on as Auto Livid's mid spot.",
+  "auto livid/smoothing": "How slowly the aim turns: 1 is quickest, 10 slowest.",
+  "auto livid/walk to mid": "Auto Livid walks to your saved mid spot by keys when the fight starts.",
+  "livid solver": "Outlines the real Livid on F5/M5.",
+  "livid solver/announce color": "Sends the real Livid's color to party chat once per answer (at most twice a run).",
+  "livid solver/draw line to livid": "Draws a line from you to whichever Livid the wool clue says is real.",
+  "livid solver/highlight color": "Livid Solver, Custom color mode: the color of the box drawn around Livid.",
+  "livid solver/timer unit": "Livid's invuln timer in ticks (120t) or in seconds (6.0s)."
+ }
+}

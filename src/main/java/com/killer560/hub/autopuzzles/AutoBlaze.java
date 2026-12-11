@@ -1063,7 +1063,8 @@ final class AutoBlaze {
      */
     private static boolean volleyClear(Minecraft client, LocalPlayer player, Vec3 from, float yaw, float pitch,
                                        List<BlazeHitbox> hitboxes, boolean terminator) {
-        boolean terror = com.killer560.hub.i4sensors.TerrorAim.pieces(player) >= 2;
+        boolean terror = com.killer560.hub.modules.Modules.installed("i4sensors")
+                && com.killer560.hub.i4sensors.TerrorAim.pieces(player) >= 2;
         int side = (terminator ? 1 : 0) + (terror ? 1 : 0);
         for (int lane = -side; lane <= side; lane++) {
             if (!clearOfOthers(client, player, from, yaw + lane * 5f, pitch, hitboxes, 3.0)

@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "LeapCounterTab": "Counts teammates leaping."
+ },
+ "tooltips": {
+  "leap counter": "Counts how many teammates leap to you in F7/M7 Phase 3 and alerts when all have arrived.",
+  "leap counter/alert text": "The title shown when everyone has leaped. & color codes work. Enter or Set saves it; empty shows no title."
+ }
+}

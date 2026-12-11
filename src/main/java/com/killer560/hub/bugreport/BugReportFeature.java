@@ -273,13 +273,20 @@ public final class BugReportFeature {
         return out;
     }
 
+    /** Selected player-built files a module adds to the report (AP3's route). */
+    public static final List<java.util.function.Supplier<Path>> CONTENT = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     /** The selected player-built files (AP3 route, Breaker Aura config, Auto Routes, Waypoint Routes, etherwarp waypoints), redacted, under configs/content/; one over 2 MB is skipped with a note. */
     private static void addContent(java.util.Map<String, String> files) {
         List<Path> content = new ArrayList<>();
         try {
-            if (com.killer560.hub.modules.Modules.installed("legacy")) {
-                content.add(com.killer560.hub.ap3.Ap3Store.file());
+            for (java.util.function.Supplier<Path> s : CONTENT) {
+                content.add(s.get());
+            }
+            if (com.killer560.hub.modules.Modules.installed("lib-auto")) {
                 content.add(com.killer560.hub.dungeonextras.BreakerAuraStore.file());
+            }
+            if (com.killer560.hub.modules.Modules.installed("autoroutes")) {
                 content.add(com.killer560.hub.autoroutes.RouteStore.routesFile());
             }
             content.add(ModPaths.config("killer560smod-waypointroutes-routes.json"));

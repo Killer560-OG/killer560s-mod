@@ -15,8 +15,8 @@ import net.minecraft.client.Minecraft;
  * continuous move rather than stopping and restarting at each notch. Instant mode jumps straight to the level.
  */
 public final class ZoomFeature {
-    /** AP3 lives in the legacy module; a jar without it has no freeze state to ask. */
-    private static final boolean AP3 = com.killer560.hub.modules.Modules.installed("legacy");
+    /** A jar without AP3 has no freeze state to ask. */
+    private static final boolean AP3 = com.killer560.hub.modules.Modules.installed("ap3");
 
     /** How long a key press or release takes to pan, in nanoseconds. */
     private static final long PAN_NANOS = 450_000_000L;
@@ -104,7 +104,7 @@ public final class ZoomFeature {
      */
     public static boolean glideActive() {
         return held && ZoomConfig.getInstance().isSmoothGlide()
-                && !com.killer560.hub.util.ViewFreeze.isHeld() && !(AP3 && com.killer560.hub.ap3.Ap3FreezeState.isFrozen());
+                && !com.killer560.hub.util.ViewFreeze.isHeld() && !(AP3 && com.killer560.hub.pathfinding.MoveHooks.ap3.frozen());
     }
 
     /** The mouse wheel, while zoom is held. @return true when the wheel was used for the zoom (so it does not change the hotbar). */

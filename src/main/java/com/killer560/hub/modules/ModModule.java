@@ -11,4 +11,9 @@ public interface ModModule {
 
     /** Adds the module's rows to the core tables. Runs once at boot on the client thread; nothing heavy here. */
     void register(ModuleContext ctx);
+
+    /** A later step of the module's boot, run where core's boot calls {@code Modules.at(id, point)} (an event handler that
+     *  must keep its old place against the features registered between). */
+    default void at(String point) {
+    }
 }

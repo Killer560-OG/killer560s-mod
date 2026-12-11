@@ -24,8 +24,15 @@
     "lib-items",
     "lib-social",
     "lib-movement",
-    "legacy",
-    "autopuzzles"
+    "autopuzzles",
+    "scorecalc",
+    "puzzlesolvers",
+    "autoroutes",
+    "mobesp",
+    "secretwaypoints",
+    "dungeoninfo",
+    "livemap",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.autoclear.AutoClearModule"
 }

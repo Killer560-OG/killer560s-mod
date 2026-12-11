@@ -2,13 +2,17 @@
   "id": "lib-movement",
   "name": "Movement Library",
   "kind": "library",
+  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": [],
+    "packages": [
+      "leftclickew"
+    ],
     "classes": [
+      "autoroutes/RouteRotation",
       "livemap/autoclear/TeleportUtils",
       "livemap/autoclear/EtherwarpPathfinder",
       "livemap/autoclear/EtherSearch",
@@ -31,12 +35,16 @@
       "pathfinding/LocalPlanner",
       "blink/BlinkConfig",
       "blink/BlinkLog",
-      "ap3/Ap3RouteCollide"
+      "ap3/Ap3RouteCollide",
+      "pathfinding/TrapWalk",
+      "etherwarpoverlay/EtherwarpOverlayFeature",
+      "etherwarpoverlay/EtherwarpOverlayConfig"
     ]
   },
   "requires": [
     "core",
-    "lib-dungeon"
+    "lib-dungeon",
+    "lib-items"
   ],
   "strict": true
 }

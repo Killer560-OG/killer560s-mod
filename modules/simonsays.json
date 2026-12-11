@@ -1,0 +1,28 @@
+{
+  "id": "simonsays",
+  "name": "Simon Says",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "simonsays"
+    ],
+    "classes": [
+      "gui/tab/SimonSaysTab",
+      "gui/tab/AutoSimonSaysTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/simonsays/**"
+  ],
+  "entry": "com.killer560.hub.simonsays.SimonSaysModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
+  ]
+}

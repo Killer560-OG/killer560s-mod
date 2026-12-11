@@ -32,7 +32,7 @@ public final class Ap3Keybinds {
     private Ap3Keybinds() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient} (see INTEGRATION.md). */
+    /** Call once from {@code ModBoot#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return;

@@ -18,7 +18,9 @@
   "requires": [
     "core",
     "chattidy",
-    "legacy"
+    "lib-dungeon",
+    "displayoptions",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.objecthider.ObjectHiderModule"
 }

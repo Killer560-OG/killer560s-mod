@@ -316,15 +316,8 @@ public class CommandKeybindsTab extends BaseTab implements KeyCaptureTab {
     }
 
     private Component keyText(Object row, int code) {
-        return capturing == row ? Component.literal("Press any key...") : Component.literal("Key: " + bindName(code));
+        return capturing == row ? Component.literal("Press any key...") : Component.literal("Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(code));
     }
 
     /** Display name for a keyboard code or a stored mouse code (see {@code CommandKeybindsConfig}). */
-    public static String bindName(int code) {
-        if (code == -1) {
-            return "Not Set";
-        }
-        // "Mouse 4", "Middle Mouse"... the same words as every other key row (KeyUtil).
-        return com.killer560.hub.util.KeyUtil.bindDisplayName(code);
-    }
 }

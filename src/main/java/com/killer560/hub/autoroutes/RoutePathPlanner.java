@@ -57,7 +57,7 @@ public final class RoutePathPlanner {
         if (!AutoRoutesConfig.getInstance().isReplanForRange()) {
             return true;
         }
-        if (com.killer560.hub.pathfinding.EtherwarpHopper.range() <= 0) {
+        if (com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange() <= 0) {
             // No etherwarp item in the hotbar: range unknown, so only a known shorter range makes a pair stale.
             return true;
         }

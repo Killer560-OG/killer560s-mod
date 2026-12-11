@@ -3,7 +3,6 @@ package com.killer560.hub.mining.profit;
 import com.killer560.hub.auction.BazaarApi;
 import com.killer560.hub.auction.BazaarProduct;
 import com.killer560.hub.rngmeter.RngItem;
-import com.killer560.hub.rngmeter.RngMeterEngine;
 import com.killer560.hub.rngmeter.RngSource;
 
 import java.util.Locale;
@@ -39,14 +38,14 @@ public final class MiningItemPricer {
 
         // 2) AH lowest-BIN / Bazaar fallback.
         RngSource source = id.startsWith("PET_") || id.startsWith("RUNE_") ? RngSource.AH : RngSource.BAZAAR;
-        Long price = RngMeterEngine.PRICES.getPrice(new RngItem("Mining", id, id, source, 0L, false));
+        Long price = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.getPrice(new RngItem("Mining", id, id, source, 0L, false));
         return price == null ? null : price.doubleValue();
     }
 
     /** Ensures the Bazaar scan this class depends on is running; safe every tick, a no-op after the first call. */
     public static void ensurePricesLoading() {
         BazaarApi.ensureAutoStarted();
-        RngMeterEngine.PRICES.refreshIfStale();
+        com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.refreshIfStale();
     }
 
     public static String shortNumber(double value) {

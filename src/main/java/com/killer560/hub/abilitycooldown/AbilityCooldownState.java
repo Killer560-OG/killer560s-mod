@@ -157,7 +157,7 @@ public final class AbilityCooldownState {
         if (!cfg.isMageReduction() || ability.ignoresMageReduction()) {
             return 1.0;
         }
-        return com.killer560.hub.modules.Modules.installed("legacy") && PartyTracker.selfClass() == DungeonClass.MAGE
+        return PartyTracker.selfClass() == DungeonClass.MAGE
                 ? 1.0 - cfg.getMageCooldownReductionPercent() / 100.0
                 : 1.0;
     }

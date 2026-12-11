@@ -1,0 +1,26 @@
+{
+  "id": "doorkeys",
+  "name": "Door Keys",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "doorkeys"
+    ],
+    "classes": [
+      "gui/tab/DoorKeysTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/doorkeys/**"
+  ],
+  "entry": "com.killer560.hub.doorkeys.DoorKeysModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

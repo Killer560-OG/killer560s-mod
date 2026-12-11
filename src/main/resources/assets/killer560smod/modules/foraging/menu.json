@@ -27,7 +27,8 @@
   "beacon ready alert/color": "The color of the Beacon Ready title and HUD line. Left alone (Auto) it follows the menu theme; right click puts it back to Auto.",
   "beacon tuner": "In the Moonglade Beacon tuning menu, outlines the button to press for each of Color, Speed and Pitch that does not match yet and shows how many presses it needs. It never clicks for you.",
   "beacon tuner/auto tune": "Cheat build. In the Tune Frequency and Upgrade Signal Strength menus, clicks your Color, Speed and Pitch buttons to match the beacon's beat and uses Pause (or Speed 5 to catch up) to put your pane in step with the beacon's; the click that makes everything match completes the tune. One click at a time, spaced by Click Delay; your own clicks are never held. It stops when you close the menu.",
-  "beacon tuner/click delay": "The fewest ticks between two Auto Tune clicks (20 ticks is one second)."
+  "beacon tuner/click delay": "The fewest ticks between two Auto Tune clicks (20 ticks is one second).",
+  "invisibug highlight/invisibug highlight": "On Galatea, boxes the Invisibugs the server marks only with particles, tracks their circles and remembers the spots where they spawn. Display only."
  },
  "blurbs": {
   "InvisibugHighlightTab": "Marks Invisibugs.",

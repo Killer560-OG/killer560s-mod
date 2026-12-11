@@ -5,7 +5,7 @@ import com.killer560.hub.croesus.DungeonChestValuer.ChestType;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestValue;
 import com.killer560.hub.croesus.DungeonChestValuer.PricedItem;
 import com.killer560.hub.secrets.DungeonState;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModChat;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -1063,8 +1063,8 @@ public final class ChestProfitFeature {
     }
 
     private static ContainerPos positions(AbstractContainerScreen<?> screen) {
-        com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor acc =
-                (com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor) screen;
+        com.killer560.hub.util.mixin.AbstractContainerScreenAccessor acc =
+                (com.killer560.hub.util.mixin.AbstractContainerScreenAccessor) screen;
         int left = acc.killer560smod$getLeftPos();
         int top = acc.killer560smod$getTopPos();
         // leftPos = (width - imageWidth) / 2, so the container's right edge mirrors its left edge.

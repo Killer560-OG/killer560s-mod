@@ -3,7 +3,6 @@ package com.killer560.hub.instaclearwarning;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoclear.AutoClearTargets;
 import com.killer560.hub.autoclear.KeyRooms;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.secrets.DungeonState;
@@ -171,9 +170,9 @@ public final class BlockInstaClear {
         long now = System.currentTimeMillis();
         if (now - lastTitleMs > 400) {
             lastTitleMs = now;
-            DungeonAlertsFeature.showTitle("§cInsta Clear!", "§7Wait for the room's mobs to load", 0, 20, 5);
+            com.killer560.hub.util.Alerts.showTitle("§cInsta Clear!", "§7Wait for the room's mobs to load", 0, 20, 5);
             if (InstaClearWarningConfig.getInstance().isSound()) {
-                DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f, 0.8f);
+                com.killer560.hub.util.Alerts.playSound(SoundEvents.NOTE_BLOCK_BASS.value(), 0.6f, 0.8f);
             }
         }
         return true;

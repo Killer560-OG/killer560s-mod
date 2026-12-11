@@ -1,0 +1,33 @@
+{
+  "id": "livemap",
+  "name": "Dungeon Map",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "livemap",
+      "mapping",
+      "maplog"
+    ],
+    "classes": [
+      "livemap/LiveMapHudElement",
+      "livemap/LiveMapModule",
+      "gui/tab/LiveMapTab",
+      "gui/tab/InteractiveMapTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/livemap/**"
+  ],
+  "entry": "com.killer560.hub.livemap.LiveMapModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social",
+    "lib-movement",
+    "secretwaypoints"
+  ]
+}

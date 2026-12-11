@@ -2,7 +2,7 @@ package com.killer560.hub.reforge;
 
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.containercover.ContainerCover;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.BelowTooltip;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.util.ModChat;

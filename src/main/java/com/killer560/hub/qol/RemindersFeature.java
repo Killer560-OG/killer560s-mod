@@ -1,6 +1,5 @@
 package com.killer560.hub.qol;
 
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
@@ -173,10 +172,10 @@ public final class RemindersFeature {
         ModChat.send(FEATURE, ModChat.good("Reminder: "), ModChat.value(r.text()));
         if (cfg.isTitle()) {
             lastTitle = "§eReminder";
-            DungeonAlertsFeature.showTitle(lastTitle, "§f" + r.text(), 0, 60, 10);
+            com.killer560.hub.util.Alerts.showTitle(lastTitle, "§f" + r.text(), 0, 60, 10);
         }
         if (cfg.isSound()) {
-            DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.2f);
+            com.killer560.hub.util.Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.2f);
         }
     }
 

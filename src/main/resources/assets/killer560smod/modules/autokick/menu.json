@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "AutoKickTab": "Kicks joiners under your limits."
+ },
+ "tooltips": {
+  "auto kick": "While you queue in Party Finder, warns about or kicks a joiner whose S+ time on the floor is slower than its limit.",
+  "auto kick/fixed floor": "The floor Auto Kick judges joiners on while Floor Source is Fixed.",
+  "auto kick/floor source": "Where the queued floor comes from. Detect Queued reads the floor and Master Mode you queue in Party Finder (only Party Finder); until you have queued one it uses Last Run. Last Run is the floor of the last run you were in. Fixed uses Fixed Floor.",
+  "auto kick/judge by": "Which of a joiner's times is judged: S+, S, or S+ else S (his S+, and his S only when he has no S+).",
+  "auto kick/populate my times from api": "Sets each floor's limit to your S+ PB on it + 20 s, rounded to the slider's step; floors you have no PB on and the floor switches are left alone. /autokick populate <name> uses someone else's."
+ }
+}

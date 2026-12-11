@@ -1,0 +1,25 @@
+{
+  "id": "translate",
+  "name": "Translate",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "translate"
+    ],
+    "classes": [
+      "gui/tab/TranslateTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/translate/**"
+  ],
+  "entry": "com.killer560.hub.translate.TranslateModule",
+  "requires": [
+    "core",
+    "lib-social"
+  ]
+}

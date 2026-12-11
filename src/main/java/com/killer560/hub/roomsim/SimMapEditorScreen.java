@@ -890,7 +890,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             labels.add(new com.killer560.hub.dungeon.SimHost.MapLabel(name, SimFloorGen.typeOf(name), secrets,
                     entry != null, x0, y0, x1, y1, colourFor(name)));
         }
-        labelsDrawn = com.killer560.hub.dungeon.SimHost.get().drawMapLabels(g, this.font, cell, labels);
+        labelsDrawn = com.killer560.hub.dungeon.SimHost.map.drawLabels(g, this.font, cell, labels);
     }
 
     /** A doorway's box {@code {x0, y0, x1, y1}} in grid units for map cell {@code (gx, gz)}: 6/16 of a room's side long (as {@code MapPainter.doorUnits}), spanning the gutter. */
@@ -915,7 +915,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
     private void drawDoors(GuiGraphicsExtractor g) {
         MapCode.Decoded plan = generated != null ? generated.decoded() : drawnPlan;
         if (plan == null) return;
-        int[] doorColors = com.killer560.hub.dungeon.SimHost.get().mapDoorColors();
+        int[] doorColors = com.killer560.hub.dungeon.SimHost.map.doorColors();
         // Where a real floor would have wither doors (the sim builds none), worked out once per plan.
         if (plan != witherFor) {
             witherFor = plan;
@@ -973,7 +973,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
             int id = plan.cellRoom()[idx];
             if (id < 0 || id >= plan.nameTable().length) continue;
             String name = plan.nameTable()[id];
-            int prio = com.killer560.hub.dungeon.SimHost.get().mapTypePriority(SimFloorGen.typeOf(name));
+            int prio = com.killer560.hub.dungeon.SimHost.map.typePriority(SimFloorGen.typeOf(name));
             if (prio < best) {
                 best = prio;
                 colour = colourFor(name);

@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "DoorKeysTab": "Marks where door keys pick up."
+ },
+ "tooltips": {
+  "door keys": "Circles the ground a dropped Wither or Blood Key can be picked up from (its 0.27.2 range).",
+  "door keys/circle color": "Color of the pickup circle. Auto: black for a Wither Key, red for a Blood Key, at 50% alpha. Right-click resets to Auto.",
+  "door keys/esp through walls": "Draws the key circle and tracer through walls (cheat build only).",
+  "door keys/pickup shape": "How the range you pick a key up from is drawn: Circle, a flat circle at the key's height; Sphere, a see-through ball around it - step inside and the key is yours.",
+  "door keys/radius": "Radius of the circle or the sphere, in blocks. Far left follows the game's key pickup range (1 + 5).",
+  "door keys/show tracer": "Draws a line from your eyes to the highlighted key.",
+  "door keys/sphere color": "Color of the whole sphere. Auto: black for a Wither Key, red for a Blood Key, at 50% alpha. Right-click resets to Auto.",
+  "door keys/tracer thickness": "How thick that tracer line is drawn (1-10)."
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "id": "modusers",
+  "name": "Mod User Tag",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "modusers"
+    ],
+    "classes": [
+      "gui/tab/ModTagTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/modusers/**"
+  ],
+  "entry": "com.killer560.hub.modusers.ModUsersModule",
+  "requires": [
+    "core",
+    "lib-social"
+  ]
+}

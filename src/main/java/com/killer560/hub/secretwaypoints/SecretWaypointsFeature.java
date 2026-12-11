@@ -687,7 +687,7 @@ public final class SecretWaypointsFeature {
     /** No crypt waypoints once 5 crypts are counted. */
     private static boolean cryptsEnough(SecretWaypointsConfig cfg, Minecraft client) {
         if (!cfg.isHideCryptsAfterFive()) return false;
-        int n = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
+        int n = com.killer560.hub.modules.Modules.installed("scorecalc") ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) : -1;
         boolean enough = n >= CRYPTS_ENOUGH;
         if (changed("cryptsEnough", String.valueOf(enough))) {
             LOGGER.info("[SecretWaypoints] crypt waypoints {}: tab Crypts={}", enough ? "hidden (5 counted)" : "shown", n);
@@ -708,7 +708,7 @@ public final class SecretWaypointsFeature {
 
     private static void onChat(net.minecraft.network.chat.Component message) {
         if (!princeFallen && DungeonState.isInDungeon()
-                && com.killer560.hub.scorecalc.ScoreCalculatorFeature.PRINCE_KILLED.matcher(
+                && com.killer560.hub.scorecalc.ScoreCalculator.PRINCE_KILLED.matcher(
                 com.killer560.hub.util.ChatObserver.strip(message).trim()).matches()) {
             princeFallen = true;
             LOGGER.info("[SecretWaypoints] a prince has fallen this run");
@@ -954,7 +954,8 @@ public final class SecretWaypointsFeature {
      */
     private static void addCommunityRoute(String room, int clayX, int clayZ, int rotation, SecretWaypointsConfig cfg) {
         if (!cfg.isCommunityRoutes()) return;
-        com.killer560.hub.autoroutes.Route own = com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room);
+        com.killer560.hub.autoroutes.Route own = com.killer560.hub.modules.Modules.installed("autoroutes")
+                ? com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room) : null;
         if (own != null && own.isEmpty()) own = null;
         SecretWaypointsConfig.RouteSource src = cfg.getRouteSource();
         if (src != SecretWaypointsConfig.RouteSource.PREBUILT && own != null) {
@@ -1109,9 +1110,11 @@ public final class SecretWaypointsFeature {
         };
     }
 
+    private static final boolean BLOOD_RUSH = com.killer560.hub.modules.Modules.installed("bloodrush");
+
     /** Something to draw this frame: a snapshot, and Blood Rush Helper is not hiding it. */
     private static boolean drawing() {
-        return (!CACHED.isEmpty() || !routeLines.isEmpty()) && !com.killer560.hub.bloodrush.BloodRushHelperFeature.hidesSecretWaypoints();
+        return (!CACHED.isEmpty() || !routeLines.isEmpty()) && !(BLOOD_RUSH && com.killer560.hub.bloodrush.BloodRushHelperFeature.hidesSecretWaypoints());
     }
 
     /** Test hook: how many waypoints the next frame draws. */

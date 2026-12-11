@@ -1,0 +1,28 @@
+{
+  "id": "kitcheck",
+  "name": "Kit Check",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "kitcheck"
+    ],
+    "classes": [
+      "gui/tab/KitCheckTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/kitcheck/**"
+  ],
+  "entry": "com.killer560.hub.kitcheck.KitCheckModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-market",
+    "quiver"
+  ]
+}

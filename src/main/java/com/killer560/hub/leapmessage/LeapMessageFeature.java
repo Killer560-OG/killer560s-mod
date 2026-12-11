@@ -1,7 +1,6 @@
 package com.killer560.hub.leapmessage;
 
 import com.killer560.hub.cringe.CringeFeature;
-import com.killer560.hub.translate.TranslateFeature;
 import com.killer560.hub.util.ChatObserver;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
@@ -75,7 +74,7 @@ public final class LeapMessageFeature {
     private static void sendLeapingTo(String targetName) {
         String message = LeapMessageConfig.getInstance().getCustomMessage().replace("{name}", targetName);
         if (!message.isBlank()) {
-            TranslateFeature.sendGenerated(message, "pc");
+            com.killer560.hub.util.OutgoingChat.generated.accept(message, "pc");
         }
     }
 

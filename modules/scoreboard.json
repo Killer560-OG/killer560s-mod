@@ -21,7 +21,6 @@
   "requires": [
     "core",
     "lib-dungeon",
-    "lib-market",
-    "legacy"
+    "lib-market"
   ]
 }

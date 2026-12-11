@@ -1,0 +1,27 @@
+{
+  "id": "termism",
+  "name": "Termism",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "termism"
+    ],
+    "classes": [
+      "gui/tab/TermismTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/termism/**"
+  ],
+  "entry": "com.killer560.hub.termism.TermismModule",
+  "requires": [
+    "core",
+    "terminals",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

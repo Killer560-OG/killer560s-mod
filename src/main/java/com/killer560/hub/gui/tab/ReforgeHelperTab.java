@@ -43,7 +43,7 @@ public class ReforgeHelperTab extends BaseTab {
         int colW = (contentWidth - 8) / 2;
         widgets.add(onOffButton("Block When Wanted", cfg::isBlockWanted, cfg::setBlockWanted, cfg::save, null,
                 contentX, y, colW, 18));
-        widgets.add(BazaarOrderHelperTab.colorButton("Wanted Color", cfg.getColor(), ReforgeHelperConfig.DEFAULT_COLOR,
+        widgets.add(com.killer560.hub.gui.ColorSwatch.button("Wanted Color", cfg.getColor(), ReforgeHelperConfig.DEFAULT_COLOR,
                 argb -> {
                     cfg.setColor(argb);
                     cfg.save();

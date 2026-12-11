@@ -50,7 +50,7 @@ public final class AutoAcceptInvitesFeature {
     }
 
     public static void register() {
-        // After PartyTracker.register (Killer560ModClient), so a line has already moved the party when it reaches us.
+        // After PartyTracker.register (ModBoot), so a line has already moved the party when it reaches us.
         ChatObserver.subscribe(AutoAcceptInvitesFeature::onChat);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoAcceptInvites", client -> {
             if (client.player != null) {

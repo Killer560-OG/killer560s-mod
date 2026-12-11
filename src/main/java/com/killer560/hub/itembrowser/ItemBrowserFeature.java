@@ -394,8 +394,8 @@ public final class ItemBrowserFeature {
             }
             return;
         }
-        if (com.killer560.hub.bazaar.BazaarReskin.isHiding(screen)
-                || com.killer560.hub.auction.ah.AhReskin.isHiding(screen)) {
+        if ((com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.bazaar.BazaarReskin.isHiding(screen))
+                || (com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.auction.ah.AhReskin.isHiding(screen))) {
             return; // a reskinned Bazaar or Auction House menu covers the chest; nothing of this belongs on top of it
         }
 

@@ -19,7 +19,7 @@ public final class DvdEntry {
     public int boxWidth = 160;
     public int boxHeight = 50;
     public float scale = 1.0f;
-    /** What plays on a perfect corner hit: a game sound ({@code "builtin:" + SecretSound.SoundChoice} name; Level Up for a new
+    /** What plays on a perfect corner hit: a game sound ({@code "builtin:" + com.killer560.hub.util.SoundChoice} name; Level Up for a new
      *  box), the file name of an audio file in the folder GIF Player's audio uses, or blank for no sound. */
     public String cornerHitSoundFile = DvdFeature.BUILTIN_PREFIX + "LEVEL_UP";
     /** Corner sound volume, 0..5. Above 1 the sound plays in layers, like Click Sounds: the sound engine clamps one sound's gain to 1. */

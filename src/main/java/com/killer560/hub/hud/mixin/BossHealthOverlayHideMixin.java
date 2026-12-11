@@ -22,7 +22,8 @@ public abstract class BossHealthOverlayHideMixin {
     @WrapOperation(method = "extractRenderState",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/BossHealthOverlay;extractBar(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IILnet/minecraft/world/BossEvent;)V"))
     private void killer560smod$hideBar(BossHealthOverlay self, GuiGraphicsExtractor g, int x, int y, BossEvent event, Operation<Void> original) {
-        killer560smod$hide = BossHealthFeature.hidesBar(event.getName().getString());
+        killer560smod$hide = com.killer560.hub.modules.Modules.installed("bosshealth")
+                && BossHealthFeature.hidesBar(event.getName().getString());
         if (!killer560smod$hide) {
             original.call(self, g, x, y, event);
         }

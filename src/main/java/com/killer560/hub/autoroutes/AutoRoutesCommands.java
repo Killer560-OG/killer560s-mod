@@ -153,7 +153,7 @@ public final class AutoRoutesCommands {
         return offset.buildFuture();
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient} (see INTEGRATION.md). */
+    /** Call once from {@code ModBoot#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
         // The same tree is BUILT TWICE under the two names: a Brigadier redirect forwards children but not the root's own executes.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

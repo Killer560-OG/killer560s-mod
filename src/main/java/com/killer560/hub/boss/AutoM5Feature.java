@@ -218,7 +218,7 @@ public final class AutoM5Feature {
             next(Phase.BUFF);
         } else if (!loadoutAsked) {
             loadoutAsked = true;
-            if (LoadoutSwapper.requestLoadout(client, cfg.getM5Loadout())) {
+            if (com.killer560.hub.modules.Modules.installed("loadoutkeybinds") && LoadoutSwapper.requestLoadout(client, cfg.getM5Loadout())) {
                 loadouts++;
             } else {
                 next(Phase.BUFF);

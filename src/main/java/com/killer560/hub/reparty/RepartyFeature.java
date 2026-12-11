@@ -1,6 +1,5 @@
 package com.killer560.hub.reparty;
 
-import com.killer560.hub.lfg.LfgFeature;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
@@ -125,7 +124,7 @@ public final class RepartyFeature {
         if (!cfg.isEnabled()) {
             return;
         }
-        Matcher dis = LfgFeature.DISBANDED.matcher(plain);
+        Matcher dis = com.killer560.hub.lfg.LfgListing.DISBANDED.matcher(plain);
         if (dis.matches()) {
             if (cfg.isAutoRejoin() && LAST_MEMBERS.stream().anyMatch(dis.group(1)::equalsIgnoreCase)) {
                 arm(LAST_MEMBERS, null, now);

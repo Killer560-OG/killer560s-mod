@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "ChunkCacheTab": "Remembers chunks you have left."
+ },
+ "tooltips": {
+  "chunk cache": "Keeps chunks you've loaded readable in memory so the map, waypoints and solvers still see rooms you left."
+ }
+}

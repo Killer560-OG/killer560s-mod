@@ -228,4 +228,11 @@ public final class ItemIdentity {
         }
         return -1;
     }
+    private static final String[] SUPERBOOM_IDS = {"INFINITE_SUPERBOOM_TNT", "SUPERBOOM_TNT"};
+
+    /** The hotbar slot of a Superboom (infinite or plain), or -1. */
+    public static int superboomSlot(net.minecraft.client.player.LocalPlayer player) {
+        return findHotbarSlotById(player, SUPERBOOM_IDS);
+    }
+
 }

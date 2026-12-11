@@ -20,6 +20,7 @@
   "entry": "com.killer560.hub.chatchannel.ChatChannelModule",
   "requires": [
     "chattabs",
-    "legacy"
+    "core",
+    "lib-dungeon"
   ]
 }

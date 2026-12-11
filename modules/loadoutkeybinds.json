@@ -1,0 +1,26 @@
+{
+  "id": "loadoutkeybinds",
+  "name": "Loadout Keybinds",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "loadoutkeybinds"
+    ],
+    "classes": [
+      "gui/tab/LoadoutKeybindsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/loadoutkeybinds/**"
+  ],
+  "entry": "com.killer560.hub.loadoutkeybinds.LoadoutKeybindsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-market"
+  ]
+}

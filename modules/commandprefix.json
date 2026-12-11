@@ -1,0 +1,24 @@
+{
+  "id": "commandprefix",
+  "name": "Command Prefixes",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "commandprefix"
+    ],
+    "classes": [
+      "gui/tab/CommandPrefixesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/commandprefix/**"
+  ],
+  "entry": "com.killer560.hub.commandprefix.CommandPrefixModule",
+  "requires": [
+    "core"
+  ]
+}

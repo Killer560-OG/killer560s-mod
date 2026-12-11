@@ -193,8 +193,8 @@ public final class AutoPuzzlesFeature {
         // The free camera's hand sway (see ViewFreeze.followHandSway), at the end of the tick so it lands after
         // aiStep's own update. AP3 does its own while it is the one holding the view.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("AutoPuzzlesFeature.handSway", client -> {
-            if (!com.killer560.hub.ap3.Ap3FreezeState.isFrozen()
-                    && Float.isNaN(com.killer560.hub.ap3.Ap3Executor.frozenViewYaw())) {
+            if (!com.killer560.hub.pathfinding.MoveHooks.ap3.frozen()
+                    && Float.isNaN(com.killer560.hub.pathfinding.MoveHooks.ap3.walkYaw())) {
                 com.killer560.hub.util.ViewFreeze.followHandSway(client.player);
             }
         }));

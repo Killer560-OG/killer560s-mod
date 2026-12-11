@@ -1,5 +1,9 @@
 package com.killer560.hub.ap3;
 
+import com.killer560.hub.pathfinding.TrapWalk.Drive;
+import com.killer560.hub.pathfinding.TrapWalk.Phase;
+import com.killer560.hub.pathfinding.TrapWalk.SavedStep;
+import com.killer560.hub.pathfinding.TrapWalk.SavedWalk;
 import com.killer560.hub.util.ModLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -55,25 +59,6 @@ public final class Ap3TrapWalk {
     private static final double SAVED_MAX_SPEED_OFF = 0.15;
     /** Ap3Executor.ALIGN_REACH: an align starts only this close to its point; further out the walk plans again. */
     private static final double ALIGN_REACH = 4.0;
-
-    public enum Phase { IDLE, PLANNING, WALKING, ALIGNING, ARRIVED, REFUSED }
-
-    /** One tick of keys: forward/back/left/right/jump/sneak/sprint, and the yaw to face (an absolute MC yaw). */
-    public record Drive(boolean forward, boolean backward, boolean left, boolean right, boolean jump, boolean sneak,
-                        boolean sprint, float yaw) {
-    }
-
-    /** One tick of a saved walk: {@code fw}/{@code st} in -1..1, an absolute yaw. */
-    public record SavedStep(int fw, int st, boolean sneak, float yaw, boolean jump, boolean sprint) {
-    }
-
-    /**
-     * A planned walk and the state it was planned from (real coordinates, feet and velocity). {@code speed} is the
-     * movement speed attribute it was planned at, 0 when not known.
-     */
-    public record SavedWalk(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
-                            double speed, List<SavedStep> steps) {
-    }
 
     /** A walk's keys only fit the speed they were planned at: this far off (a part of it) it is planned again. */
     private static final double SPEED_FIT = 0.01;

@@ -68,9 +68,11 @@ public final class SharingDefaults {
             bridge.setOdin(true);
             bridge.save();
 
-            MelodyHudConfig melody = MelodyHudConfig.ensureLoaded();
-            melody.setShareProgress(true);
-            melody.save();
+            if (com.killer560.hub.modules.Modules.installed("melody")) {
+                MelodyHudConfig melody = MelodyHudConfig.ensureLoaded();
+                melody.setShareProgress(true);
+                melody.save();
+            }
 
             Files.writeString(ModPaths.forWrite(MARKER), "{\"applied\":\"2026-09-21\"}", StandardCharsets.UTF_8);
             LOGGER.info("[Interop] Sharing/receiving settings switched on once (new default)");

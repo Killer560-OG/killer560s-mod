@@ -1,0 +1,26 @@
+{
+  "id": "leapcounter",
+  "name": "Leap Counter",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "leapcounter"
+    ],
+    "classes": [
+      "gui/tab/LeapCounterTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/leapcounter/**"
+  ],
+  "entry": "com.killer560.hub.leapcounter.LeapCounterModule",
+  "requires": [
+    "core",
+    "splittimers",
+    "lib-dungeon"
+  ]
+}

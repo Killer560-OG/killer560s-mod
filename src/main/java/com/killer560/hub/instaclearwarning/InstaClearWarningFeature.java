@@ -315,6 +315,9 @@ public final class InstaClearWarningFeature {
             return null;
         }
         String literal = floor.equalsIgnoreCase("E") ? "f0" : floor.toLowerCase(Locale.ROOT);
+        if (!com.killer560.hub.modules.Modules.installed("chatkeybinds")) {
+            return null;
+        }
         return java.util.Arrays.stream(CommandShortcutsFeature.Shortcut.values())
                 .filter(s -> s.literal.equals(literal) && !s.isKuudra()).map(s -> s.instanceId).findFirst().orElse(null);
     }

@@ -1,0 +1,24 @@
+{
+  "id": "goldor",
+  "name": "Goldor Triggerbot",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "goldor"
+    ],
+    "classes": [
+      "gui/tab/GoldorTriggerbotTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.goldor.GoldorModule"
+}

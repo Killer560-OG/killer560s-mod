@@ -1,0 +1,25 @@
+{
+  "id": "autosell",
+  "name": "Auto Sell",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autosell"
+    ],
+    "classes": [
+      "gui/tab/AutoSellTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autosell/**"
+  ],
+  "entry": "com.killer560.hub.autosell.AutoSellModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

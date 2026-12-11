@@ -37,7 +37,7 @@ public final class SimRoomRoutes {
 
     /** Auto Routes nodes saved for this room, 0 when it has none. */
     public static int routeNodes(String roomName) {
-        return com.killer560.hub.dungeon.SimHost.get().routeNodes(roomName);
+        return com.killer560.hub.dungeon.SimHost.routeNodes.applyAsInt(roomName);
     }
 
     public static boolean matches(String roomName, Filter f) {

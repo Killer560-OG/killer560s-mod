@@ -1,0 +1,25 @@
+{
+  "id": "p3nav",
+  "name": "P3 Navigation",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "p3nav"
+    ],
+    "classes": [
+      "gui/tab/P3NavTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/p3nav/**"
+  ],
+  "entry": "com.killer560.hub.p3nav.P3NavModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

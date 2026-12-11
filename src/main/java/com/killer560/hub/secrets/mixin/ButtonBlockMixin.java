@@ -25,7 +25,8 @@ public abstract class ButtonBlockMixin {
         if (!SecretsFeature.shouldExpandButtons() || com.killer560.hub.secrets.FullBlockIgnore.keepVanilla(com.killer560.hub.secrets.FullBlockIgnore.Kind.BUTTON, pos)) return;
         // In the boss phase only the Simon Says device's buttons are enlarged.
         if (com.killer560.hub.secrets.DungeonState.isBossPhaseActive()
-                && !com.killer560.hub.simonsays.SimonSaysFeature.isDeviceButton(pos)) {
+                && !(com.killer560.hub.modules.Modules.installed("simonsays")
+                && com.killer560.hub.simonsays.SimonSaysFeature.isDeviceButton(pos))) {
             return;
         }
         com.killer560.hub.secrets.SecretsConfig cfg = com.killer560.hub.secrets.SecretsConfig.getInstance();

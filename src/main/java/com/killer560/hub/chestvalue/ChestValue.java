@@ -1,7 +1,7 @@
 package com.killer560.hub.chestvalue;
 
 import com.killer560.hub.croesus.DungeonChestValuer;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
 import com.killer560.hub.pricetooltip.ItemKeys;

@@ -43,6 +43,17 @@ public final class ClearHooks {
     public static volatile Supplier<PartyLoopPlan.Member> partyLoopSelf = () -> null;
     public static volatile Consumer<PartyLoopPlan.Member> partyLoopOffer = m -> { };
 
+    /** Whether the dungeon run has started: Wither Doors' answer, else the same signals minus Mort's line. */
+    public static boolean runStarted() {
+        if (com.killer560.hub.modules.Modules.installed("witherdoors")) {
+            return com.killer560.hub.witherdoors.WitherDoorsFeature.runStarted();
+        }
+        if (com.killer560.hub.dungeon.SimHooks.isActive()) {
+            return com.killer560.hub.dungeon.SimHooks.runStarted() || !com.killer560.hub.dungeon.SimHooks.isGeneratedFloor();
+        }
+        return com.killer560.hub.secrets.DungeonRun.resumed() || com.killer560.hub.livemap.LiveMapReads.mapItemCalibrated();
+    }
+
     private ClearHooks() {
     }
 }

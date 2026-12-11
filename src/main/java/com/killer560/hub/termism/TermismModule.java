@@ -1,0 +1,34 @@
+package com.killer560.hub.termism;
+
+import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.gui.tab.TermismTab;
+import com.killer560.hub.modules.ModModule;
+import com.killer560.hub.modules.ModuleContext;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.minecraft.client.Minecraft;
+
+/** Termism terminal practice and /termism. */
+public final class TermismModule implements ModModule {
+
+    @Override
+    public void register(ModuleContext ctx) {
+        ctx.menuFile();
+        ctx.card("Dungeons", TermismTab::new);
+        ctx.config(TermismConfig::load);
+        command();
+    }
+
+    private static void command() {
+        // Termism: the command half; TermismTab is the settings half.
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(ClientCommands.literal("termism")
+                        .requires(src -> com.killer560.hub.termism.TermismConfig.isEnabled())
+                        .executes(context -> {
+                            if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
+                            Minecraft client = Minecraft.getInstance();
+                            client.execute(() -> client.setScreenAndShow(new TermismMenuScreen(McCompat.screen(client))));
+                            return 1;
+                        })));
+    }
+}

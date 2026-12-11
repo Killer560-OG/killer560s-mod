@@ -337,7 +337,7 @@ public final class BloodCampStats {
         if (cfg.isHudCampLag()) {
             out.add(String.format(Locale.US, "Camp Lag: %.2fs", campLagMs / 1000.0));
         }
-        if (cfg.isPredictEndOn()) {
+        if (cfg.isPredictEndOn() && com.killer560.hub.modules.Modules.installed("splittimers")) {
             String end = com.killer560.hub.splittimers.WatcherEndPredictor.text(System.currentTimeMillis());
             if (!end.isEmpty()) {
                 out.add(end);

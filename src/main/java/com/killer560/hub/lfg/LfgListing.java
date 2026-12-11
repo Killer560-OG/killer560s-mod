@@ -34,6 +34,9 @@ public record LfgListing(String id, String leader, String leaderUuid, boolean ve
     }
 
     /** One of the player's own join requests, and what its leader did with it. */
+    /** Hypixel's "X has disbanded the party!" (group 1: the name, rank tag dropped). */
+    public static final java.util.regex.Pattern DISBANDED = java.util.regex.Pattern.compile("^(?:\\[[A-Z+]{1,12}\\] )?([A-Za-z0-9_]{1,16}) has disbanded the party!$");
+
     public record Outgoing(String id, String listingId, String leader, LfgCategory category, String activity, String state,
                            long ageMs) {
         static Outgoing parse(JsonObject o) {

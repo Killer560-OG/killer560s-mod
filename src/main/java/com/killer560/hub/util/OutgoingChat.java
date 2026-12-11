@@ -39,6 +39,36 @@ public final class OutgoingChat {
     private OutgoingChat() {
     }
 
+    /** A line the mod writes itself, on a channel command ("pc") or plain (null). Translate takes it over when installed. */
+    public static java.util.function.BiConsumer<String, String> generated = (message, commandWord) -> {
+    };
+
+    /**
+     * What may go to a chat: no section signs or control characters (the server kicks for them), no leading slash,
+     * and short enough that the prefix plus the line fits the 256-character limit.
+     */
+    public static String chatSafe(String message, String prefix) {
+        StringBuilder sb = new StringBuilder(message.length());
+        for (int i = 0; i < message.length(); i++) {
+            char c = message.charAt(i);
+            if (c == '§' || c < 32 || c == 127) {
+                c = ' ';
+            }
+            sb.append(c);
+        }
+        String s = sb.toString().strip();
+        int start = 0;
+        while (start < s.length() && s.charAt(start) == '/') {
+            start++;
+        }
+        s = s.substring(start).strip();
+        int max = Math.max(0, 256 - prefix.length());
+        if (s.length() > max) {
+            s = s.substring(0, max).strip();
+        }
+        return s;
+    }
+
     public static synchronized void register() {
         if (registered) return;
         registered = true;

@@ -1,0 +1,25 @@
+{
+  "id": "wikilookup",
+  "name": "Wiki Lookup",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "qol/WikiLookupConfig",
+      "qol/WikiLookupFeature",
+      "qol/WikiLookupModule",
+      "gui/tab/WikiLookupTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/wikilookup/**"
+  ],
+  "entry": "com.killer560.hub.qol.WikiLookupModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

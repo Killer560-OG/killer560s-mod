@@ -1,0 +1,29 @@
+{
+  "id": "runsummary",
+  "name": "Run Summary",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "runsummary"
+    ],
+    "classes": [
+      "gui/tab/RunSummaryTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/runsummary/**"
+  ],
+  "entry": "com.killer560.hub.runsummary.RunSummaryModule",
+  "requires": [
+    "core",
+    "scorecalc",
+    "runstats",
+    "lib-dungeon",
+    "lib-market",
+    "carrytracker"
+  ]
+}

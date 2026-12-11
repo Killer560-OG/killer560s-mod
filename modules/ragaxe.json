@@ -1,0 +1,25 @@
+{
+  "id": "ragaxe",
+  "name": "Rag Axe",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "ragaxe"
+    ],
+    "classes": [
+      "gui/tab/RagAxeTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/ragaxe/**"
+  ],
+  "entry": "com.killer560.hub.ragaxe.RagAxeModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

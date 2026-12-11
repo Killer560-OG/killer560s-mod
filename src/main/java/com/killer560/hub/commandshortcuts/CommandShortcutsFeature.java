@@ -169,7 +169,7 @@ public final class CommandShortcutsFeature {
     private CommandShortcutsFeature() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
+    /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() {
         CommandShortcutsConfig.getInstance();
         registerCustom();

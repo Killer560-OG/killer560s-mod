@@ -455,11 +455,18 @@ final class RewardChest {
                 opened.size(), maxChests, elapsed());
         target = null;
         // Only Auto Close Chest's cheat Auto mode refuses the window; its plain mode waits for a key, so the window stays open.
-        var acc = com.killer560.hub.autoclosechest.AutoCloseChestConfig.getInstance();
-        ownWindow = why.startsWith("its window") && !(acc.isEnabled() && acc.isAuto()) ? OWN_WINDOW_WAIT : 0;
+        ownWindow = why.startsWith("its window") && !autoCloses() ? OWN_WINDOW_WAIT : 0;
         if (opened.size() >= maxChests && ownWindow == 0) {
             finish("done");
         }
+    }
+
+    private static boolean autoCloses() {
+        if (!com.killer560.hub.modules.Modules.installed("autoclosechest")) {
+            return false;
+        }
+        var acc = com.killer560.hub.autoclosechest.AutoCloseChestConfig.getInstance();
+        return acc.isEnabled() && acc.isAuto();
     }
 
     private void finish(String why) {

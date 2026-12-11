@@ -1,0 +1,27 @@
+{
+  "id": "puzzlehud",
+  "name": "Puzzle HUD",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "puzzlehud"
+    ],
+    "classes": [
+      "gui/tab/PuzzleHudTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/puzzlehud/**"
+  ],
+  "entry": "com.killer560.hub.puzzlehud.PuzzleHudModule",
+  "requires": [
+    "core",
+    "scorecalc",
+    "lib-dungeon",
+    "livemap"
+  ]
+}

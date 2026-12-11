@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "P3NavTab": "Next gate, terminals, devices."
+ },
+ "tooltips": {
+  "p3 nav": "Phase 3 navigation: boxes the next section gate and the terminals and devices you have left.",
+  "p3 nav/color": "Color of the boxes on this row.",
+  "p3 nav/current section only": "ON only boxes your current section; OFF boxes everything left in Phase 3.",
+  "p3 nav/gate highlight": "Boxes the Phase 3 gate you're heading for.",
+  "p3 nav/gate line width": "Thickness of the gate box outline.",
+  "p3 nav/gate style": "Outline, Fill, or both, for the gate box.",
+  "p3 nav/hide once destroyed": "ON hides the gate box once the gate is broken; OFF keeps it drawn.",
+  "p3 nav/through walls": "Cheat build only. Draws terminal and device boxes through blocks."
+ }
+}

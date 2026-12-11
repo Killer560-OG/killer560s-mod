@@ -1,0 +1,26 @@
+{
+  "id": "reparty",
+  "name": "Reparty",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "reparty"
+    ],
+    "classes": [
+      "gui/tab/RepartyTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/reparty/**"
+  ],
+  "entry": "com.killer560.hub.reparty.RepartyModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

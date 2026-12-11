@@ -58,13 +58,14 @@ public final class ModConflictWarnings {
         }
         checked = true;
         try {
-            if (DetectedMods.isLoaded(DetectedMods.SKYBLOCKER) && TerminalSolverConfig.getInstance().isEnabled()
+            if (DetectedMods.isLoaded(DetectedMods.SKYBLOCKER) && com.killer560.hub.modules.Modules.installed("terminals") && TerminalSolverConfig.getInstance().isEnabled()
                     && skyblockerTerminalSolverOn()) {
                 ModChat.send("Conflicts", Component.literal(
                         "§eSkyblocker's terminal solver is also on and will draw over ours. Turn one of them off."));
             }
-            PartyFinderOverlayConfig pf = PartyFinderOverlayConfig.getInstance();
-            if (pf.isEnabled() && pf.isTooltip() && DetectedMods.isDevonianPartyFinderOverviewOn()) {
+            if (com.killer560.hub.modules.Modules.installed("dungeonqueue")
+                    && PartyFinderOverlayConfig.getInstance().isEnabled() && PartyFinderOverlayConfig.getInstance().isTooltip()
+                    && DetectedMods.isDevonianPartyFinderOverviewOn()) {
                 ModChat.send("Conflicts", Component.literal(
                         "§eDevonian's Party Finder Overview is on and replaces our Dungeon Queue style. Turn one of them off."));
             }

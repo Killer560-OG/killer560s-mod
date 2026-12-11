@@ -21,6 +21,49 @@ public final class WarpPace {
     private WarpPace() {
     }
 
+    /** Use-to-landing ticks of the last few warps that landed (a ring), for {@link #refusedRetryTicks}. */
+    private static final int[] recentLandings = new int[5];
+    private static int recentLandingCount;
+    private static int recentLandingNext;
+
+    /** Fed by Auto Routes' warps and Auto Clear's path warps, so both judge a missing landing by the same ring. */
+    public static void noteLandingTicks(int ticks) {
+        recentLandings[recentLandingNext] = ticks;
+        recentLandingNext = (recentLandingNext + 1) % recentLandings.length;
+        recentLandingCount = Math.min(recentLandings.length, recentLandingCount + 1);
+    }
+
+    public static int landingsMeasured() {
+        return recentLandingCount;
+    }
+
+    /**
+     * Ticks after a use with no landing (and no move) before the warp counts as refused and goes again: twice the slowest
+     * of the last few measured landings and two (4 before any), or {@code RightClick.eatenRetryTicks} when longer.
+     * Hypixel never acks a bare use. Callers add server lag on top.
+     */
+    public static int refusedRetryTicks() {
+        int travel = recentLandingCount > 0 ? slowestRecentLanding() : 4;
+        return Math.max(com.killer560.hub.util.RightClick.eatenRetryTicks(), 2 * travel + 2);
+    }
+
+    /**
+     * Auto Clear's lost path warp: the slowest of the last few landings plus 3 ticks (150 ms of jitter). Before any
+     * landing, {@link #refusedRetryTicks}; not the eaten-use wait, which guesses 300 ms with no ping measured.
+     * Callers add server lag on top.
+     */
+    public static int lostWarpTicks() {
+        return recentLandingCount > 0 ? slowestRecentLanding() + 3 : refusedRetryTicks();
+    }
+
+    public static int slowestRecentLanding() {
+        int travel = 0;
+        for (int i = 0; i < recentLandingCount; i++) {
+            travel = Math.max(travel, recentLandings[i]);
+        }
+        return travel;
+    }
+
     /** Warps one burst sends for a trip: 1 without Multi Warp for Auto Routes. */
     public static int chain() {
         ZeroPingEtherwarpConfig c = ZeroPingEtherwarpConfig.getInstance();

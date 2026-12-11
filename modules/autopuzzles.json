@@ -23,7 +23,11 @@
     "lib-items",
     "lib-social",
     "lib-movement",
-    "legacy"
+    "scorecalc",
+    "puzzlesolvers",
+    "architect",
+    "livemap",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.autopuzzles.AutoPuzzlesModule"
 }

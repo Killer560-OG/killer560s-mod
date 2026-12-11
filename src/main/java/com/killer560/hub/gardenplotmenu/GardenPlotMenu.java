@@ -2,7 +2,7 @@ package com.killer560.hub.gardenplotmenu;
 
 import com.killer560.hub.util.RemoveFor20;
 import com.killer560.hub.compat.McInput;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.scoreboard.ScoreboardData;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;

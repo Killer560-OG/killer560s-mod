@@ -1,0 +1,26 @@
+{
+  "id": "bloodrush",
+  "name": "Blood Rush Helper",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "bloodrush"
+    ],
+    "classes": [
+      "gui/tab/BloodRushHelperTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/bloodrush/**"
+  ],
+  "entry": "com.killer560.hub.bloodrush.BloodRushModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

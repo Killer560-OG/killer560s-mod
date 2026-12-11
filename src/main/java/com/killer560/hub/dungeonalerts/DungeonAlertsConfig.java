@@ -31,7 +31,7 @@ public final class DungeonAlertsConfig {
 
     // Secret Sound
     public boolean secretSoundEnabled = false;
-    public String secretSoundId = SecretSound.SoundChoice.EXPERIENCE_ORB.name();
+    public String secretSoundId = com.killer560.hub.util.SoundChoice.EXPERIENCE_ORB.name();
     public float secretSoundVolume = 0.5f;
     public float secretSoundPitch = 1.0f;
 

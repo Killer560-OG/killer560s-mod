@@ -1,7 +1,7 @@
 package com.killer560.hub.itemprotect;
 
 import com.killer560.hub.slotbinds.SlotBindsFeature;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
@@ -138,7 +138,7 @@ public final class ItemProtectFeature {
         if (!cfg.isProtectItemEnabled() || !ItemProtectConfig.isBoundCode(key) || key != cfg.getProtectKey()) {
             return true;
         }
-        if (SlotBindsFeature.ownsSharedKey(screen, key)) {
+        if (com.killer560.hub.modules.Modules.installed("slotbinds") && SlotBindsFeature.ownsSharedKey(screen, key)) {
             // Slot Binds has the same key bound: a quick press toggles protect when the key comes UP there, and a press that
             // drags to another slot is a slot bind only.
             return true;

@@ -6,9 +6,7 @@
 	"client": [
 		"ExperimentsInputBlockMixin",
 		"ExperimentsContainerRenderMixin",
-		"ExperimentsSlotItemMixin",
-		"AbstractContainerScreenAccessor",
-		"AutoCorrectCommandMixin"
+		"ExperimentsSlotItemMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

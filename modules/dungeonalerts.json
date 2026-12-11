@@ -1,0 +1,47 @@
+{
+  "id": "dungeonalerts",
+  "name": "Dungeon Alerts",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "dungeonalerts/BreakerChargesHud",
+      "dungeonalerts/ClassColors",
+      "dungeonalerts/DungeonAlertsConfig",
+      "dungeonalerts/DungeonAlertsFeature",
+      "dungeonalerts/KeySpawnAlert",
+      "dungeonalerts/LowHealthAlert",
+      "dungeonalerts/RareDropAlert",
+      "dungeonalerts/RareRoomAlert",
+      "dungeonalerts/RoomAlerts",
+      "dungeonalerts/SecretClicked",
+      "dungeonalerts/SecretSound",
+      "dungeonalerts/ShadowAssassinAlert",
+      "dungeonalerts/TerracottaTimer",
+      "dungeonalerts/WitherKingAlerts",
+      "dungeonalerts/DungeonAlertsModule",
+      "gui/tab/ClassColorsTab",
+      "gui/tab/BreakerChargesTab",
+      "gui/tab/TerracottaTimerTab",
+      "gui/tab/DungeonAlertsTab",
+      "gui/tab/LowHealthAlertTab",
+      "gui/tab/SecretSoundTab",
+      "gui/tab/SecretClickedTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/dungeonalerts/**"
+  ],
+  "entry": "com.killer560.hub.dungeonalerts.DungeonAlertsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "dungeoninfo",
+    "lib-auto"
+  ]
+}

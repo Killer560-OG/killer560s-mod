@@ -1,7 +1,7 @@
 package com.killer560.hub.experiments;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
@@ -221,7 +221,7 @@ public final class ExperimentsFeature {
         if (shouldShowStartButton()) {
             int[] pos = resolveStartButtonPosition().clone();
             float scale = resolveStartButtonScale();
-            pos[1] = (int) com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(
+            pos[1] = (int) com.killer560.hub.gui.UiHooks.keepAbove.y(
                     com.killer560.hub.compat.McCompat.screen(net.minecraft.client.Minecraft.getInstance()), pos[0], pos[1],
                     START_BUTTON_WIDTH * scale, START_BUTTON_HEIGHT * scale); // clear of the search bar
             // Where the button really appears; the element's render() is only the HUD editor's preview.

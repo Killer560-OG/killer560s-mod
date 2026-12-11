@@ -1,0 +1,23 @@
+{
+  "id": "profittracker",
+  "name": "Profit Tracker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "gui/tab/ProfitTrackerTab",
+      "gui/profit/BazaarFlipProfitScreen",
+      "gui/profit/ProfitSources",
+      "bazaarflip/BazaarFlipProfitLog",
+      "gui/profit/ProfitTrackerModule"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.gui.profit.ProfitTrackerModule"
+}

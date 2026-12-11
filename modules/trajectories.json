@@ -20,6 +20,6 @@
   "entry": "com.killer560.hub.trajectories.TrajectoriesModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-auto"
   ]
 }

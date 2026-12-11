@@ -155,6 +155,6 @@ public class ItemProtectTab extends BaseTab implements KeyCaptureTab {
     }
 
     private static Component keyLabel(String label, int key, boolean listening) {
-        return listening ? Component.literal("Press any key...") : Component.literal(label + ": " + CommandKeybindsTab.bindName(key));
+        return listening ? Component.literal("Press any key...") : Component.literal(label + ": " + com.killer560.hub.util.KeyUtil.bindDisplayName(key));
     }
 }

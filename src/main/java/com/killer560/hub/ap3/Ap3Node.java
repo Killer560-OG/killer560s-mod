@@ -254,8 +254,8 @@ public final class Ap3Node {
     public static final double DEFAULT_WIDTH = 0.5;
     public static final double MIN_LENGTH = 0.5;
     public static final double MAX_LENGTH = 64.0;
-    public static final double MIN_WIDTH = 0.5;
-    public static final double MAX_WIDTH = 64.0;
+    public static final double MIN_WIDTH = com.killer560.hub.pathfinding.TrapWalk.MIN_ALIGN_SIZE;
+    public static final double MAX_WIDTH = com.killer560.hub.pathfinding.TrapWalk.MAX_ALIGN_SIZE;
     /** Matches {@code Ap3Commands.MAX_WAIT_MS}, which is what the command and the tooltip promise. */
     public static final int MAX_WAIT_MS = 120_000;
     public static final int MAX_LEAP_COUNT = 4;
@@ -433,7 +433,7 @@ public final class Ap3Node {
      *  is placed on carpet it is placed through the carpet and I cannot see it. Have the height not be fixed to a
      *  block"). Carpet, slabs and snow layers keep the node on their top surface. */
     public static double snapY(double y) {
-        return Math.round(y * 1000.0) / 1000.0;
+        return com.killer560.hub.pathfinding.TrapWalk.snapY(y);
     }
 
     // ---- accessors (public fields for the codec; the UI reads through these) -------------------------------

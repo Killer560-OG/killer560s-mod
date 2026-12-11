@@ -109,7 +109,7 @@ public final class SimTerminator {
     private SimTerminator() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. Registers the hook that notices this file's arrows landing, filtered on the DIRECT entity being a {@link TerminatorArrow}, which only this file constructs. */
+    /** Call once from {@code ModBoot#onInitializeClient}. Registers the hook that notices this file's arrows landing, filtered on the DIRECT entity being a {@link TerminatorArrow}, which only this file constructs. */
     public static void register() {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (SimState.isActive()

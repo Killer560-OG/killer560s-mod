@@ -103,7 +103,7 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         widgets.add(SettingsButtonWidget.builder(
                 capturing == 1 ? Component.literal("Press any key...")
                         : Component.literal("Pick Block Key: "
-                                + CommandKeybindsTab.bindName(cfg.getBreakerAuraSelectKey())),
+                                + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getBreakerAuraSelectKey())),
                 btn -> {
                     capturing = 1;
                     btn.setMessage(Component.literal("Press any key..."));

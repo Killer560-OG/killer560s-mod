@@ -1,0 +1,28 @@
+{
+  "id": "autoclosechest",
+  "name": "Auto Close Chest",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "autoclosechest/AutoCloseChestClick",
+      "autoclosechest/AutoCloseChestConfig",
+      "autoclosechest/AutoCloseChestFeature",
+      "autoclosechest/AutoCloseChestModule",
+      "gui/tab/AutoCloseChestTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autoclosechest/**"
+  ],
+  "entry": "com.killer560.hub.autoclosechest.AutoCloseChestModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

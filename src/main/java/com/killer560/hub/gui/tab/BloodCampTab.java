@@ -173,12 +173,12 @@ public class BloodCampTab extends BaseTab {
     }
 
     private static String nextSound(int dir, String id) {
-        return SettingsButtonWidget.step(com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(id), dir).name();
+        return SettingsButtonWidget.step(com.killer560.hub.util.SoundChoice.byName(id), dir).name();
     }
 
     private static Component killSoundText(BloodCampConfig cfg) {
         return Component.literal("Kill Sound Type: "
-                + com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(cfg.getKillSoundId()).label);
+                + com.killer560.hub.util.SoundChoice.byName(cfg.getKillSoundId()).label);
     }
 
     private static Component soundVolumeText(BloodCampConfig cfg) {

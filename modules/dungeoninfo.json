@@ -1,0 +1,22 @@
+{
+  "id": "dungeoninfo",
+  "name": "Dungeon Info",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "Secrets",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "dungeoninfo"
+    ],
+    "classes": [
+      "gui/tab/DungeonInfoTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "entry": "com.killer560.hub.dungeoninfo.DungeonInfoModule"
+}

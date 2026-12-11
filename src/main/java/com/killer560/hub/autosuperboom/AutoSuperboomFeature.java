@@ -1,7 +1,7 @@
 package com.killer560.hub.autosuperboom;
 
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.autoroutes.RouteExecutor;
+import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
@@ -65,7 +65,7 @@ public final class AutoSuperboomFeature {
         if (!click || HotbarSelect.swapWouldFlag()) {
             return;
         }
-        int slot = RouteExecutor.superboomSlot(player);
+        int slot = ItemIdentity.superboomSlot(player);
         int held = player.getInventory().getSelectedSlot();
         if (slot < 0 || slot == held || !ActionGate.tryAct(ActionGate.Actor.SUPERBOOM_SWAP)) {
             return;

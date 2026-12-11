@@ -16,6 +16,9 @@ import net.minecraft.util.Mth;
 public final class RouteRotation {
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-autoroutes");
+
+    /** The tick the log lines carry; Auto Routes puts its own clock here, so a jar without it still counts. */
+    static java.util.function.IntSupplier clock = () -> (int) com.killer560.hub.util.ActionGate.currentTick();
     /** Whether this approach's landing (settled within 1 degree) was already logged. */
     private static boolean settleLogged;
     private static float lastBeginYaw = Float.NaN;
@@ -70,7 +73,7 @@ public final class RouteRotation {
             feintPitch = Mth.wrapDegrees(nextPitch - pitch) * 0.85f;
         }
         // Callers re-issue the same approach every tick once settled: log the same target once per 20 ticks.
-        int nowTick = AwaitEvents.now();
+        int nowTick = clock.getAsInt();
         boolean sameTarget = Math.abs(Mth.wrapDegrees(yaw - lastBeginYaw)) < 0.5f && Math.abs(pitch - lastBeginPitch) < 0.5f;
         if (sameTarget && nowTick - lastBeginTick < 20) {
             return;
@@ -84,14 +87,14 @@ public final class RouteRotation {
                         + " curve {}, feint {}, tick {}", Float.toString(yaw), Float.toString(pitch),
                 p == null ? "?" : Float.toString(p.getYRot()), p == null ? "?" : Float.toString(p.getXRot()),
                 String.format(java.util.Locale.ROOT, "%.2f", smoothing), overshootYaw != 0f || overshootPitch != 0f,
-                curve, feintYaw != 0f || feintPitch != 0f, AwaitEvents.now());
+                curve, feintYaw != 0f || feintPitch != 0f, clock.getAsInt());
     }
 
     /** Continuous ease toward a (possibly moving) target with no rolled randomness - SimonSays' pre-drift. */
     public static void follow(float yaw, float pitch) {
         if (!active || humanized) {
             LOGGER.info("[RouteRotation] follow start: target yaw {} pitch {} ({}), tick {}", Float.toString(yaw),
-                    Float.toString(pitch), active ? "replacing a humanized approach" : "from idle", AwaitEvents.now());
+                    Float.toString(pitch), active ? "replacing a humanized approach" : "from idle", clock.getAsInt());
             settleLogged = false;
             overshootYaw = 0f;
             overshootPitch = 0f;
@@ -112,7 +115,7 @@ public final class RouteRotation {
             LOGGER.info("[RouteRotation] released: {} toward yaw {} pitch {}, error {} deg, settled={}, user moved={},"
                             + " {} tick(s) in, tick {}", humanized ? "approach" : "follow", Float.toString(targetYaw),
                     Float.toString(targetPitch), String.format(java.util.Locale.ROOT, "%.2f", error()), settleLogged,
-                    userMoved, String.format(java.util.Locale.ROOT, "%.1f", elapsedTicks), AwaitEvents.now());
+                    userMoved, String.format(java.util.Locale.ROOT, "%.1f", elapsedTicks), clock.getAsInt());
         }
         active = false;
         humanized = false;
@@ -189,7 +192,7 @@ public final class RouteRotation {
             if (!userMoved) {
                 LOGGER.info("[RouteRotation] user moved the camera: yaw {} -> {}, pitch {} -> {}, tick {}",
                         Float.toString(lastAppliedYaw), Float.toString(currentYaw), Float.toString(lastAppliedPitch),
-                        Float.toString(currentPitch), AwaitEvents.now());
+                        Float.toString(currentPitch), clock.getAsInt());
             }
             userMoved = true;
         }
@@ -259,7 +262,7 @@ public final class RouteRotation {
             LOGGER.info("[RouteRotation] settled within 1 deg of yaw {} pitch {} at yaw {} pitch {} after {} tick(s), tick {}",
                     Float.toString(targetYaw), Float.toString(targetPitch), Float.toString(lastAppliedYaw),
                     Float.toString(lastAppliedPitch), String.format(java.util.Locale.ROOT, "%.1f", elapsedTicks),
-                    AwaitEvents.now());
+                    clock.getAsInt());
         }
     }
 }

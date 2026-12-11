@@ -137,7 +137,8 @@ public final class BloodCampFeature {
         // Every floor's Blood Room, never the boss fight; also runs for Dungeon ESP's Blood Mobs with Blood Camp off.
         // The field is read first so no config is consulted outside a dungeon.
         return DungeonState.isInDungeon() && (BloodCampConfig.getInstance().isEnabled()
-                || com.killer560.hub.mobesp.MobEspConfig.getInstance().isBloodMobsEnabled())
+                || com.killer560.hub.modules.Modules.installed("mobesp")
+                && com.killer560.hub.mobesp.MobEspConfig.getInstance().isBloodMobsEnabled())
                 && !com.killer560.hub.dungeon.DungeonModel.isInBoss();
     }
 
@@ -2596,8 +2597,8 @@ public final class BloodCampFeature {
             while (KILL_SOUND_TICKS.size() > 32) {
                 KILL_SOUND_TICKS.removeFirst();
             }
-            com.killer560.hub.dungeonalerts.DungeonAlertsFeature.playSound(
-                    com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(cfg.getKillSoundId()).sound(), volume, 1.0f);
+            com.killer560.hub.util.Alerts.playSound(
+                    com.killer560.hub.util.SoundChoice.byName(cfg.getKillSoundId()).sound(), volume, 1.0f);
         }
     }
 

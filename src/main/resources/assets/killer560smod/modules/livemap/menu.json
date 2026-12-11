@@ -1,0 +1,18 @@
+{
+ "blurbs": {
+  "LiveMapTab": "The dungeon map as a HUD."
+ },
+ "tooltips": {
+  "dungeon map": "Draws the real dungeon map as a HUD overlay, showing only what your hotbar map has revealed. Scroll over it in the HUD editor to size it.",
+  "dungeon map/border color": "Outline color around the HUD map; set alpha to 0 for no border.",
+  "dungeon map/class colors": "Colors player markers and their names by dungeon class.",
+  "dungeon map/map theme": "The map's room colors: Real Map (Hypixel's), Amber, Dark, Light, Ocean, Green, Match Menu Theme (follows the mod menu's theme) or Custom (your own schemes).",
+  "dungeon map/mark reported rooms": "Marks rooms and doors your party shared that you haven't seen yourself.",
+  "dungeon map/player heads": "Draws you and your teammates as their skin faces, turned to face the way they look.",
+  "dungeon map/predictive rooms": "Names a room you have not entered from what you saw of it through a doorway, its name in gray until you go in; tiles it is not sure of are left blank.",
+  "dungeon map/scheme": "Which of your saved Custom schemes the map uses.",
+  "dungeon map/special room guess": "Splits an unopened one-tile room on your map into the colors of the special rooms it can still be (Puzzle, Trap, Miniboss), from what your map shows.",
+  "dungeon map/sprite": "Which custom marks to draw: the mod's own, or Your Own - PNG pictures you make, in the sprite folder.",
+  "dungeon map/stream safe": "Cheat build, Funny Map, Windows: anything that records or shares the game (OBS, Discord, the Windows recorder, F2) sees the normal Dungeon Map, while you see the Funny Map in a window over it that capture skips. Stream Safe hides the Funny Map and the mimic room from viewers on the HUD map only: the Interactive Map and other Funny Map extras stay visible. In exclusive fullscreen you see the normal map too. Needs Windows 10 2004 or newer."
+ }
+}

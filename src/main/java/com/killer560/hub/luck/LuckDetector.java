@@ -556,7 +556,7 @@ public final class LuckDetector {
         if (cfg.getMagicFindMode() == LuckConfig.MagicFindMode.MANUAL) {
             return cfg.getManualMagicFind();
         }
-        Integer seen = MagicFindTracker.getLastMagicFind();
+        Integer seen = com.killer560.hub.modules.Modules.installed("rngmeter") ? MagicFindTracker.getLastMagicFind() : null;
         return seen == null ? 0 : Math.max(0, seen);
     }
 

@@ -9,10 +9,14 @@ public final class ProfitSources {
     }
 
     public static void install() {
-        ProfitTracker.source(ProfitTracker.CROESUS, parent -> new com.killer560.hub.croesus.CroesusTrackerScreen(parent,
-                com.killer560.hub.croesus.CroesusTrackerScreen.View.OVERVIEW), ProfitSources::croesusSummary);
-        ProfitTracker.source(ProfitTracker.FLOORS, BestFloorProfitScreen::new, ProfitSources::floorsSummary);
-        ProfitTracker.source(ProfitTracker.EXPERIMENTS, ExperimentsProfitScreen::new, ProfitSources::experimentsSummary);
+        if (com.killer560.hub.modules.Modules.installed("croesus")) {
+            ProfitTracker.source(ProfitTracker.CROESUS, parent -> new com.killer560.hub.croesus.CroesusTrackerScreen(parent,
+                    com.killer560.hub.croesus.CroesusTrackerScreen.View.OVERVIEW), ProfitSources::croesusSummary);
+            ProfitTracker.source(ProfitTracker.FLOORS, BestFloorProfitScreen::new, ProfitSources::floorsSummary);
+        }
+        if (com.killer560.hub.modules.Modules.installed("experiments")) {
+            ProfitTracker.source(ProfitTracker.EXPERIMENTS, ExperimentsProfitScreen::new, ProfitSources::experimentsSummary);
+        }
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ProfitTracker.source(ProfitTracker.BAZAAR_FLIP, BazaarFlipProfitScreen::new, ProfitSources::bazaarFlipSummary);
         }

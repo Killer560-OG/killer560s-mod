@@ -65,7 +65,8 @@ public final class TeammateLedger {
 
     /** One chat line (color codes stripped): a Party Finder join prints the ledger line for that player. */
     public static void onLine(String plain) {
-        if (!CFG.isEnabled() || !CFG.on("onJoin") || !SkyblockGate.allows()) return;
+        if (!CFG.isEnabled() || !CFG.on("onJoin") || !SkyblockGate.allows()
+                || !com.killer560.hub.modules.Modules.installed("dungeonqueue")) return;
         Matcher m = PvJoinLink.PF_JOINED.matcher(plain);
         if (!m.matches()) return;
         String name = m.group(1);

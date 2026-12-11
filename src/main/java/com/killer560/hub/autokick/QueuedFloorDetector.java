@@ -171,7 +171,9 @@ public final class QueuedFloorDetector {
             detectedFloor = builderPick.toFloor();
             LOGGER.info("[AutoKick] Queued floor {} (from Party Finder)", builderPick.describe());
             // The Custom Party Finder lists the same party too ("dual list").
-            com.killer560.hub.lfg.LfgFeature.onHypixelDungeonQueued(builderPick.describe());
+            if (com.killer560.hub.modules.Modules.installed("lfg")) {
+                com.killer560.hub.lfg.LfgFeature.onHypixelDungeonQueued(builderPick.describe());
+            }
         }
     }
 

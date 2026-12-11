@@ -136,6 +136,9 @@ public final class AutoReclaimFeature {
     private static void scanOverview(Screen screen) {
         OVERVIEW.clear();
         overviewScreen = screen;
+        if (!com.killer560.hub.modules.Modules.installed("storagesearch")) {
+            return;
+        }
         for (StorageSearchIndex.Entry e : StorageSearchIndex.build(false).entries()) {
             if (e.type().isStorage() && ReclaimRules.reason(e.stack()) != null) {
                 OVERVIEW.set(e.type() == StorageSearchIndex.SourceType.ENDER_CHEST
@@ -168,6 +171,9 @@ public final class AutoReclaimFeature {
     static void report() {
         if (!AutoReclaimConfig.getInstance().isEnabled()) {
             ModChat.send(CHAT, ModChat.bad("Turn Auto Reclaim on first."));
+            return;
+        }
+        if (!com.killer560.hub.modules.Modules.installed("storagesearch")) {
             return;
         }
         StorageSearchIndex index = StorageSearchIndex.build(true);
@@ -214,6 +220,9 @@ public final class AutoReclaimFeature {
 
     /** The /reclaim menu's "Reclaim All" button: every page, then every match; closes the menu and runs the same flow as the command. */
     public static void startAll() {
+        if (!com.killer560.hub.modules.Modules.installed("storagesearch")) {
+            return;
+        }
         List<String> pulls = pullCommands(StorageSearchIndex.build(true));
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null && !ReclaimMenu.isRunning()) {
@@ -224,6 +233,9 @@ public final class AutoReclaimFeature {
 
     /** For the testkit: the matches the report would list, as "name (reason) location". */
     public static List<String> reportLines() {
+        if (!com.killer560.hub.modules.Modules.installed("storagesearch")) {
+            return List.of();
+        }
         return StorageSearchIndex.build(true).entries().stream()
                 .filter(e -> ReclaimRules.reason(e.stack()) != null)
                 .map(e -> e.name() + " (" + ReclaimRules.reason(e.stack()) + ") " + e.location()).toList();

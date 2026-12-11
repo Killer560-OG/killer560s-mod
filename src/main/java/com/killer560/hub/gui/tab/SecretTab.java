@@ -16,9 +16,17 @@ public class SecretTab extends BaseTab {
 
     private static final int SECTION_GAP = 8;
 
-    private final SecretSoundTab sound = new SecretSoundTab();
-    private final SecretClickedTab clicked = new SecretClickedTab();
-    private final DungeonInfoTab hud = new DungeonInfoTab();
+    private final List<BaseTab> parts = parts();
+
+    private static List<BaseTab> parts() {
+        List<BaseTab> list = new ArrayList<>();
+        if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            list.add(new SecretSoundTab());
+            list.add(new SecretClickedTab());
+        }
+        list.add(new DungeonInfoTab());
+        return list;
+    }
 
     public SecretTab() {
         super("Secret");
@@ -33,7 +41,7 @@ public class SecretTab extends BaseTab {
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> out = new ArrayList<>();
         int y = contentY;
-        for (BaseTab part : List.of(sound, clicked, hud)) {
+        for (BaseTab part : parts) {
             out.add(SectionHeaders.row(contentX, y, contentWidth, part.name, false));
             y += 16;
             List<AbstractWidget> built = part.buildWidgets(contentX, y, contentWidth, requestRebuild);

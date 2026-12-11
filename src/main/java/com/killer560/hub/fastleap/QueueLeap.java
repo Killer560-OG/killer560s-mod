@@ -32,7 +32,8 @@ public final class QueueLeap {
     /** HEAD of {@code startUseItem}: is this a right click Queue Leap takes? (A lone pearl is gone once used: look now.) */
     public static void beforeUse(Minecraft client) {
         usesBefore = -1;
-        if (!BuildVariant.CHEAT_FEATURES_ENABLED || !SpiritLeapOverlayConfig.getInstance().isQueueLeap()
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED || !com.killer560.hub.modules.Modules.installed("leapmenu")
+                || !SpiritLeapOverlayConfig.getInstance().isQueueLeap()
                 || client.player == null || McCompat.screen(client) != null || !DungeonState.isInDungeon()
                 || LeapManager.isBusy() || LeapManager.cooldownTicks() > 0
                 || !LeapManager.isLeapStack(client.player.getMainHandItem()) || !anyAlive()) {

@@ -30,7 +30,7 @@ public final class SimResetCommand {
     private SimResetCommand() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, beside the other sim registrations. */
+    /** Call once from {@code ModBoot#onInitializeClient}, beside the other sim registrations. */
     public static void register() {
         // In the sim /reload shadows vanilla's datapack /reload, which the sim never needs.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {

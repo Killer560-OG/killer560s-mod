@@ -184,7 +184,7 @@ public final class SmoothTeleport {
      * where the client still has him, {@code to} where the packet puts him. Decides glide or snap; moves nothing.
      */
     public static void onServerPosition(Vec3 from, Vec3 to) {
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.invwalk.InventoryWalkFeature.isResync(from, to)) {
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.pathfinding.MoveHooks.invWalkResync.test(from, to)) {
             // Menu Walk's expected resync (honored: vanilla applies it); only the camera eases over it.
             PENDING.clear();
             if (lastDrawn != null) {

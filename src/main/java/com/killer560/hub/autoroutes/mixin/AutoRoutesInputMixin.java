@@ -23,6 +23,9 @@ public abstract class AutoRoutesInputMixin extends ClientInput {
 
     @Inject(method = "tick", at = @At("TAIL"), require = 0)
     private void killer560smod$autoRoutesInput(CallbackInfo ci) {
+        if (!com.killer560.hub.modules.Modules.installed("autoroutes")) {
+            return;
+        }
         RouteExecutor.onMixinApplied();
         if (!RouteExecutor.isSessionActive()) {
             return;

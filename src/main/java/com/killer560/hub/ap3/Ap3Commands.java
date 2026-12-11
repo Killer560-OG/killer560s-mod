@@ -198,7 +198,7 @@ public final class Ap3Commands {
         return offset.buildFuture();
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient} (see INTEGRATION.md). */
+    /** Call once from {@code ModBoot#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
         // /freezestate and /rewind were removed (killer560, 2026-11-01): Freeze State runs from its three keys.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->

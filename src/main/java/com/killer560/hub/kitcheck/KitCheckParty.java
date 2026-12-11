@@ -89,6 +89,9 @@ final class KitCheckParty {
 
     /** A non-Odin default order or any hand-moved spot for the class you play: duplicates are expected then. */
     static boolean customLeapOrder() {
+        if (!com.killer560.hub.modules.Modules.installed("leapmenu")) {
+            return false;
+        }
         LeapMenuConfig lc = LeapMenuConfig.getInstance();
         return lc.getDefaultOrder() != LeapOrderMode.ODIN
                 || lc.getClassOrder(PartyTracker.selfClass()).stream().anyMatch(n -> !n.isEmpty());

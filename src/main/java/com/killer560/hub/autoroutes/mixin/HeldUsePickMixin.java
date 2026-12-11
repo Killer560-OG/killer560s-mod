@@ -31,7 +31,8 @@ public abstract class HeldUsePickMixin {
     @Inject(method = "pick", at = @At("TAIL"), require = 0)
     private void killer560smod$heldUseBodyPick(float partialTick, CallbackInfo ci) {
         Minecraft self = (Minecraft) (Object) this;
-        HitResult hit = RouteExecutor.heldUsePick(self);
+        HitResult hit = com.killer560.hub.modules.Modules.installed("autoroutes")
+                ? RouteExecutor.heldUsePick(self) : null;
         if (hit == null) {
             // Auto Clear holds the use key with the body turned and the camera held, by the same rule.
             hit = com.killer560.hub.autoclear.ClearHooks.heldUsePick.apply(self);

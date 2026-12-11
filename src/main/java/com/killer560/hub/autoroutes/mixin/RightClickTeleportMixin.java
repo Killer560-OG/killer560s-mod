@@ -33,7 +33,8 @@ public abstract class RightClickTeleportMixin {
     private void killer560smod$routeBeforeAnswer(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
         try {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.player == null || packet == null || packet.change() == null || !mc.isSameThread()) {
+            if (!com.killer560.hub.modules.Modules.installed("autoroutes")
+                    || mc.player == null || packet == null || packet.change() == null || !mc.isSameThread()) {
                 return;
             }
             net.minecraft.world.entity.PositionMoveRotation target = net.minecraft.world.entity.PositionMoveRotation

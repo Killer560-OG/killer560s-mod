@@ -1,0 +1,22 @@
+{
+ "blurbs": {
+  "MaxorTab": "Maxor crystal helpers.",
+  "MaxorAggroSphereTab": "Maxor's aggro range."
+ },
+ "tooltips": {
+  "maxor aggro sphere/aggro color": "Color of the Aggro Sphere while someone else is closest to Maxor.",
+  "maxor aggro sphere/aggro color (you closest)": "Color of the Aggro Sphere while you are the closest, when it shows your margin to the 2nd closest.",
+  "maxor aggro sphere/aggro match theme": "Colors the Aggro Sphere with the menu theme's accent. Turn off to use your own color.",
+  "maxor aggro sphere/aggro sphere": "In Phase 1, a see-through sphere around Maxor out to the closest player: step inside it and you take his aggro. While you are the closest it reaches the 2nd closest, your margin.",
+  "maxor aggro sphere/aggro through walls": "Draws the Aggro Sphere through walls instead of hiding it behind them.",
+  "maxor's crystals": "Phase 1 crystal helpers: timers, an unplaced-crystal warning, a counter and crystal boxes.",
+  "maxor's crystals/active crystal counter": "Shows how many of the five crystals are currently active.",
+  "maxor's crystals/filled boxes": "Also fills the crystal boxes instead of drawing only the outline.",
+  "maxor's crystals/highlight color": "Color of the crystal boxes.",
+  "maxor's crystals/highlight crystals": "Boxes the real crystals in the arena.",
+  "maxor's crystals/place timer": "Times how long you take to place a crystal and remembers your best.",
+  "maxor's crystals/reset best place time": "Shows your fastest crystal placement. Click once and the box turns red; after 2 seconds, click again to wipe it.",
+  "maxor's crystals/respawn timer": "Shows a countdown to the next crystal spawning.",
+  "maxor's crystals/unplaced crystal alert": "Warns you while you are carrying a crystal you have not placed."
+ }
+}

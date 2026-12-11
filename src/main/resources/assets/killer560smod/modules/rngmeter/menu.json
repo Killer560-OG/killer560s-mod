@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "RngMeterTab": "Coins per meter point."
+ },
+ "tooltips": {
+  "rng meter overlay": "Ranks RNG Meter rewards by coins per meter point."
+ }
+}

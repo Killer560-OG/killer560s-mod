@@ -1,0 +1,25 @@
+{
+  "id": "posmsg",
+  "name": "Posmsg",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "posmsg"
+    ],
+    "classes": [
+      "gui/tab/PosmsgTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/posmsg/**"
+  ],
+  "entry": "com.killer560.hub.posmsg.PosmsgModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

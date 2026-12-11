@@ -1,0 +1,25 @@
+{
+  "id": "terminals",
+  "name": "Terminal Solver and Auto Terminal",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "terminals"
+    ],
+    "classes": [
+      "gui/tab/TerminalSolverTab",
+      "gui/tab/AutoTerminalTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "clicksound",
+    "lib-auto"
+  ],
+  "entry": "com.killer560.hub.terminals.TerminalsModule"
+}

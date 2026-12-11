@@ -57,6 +57,8 @@ import com.killer560.hub.compat.McCompat;
  */
 public final class LeapManager {
 
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-fastleap");
+
     private static final String LEAP_MENU_TITLE = "spirit leap";
     /** Default ticks from the item use to the leap menu arriving before "the leap menu did not open" (polled once a
      *  tick). The live value is the Leap Timeout setting ({@link FastLeapConfig#getTimeoutTicks()}). */
@@ -325,7 +327,7 @@ public final class LeapManager {
 
     private static void logStep(String step) {
         STEP_LOG.add(ActionGate.currentTick() + " " + step);
-        FastLeapFeature.LOGGER.info("[FastLeap] step {} at tick {}", step, ActionGate.currentTick());
+        LOGGER.info("[FastLeap] step {} at tick {}", step, ActionGate.currentTick());
     }
 
     public static long lastLeapMs() {
@@ -457,7 +459,7 @@ public final class LeapManager {
 
     /** Safety net: something threw mid-leap - drop every leap and give the player their inputs back. */
     static void abort(Throwable t) {
-        FastLeapFeature.LOGGER.error("[FastLeap] Leap aborted after an exception - inputs restored", t);
+        LOGGER.error("[FastLeap] Leap aborted after an exception - inputs restored", t);
         incoming = null;
         pending = null;
         returnTo = -1;
@@ -588,7 +590,7 @@ public final class LeapManager {
         // A queued leap that never got its moment is dropped once it is too old to be wanted: left sitting, it kept
         // isBusy() true, which swallowed every later left click with the leap held and kept I4 Leap's Prevent Inputs on.
         if (pending != null && System.currentTimeMillis() - pending.createdAtMs > QUEUE_EXPIRY_MS) {
-            FastLeapFeature.LOGGER.info("[FastLeap] Queued leap to {} expired unrun", pending.target.name());
+            LOGGER.info("[FastLeap] Queued leap to {} expired unrun", pending.target.name());
             pending = null;
         }
         // The reference TickEvent.Server: run a queued leap once no screen/container/task (or Return To swap) is open
@@ -748,7 +750,7 @@ public final class LeapManager {
         if (preOpened) {
             beginFastBlock(a);
         }
-        FastLeapFeature.LOGGER.info("[FastLeap] Leap started -> {} (preOpened={}, fallback={})", req.target.name(), preOpened,
+        LOGGER.info("[FastLeap] Leap started -> {} (preOpened={}, fallback={})", req.target.name(), preOpened,
                 req.fallback == null ? "none" : req.fallback.name());
         if (preOpened) {
             poll(client);
@@ -835,7 +837,7 @@ public final class LeapManager {
         }
         if (match == null && loaded && a.request.fallback != null && a.current == a.request.target) {
             if (++a.loadedNoMatchTicks >= FALLBACK_AFTER_LOADED_TICKS) {
-                FastLeapFeature.LOGGER.info("[FastLeap] {} not in leap menu - using backup {}", a.current.name(), a.request.fallback.name());
+                LOGGER.info("[FastLeap] {} not in leap menu - using backup {}", a.current.name(), a.request.fallback.name());
                 a.current = a.request.fallback;
                 a.itemWaitTicks = 0;
             }
@@ -922,7 +924,7 @@ public final class LeapManager {
             case CANCELLED -> {
             }
         }
-        FastLeapFeature.LOGGER.info("[FastLeap] Leap to {} finished: {}{}", a.current.name(), result, failure == null ? "" : " (" + failure + ")");
+        LOGGER.info("[FastLeap] Leap to {} finished: {}{}", a.current.name(), result, failure == null ? "" : " (" + failure + ")");
         // Return To goes out on a later tick (tickReturn), after the click and the menu's close - whatever the result
         if (player != null && a.returnSlot >= 0 && a.returnSlot <= 8 && a.leapSlot >= 0) {
             returnTo = a.returnSlot;

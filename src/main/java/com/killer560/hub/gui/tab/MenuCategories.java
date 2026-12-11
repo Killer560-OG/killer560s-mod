@@ -10,8 +10,8 @@ import java.util.Map;
  * The Option A menu's categories: Home, Dungeons, Mining, Foraging, HUD, Chat, Items, Social, Cosmetics, Misc, then Profiles.
  * Favorites sits after Home in the sidebar but is not a category.
  *
- * <p>This class names no feature tab: the cards come from {@link #legacyCards} (the feature set, {@code LegacyMenu}) and from
- * modules, and a category nobody fills is left out. Each leaf remembers its old category ({@link #legacyCategory}) because
+ * <p>This class names no feature tab but core's two: the cards come from modules ({@code ModuleContext.card}), and a
+ * category nobody fills is left out. Each leaf remembers its old category ({@link #legacyCategory}) because
  * category-scoped tooltip keys ("dungeon/mode", "items/mode") use those names.
  *
  * <p>Inside a category legit sections come first, then cheat-only ones, each run alphabetical ({@link #cheatLast}).
@@ -33,8 +33,9 @@ public final class MenuCategories {
     private static final String[][] CATEGORIES = {{"Dungeons", "⚔"}, {"Mining", "⛏"}, {"Foraging", "☘"},
             {"HUD", "▣"}, {"Chat", "✉"}, {"Items", "◆"}, {"Social", "☺"}, {"Cosmetics", "✦"}, {"Misc", "⚙"}};
 
-    /** The feature set's cards per category (it records their old folder names through {@link #remember}). */
-    public static java.util.function.Consumer<Map<String, List<BaseTab>>> legacyCards = byCategory -> { };
+    /** Category-scoped hover keys still use a card's folder from before the regroup ("general/...", "helpers/mode"). */
+    private static final Map<String, String> OLD_FOLDER = Map.of("SoundEffectsTab", "General", "DisplayOptionsTab", "Display",
+            "ProfitTrackerTab", "Helpers", "FingerprintScrambleTab", "Helpers");
 
     /** The top-level list: Home, every category that has a card, Profiles. */
     public static List<BaseTab> build() {
@@ -43,8 +44,10 @@ public final class MenuCategories {
         ProfilesTab profiles = new ProfilesTab();
         remember(home, home.name);
         remember(profiles, profiles.name);
+        // Core's own cards.
         Map<String, List<BaseTab>> legacy = new HashMap<>();
-        legacyCards.accept(legacy);
+        legacy.put("Dungeons", List.of(new InteropTab()));
+        legacy.put("Misc", List.of(new FingerprintScrambleTab()));
 
         List<BaseTab> top = new ArrayList<>();
         top.add(home);
@@ -106,7 +109,16 @@ public final class MenuCategories {
      *  its current category's name for anything newer. */
     public static String legacyCategory(BaseTab tab) {
         String s = LEGACY.get(tab);
-        return s != null ? s : category(tab).name;
+        if (s != null) {
+            return s;
+        }
+        String old = OLD_FOLDER.get(tab.getClass().getSimpleName());
+        if (old != null) {
+            return old;
+        }
+        String now = category(tab).name;
+        // The old name, so the "dungeon/..." hover keys answer for a card a module brings.
+        return now.equals("Dungeons") ? "Dungeon" : now;
     }
 
     static void remember(BaseTab tab, String category) {

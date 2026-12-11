@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "ThornTab": "F4/M4 Thorn bear and stun spots."
+ },
+ "tooltips": {
+  "thorn (f4)": "Helpers for the F4/M4 boss Thorn: Spirit Bear kill counter, highlights and stun-spot waypoints.",
+  "thorn (f4)/only when aimed at thorn": "Holds only while your crosshair is on Thorn with no block in the way. Bats and other mobs in between do not stop it.",
+  "thorn (f4)/overkill to party": "Also sends each Spirit Bear's overkill count to party chat (/pc).",
+  "thorn (f4)/spirit bear hud": "Shows Spirit Bear kills and a spawn countdown in F4/M4.",
+  "thorn (f4)/thorn highlights": "Colored boxes or a glow on Thorn-fight targets during the F4/M4 boss."
+ }
+}

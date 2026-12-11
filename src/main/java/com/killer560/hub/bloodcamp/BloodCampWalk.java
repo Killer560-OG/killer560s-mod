@@ -153,7 +153,8 @@ public final class BloodCampWalk {
         if (scoreForTest >= 0) {
             return scoreForTest >= 300;
         }
-        com.killer560.hub.scorecalc.ScoreCalculator.Result r = com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult();
+        com.killer560.hub.scorecalc.ScoreCalculator.Result r = com.killer560.hub.modules.Modules.installed("scorecalc")
+                ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.currentResult() : null;
         return r != null && r.total() >= 300;
     }
 

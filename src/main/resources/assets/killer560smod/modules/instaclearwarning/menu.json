@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "InstaClearWarningTab": "Lost-key alert."
+ },
+ "tooltips": {
+  "insta clear warning": "Warns when a room on the way to blood (the one before a wither, fairy or blood door) is cleared on the map and no key dropped or was picked up."
+ }
+}

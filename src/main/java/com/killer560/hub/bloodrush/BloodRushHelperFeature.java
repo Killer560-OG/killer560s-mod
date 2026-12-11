@@ -484,7 +484,8 @@ public final class BloodRushHelperFeature {
             standLoaded = false;
             lastScan = clock;
         }
-        for (Entity e : scan ? com.killer560.hub.mobesp.MobEspFeature.starredMobs(client) : List.<Entity>of()) {
+        for (Entity e : scan && com.killer560.hub.modules.Modules.installed("mobesp")
+                ? com.killer560.hub.mobesp.MobEspFeature.starredMobs(client) : List.<Entity>of()) {
             Mob m = MOBS.get(e.getId());
             if (m != null) {
                 recordLook(client, layout, m, e);

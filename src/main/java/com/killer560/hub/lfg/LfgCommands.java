@@ -11,7 +11,7 @@ public final class LfgCommands {
     private LfgCommands() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, alongside {@link LfgFeature#register()}. */
+    /** Call once from {@code ModBoot#onInitializeClient}, alongside {@link LfgFeature#register()}. */
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[] {"pf", "partyfinder"}) {

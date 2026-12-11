@@ -91,11 +91,13 @@ public final class WitherDragonsFeature {
         KingRelicsFeature.register();
     }
 
+    private static final boolean SPLIT_TIMERS = com.killer560.hub.modules.Modules.installed("splittimers");
+
     /** Detection runs if anything that consumes it is on: this feature, King Relics, or the P5 split lines. */
     static boolean trackingActive() {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
-        SplitTimersConfig split = SplitTimersConfig.getInstance();
-        return cfg.isEnabled() || cfg.isRelicsEnabled() || (split.isEnabled() && split.isP5DragonLines());
+        return cfg.isEnabled() || cfg.isRelicsEnabled() || (SPLIT_TIMERS
+                && SplitTimersConfig.getInstance().isEnabled() && SplitTimersConfig.getInstance().isP5DragonLines());
     }
 
     private static boolean messagesOn() { return WitherDragonsConfig.getInstance().isEnabled(); }
@@ -158,7 +160,7 @@ public final class WitherDragonsFeature {
         d.spawnedMs = System.currentTimeMillis();
         d.sprayed = false;
         d.arrowsHit = 0;
-        P5Splits.dragonSpawned(d.name(), d.colored(), d.timesSpawned, d.spawnedMs);
+        if (SPLIT_TIMERS) P5Splits.dragonSpawned(d.name(), d.colored(), d.timesSpawned, d.spawnedMs);
         if (messagesOn() && WitherDragonsConfig.getInstance().isSendSpawned()) {
             send(Component.literal(d.colored() + " §fdragon spawned §8(§7" + d.timesSpawned + "§8)"));
         }
@@ -189,7 +191,7 @@ public final class WitherDragonsFeature {
         }
         if (!wasAlive) return;
         long nowMs = System.currentTimeMillis();
-        P5Splits.dragonKilled(d.name(), nowMs);
+        if (SPLIT_TIMERS) P5Splits.dragonKilled(d.name(), nowMs);
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
         if (!messagesOn()) return;
         List<String> stats = new ArrayList<>();

@@ -1,7 +1,7 @@
 package com.killer560.hub.mining.fossil;
 
 import com.killer560.hub.compat.McItems;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.islands.IslandConfig;
 import com.killer560.hub.partyfinder.PartyFinderParser;
 import com.killer560.hub.util.ChatObserver;

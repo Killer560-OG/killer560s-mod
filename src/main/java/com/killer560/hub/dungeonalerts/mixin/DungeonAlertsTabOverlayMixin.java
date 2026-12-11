@@ -16,6 +16,7 @@ public abstract class DungeonAlertsTabOverlayMixin {
 
     @ModifyReturnValue(method = "getNameForDisplay", at = @At("RETURN"), require = 0)
     private Component killer560smod$dungeonAlerts$classColor(Component original, PlayerInfo info) {
-        return ClassColors.recolorTabName(info, original);
+        return com.killer560.hub.modules.Modules.installed("dungeonalerts")
+                ? ClassColors.recolorTabName(info, original) : original;
     }
 }

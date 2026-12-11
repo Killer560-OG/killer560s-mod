@@ -23,7 +23,7 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import com.killer560.hub.bazaar.BazaarPages;
-import com.killer560.hub.bazaarflip.mixin.SignEditScreenAccessor;
+import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;

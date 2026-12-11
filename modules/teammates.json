@@ -1,0 +1,25 @@
+{
+  "id": "teammates",
+  "name": "Teammate Highlight",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "teammates"
+    ],
+    "classes": [
+      "gui/tab/TeammatesTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/teammates/**"
+  ],
+  "entry": "com.killer560.hub.teammates.TeammatesModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

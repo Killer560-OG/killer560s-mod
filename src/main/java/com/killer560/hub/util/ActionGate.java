@@ -58,7 +58,7 @@ import com.killer560.hub.modules.Activities;
  * This gate observes on {@code START_CLIENT_TICK} as well, and {@link #onClientTick} ROLLS the per-tick want
  * list. An actor whose handler ran before it would ask for the tick and then have the request wiped, and the
  * priority yielding below would silently stop working. That is why the gate is registered first thing in
- * {@code Killer560ModClient#onInitializeClient}, ahead of every feature, rather than in the package that owns
+ * {@code ModBoot#onInitializeClient}, ahead of every feature, rather than in the package that owns
  * its settings.
  * <p>
  * A render frame happens after the tick's movement packet too, so a click sent from one is the same GrimAC Post

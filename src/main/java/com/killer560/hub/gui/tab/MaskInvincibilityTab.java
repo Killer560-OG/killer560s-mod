@@ -1,6 +1,6 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.dungeonalerts.SecretSound.SoundChoice;
+import com.killer560.hub.util.SoundChoice;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.maskinvincibility.MaskInvincibilityConfig;

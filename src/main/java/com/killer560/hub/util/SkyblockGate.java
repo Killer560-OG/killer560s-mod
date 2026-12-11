@@ -66,6 +66,13 @@ public final class SkyblockGate {
         return screen != null && screen.getClass().getName().startsWith("com.killer560.hub.");
     }
 
+    /** A feature command's check: true (and a message) when Skyblock Only blocks it here. */
+    public static boolean blocksCommand() {
+        if (allows()) return false;
+        com.killer560.hub.notify.ModOverlayMessage.show("§c[Skyblock Only] Mods are paused outside Skyblock / p3sim.", 3000);
+        return true;
+    }
+
     public static boolean isOnSkyblock() { return onSkyblock; }
 
     private static void update(Minecraft client) {

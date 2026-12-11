@@ -138,9 +138,9 @@ public final class RouteNode {
         return n >= MIN_JUMPS && n <= MAX_JUMPS ? n : -1;
     }
 
-    /** Smallest and largest side of an {@link Type#ALIGN} box, in blocks - AP3's {@code Ap3Node.MIN_WIDTH}/{@code MAX_WIDTH}. */
-    public static final double MIN_ALIGN_SIZE = com.killer560.hub.ap3.Ap3Node.MIN_WIDTH;
-    public static final double MAX_ALIGN_SIZE = com.killer560.hub.ap3.Ap3Node.MAX_WIDTH;
+    /** Smallest and largest side of an {@link Type#ALIGN} box, in blocks (AP3's nodes use the same limits). */
+    public static final double MIN_ALIGN_SIZE = com.killer560.hub.pathfinding.TrapWalk.MIN_ALIGN_SIZE;
+    public static final double MAX_ALIGN_SIZE = com.killer560.hub.pathfinding.TrapWalk.MAX_ALIGN_SIZE;
     public static final double DEFAULT_ALIGN_SIZE = 1.0;
     /** {@link Type#ALIGN}: the trigger box, width along the room's x and length along its z (room-relative, so a turned
      *  room turns the box with it). Every other type keeps its {@link #radius} ring and ignores these. */
@@ -384,6 +384,11 @@ public final class RouteNode {
      *  about an integer clay corner maps block centers onto block centers). */
     public static double snapBlockCentre(double v) {
         return Math.floor(v) + 0.5;
+    }
+
+    /** The feet height to a thousandth, not floored to the block: a node on carpet, a slab or snow keeps the top surface. */
+    public static double snapY(double y) {
+        return com.killer560.hub.pathfinding.TrapWalk.snapY(y);
     }
 
     /**

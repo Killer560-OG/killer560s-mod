@@ -88,7 +88,7 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
         // A key that opens the layouts menu.
         boolean openListening = OPEN_MENU.equals(capturingFor);
         widgets.add(SettingsButtonWidget.builder(Component.literal(openListening ? "Press any key..."
-                        : "Open Menu Key: " + CommandKeybindsTab.bindName(cfg.getOpenMenuKey())), btn -> {
+                        : "Open Menu Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getOpenMenuKey())), btn -> {
                     capturingFor = OPEN_MENU;
                     btn.setMessage(Component.literal("Press any key..."));
                 }).bounds(contentX, y, contentWidth, 18).build());
@@ -111,7 +111,7 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
         y += 22;
         boolean dumpListening = DUMP_KEY.equals(capturingFor);
         widgets.add(SettingsButtonWidget.builder(Component.literal(dumpListening ? "Press any key..."
-                        : "Dump Key: " + CommandKeybindsTab.bindName(cfg.getDumpKey())), btn -> {
+                        : "Dump Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getDumpKey())), btn -> {
                     capturingFor = DUMP_KEY;
                     btn.setMessage(Component.literal("Press any key..."));
                 }).bounds(contentX, y, contentWidth, 18).build());
@@ -136,7 +136,7 @@ public class InventorySorterTab extends BaseTab implements KeyCaptureTab {
         for (String name : InventoryLayoutStore.getInstance().listNames()) {
             boolean listening = name.equals(capturingFor);
             String label = listening ? "Press any key..."
-                    : "Layout Key: " + name + " - " + CommandKeybindsTab.bindName(cfg.getLayoutKey(name));
+                    : "Layout Key: " + name + " - " + com.killer560.hub.util.KeyUtil.bindDisplayName(cfg.getLayoutKey(name));
             widgets.add(SettingsButtonWidget.builder(Component.literal(label), btn -> {
                         capturingFor = name;
                         btn.setMessage(Component.literal("Press any key..."));

@@ -71,8 +71,10 @@ public final class MiniBossMapMarker {
         return table;
     }
 
+    private static final boolean BLOOD_RUSH = com.killer560.hub.modules.Modules.installed("bloodrush");
+
     private static boolean on() {
-        return BloodRushConfig.getInstance().isMiniMap();
+        return BLOOD_RUSH && BloodRushConfig.getInstance().isMiniMap();
     }
 
     /** The map's draw-cache key part: 0 while off, else changes with a sighting, the color or the switch. */
@@ -97,11 +99,12 @@ public final class MiniBossMapMarker {
         }
         Set<String> seen = null;
         for (Player p : client.level.players()) {
-            if (p == client.player || p.getUUID().version() != 2 || !MobEspFeature.isMinibossName(p.getName().getString())) {
+            if (p == client.player || p.getUUID().version() != 2 || !(com.killer560.hub.modules.Modules.installed("mobesp")
+                    && MobEspFeature.isMinibossName(p.getName().getString()))) {
                 continue;
             }
             String room = LiveMapFeature.roomNameAt(p.getX(), p.getZ());
-            if (room == null || !table().containsKey(room) || MobEspFeature.ignoresMinibossIn(room) || DEAD.contains(room)) {
+            if (room == null || !table().containsKey(room) || ignored(room) || DEAD.contains(room)) {
                 continue;
             }
             if (p.isDeadOrDying() || p.getHealth() <= 0) {
@@ -187,7 +190,7 @@ public final class MiniBossMapMarker {
         EMITTED.clear();
         for (LiveMapFeature.RoomGroup group : LiveMapFeature.groupsView()) {
             String room = group.entry == null ? null : group.entry.name;
-            if (room == null || EMITTED.contains(room) || !table().containsKey(room) || MobEspFeature.ignoresMinibossIn(room) || DEAD.contains(room)
+            if (room == null || EMITTED.contains(room) || !table().containsKey(room) || ignored(room) || DEAD.contains(room)
                     || !MapPainter.isRevealed(group) || !MapPainter.identityRevealed(group)) {
                 continue;
             }
@@ -248,5 +251,9 @@ public final class MiniBossMapMarker {
     /** Test hook: how many rooms have spots, and whether the room is in the table. */
     public static boolean testHasSpots(String room) {
         return table().containsKey(room);
+    }
+
+    private static boolean ignored(String room) {
+        return com.killer560.hub.modules.Modules.installed("mobesp") && MobEspFeature.ignoresMinibossIn(room);
     }
 }

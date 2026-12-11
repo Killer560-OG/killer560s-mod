@@ -14,7 +14,8 @@
      "F7: standing at the P3 devices while Storm is still alive no longer makes the mod think P3 has started, so Leave Last Arrow, the predev leap spot and the other Storm phase features keep working until Goldor speaks.",
      "Auto Clear: a trip into the next room is now priced by the warps of the route it really flies instead of a straight line through the walls, and long warp chains by this run's own measured pace, so its plans weigh entry trips at their real time.",
      "Fixed the Mod User Tag, supporter names and Class Colors hiding each other: name tags and the tab list now show all of them together, and the tag and class colors no longer go missing on colored tab list rows.",
-     "Dungeon sim: an insta cleared room now counts toward Cleared % and score, the Ice Fill, Three Weirdos and Teleport Maze reward chests no longer count as secrets, and a rebuilt past run keeps its own floor number, so it gets its mimic."
+     "Dungeon sim: an insta cleared room now counts toward Cleared % and score, the Ice Fill, Three Weirdos and Teleport Maze reward chests no longer count as secrets, and a rebuilt past run keeps its own floor number, so it gets its mimic.",
+     "Under the hood: the mod is now fully split into modules; the old catch-all part is gone, and every feature starts and loads its settings through its own module. Nothing changes in game."
     ]
    }
   ]

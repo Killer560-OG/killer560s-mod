@@ -1,6 +1,5 @@
 package com.killer560.hub.splittimers;
 
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModChat;
@@ -57,7 +56,7 @@ public final class WatcherHelper {
                 speakMs = now - doorMs;
                 WatcherMoveTracker.onDialogueEnd();
                 if (cfg.isSpeedTitle()) {
-                    DungeonAlertsFeature.showTitle(grade(speakMs), "§7Watcher spoke in " + sec(speakMs), 0, 40, 10);
+                    com.killer560.hub.util.Alerts.showTitle(grade(speakMs), "§7Watcher spoke in " + sec(speakMs), 0, 40, 10);
                 }
             }
         } else if (SplitTimersFeature.WATCHER_DONE.pattern().matcher(plain).matches()) {
@@ -68,7 +67,7 @@ public final class WatcherHelper {
                         + ", Total " + sec(total);
                 ModChat.send("Watcher Helper", ModChat.text(line));
             }
-            if (doorMs != 0L && speakMs != 0L && cfg.isSendToParty() && !com.killer560.hub.leapmenu.LeapMenuFeature.currentPartyMembers().isEmpty()) {
+            if (doorMs != 0L && speakMs != 0L && cfg.isSendToParty() && !com.killer560.hub.leapmenu.PartyTracker.playersHere().isEmpty()) {
                 partySent += com.killer560.hub.util.OutgoingChat.command("pc Watcher spoke in " + sec(speakMs) + " (" + grade(speakMs).substring(2) + ")") ? 1 : 0;
             }
             doorMs = 0L;

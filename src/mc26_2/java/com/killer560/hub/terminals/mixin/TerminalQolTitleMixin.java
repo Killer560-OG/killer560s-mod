@@ -35,7 +35,7 @@ public abstract class TerminalQolTitleMixin {
     private static boolean killer560smod$hide(Component text, boolean subtitle) {
         try {
             return TerminalQolFeature.shouldHideCompletionTitle(text)
-                    || com.killer560.hub.p3status.P3StatusFeature.onTitle(text, subtitle);
+                    || com.killer560.hub.modules.Modules.installed("p3status") && com.killer560.hub.p3status.P3StatusFeature.onTitle(text, subtitle);
         } catch (RuntimeException e) {
             return false;
         }

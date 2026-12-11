@@ -31,7 +31,9 @@ public abstract class DungeonAlertsPacketMixin {
     /** The dungeon sidebar's teammate health lines are team prefix/suffix: Low Health Alert reads them after each update. */
     @Inject(method = "handleSetPlayerTeamPacket", at = @At("TAIL"), require = 0)
     private void killer560smod$dungeonAlerts$onTeam(ClientboundSetPlayerTeamPacket packet, CallbackInfo ci) {
-        com.killer560.hub.dungeonalerts.LowHealthAlert.markDirty();
+        if (com.killer560.hub.modules.Modules.installed("dungeonalerts")) {
+            com.killer560.hub.dungeonalerts.LowHealthAlert.markDirty();
+        }
     }
 
     @Inject(method = "handleSoundEvent", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER), require = 0)

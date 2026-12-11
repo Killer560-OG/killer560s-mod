@@ -10,7 +10,6 @@ public final class ObjectHiderModule implements ModModule {
 
     @Override
     public void register(ModuleContext ctx) {
-        ctx.menuFile();
         ObjectHiderConfig.hidesEntity = ObjectHiderFeature::shouldHideEntity;
         ObjectHiderFeature.register();
         ctx.card("HUD", ObjectHiderTab::new);

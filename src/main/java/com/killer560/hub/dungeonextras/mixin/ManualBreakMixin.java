@@ -29,12 +29,16 @@ public abstract class ManualBreakMixin {
     /** Clear Wither Doors: a dig on a door block is computed from the real block, not the glass shown over it. */
     @Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("HEAD"))
     private void killer560smod$digRealDoor(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
-        com.killer560.hub.doorhelpers.ClearWitherDoors.beforeDig(pos);
+        if (com.killer560.hub.modules.Modules.installed("doorhelpers")) {
+            com.killer560.hub.doorhelpers.ClearWitherDoors.beforeDig(pos);
+        }
     }
 
     @Inject(method = {"startDestroyBlock", "continueDestroyBlock"}, at = @At("RETURN"))
     private void killer560smod$glassAgain(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
-        com.killer560.hub.doorhelpers.ClearWitherDoors.afterDig(pos);
+        if (com.killer560.hub.modules.Modules.installed("doorhelpers")) {
+            com.killer560.hub.doorhelpers.ClearWitherDoors.afterDig(pos);
+        }
     }
 
     @Inject(method = "startDestroyBlock", at = @At("TAIL"))

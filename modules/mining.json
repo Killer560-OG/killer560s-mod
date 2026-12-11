@@ -36,6 +36,7 @@
       "gui/tab/MiningCommissionRouteTab",
       "gui/tab/MiningDarkStoneTab",
       "gui/tab/MiningDeployablesTab",
+      "gui/tab/MiningDrillFuelTab",
       "gui/tab/MiningEventsTab",
       "gui/tab/MiningFiestaFlaskTab",
       "gui/tab/MiningGoldenGoblinTab",
@@ -47,6 +48,7 @@
       "gui/tab/MiningQolTab",
       "gui/tab/MiningRaffleTab",
       "gui/tab/MiningResumeBreakTab",
+      "gui/tab/MiningRows",
       "gui/tab/MiningTitaniumTab",
       "gui/tab/MiningWrongArmorTab",
       "gui/tab/NucleusRunProfitTab",
@@ -69,7 +71,15 @@
   ],
   "requires": [
     "core",
-    "legacy"
+    "loadoutkeybinds",
+    "dungeonextras",
+    "pathfinding",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-movement",
+    "lib-market",
+    "livemap"
   ],
   "entry": "com.killer560.hub.mining.MiningModule",
   "omitFrom": [

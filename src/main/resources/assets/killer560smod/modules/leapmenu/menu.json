@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "LeapMenuTab": "Custom leap menu with heads."
+ },
+ "tooltips": {
+  "leap menu": "Spirit Leap settings: the custom leap menu, its Leap Order editor, and the party message sent after you leap.",
+  "leap menu/scale": "Size of the custom leap menu's four teammate boxes, 50% to 400%.",
+  "leap menu/set": "Saves the leap message typed in the box to the left."
+ }
+}

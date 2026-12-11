@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "AutoReclaimTab": "Marks items to reclaim."
+ },
+ "tooltips": {
+  "auto reclaim": "Fills every item /reclaim gives something back for (recombobulated Special accessories, old Divine Gift, Chance and Luck, Boosters) in any open container, and /autoreclaim lists them."
+ }
+}

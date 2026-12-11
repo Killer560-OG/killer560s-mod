@@ -17,7 +17,6 @@ import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.scoreboard.ScoreboardExtraData;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.secrets.DungeonRun;
-import com.killer560.hub.translate.TranslateFeature;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModChat;
@@ -182,7 +181,9 @@ public final class ScoreCalculatorFeature {
     public static boolean estimateWanted() {
         ScoreCalculatorConfig cfg = ScoreCalculatorConfig.getInstance();
         return cfg.isEnabled() || cfg.isTitle270() || cfg.isTitle300() || cfg.isParty270() || cfg.isParty300()
-                || com.killer560.hub.splittimers.SplitTimersFeature.score300Wanted() || mapExtraInfoWanted() || ScoreWarnings.wanted() || com.killer560.hub.bloodcamp.BloodCampFeature.portalScoreWanted();
+                || com.killer560.hub.modules.Modules.installed("splittimers")
+                && com.killer560.hub.splittimers.SplitTimersFeature.score300Wanted() || mapExtraInfoWanted() || ScoreWarnings.wanted()
+                || com.killer560.hub.modules.Modules.installed("bloodcamp") && com.killer560.hub.bloodcamp.BloodCampFeature.portalScoreWanted();
     }
 
     /** Either map's Extra Info is on: the Dungeon Map HUD's (Map Extras) or the Interactive Map legend's. */
@@ -315,7 +316,7 @@ public final class ScoreCalculatorFeature {
             LOGGER.info("[ScoreCalc] {} kill alert suppressed - a party mate's mod already announced it", label);
             return;
         }
-        TranslateFeature.sendGenerated(message, "pc");
+        com.killer560.hub.util.OutgoingChat.generated.accept(message, "pc");
     }
 
     /** The tab list's "Crypts: N" right now, or -1 when there is no such line, read fresh whatever the settings; Auto Routes' crypt node watches it rise. */
@@ -474,7 +475,7 @@ public final class ScoreCalculatorFeature {
                 PartyInteropState.offerFlag(PartyInteropState.Flag.BAT_KILLED, InteropSource.SELF, null);
                 // Never held back because a mate already announced A bat: that was the mate's bonus, this is his.
                 if (cfg.isBatAlertEnabled()) {
-                    TranslateFeature.sendGenerated(cfg.getBatAlertMessage(), "pc");
+                    com.killer560.hub.util.OutgoingChat.generated.accept(cfg.getBatAlertMessage(), "pc");
                 }
             }
             return;
@@ -599,7 +600,9 @@ public final class ScoreCalculatorFeature {
             return; // never alert off an empty tab list
         }
         ScoreWarnings.check(cfg, inputs, result, runTicks);
-        com.killer560.hub.splittimers.SplitTimersFeature.onScore(result.total());
+        if (com.killer560.hub.modules.Modules.installed("splittimers")) {
+            com.killer560.hub.splittimers.SplitTimersFeature.onScore(result.total());
+        }
         if (!cfg.isEnabled()) {
             // Calculator off: the 270/300 title popups and party messages still fire; no chat note.
             if (!said300 && result.total() >= 300) {
@@ -609,7 +612,7 @@ public final class ScoreCalculatorFeature {
                     previewAlert(300);
                 }
                 if (cfg.isParty300()) {
-                    TranslateFeature.sendGenerated(cfg.getParty300Message(), "pc");
+                    com.killer560.hub.util.OutgoingChat.generated.accept(cfg.getParty300Message(), "pc");
                 }
             } else if (!said270 && result.total() >= 270) {
                 said270 = true;
@@ -617,7 +620,7 @@ public final class ScoreCalculatorFeature {
                     previewAlert(270);
                 }
                 if (cfg.isParty270()) {
-                    TranslateFeature.sendGenerated(cfg.getParty270Message(), "pc");
+                    com.killer560.hub.util.OutgoingChat.generated.accept(cfg.getParty270Message(), "pc");
                 }
             }
             return;
@@ -641,7 +644,7 @@ public final class ScoreCalculatorFeature {
         boolean party = is300 ? cfg.isParty300() : cfg.isParty270();
         if (party) {
             // Once per run per milestone: guarded by said270/said300, reset only on a new dungeon world.
-            TranslateFeature.sendGenerated(is300 ? cfg.getParty300Message() : cfg.getParty270Message(), "pc");
+            com.killer560.hub.util.OutgoingChat.generated.accept(is300 ? cfg.getParty300Message() : cfg.getParty270Message(), "pc");
         }
         if (cfg.isChatNote()) {
             ModChat.send(CHAT_NAME, ModChat.value(String.valueOf(milestone)), ModChat.text(" score reached in "),
@@ -664,11 +667,11 @@ public final class ScoreCalculatorFeature {
 
     /** Manual "Send Now" for the 270/300 party message (reuses {@code party270Message}/{@code party300Message}); sends at once, ignoring the automatic threshold and once-per-run gates. */
     public static void sendParty270Now() {
-        TranslateFeature.sendGenerated(ScoreCalculatorConfig.getInstance().getParty270Message(), "pc");
+        com.killer560.hub.util.OutgoingChat.generated.accept(ScoreCalculatorConfig.getInstance().getParty270Message(), "pc");
     }
 
     public static void sendParty300Now() {
-        TranslateFeature.sendGenerated(ScoreCalculatorConfig.getInstance().getParty300Message(), "pc");
+        com.killer560.hub.util.OutgoingChat.generated.accept(ScoreCalculatorConfig.getInstance().getParty300Message(), "pc");
     }
 
     private static boolean isPaul(ScoreCalculatorConfig cfg) {

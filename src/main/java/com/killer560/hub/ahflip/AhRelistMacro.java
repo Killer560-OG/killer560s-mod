@@ -1,7 +1,7 @@
 package com.killer560.hub.ahflip;
 
 import com.killer560.hub.bazaarflip.BazaarFlipMenus;
-import com.killer560.hub.bazaarflip.mixin.SignEditScreenAccessor;
+import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.ActionGate;

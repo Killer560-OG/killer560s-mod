@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "RepartyTab": "Re-invites your party."
+ },
+ "tooltips": {
+  "reparty": "Type /rp or /reparty as party leader to disband the party and invite everyone back."
+ }
+}

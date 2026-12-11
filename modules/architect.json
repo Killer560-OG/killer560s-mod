@@ -1,0 +1,25 @@
+{
+  "id": "architect",
+  "name": "Architect's First Draft",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "architect"
+    ],
+    "classes": [
+      "gui/tab/ArchitectDraftTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/architect/**"
+  ],
+  "entry": "com.killer560.hub.architect.ArchitectModule",
+  "requires": [
+    "core",
+    "puzzlesolvers"
+  ]
+}

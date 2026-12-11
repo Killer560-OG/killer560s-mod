@@ -98,7 +98,7 @@ public final class SimItems {
         }
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, alongside {@code SimAbilities.register()}. */
+    /** Call once from {@code ModBoot#onInitializeClient}, alongside {@code SimAbilities.register()}. */
     public static void register() {
         // A left click is a START_DESTROY_BLOCK packet, and on Hypixel the Dungeon Breaker and a left-click Superboom
         // answer it. AttackBlockCallback fires on the client in startDestroyBlock (SUCCESS sends START and skips

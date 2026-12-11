@@ -1,0 +1,28 @@
+{
+  "id": "croesus",
+  "name": "Croesus and Auto Croesus",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "croesus"
+    ],
+    "classes": [
+      "gui/profit/BestFloorProfitScreen",
+      "gui/profit/FloorRates",
+      "gui/tab/CroesusTab",
+      "gui/tab/AutoCroesusTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items",
+    "lib-movement",
+    "lib-market"
+  ],
+  "entry": "com.killer560.hub.croesus.CroesusModule"
+}

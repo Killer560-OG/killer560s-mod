@@ -40,21 +40,21 @@ public class BazaarOrderHelperTab extends BaseTab {
         y += 14;
         widgets.add(onOffButton("Highlight Outbid", cfg::isHighlightOutbid, cfg::setHighlightOutbid, cfg::save,
                 null, contentX, y, colW, 18));
-        widgets.add(colorButton("Outbid Color", cfg.getOutbidColor(), BazaarOrderHelperConfig.DEFAULT_OUTBID_COLOR, argb -> {
+        widgets.add(com.killer560.hub.gui.ColorSwatch.button("Outbid Color", cfg.getOutbidColor(), BazaarOrderHelperConfig.DEFAULT_OUTBID_COLOR, argb -> {
             cfg.setOutbidColor(argb);
             cfg.save();
         }, colBX, y, colW));
         y += 20;
         widgets.add(onOffButton("Highlight Filled", cfg::isHighlightFilled, cfg::setHighlightFilled, cfg::save,
                 null, contentX, y, colW, 18));
-        widgets.add(colorButton("Filled Color", cfg.getFilledColor(), BazaarOrderHelperConfig.DEFAULT_FILLED_COLOR, argb -> {
+        widgets.add(com.killer560.hub.gui.ColorSwatch.button("Filled Color", cfg.getFilledColor(), BazaarOrderHelperConfig.DEFAULT_FILLED_COLOR, argb -> {
             cfg.setFilledColor(argb);
             cfg.save();
         }, colBX, y, colW));
         y += 20;
         widgets.add(onOffButton("Highlight Expired", cfg::isHighlightExpired, cfg::setHighlightExpired, cfg::save,
                 null, contentX, y, colW, 18));
-        widgets.add(colorButton("Expired Color", cfg.getExpiredColor(), BazaarOrderHelperConfig.DEFAULT_EXPIRED_COLOR, argb -> {
+        widgets.add(com.killer560.hub.gui.ColorSwatch.button("Expired Color", cfg.getExpiredColor(), BazaarOrderHelperConfig.DEFAULT_EXPIRED_COLOR, argb -> {
             cfg.setExpiredColor(argb);
             cfg.save();
         }, colBX, y, colW));
@@ -65,13 +65,5 @@ public class BazaarOrderHelperTab extends BaseTab {
         widgets.add(onOffButton("Highlight Auction House", cfg::isHighlightAuctions, cfg::setHighlightAuctions, cfg::save,
                 null, contentX, y, colW, 18));
         return widgets;
-    }
-
-    static AbstractWidget colorButton(String label, int argb, int defaultArgb, IntConsumer set, int x, int y, int w) {
-        return SettingsButtonWidget.builder(ColorSwatch.label(label, argb), btn -> {
-            Minecraft client = Minecraft.getInstance();
-            McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), label, argb, defaultArgb,
-                    set::accept));
-        }).bounds(x, y, w, 18).build();
     }
 }

@@ -297,7 +297,7 @@ public final class TerminalQolFeature {
             TerminalSolverFeature.handleCustomGuiClick(screen, mouseX, mouseY, 0);
             return true;
         }
-        Slot hovered = ((com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor) screen).killer560smod$getHoveredSlot();
+        Slot hovered = ((com.killer560.hub.util.mixin.AbstractContainerScreenAccessor) screen).killer560smod$getHoveredSlot();
         if (hovered != null) {
             TerminalSolverFeature.invokeSlotClicked(screen, hovered, 0, ContainerInput.THROW);
         }

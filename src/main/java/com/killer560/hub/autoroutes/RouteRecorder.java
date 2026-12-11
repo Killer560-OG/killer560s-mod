@@ -1,7 +1,6 @@
 package com.killer560.hub.autoroutes;
 
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
-import com.killer560.hub.pathfinding.EtherwarpHopper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -353,7 +352,7 @@ public final class RouteRecorder {
      */
     static Vec3 snappedFeet(LocalPlayer player) {
         Vec3 p = player.position();
-        return new Vec3(RouteNode.snapBlockCentre(p.x), com.killer560.hub.ap3.Ap3Node.snapY(p.y),
+        return new Vec3(RouteNode.snapBlockCentre(p.x), RouteNode.snapY(p.y),
                 RouteNode.snapBlockCentre(p.z));
     }
 
@@ -439,7 +438,7 @@ public final class RouteRecorder {
         switch (type) {
             case ETHERWARP -> {
                 Vec3 eye = new Vec3(player.getX(), player.getY() + TeleportUtils.eyeHeight(true), player.getZ());
-                double range = Math.max(1.0, EtherwarpHopper.range());
+                double range = Math.max(1.0, com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange());
                 TeleportUtils.RaycastResult hit = TeleportUtils.getEtherPos(eye, player.getYRot(), player.getXRot(), range);
                 if (hit.succeeded() && hit.pos() != null) {
                     node.setLanding(RouteCoords.toRelative(f, new Vec3(hit.pos().getX() + 0.5, hit.pos().getY() + 1.05,

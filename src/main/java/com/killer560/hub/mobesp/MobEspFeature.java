@@ -192,11 +192,12 @@ public final class MobEspFeature {
         // Blood Mobs: the Watcher's mobs, by identity (BloodCampFeature tracks them), drawn like starred mobs but with no
         // Range or Room Scoped limit.
         Set<Integer> bloodIds = cfg.isBloodMobsEnabled() && inDungeon && !inBoss
+                && com.killer560.hub.modules.Modules.installed("bloodcamp")
                 ? com.killer560.hub.bloodcamp.BloodCampFeature.bloodMobIds() : Set.of();
         boolean wantBlood = !bloodIds.isEmpty();
         boolean witherActive = (cfg.getWithersRaw() || cfg.getWitherHighlightRaw())
                 && WitherEspFeature.isWitherBossActive(client) && cfg.isWitherBossOn(
-                        com.killer560.hub.ap3.Ap3Feature.currentPhase().ordinal() - 1);
+                        com.killer560.hub.fastleap.Floor7Tracker.currentPhase().ordinal() - 1);
         boolean wantWitherEsp = witherActive && cfg.isWithersEnabled();
         // Wither ESP wins when both are on - otherwise the same wither is drawn twice.
         boolean wantWitherHighlight = witherActive && !wantWitherEsp && cfg.isWitherHighlightEnabled();
@@ -817,7 +818,8 @@ public final class MobEspFeature {
             return false;
         }
         if (!stand.isInvisible()) return false;
-        return !com.killer560.hub.bloodcamp.BloodCampFeature.inBloodRoomTile(stand.position());
+        return !(com.killer560.hub.modules.Modules.installed("bloodcamp")
+                && com.killer560.hub.bloodcamp.BloodCampFeature.inBloodRoomTile(stand.position()));
     }
 
     /**

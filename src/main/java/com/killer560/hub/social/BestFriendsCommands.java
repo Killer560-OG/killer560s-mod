@@ -10,7 +10,7 @@ public final class BestFriendsCommands {
     private BestFriendsCommands() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
+    /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommands.literal("bestfriends").executes(context -> open()));

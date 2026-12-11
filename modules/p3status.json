@@ -1,0 +1,25 @@
+{
+  "id": "p3status",
+  "name": "P3 Status",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "p3status"
+    ],
+    "classes": [
+      "gui/tab/P3StatusTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/p3status/**"
+  ],
+  "entry": "com.killer560.hub.p3status.P3StatusModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

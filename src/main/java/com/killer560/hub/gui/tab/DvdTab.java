@@ -324,8 +324,8 @@ public class DvdTab extends BaseTab {
         // Game sounds first, then his own files.
         List<String> soundOptions = new ArrayList<>();
         soundOptions.add("");
-        for (com.killer560.hub.dungeonalerts.SecretSound.SoundChoice c
-                : com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.values()) {
+        for (com.killer560.hub.util.SoundChoice c
+                : com.killer560.hub.util.SoundChoice.values()) {
             soundOptions.add(DvdFeature.BUILTIN_PREFIX + c.name());
         }
         soundOptions.addAll(GifAudioFeature.discoverFileNames());

@@ -1,6 +1,5 @@
 package com.killer560.hub.automeow;
 
-import com.killer560.hub.translate.TranslateFeature;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -119,7 +118,7 @@ public final class AutoMeowFeature {
 
         lastReplyAtMs = now;
         String response = AutoMeowLines.ALL.get(ThreadLocalRandom.current().nextInt(AutoMeowLines.ALL.size()));
-        TranslateFeature.sendGenerated(response, source.commandWord());
+        com.killer560.hub.util.OutgoingChat.generated.accept(response, source.commandWord());
 
         AutoMeowConfig cfg = AutoMeowConfig.getInstance();
         if (cfg.isPlayCatNoises()) {

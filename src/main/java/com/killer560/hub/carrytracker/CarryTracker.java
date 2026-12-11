@@ -6,7 +6,6 @@ import com.killer560.hub.runsummary.RunRecord;
 import com.killer560.hub.shared.RecordCatalog;
 import com.killer560.hub.shared.SharedRecords;
 import com.killer560.hub.shared.SharedWriter;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundEvents;
@@ -84,8 +83,8 @@ public final class CarryTracker {
         CarryTrackerConfig cfg = CarryTrackerConfig.getInstance();
         int n = cfg.getRuns(name);
         String line = "Stop carrying " + name + ": " + n + "/" + n + " runs done";
-        DungeonAlertsFeature.showTitle("§aStop carrying " + name, "§7" + n + "/" + n + " runs done", 0, 40, 10);
-        DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
+        com.killer560.hub.util.Alerts.showTitle("§aStop carrying " + name, "§7" + n + "/" + n + " runs done", 0, 40, 10);
+        com.killer560.hub.util.Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
         ModChat.send("Carry Tracker", ModChat.text(line));
         alerts++;
         lastAlert = line;

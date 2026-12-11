@@ -14,7 +14,7 @@ import com.killer560.hub.puzzlesolvers.WaterSolverConfig;
 import com.killer560.hub.puzzlesolvers.WeirdosSolverConfig;
 import com.killer560.hub.secretwaypoints.SecretWaypointsConfig;
 
-/** The features' answers to the room scanner's hooks (dungeon library), from LegacyDungeonHooks. */
+/** The features' answers to the room scanner's hooks (dungeon library), from FeatureDungeonHooks. */
 public final class MapHooks {
 
     private MapHooks() {
@@ -36,22 +36,25 @@ public final class MapHooks {
             }
             return out;
         };
-        LiveMapFeature.realBlock = com.killer560.hub.doorhelpers.ClearWitherDoors::real;
+        if (com.killer560.hub.modules.Modules.installed("doorhelpers")) LiveMapFeature.realBlock = com.killer560.hub.doorhelpers.ClearWitherDoors::real;
         // The world scan runs whenever any of these needs the rooms; the HUD draws only with Live Map on.
         LiveMapFeature.addScanConsumer("LiveMap", () -> LiveMapConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("WitherDoors", () -> com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled());
+        LiveMapFeature.addScanConsumer("WitherDoors", () -> com.killer560.hub.modules.Modules.installed("witherdoors")
+                && com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled());
         LiveMapFeature.addScanConsumer("PredictiveRooms", () -> com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isAnyOn());
         LiveMapFeature.addScanConsumer("SecretWaypoints", () -> SecretWaypointsConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Quiz", () -> QuizSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("IceFill", () -> IceFillSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("TicTacToe", () -> TicTacToeSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("TeleportMaze", () -> TeleportMazeSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("IcePath", () -> IcePathSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Weirdos", () -> WeirdosSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Water", () -> WaterSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Beams", () -> BeamsSolverConfig.getInstance().isEnabled());
-        LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isEnabled());
+        if (com.killer560.hub.modules.Modules.installed("puzzlesolvers")) {
+            LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Quiz", () -> QuizSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("IceFill", () -> IceFillSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("TicTacToe", () -> TicTacToeSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("TeleportMaze", () -> TeleportMazeSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("IcePath", () -> IcePathSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Weirdos", () -> WeirdosSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Water", () -> WaterSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Beams", () -> BeamsSolverConfig.getInstance().isEnabled());
+            LiveMapFeature.addScanConsumer("Blaze", () -> BlazeSolverConfig.getInstance().isEnabled());
+        }
         LiveMapFeature.addScanConsumer("InteractiveMap", () -> LiveMapConfig.getInstance().isInteractiveMapEnabled());
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             // The insta-clear recorder reads room states off the dungeon map, which is only sampled while scanning.

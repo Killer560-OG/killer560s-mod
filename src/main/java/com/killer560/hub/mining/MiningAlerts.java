@@ -1,8 +1,6 @@
 package com.killer560.hub.mining;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
-import com.killer560.hub.dungeonalerts.SecretSound;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -20,9 +18,9 @@ public final class MiningAlerts {
         McCompat.setSubtitle(client, Component.literal(subtitle == null ? "" : subtitle));
     }
 
-    public static void sound(SecretSound.SoundChoice choice) {
+    public static void sound(com.killer560.hub.util.SoundChoice choice) {
         if (choice != null) {
-            DungeonAlertsFeature.playSound(choice.sound(), 1.0f, 1.0f);
+            com.killer560.hub.util.Alerts.playSound(choice.sound(), 1.0f, 1.0f);
         }
     }
 }

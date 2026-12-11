@@ -1,6 +1,6 @@
 package com.killer560.hub.loadoutkeybinds;
 
-import com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor;
+import com.killer560.hub.util.mixin.KeyMappingKeyAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -268,7 +268,7 @@ public final class LoadoutSwapper {
         int slot = at == want ? LoadoutKeybindsFeature.LOADOUT_SLOTS[slotIndex % LoadoutKeybindsFeature.LOADOUT_SLOTS.length]
                 : at < want ? LoadoutKeybindsFeature.NEXT_PAGE_SLOT : LoadoutKeybindsFeature.PREVIOUS_PAGE_SLOT;
         // The page as it is now: after this click the clicked loadout sits on the cursor, which the cache does not take.
-        com.killer560.hub.invsort.InvSortLoadoutCache.tick(client);
+        if (com.killer560.hub.modules.Modules.installed("invsort")) com.killer560.hub.invsort.InvSortLoadoutCache.tick(client);
         client.gameMode.handleContainerInput(screen.getMenu().containerId, slot, 0, ContainerInput.PICKUP, player);
         if (at != want) {
             turnedFrom = screen;

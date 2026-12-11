@@ -22,6 +22,9 @@
   "entry": "com.killer560.hub.armorhud.ArmorHudModule",
   "requires": [
     "core",
-    "legacy"
+    "loadoutkeybinds",
+    "lib-items",
+    "lib-market",
+    "lib-inventory"
   ]
 }

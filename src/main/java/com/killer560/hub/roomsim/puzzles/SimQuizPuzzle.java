@@ -93,7 +93,7 @@ public final class SimQuizPuzzle {
     private SimQuizPuzzle() {
     }
 
-    /** Hooks the chest click. Call once from {@code Killer560ModClient#onInitializeClient}, alongside the other {@code roomsim} {@code register()} calls. */
+    /** Hooks the chest click. Call once from {@code ModBoot#onInitializeClient}, alongside the other {@code roomsim} {@code register()} calls. */
     public static void register() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK.register(
                 com.killer560.hub.util.FeatureGuard.start("SimQuizPuzzle.tick", SimQuizPuzzle::tick));
@@ -472,7 +472,7 @@ public final class SimQuizPuzzle {
         if (weirdosRoom) {
             // A new round asks the same three again with a new answer, so the last round's highlights go.
             Minecraft.getInstance().execute(
-                    com.killer560.hub.dungeon.SimHost.get()::weirdosNewRound);
+                    com.killer560.hub.dungeon.SimHost.solvers::weirdosNewRound);
         }
     }
 
@@ -548,7 +548,7 @@ public final class SimQuizPuzzle {
             return;
         }
         // Hypixel announces the previous question as answered before the next, the sim does not, so its correct flag comes off by hand.
-        com.killer560.hub.dungeon.SimHost.get().quizNewQuestion();
+        com.killer560.hub.dungeon.SimHost.solvers.quizNewQuestion();
         // The server's own wording so QuizSolverFeature can read it: the options go out one per line, raw, as Oruo sends them.
         ModChat.send("Sim", ModChat.text(pendingQuestion));
         // Hypixel sends the question as a centered line with nothing in front, and the solver is anchored to that.

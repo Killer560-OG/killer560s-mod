@@ -302,8 +302,7 @@ public final class BreakerAim {
     }
 
     private static boolean ap3Drives() {
-        return com.killer560.hub.ap3.Ap3Executor.isSessionActive()
-                && (Activities.isDriving("ap3") || com.killer560.hub.ap3.Ap3Executor.isInputOverridden());
+        return com.killer560.hub.pathfinding.MoveHooks.ap3.driving();
     }
 
     /** Keys (forward -1..1, left -1..1) that push along the same world direction at a yaw {@code k} x 45 degrees on. */

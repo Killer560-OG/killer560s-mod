@@ -1,6 +1,7 @@
 package com.killer560.hub.leftclickew.mixin;
 
 import com.killer560.hub.leftclickew.LeftClickEtherwarp;
+import com.killer560.hub.pathfinding.MoveHooks;
 import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -24,8 +25,8 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
     @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
     private void killer560smod$leftClickEw(CallbackInfoReturnable<Boolean> cir) {
         // Left Click Opens Secrets first: a click on a secret is that secret's right click, whatever is held.
-        if (com.killer560.hub.ap3.Ap3Executor.holdsHisHand()
-                || com.killer560.hub.leftclicksecrets.LeftClickSecrets.onLeftClick((Minecraft) (Object) this)
+        if (MoveHooks.ap3.holdsHand()
+                || MoveHooks.leftClickSecret.test((Minecraft) (Object) this)
                 || LeftClickEtherwarp.onLeftClick((Minecraft) (Object) this)) {
             cir.setReturnValue(false);
             return;
@@ -42,8 +43,8 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
 
     @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
     private void killer560smod$leftClickEwHeld(boolean leftClick, CallbackInfo ci) {
-        if (leftClick && com.killer560.hub.ap3.Ap3Executor.holdsHisHand() // AP3's held-back act has this tick
-                || com.killer560.hub.leftclicksecrets.LeftClickSecrets.suppressHeld((Minecraft) (Object) this, leftClick)
+        if (leftClick && MoveHooks.ap3.holdsHand() // AP3's held-back act has this tick
+                || MoveHooks.leftClickSecretHeld.test((Minecraft) (Object) this, leftClick)
                 || LeftClickEtherwarp.suppressHeldAttack((Minecraft) (Object) this, leftClick)) {
             ci.cancel();
             return;
@@ -56,7 +57,7 @@ public abstract class LeftClickEtherwarpMinecraftMixin {
     /** His held or clicked right click waits while AP3's held-back act has this tick. */
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void killer560smod$ap3HoldsUse(CallbackInfo ci) {
-        if (com.killer560.hub.ap3.Ap3Executor.holdsHisHand() || com.killer560.hub.cheatutils.SecretAuraFeature.holdsHisUse()) {
+        if (MoveHooks.ap3.holdsHand() || MoveHooks.auraHoldsUse.getAsBoolean()) {
             ci.cancel();
             return;
         }

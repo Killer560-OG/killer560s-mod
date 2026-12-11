@@ -131,7 +131,8 @@ public final class IcedMobsFeature {
                 it.remove(); // died, despawned or its stand went: the ice is gone with it
                 continue;
             }
-            if (GhostMobs.hidden(e)) {
+            if (com.killer560.hub.modules.Modules.installed("mobesp")
+                    && GhostMobs.hidden(e)) {
                 continue;
             }
             double dx = Mth.lerp(partial, e.xo, e.getX()) - e.getX();

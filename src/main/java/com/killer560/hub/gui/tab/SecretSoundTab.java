@@ -35,7 +35,7 @@ public class SecretSoundTab extends BaseTab {
         }
 
         w.add(SettingsButtonWidget.cycling(soundLabel(cfg), (btn, dir) -> {
-                    SecretSound.SoundChoice next = SettingsButtonWidget.step(SecretSound.SoundChoice.byName(cfg.secretSoundId), dir);
+                    com.killer560.hub.util.SoundChoice next = SettingsButtonWidget.step(com.killer560.hub.util.SoundChoice.byName(cfg.secretSoundId), dir);
                     cfg.secretSoundId = next.name();
                     cfg.save();
                     btn.setMessage(soundLabel(cfg));
@@ -79,7 +79,7 @@ public class SecretSoundTab extends BaseTab {
     }
 
     private static Component soundLabel(DungeonAlertsConfig cfg) {
-        return Component.literal("Sound: " + SecretSound.SoundChoice.byName(cfg.secretSoundId).label);
+        return Component.literal("Sound: " + com.killer560.hub.util.SoundChoice.byName(cfg.secretSoundId).label);
     }
 
     private static Component volumeLabel(DungeonAlertsConfig cfg) {

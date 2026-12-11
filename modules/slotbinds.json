@@ -1,0 +1,26 @@
+{
+  "id": "slotbinds",
+  "name": "Slot Binds",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "classes": [
+      "gui/tab/SlotBindsTab",
+      "slotbinds/SlotBindsConfig",
+      "slotbinds/SlotBindsFeature",
+      "slotbinds/SlotBindsModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/slotbinds/**"
+  ],
+  "entry": "com.killer560.hub.slotbinds.SlotBindsModule",
+  "requires": [
+    "core",
+    "inventorysearch",
+    "lib-items"
+  ]
+}

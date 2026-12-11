@@ -1,0 +1,9 @@
+{
+ "blurbs": {
+  "LoadoutKeybindsTab": "Loadout screen keys."
+ },
+ "tooltips": {
+  "loadout keybinds": "Lets keys click loadout slots and change pages on the Loadout screen.",
+  "loadout keybinds/highlight selected loadout": "A green background on the loadout you have on in the Loadout menu."
+ }
+}

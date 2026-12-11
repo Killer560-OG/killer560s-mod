@@ -1,0 +1,14 @@
+{
+ "blurbs": {
+  "TickTimersTab": "Boss phase countdown HUD."
+ },
+ "tooltips": {
+  "tick timers": "Shows a countdown HUD for the F7/M7 boss phases.",
+  "tick timers/necron start": "Shows a 3s countdown for Necron dropping in during F7/M7 P4.",
+  "tick timers/pad color": "Color of the crush pad outlines.",
+  "tick timers/purple pad highlight": "Outlines Storm's purple crush pad while you're in P2.",
+  "tick timers/show all pads": "Also outlines the green and yellow pads, not just purple.",
+  "tick timers/storm line": "One line in P2: a countdown to Storm's lightning, then the pad timer for purple, then for yellow.",
+  "tick timers/storm pads (p2)": "Outlines for Storm's pads in P2."
+ }
+}

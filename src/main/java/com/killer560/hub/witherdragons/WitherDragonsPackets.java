@@ -18,19 +18,33 @@ import java.util.function.Consumer;
  *  run for every particle, sound, equipment and ping packet in every world. */
 public final class WitherDragonsPackets {
 
+    private static final org.slf4j.Logger LOGGER =
+            com.killer560.hub.util.ModLog.get("killer560smod-witherdragons");
+
     private WitherDragonsPackets() {
     }
 
     public static void onParticles(ClientboundLevelParticlesPacket packet) {
+        if (!com.killer560.hub.modules.Modules.installed("witherdragons")) {
+            return;
+        }
         guard("particles", WitherDragonsFeature::onParticles, packet);
     }
 
     public static void onEquipment(ClientboundSetEquipmentPacket packet, ClientLevel level) {
+        if (!com.killer560.hub.modules.Modules.installed("witherdragons")) {
+            return;
+        }
         guard("equipment/spray", WitherDragonsFeature::onEquipment, packet, level);
         guard("equipment/relic", KingRelicsFeature::onEquipment, packet);
     }
 
-    public static void onSound(ClientboundSoundPacket packet) { guard("sound", WitherDragonsFeature::onSound, packet); }
+    public static void onSound(ClientboundSoundPacket packet) {
+        if (!com.killer560.hub.modules.Modules.installed("witherdragons")) {
+            return;
+        }
+        guard("sound", WitherDragonsFeature::onSound, packet);
+    }
 
     public static void onTabList(ClientboundTabListPacket packet) {
         guard("tablist/blessings", WitherDragonsPackets::blessingsTabFooter, packet);
@@ -39,17 +53,18 @@ public final class WitherDragonsPackets {
     public static void onAddEntity(ClientboundAddEntityPacket packet, ClientLevel level) {
         // Maxor's Crystals: the next set's first crystal resets the Active counter on the packet that adds it, not at the
         // end of the tick (it returns at once unless a laser line is pending). On the packet path, so it must not throw.
-        if (level != null && com.killer560.hub.maxor.MaxorCrystalsFeature.awaitingNextSet()) {
+        if (level != null && com.killer560.hub.modules.Modules.installed("maxor")
+                && com.killer560.hub.maxor.MaxorCrystalsFeature.awaitingNextSet()) {
             guard("maxorCrystal", (ClientboundAddEntityPacket p, ClientLevel l) ->
                     com.killer560.hub.maxor.MaxorCrystalsFeature.onEntityAdded(l.getEntity(p.getId())), packet, level);
         }
         // Asking first spares every entity packet in every world an entity lookup.
-        if (level == null || !WitherDragonsFeature.trackingActive()) return;
+        if (level == null || !com.killer560.hub.modules.Modules.installed("witherdragons") || !WitherDragonsFeature.trackingActive()) return;
         guard("addEntity", WitherDragonsPackets::addEntity, packet, level);
     }
 
     public static void onEntityData(ClientboundSetEntityDataPacket packet, ClientLevel level) {
-        if (level == null || !WitherDragonsFeature.trackingActive()) return;
+        if (level == null || !com.killer560.hub.modules.Modules.installed("witherdragons") || !WitherDragonsFeature.trackingActive()) return;
         guard("entityData", WitherDragonsPackets::entityData, packet, level);
     }
 
@@ -57,12 +72,14 @@ public final class WitherDragonsPackets {
         try {
             ServerTickClock.onPing(id);
         } catch (RuntimeException e) {
-            WitherDragonsFeature.LOGGER.error("[WitherDragons] {} handler threw", "ping", e);
+            LOGGER.error("[WitherDragons] {} handler threw", "ping", e);
         }
     }
 
     private static void blessingsTabFooter(ClientboundTabListPacket packet) {
-        com.killer560.hub.blessings.BlessingTracker.onTabFooter(packet.footer());
+        if (com.killer560.hub.modules.Modules.installed("blessings")) {
+            com.killer560.hub.blessings.BlessingTracker.onTabFooter(packet.footer());
+        }
     }
 
     private static void addEntity(ClientboundAddEntityPacket packet, ClientLevel level) {
@@ -77,7 +94,7 @@ public final class WitherDragonsPackets {
         try {
             action.accept(arg);
         } catch (RuntimeException e) {
-            WitherDragonsFeature.LOGGER.error("[WitherDragons] {} handler threw", what, e);
+            LOGGER.error("[WitherDragons] {} handler threw", what, e);
         }
     }
 
@@ -85,7 +102,7 @@ public final class WitherDragonsPackets {
         try {
             action.accept(a, b);
         } catch (RuntimeException e) {
-            WitherDragonsFeature.LOGGER.error("[WitherDragons] {} handler threw", what, e);
+            LOGGER.error("[WitherDragons] {} handler threw", what, e);
         }
     }
 }

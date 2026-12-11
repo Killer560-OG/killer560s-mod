@@ -1,6 +1,6 @@
 package com.killer560.hub.compactorpreview;
 
-import com.killer560.hub.petwheel.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.profileviewer.item.ItemIcons;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.KeyUtil;

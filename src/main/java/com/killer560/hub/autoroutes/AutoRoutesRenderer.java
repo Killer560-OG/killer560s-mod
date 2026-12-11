@@ -954,7 +954,9 @@ public final class AutoRoutesRenderer {
             count++;
         }
         noteBreakerDraw(waypoint, style, count);
-        com.killer560.hub.dungeonextras.BreakerAuraFeature.drawPickBoxes(ctx, boxes, rgba, count, waypoint, style);
+        if (com.killer560.hub.modules.Modules.installed("dungeonextras")) {
+            com.killer560.hub.dungeonextras.BreakerAuraFeature.drawPickBoxes(ctx, boxes, rgba, count, waypoint, style);
+        }
     }
 
     /** True when the breaker nodes' blocks (in list order) and the room are what {@link #breakerReal} was built from. */

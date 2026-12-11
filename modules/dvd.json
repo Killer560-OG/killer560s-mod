@@ -20,7 +20,6 @@
   "entry": "com.killer560.hub.dvd.DvdModule",
   "requires": [
     "core",
-    "gifplayer",
-    "legacy"
+    "gifplayer"
   ]
 }

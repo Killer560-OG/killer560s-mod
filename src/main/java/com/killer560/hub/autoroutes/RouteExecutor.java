@@ -1,6 +1,9 @@
 package com.killer560.hub.autoroutes;
 
-import com.killer560.hub.ap3.Ap3TrapWalk;
+import com.killer560.hub.livemap.autoclear.WarpPace;
+import com.killer560.hub.util.BoomTap;
+import com.killer560.hub.util.ClickGap;
+import com.killer560.hub.pathfinding.TrapWalk;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.mixin.MultiPlayerGameModeInvoker;
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
@@ -112,7 +115,6 @@ public final class RouteExecutor {
      * no business reaching.
      */
     private static final double BREAKER_RANGE_SQ = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
-    private static final String[] BOOM_IDS = {"INFINITE_SUPERBOOM_TNT", "SUPERBOOM_TNT"};
     private static final String BREAKER_ID = ItemIdentity.BREAKER_ID;
 
     /** PREP runs on the tick a node fires and asks for everything at once (hotbar slot, sneak, aim); AIM waits only
@@ -340,50 +342,6 @@ public final class RouteExecutor {
         return refusedRetries;
     }
 
-    /** Use-to-landing ticks of the last few warps that landed (a ring), for {@link #refusedRetryTicks}. */
-    private static final int[] recentLandings = new int[5];
-    private static int recentLandingCount;
-    private static int recentLandingNext;
-
-    /** Also fed by Auto Clear's own path warps (ClearExecutor), so both judge a missing landing by the same ring. */
-    public static void noteLandingTicks(int ticks) {
-        recentLandings[recentLandingNext] = ticks;
-        recentLandingNext = (recentLandingNext + 1) % recentLandings.length;
-        recentLandingCount = Math.min(recentLandings.length, recentLandingCount + 1);
-    }
-
-    /**
-     * Ticks after a use with no landing (and no move) before the warp counts as refused and goes again: twice the slowest
-     * of the last few measured landings and two (4 before any), or {@code RightClick.eatenRetryTicks} when longer - the
-     * rule AutoReposition already uses. Hypixel never acks a bare use, so this used to be three of those round trips:
-     * his Mod Only Test log of 2026-10-19 16:17-16:18 has six warps a tick after a Secret Aura lever or chest click that
-     * never landed, each sent again only 13-22 ticks later while every landing in that run took 2-4 ticks - the route
-     * "really slow after collecting secrets". Callers add server lag on top.
-     */
-    public static int refusedRetryTicks() {
-        int travel = recentLandingCount > 0 ? slowestRecentLanding() : 4;
-        return Math.max(com.killer560.hub.util.RightClick.eatenRetryTicks(), 2 * travel + 2);
-    }
-
-    /**
-     * Auto Clear's lost path warp (acgaps2-1121-fix): the slowest of the last few landings plus 3 ticks (150 ms of jitter).
-     * A landing is the whole round trip (use out, server tick, position back), measured, so no answer by then means the
-     * use was dropped. Before any landing, {@link #refusedRetryTicks}. Not the eaten-use wait: with no ping measured it
-     * guesses 300 ms (11 ticks), and that plus the doubled rule retried 14 ticks after a 2-tick flight (testkit
-     * 1121-sim-acgaps2-warp-lost; origin 23). Callers add server lag on top.
-     */
-    public static int lostWarpTicks() {
-        return recentLandingCount > 0 ? slowestRecentLanding() + 3 : refusedRetryTicks();
-    }
-
-    private static int slowestRecentLanding() {
-        int travel = 0;
-        for (int i = 0; i < recentLandingCount; i++) {
-            travel = Math.max(travel, recentLandings[i]);
-        }
-        return travel;
-    }
-
     /**
      * The secret gap (killer560, 2026-10-19: "auto routes is really slow after collecting secrets a lot of the time"):
      * {@link #execTicks} when a node's secret await was met, that node, and what held the route until the next node fired.
@@ -493,7 +451,7 @@ public final class RouteExecutor {
                             + "refused it; no other look from {} holds on {}, so the same look ({} / {}) goes once more "
                             + "(refusal called past {} tick(s), server lag {})", stepTicks, fmt(at),
                     warpTarget.toShortString(), String.format(Locale.US, "%.2f", Mth.wrapDegrees(warpYaw)),
-                    String.format(Locale.US, "%.2f", warpPitch), refusedRetryTicks(), serverLagTicks());
+                    String.format(Locale.US, "%.2f", warpPitch), WarpPace.refusedRetryTicks(), serverLagTicks());
             noteSecretGap("no landing " + stepTicks + " tick(s) after the use, server refused it - same look sent again");
             warpAimFrom = at;
             refusedRetries++;
@@ -505,8 +463,8 @@ public final class RouteExecutor {
                         + "called past {} tick(s): recent landings took up to {}, server lag {})", stepTicks,
                 fmt(at), warpTarget.toShortString(), String.format(Locale.US, "%.2f", Mth.wrapDegrees(warpYaw)),
                 String.format(Locale.US, "%.2f", warpPitch), String.format(Locale.US, "%.2f", rot.yaw()),
-                String.format(Locale.US, "%.2f", rot.pitch()), refusedRetryTicks(),
-                recentLandingCount == 0 ? "? (none measured yet)" : String.valueOf(slowestRecentLanding()),
+                String.format(Locale.US, "%.2f", rot.pitch()), WarpPace.refusedRetryTicks(),
+                WarpPace.landingsMeasured() == 0 ? "? (none measured yet)" : String.valueOf(WarpPace.slowestRecentLanding()),
                 serverLagTicks());
         noteSecretGap("no landing " + stepTicks + " tick(s) after the use, server refused it - sent again");
         warpYaw = yaw;
@@ -988,7 +946,7 @@ public final class RouteExecutor {
                     Math.max(1, activeNode.awaitAmount), (System.currentTimeMillis() - awaitStartMs) / 50L, reason);
         }
         if (trapWalk) {
-            Ap3TrapWalk.cancel("the route stopped (" + reason + ")");
+            TrapWalk.cancel("the route stopped (" + reason + ")");
             trapWalk = false;
         }
         pearlUntil = 0;
@@ -1162,7 +1120,7 @@ public final class RouteExecutor {
                         + "| interact delay {} | input mixin {} | refused retry after {} tick(s)", fmt(player.position()),
                 ordered.size(), r.indexOf(startNode) + 1, r.path().isEmpty() ? "path-less" : "recorded path",
                 startCfg.isLegitMode() ? "legit" : "obvious", startCfg.getEtherwarpsPerSecond(),
-                startCfg.getInteractDelayTicks(), mixinApplied, refusedRetryTicks());
+                startCfg.getInteractDelayTicks(), mixinApplied, WarpPace.refusedRetryTicks());
         // No chat line: one route per room is progress, not a start he made (killer560, 2026-10-16).
         // The node he stepped onto goes off NOW (killer560, 2026-10-04: "If I do /ar add ew start, that means that
         // the second I hit that node it should go off"). This used to wait for the next tick's walk step to find
@@ -1321,7 +1279,7 @@ public final class RouteExecutor {
     private static boolean useButtonPhysicallyDown(Minecraft client) {
         try {
             com.mojang.blaze3d.platform.InputConstants.Key key =
-                    ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) client.options.keyUse)
+                    ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) client.options.keyUse)
                             .killer560smod$getKey();
             if (key == null) {
                 return false;
@@ -1393,20 +1351,20 @@ public final class RouteExecutor {
             // 2026-10-20: a trap-room re-plan only ever walks).
             reportCorrection(String.format(Locale.US, "during path #%d's walk in a trap room - walking on from here",
                     route.indexOf(node) + 1));
-            Ap3TrapWalk.onCorrection(client, player);
+            TrapWalk.onCorrection(client, player);
             return;
         }
         if (node != null && node.type == RouteNode.Type.ALIGN && trapWalk) {
             // An align has no teleport of its own either: the server put him somewhere. Honored, never fought, never a
             // stop - AP3's align carries on from the corrected position (and walks back first if it left the reach).
             reportCorrection(String.format(Locale.US, "during align #%d - aligning on from here", route.indexOf(node) + 1));
-            Ap3TrapWalk.onCorrection(client, player);
+            TrapWalk.onCorrection(client, player);
             return;
         }
         if (walkAlignNode != null && trapWalk) {
             reportCorrection(String.format(Locale.US, "while walking onto node #%d - aligning on from here",
                     route.indexOf(walkAlignNode) + 1));
-            Ap3TrapWalk.onCorrection(client, player);
+            TrapWalk.onCorrection(client, player);
             return;
         }
         // The WARP's confirm, not the await's: tickAwait runs its own PREP/CONFIRM cycle on the same step field before
@@ -1601,7 +1559,7 @@ public final class RouteExecutor {
                                    net.minecraft.client.KeyMapping mapping) {
         try {
             com.mojang.blaze3d.platform.InputConstants.Key key =
-                    ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) mapping)
+                    ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) mapping)
                             .killer560smod$getKey();
             if (!com.killer560.hub.compat.McInput.isKeyboard(key)) {
                 return false;
@@ -1736,7 +1694,7 @@ public final class RouteExecutor {
      */
     private static boolean closeHeld() {
         try {
-            return com.killer560.hub.invwalk.InventoryWalkFeature.heldNow() > 0;
+            return com.killer560.hub.pathfinding.MoveHooks.invWalkHeld.getAsInt() > 0;
         } catch (Throwable t) {
             return false;
         }
@@ -2391,8 +2349,8 @@ public final class RouteExecutor {
             walkAlignNode = node;
             walkAligns++;
             walkAlignYields = 0;
-            trapWalk = true; // Ap3TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
-            Ap3TrapWalk.beginAlign(client, player, nodeAt, hx, hz,
+            trapWalk = true; // TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
+            TrapWalk.beginAlign(client, player, nodeAt, hx, hz,
                     "Walk onto #" + (route.indexOf(node) + 1) + " in " + frame.roomName(), true);
             LOGGER.info("[AutoRoutes] walk reached node #{} {} off its point - aligning onto it before it fires",
                     route.indexOf(node) + 1, String.format(Locale.US, "%.3f",
@@ -2410,7 +2368,7 @@ public final class RouteExecutor {
                     route.indexOf(node) + 1, walkAlignYields, String.format(Locale.US, "%.3f", player.getX()),
                     String.format(Locale.US, "%.3f", player.getZ()));
             walkAlignNode = null;
-            Ap3TrapWalk.cancel("his attacks held it");
+            TrapWalk.cancel("his attacks held it");
             trapWalk = false;
             return false;
         }
@@ -2422,18 +2380,18 @@ public final class RouteExecutor {
                     String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()));
             walkAlignNode = null;
             walkGapWalk = false;
-            Ap3TrapWalk.cancel("in the node");
+            TrapWalk.cancel("in the node");
             trapWalk = false;
             return false;
         }
-        Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
-        Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
-        if (phase == Ap3TrapWalk.Phase.ARRIVED || phase == Ap3TrapWalk.Phase.REFUSED) {
+        TrapWalk.Drive d = TrapWalk.tick(client, player);
+        TrapWalk.Phase phase = TrapWalk.phase();
+        if (phase == TrapWalk.Phase.ARRIVED || phase == TrapWalk.Phase.REFUSED) {
             // A gap walk fires the node only from inside it: one that ends over a drop onto the node (or was refused)
             // goes back to the walk step, which fires the node when he lands in it.
             boolean fire = !walkGapWalk || node.contains(frame, nodeAt, AutoRoutesConfig.getInstance().getHeight(), feetBox(player));
             LOGGER.info("[AutoRoutes] walk onto node #{}: {} at ({}, {}) - {}", route.indexOf(node) + 1,
-                    phase == Ap3TrapWalk.Phase.ARRIVED ? "on the point" : "align refused (" + Ap3TrapWalk.refusal() + ")",
+                    phase == TrapWalk.Phase.ARRIVED ? "on the point" : "align refused (" + TrapWalk.refusal() + ")",
                     String.format(Locale.US, "%.3f", player.getX()), String.format(Locale.US, "%.3f", player.getZ()),
                     fire ? "firing it" : "not in the node yet, it fires when he is");
             walkAlignNode = null;
@@ -2499,21 +2457,21 @@ public final class RouteExecutor {
         walkAlignNode = node;
         walkGapWalk = true;
         walkAlignYields = 0;
-        trapWalk = true; // Ap3TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
+        trapWalk = true; // TrapWalk is driving: stop(), endWalkHold and the node's beginAction cancel it
         trapGapWalks++;
         LOGGER.info("[AutoRoutes] walk gap in a trap room: walking onto #{} ({}) {} off ({} below) - no warp works here",
                 route.indexOf(node) + 1, node.type, String.format(Locale.US, "%.3f", flat),
                 String.format(Locale.US, "%.2f", player.getY() - to.y));
         if (flat <= GAP_ALIGN_REACH) {
-            Ap3TrapWalk.beginAlign(client, player, to, hx, hz, what, true);
+            TrapWalk.beginAlign(client, player, to, hx, hz, what, true);
         } else {
-            Ap3TrapWalk.begin(client, player, to, Math.min(hx, hz) * 0.8, what, null, null);
+            TrapWalk.begin(client, player, to, Math.min(hx, hz) * 0.8, what, null, null);
         }
         return true;
     }
 
-    /** One tick of Ap3TrapWalk's keys and body yaw (null = at rest or re-planning: no keys). */
-    private static void applyDrive(LocalPlayer player, Ap3TrapWalk.Drive d) {
+    /** One tick of TrapWalk's keys and body yaw (null = at rest or re-planning: no keys). */
+    private static void applyDrive(LocalPlayer player, TrapWalk.Drive d) {
         if (d == null) {
             return;
         }
@@ -2535,7 +2493,7 @@ public final class RouteExecutor {
             walkAlignNode = null;
             walkGapWalk = false;
             if (trapWalk) {
-                Ap3TrapWalk.cancel("the walk ended");
+                TrapWalk.cancel("the walk ended");
                 trapWalk = false;
             }
         }
@@ -2755,7 +2713,7 @@ public final class RouteExecutor {
         replansThisPair = 0;
         replanStamp++;
         if (trapWalk) {
-            Ap3TrapWalk.cancel("another node fired");
+            TrapWalk.cancel("another node fired");
         }
         trapWalk = false;
         // The last warp's landing and aim belong to that warp. Left over, checkCorrections measured a packet during
@@ -3172,7 +3130,7 @@ public final class RouteExecutor {
 
     /**
      * An ALIGN node (killer560, 2026-10-20: "an align node that I can do W2 L2 on"): AP3's ALIGN, run by AP3's own code.
-     * Walking into its W x L box fired it; {@code Ap3TrapWalk.beginAlign} then brings him to rest on the node's point (the
+     * Walking into its W x L box fired it; {@code TrapWalk.beginAlign} then brings him to rest on the node's point (the
      * block center it was placed on) with Ap3Executor's camera-method align - the discrete planner's key combination each
      * tick, the body yaw turned at most ALIGN_YAW_STEP a tick, sprint off - and it is done when both axes are within the
      * AP3 Align Tolerance at rest, held the settle ticks. Nothing but that stop ends it (no fixed delay); AP3's Align
@@ -3181,13 +3139,13 @@ public final class RouteExecutor {
      */
     private static void tickAlign(Minecraft client, LocalPlayer player, RouteNode node) {
         if (step == Step.PREP) {
-            trapWalk = true; // Ap3TrapWalk is driving: stop() and the next node's beginAction cancel it
+            trapWalk = true; // TrapWalk is driving: stop() and the next node's beginAction cancel it
             forceSneak = false;
             wantSneak = false;
             endWalkHold();
             Vec3 to = RouteCoords.toReal(frame, node.relativePos());
             int rot = frame == null ? 0 : frame.rotation();
-            Ap3TrapWalk.beginAlign(client, player, to, node.halfRealX(rot), node.halfRealZ(rot),
+            TrapWalk.beginAlign(client, player, to, node.halfRealX(rot), node.halfRealZ(rot),
                     "Align #" + (route.indexOf(node) + 1) + " (W" + RouteNode.fmtSize(node.alignWidth) + " L"
                             + RouteNode.fmtSize(node.alignLength) + ") in " + frame.roomName());
             logActed(node, String.format(Locale.US, " (aligning onto %.3f, %.3f from %.3f off)", to.x, to.z,
@@ -3195,17 +3153,17 @@ public final class RouteExecutor {
             step = Step.DO;
             stepTicks = 0;
         }
-        Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
-        Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
-        if (phase == Ap3TrapWalk.Phase.REFUSED) {
-            String why = Ap3TrapWalk.refusal();
+        TrapWalk.Drive d = TrapWalk.tick(client, player);
+        TrapWalk.Phase phase = TrapWalk.phase();
+        if (phase == TrapWalk.Phase.REFUSED) {
+            String why = TrapWalk.refusal();
             LOGGER.info("[AutoRoutes] Node #{} ALIGN: refused - {}", route.indexOf(node) + 1, why);
             AutoRoutesFeature.chatBad("Align #" + (route.indexOf(node) + 1) + ": " + why + ".");
             trapWalk = false;
             stop("align #" + (route.indexOf(node) + 1) + " " + why);
             return;
         }
-        if (phase == Ap3TrapWalk.Phase.ARRIVED) {
+        if (phase == TrapWalk.Phase.ARRIVED) {
             alignsDone++;
             LOGGER.info("[AutoRoutes] Node #{} ALIGN: on the point at ({}, {}) after {} tick(s)", route.indexOf(node) + 1,
                     String.format(Locale.US, "%.5f", player.getX()), String.format(Locale.US, "%.5f", player.getZ()),
@@ -3852,7 +3810,7 @@ public final class RouteExecutor {
             }
             if (inTrapRoom()) {
                 // killer560, 2026-10-19: in a trap room no ability works, so a path pair WALKS from its first node to its
-                // second - AP3's path planner and driver (ap3/Ap3TrapWalk), no etherwarp. Other rooms fly as below.
+                // second - AP3's path planner and driver (ap3/TrapWalk), no etherwarp. Other rooms fly as below.
                 trapWalk = true;
                 forceSneak = false;
                 wantSneak = false;
@@ -3879,20 +3837,20 @@ public final class RouteExecutor {
                 // A saved walk that still fits the pair is never replaced by a fresh plan from wherever he stood
                 // (acrev-trap-1122: the bundled New Trap walk, his own, was overwritten by a plan 0.62 off the start, and
                 // every later start from the real spot then planned 4.1 s standing still). Only a pair with none saves.
-                Ap3TrapWalk.SavedWalk saved = savedWalk(frame, node, dest);
-                Ap3TrapWalk.begin(client, player, to, trapExit ? exitHx : half, trapExit ? exitHz : half, "Path #" + (route.indexOf(node) + 1) + " -> #"
+                TrapWalk.SavedWalk saved = savedWalk(frame, node, dest);
+                TrapWalk.begin(client, player, to, trapExit ? exitHx : half, trapExit ? exitHz : half, "Path #" + (route.indexOf(node) + 1) + " -> #"
                         + (route.indexOf(dest) + 1) + " in " + frame.roomName(), saved,
                         saved != null ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w),
                         w -> {
                             if (walkRoute.nodes().contains(node) && walkRoute.nodes().contains(dest)) {
                                 // The search can end after he left this world: keep the height of the world it was planned in.
-                                saveWalk(walkRoute, walkFrame, node, dest, new Ap3TrapWalk.SavedWalk(w.x(),
+                                saveWalk(walkRoute, walkFrame, node, dest, new TrapWalk.SavedWalk(w.x(),
                                         w.y() - walkShift + RouteCoords.realY(0), w.z(), w.vx(), w.vy(), w.vz(),
                                         w.onGround(), w.speed(), w.steps()));
                             }
                         });
                 if (trapExit) {
-                    Ap3TrapWalk.runOut();
+                    TrapWalk.runOut();
                 }
                 step = Step.DO;
                 stepTicks = 0;
@@ -3995,7 +3953,7 @@ public final class RouteExecutor {
      * The walk saved on {@code src} (RouteNode#walkSteps), in real coordinates, or null when there is none or it is stale:
      * either node has moved since it was planned (the same rule as a path's saved warps, RoutePathPlanner.valid).
      */
-    private static Ap3TrapWalk.SavedWalk savedWalk(RouteCoords.Frame frame, RouteNode src, RouteNode dest) {
+    private static TrapWalk.SavedWalk savedWalk(RouteCoords.Frame frame, RouteNode src, RouteNode dest) {
         if (src.walkSteps.isEmpty()) {
             return null;
         }
@@ -4009,12 +3967,12 @@ public final class RouteExecutor {
         // A velocity is a direction: the real end of (from + v) less the real start.
         Vec3 tip = RouteCoords.toReal(frame, src.walkFromX + src.walkFromVX, src.walkFromY + src.walkFromVY,
                 src.walkFromZ + src.walkFromVZ);
-        List<Ap3TrapWalk.SavedStep> steps = new ArrayList<>(src.walkSteps.size());
+        List<TrapWalk.SavedStep> steps = new ArrayList<>(src.walkSteps.size());
         for (RouteNode.WalkStep w : src.walkSteps) {
-            steps.add(new Ap3TrapWalk.SavedStep(w.fw(), w.st(), w.sneak(), RouteCoords.toRealYaw(frame, w.yaw()),
+            steps.add(new TrapWalk.SavedStep(w.fw(), w.st(), w.sneak(), RouteCoords.toRealYaw(frame, w.yaw()),
                     w.jump(), w.sprint()));
         }
-        return new Ap3TrapWalk.SavedWalk(at.x, at.y, at.z, tip.x - at.x, tip.y - at.y, tip.z - at.z,
+        return new TrapWalk.SavedWalk(at.x, at.y, at.z, tip.x - at.x, tip.y - at.y, tip.z - at.z,
                 src.walkFromGround, src.walkSpeed, steps);
     }
 
@@ -4037,12 +3995,12 @@ public final class RouteExecutor {
         if (player == null || !hasWalk(src, dest)) {
             return false;
         }
-        Ap3TrapWalk.SavedWalk w = savedWalk(frame, src, dest);
-        return w != null && Ap3TrapWalk.endsShort(player, w, RouteCoords.toReal(frame, dest.relativePos()));
+        TrapWalk.SavedWalk w = savedWalk(frame, src, dest);
+        return w != null && TrapWalk.endsShort(player, w, RouteCoords.toReal(frame, dest.relativePos()));
     }
 
     private static void saveWalkIfNone(Route r, RouteCoords.Frame f, RouteNode src, RouteNode dest,
-                                       Ap3TrapWalk.SavedWalk w) {
+                                       TrapWalk.SavedWalk w) {
         if ((!hasWalk(src, dest) || walkShort(Minecraft.getInstance().player, f, src, dest))
                 && r.nodes().contains(src) && r.nodes().contains(dest)) {
             saveWalk(r, f, src, dest, w);
@@ -4069,7 +4027,7 @@ public final class RouteExecutor {
             }
             return;
         }
-        if (Ap3TrapWalk.prePlanning()) {
+        if (TrapWalk.prePlanning()) {
             return;
         }
         Route r = RouteStore.getInstance().forRoom(f.roomName());
@@ -4091,7 +4049,7 @@ public final class RouteExecutor {
             int rot = f.rotation();
             double half = Math.min(dest.halfRealX(rot), dest.halfRealZ(rot)) * 0.8; // as tickPath's walk arrives
             String what = "Path #" + (r.indexOf(n) + 1) + " -> #" + (r.indexOf(dest) + 1) + " in " + f.roomName();
-            if (Ap3TrapWalk.prePlan(client, player, RouteCoords.toReal(f, n.relativePos()),
+            if (TrapWalk.prePlan(client, player, RouteCoords.toReal(f, n.relativePos()),
                     RouteCoords.toReal(f, dest.relativePos()), half, what,
                     w -> saveWalkIfNone(r, f, n, dest, w))) {
                 LOGGER.info("[AutoRoutes] {}: {} - planning it ahead", what, hasWalk(n, dest)
@@ -4105,7 +4063,7 @@ public final class RouteExecutor {
      * Keeps a fresh first plan of a trap walk on the pair's first node, room-relative, and saves the routes file - like a
      * path's warps (RoutePathPlanner). An Auto Trap route is saved through Auto Trap, whose captures it lives in.
      */
-    private static void saveWalk(Route r, RouteCoords.Frame f, RouteNode src, RouteNode dest, Ap3TrapWalk.SavedWalk w) {
+    private static void saveWalk(Route r, RouteCoords.Frame f, RouteNode src, RouteNode dest, TrapWalk.SavedWalk w) {
         if (r == null || f == null || w == null || w.steps().isEmpty()
                 || w.steps().size() > RouteStore.MAX_WALK_STEPS) {
             return;
@@ -4113,7 +4071,7 @@ public final class RouteExecutor {
         Vec3 rel = RouteCoords.toRelative(f, new Vec3(w.x(), w.y(), w.z()));
         Vec3 tip = RouteCoords.toRelative(f, new Vec3(w.x() + w.vx(), w.y() + w.vy(), w.z() + w.vz()));
         src.walkSteps.clear();
-        for (Ap3TrapWalk.SavedStep s : w.steps()) {
+        for (TrapWalk.SavedStep s : w.steps()) {
             src.walkSteps.add(new RouteNode.WalkStep(s.fw(), s.st(), s.sneak(),
                     (float) RouteNode.roundSaved(RouteCoords.toRelativeYaw(f, s.yaw())), s.jump(), s.sprint()));
         }
@@ -4173,18 +4131,18 @@ public final class RouteExecutor {
     }
 
     private static void tickTrapWalk(Minecraft client, LocalPlayer player, RouteNode node) {
-        Ap3TrapWalk.Drive d = Ap3TrapWalk.tick(client, player);
-        Ap3TrapWalk.Phase phase = Ap3TrapWalk.phase();
+        TrapWalk.Drive d = TrapWalk.tick(client, player);
+        TrapWalk.Phase phase = TrapWalk.phase();
         RouteNode dest = route.pathDestination(node);
         String pair = "Path #" + (route.indexOf(node) + 1) + " -> #" + (dest == null ? "?" : route.indexOf(dest) + 1);
-        if (phase == Ap3TrapWalk.Phase.REFUSED) {
-            String why = Ap3TrapWalk.refusal();
+        if (phase == TrapWalk.Phase.REFUSED) {
+            String why = TrapWalk.refusal();
             LOGGER.info("[AutoRoutes] Node #{} PATH: trap-room walk refused - {}", route.indexOf(node) + 1, why);
             AutoRoutesFeature.chatBad(pair + ": can't walk it in a trap room - " + why + ".");
             stop(pair + " can't be walked in a trap room");
             return;
         }
-        if (phase == Ap3TrapWalk.Phase.ARRIVED) {
+        if (phase == TrapWalk.Phase.ARRIVED) {
             logActed(node, " (walked by AP3 in a trap room, no etherwarp)");
             finishAction();
             if (running && trapExit) {
@@ -4925,7 +4883,7 @@ public final class RouteExecutor {
                             + "second half {} | retry {} of {} | refusal called past {} tick(s) | server lag {}",
                     nodeTag(node), hopIndex >= 0 ? " hop " + (hopIndex + 1) : "", execTicks, fmt(actionOrigin),
                     String.format(Locale.ROOT, "%.2f", warpYaw), String.format(Locale.ROOT, "%.2f", warpPitch), warpUseSeq,
-                    warpEaten, warpRetries, MAX_REFUSED_RETRIES, refusedRetryTicks(), serverLagTicks());
+                    warpEaten, warpRetries, MAX_REFUSED_RETRIES, WarpPace.refusedRetryTicks(), serverLagTicks());
             RouteTrace.sent(traceIndex(node), traceWhat(node), actionOrigin, warpTarget, blockName(warpTarget), warpYaw,
                     warpPitch);
             logActed(node, (hopIndex >= 0 ? " (path warp " + (hopIndex + 1) + "/" + hops(node).size() + ")" : "")
@@ -4968,7 +4926,7 @@ public final class RouteExecutor {
                 LOGGER.info("[AutoRoutes] Etherwarp: landed at {} {} tick(s) after the use ({} from firing)",
                         fmt(player.position()), stepTicks, actionAge);
                 if (teleportPacketSeen) {
-                    noteLandingTicks(stepTicks);
+                    WarpPace.noteLandingTicks(stepTicks);
                     lastLandingAt = execTicks;
                 }
                 noteSecretGap((hopIndex >= 0 ? "hop " + (hopIndex + 1) + " " : "") + "landed " + stepTicks
@@ -5020,12 +4978,12 @@ public final class RouteExecutor {
                     // An ack a tick before a teleport (a loaded server) is not a refusal: not before the slowest recent
                     // landing has had its tick and one more (arwarpb-1203: hop 6 landed 5 ticks on, was sent again at 4).
                     && (com.killer560.hub.util.ChestWindows.acked(warpUseSeq)
-                    && (recentLandingCount == 0 || stepTicks > slowestRecentLanding() + 1)
+                    && (WarpPace.landingsMeasured() == 0 || stepTicks > WarpPace.slowestRecentLanding() + 1)
                     // Hypixel never acks a bare use (see NO_ACK_ROUND_TRIPS): without this the retry waited for one of
                     // his own block clicks to bring an ack in, and otherwise never came. Past twice the slowest recent
                     // landing it is refused, not slow (refusedRetryTicks); three round trips cost 13-22 ticks after
                     // every secret click on Hypixel (his 2026-10-19 16:17 log).
-                    || stepTicks > refusedRetryTicks() + serverLagTicks())
+                    || stepTicks > WarpPace.refusedRetryTicks() + serverLagTicks())
                     && (stepBackRetry(player, node) || retryAim(player))) {
                 // No landing a round trip on, and he has not moved: the server refused the warp (its ray stopped short -
                 // his Doors #13 hop 3 on a jungle log, fullclear-1016 run 019). Aimed again from where he stands with a
@@ -5091,24 +5049,13 @@ public final class RouteExecutor {
      * on 10-19). A refusal costs the refused-warp wait (8-12 ticks) and the resend, so the third tick is cheaper on average.
      * After a click made with a different item (Dungeon Breaker, Superboom) 3 of 3 landed one tick on.
      */
-    static final long CLICK_TO_WARP_TICKS = 3;
+    static final long CLICK_TO_WARP_TICKS = ClickGap.CLICK_TO_WARP_TICKS;
     /** Warps held for {@link #CLICK_TO_WARP_TICKS} since launch, and the ticks they spent - read by the testkit. */
     private static int clickGapHolds;
     private static int clickGapHeldTicks;
     /** The warp under way has already logged its click-gap hold, and the ticks it was held. */
     private static boolean clickGapSaid;
     private static int warpClickGapTicks;
-
-    /**
-     * For the other etherwarp runner, the Interactive Map and Auto Clear path ({@code ClearExecutor}): true while a block
-     * click made with the item in hand is still inside the click-to-warp gap, so its warp waits the same ticks. The
-     * map's first warp went one tick after its own click, Hypixel dropped it, and the path failed (2026-10-19 log).
-     */
-    public static boolean clickGapPending(LocalPlayer player) {
-        String clicked = itemClickKey;
-        long since = (long) tickEndsSent - itemClickAtTickEnds;
-        return clicked != null && since < CLICK_TO_WARP_TICKS && clicked.equals(heldItemKey(player));
-    }
 
     public static int clickGapHolds() {
         return clickGapHolds;
@@ -5124,13 +5071,13 @@ public final class RouteExecutor {
      * tick itself. Obvious and legit mode alike: the server's answer does not depend on the camera.
      */
     private static boolean clickGapHolds(LocalPlayer player, RouteNode node, String what) {
-        String clicked = itemClickKey;
-        long since = (long) tickEndsSent - itemClickAtTickEnds;
+        String clicked = ClickGap.clickedKey();
+        long since = ClickGap.sinceClick();
         if (clicked == null || since >= CLICK_TO_WARP_TICKS) {
             return false;
         }
         String held = heldItemKey(player);
-        if (clicked == null || !clicked.equals(held)) {
+        if (!clicked.equals(held)) {
             return false;
         }
         clickGapHeldTicks++;
@@ -5251,49 +5198,6 @@ public final class RouteExecutor {
         return false;
     }
 
-    /**
-     * The click-gap clock, in the server's own terms: client tick ends ({@code client_tick_end} packets) that have left this
-     * client, and the count when the last block click made with an item in hand left, with that item. A click sent at the
-     * start of tick N, or between N-1 and N, or from N-1's end handlers, all reach the server inside tick N; the use is
-     * judged by the tick ends between them. The first use of the same item after the click clears it (that use is the one
-     * the click could cost). From the send tap ({@code RightClickSendMixin}), client thread.
-     */
-    private static volatile int tickEndsSent;
-    private static volatile int itemClickAtTickEnds = Integer.MIN_VALUE / 2;
-    private static volatile String itemClickKey;
-
-    public static void onTickEndSent() {
-        tickEndsSent++;
-    }
-
-    /** Client tick-end packets handed to the connection so far: what the server counts a "tick" of our packets by. */
-    public static int tickEndsSent() {
-        return tickEndsSent;
-    }
-
-    public static void onBlockClickSent(LocalPlayer player, InteractionHand hand) {
-        if (player == null) {
-            return;
-        }
-        ItemStack stack = player.getItemInHand(hand);
-        itemClickKey = stack.isEmpty() ? null : itemKey(stack);
-        itemClickAtTickEnds = tickEndsSent;
-    }
-
-    public static void onItemUseSent(LocalPlayer player, InteractionHand hand) {
-        if (player != null && itemClickKey != null && itemClickKey.equals(itemKey(player.getItemInHand(hand)))) {
-            itemClickKey = null;
-        }
-    }
-
-    private static String itemKey(ItemStack stack) {
-        if (stack.isEmpty()) {
-            return "an empty hand";
-        }
-        String id = com.killer560.hub.cheatutils.CheatUtils.skyblockId(stack);
-        return id != null ? id : stack.getItem().toString();
-    }
-
     /** The client's etherwarp trace stops on the planned block - or on the block standing in it (a carpet, snow, a slab
      *  half: the recorded feet put {@link #warpTarget} under it), which lands him on the same spot. */
     private static boolean landsOnPlanned(TeleportUtils.RaycastResult shot) {
@@ -5311,7 +5215,7 @@ public final class RouteExecutor {
 
     /** What {@code util/RightClick} names the held item by (its Skyblock id, else the vanilla item, else empty hand). */
     private static String heldItemKey(LocalPlayer player) {
-        return itemKey(player.getMainHandItem());
+        return ClickGap.itemKey(player.getMainHandItem());
     }
 
     /** Landings (path hops and etherwarp nodes) that put him on a block other than the planned one - read by the testkit. */
@@ -5468,7 +5372,7 @@ public final class RouteExecutor {
             return false;
         }
         Vec3 eye = feet(player).add(0, TeleportUtils.eyeHeight(true), 0);
-        double range = Math.max(1.0, com.killer560.hub.pathfinding.EtherwarpHopper.range());
+        double range = Math.max(1.0, com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange());
         TeleportUtils.RaycastResult shot = TeleportUtils.getEtherPos(eye, warpYaw, warpPitch, range);
         BlockPos in = shot.pos();
         boolean blocked = false;
@@ -5542,7 +5446,7 @@ public final class RouteExecutor {
             return false;
         }
         Vec3 eye = feet(player).add(0, TeleportUtils.eyeHeight(true), 0);
-        double range = Math.max(1.0, com.killer560.hub.pathfinding.EtherwarpHopper.range());
+        double range = Math.max(1.0, com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange());
         TeleportUtils.RaycastResult shot = TeleportUtils.getEtherPos(eye, warpYaw, warpPitch, range);
         BlockPos waitOn = null;
         if (!(shot.succeeded() && target.equals(shot.pos()))) {
@@ -6577,7 +6481,7 @@ public final class RouteExecutor {
     public static boolean startBoomMissing(Route r) {
         RouteNode s = r.startNode();
         LocalPlayer p = Minecraft.getInstance().player;
-        return s != null && s.type == RouteNode.Type.BOOM && p != null && ItemIdentity.findHotbarSlotById(p, BOOM_IDS) < 0
+        return s != null && s.type == RouteNode.Type.BOOM && p != null && ItemIdentity.superboomSlot(p) < 0
                 && !RouteRunMemory.boomedThisRun(RouteRunMemory.boomKey(r, s));
     }
 
@@ -6595,7 +6499,7 @@ public final class RouteExecutor {
             return;
         }
         if (step == Step.PREP) {
-            int slot = ItemIdentity.findHotbarSlotById(player, BOOM_IDS);
+            int slot = ItemIdentity.superboomSlot(player);
             if (slot < 0) {
                 LOGGER.info("[AutoRoutes] Node #{} BOOM: no INFINITE_SUPERBOOM_TNT / SUPERBOOM_TNT in the hotbar - stopping",
                         route.indexOf(node) + 1);
@@ -6708,14 +6612,14 @@ public final class RouteExecutor {
                 final BlockPos tapAt = boomTarget;
                 final Direction tapFace = hit.getDirection();
                 if (com.killer560.hub.util.DigAim.heardLookStrikes(player, tapAt)) {
-                    sendBoomTap(client, player, tapAt, tapFace);
+                    BoomTap.send(client, player, tapAt, tapFace);
                     com.killer560.hub.compat.McCompat.swingAttack(player);
                 } else {
                     turnBody(player, player.getYRot() + Mth.wrapDegrees(boomAimYaw - player.getYRot()),
                             Mth.clamp(boomAimPitch, -90f, 90f));
                     com.killer560.hub.util.DigWindow.reserve(tapAt);
                     com.killer560.hub.util.BeforeMove.queue(() -> {
-                        sendBoomTap(client, player, tapAt, tapFace);
+                        BoomTap.send(client, player, tapAt, tapFace);
                         com.killer560.hub.compat.McCompat.swingAttack(player);
                     });
                 }
@@ -6816,30 +6720,6 @@ public final class RouteExecutor {
         BlockState s = client.level.getBlockState(p);
         return s.is(net.minecraft.world.level.block.Blocks.CRACKED_STONE_BRICKS)
                 || s.is(net.minecraft.world.level.block.Blocks.INFESTED_CRACKED_STONE_BRICKS);
-    }
-
-    /**
-     * A Superboom's left click on {@code target}, packet for packet what a vanilla tap on it sends: START through the
-     * block-prediction sequence with the face the ray struck, then ABORT with face DOWN (vanilla's stopDestroyBlock always
-     * says DOWN, javap 26.1.2 - an ABORT carrying the struck face made GrimAC's PositionBreakB flag every later dig,
-     * 2026-10-05). The caller turns the body to the block first, so GrimAC's RotationBreak sees a look that strikes it.
-     * Shared by the boom node and Auto Clear's King Midas altar; the caller swings.
-     */
-    public static void sendBoomTap(Minecraft client, LocalPlayer player, BlockPos target, Direction face) {
-        if (client.gameMode instanceof MultiPlayerGameModeInvoker invoker) {
-            invoker.killer560smod$invokeStartPrediction(client.level, sequence -> new ServerboundPlayerActionPacket(
-                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target, face, sequence));
-        } else {
-            player.connection.send(new ServerboundPlayerActionPacket(
-                    ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target, face));
-        }
-        player.connection.send(new ServerboundPlayerActionPacket(
-                ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, target, Direction.DOWN));
-    }
-
-    /** The hotbar slot of a Superboom (infinite or plain), or -1 - the boom node's own lookup. */
-    public static int superboomSlot(LocalPlayer player) {
-        return ItemIdentity.findHotbarSlotById(player, BOOM_IDS);
     }
 
     /**
@@ -8107,7 +7987,7 @@ public final class RouteExecutor {
                 // applies that only after the server's update (newtrap-fall-1127). Nor in a tick his own block click went out:
                 // a server that cancels that click acknowledges its sequence at once, ahead of the dig, and vanilla then
                 // puts the block back and him up where he dug it.
-                if (itemClickAtTickEnds != tickEndsSent && client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f) {
+                if (ClickGap.sinceClick() != 0 && client.level.getBlockState(pos).getDestroyProgress(player, client.level, pos) >= 1.0f) {
                     client.gameMode.destroyBlock(pos);
                 }
                 return new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, face,
@@ -8446,7 +8326,7 @@ public final class RouteExecutor {
                 answeredAt = f.sentAt();
                 zpConfirmed++;
                 if (i == match) {
-                    noteLandingTicks((int) (warpAge(f)));
+                    WarpPace.noteLandingTicks((int) (warpAge(f)));
                     lastLandingAt = execTicks;
                 }
                 LOGGER.info("[AutoRoutes] Zero Ping Chain: {}'s landing confirmed by the server at {} ({} off the prediction, "
@@ -8629,7 +8509,7 @@ public final class RouteExecutor {
         // A path's hops are the planner's and fly again from where he is, so a hop the server dropped is called as soon
         // as a refused warp is (twice the slowest recent landing); a node's warp keeps the landing timeout.
         boolean path = head != null && head.node().type == RouteNode.Type.PATH;
-        if (head == null || warpAge(head) <= (path ? refusedRetryTicks() : LANDING_TIMEOUT) + serverLagTicks()) {
+        if (head == null || warpAge(head) <= (path ? WarpPace.refusedRetryTicks() : LANDING_TIMEOUT) + serverLagTicks()) {
             return;
         }
         zpBroken++;

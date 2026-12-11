@@ -115,7 +115,8 @@ public final class LiveMapHudElement extends BasicHud {
         int tick = LiveMapFeature.tickCount();
         if (extraLinesTick != tick || extraLines == null) {
             extraLinesTick = tick;
-            extraLines = wrapExtraLines(com.killer560.hub.scorecalc.ScoreCalculatorFeature.mapInfoLines(false));
+            extraLines = wrapExtraLines(com.killer560.hub.modules.Modules.installed("scorecalc")
+                    ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.mapInfoLines(false) : List.of());
         }
         return extraLines;
     }

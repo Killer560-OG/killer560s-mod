@@ -1,0 +1,27 @@
+{
+  "id": "itemrarity",
+  "name": "Item Rarity Backgrounds",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itemrarity/mixin"
+    ],
+    "classes": [
+      "gui/tab/ItemRarityTab",
+      "itemrarity/ItemRarityModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/itemrarity/**"
+  ],
+  "entry": "com.killer560.hub.itemrarity.ItemRarityModule",
+  "requires": [
+    "core",
+    "lib-items",
+    "itemhighlight"
+  ]
+}

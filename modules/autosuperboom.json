@@ -1,0 +1,23 @@
+{
+  "id": "autosuperboom",
+  "name": "Auto Superboom",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autosuperboom"
+    ],
+    "classes": [
+      "gui/tab/AutoSuperboomTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items"
+  ],
+  "entry": "com.killer560.hub.autosuperboom.AutoSuperboomModule"
+}

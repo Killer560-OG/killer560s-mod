@@ -741,7 +741,8 @@ public final class TripCache {
         Vec3 end = null;
         if (!"Unknown".equals(name)) {
             override = AutoClearUtils.overrideGoal(layout, room, main, true);
-            if (com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabled()) {
+            if (com.killer560.hub.modules.Modules.installed("autoroutes")
+                    && com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabled()) {
                 com.killer560.hub.autoroutes.AutoRoutesFeature.RoomRoute rr =
                         com.killer560.hub.autoroutes.AutoRoutesFeature.roomRoute(layout, room);
                 if (rr != null) {

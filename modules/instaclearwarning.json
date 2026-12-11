@@ -1,0 +1,28 @@
+{
+  "id": "instaclearwarning",
+  "name": "Insta Clear Warning",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "instaclearwarning"
+    ],
+    "classes": [
+      "gui/tab/InstaClearWarningTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/instaclearwarning/**"
+  ],
+  "entry": "com.killer560.hub.instaclearwarning.InstaClearWarningModule",
+  "requires": [
+    "core",
+    "creationcooldown",
+    "dungeonqueue",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

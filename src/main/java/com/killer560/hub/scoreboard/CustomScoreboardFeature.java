@@ -94,13 +94,18 @@ public final class CustomScoreboardFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("CustomScoreboardFeature.tick", CustomScoreboardFeature::tick));
         // Ungated (bazaar/BazaarHud): the Bazaar gate would hide the board, but the Bazaar draws it itself, over its
         // backdrop (drawOverBazaar); so this layer draws nothing while the Bazaar is on screen (no double draw).
-        com.killer560.hub.bazaar.BazaarHud.Ungated layer = (graphics, deltaTracker) -> {
-            if (!com.killer560.hub.bazaar.BazaarHud.bazaarOnScreen()) {
-                drawInGame(graphics, false);
-            }
-        };
-        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
-                Identifier.fromNamespaceAndPath("killer560smod", "custom_scoreboard"), layer);
+        Identifier id = Identifier.fromNamespaceAndPath("killer560smod", "custom_scoreboard");
+        if (com.killer560.hub.modules.Modules.installed("trading")) {
+            com.killer560.hub.bazaar.BazaarHud.Ungated layer = (graphics, deltaTracker) -> {
+                if (!com.killer560.hub.bazaar.BazaarHud.bazaarOnScreen()) {
+                    drawInGame(graphics, false);
+                }
+            };
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, layer);
+        } else {
+            net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id,
+                    (graphics, deltaTracker) -> drawInGame(graphics, false));
+        }
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (screen instanceof ChatScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {

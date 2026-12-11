@@ -26,7 +26,7 @@ public abstract class AutoCloseChestMixin {
         }
         // Cheat build only: the whole body sits inside the constant, so in a legit jar javac leaves this
         // handler empty and the screen always opens.
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.modules.Modules.installed("autoclosechest")) {
             try {
                 if (AutoCloseChestFeature.shouldAutoClose(packet)) {
                     AutoCloseChestFeature.autoClose(packet);

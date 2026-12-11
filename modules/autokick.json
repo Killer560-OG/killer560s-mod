@@ -1,0 +1,26 @@
+{
+  "id": "autokick",
+  "name": "Auto Kick",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "autokick"
+    ],
+    "classes": [
+      "gui/tab/AutoKickTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/autokick/**"
+  ],
+  "entry": "com.killer560.hub.autokick.AutoKickModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "id": "f7spots",
+  "name": "F7 Spots",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "f7spots"
+    ],
+    "classes": [
+      "gui/tab/F7SpotsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/f7spots/**"
+  ],
+  "entry": "com.killer560.hub.f7spots.F7SpotsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-items"
+  ]
+}

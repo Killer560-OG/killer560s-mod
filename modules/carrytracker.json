@@ -1,0 +1,22 @@
+{
+  "id": "carrytracker",
+  "name": "Carry Tracker",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "carrytracker"
+    ],
+    "classes": [
+      "gui/tab/CarryTrackerTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "entry": "com.killer560.hub.carrytracker.CarryTrackerModule"
+}

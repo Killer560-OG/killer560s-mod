@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "CreationCooldownTab": "Dungeon join timer."
+ },
+ "tooltips": {
+  "creation cooldown": "Shows how long until Hypixel lets you create another dungeon (30 s after you enter one)."
+ }
+}

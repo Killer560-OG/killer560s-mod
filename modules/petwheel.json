@@ -1,0 +1,25 @@
+{
+  "id": "petwheel",
+  "name": "Pet Wheel",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "petwheel"
+    ],
+    "classes": [
+      "gui/tab/PetWheelTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/petwheel/**"
+  ],
+  "entry": "com.killer560.hub.petwheel.PetWheelModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

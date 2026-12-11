@@ -4,7 +4,7 @@ import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.macrostop.MacroStop;
 import com.killer560.hub.storageoverlay.StoragePages;

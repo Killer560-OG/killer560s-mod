@@ -1,0 +1,20 @@
+{
+ "blurbs": {
+  "CommandKeybindsTab": "Chat keys and shortcuts."
+ },
+ "tooltips": {
+  "chat keybinds": "Keys that send a command or chat message, /f7-style shortcuts that queue a floor, and your own typed shortcuts.",
+  "chat keybinds/+ add bind": "Adds a new bind row: pick a key, then type the line it sends.",
+  "chat keybinds/+ add shortcut": "Adds a row for a new shortcut of your own.",
+  "chat keybinds/chat keybinds": "Turns on everything below: your key binds, the Catacombs, Master Mode and Kuudra shortcuts, and your own shortcuts.",
+  "chat keybinds/command or message": "The line to send; start it with / to run it as a command.",
+  "chat keybinds/custom shortcuts": "Your own shortcuts: type /name in chat, or press its key, and the command beside it goes to the server.",
+  "chat keybinds/delete": "Removes this row.",
+  "chat keybinds/key": "Click, then press a key or mouse button to bind it. Backspace clears it.",
+  "chat keybinds/key binds": "Keys or mouse buttons that send a command or chat message you set.",
+  "chat keybinds/off": "This row is switched off: its key and its name do nothing here. Click to switch it on.",
+  "chat keybinds/on": "This row works. Click to switch it off without deleting it.",
+  "chat keybinds/sends command": "What the server receives when you type the name or press the key, with or without a leading /.",
+  "chat keybinds/shortcut name": "What you type, without the slash: letters, digits and _, up to 32. A name another command already uses is refused."
+ }
+}

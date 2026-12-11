@@ -440,7 +440,7 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
                 new Card("Mod Users Sharing", String.valueOf(others.size()), ProfitPanels.TEXT, "in your relay room"),
                 new Card("Your Luck", why == null ? "Shared" : "Not Shared", why == null ? ProfitPanels.GOOD
                         : ProfitPanels.DIM, why == null ? "Share My Luck is on" : why),
-                new Card("Seeing Others", com.killer560.hub.modusers.ModUserConfig.getInstance().isSeeOthers() ? "On" : "Off",
+                new Card("Seeing Others", com.killer560.hub.modules.Modules.installed("modusers") && com.killer560.hub.modusers.ModUserConfig.getInstance().isSeeOthers() ? "On" : "Off",
                         ProfitPanels.ACCENT, "See Other Mod Users (Mod User Tag)")));
         ScreenChrome.well(g, listX, listY, listW, listH);
         MenuStyle.text(g, "PLAYER", listX + 8, listY + 6, MenuStyle.DIM);

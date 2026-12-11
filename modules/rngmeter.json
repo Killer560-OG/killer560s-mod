@@ -1,0 +1,27 @@
+{
+  "id": "rngmeter",
+  "name": "RNG Meter",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "rngmeter"
+    ],
+    "classes": [
+      "gui/tab/RngMeterTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/rngmeter/**"
+  ],
+  "entry": "com.killer560.hub.rngmeter.RngMeterModule",
+  "requires": [
+    "core",
+    "lib-items",
+    "luck",
+    "pricetooltip"
+  ]
+}

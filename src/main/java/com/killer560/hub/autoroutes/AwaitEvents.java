@@ -114,7 +114,7 @@ public final class AwaitEvents {
         ChatObserver.subscribe(message -> {
             String plain = ChatObserver.strip(message).trim();
             if (plain.startsWith("A Prince falls")
-                    && com.killer560.hub.scorecalc.ScoreCalculatorFeature.PRINCE_KILLED.matcher(plain).matches()) {
+                    && com.killer560.hub.scorecalc.ScoreCalculator.PRINCE_KILLED.matcher(plain).matches()) {
                 onCryptKill("prince killed");
             }
             // Diagnostic only (no count: the skull click already counted it): when Hypixel confirms his essence, and
@@ -135,7 +135,7 @@ public final class AwaitEvents {
         active = true;
         beganAt = ticks;
         Minecraft mc = client;
-        lastTabCrypts = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(mc);
+        lastTabCrypts = com.killer560.hub.modules.Modules.installed("scorecalc") ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(mc) : -1;
         LOGGER.info("[AwaitEvents] counting started at tick {}: tab crypts {}, {} remembered secret(s) from before the start"
                 + " (lookback {} ticks)", ticks, lastTabCrypts, recent.size(), START_LOOKBACK);
         window(client);
@@ -345,7 +345,7 @@ public final class AwaitEvents {
                     + String.format(Locale.US, " (%.1f blocks from you)", d));
         }
         tickVanished(client, player, nearNow);
-        int now = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
+        int now = com.killer560.hub.modules.Modules.installed("scorecalc") ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client) : -1;
         if (now >= 0) {
             if (lastTabCrypts >= 0 && now > lastTabCrypts) {
                 LOGGER.info("[AwaitEvents] tab crypts rose {} -> {} at tick {} (last weapon use {} tick(s) ago)",
@@ -777,7 +777,7 @@ public final class AwaitEvents {
             return null;
         }
         String name = net.minecraft.ChatFormatting.stripFormatting(ie.getItem().getHoverName().getString());
-        if (!com.killer560.hub.dungeonalerts.SecretSound.isDungeonItemDrop(name)) {
+        if (!com.killer560.hub.dungeon.SecretDrops.isDungeonItemDrop(name)) {
             return "'" + name + "' is not a dungeon secret item";
         }
         if (chestClicksLevel == Minecraft.getInstance().level) {

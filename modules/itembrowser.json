@@ -1,0 +1,31 @@
+{
+  "id": "itembrowser",
+  "name": "Item Browser",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itembrowser/mixin"
+    ],
+    "classes": [
+      "gui/tab/ItemBrowserTab",
+      "itembrowser/ItemBrowserFeature",
+      "itembrowser/ItemBrowserModule",
+      "itembrowser/ItemCraftView",
+      "itembrowser/SkyblockItemValue"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/itembrowser/**"
+  ],
+  "entry": "com.killer560.hub.itembrowser.ItemBrowserModule",
+  "requires": [
+    "core",
+    "inventorysearch",
+    "lib-items",
+    "lib-social"
+  ]
+}

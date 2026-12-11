@@ -8,7 +8,6 @@ import com.killer560.hub.experiments.ExperimentsFeature;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
-import com.killer560.hub.inventorysearch.InventorySearchFeature;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
@@ -64,7 +63,7 @@ public final class ReclaimButtons {
         float scale = HudElementRegistry.resolveScale(e);
         int w = Math.round(e.width() * scale);
         int h = Math.round(e.height() * scale);
-        int y = (int) InventorySearchFeature.keepAbove(McCompat.screen(Minecraft.getInstance()), pos[0], pos[1], w, h);
+        int y = (int) com.killer560.hub.gui.UiHooks.keepAbove.y(McCompat.screen(Minecraft.getInstance()), pos[0], pos[1], w, h);
         return new int[]{pos[0], y, w, h};
     }
 

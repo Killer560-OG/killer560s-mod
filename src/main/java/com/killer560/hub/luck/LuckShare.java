@@ -90,7 +90,7 @@ public final class LuckShare {
         if (!LuckConfig.getInstance().isShareMyLuck()) {
             return "Share My Luck is off";
         }
-        return !ModUserConfig.getInstance().isShare() ? "Show Me As A Mod User is off" : null;
+        return com.killer560.hub.modules.Modules.installed("modusers") && !ModUserConfig.getInstance().isShare() ? "Show Me As A Mod User is off" : null;
     }
 
     private static void tick() {
@@ -145,7 +145,7 @@ public final class LuckShare {
 
     /** Takes a packet from {@code from}, if See Other Mod Users is on and every field is sane. Any thread. */
     static boolean receive(String from, JsonElement value) {
-        if (!ModUserConfig.getInstance().isSeeOthers() || from == null || !from.matches("[A-Za-z0-9_]{1,16}")
+        if (!com.killer560.hub.modules.Modules.installed("modusers") || !ModUserConfig.getInstance().isSeeOthers() || from == null || !from.matches("[A-Za-z0-9_]{1,16}")
                 || value == null || !value.isJsonObject()) {
             return false;
         }

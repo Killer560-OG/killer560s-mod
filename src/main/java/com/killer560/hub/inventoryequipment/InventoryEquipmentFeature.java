@@ -1,7 +1,7 @@
 package com.killer560.hub.inventoryequipment;
 
 import com.killer560.hub.armorhud.ArmorHudFeature;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.util.ServerCommands;

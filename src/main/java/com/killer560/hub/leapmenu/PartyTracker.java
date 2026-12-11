@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -113,6 +114,21 @@ public final class PartyTracker {
     private static java.lang.ref.WeakReference<Object> lastConnection = new java.lang.ref.WeakReference<>(null);
 
     private PartyTracker() {
+    }
+
+    /** Every other player entity loaded now (for callers that must work without the Leap Menu module). */
+    public static List<Player> playersHere() {
+        Minecraft client = Minecraft.getInstance();
+        List<Player> result = new ArrayList<>();
+        if (client.level == null || client.player == null) {
+            return result;
+        }
+        for (Player p : client.level.players()) {
+            if (p != client.player) {
+                result.add(p);
+            }
+        }
+        return result;
     }
 
     public static void register() {

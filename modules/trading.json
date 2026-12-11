@@ -1,0 +1,41 @@
+{
+  "id": "trading",
+  "name": "Auction House and Bazaar",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "ahflip",
+      "auction",
+      "bazaar",
+      "bazaaradvisor",
+      "bazaarflip"
+    ],
+    "classes": [
+      "gui/tab/AhFlipperTab",
+      "gui/tab/AhPriceButtonsTab",
+      "gui/tab/AuctionHouseTab",
+      "gui/tab/BazaarAdvisorTab",
+      "gui/tab/BazaarFlipTab",
+      "gui/tab/BazaarOrderHelperTab",
+      "gui/tab/BazaarTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/trading/**"
+  ],
+  "entry": "com.killer560.hub.auction.TradingModule",
+  "requires": [
+    "core",
+    "inventorysearch",
+    "inventorytheme",
+    "pricetooltip",
+    "lib-dungeon",
+    "lib-items",
+    "lib-market",
+    "profittracker"
+  ]
+}

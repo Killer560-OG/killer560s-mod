@@ -1,0 +1,25 @@
+{
+  "id": "reforge",
+  "name": "Reforge Helper",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "reforge"
+    ],
+    "classes": [
+      "gui/tab/ReforgeHelperTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/reforge/**"
+  ],
+  "entry": "com.killer560.hub.reforge.ReforgeModule",
+  "requires": [
+    "core",
+    "lib-items"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+ "blurbs": {
+  "RunSummaryTab": "Saves each run's splits and score."
+ },
+ "tooltips": {
+  "run summary": "Records a summary of each finished dungeon run (splits, secrets, deaths, score) that you can reopen later.",
+  "run summary/< back": "Returns to the Run Summary settings.",
+  "run summary/bests": "Your fastest time and best score for each floor.",
+  "run summary/chat summary": "Prints a short summary in your chat after each finished run.",
+  "run summary/history": "Your saved runs, newest first; click View to open one.",
+  "run summary/options": "Chat summary options and how many past runs are kept.",
+  "run summary/stored runs": "How many finished runs are saved right now.",
+  "run summary/theme": "The colors the Run Log (/runlog) draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone.",
+  "run summary/view": "Opens the full summary for this run."
+ }
+}

@@ -90,7 +90,8 @@ public final class AutoDebuffFeature {
         if (!classAllowed(P5State.selfClass(), cfg)) {
             return;
         }
-        WitherDragon dragon = WitherDragonsFeature.priorityDragon();
+        WitherDragon dragon = com.killer560.hub.modules.Modules.installed("witherdragons")
+                ? WitherDragonsFeature.priorityDragon() : null;
         if (dragon == null) {
             reset();
             return;

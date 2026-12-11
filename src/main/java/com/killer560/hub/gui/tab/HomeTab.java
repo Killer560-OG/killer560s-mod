@@ -15,9 +15,6 @@ public class HomeTab extends FolderTab {
         pinAllSections();
     }
 
-    /** The feature set's Home cards, put at their positions between core's own (see buildTabs). */
-    public static java.util.function.Consumer<Map<Integer, BaseTab>> extraCards = cards -> { };
-
     private static List<BaseTab> buildTabs() {
         // Home's cards are in THIS order, not alphabetical (MenuCategories.cheatLast never touches Home), by position:
         // Mod & HUD 0, Click Sounds 10, Descriptions 20, Discord Rich Presence 30, Auto Update 40, Menu Theme 50 (Home shows
@@ -26,9 +23,15 @@ public class HomeTab extends FolderTab {
         Map<Integer, BaseTab> cards = new TreeMap<>();
         cards.put(0, new HomeMainTab());
         cards.put(20, new DescriptionsTab());
+        cards.put(40, new AutoUpdateTab());
+        // Built as a card, but Home shows Menu Theme as its own row.
+        cards.put(50, new MenuThemeTab());
         // Auto Report Bans: a very noticeable switch, so it sits on Home rather than deep in Misc.
         cards.put(60, new BanReportTab());
         cards.put(70, new CrashReportTab());
+        // Discord Link: link your Discord with a one-time code; named on crash reports.
+        cards.put(80, new DiscordLinkTab());
+        cards.put(90, new ShareToWebsiteTab());
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             cards.put(100, new CorrectionAlarmTab());
         }
@@ -36,7 +39,8 @@ public class HomeTab extends FolderTab {
         if (!com.killer560.hub.modules.Modules.full()) {
             cards.put(120, new ModulesTab());
         }
-        extraCards.accept(cards);
+        // Click Sounds 10, Discord Rich Presence 30 and Streamer Mode 110 are modules' (ModuleContext.homeCard).
+        com.killer560.hub.modules.Modules.homeCards(cards);
         return new ArrayList<>(cards.values());
     }
 }

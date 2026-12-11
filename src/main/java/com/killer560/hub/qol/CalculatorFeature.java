@@ -1,6 +1,6 @@
 package com.killer560.hub.qol;
 
-import com.killer560.hub.bazaarflip.mixin.SignEditScreenAccessor;
+import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;

@@ -103,7 +103,7 @@ final class CoreEntryTimes {
     /** Times everyone loaded who is inside the core and not yet timed, at {@code now}. */
     private static void recordAll(Minecraft client, long now) {
         record(client.player, now);
-        for (Player player : LeapMenuFeature.currentPartyMembers()) {
+        for (Player player : com.killer560.hub.leapmenu.PartyTracker.playersHere()) {
             if (player.getUUID().version() != 4) {
                 continue; // Hypixel NPCs / display entities are v2 UUIDs - same filter Class Colors uses.
             }
@@ -141,7 +141,8 @@ final class CoreEntryTimes {
             return;
         }
         // A dead player is a ghost that can fly through the core box: never timed. Our own death shows in the Haunt item.
-        if (player == Minecraft.getInstance().player ? DoorHelpersFeature.isDead(Minecraft.getInstance())
+        if (player == Minecraft.getInstance().player && com.killer560.hub.modules.Modules.installed("doorhelpers")
+                ? DoorHelpersFeature.isDead(Minecraft.getInstance())
                 : PartyTracker.isDead(name)) {
             return;
         }

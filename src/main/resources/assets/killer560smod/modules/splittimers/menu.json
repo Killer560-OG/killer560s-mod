@@ -1,0 +1,20 @@
+{
+ "blurbs": {
+  "SplitTimersTab": "A HUD timing each run part.",
+  "TerminalTimersTab": "Terminal times in chat.",
+  "WatcherHelperTab": "Rates Watcher speed."
+ },
+ "tooltips": {
+  "split timers": "Shows a HUD timing each part of a dungeon run.",
+  "split timers/counting": "Every 0.01s shows times as measured; Ticks rounds every split time to the nearest 0.05s, one server tick.",
+  "split timers/lag lost": "A Lag line under the Total: how much of the run server lag cost (the Total minus the time in parentheses).",
+  "split timers/lagless times": "After each split's time, the same split without server lag in parentheses: \"Blood Rush: 22.39s (19.59s)\". Also on the chat lines.",
+  "split timers/show with splits off": "Keeps Core Entry Times and their HUD rows going with Split Timers turned off.",
+  "split timers/slowest in hud": "Shows the slowest teammate into core, and their time, at the bottom of the Split Timers HUD.",
+  "split timers/total with lag": "A Total line under the splits with the run's real time, the same clock as Hypixel's own end-of-run time.",
+  "split timers/total without lag": "Adds the run's time without server lag in parentheses after the Total: \"Total: 1m 23.45s (1m 20.10s)\". Also on the chat Total.",
+  "terminal timers": "Shows terminal solve times and section splits in your own chat during F7/M7 P3.",
+  "watcher helper": "Grades how fast the Watcher speaks in the blood room and splits the room into speak, move, kill and total.",
+  "watcher helper/predict end camp time": "Estimates when the Watcher's mobs will all be dead from the kills so far and how fast you kill, with a range that narrows as kills arrive."
+ }
+}

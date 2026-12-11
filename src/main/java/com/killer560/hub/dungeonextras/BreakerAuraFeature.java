@@ -1035,7 +1035,7 @@ public final class BreakerAuraFeature {
     /** True while Auto Routes is in its block-placing edit mode. AP3 has no edit mode to ask about (see notes). */
     private static boolean isRouteEditModeActive() {
         try {
-            return com.killer560.hub.autoroutes.AutoRoutesFeature.isEditMode();
+            return com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.AutoRoutesFeature.isEditMode();
         } catch (Throwable ignored) {
             return false;
         }
@@ -1216,7 +1216,7 @@ public final class BreakerAuraFeature {
                 continue;
             }
             // A pick the running AP3 route slides along stays: breaking it moves him off the walk.
-            if (com.killer560.hub.ap3.Ap3RouteLean.keeps(level, pos)) {
+            if (com.killer560.hub.pathfinding.MoveHooks.ap3.keeps(level, pos)) {
                 continue;
             }
             // RECENT: tried a moment ago; give the server time to answer
@@ -1239,7 +1239,7 @@ public final class BreakerAuraFeature {
         // Only a block he has actually picked is one the route may count on being gone - the aura breaks nothing
         // else. Treating every breakable block as air would let a route plan straight through a wall the aura will
         // never touch.
-        return isPicked(pos) && isValidTarget(level, pos) && !com.killer560.hub.ap3.Ap3RouteLean.keeps(level, pos);
+        return isPicked(pos) && isValidTarget(level, pos) && !com.killer560.hub.pathfinding.MoveHooks.ap3.keeps(level, pos);
     }
 
     /**

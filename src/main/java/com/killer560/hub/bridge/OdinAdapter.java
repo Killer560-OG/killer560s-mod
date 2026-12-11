@@ -86,7 +86,7 @@ final class OdinAdapter extends SocketAdapter {
 
     @Override
     protected void produceOutbound(BridgeContext ctx) {
-        if (ctx.selfName() == null) {
+        if (ctx.selfName() == null || !com.killer560.hub.modules.Modules.installed("melody")) {
             return;
         }
         MelodyTrackerFeature.SelfMelody self = MelodyTrackerFeature.selfSnapshot();

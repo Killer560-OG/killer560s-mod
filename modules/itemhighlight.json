@@ -1,0 +1,23 @@
+{
+  "id": "itemhighlight",
+  "name": "Dungeon Item Highlighter",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "itemhighlight"
+    ],
+    "classes": [
+      "gui/tab/DungeonItemHighlighterTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-items",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.itemhighlight.ItemHighlightModule"
+}

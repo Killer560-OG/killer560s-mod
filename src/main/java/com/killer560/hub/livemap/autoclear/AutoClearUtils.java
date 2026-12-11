@@ -170,7 +170,8 @@ public final class AutoClearUtils {
                 }
             }
         }
-        char tab = com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(name);
+        char tab = com.killer560.hub.modules.Modules.installed("scorecalc")
+                ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(name) : 0;
         return tab == '✔' || tab == '✖';
     }
 

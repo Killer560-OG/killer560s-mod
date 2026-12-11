@@ -1,0 +1,25 @@
+{
+  "id": "milestone",
+  "name": "Milestone Display",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "milestone"
+    ],
+    "classes": [
+      "gui/tab/MilestoneTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/milestone/**"
+  ],
+  "entry": "com.killer560.hub.milestone.MilestoneModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

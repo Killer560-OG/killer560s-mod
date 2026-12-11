@@ -1,0 +1,38 @@
+{
+ "blurbs": {
+  "BoulderSolverTab": "Shows the next button.",
+  "QuizSolverTab": "Marks the right Quiz answer.",
+  "IceFillSolverTab": "Safe line across Ice Fill.",
+  "IcePathSolverTab": "Shortest silverfish path.",
+  "WeirdosSolverTab": "Marks the right chest.",
+  "WaterSolverTab": "Lever flip countdowns.",
+  "BeamsSolverTab": "Outlines lantern pairs.",
+  "BlazeSolverTab": "Blazes outlined in kill order.",
+  "TicTacToeSolverTab": "Best Tic Tac Toe square.",
+  "TeleportMazeSolverTab": "Marks exit pads."
+ },
+ "tooltips": {
+  "blaze solver": "Outlines blazes in kill order: red, orange, yellow, then white.",
+  "boulder solver": "Outlines the stone button to press next in the Boulder puzzle.",
+  "creeper beams solver": "Outlines each connected Sea Lantern pair in the Creeper Beams puzzle.",
+  "creeper beams solver/show": "All shows every pair; One At A Time shows one pair until you finish it; Next shows that pair and the one after.",
+  "ice fill solver": "Draws a safe walking line across the Ice Fill floors.",
+  "ice fill solver/etherwarp protection": "Refuses your etherwarp in Ice Fill while the tile under you has not turned to packed ice, or when it would not land on the next spot of the path. The landing is judged on the look the server has heard, so a click made mid-turn waits one tick. Off the ice you warp freely.",
+  "ice path solver": "Draws the shortest path for pushing the silverfish to the exit.",
+  "quiz solver": "Highlights the floor spot of the correct answer in the Quiz puzzle.",
+  "quiz solver/block wrong answers": "Once the solver knows the answer, blocks your click on the other two answers.",
+  "quiz solver/quiz timer": "A movable HUD showing which Quiz question is next and how long until it can be answered.",
+  "quiz solver/sneak to override": "While on, sneaking lets a click Block Wrong Answers would block go through.",
+  "teleport maze solver": "Colors the Teleport Maze pads to show which are used and which are likely exits.",
+  "teleport maze solver/best pad only": "Only highlights the pad you should take next (or the exit once it is the only candidate).",
+  "teleport maze solver/current cell only": "Only highlights the four pads of the cell you are standing in.",
+  "teleport maze solver/tracer color": "Color of the line to the best next pad.",
+  "tic tac toe solver": "Outlines the best Tic Tac Toe square in green on your turn.",
+  "tic tac toe solver/highlight style": "Whether the Tic Tac Toe square to click is drawn as an outline or filled in.",
+  "tic tac toe solver/prevent misclicks": "Blocks clicks on every other Tic Tac Toe square while one is highlighted.",
+  "tic tac toe solver/sneak to override": "While on, sneaking lets a click Prevent Misclicks would block go through.",
+  "water board solver": "Shows a countdown above each Water Board lever for when to flip it.",
+  "water board solver/show tracer": "Outlines the next lever to flip in green and draws a line to the one after.",
+  "weirdos solver": "Outlines the correct chest in the Three Weirdos puzzle once an NPC reveals the answer."
+ }
+}

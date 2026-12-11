@@ -1,0 +1,26 @@
+{
+  "id": "bosshealth",
+  "name": "Boss Health",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "bosshealth"
+    ],
+    "classes": [
+      "gui/tab/BossHealthTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/bosshealth/**"
+  ],
+  "entry": "com.killer560.hub.bosshealth.BossHealthModule",
+  "requires": [
+    "core",
+    "boss",
+    "lib-dungeon"
+  ]
+}

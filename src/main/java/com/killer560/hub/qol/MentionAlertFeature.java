@@ -1,6 +1,5 @@
 package com.killer560.hub.qol;
 
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.util.ChatObserver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -66,10 +65,10 @@ public final class MentionAlertFeature {
         lastSender = hit[0];
         if (cfg.isTitle()) {
             lastTitle = "§eMentioned by §b" + hit[0];
-            DungeonAlertsFeature.showTitle(lastTitle, "§7in " + hit[1], 0, 30, 10);
+            com.killer560.hub.util.Alerts.showTitle(lastTitle, "§7in " + hit[1], 0, 30, 10);
         }
         if (cfg.isSound()) {
-            DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
+            com.killer560.hub.util.Alerts.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
         }
     }
 

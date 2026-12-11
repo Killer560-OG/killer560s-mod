@@ -22,6 +22,7 @@
   "entry": "com.killer560.hub.social.BestFriendsModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-dungeon",
+    "lib-social"
   ]
 }

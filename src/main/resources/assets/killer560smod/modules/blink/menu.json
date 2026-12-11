@@ -1,0 +1,29 @@
+{
+ "blurbs": {
+  "BlinkTab": "Charge ticks standing still, then shoot ahead.",
+  "InventoryWalkTab": "Keep walking while a menu is open."
+ },
+ "tooltips": {
+  "blink/blink": "Turns Blink on: Charge and Hold, each on its own key.",
+  "blink/charge key": "Standing still banks ticks; firing runs them all at once and shoots you forward. Fired standing, it goes off when you move.",
+  "blink/charge mode": "Toggle: press to charge, press again to fire. Hold: charge while held, fire when you let go.",
+  "blink/charge only on charge nodes": "Charge banks ticks only on an AP3 Blink Charge node. Standing still anywhere else banks nothing, also with your Charge key on or under Multi Warps' Auto Charge. Off by default.",
+  "blink/charge ticks": "The most ticks Charge banks, so how far a shot goes; also what an AP3 Blink Charge node with no number banks. Past 20, Hypixel sets it back.",
+  "blink/chat messages": "Says in chat when a hold starts and ends, when Charge starts, fires and stops, and how much of the bank a teleport kept.",
+  "blink/debug log": "Writes every blink to latest.log on a GitHub build too (your own builds always do).",
+  "blink/hold key": "While held, everything you send waits; let go and it all goes at once. Menu clicks always go through. A teleport sends what was held and the hold goes on from where you land.",
+  "blink/hold ticks": "A hold lets go on its own after this many ticks. Past 20, Hypixel sets it back.",
+  "blink/hud style": "Bar: a bar that fills as ticks bank. Text: \"Charge 12/20\". Both: the bar with the numbers.",
+  "blink/show hud": "Shows \"Charge 12/20\" while charging and \"Hold 5/20\" while holding; move it in the HUD editor.",
+  "blink/show server position": "Red box: where the server has you during a hold. Green box: where a charge shot would land you now.",
+  "inventory walk/arrow keys turn": "With a menu open, the arrow keys turn you (left and right turn, up and down look), so you can steer while you walk in a menu. The turn is an ordinary mouse turn at your sensitivity. Off by default.",
+  "inventory walk/arrow turn speed": "How fast the arrow keys turn you, in degrees a second. 180 by default.",
+  "inventory walk/carry in chests": "With Stop To Click on: in a chest, ender chest, barrel or Hypixel storage page, an item you pick up stays on your cursor and is not sent while you keep walking. When you put it down you stop for a moment and both clicks go together, so the server never sees an item carried while you move. Off by default.",
+  "inventory walk/look key": "Hold it with a menu open and moving the mouse turns you (your normal sensitivity) instead of the cursor; let go and the mouse moves the cursor again. Not Set by default. Click, then press a key or mouse button; Escape clears it.",
+  "inventory walk/look key mode": "Hold: you look while the Look Key is held. Toggle: one press starts looking, the next press stops it, and closing the menu stops it too. Hold by default.",
+  "inventory walk/menu walk (flags grim)": "In Hypixel server menus (SkyBlock Menu, Storage, Ender Chest, any container but your own inventory), which Hypixel closes as soon as it hears a movement key: walk (and sprint) into the menu and you keep walking the way you were going while it stays open. Hypixel only moves you by the keys it heard before the menu opened, so keys pressed inside do nothing until it closes, and a menu opened standing still cannot walk. On the main server Hypixel now closes it after about 3 blocks (half a second of sprinting); on alpha it may pull you back a block every few ticks instead, and the camera eases over it. Your own inventory keeps the normal Inventory Walk. GrimAC flags it. Off by default.",
+  "inventory walk/pause after click": "After a click in a menu, stops your movement keys for this many game ticks. Off sends no pause.",
+  "inventory walk/screens": "Containers: movement keys work in chests, menus and your inventory. All Screens: in every screen except chat and other text boxes.",
+  "inventory walk/stop to click": "A click while you move waits until you stand still for a tick. In your own inventory you keep walking with an item on the cursor: it is sent when you put it down, with one still tick and a close, as a normal client would."
+ }
+}

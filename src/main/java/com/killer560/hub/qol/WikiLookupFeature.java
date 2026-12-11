@@ -2,7 +2,7 @@ package com.killer560.hub.qol;
 
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.pricetooltip.ItemKeys;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ExternalOpen;
 import com.killer560.hub.util.ItemNbt;

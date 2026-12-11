@@ -1,0 +1,185 @@
+package com.killer560.hub.pathfinding;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * The path walker and aligner Auto Routes uses (AP3's planner drives it): this is its face in the movement library, answered
+ * by the AP3 module through {@link #impl}. Without that module a walk is refused at once.
+ */
+public final class TrapWalk {
+
+    private TrapWalk() {
+    }
+
+    /** Smallest and largest side of an align box, in blocks (Auto Routes' and AP3's nodes share them). */
+    public static final double MIN_ALIGN_SIZE = 0.5;
+    public static final double MAX_ALIGN_SIZE = 64.0;
+
+    /** The feet height to a thousandth, not floored to the block: a node on carpet, a slab or snow keeps the top surface. */
+    public static double snapY(double y) {
+        return Math.round(y * 1000.0) / 1000.0;
+    }
+
+    public enum Phase { IDLE, PLANNING, WALKING, ALIGNING, ARRIVED, REFUSED }
+
+    /** One tick of keys: forward/back/left/right/jump/sneak/sprint, and the yaw to face (an absolute MC yaw). */
+    public record Drive(boolean forward, boolean backward, boolean left, boolean right, boolean jump, boolean sneak,
+                        boolean sprint, float yaw) {
+    }
+
+    /** One tick of a saved walk: {@code fw}/{@code st} in -1..1, an absolute yaw. */
+    public record SavedStep(int fw, int st, boolean sneak, float yaw, boolean jump, boolean sprint) {
+    }
+
+    /**
+     * A planned walk and the state it was planned from (real coordinates, feet and velocity). {@code speed} is the
+     * movement speed attribute it was planned at, 0 when not known.
+     */
+    public record SavedWalk(double x, double y, double z, double vx, double vy, double vz, boolean onGround,
+                            double speed, List<SavedStep> steps) {
+    }
+
+    public interface Impl {
+        /** A walk from where he stands to {@code to}, arriving inside a gate of half sizes {@code halfX}/{@code halfZ}; {@code saved} is a kept walk, {@code planned}/{@code refit} receive fresh plans. */
+        void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
+                   Consumer<SavedWalk> planned, Consumer<SavedWalk> refit);
+
+        /** An align onto {@code to} with no walk before it; {@code rewalk} ends a route's own walk onto a node. */
+        void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, boolean rewalk);
+
+        void cancel(String why);
+
+        void onCorrection(Minecraft client, LocalPlayer player);
+
+        /** One tick of keys and body yaw; null = at rest or re-planning. */
+        Drive tick(Minecraft client, LocalPlayer player);
+
+        Phase phase();
+
+        String refusal();
+
+        void runOut();
+
+        boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to);
+
+        boolean prePlanning();
+
+        boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what, Consumer<SavedWalk> done);
+    }
+
+    /** Set by the AP3 module. */
+    public static Impl impl = new Impl() {
+        @Override
+        public void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
+                          Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
+        }
+
+        @Override
+        public void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, boolean rewalk) {
+        }
+
+        @Override
+        public void cancel(String why) {
+        }
+
+        @Override
+        public void onCorrection(Minecraft client, LocalPlayer player) {
+        }
+
+        @Override
+        public Drive tick(Minecraft client, LocalPlayer player) {
+            return null;
+        }
+
+        @Override
+        public Phase phase() {
+            return Phase.REFUSED;
+        }
+
+        @Override
+        public String refusal() {
+            return "the AP3 module is not installed";
+        }
+
+        @Override
+        public void runOut() {
+        }
+
+        @Override
+        public boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {
+            return false;
+        }
+
+        @Override
+        public boolean prePlanning() {
+            return false;
+        }
+
+        @Override
+        public boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what,
+                               Consumer<SavedWalk> done) {
+            return false;
+        }
+    };
+
+    public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double half, String what, SavedWalk saved,
+                             Consumer<SavedWalk> planned) {
+        impl.begin(client, player, to, half, half, what, saved, planned, null);
+    }
+
+    public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
+                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
+        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit);
+    }
+
+    public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what) {
+        impl.beginAlign(client, player, to, halfX, halfZ, what, false);
+    }
+
+    public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
+                                  boolean rewalk) {
+        impl.beginAlign(client, player, to, halfX, halfZ, what, rewalk);
+    }
+
+    public static void cancel(String why) {
+        impl.cancel(why);
+    }
+
+    public static void onCorrection(Minecraft client, LocalPlayer player) {
+        impl.onCorrection(client, player);
+    }
+
+    public static Drive tick(Minecraft client, LocalPlayer player) {
+        return impl.tick(client, player);
+    }
+
+    public static Phase phase() {
+        return impl.phase();
+    }
+
+    public static String refusal() {
+        return impl.refusal();
+    }
+
+    public static void runOut() {
+        impl.runOut();
+    }
+
+    public static boolean endsShort(LocalPlayer player, SavedWalk w, Vec3 to) {
+        return impl.endsShort(player, w, to);
+    }
+
+    public static boolean prePlanning() {
+        return impl.prePlanning();
+    }
+
+    public static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what,
+                                  Consumer<SavedWalk> done) {
+        return impl.prePlan(client, player, from, to, half, what, done);
+    }
+}

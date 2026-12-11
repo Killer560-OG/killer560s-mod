@@ -1,0 +1,25 @@
+{
+ "blurbs": {
+  "ScoreCalculatorTab": "Score HUD and alerts.",
+  "ScoreWarningTab": "Boss and crypt warnings."
+ },
+ "tooltips": {
+  "score calculator": "Shows a live estimate of your dungeon score on a movable HUD.",
+  "score calculator/alert sound": "Plays a ding when the 270 or 300 score title appears.",
+  "score calculator/bonus kill alerts": "Sends a party message when you get credit for a mimic, prince or bat kill.",
+  "score calculator/bonus kills": "Shows whether the Mimic, a Prince and a Murkbat bonus bat have been killed (Bat counts each player's, up to 5).",
+  "score calculator/formula": "Adds Paul's EZPZ perk and the Spirit pet to the score estimate.",
+  "score calculator/hud": "Chooses what the Score Calculator HUD shows.",
+  "score calculator/label color": "The color of the score labels on the Score Calculator HUD.",
+  "score calculator/send 270 now": "Sends the 270 party message immediately, whatever your score is.",
+  "score calculator/send 300 now": "Sends the 300 party message immediately, whatever your score is.",
+  "score calculator/sub-label color": "The color of the smaller detail lines on the Score Calculator HUD.",
+  "score calculator/value color": "The color of the numbers on the Score Calculator HUD.",
+  "score warning/color portal": "Tints the portal into the boss: red under 270 score (don't enter), yellow from 270 (S), green from 300 (S+).",
+  "score warning/hide portal particles": "Hides the swirling portal particles around the colored boss portal, only while it is colored.",
+  "score warning/list missing score": "Lists what is missing (crypts, cleared, secrets) under DO NOT ENTER PORTAL. Off shows that line alone.",
+  "score warning/mage only": "The Pre-Boss Warning only while you are playing Mage.",
+  "score warning/permanent": "From the Watcher's last line until you enter the boss, a title stays on screen: DO NOT ENTER PORTAL while score is missing, a green ENTER THE PORTAL once nothing is.",
+  "score warning/tell party": "Also sends the crypt count to party chat."
+ }
+}

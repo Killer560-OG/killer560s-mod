@@ -16,7 +16,8 @@ public abstract class WitherGlowMinecraftMixin {
     @Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true, require = 0)
     private void killer560smod$cheatutilsWitherGlow(Entity entity, CallbackInfoReturnable<Boolean> cir) {
         if (!com.killer560.hub.util.HighlightSuppression.hides()
-                && (MobEspFeature.shouldGlow(entity) || com.killer560.hub.util.MiningHooks.shouldGlow.test(entity))) {
+                && (com.killer560.hub.modules.Modules.installed("mobesp") && MobEspFeature.shouldGlow(entity)
+                ||  com.killer560.hub.util.MiningHooks.shouldGlow.test(entity))) {
             cir.setReturnValue(true);
         } else if (com.killer560.hub.objecthider.ObjectHiderConfig.getInstance().isNoGlow()) {
             cir.setReturnValue(false);

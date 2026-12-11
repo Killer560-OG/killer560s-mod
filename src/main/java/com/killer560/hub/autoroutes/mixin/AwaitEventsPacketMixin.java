@@ -20,6 +20,9 @@ public abstract class AwaitEventsPacketMixin {
 
     @Inject(method = "handleTakeItemEntity", at = @At(value = "INVOKE", target = ENSURE_SAME_THREAD, shift = At.Shift.AFTER), require = 0)
     private void killer560smod$awaitTakeItem(ClientboundTakeItemEntityPacket packet, CallbackInfo ci) {
+        if (!com.killer560.hub.modules.Modules.installed("autoroutes")) {
+            return;
+        }
         try {
             AwaitEvents.onTakeItem(packet.getItemId(), packet.getPlayerId());
         } catch (RuntimeException ignored) {

@@ -14,7 +14,8 @@
       "profileviewer/ProfileViewerFeature",
       "profileviewer/ProfileViewerModule",
       "profileviewer/PvReminders",
-      "gui/tab/ProfileViewerTab"
+      "gui/tab/ProfileViewerTab",
+      "profileviewer/data/AccessoryBagView"
     ]
   },
   "assets": [
@@ -23,6 +24,13 @@
   "entry": "com.killer560.hub.profileviewer.ProfileViewerModule",
   "requires": [
     "core",
-    "legacy"
+    "storagesearch",
+    "pricetooltip",
+    "lib-dungeon",
+    "lib-items",
+    "lib-social",
+    "lib-market",
+    "lib-inventory",
+    "lib-auto"
   ]
 }

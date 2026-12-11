@@ -23,7 +23,8 @@
   "entry": "com.killer560.hub.social.FriendsListModule",
   "requires": [
     "core",
-    "legacy"
+    "lib-dungeon",
+    "lib-social"
   ],
   "optional": [
     "profileviewer"

@@ -175,34 +175,6 @@ public final class SpotifyLyricsFeature {
     }
 
     /** Hypixel and the vanilla packet accept at most 256 characters; a command and illegal characters are not allowed. */
-    private static final int MAX_CHAT_CHARS = 256;
-
-    /**
-     * What may go to a chat: no section signs or control characters (the server kicks for them), no leading slash
-     * (with the plain destination a lyric starting with "/" would run as a command), and short enough that the
-     * prefix plus the line fits the 256-character limit (a longer string makes the packet encoder throw).
-     */
-    public static String chatSafe(String message, String prefix) {
-        StringBuilder sb = new StringBuilder(message.length());
-        for (int i = 0; i < message.length(); i++) {
-            char c = message.charAt(i);
-            if (c == '§' || c < 32 || c == 127) {
-                c = ' ';
-            }
-            sb.append(c);
-        }
-        String s = sb.toString().strip();
-        int start = 0;
-        while (start < s.length() && s.charAt(start) == '/') {
-            start++;
-        }
-        s = s.substring(start).strip();
-        int max = Math.max(0, MAX_CHAT_CHARS - prefix.length());
-        if (s.length() > max) {
-            s = s.substring(0, max).strip();
-        }
-        return s;
-    }
 
     /** Test hook: a frozen wall time for the HUD and the F5 lyric (0 = the real clock). */
     static volatile long testNowMs;
@@ -301,7 +273,7 @@ public final class SpotifyLyricsFeature {
     private static void sendToChat(String raw, boolean localOnly) {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null) return;
-        String message = chatSafe(raw, localOnly ? "" : chatDestination.prefix);
+        String message = com.killer560.hub.util.OutgoingChat.chatSafe(raw, localOnly ? "" : chatDestination.prefix);
         if (message.isEmpty()) return;
         if (localOnly) {
             // In the sim /pc is an unknown command, so the line is printed locally.

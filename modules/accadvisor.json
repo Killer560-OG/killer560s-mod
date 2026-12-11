@@ -1,0 +1,27 @@
+{
+  "id": "accadvisor",
+  "name": "Accessory Advisor",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "accadvisor"
+    ],
+    "classes": [
+      "gui/tab/AccessoryAdvisorTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/accadvisor/**"
+  ],
+  "entry": "com.killer560.hub.accadvisor.AccadvisorModule",
+  "requires": [
+    "core",
+    "lib-items",
+    "lib-social",
+    "lib-market"
+  ]
+}

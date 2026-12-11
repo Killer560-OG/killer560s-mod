@@ -40,7 +40,7 @@ public final class SimTeleportCommands {
     private SimTeleportCommands() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}, alongside the other sim registrations. */
+    /** Call once from {@code ModBoot#onInitializeClient}, alongside the other sim registrations. */
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
             // Registered twice, as /goto and /tpto: the same node built twice, not a redirect, which does not tab-complete its argument reliably.

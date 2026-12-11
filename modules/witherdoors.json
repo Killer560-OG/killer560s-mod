@@ -1,0 +1,27 @@
+{
+  "id": "witherdoors",
+  "name": "Wither Doors",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "witherdoors"
+    ],
+    "classes": [
+      "gui/tab/WitherDoorsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/witherdoors/**"
+  ],
+  "entry": "com.killer560.hub.witherdoors.WitherDoorsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
+  ]
+}

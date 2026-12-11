@@ -5,7 +5,6 @@ import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ThemedEditBox;
-import com.killer560.hub.gui.tab.CommandKeybindsTab;
 import com.killer560.hub.util.KeyUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -723,7 +722,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             bindButton.setMessage(Component.literal("Press any key..."));
         } else {
             int code = selected == null ? KeyUtil.NONE : InventorySorterConfig.getInstance().getLayoutKey(selected);
-            bindButton.setMessage(Component.literal("Key: " + CommandKeybindsTab.bindName(code)));
+            bindButton.setMessage(Component.literal("Key: " + com.killer560.hub.util.KeyUtil.bindDisplayName(code)));
         }
     }
 
@@ -1041,7 +1040,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.row(graphics, kx, ry, KEY_W, LIST_ROW, overKey, capturingKey && sel, row % 2 == 1);
             int code = InventorySorterConfig.getInstance().getLayoutKey(name);
             String key = capturingKey && sel ? "Press..." : code == KeyUtil.NONE ? "Set key"
-                    : CommandKeybindsTab.bindName(code);
+                    : com.killer560.hub.util.KeyUtil.bindDisplayName(code);
             key = this.font.plainSubstrByWidth(key, KEY_W - 6);
             MenuStyle.text(graphics, key, kx + (KEY_W - this.font.width(key)) / 2, ry + (LIST_ROW - 8) / 2,
                     code == KeyUtil.NONE && !(capturingKey && sel) ? MenuStyle.DIM2 : MenuStyle.TXT);
@@ -1314,7 +1313,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             cfg.save();
             int now = cfg.getLayoutKey(selected);
             say(now == KeyUtil.NONE ? "Key cleared for " + selected + "."
-                    : selected + " is on " + CommandKeybindsTab.bindName(now) + ".", false);
+                    : selected + " is on " + com.killer560.hub.util.KeyUtil.bindDisplayName(now) + ".", false);
         }
         refreshBindLabel();
     }

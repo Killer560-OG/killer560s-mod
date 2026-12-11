@@ -1,0 +1,11 @@
+{
+ "blurbs": {
+  "AutoCloseChestTab": "Closes chests on a key."
+ },
+ "tooltips": {
+  "auto close chest": "Closes a dungeon secret chest: with Close On Any Key, the first key or mouse press you make closes it (read the loot first); the cheat build can also close it before it opens.",
+  "auto close chest/auto": "Cheat build only. Stops the secret chest opening at all: it is closed before it is shown.",
+  "auto close chest/auto close chest": "Closes a dungeon secret chest: with Close On Any Key, the first key or mouse press you make closes it (read the loot first); the cheat build can also close it before it opens.",
+  "auto close chest/close on any key": "While a dungeon secret chest is open, any key or mouse press closes it (the press is eaten, so it takes no item). On by default."
+ }
+}

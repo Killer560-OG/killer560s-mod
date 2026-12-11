@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "TeamMelodyTab": "Teammates' Melody progress."
+ },
+ "tooltips": {
+  "team melody/scale": "Resizes the Team Melody HUD.",
+  "team melody/share my progress": "Lets teammates see your live Melody terminal, and when you finish it. On by default, and it shares whatever Party Dungeon Data and the relay data switch are set to.",
+  "team melody/team melody hud": "Shows each teammate's Melody terminal during Phase 3: their board (target, moving pane, rows done) for a teammate on this mod or Odin, a progress bar for one who only calls it in party chat. A finished Melody reads 100%; a player drops off when the section ends or after 15 s with no update."
+ }
+}

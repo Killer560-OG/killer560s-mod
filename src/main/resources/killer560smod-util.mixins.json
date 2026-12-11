@@ -17,7 +17,11 @@
 		"MinecraftProfileKeysAccessor",
 		"PostChainAccessor",
 		"PostPassAccessor",
-		"SlotClickInvoker"
+		"SlotClickInvoker",
+		"AutoCorrectCommandMixin",
+		"AbstractContainerScreenAccessor",
+		"KeyMappingKeyAccessor",
+		"SignEditScreenAccessor"
 	],
 	"injectors": {
 		"defaultRequire": 0

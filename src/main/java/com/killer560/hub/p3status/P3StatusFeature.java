@@ -1,8 +1,6 @@
 package com.killer560.hub.p3status;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
-import com.killer560.hub.dungeonalerts.SecretSound;
 import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
@@ -234,7 +232,7 @@ public final class P3StatusFeature {
         lastBigTitle = ChatObserver.strip(text);
         LOGGER.info("[P3Status] title: {}", lastBigTitle);
         if (P3StatusConfig.getInstance().isTitleSound()) {
-            DungeonAlertsFeature.playSound(SecretSound.SoundChoice.PLING.sound(), 1.0f, 1.6f);
+            com.killer560.hub.util.Alerts.playSound(com.killer560.hub.util.SoundChoice.PLING.sound(), 1.0f, 1.6f);
         }
     }
 

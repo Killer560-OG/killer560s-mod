@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "SlotBindsTab": "Link slots to swap on shift-click."
+ },
+ "tooltips": {
+  "slot binds": "Links inventory slots to a hotbar slot so shift-clicking one swaps them; several slots can share one hotbar slot (shift-clicking the shared slot swaps with the one it swapped with last). Setup: hold the bind key and click a slot, then click each slot to link with it; click a linked slot to unlink it. Without a click, holding the key over a slot and releasing over a hotbar slot swaps the two. If Protect Item uses the same key, a quick tap protects the item and a drag is only a swap. With the Inventory Sorter, binds belong to the layout you last selected, saved or applied: each layout keeps its own, and switching layouts switches them.",
+  "slot binds/border color": "Color of the border and line drawn on bound slots.",
+  "slot binds/clear all binds": "Removes every slot bind of the active layout (or all of them with no layout); asks for a second click to confirm. The number is how many binds you have. The items are not moved.",
+  "slot binds/confirm": "Click again within four seconds to remove every slot bind.",
+  "slot binds/remove": "Deletes this slot bind pair. The items are not moved.",
+  "slot binds/show binds": "Whether bound-slot borders are always drawn or only while your mouse is over one."
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "blurbs": {
+  "ItemBrowserTab": "Every Skyblock item in a panel."
+ },
+ "tooltips": {
+  "item browser": "Shows a panel listing every Skyblock item beside your inventory. It filters by the Inventory Search bar at the bottom middle of the screen.",
+  "item browser/centered": "Which side of the screen the panel sits on.",
+  "item browser/item width (columns)": "How many item columns wide the panel is, 3-20.",
+  "item browser/only in inventory": "On: the panel only shows on your inventory screen, not in chests or other menus. Off: it shows in every menu.",
+  "item browser/orientation": "Whether items fill rows left to right or columns top to bottom.",
+  "item browser/refresh item catalog": "Re-downloads the item list right now instead of waiting for the automatic refresh.",
+  "item browser/scale": "Resizes the whole panel."
+ }
+}

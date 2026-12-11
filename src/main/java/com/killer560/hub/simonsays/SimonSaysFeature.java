@@ -1060,7 +1060,8 @@ public final class SimonSaysFeature {
                 fromStartMs, deviceTookMs, autoSolveBlockedMsThisAttempt,
                 attemptTransitionsLog.length() == 0 ? "none" : attemptTransitionsLog, TerminalLayouts.simonRounds());
         // Client-side only. The reveal delay is shown only when Auto Solve's Target/Variance mode measured one.
-        if (!com.killer560.hub.splittimers.TerminalTimersConfig.getInstance().isSimonSaysTime()) {
+        if (!(com.killer560.hub.modules.Modules.installed("splittimers")
+                && com.killer560.hub.splittimers.TerminalTimersConfig.getInstance().isSimonSaysTime())) {
             // Terminal Timers' switch is off; the log line above still records it.
         } else if (fromStartMs >= 0) {
             com.killer560.hub.util.ModChat.send("Simon Says",

@@ -1,0 +1,26 @@
+{
+  "id": "lfg",
+  "name": "Custom Party Finder",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "lfg"
+    ],
+    "classes": [
+      "gui/tab/CustomPartyFinderTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/lfg/**"
+  ],
+  "entry": "com.killer560.hub.lfg.LfgModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social"
+  ]
+}

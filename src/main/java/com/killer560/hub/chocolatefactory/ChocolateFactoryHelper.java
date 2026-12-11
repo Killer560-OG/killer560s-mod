@@ -1,9 +1,7 @@
 package com.killer560.hub.chocolatefactory;
 
 import com.killer560.hub.cheatutils.CheatUtils;
-import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
-import com.killer560.hub.dungeonalerts.SecretSound;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -164,7 +162,7 @@ public final class ChocolateFactoryHelper {
                 for (int slot : state.strays()) {
                     if (strayAlerted.add(slot)) {
                         strayAlerts++;
-                        DungeonAlertsFeature.playSound(SecretSound.SoundChoice.PLING.sound(), 1.0f, 1.6f);
+                        com.killer560.hub.util.Alerts.playSound(com.killer560.hub.util.SoundChoice.PLING.sound(), 1.0f, 1.6f);
                         ModChat.send(CHAT, ModChat.good("A stray rabbit appeared"), ModChat.dim(" - click it!"));
                     }
                 }

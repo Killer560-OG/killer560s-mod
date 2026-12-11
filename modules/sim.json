@@ -23,7 +23,8 @@
     "core",
     "lib-dungeon",
     "lib-items",
-    "lib-social"
+    "lib-social",
+    "lib-movement"
   ],
   "entry": "com.killer560.hub.roomsim.SimModule",
   "strict": true

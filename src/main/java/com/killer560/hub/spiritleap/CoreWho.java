@@ -67,7 +67,8 @@ public final class CoreWho {
     }
 
     private static void tick(Minecraft client) {
-        if (client.level == null || client.player == null || !SpiritLeapOverlayConfig.getInstance().isShowCore()) {
+        if (client.level == null || client.player == null || !SpiritLeapOverlayConfig.getInstance().isShowCore()
+                || !com.killer560.hub.modules.Modules.installed("splittimers")) {   // the core box is Split Timers'
             clear();
             return;
         }

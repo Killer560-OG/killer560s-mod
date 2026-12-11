@@ -1,6 +1,6 @@
 package com.killer560.hub.foraging;
 
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.islands.IslandConfig;
 import com.killer560.hub.util.FeatureBits;

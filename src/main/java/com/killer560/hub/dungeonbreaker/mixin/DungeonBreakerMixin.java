@@ -17,7 +17,7 @@ public abstract class DungeonBreakerMixin {
      *  on. At HEAD so nothing at all is sent for that click. */
     @Inject(method = "startDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void killer560smod$breakerGuard(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        if (DungeonBreakerFeature.shouldBlockStart(pos)) {
+        if (com.killer560.hub.modules.Modules.installed("dungeonbreaker") && DungeonBreakerFeature.shouldBlockStart(pos)) {
             cir.setReturnValue(false);
             return;
         }

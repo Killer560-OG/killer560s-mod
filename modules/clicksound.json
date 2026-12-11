@@ -1,0 +1,22 @@
+{
+  "id": "clicksound",
+  "name": "Click Sounds",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "clicksound"
+    ],
+    "classes": [
+      "gui/tab/ClickSoundsTab",
+      "gui/tab/SoundEffectsTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.clicksound.ClickSoundModule"
+}

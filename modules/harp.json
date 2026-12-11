@@ -1,0 +1,28 @@
+{
+  "id": "harp",
+  "name": "Melody's Harp",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "islands/mixin"
+    ],
+    "classes": [
+      "gui/tab/AutoHarpTab",
+      "gui/tab/HarpHelperTab",
+      "islands/AutoHarpFeature",
+      "islands/HarpHelperFeature",
+      "islands/HarpModule"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/harp/**"
+  ],
+  "entry": "com.killer560.hub.islands.HarpModule",
+  "requires": [
+    "core"
+  ]
+}

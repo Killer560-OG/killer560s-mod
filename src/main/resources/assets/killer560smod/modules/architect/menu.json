@@ -1,0 +1,10 @@
+{
+ "blurbs": {
+  "ArchitectDraftTab": "Chat link for a draft."
+ },
+ "tooltips": {
+  "architect's first draft/auto get from sack": "Cheat build: gets an Architect's First Draft from your sack straight away when a puzzle fails on you.",
+  "architect's first draft/auto restart failed puzzles": "Cheat build: when you fail a puzzle, gets an Architect's First Draft into your hotbar (from your sack unless one is there) and uses it to reset the room, whether or not that puzzle's auto is on; with the auto on it then solves the room again, with it off the solving is yours. Other automation waits meanwhile. Off by default.",
+  "architect's first draft/click message on puzzle fail": "Posts a clickable chat line to get an Architect's First Draft from your sack when a puzzle fails."
+ }
+}

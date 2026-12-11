@@ -18,7 +18,7 @@ public final class AutoPuzzlesModule implements ModModule {
         PuzzleHooks.workingOn = AutoPuzzleActivity::isWorking;
         PuzzleHooks.what = AutoPuzzleActivity::what;
         PuzzleHooks.note = AutoPuzzleActivity::note;
-        PuzzleHooks.simFailed = AutoPuzzleActivity::simFailed;
+        com.killer560.hub.dungeon.SimHost.puzzleFailed = AutoPuzzleActivity::simFailed;
         PuzzleHooks.boulderPosition = AutoBoulder::onServerPosition;
         PuzzleHooks.beamsSound = AutoBeams::onSound;
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {

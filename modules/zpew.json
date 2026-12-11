@@ -1,0 +1,25 @@
+{
+  "id": "zpew",
+  "name": "Zero Ping Etherwarp and Left Click Etherwarp",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "zpew"
+    ],
+    "classes": [
+      "gui/tab/ZeroPingEtherwarpTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/zpew/**"
+  ],
+  "entry": "com.killer560.hub.zpew.ZpewModule",
+  "requires": [
+    "core",
+    "lib-movement"
+  ]
+}

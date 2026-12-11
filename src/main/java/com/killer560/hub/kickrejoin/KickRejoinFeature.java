@@ -240,7 +240,7 @@ public final class KickRejoinFeature {
         plLastLineMs = now;
         hiddenLines++;
         if (!line.isEmpty() && !SEPARATOR.matcher(line).matches()
-                && com.killer560.hub.modules.Modules.installed("legacy")) {
+) {
             PartyTracker.feed(message);
         }
         return true;

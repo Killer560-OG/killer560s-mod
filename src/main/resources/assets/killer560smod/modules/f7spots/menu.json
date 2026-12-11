@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "F7SpotsTab": "Saved F7/M7 walk and aim spots."
+ },
+ "tooltips": {
+  "f7 spots/release at tick": "Charge tick the Last Breath is released at (20-40, default 34.25: the 35th tick of the draw).",
+  "f7 spots/storm bow": "Cheat build: releases a charging Last Breath at the set charge tick.",
+  "f7 spots/swap to terminator": "After the release, puts the Terminator in your hand.",
+  "f7 spots/walk after release": "After the release, holds walk forward for a few ticks.",
+  "f7 spots/walk ticks": "How many ticks Walk After Release holds forward."
+ }
+}

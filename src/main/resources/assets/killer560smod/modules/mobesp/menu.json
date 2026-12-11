@@ -1,0 +1,37 @@
+{
+ "blurbs": {
+  "MobEspTab": "Boxes or glow on starred mobs."
+ },
+ "tooltips": {
+  "dungeon mob highlight": "Boxes starred mobs, secret bats and the F7/M7 wither bosses.",
+  "dungeon mob highlight/color": "Color of the boxes or glow for this row's target.",
+  "dungeon mob highlight/goldor": "Highlights Goldor while its boss phase is on. Off: no highlight and no tracer for him.",
+  "dungeon mob highlight/maxor": "Highlights Maxor while its boss phase is on. Off: no highlight and no tracer for him.",
+  "dungeon mob highlight/mob esp": "Cheat build: starred mobs, bats and the other mob types here through walls.",
+  "dungeon mob highlight/necron": "Highlights Necron while its boss phase is on. Off: no highlight and no tracer for him.",
+  "dungeon mob highlight/range": "How far away a starred mob or bat can be, in blocks, and still be boxed.",
+  "dungeon mob highlight/room margin": "How far outside the room's walls, in blocks, still counts as in the room.",
+  "dungeon mob highlight/room scoped": "Boxes every starred mob and bat in the room you are in, however far away.",
+  "dungeon mob highlight/storm": "Highlights Storm while its boss phase is on. Off: no highlight and no tracer for him.",
+  "dungeon mob highlight/style": "How starred mobs and bats are highlighted: Outline Box, Filled Box, or Glow.",
+  "dungeon mob highlight/tracer": "Draws a line from you to each wither boss: only to one you can see with the Wither Boss Highlight, to every one through walls while ESP is on.",
+  "dungeon mob highlight/tracer thickness": "How thick the wither boss tracer line is drawn, 1.0-10.0.",
+  "dungeon mob highlight/wither boss highlight": "Highlights the F7/M7 wither bosses at any range while you can see them.",
+  "dungeon mob highlight/wither esp": "Cheat build: the F7/M7 wither bosses through walls at any range.",
+  "dungeon mob highlight/wither style": "How the wither highlight is drawn: Glow Hitbox or Hitbox Fill.",
+  "starred mob hitboxes": "Boxes starred mobs and secret bats, and highlights the F7/M7 wither boss.",
+  "starred mob hitboxes/color": "Color of the boxes or glow for this row's target.",
+  "starred mob hitboxes/goldor": "Highlights Goldor while its boss phase is on. Off: no highlight and no tracer for him.",
+  "starred mob hitboxes/maxor": "Highlights Maxor while its boss phase is on. Off: no highlight and no tracer for him.",
+  "starred mob hitboxes/necron": "Highlights Necron while its boss phase is on. Off: no highlight and no tracer for him.",
+  "starred mob hitboxes/range": "How far away a starred mob or bat can be, in blocks, and still be boxed.",
+  "starred mob hitboxes/room margin": "How far outside the room's walls, in blocks, still counts as in the room.",
+  "starred mob hitboxes/room scoped": "Boxes every starred mob and bat in the room you are in, however far away.",
+  "starred mob hitboxes/storm": "Highlights Storm while its boss phase is on. Off: no highlight and no tracer for him.",
+  "starred mob hitboxes/style": "How starred mobs and bats are highlighted: Outline Box, Filled Box, or Glow.",
+  "starred mob hitboxes/tracer": "Draws a line from you to a wither boss you can see (line of sight only) while the Wither Boss Highlight is on.",
+  "starred mob hitboxes/tracer thickness": "How thick the wither boss tracer line is drawn, 1.0-10.0.",
+  "starred mob hitboxes/wither boss highlight": "Highlights the F7/M7 wither bosses at any range while you can see them.",
+  "starred mob hitboxes/wither style": "Picks how the wither highlight is drawn: Glow Hitbox or Hitbox Fill."
+ }
+}

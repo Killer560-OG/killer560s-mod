@@ -18,7 +18,6 @@ final class SettingTooltipsMining3 {
 
 
 
-        d.put("deployables", "Finds placed lanterns (Dwarven, Mithril, Titanium, Glacite, Will-o'-wisp) by Hypixel's timer label over them, draws the 30 block area they buff and keeps their time left on a HUD. Draws only.");
 
 
     }

@@ -1,0 +1,28 @@
+{
+  "id": "runstats",
+  "name": "Run Stats",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "runstats"
+    ],
+    "classes": [
+      "gui/tab/RunStatsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/runstats/**"
+  ],
+  "entry": "com.killer560.hub.runstats.RunStatsModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-social",
+    "dungeoninfo",
+    "livemap"
+  ]
+}

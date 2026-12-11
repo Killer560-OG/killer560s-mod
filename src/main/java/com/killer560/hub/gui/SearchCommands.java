@@ -24,7 +24,7 @@ public final class SearchCommands {
     private SearchCommands() {
     }
 
-    /** Command name -> owner tab (simple class name). Commands declared in Killer560ModClient, and the main ones, so the
+    /** Command name -> owner tab (simple class name). Commands declared in ModBoot, and the main ones, so the
      *  search finds them from the title screen too. */
     static final Map<String, String> BY_COMMAND = Map.ofEntries(
             Map.entry("k5", "CommandPrefixesTab"),
@@ -44,7 +44,6 @@ public final class SearchCommands {
             Map.entry("autokick", "AutoKickTab"),
             Map.entry("rp", "RepartyTab"),
             Map.entry("reparty", "RepartyTab"),
-            Map.entry("ap3", "Ap3Tab"),
             Map.entry("ar", "AutoRoutesTab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
             Map.entry("ah", "AuctionHouseTab"),
@@ -87,7 +86,6 @@ public final class SearchCommands {
             Map.entry("autosell", "AutoSellTab"),
             Map.entry("autokick", "AutoKickTab"),
             Map.entry("fastleap", "FastLeapTab"),
-            Map.entry("ap3", "Ap3Tab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
             Map.entry("auction", "AuctionHouseTab"),
             Map.entry("bazaar", "BazaarTab"),

@@ -1,7 +1,7 @@
 package com.killer560.hub.mineshaft;
 
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.experiments.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.mining.fossil.FossilSolver;
 import com.killer560.hub.util.SackCommands;

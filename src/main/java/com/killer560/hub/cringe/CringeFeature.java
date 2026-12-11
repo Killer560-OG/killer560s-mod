@@ -1,8 +1,6 @@
 package com.killer560.hub.cringe;
 
-import com.killer560.hub.Killer560ModClient;
 import com.killer560.hub.notify.ModOverlayMessage;
-import com.killer560.hub.translate.TranslateFeature;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -30,7 +28,7 @@ public final class CringeFeature {
             ModOverlayMessage.show("§c[Killer560's Mod] Cringe is off (its switch in the menu)", 3000);
             return;
         }
-        TranslateFeature.sendGenerated(randomLine(), channelCommandWord);
+        com.killer560.hub.util.OutgoingChat.generated.accept(randomLine(), channelCommandWord);
     }
 
     public static String randomLine() {
@@ -61,14 +59,14 @@ public final class CringeFeature {
             };
             dispatcher.register(ClientCommands.literal("cringe")
                     .executes(context -> {
-                        if (Killer560ModClient.blockedBySkyblockOnly()) return 0;
+                        if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
                         sendRandom();
                         return 1;
                     })
                     .then(ClientCommands.argument("channel", StringArgumentType.word())
                             .suggests(channels)
                             .executes(context -> {
-                                if (Killer560ModClient.blockedBySkyblockOnly()) return 0;
+                                if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
                                 String typed = StringArgumentType.getString(context, "channel");
                                 String channel = resolveChannel(typed);
                                 if (channel == null) {

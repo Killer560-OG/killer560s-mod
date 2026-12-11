@@ -1,0 +1,23 @@
+{
+  "id": "terminaltrigger",
+  "name": "Terminal Triggerbot",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "terminaltrigger"
+    ],
+    "classes": [
+      "gui/tab/TerminalTriggerbotTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.terminaltrigger.TerminalTriggerModule"
+}

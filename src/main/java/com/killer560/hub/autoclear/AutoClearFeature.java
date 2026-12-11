@@ -2595,7 +2595,8 @@ public final class AutoClearFeature {
         int n = com.killer560.hub.doorkeys.DungeonKeys.witherKeys();
         if (com.killer560.hub.dungeon.SimHooks.isActive()) {
             n = Math.max(n, com.killer560.hub.dungeon.SimHooks.keysHeld());
-        } else if (com.killer560.hub.witherdoors.WitherDoorsFeature.isWitherKeyHeld()) {
+        } else if (com.killer560.hub.modules.Modules.installed("witherdoors")
+                && com.killer560.hub.witherdoors.WitherDoorsFeature.isWitherKeyHeld()) {
             n = Math.max(n, 1);
         }
         return Math.max(n, ItemIdentity.findHotbarSlotById(player, "WITHER_KEY") >= 0 ? 1 : 0);
@@ -3869,7 +3870,7 @@ public final class AutoClearFeature {
     /**
      * King Midas (killer560, 2026-10-19/20): its mob only spawns once the gold altar in the middle of the room is
      * superboomed ({@link MidasAltar}), so with no starred mob in sight and the altar still standing, the altar comes
-     * first: a Superboom tap on its lid ({@link com.killer560.hub.autoroutes.RouteExecutor#sendBoomTap}, the boom node's
+     * first: a Superboom tap on its lid ({@link com.killer560.hub.util.BoomTap#send}, the boom node's
      * own packets) from where he stands, or an etherwarp to a block that reaches it first. Then it waits on the lid
      * breaking - the server's answer, no fixed delay - and from there the room is an ordinary mob room: the spawned mob is
      * found and killed by the normal clear, and the room is cleared when it dies.
@@ -4042,7 +4043,7 @@ public final class AutoClearFeature {
                 return true;
             }
         }
-        int slot = com.killer560.hub.autoroutes.RouteExecutor.superboomSlot(player);
+        int slot = com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(player);
         if (slot < 0) {
             fail.accept("no Superboom in the hotbar to open " + what);
             return true;
@@ -4093,7 +4094,7 @@ public final class AutoClearFeature {
             action = "his click goes this tick";
             return true;
         }
-        com.killer560.hub.autoroutes.RouteExecutor.sendBoomTap(client, player, hit.getBlockPos(), hit.getDirection());
+        com.killer560.hub.util.BoomTap.send(client, player, hit.getBlockPos(), hit.getDirection());
         com.killer560.hub.compat.McCompat.swingAttack(player);
         midasBooms++;
         midasWait = 0;
@@ -6792,7 +6793,7 @@ public final class AutoClearFeature {
         }
         com.mojang.blaze3d.platform.InputConstants.Key key = null;
         try {
-            key = ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) client.options.keyUse)
+            key = ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) client.options.keyUse)
                     .killer560smod$getKey();
         } catch (RuntimeException e) {
             // the accessor did not apply: hold as before

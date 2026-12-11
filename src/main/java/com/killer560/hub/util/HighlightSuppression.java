@@ -27,7 +27,8 @@ public final class HighlightSuppression {
 
     /** Whether a highlight drawn now is dropped. One boolean read while nothing is being solved. */
     public static boolean hides() {
-        if (!solving || kept || !com.killer560.hub.puzzlesolvers.BeamsSolverConfig.getInstance().isEnabledRaw()) return false;
+        if (!solving || kept || !com.killer560.hub.modules.Modules.installed("puzzlesolvers")
+                || !com.killer560.hub.puzzlesolvers.BeamsSolverConfig.getInstance().isEnabledRaw()) return false;
         drops++;
         return true;
     }

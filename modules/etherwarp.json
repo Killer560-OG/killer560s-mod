@@ -1,0 +1,22 @@
+{
+  "id": "etherwarp",
+  "name": "Etherwarp Waypoints",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "Secrets",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "etherwarp"
+    ],
+    "classes": [
+      "gui/tab/EtherwarpTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "entry": "com.killer560.hub.etherwarp.EtherwarpModule"
+}

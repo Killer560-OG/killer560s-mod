@@ -240,7 +240,7 @@ public final class SongShare {
     /** Why your song may not be shared, or null when it may. */
     static String blockReason() {
         if (!SongShareConfig.getInstance().isShareSong()) return "Share My Song is off";
-        if (!ModUserConfig.getInstance().isShare()) return "Show Me As A Mod User is off";
+        if (com.killer560.hub.modules.Modules.installed("modusers") && !ModUserConfig.getInstance().isShare()) return "Show Me As A Mod User is off";
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null) return "not in a world";
         if (!SupportersFeature.isSupporter(mc.player.getUUID())) return "not a supporter";

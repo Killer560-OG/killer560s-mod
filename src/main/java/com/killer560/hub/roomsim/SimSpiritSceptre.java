@@ -120,7 +120,7 @@ public final class SimSpiritSceptre {
     private SimSpiritSceptre() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
+    /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() { ClientTickEvents.END_CLIENT_TICK.register(SimSpiritSceptre::tick); }
 
     /** Right-click: launch a burst; returns whether anything was fired, so the caller can fall through to normal item behavior. */

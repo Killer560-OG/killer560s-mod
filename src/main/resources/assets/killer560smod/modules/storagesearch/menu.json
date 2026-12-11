@@ -1,0 +1,31 @@
+{
+ "blurbs": {
+  "StorageSearchTab": "Searches storages."
+ },
+ "tooltips": {
+  "storage search": "Searches your cached Ender Chests and Backpacks from one screen; also opens with /search.",
+  "storage search/+ add open bind": "Adds another key or mouse button that opens the search. Up to five.",
+  "storage search/chest esp": "Draws a box round the chest in the world when you click a chest result.",
+  "storage search/chest scan": "How far out to look for chests, in chunks.",
+  "storage search/clear chest cache": "Forgets every remembered island chest.",
+  "storage search/clear menu cache": "Forgets the cached wardrobe, equipment and pets pages.",
+  "storage search/esp through walls": "Shows the chest box through blocks.",
+  "storage search/esp time": "How long a clicked chest stays boxed in the world.",
+  "storage search/focus one storage": "When every hit is in one storage, the overlay shows only that one.",
+  "storage search/include inventory": "Also searches what you're carrying right now.",
+  "storage search/open bind 1": "Click, then press the key or mouse button that opens the search.",
+  "storage search/open bind 2": "A second key or mouse button that opens the search.",
+  "storage search/open bind 3": "A third key or mouse button that opens the search.",
+  "storage search/open bind 4": "A fourth key or mouse button that opens the search.",
+  "storage search/open bind 5": "A fifth key or mouse button that opens the search.",
+  "storage search/open key": "Key that opens Storage Search in-game; /search works too.",
+  "storage search/open on click": "Clicking a result runs /enderchest or /backpack and outlines the slot.",
+  "storage search/open search": "Opens the search screen right now, without closing the settings.",
+  "storage search/search box opacity": "How see-through the search box is: 100% is solid as before, lower shows the screen behind it. The text stays solid.",
+  "storage search/search island chests": "Also searches island chests you have opened.",
+  "storage search/search lore": "Also matches the text in an item's lore, not just its name.",
+  "storage search/search wardrobe & pets": "Also searches your wardrobe, equipment and pets menus once you have opened them.",
+  "storage search/storage search": "Run /search to find items across all your cached storages, chests and menus.",
+  "storage search/theme": "The colors the Storage Search screen draws in. Theme Default follows the mod menu's theme; or pick Amber, Dark, Light, Ocean, Green or your Custom colors for this screen alone."
+ }
+}

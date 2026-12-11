@@ -133,7 +133,7 @@ final class PocketBreakOut {
 
     /** Whether another pocket exit may still be tried this run, with a tool for it. */
     static boolean canTry(LocalPlayer p) {
-        return !active && runs < MAX_RUNS && (breakerSlot(p) >= 0 || RouteExecutor.superboomSlot(p) >= 0);
+        return !active && runs < MAX_RUNS && (breakerSlot(p) >= 0 || ItemIdentity.superboomSlot(p) >= 0);
     }
 
     /** Starts the break-out (its search first) when he stands in a sealed pocket with a tool for it. False otherwise. */
@@ -144,7 +144,7 @@ final class PocketBreakOut {
             return false;
         }
         boolean hasBreaker = breakerSlot(p) >= 0;
-        if (!hasBreaker && RouteExecutor.superboomSlot(p) < 0) {
+        if (!hasBreaker && ItemIdentity.superboomSlot(p) < 0) {
             return false;
         }
         if (moveTo != null) {
@@ -265,7 +265,7 @@ final class PocketBreakOut {
             }
         }
         LOGGER.info("[AutoSecret] wall check: pocket {} cells, shell {}, wallBlocks {}, best {}", pocket.size(), shell.size(), wallBlocks.size(), best);
-        boolean boom = RouteExecutor.superboomSlot(p) >= 0;
+        boolean boom = ItemIdentity.superboomSlot(p) >= 0;
         moveTo = null;
         if (best == null && boom) {
             best = wallFrom(level, p, pocket, wallBlocks);   // none of it shows from here (he landed beside it): warp to where it does
@@ -528,7 +528,7 @@ final class PocketBreakOut {
             LOGGER.info("[AutoSecret] pocket: {} {} changed nothing at {}", breaker ? "dig" : "Superboom", sends,
                     wall.toShortString());
             if (sends >= MAX_SENDS) {
-                if (!breaker || RouteExecutor.superboomSlot(p) < 0) {
+                if (!breaker || ItemIdentity.superboomSlot(p) < 0) {
                     refused.add(wall);
                     end(p, "the block at " + wall.toShortString() + " did not break");
                     return DONE_FAILED;
@@ -537,9 +537,9 @@ final class PocketBreakOut {
                 sends = 0;
             }
         }
-        int slot = breaker ? breakerSlot(p) : RouteExecutor.superboomSlot(p);
+        int slot = breaker ? breakerSlot(p) : ItemIdentity.superboomSlot(p);
         if (slot < 0) {
-            if (breaker && RouteExecutor.superboomSlot(p) >= 0) {
+            if (breaker && ItemIdentity.superboomSlot(p) >= 0) {
                 breaker = false;   // out of charges with a block still to open
                 return DONE_NOT;
             }
@@ -570,7 +570,7 @@ final class PocketBreakOut {
         if (breaker) {
             RouteExecutor.digBlock(mc, p, wall);
         } else {
-            RouteExecutor.sendBoomTap(mc, p, hit.getBlockPos(), hit.getDirection());
+            com.killer560.hub.util.BoomTap.send(mc, p, hit.getBlockPos(), hit.getDirection());
             com.killer560.hub.compat.McCompat.swingAttack(p);
         }
         sends++;

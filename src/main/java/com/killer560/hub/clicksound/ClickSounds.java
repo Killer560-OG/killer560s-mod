@@ -6,7 +6,7 @@ import com.killer560.hub.gui.tab.SoundEffectsTab;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
 import net.minecraft.client.Minecraft;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -292,7 +292,8 @@ public final class ClickSounds {
         if (powder != in) {
             return powder;
         }
-        if (com.killer560.hub.maskinvincibility.MaskProcSound.hides(in)) {
+        if (com.killer560.hub.modules.Modules.installed("maskinvincibility")
+                && com.killer560.hub.maskinvincibility.MaskProcSound.hides(in)) {
             return null;
         }
         if (!VANILLA_CLICK_ID.equals(in.getIdentifier())) {

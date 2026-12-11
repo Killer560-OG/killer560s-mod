@@ -141,9 +141,6 @@ public final class SearchAliases {
             Map.entry("hoppity", "chocolate factory"),
             Map.entry("egg", "chocolate factory"),
             Map.entry("egglocator", "chocolate factory"),
-            // killer560 (2026-11-01, to-do Doc "ZPEW"): "make the setting show up if you search zpew". The Zero Ping
-            // Etherwarp switch row of the Etherwarp tab answers it.
-            Map.entry("zpew", "zero ping etherwarp"),
             Map.entry("autocharge", "auto charge"),
             // drillfuel-1104: the Drill Fuel Bar card (Mining).
             Map.entry("fuel bar", "drill fuel"),

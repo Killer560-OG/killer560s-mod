@@ -15,7 +15,8 @@
     ]
   },
   "requires": [
-    "core"
+    "core",
+    "lib-movement"
   ],
   "entry": "com.killer560.hub.zoom.ZoomModule"
 }

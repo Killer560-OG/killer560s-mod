@@ -1,7 +1,7 @@
 package com.killer560.hub.luck;
 
 import com.killer560.hub.croesus.DungeonChestValuer;
-import com.killer560.hub.slotbinds.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;

@@ -1,0 +1,26 @@
+{
+  "id": "chatkeybinds",
+  "name": "Chat Keybinds",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "commandkeybinds",
+      "commandshortcuts"
+    ],
+    "classes": [
+      "gui/tab/CommandKeybindsTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chatkeybinds/**"
+  ],
+  "entry": "com.killer560.hub.commandkeybinds.ChatKeybindsModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

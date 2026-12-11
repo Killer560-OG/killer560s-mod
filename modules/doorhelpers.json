@@ -1,0 +1,24 @@
+{
+  "id": "doorhelpers",
+  "name": "Door Helpers and Clear Wither Doors",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "doorhelpers"
+    ],
+    "classes": [
+      "gui/tab/DoorHelpersTab",
+      "gui/tab/ClearWitherDoorsTab"
+    ]
+  },
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-movement"
+  ],
+  "entry": "com.killer560.hub.doorhelpers.DoorHelpersModule"
+}

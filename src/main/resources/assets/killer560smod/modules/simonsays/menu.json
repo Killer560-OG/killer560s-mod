@@ -1,0 +1,22 @@
+{
+ "blurbs": {
+  "SimonSaysTab": "Marks the Simon Says buttons.",
+  "AutoSimonSaysTab": "Simon Says automation."
+ },
+ "tooltips": {
+  "auto simon says/auto simon says": "Cheat build: Auto Simon Says as a whole - off, Trigger Bot, Auto Start, Auto Solve and Auto Restart all stay idle, whatever their own switches say.",
+  "auto simon says/click delay": "Cheat build: time (0-3000 ms) Auto Solve waits between clicks.",
+  "auto simon says/clicks": "Cheat build: how many times (0-20) the start button is clicked; 0 turns clicking off.",
+  "auto simon says/delay": "Cheat build: time between Auto Start clicks on the start button, 1-20 ticks.",
+  "auto simon says/mode": "Cheat build: how Auto Solve clicks, turning your camera to each button (Rotate) or not (No Rotate).",
+  "auto simon says/momentum": "Cheat build, Rotate mode: how much speed the aim carries from one click into the next turn, 0 (off) to 100%.",
+  "auto simon says/stim": "Cheat build, Rotate mode: between rounds the aim quickly retraces the whole round it just clicked, first button to last, looking only, and ends on the round's first button.",
+  "auto simon says/trigger bot": "Cheat build: clicks the next correct Simon Says button when your crosshair is on it.",
+  "auto simon says/trigger bot delay": "Cheat build: how long (0-500 ms) your crosshair must stay on the button before it clicks. Clicks go out on the game tick, so it rounds up to whole 50 ms ticks.",
+  "simon says": "Highlights the Simon Says buttons you need to press.",
+  "simon says/prevent misclicks": "Blocks clicks on Simon Says buttons that aren't next; hold Shift to click anyway.",
+  "simon says/scale": "Size of the numbers drawn on the Simon Says buttons.",
+  "simon says/style": "How the Simon Says button highlights are drawn: Filled, Outline, or both.",
+  "auto simon says/delay randomization": "Cheat build: each click waits Click Delay plus a new random 0 to this many ms (0 = off)."
+ }
+}

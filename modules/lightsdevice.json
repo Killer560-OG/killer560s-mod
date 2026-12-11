@@ -16,7 +16,9 @@
   },
   "requires": [
     "core",
-    "legacy"
+    "lib-dungeon",
+    "lib-movement",
+    "lib-auto"
   ],
   "entry": "com.killer560.hub.lightsdevice.LightsDeviceModule"
 }

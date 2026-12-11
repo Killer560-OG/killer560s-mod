@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "MilestoneTab": "Milestone count HUD."
+ },
+ "tooltips": {
+  "milestone display": "A small HUD counting the dungeon milestones you have reached this run (red at 0 and 1, orange at 2, green from 3, counting up to 9), read from the milestone chat lines. Move it in Edit HUD."
+ }
+}

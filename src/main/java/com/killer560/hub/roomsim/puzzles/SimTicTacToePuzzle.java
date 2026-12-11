@@ -59,7 +59,7 @@ public final class SimTicTacToePuzzle {
     private SimTicTacToePuzzle() {
     }
 
-    /** Hooks the click that places the player's O. Call once from {@code Killer560ModClient#onInitializeClient}, alongside the other {@code roomsim} {@code register()} calls. */
+    /** Hooks the click that places the player's O. Call once from {@code ModBoot#onInitializeClient}, alongside the other {@code roomsim} {@code register()} calls. */
     /**
      * Client ticks between the player's mark and the computer's, as on Hypixel (measured 64-67 ticks from his click to the
      * next, so the reply comes about 62 ticks after his mark). Painting both at once left the solver never seeing a board

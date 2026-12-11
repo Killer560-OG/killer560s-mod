@@ -111,10 +111,12 @@ public final class KingRelicsFeature {
         });
     }
 
+    private static final boolean SPLIT_TIMERS = com.killer560.hub.modules.Modules.installed("splittimers");
+
     /** Relic tracking runs for this feature or the Split Timers relic lines. */
     static boolean active() {
-        SplitTimersConfig split = SplitTimersConfig.getInstance();
-        return WitherDragonsConfig.getInstance().isRelicsEnabled() || (split.isEnabled() && split.isP5RelicLines());
+        return WitherDragonsConfig.getInstance().isRelicsEnabled() || (SPLIT_TIMERS
+                && SplitTimersConfig.getInstance().isEnabled() && SplitTimersConfig.getInstance().isP5RelicLines());
     }
 
     private static boolean messagesOn() { return WitherDragonsConfig.getInstance().isRelicsEnabled(); }
@@ -152,7 +154,7 @@ public final class KingRelicsFeature {
             restartSpawn();
             p5StartTick = PerTickServerClock.now();
             if (relicStartTick == 0L) startRelics(); // no pickup line was seen: time placements from here
-            P5Splits.p5Started(System.currentTimeMillis());
+            if (SPLIT_TIMERS) P5Splits.p5Started(System.currentTimeMillis());
             return;
         }
         Matcher m = PICKUP.matcher(plain);
@@ -177,7 +179,8 @@ public final class KingRelicsFeature {
         if (overlay == null) return;
         float fill = -1f;
         for (var event : ((com.killer560.hub.hud.mixin.BossHealthOverlayAccessor) overlay).killer560smod$getEvents().values()) {
-            if ("Necron".equals(com.killer560.hub.bosshealth.BossHealthText.barBoss(ChatObserver.strip(event.getName()), 7))) {
+            if (com.killer560.hub.modules.Modules.installed("bosshealth")
+                    && "Necron".equals(com.killer560.hub.bosshealth.BossHealthText.barBoss(ChatObserver.strip(event.getName()), 7))) {
                 fill = event.getProgress();
                 break;
             }
@@ -194,7 +197,7 @@ public final class KingRelicsFeature {
 
     private static void startRelics() {
         relicStartTick = PerTickServerClock.now();
-        P5Splits.relicsStarted(System.currentTimeMillis());
+        if (SPLIT_TIMERS) P5Splits.relicsStarted(System.currentTimeMillis());
     }
 
     private static void onServerTick() {
@@ -241,7 +244,7 @@ public final class KingRelicsFeature {
             KingRelic r = onCauldron(stand);
             if (r != null && !PLACED.containsKey(r)) {
                 PLACED.put(r, (PerTickServerClock.now() - relicStartTick) / 20.0);
-                P5Splits.relicPlaced(r.key(), r.colored(), System.currentTimeMillis(), PICKERS.get(r));
+                if (SPLIT_TIMERS) P5Splits.relicPlaced(r.key(), r.colored(), System.currentTimeMillis(), PICKERS.get(r));
             }
         }
         if (!summarySent && PLACED.size() == KingRelic.values().length) {
@@ -272,7 +275,7 @@ public final class KingRelicsFeature {
             announcedSpawn = true;
             relicTicksToSpawn = 0;
             com.killer560.hub.util.TickAudit.truth("King Relics spawn", relic.key() + " relic on an armor stand");
-            P5Splits.relicSpawned(System.currentTimeMillis(), necronDownMs);
+            if (SPLIT_TIMERS) P5Splits.relicSpawned(System.currentTimeMillis(), necronDownMs);
             if (messagesOn()) {
                 send(relic.colored() + " relic §7spawned" + (necronDownTick == 0L ? "" : " in §6"
                         + String.format(Locale.US, "%.2f", (PerTickServerClock.now() - necronDownTick) / 20.0) + "s"));
@@ -355,7 +358,7 @@ public final class KingRelicsFeature {
         double seconds = (pendingTick - relicStartTick) / 20.0;
         Minecraft client = Minecraft.getInstance();
         String self = client.player == null ? null : client.player.getGameProfile().name();
-        P5Splits.relicPlaced(relic.key(), relic.colored(), pendingMs, self);
+        if (SPLIT_TIMERS) P5Splits.relicPlaced(relic.key(), relic.colored(), pendingMs, self);
         if (messagesOn() && WitherDragonsConfig.getInstance().isRelicPlaceTime()) {
             send(relic.colored() + " relic §7placed in §6" + String.format(Locale.US, "%.2f", seconds) + "s§7!");
         }

@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
  */
 public final class PosmsgTargets {
 
+    private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-fastleap");
+
     // "Party > [MVP+] Name: msg" (optional ranks, optional trailing tag/emblem before the colon); "P >" for compacted lines.
     private static final Pattern PARTY_LINE =
             Pattern.compile("^(?:Party|P) > (?:\\[[^]]+] )*([A-Za-z0-9_]{1,16})(?: [^:]{0,24})?: (.*)$");
@@ -61,7 +63,7 @@ public final class PosmsgTargets {
             SENDERS.put(target, sender);
         }
         if (!winners.isEmpty()) {
-            FastLeapFeature.LOGGER.info("[FastLeap] Posmsg: {} announced \"{}\" -> {}", sender, message, winners);
+            LOGGER.info("[FastLeap] Posmsg: {} announced \"{}\" -> {}", sender, message, winners);
         }
     }
 

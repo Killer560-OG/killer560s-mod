@@ -5,12 +5,11 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.BuildVariant;
+import com.killer560.hub.dungeon.SimHooks;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
-import com.killer560.hub.roomsim.SimRoomIndex;
-import com.killer560.hub.roomsim.SimState;
 import com.killer560.hub.simonsays.SimonSaysFeature;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModChat;
@@ -81,10 +80,20 @@ public final class FullBlockIgnore {
     }
 
     private static final DynamicRule SIMON_SAYS = new DynamicRule() {
-        @Override public boolean tracking() { return SimonSaysFeature.fullBoxTracking(); }
-        @Override public int stateKey() { return SimonSaysFeature.fullBoxKey(); }
-        @Override public boolean covers(BlockPos pos) { return SimonSaysFeature.isDeviceButton(pos); }
-        @Override public void needed(LongConsumer out) { SimonSaysFeature.fullBoxNeeded(out); }
+        @Override public boolean tracking() {
+            return com.killer560.hub.modules.Modules.installed("simonsays") && SimonSaysFeature.fullBoxTracking();
+        }
+        @Override public int stateKey() {
+            return com.killer560.hub.modules.Modules.installed("simonsays") ? SimonSaysFeature.fullBoxKey() : 0;
+        }
+        @Override public boolean covers(BlockPos pos) {
+            return com.killer560.hub.modules.Modules.installed("simonsays") && SimonSaysFeature.isDeviceButton(pos);
+        }
+        @Override public void needed(LongConsumer out) {
+            if (com.killer560.hub.modules.Modules.installed("simonsays")) {
+                SimonSaysFeature.fullBoxNeeded(out);
+            }
+        }
     };
 
     private static final DynamicRule[] RULES = {SIMON_SAYS};
@@ -257,9 +266,9 @@ public final class FullBlockIgnore {
         if (forced != null) return forced;
         int idx = LiveMapFeature.currentRoomIndex();
         if (idx < 0) return null;
-        if (com.killer560.hub.modules.Modules.installed("sim") && SimState.isActive()) {
-            for (int[] r : SimRoomIndex.identifiedRoomsWithRotation()) {
-                RoomEntry e = SimRoomIndex.roomHasCell(r[0], idx) ? SimRoomIndex.roomEntryAt(r[0]) : null;
+        if (SimHooks.isActive()) {
+            for (int[] r : SimHooks.identifiedRoomsWithRotation()) {
+                RoomEntry e = SimHooks.roomHasCell(r[0], idx) ? SimHooks.roomEntryAt(r[0]) : null;
                 if (e != null) return new Frame(e.name, e.type, r[1], r[2], r[3], DungeonLayout.simYOffset());
             }
             return null;

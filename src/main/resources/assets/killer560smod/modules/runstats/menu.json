@@ -1,0 +1,17 @@
+{
+ "blurbs": {
+  "RunStatsTab": "Run summary in chat."
+ },
+ "tooltips": {
+  "run stats": "Prints a per-player summary in chat after each dungeon run: rooms cleared, secrets and deaths.",
+  "run stats/announce to party": "Posts a one-line run stats summary in party chat once per run.",
+  "run stats/auto /showextrastats": "Runs /showextrastats when the run ends so Hypixel prints the full end-of-run stats.",
+  "run stats/deaths": "Adds each player's death count to the summary.",
+  "run stats/rooms cleared": "Credits each cleared room to whoever was standing in it (an estimate).",
+  "run stats/secrets (hypixel api)": "Looks up each teammate's secrets from Hypixel and shows them once they add up to the team total (yours is always exact).",
+  "run stats/sends to the server": "These options send commands or chat messages to Hypixel.",
+  "run stats/summary delay": "Seconds (0-15) to wait after the run ends before printing the summary.",
+  "run stats/timing": "When the Run Stats summary is printed after the run ends.",
+  "run stats/what to show": "Choose which columns appear in the end-of-run Run Stats chat summary."
+ }
+}

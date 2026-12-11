@@ -9,8 +9,7 @@
 		"AwaitEventsPacketMixin",
 		"RightClickSendMixin",
 		"RightClickTeleportMixin",
-		"HeldUsePickMixin",
-		"KeyMappingKeyAccessor"
+		"HeldUsePickMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

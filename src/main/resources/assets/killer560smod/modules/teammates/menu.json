@@ -1,0 +1,12 @@
+{
+ "blurbs": {
+  "TeammatesTab": "Class-colored party boxes."
+ },
+ "tooltips": {
+  "teammate highlight": "Draws a box around each party member, colored by their dungeon class.",
+  "teammate highlight/line width": "Thickness of the box outline, 1-10.",
+  "teammate highlight/range": "Only teammates within this many blocks (5-128) are highlighted.",
+  "teammate highlight/style": "Outline Box draws only the edges; Filled Box also fills the box with a faint tint.",
+  "teammate highlight/through walls": "Cheat build: highlights teammates through walls."
+ }
+}

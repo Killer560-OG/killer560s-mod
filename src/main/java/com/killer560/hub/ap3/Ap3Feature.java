@@ -4,8 +4,6 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.fastleap.Floor7Tracker;
-import com.killer560.hub.fastleap.Floor7Tracker.Phase;
-import com.killer560.hub.fastleap.Floor7Tracker.Stage;
 import com.killer560.hub.fastleap.Teammates;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
@@ -98,7 +96,7 @@ public final class Ap3Feature {
     private Ap3Feature() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient} (see API.md). */
+    /** Call once from {@code ModBoot#onInitializeClient} (see API.md). */
     public static void register() {
         com.killer560.hub.witherdragons.ServerTickClock.register(); // crouch:<n> holds count server ticks
         com.killer560.hub.witherdragons.ServerTickClock.subscribeRawPing(Ap3Executor::onServerPing);
@@ -120,7 +118,7 @@ public final class Ap3Feature {
         com.killer560.hub.util.TurnFirst.registerHandBack(Ap3Executor::handBackYaw); // ap3holddig-1110
         // A USE node's packets go out at the START of the tick after its box was entered - the first thing on the
         // wire after the movement packet that put him there (Ap3Executor.tickStart). Registered after ActionGate's
-        // own START observer (Killer560ModClient registers that first), so the tick it asks for is this one.
+        // own START observer (ModBoot registers that first), so the tick it asks for is this one.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("Ap3Feature.tickStart", com.killer560.hub.util.FeatureBits.register("AP3 tickStart", () -> Ap3Config.getInstance().isEnabledRaw()), client -> {
             if (Ap3Config.getInstance().isEnabled()) {
                 Ap3Executor.tickStart(client);
@@ -162,7 +160,7 @@ public final class Ap3Feature {
      * The BOSS-ONLY gate, for every phase - killer560 (2026-09-20): "For ap3 it should work in p1 and p2 and p3 and
      * p4 and p5. Any part of boss phase it should work in." True while {@code Floor7Tracker.inF7Boss()} - the same
      * arena test as before, never in clear, which is what keeps Auto Routes' {@code KeyboardInput#tick} mixin and
-     * ours from ever driving at once - and the boss phase is known ({@link #currentPhase()}).
+     * ours from ever driving at once - and the boss phase is known ({@link Floor7Tracker#currentPhase()}).
      */
     public static boolean isBossLive() {
         return Floor7Tracker.inF7Boss() || forceDungeon;
@@ -188,20 +186,6 @@ public final class Ap3Feature {
     }
 
     /**
-     * The boss phase you are in: chat-driven first ({@code Floor7Tracker.getPhase()}); when no boss dialogue has been
-     * heard yet this world (a mid-run rejoin; p3sim before its Maxor line, which {@code Floor7Tracker} turns into
-     * P3 / UNKNOWN itself, server-checked) the position-based phase is used instead. UNKNOWN outside the F7/M7 boss -
-     * unless Force Dungeon is on, when the forced area's phase stands in for whatever position / chat cannot give.
-     */
-    public static Phase currentPhase() {
-        if (!Floor7Tracker.inF7Boss()) {
-            return Phase.UNKNOWN;
-        }
-        Phase chat = Floor7Tracker.getPhase();
-        return chat != Phase.UNKNOWN ? chat : Floor7Tracker.getPhaseAt();
-    }
-
-    /**
      * The area chains are added to and run in: the phase, plus the section you stand in when that phase is P3.
      * null when not live, or in P3 but outside every section box ({@link #noAreaReason()} says which).
      */
@@ -212,21 +196,6 @@ public final class Ap3Feature {
     /** Why {@link #currentArea()} is null right now, for chat. */
     static String noAreaReason() {
         return "Not in the F7/M7 boss - AP3 is boss-only (or turn on Force Dungeon in the tab to test anywhere).";
-    }
-
-    /** The P3 section you are standing in (1-5), position first, else the chat-tracked stage; 0 when unknown or when
-     *  the current phase is not P3. This describes WHERE HE IS - it no longer decides which nodes exist, because
-     *  there is one chain for the whole boss room (2026-09-23). Still wanted for a LEAP node's default Fast Leap
-     *  target, which depends on the section he is leaping from. */
-    public static int currentSectionNumber() {
-        if (currentPhase() != Phase.P3) {
-            return 0;
-        }
-        Stage at = Floor7Tracker.getStageAt();
-        if (at == Stage.UNKNOWN) {
-            at = Floor7Tracker.getStage();
-        }
-        return at.number;
     }
 
     /** The class you are playing for chain selection: the tab list, else a pick on your own IGN

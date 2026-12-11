@@ -1,0 +1,21 @@
+{
+  "id": "streamer",
+  "name": "Streamer Mode",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "streamer"
+    ],
+    "classes": [
+      "gui/tab/StreamerModeTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.streamer.StreamerModule"
+}

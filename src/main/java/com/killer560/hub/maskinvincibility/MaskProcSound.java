@@ -1,6 +1,6 @@
 package com.killer560.hub.maskinvincibility;
 
-import com.killer560.hub.dungeonalerts.SecretSound.SoundChoice;
+import com.killer560.hub.util.SoundChoice;
 import com.killer560.hub.sounddisabler.SoundDisabler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;

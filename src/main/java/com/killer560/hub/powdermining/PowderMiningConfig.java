@@ -40,8 +40,8 @@ public final class PowderMiningConfig {
     private boolean chestAlertTitle = false;
     private boolean breakSound = false;
     private boolean breakSoundMute = true;
-    private com.killer560.hub.dungeonalerts.SecretSound.SoundChoice breakSoundChoice =
-            com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING;
+    private com.killer560.hub.util.SoundChoice breakSoundChoice =
+            com.killer560.hub.util.SoundChoice.PLING;
     private int breakSoundVolumeTenths = 10;
     private int breakSoundPitchTenths = 10;
 
@@ -125,7 +125,7 @@ public final class PowderMiningConfig {
                 cfg.chestAlertTitle = ConfigJson.getBool(o, "chestAlertTitle", cfg.chestAlertTitle);
                 cfg.breakSound = ConfigJson.getBool(o, "breakSound", cfg.breakSound);
                 cfg.breakSoundMute = ConfigJson.getBool(o, "breakSoundMute", cfg.breakSoundMute);
-                cfg.breakSoundChoice = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(
+                cfg.breakSoundChoice = com.killer560.hub.util.SoundChoice.byName(
                         ConfigJson.getString(o, "breakSoundChoice", cfg.breakSoundChoice.name()));
                 cfg.breakSoundVolumeTenths = Math.max(1, Math.min(20,
                         ConfigJson.getInt(o, "breakSoundVolumeTenths", cfg.breakSoundVolumeTenths)));
@@ -325,12 +325,12 @@ public final class PowderMiningConfig {
         breakSoundMute = v;
     }
 
-    public com.killer560.hub.dungeonalerts.SecretSound.SoundChoice getBreakSoundChoice() {
+    public com.killer560.hub.util.SoundChoice getBreakSoundChoice() {
         return breakSoundChoice;
     }
 
-    public void setBreakSoundChoice(com.killer560.hub.dungeonalerts.SecretSound.SoundChoice v) {
-        breakSoundChoice = v == null ? com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING : v;
+    public void setBreakSoundChoice(com.killer560.hub.util.SoundChoice v) {
+        breakSoundChoice = v == null ? com.killer560.hub.util.SoundChoice.PLING : v;
     }
 
     public float getBreakSoundVolume() {

@@ -375,7 +375,7 @@ public final class SimTeleportMazePuzzle {
      * its doorway) the doorway floor a step further in is used, and the start pad last.
      */
     private static BlockPos findReturnSpot(ServerLevel level, com.killer560.hub.roomsim.SimRoomPuzzles.Anchor anchor) {
-        int[] entry = com.killer560.hub.dungeon.SimHost.get().roomOverride("Teleport Maze");
+        int[] entry = com.killer560.hub.dungeon.SimHost.roomSpot.apply("Teleport Maze");
         int ex = entry == null ? 15 : entry[0];
         int ey = entry == null ? 68 : entry[1];
         int ez = entry == null ? -2 : entry[2];

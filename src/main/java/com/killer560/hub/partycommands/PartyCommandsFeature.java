@@ -290,7 +290,9 @@ public final class PartyCommandsFeature {
             case DOWNTIME -> {
                 downtime(sender, body);
                 // "!dt" also skips the pending Auto Requeue for this run.
-                DungeonQueueFeature.skipRequeueForThisRun();
+                if (com.killer560.hub.modules.Modules.installed("dungeonqueue")) {
+                    DungeonQueueFeature.skipRequeueForThisRun();
+                }
             }
             case UN_DOWNTIME -> unDowntime(sender);
             case QUEUE_INSTANCE -> {
@@ -425,7 +427,8 @@ public final class PartyCommandsFeature {
         ClientLevel level = client.level;
         boolean wasInDungeon = DungeonState.isInDungeon();
         rememberForRejoin(sender);
-        long delayMs = com.killer560.hub.reparty.RepartyConfig.getInstance().getReinvDelay() * 1000L;
+        long delayMs = (com.killer560.hub.modules.Modules.installed("reparty")
+                ? com.killer560.hub.reparty.RepartyConfig.getInstance().getReinvDelay() : 5) * 1000L;
         schedule(KICK_GRACE_MS, key, () -> reinviteStillValid(level, wasInDungeon), () -> {
             Long left = LEFT.get(sender.toLowerCase(Locale.US));
             if (left != null && System.currentTimeMillis() - left < 10_000L) {
@@ -495,7 +498,8 @@ public final class PartyCommandsFeature {
 
     /** A floor request inside Creation Cooldown's block waits it out and then goes; a newer request replaces a waiting one. */
     private static void queueInstance(String sender, String serverCommand, String description) {
-        long waitMs = CreationCooldownConfig.getInstance().isBlockCreation() ? CreationCooldownFeature.remainingMs() : 0L;
+        long waitMs = com.killer560.hub.modules.Modules.installed("creationcooldown")
+                && CreationCooldownConfig.getInstance().isBlockCreation() ? CreationCooldownFeature.remainingMs() : 0L;
         cancelPending(QUEUE_KEY);
         if (waitMs <= 0) {
             execute(sender, serverCommand, description);

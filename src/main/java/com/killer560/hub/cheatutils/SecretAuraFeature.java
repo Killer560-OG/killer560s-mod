@@ -68,7 +68,8 @@ public final class SecretAuraFeature {
      * cleared on the dungeon map. Anything else - open, not listed yet, Score Calculator off - counts as mid-solve.
      */
     public static boolean puzzleDone(String roomName) {
-        char tab = com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(roomName);
+        char tab = com.killer560.hub.modules.Modules.installed("scorecalc")
+                ? com.killer560.hub.scorecalc.ScoreCalculatorFeature.puzzleState(roomName) : 0;
         if (tab == '✔' || tab == '✖') {
             return true;
         }
@@ -366,7 +367,7 @@ public final class SecretAuraFeature {
         Set<Long> seenNow = SEEN_NOW;
         seenNow.clear();
         // A route node standing on its await for this very click: no in-range wait before the first click.
-        boolean routeWaits = com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
+        boolean routeWaits = com.killer560.hub.modules.Modules.installed("autoroutes") && com.killer560.hub.autoroutes.RouteExecutor.awaitsSecretClick();
         // A boss lever while an AP3 route runs has no time for the click delay (it is in reach for about three ticks);
         // ActionGate's one interaction a tick and the attempt retry still pace it.
         boolean ap3Running = inBoss && Activities.isRunning("ap3");
@@ -468,7 +469,7 @@ public final class SecretAuraFeature {
         }
         // Nor while Auto Routes runs, except on a node waiting for secrets. Every click of this aura goes through here and
         // nothing is turned or booked as attempted before it, so a held-back secret is picked again on the await node.
-        if (!com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()) {
+        if (com.killer560.hub.modules.Modules.installed("autoroutes") && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()) {
             logHeld("route", "Auto Routes running and not on a secret-await node target=" + bestKind + "@" + xyz(bestPos));
             return;
         }
@@ -514,7 +515,7 @@ public final class SecretAuraFeature {
                 return;
             }
         }
-        if (!cfg.auraSkipsTurn()) {
+        if (!cfg.auraSkipsTurn() && com.killer560.hub.modules.Modules.installed("autoroutes")) {
             // The route's own camera hold is over while it waits for this click: given back now, not waited out as a stranger's.
             com.killer560.hub.autoroutes.RouteExecutor.handBackForAwait(client);
         }
@@ -874,7 +875,7 @@ public final class SecretAuraFeature {
                 || !DungeonState.isInDungeon() || DungeonModel.isInBoss()
                 || !CheatUtils.isOnDungeonServer(client) && !inSim(client)
                 || heldItemPaused(cfg, client.player.getMainHandItem())
-                || routeGate && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
+                || routeGate && com.killer560.hub.modules.Modules.installed("autoroutes") && !com.killer560.hub.autoroutes.RouteExecutor.secretAuraMayClick()
                 || com.killer560.hub.autoclear.ClearHooks.holdsSecretClicks.getAsBoolean()) {
             return null;   // the last two: a route's non-await node, or Auto Clear killing (tick's same gates)
         }

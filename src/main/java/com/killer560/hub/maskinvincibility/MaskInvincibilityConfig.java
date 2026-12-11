@@ -29,8 +29,8 @@ public final class MaskInvincibilityConfig {
     /** A title on screen when a mask procs. */
     private boolean procTitle = true;
     private boolean procSound = false;
-    /** The Proc Sound: a {@code SecretSound.SoundChoice} name, volume 0-1 and pitch 0-2 (defaults are the old pling). */
-    private String procSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.PLING.name();
+    /** The Proc Sound: a {@code com.killer560.hub.util.SoundChoice} name, volume 0-1 and pitch 0-2 (defaults are the old pling). */
+    private String procSoundId = com.killer560.hub.util.SoundChoice.PLING.name();
     private float procSoundVolume = 1.0f;
     private float procSoundPitch = 0.8f;
     private boolean showSpirit = true;
@@ -154,7 +154,7 @@ public final class MaskInvincibilityConfig {
             cfg.maskKey = com.killer560.hub.util.KeyUtil.sanitize(
                     ConfigJson.getInt(obj, "maskKey", com.killer560.hub.util.KeyUtil.NONE));
             cfg.phoenixRoute = ConfigJson.getEnum(obj, "phoenixRoute", PhoenixRoute.class, PhoenixRoute.ROD);
-            cfg.procSoundId = com.killer560.hub.dungeonalerts.SecretSound.SoundChoice.byName(
+            cfg.procSoundId = com.killer560.hub.util.SoundChoice.byName(
                     ConfigJson.getString(obj, "procSoundId", cfg.procSoundId)).name();
             cfg.procSoundVolume = Math.max(0f, Math.min(1f, ConfigJson.getFloat(obj, "procSoundVolume", 1.0f)));
             cfg.procSoundPitch = Math.max(0f, Math.min(2f, ConfigJson.getFloat(obj, "procSoundPitch", 0.8f)));

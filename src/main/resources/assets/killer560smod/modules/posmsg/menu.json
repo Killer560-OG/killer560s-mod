@@ -1,0 +1,13 @@
+{
+ "blurbs": {
+  "PosmsgTab": "Waypoint rings that post to party."
+ },
+ "tooltips": {
+  "posmsg": "Each waypoint draws a ring and sends its own line to party chat when you walk into it (F7/M7 boss).",
+  "posmsg/color": "Color of this waypoint's ring and its floating label.",
+  "posmsg/set": "Saves the message typed in the box to the left.",
+  "posmsg/set to my position": "Saves where you are standing as this waypoint's center.",
+  "posmsg/text height": "How many blocks above the waypoint the label floats.",
+  "posmsg/text scale": "Size of the floating message label on this waypoint."
+ }
+}

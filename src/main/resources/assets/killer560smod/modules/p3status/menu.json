@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "P3StatusTab": "P3 progress HUD, short titles."
+ },
+ "tooltips": {
+  "p3 status": "F7/M7 Phase 3: a HUD of the current section's terminals, device, levers and gate, and short progress titles.",
+  "p3 status/device done title": "Shows a Device Done title when a device in your section is completed.",
+  "p3 status/hide energy laser subtitle": "Hides the 'The Energy Laser is charging up!' subtitle in Phase 1.",
+  "p3 status/p3 status": "Switches everything below on or off.",
+  "p3 status/section complete title": "Shows a Section Complete title when the last objective of a section is done.",
+  "p3 status/short progress titles": "Replaces Hypixel's 'Name activated a terminal! (3/7)' title with one short line: the name in their class color, 'Terminal 3/7' in gold.",
+  "p3 status/status hud": "Shows the current section's progress: Terminals 2/4, Device 0/1, Levers 1/2 and the gate. Move it in the HUD editor.",
+  "p3 status/title sound": "Plays a pling with the Device Done and Section Complete titles."
+ }
+}

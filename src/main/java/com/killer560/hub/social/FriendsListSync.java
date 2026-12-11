@@ -101,7 +101,7 @@ public final class FriendsListSync {
     private FriendsListSync() {
     }
 
-    /** Call once from {@code Killer560ModClient#onInitializeClient}. */
+    /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() {
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> {
             if (overlay || message == null) return true;

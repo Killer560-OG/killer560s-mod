@@ -1,0 +1,19 @@
+{
+ "blurbs": {
+  "AutoSellTab": "Sells your sell list on its own."
+ },
+ "tooltips": {
+  "auto sell": "Sells every stack on your sell list by itself while a sell screen is open; an item added there is sold without reopening it.",
+  "auto sell/add defaults": "Adds the dungeon junk list (Oak Sign, Lever, the dungeon armor sets, Earthen Blade, Silent Death, Training Weights, Healing VIII Splash Potion and more) to the sell list. Items already on it stay once; the never-sell list still wins.",
+  "auto sell/also drop auto sell items": "Quick Drop also throws out everything on the Auto Sell sell list. The never-sell list still wins. Off by default.",
+  "auto sell/any npc sell menu": "Sells in any Hypixel NPC shop you can sell into (told by the shop's sell slot), not only menus whose title matches the sell pattern like Trades.",
+  "auto sell/keep 50% skeleton master chestplates": "Never sells a Skeleton Master Chestplate that rolled the maximum quality (50 of 50, the Item Quality line in its tooltip), even with it on the sell list. Lower rolls sell as usual. On by default.",
+  "auto sell/max wait between sells": "The longest random wait, in ticks, between two sell clicks (1 to 10). Never below the minimum.",
+  "auto sell/min wait between sells": "The shortest random wait, in ticks, between two sell clicks (1 to 10).",
+  "auto sell/open quick drop list": "Opens the Quick Drop list: add items by id or the one you hold, remove with the button on its row. Nothing off the list is ever dropped.",
+  "auto sell/open sell list": "Opens the sell list and the never-sell list. The never-sell list always wins.",
+  "auto sell/quick drop": "Cheat build. While your own inventory is open and you have not clicked, pressed a key or scrolled for the Quick Drop Delay, throws every stack on the Quick Drop list out of it, one per tick. Never armor, the crafting grid or the off hand. Off by default.",
+  "auto sell/quick drop delay": "How long you must do nothing (no click, key or scroll; moving the mouse is fine) with your inventory open before Quick Drop starts, 0 to 5 seconds. 0 starts as soon as it opens. Any action of yours stops it.",
+  "auto sell/toggle item key": "Press it over an item in any container to add that item to the sell list, or take it off. Backspace clears it."
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "blurbs": {
+  "InventoryThemeTab": "Menu-themed inventory."
+ },
+ "tooltips": {
+  "inventory theme": "Recolors chest and inventory screens, and the hotbar, to match a theme.",
+  "inventory theme/accent color": "Opens a color picker for the custom accent color.",
+  "inventory theme/accent source": "Use the Base's accent, or pick your own color for the hover highlight, selected hotbar slot, title text and the bevels.",
+  "inventory theme/applies to": "Which screens get the theme: only Hypixel and p3sim menus, or every container.",
+  "inventory theme/base": "The colors the Custom look starts from: Amber, Dark (neutral grays) or Light. The Storage Overlay has the same three.",
+  "inventory theme/customize": "Opens a menu for the Custom look: its Base colors, slot color and accent color.",
+  "inventory theme/hotbar scale": "Resizes the themed hotbar from its bottom center. It can cover the bars above it when raised.",
+  "inventory theme/inventory theme": "Re-skins the chest and inventory screens, and the hotbar: vanilla's own shapes (beveled panel, sunken slots) in the colors of the Theme. The potion effects panel beside the inventory is Hide Potion Effects, a card of its own.",
+  "inventory theme/slot color": "Opens a color picker for the slot squares.",
+  "inventory theme/slot color source": "Slot squares in the Base's color, or one you pick.",
+  "inventory theme/theme": "The colors: Default matches whatever theme the mod menu is on. Scroll to one of the menu's themes (or one you saved), to Vanilla (vanilla's own grays), or to Custom, which shows a Customize row.",
+  "inventory theme/theme hotbar": "Also draws your hotbar in the theme. Items, counts, durability and cooldowns stay vanilla's."
+ }
+}

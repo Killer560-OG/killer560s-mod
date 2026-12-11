@@ -1,0 +1,29 @@
+{
+  "id": "storagesearch",
+  "name": "Storage Search",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "storagesearch"
+    ],
+    "classes": [
+      "gui/tab/StorageSearchTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/storagesearch/**"
+  ],
+  "entry": "com.killer560.hub.storagesearch.StorageSearchModule",
+  "requires": [
+    "core",
+    "inventorysearch",
+    "pricetooltip",
+    "lib-dungeon",
+    "lib-items",
+    "lib-inventory"
+  ]
+}

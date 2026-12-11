@@ -11,7 +11,6 @@ import com.killer560.hub.mining.MiningTextHud;
 import com.killer560.hub.mining.cold.ColdOverlay;
 import com.killer560.hub.miningqol.BlockScan;
 import com.killer560.hub.miningqol.MiningState;
-import com.killer560.hub.dungeonalerts.SecretSound;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.scoreboard.ScoreboardData;
 import com.killer560.hub.util.ChatObserver;
@@ -279,7 +278,7 @@ public final class Mineshaft {
         if (warn && !warned) {
             warned = true;
             MiningAlerts.title("§c§lCold " + c, "", 40);
-            MiningAlerts.sound(SecretSound.SoundChoice.BELL);
+            MiningAlerts.sound(com.killer560.hub.util.SoundChoice.BELL);
         } else if (c < at - 5) {
             warned = false;
         }
@@ -355,7 +354,7 @@ public final class Mineshaft {
         }
         if (on("detect") && s.startsWith("MINESHAFT! A mineshaft portal spawned")) {
             MiningAlerts.title("§b§lMineshaft found", "A portal spawned nearby", 60);
-            MiningAlerts.sound(SecretSound.SoundChoice.AMETHYST);
+            MiningAlerts.sound(com.killer560.hub.util.SoundChoice.AMETHYST);
             ModChat.send(FEATURE, ModChat.text("Mineshaft found: a portal spawned nearby."));
             return;
         }

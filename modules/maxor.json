@@ -1,0 +1,27 @@
+{
+  "id": "maxor",
+  "name": "Maxor's Crystals",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "maxor"
+    ],
+    "classes": [
+      "gui/tab/MaxorTab",
+      "gui/tab/MaxorAggroSphereTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/maxor/**"
+  ],
+  "entry": "com.killer560.hub.maxor.MaxorModule",
+  "requires": [
+    "core",
+    "lib-dungeon",
+    "lib-auto"
+  ]
+}

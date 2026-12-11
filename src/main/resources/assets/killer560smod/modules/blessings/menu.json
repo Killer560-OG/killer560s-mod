@@ -1,0 +1,20 @@
+{
+ "blurbs": {
+  "BlessingsTab": "Lists the blessings you hold."
+ },
+ "tooltips": {
+  "blessings": "Shows your five dungeon blessing levels on a HUD and can announce each level up.",
+  "blessings/boss only": "Shows the Blessings HUD only in the floor's boss room.",
+  "blessings/colors": "Text color of each blessing's HUD line.",
+  "blessings/life": "Show Blessing of Life.",
+  "blessings/life color": "Color of the Life line on the Blessings HUD.",
+  "blessings/power": "Show Blessing of Power.",
+  "blessings/power color": "Color of the Power line on the Blessings HUD.",
+  "blessings/stone": "Show Blessing of Stone.",
+  "blessings/stone color": "Color of the Stone line on the Blessings HUD.",
+  "blessings/time": "Show Blessing of Time.",
+  "blessings/time color": "Color of the Time line on the Blessings HUD.",
+  "blessings/wisdom": "Show Blessing of Wisdom.",
+  "blessings/wisdom color": "Color of the Wisdom line on the Blessings HUD."
+ }
+}

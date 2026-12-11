@@ -5,6 +5,17 @@ import com.killer560.hub.compat.ModCompatibility;
 import com.killer560.hub.modules.Modules;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.accounts.HypixelJoinWatcher;
+import com.killer560.hub.gui.ModScreen;
+import com.killer560.hub.hud.HudConfig;
+import com.killer560.hub.hud.HudEditorScreen;
+import com.killer560.hub.modchat.ModChatFeature;
+import com.killer560.hub.proxy.config.ProxyConfig;
+import com.killer560.hub.secrets.DungeonState;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import org.slf4j.Logger;
@@ -12,13 +23,16 @@ import org.slf4j.Logger;
 import java.util.List;
 
 /**
- * The client entrypoint: core's own boot, then the features, then the modules. It names no feature class, so a jar
- * without the legacy module still loads it; {@link Killer560ModClient} holds the feature registrations and is only
- * touched when that module is in the jar.
+ * The client entrypoint: core's own boot, then every feature in its old order (core and library code directly, a module
+ * through {@link Modules#loadHere} / {@link Modules#at}, which do nothing for a module the jar lacks), then the modules
+ * no line placed.
  */
 public final class ModBoot implements ClientModInitializer {
 
     private static final Logger LOGGER = ModLog.get("killer560smod");
+    private static boolean editKeyWasDown = false;
+    /** Whether the player was typing at the previous Edit HUD key poll - see checkHudEditKeybind. */
+    private static boolean editKeyTypingLastTick = false;
 
     @Override
     public void onInitializeClient() {
@@ -77,15 +91,286 @@ public final class ModBoot implements ClientModInitializer {
         // World render geometry: one draw call per render type per event (26.1.2; see McRender).
         com.killer560.hub.compat.McRender.registerBatching();
         com.killer560.hub.compat.McRender.registerTextWidths();
-        if (Modules.installed("legacy")) {
-            new Killer560ModClient().onInitializeClient();
-        } else {
-            // The feature set polls the Open Menu key in its own tick handler; without it core does.
-            ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ModScreen.checkOpenKey",
-                    com.killer560.hub.gui.ModScreen::checkOpenKey));
+        // Every feature, each at its old place: core and library code directly, a module at its loadHere / at line.
+        FeatureHooks.install();
+        // The automation engines (lib-auto): Auto Debuff first, the rest at their places below (LibAutoModule).
+        Modules.loadHere("lib-auto");
+        // The first-launch tour over the title screen.
+        com.killer560.hub.intro.IntroLauncher.register();
+        com.killer560.hub.util.ServerLag.register();
+        // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post).
+        com.killer560.hub.util.HotbarSelect.register();
+        com.killer560.hub.util.BeforeMove.register();
+        // The room captures (dungeon library): reading them is slow, so it is done by the time the sim or the map's room
+        // prediction asks. Runs once the title screen is up, not during the game's own loading (util/AfterStartup).
+        com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync);
+        // The Dungeon Sim module (roomsim + bosssim), entered from the title screen's "Dungeon Sim" row, at its old place
+        // in the boot so its event handlers keep their order against every feature registered after it.
+        Modules.loadHere("sim");
+        com.killer560.hub.updatecheck.UpdateCheckFeature.registerStartupNotice();
+        com.killer560.hub.autoupdate.AutoUpdateFeature.register();
+        com.killer560.hub.reboot.RebootFeature.register();
+        HypixelJoinWatcher.register();
+        com.killer560.hub.accounts.AccountActivity.register();
+        // Auto Report Bans (opt-in, OFF by default): loads its switch, which starts the session log tap when on.
+        com.killer560.hub.banreport.BanReportFeature.register();
+        // Auto Crash Reports (opt-in, OFF by default): one tick listener that looks for a new crash file once per start.
+        com.killer560.hub.crashreport.CrashReportFeature.register();
+        // Share To Website (ON by default): uploads a finished run off-thread; a world join retries a waiting upload or delete.
+        com.killer560.hub.sharesite.ShareToWebsite.register();
+        // Online Count (always on, no setting): an anonymous session id and the island, once a minute on Hypixel.
+        com.killer560.hub.onlinecount.OnlinePresence.register();
+        Modules.loadHere("autojoinskyblock");
+        ProxyConfig.load();
+        Modules.loadHere("spotify");
+        Modules.loadHere("rngmeter");
+        Modules.loadHere("luck");
+        com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.startAutoRefresh();
+        com.killer560.hub.util.OutgoingChat.register();
+        Modules.loadHere("gifplayer");
+        Modules.loadHere("dvd");
+        // Main menu, menu themes and fonts (one module), at their old place in the boot.
+        Modules.loadHere("mainmenu");
+        Modules.loadHere("automeow");
+        Modules.loadHere("architect");
+        com.killer560.hub.util.SackCommands.register();
+        Modules.loadHere("experiments");
+        // The page capture every storage reader needs, then the Storage Overlay module at its old place in the boot.
+        com.killer560.hub.storageoverlay.StoragePages.register();
+        Modules.loadHere("storageoverlay");
+        // Terminal Custom GUI hides the whole terminal: no hidden slot hovers or takes input (ContainerCover).
+        com.killer560.hub.containercover.ContainerCover.registerFull(
+                s -> Modules.installed("terminals")
+                        && com.killer560.hub.terminals.TerminalSolverFeature.isCustomGuiActive());
+        DungeonState.register();
+        Modules.loadHere("posmsg");
+        Modules.loadHere("thorn");
+        Modules.loadHere("f7spots");
+        Modules.loadHere("p3nav");
+        Modules.loadHere("p3status");
+        Modules.loadHere("blessings");
+        Modules.loadHere("puzzlehud");
+        Modules.loadHere("reparty");
+        Modules.loadHere("dungeonqol");
+        Modules.loadHere("autoclosechest");
+        Modules.loadHere("runsummary");
+        if (com.killer560.hub.BuildVariant.TESTING) {
+            com.killer560.hub.testing.TestingCommands.register();
         }
+        Modules.loadHere("maxor");
+        Modules.loadHere("bosshealth");
+        Modules.loadHere("ragaxe");
+        Modules.loadHere("teamledger");
+        Modules.loadHere("scorecalc");
+        Modules.loadHere("witherdragons");
+        Modules.loadHere("chunkcache");
+        Modules.loadHere("pathfinding");
+        Modules.loadHere("chocolatefactory");
+        Modules.loadHere("accadvisor");
+        Modules.loadHere("chestvalue");
+        Modules.loadHere("craftcost");
+        Modules.loadHere("dungeoninfo");
+        Modules.loadHere("mobesp");
+        Modules.loadHere("teammates");
+        Modules.loadHere("simonsays");
+        Modules.loadHere("secrets");
+        Modules.loadHere("ticktimers");
+        Modules.loadHere("splittimers");
+        Modules.loadHere("itemrarity");
+        Modules.at("lib-auto", "auras");
+        Modules.loadHere("terminaltrigger");
+        Modules.loadHere("autoroutes");
+        Modules.loadHere("autoclear");
+        Modules.at("autoroutes", "trap");
+        Modules.at("lib-auto", "instaclear");
+        // AP3 (a module, cheat build), at its old place in the boot so its event handlers keep their order.
+        Modules.loadHere("ap3");
+        // Seven always-on overlays (HUD layers, not Gui mixins, which crashed 26.2 at startup; see GuiOverlays).
+        com.killer560.hub.hud.GuiOverlays.register();
+        com.killer560.hub.gui.MenuCloseFade.register();
+        Modules.loadHere("leapcounter");
+        Modules.loadHere("kitcheck");
+        Modules.loadHere("milestone");
+        Modules.loadHere("sounddisabler");
+        Modules.loadHere("tooltipscroll");
+        Modules.loadHere("enchantcolors");
+        Modules.loadHere("missingenchants");
+        Modules.loadHere("dungeonalerts");
+        Modules.loadHere("croesus");
+        Modules.loadHere("carrytracker");
+        com.killer560.hub.gui.profit.ProfitCommands.register();
+        com.killer560.hub.hud.HudInGameRenderer.register();
+        Modules.loadHere("maskinvincibility");
+        ModChatFeature.register();
+        com.killer560.hub.interop.InteropFeature.register();
+        com.killer560.hub.partydata.PartyDataFeature.register();
+        com.killer560.hub.bridge.BridgeFeature.register();
+        Modules.loadHere("melody");
+        com.killer560.hub.interop.SharingDefaults.applyOnce();
+        Modules.loadHere("fastleap");
+        Modules.loadHere("bloodcamp");
+        Modules.loadHere("puzzlesolvers");
+        // Before the Quiz Solver and Auto Quiz: Oruo's line moves the shared state first, so they read it on that line.
+        Modules.loadHere("autopuzzles");
+        // After the auto puzzles' START tick on purpose: a puzzle acting in a tick has it before Auto Clear's melee.
+        Modules.at("lib-auto", "late");
+        Modules.loadHere("storagesearch");
+        Modules.loadHere("routes");
+        Modules.loadHere("dungeonextras");
+        Modules.loadHere("dungeonqueue");
+        Modules.loadHere("creationcooldown");
+        Modules.loadHere("calculator");
+        Modules.loadHere("wikilookup");
+        Modules.loadHere("mentionalert");
+        Modules.loadHere("reminders");
+        Modules.loadHere("pickuplog");
+        Modules.loadHere("instaclearwarning");
+        Modules.loadHere("bloodrush");
+        Modules.loadHere("gyrooverlay");
+        Modules.loadHere("itemalerts");
+        Modules.loadHere("discordrpc");
+        Modules.at("puzzlesolvers", "late");
+        Modules.loadHere("boss");
+        Modules.loadHere("inventoryhud");
+        Modules.loadHere("armorhud");
+        Modules.loadHere("inventoryequipment");
+        Modules.loadHere("scoreboard");
+        Modules.loadHere("profileviewer");
+        Modules.loadHere("termism");
+        Modules.loadHere("arrowalign");
+        Modules.loadHere("secretaura");
+        Modules.loadHere("doorhelpers");
+        Modules.loadHere("playerstats");
+        com.killer560.hub.util.SkyblockGate.register();
+        com.killer560.hub.leapmenu.PartyTracker.register();
+        Modules.loadHere("leapmenu");
+        Modules.loadHere("etherwarpoverlay");
+        Modules.loadHere("smoothtp");
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            Modules.loadHere("terminatorclicker");
+        }
+        com.killer560.hub.gui.ModuleKeybinds.register();
+        Modules.loadHere("slotbinds");
+        Modules.loadHere("partycommands");
+        Modules.loadHere("autokick");
+        // "/autokick populate [player]" fills the per-floor target times from a real Hypixel clear time.
+        // Custom Party Finder (/pf).
+        Modules.loadHere("lfg");
+        // Auto Accept Invites, after PartyTracker, whose party it reads.
+        Modules.loadHere("autoacceptinvites");
+        Modules.loadHere("doorkeys");
+        if (!Modules.installed("doorkeys")) {
+            com.killer560.hub.doorkeys.DungeonKeys.register();   // Door Keys registers it otherwise
+        }
+        Modules.loadHere("clicksound");
+        Modules.loadHere("witherdoors");
+        Modules.loadHere("goldor");
+        Modules.loadHere("trajectories");
+        Modules.loadHere("loadoutkeybinds");
+        Modules.loadHere("abilitykeybinds");
+        Modules.loadHere("p4platform");
+        Modules.loadHere("diorite");
+        Modules.loadHere("chatkeybinds");
+        Modules.loadHere("inventorysearch");
+        Modules.loadHere("autoreclaim");
+        Modules.loadHere("inventorytheme");
+        Modules.loadHere("hideeffects");
+        Modules.loadHere("displayoptions");
+        Modules.loadHere("itemprotect");
+        // Object Hider and Hide Players (one module), at their old place in the boot.
+        Modules.loadHere("objecthider");
+        Modules.loadHere("chattidy");
+        Modules.loadHere("endernodes");
+        Modules.loadHere("collectiontracker");
+        Modules.loadHere("terminals");
+        Modules.loadHere("itembrowser");
+        Modules.loadHere("i4sensors");
+        com.killer560.hub.livemap.LiveMapFeature.register();
+        Modules.loadHere("livemap");
+        Modules.loadHere("runstats");
+        Modules.loadHere("secretwaypoints");
+        Modules.loadHere("etherwarp");
+        Modules.loadHere("autosuperboom");
+        com.killer560.hub.interop.ModConflictWarnings.register();
+        Modules.loadHere("bestfriends");
+        Modules.loadHere("friendslist");
+        Modules.loadHere("petwheel");
+        Modules.loadHere("trading");
+        Modules.loadHere("reforge");
+        Modules.at("etherwarp", "hud");
+        Modules.loadHere("invsort");
+        Modules.loadHere("autosell");
+        Modules.loadHere("autocorrect");
+        Modules.at("terminals", "extras");
+        Modules.loadHere("imagepreview");
+        Modules.loadHere("gfs");
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            com.killer560.hub.zpew.ZeroPingEtherwarp.register();
+            Modules.loadHere("streamer");
+            Modules.loadHere("blink");
+            com.killer560.hub.leftclickew.LeftClickEtherwarp.register();
+        }
+        Modules.loadHere("harp");
+        Modules.loadHere("autoanvil");
+
+        // Two back-to-back END handlers as one listener, same order, each still guarded under its own name.
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.endAll(
+                new String[]{"ModBoot.checkHudEditKeybind", "SweatMode.tick"},
+                ModBoot::checkHudEditKeybind,
+                c -> com.killer560.hub.util.SweatMode.tick()));
+
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
+            // /bugreport and /logreport open the bug report screen, as "/killer560 bugreport" does; text after them
+            // goes in its Title box.
+            for (String n : new String[] {"bugreport", "logreport"}) {
+                dispatcher.register(ClientCommands.literal(n)
+                        .executes(context -> com.killer560.hub.bugreport.BugReportFeature.generate())
+                        .then(ClientCommands.argument("note", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                .executes(context -> com.killer560.hub.bugreport.BugReportFeature.generate(
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(context, "note")))));
+            }
+        });
+        Modules.loadHere("commandprefix");
+
+        // /online: the Discord /online counts (players per island) in a screen.
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+                dispatcher.register(ClientCommands.literal("online").executes(context -> {
+                    Minecraft client = Minecraft.getInstance();
+                    client.execute(() -> client.setScreenAndShow(new com.killer560.hub.onlinecount.OnlineScreen(McCompat.screen(client))));
+                    return 1;
+                })));
+
+        Modules.loadHere("translate");
         // Modules last: their registration order is Fabric's entrypoint order, after every feature (docs/MODULES.md).
         Modules.loadEntrypoints();
         com.killer560.hub.util.BootTimer.end();
+    }
+
+    private static void checkHudEditKeybind(Minecraft client) {
+        ModScreen.checkOpenKey(client);
+        int code = HudConfig.getInstance().getEditKeyCode();
+        if (code == com.killer560.hub.util.KeyUtil.NONE || client.getWindow() == null) {
+            editKeyWasDown = false;
+            return;
+        }
+        boolean down = com.killer560.hub.util.KeyUtil.isKeyDown(client.getWindow(), code);
+        // Works over any screen except while typing. Opened over a container, the editor draws that container behind
+        // its boxes and Esc goes back to it, so its overlays are placed in context. The key is read raw every tick,
+        // so a letter typed into a text box must not count: util/TypingDetector.
+        Screen open = McCompat.screen(client);
+        // Typing on the previous tick counts too: a key press reaches the screen before this end-of-tick poll, so the
+        // press that ends a "Press any key..." capture (or submits a text box) already finds it over.
+        boolean typing = com.killer560.hub.util.TypingDetector.isTyping(client);
+        boolean typedLastTick = editKeyTypingLastTick;
+        editKeyTypingLastTick = typing;
+        if (down && !editKeyWasDown && !(open instanceof HudEditorScreen) && !typing && !typedLastTick
+                // Not with an item on the cursor: leaving a container screen drops it client-side.
+                && !(open instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> c
+                        && !c.getMenu().getCarried().isEmpty())
+                // Not at the main menu: the editor places the live HUD over the game.
+                && client.level != null) {
+            McCompat.setScreen(client, new HudEditorScreen(open));
+        }
+        editKeyWasDown = down;
     }
 }

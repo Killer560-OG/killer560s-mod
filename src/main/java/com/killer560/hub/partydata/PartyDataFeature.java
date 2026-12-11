@@ -201,10 +201,12 @@ public final class PartyDataFeature {
         return inPartyRoom();
     }
 
+    private static final boolean MELODY = com.killer560.hub.modules.Modules.installed("melody");
+
     /** Team Melody shares by default whatever the other sharing settings say (killer560, 2026-11-01: "by default make sure
      *  it shares no matter what setting on or off"): only its own Share My Progress (on by default) and a party room. */
     private static boolean melodyPublishActive() {
-        return com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress() && inPartyRoom();
+        return MELODY && com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress() && inPartyRoom();
     }
 
     private static boolean inPartyRoom() { return RelayClient.isConnected() && RelayClient.room().startsWith("party:"); }
@@ -302,7 +304,7 @@ public final class PartyDataFeature {
         // open terminal, gated by its own "Share My Progress" toggle on top of this feature's master one -
         // unlike every other fact above, sharing your live terminal clicks is more exposing than passive
         // room/door/flag data, so it gets its own opt-in rather than riding the master toggle alone.
-        if (com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()) {
+        if (MELODY && com.killer560.hub.melody.MelodyHudConfig.getInstance().isShareProgress()) {
             com.killer560.hub.melody.MelodyTrackerFeature.SelfMelody self =
                     com.killer560.hub.melody.MelodyTrackerFeature.selfSnapshot();
             if (self != null) {
@@ -324,7 +326,7 @@ public final class PartyDataFeature {
             }
             // Finished (2026-11-01): teammates show 100% instead of the last row forever. The id carries the finish time, so a
             // second Melody in the same run is a new fact.
-            long doneAt = com.killer560.hub.melody.MelodyTrackerFeature.selfDoneAtMs();
+            long doneAt = MELODY ? com.killer560.hub.melody.MelodyTrackerFeature.selfDoneAtMs() : 0L;
             if (doneAt > 0 && System.currentTimeMillis() - doneAt <= com.killer560.hub.bridge.MelodyIntel.STALE_MS) {
                 out.add(new SelfFact(KEY_MELODY, "melody:done:" + doneAt, PartyDataProtocol.melodyPayload(
                         com.killer560.hub.bridge.BridgeTables.MELODY_TYPE_DONE, 0)));

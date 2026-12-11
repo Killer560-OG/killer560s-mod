@@ -14,7 +14,6 @@ import com.killer560.hub.util.BodyAim;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.witherdoors.WitherDoorsFeature;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
@@ -161,7 +160,7 @@ public final class GreenRoomStart {
             return;
         }
         LocalPlayer p = client.player;
-        if (p == null || client.level == null || !armed() || WitherDoorsFeature.runStarted() || DungeonModel.isInBoss()) {
+        if (p == null || client.level == null || !armed() || com.killer560.hub.autoclear.ClearHooks.runStarted() || DungeonModel.isInBoss()) {
             end(p, armed() ? "the run started" : "switched off");
             return;
         }

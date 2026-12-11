@@ -3,7 +3,7 @@ package com.killer560.hub.invsort;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.invwalk.InventoryWalkFeature;
+import com.killer560.hub.util.AutoHooks;
 import com.killer560.hub.itemprotect.ItemProtect;
 import com.killer560.hub.itemprotect.ItemProtectConfig;
 import com.killer560.hub.modules.Activities;
@@ -41,7 +41,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>
  * <b>GrimAC</b>: MultiActionsC flags a container click while the server's last input has a movement key, sprint or sneak
  * (docs/LESSONS-AUTOMATION.md), so every movement key and sneak is held off from the first tick and no click goes out until
- * the input that LEFT the connection is still ({@link InventoryWalkFeature#serverHasStillInput}).
+ * the input that LEFT the connection is still ({@link AutoHooks#serverStill}).
  * <p>
  * <b>Storage mode</b> ({@link InvSortStorage}) runs first when the layout has it on. The run stops cleanly when the
  * inventory closes, on a world change, another screen, or the CONTENTS changing (the multiset of items, cursor included,
@@ -485,7 +485,7 @@ public final class InventorySorterExecutor {
             waitTicks--;
             return false;
         }
-        if (!InventoryWalkFeature.serverHasStillInput()) {
+        if (!AutoHooks.serverStill.getAsBoolean()) {
             if (++stillWait > STILL_TIMEOUT_TICKS) {
                 stop("you kept moving - the server never saw you stand still");
             }

@@ -133,7 +133,7 @@ public final class SlotBindsConfig {
 
     /** The active layout, or null when none is set or it no longer exists. */
     private InventoryLayout layout() {
-        return activeLayout == null ? null : InventoryLayoutStore.getInstance().get(activeLayout);
+        return activeLayout == null || !com.killer560.hub.modules.Modules.installed("invsort") ? null : InventoryLayoutStore.getInstance().get(activeLayout);
     }
 
     public String getActiveLayout() { return layout() == null ? null : layout().name(); }

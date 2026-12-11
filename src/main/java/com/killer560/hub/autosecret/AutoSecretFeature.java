@@ -1325,7 +1325,7 @@ public final class AutoSecretFeature {
 
     private static String keyName(KeyMapping mapping) {
         try {
-            return ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey()
+            return ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey()
                     .getDisplayName().getString();
         } catch (Throwable t) {
             return "a movement key";
@@ -1335,7 +1335,7 @@ public final class AutoSecretFeature {
     private static boolean physicallyDown(Minecraft client, KeyMapping mapping) {
         try {
             com.mojang.blaze3d.platform.InputConstants.Key key =
-                    ((com.killer560.hub.autoroutes.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey();
+                    ((com.killer560.hub.util.mixin.KeyMappingKeyAccessor) (Object) mapping).killer560smod$getKey();
             if (!com.killer560.hub.compat.McInput.isKeyboard(key) || client.getWindow() == null) {
                 return false;
             }

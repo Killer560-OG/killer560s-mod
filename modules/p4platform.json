@@ -1,0 +1,25 @@
+{
+  "id": "p4platform",
+  "name": "P4 Platform Highlight",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Dungeons",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "p4platform"
+    ],
+    "classes": [
+      "gui/tab/P4PlatformHighlightTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/p4platform/**"
+  ],
+  "entry": "com.killer560.hub.p4platform.P4PlatformModule",
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ]
+}

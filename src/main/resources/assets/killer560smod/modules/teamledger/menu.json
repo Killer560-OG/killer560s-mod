@@ -1,0 +1,7 @@
+{
+ "blurbs": {},
+ "tooltips": {
+  "teammate ledger": "When someone joins your dungeon group from Party Finder, or when you type /teammate NAME, a chat line says what your own saved runs show about them: runs together, average finish time on the floor you played most together, deaths and what killed them most, and runs that did not finish. It reads only your Dungeon Run Summary history (the runs it keeps), records nothing new and sends nothing anywhere.",
+  "teammate ledger/show on party finder join": "Prints the line on its own when a Party Finder join message appears. Off leaves only the /teammate command."
+ }
+}
