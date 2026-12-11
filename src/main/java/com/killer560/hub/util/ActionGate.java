@@ -441,6 +441,9 @@ public final class ActionGate {
     /** The client tick count, advanced at the start of every client tick ({@link #onClientTick}). */
     public static long currentTick() { return tick; }
 
+    /** The actor that holds this tick (1 + its ordinal), 0 for none: bug report event log. */
+    public static int claimantIdNow() { return claimant != null && claimedTick == tick ? claimant.ordinal() + 1 : 0; }
+
     /** His own press of {@code key} waiting for this tick's handleKeybinds, after every START_CLIENT_TICK actor. */
     public static boolean hisClickQueued(net.minecraft.client.KeyMapping key) {
         return key instanceof com.killer560.hub.util.mixin.ZpewKeyMappingAccessor k && k.killer560smod$getClickCount() > 0;
@@ -776,6 +779,7 @@ public final class ActionGate {
         lastActionNanos = now;
         spacingNanos = rollSpacing();
         YIELD_STREAK[actor.ordinal()] = 0;
+        EventRing.rec(EventRing.K_ACT, actor.ordinal() + 1, 0, 0, 0, 0);
         if (actor.kind == Kind.WORLD) {
             lastWorldTick = tick;
             lastWorldActor = actor;
@@ -836,6 +840,7 @@ public final class ActionGate {
             LAST_LOG_REASON[i] = reason;
             LAST_LOG_MS[i] = now;
             LOGGER.debug("[ActionGate] {} held back: {}.", actor, reason);
+            EventRing.rec(EventRing.K_DENY, actor.ordinal() + 1, EventRing.str(reason), 0, 0, 0);
         }
         return false;
     }

@@ -313,6 +313,8 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("harp");
         Modules.loadHere("autoanvil");
 
+        ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("EventLog.tick", com.killer560.hub.bugreport.EventLog::tick));
+
         // Two back-to-back END handlers as one listener, same order, each still guarded under its own name.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.endAll(
                 new String[]{"ModBoot.checkHudEditKeybind", "SweatMode.tick"},

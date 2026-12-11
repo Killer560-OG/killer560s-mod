@@ -18,6 +18,7 @@ public final class BugReportConfig {
     private static BugReportConfig instance;
 
     private boolean includeLog = true;
+    private boolean recordEvents = true;
 
     private BugReportConfig() {
     }
@@ -39,6 +40,7 @@ public final class BugReportConfig {
             JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
             BugReportConfig cfg = new BugReportConfig();
             cfg.includeLog = ConfigJson.getBool(obj, "includeLog", true);
+            cfg.recordEvents = ConfigJson.getBool(obj, "recordEvents", true);
             instance = cfg;
         } catch (Exception e) {
             instance = new BugReportConfig();
@@ -48,7 +50,18 @@ public final class BugReportConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("includeLog", includeLog);
+        obj.addProperty("recordEvents", recordEvents);
         ConfigJson.write(CONFIG_PATH, obj);
+    }
+
+    /** Whether the event recorder ({@link EventLog}) keeps its in-memory history for bug reports (default on; memory only). */
+    public boolean isRecordEvents() {
+        return recordEvents;
+    }
+
+    public void setRecordEvents(boolean on) {
+        recordEvents = on;
+        EventLog.apply(on);
     }
 
     public boolean isIncludeLog() {

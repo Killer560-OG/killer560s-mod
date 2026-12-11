@@ -114,6 +114,7 @@ public final class BugReportFeature {
             "note.txt - your title and description",
             "report.txt - mod, Minecraft, loader, Java and OS versions, memory, which jar, every loaded mod",
             "mod-log.txt - the mod's own recent log lines (kept in memory, never other players' chat)",
+            "events.txt - the event log: positions, clicks sent, server corrections, block answers, containers, rooms, settings changed, party data traffic, lag (kept in memory)",
             "logs/latest.log - the game log",
             "automation.txt - dungeon floor and phase, ping, server TPS, server corrections, sim and automation state",
             "features-on.txt - every feature you have switched on",
@@ -245,6 +246,7 @@ public final class BugReportFeature {
         files.putAll(snapshot);
         files.put("features-on.txt", String.join("\n", com.killer560.hub.banreport.BanReportFeature.featuresOn()) + "\n");
         files.put("mod-log.txt", modLog(self, selfUuid));
+        files.put("events.txt", eventLog(self, selfUuid));
         if (fillerForTest != null) {
             files.put("filler.txt", fillerForTest);
         }
@@ -331,6 +333,16 @@ public final class BugReportFeature {
         }
         return sb.toString();
     }
+
+    /** The event recorder's history ({@link com.killer560.hub.util.EventRing}), free-text lines scrubbed like the mod log. */
+    private static String eventLog(String self, String selfUuid) {
+        Set<String> names = com.killer560.hub.banreport.BanReportFeature.otherNames(self);
+        return com.killer560.hub.util.EventRing.render(EVENT_CHARS,
+                line -> com.killer560.hub.banreport.BanReportFeature.scrub(redactLogLine(line), self, selfUuid, names));
+    }
+
+    /** Most characters of events.txt; the oldest events are left out first and the file says how many. */
+    private static final int EVENT_CHARS = 12_000_000;
 
     private static Path writeZip(java.util.Map<String, String> files) throws Exception {
         Path bugReportsDir = ModPaths.config("bug-reports");

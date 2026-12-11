@@ -385,10 +385,13 @@ public final class PartyDataFeature {
         if (rank == 0) {
             QUEUE.removeIf(p -> KEY_LOOP.equals(p.get("key").getAsString()));
         } else if (QUEUE.size() >= (rank == 1 ? 2 * MAX_QUEUE : MAX_QUEUE)) {
+            com.killer560.hub.util.EventRing.party(2, key, QUEUE.size(), 0);
             return false;
         }
         JsonObject packet = new JsonObject();
         packet.addProperty("key", key);
+        packet.addProperty("at", System.currentTimeMillis());
+        com.killer560.hub.util.EventRing.party(0, key, QUEUE.size() + 1, 0);
         packet.add("payload", payload);
         int at = QUEUE.size();
         while (at > 0 && rank(QUEUE.get(at - 1).get("key").getAsString()) > rank) {
@@ -419,6 +422,7 @@ public final class PartyDataFeature {
             }
             JsonElement payload = packet.get("payload");
             if (RelayClient.sendData(key, payload)) {
+                com.killer560.hub.util.EventRing.party(1, key, QUEUE.size(), System.currentTimeMillis() - packet.get("at").getAsLong());
                 tokens -= 1.0;
                 count(PACKETS_OUT, key);
             } else {
@@ -447,6 +451,7 @@ public final class PartyDataFeature {
     }
 
     private static void handleData(String from, String key, JsonElement value) {
+        com.killer560.hub.util.EventRing.party(3, key, 0, 0);
         InteropConfig cfg = InteropConfig.getInstance();
         // Team Melody is received whatever the relay data switches say, like it is sent (2026-11-01).
         boolean melody = PartyDataProtocol.KEY_MELODY.equals(key);

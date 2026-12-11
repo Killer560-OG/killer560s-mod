@@ -66,6 +66,7 @@ public final class ServerCorrections {
 
     private static void say(String feature, String logText, String chatText) {
         lastReport = java.time.LocalTime.now().withNano(0) + " " + feature + ": " + logText;
+        EventRing.rec(EventRing.K_CORR, EventRing.str(feature), EventRing.text(logText), 0, 0, 0);
         int folded;
         synchronized (ServerCorrections.class) {
             reports++;
@@ -102,6 +103,7 @@ public final class ServerCorrections {
     public static void noteServerMove(double dx, double dy, double dz) {
         lastMoveDistance = Math.sqrt(dx * dx + dy * dy + dz * dz);
         packetCount++;
+        com.killer560.hub.bugreport.EventLog.onServerMove(dx, dy, dz);
     }
 
     private static volatile float lastRotationChange;

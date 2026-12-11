@@ -97,8 +97,8 @@ public final class BugReportScreen extends Screen implements MenuThemedScreen {
         addRenderableWidget(descBox);
         titleBox.onEnter(() -> setFocused(descBox));
 
-        int bw = Math.min(130, (w - 2 * 8) / 3);
-        int cx = panelX + panelW / 2;
+        int bw = Math.min(110, (w - 3 * 8) / 4);
+        int cx = panelX + panelW / 2 - (bw + 8) / 2;
         save = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Save"), b -> start(false))
                 .bounds(cx - bw / 2 - 8 - bw, buttonY, bw, 20).build());
         save.setTooltip(Tooltip.create(Component.literal("Saves the zip in your bug-reports folder and opens it, so you can "
@@ -109,6 +109,15 @@ public final class BugReportScreen extends Screen implements MenuThemedScreen {
                 + "Discord's bug report forum under your Minecraft name.")));
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Close"), b -> onClose())
                 .bounds(cx + bw / 2 + 8, buttonY, bw, 20).build());
+        BugReportConfig cfg = BugReportConfig.getInstance();
+        SettingsButtonWidget rec = addRenderableWidget(SettingsButtonWidget.builder(eventLabel(cfg), b -> {
+            cfg.setRecordEvents(!cfg.isRecordEvents());
+            cfg.save();
+            b.setMessage(eventLabel(cfg));
+        }).bounds(cx + bw / 2 + 8 + bw + 8, buttonY, bw, 20).build());
+        rec.setTooltip(Tooltip.create(Component.literal("Keeps the last hour of what the mod and the game did (positions, clicks "
+                + "sent, server corrections, settings changed, lag) in memory only, so a report made after a run can show it. "
+                + "Leaves your PC only when you send a report. Off: nothing is recorded and the memory (8 MB) is freed.")));
         if (BugReportFeature.running()) { // a send started earlier (screen closed meanwhile) is still going
             busy = true;
             setStatus(BugReportFeature.statusNow(), MenuStyle.DIM);
@@ -116,6 +125,10 @@ public final class BugReportScreen extends Screen implements MenuThemedScreen {
         save.active = post.active = !busy;
         McInput.textInputWhileOpen(this);
         setInitialFocus(titleText.isEmpty() ? titleBox : descBox);
+    }
+
+    private static Component eventLabel(BugReportConfig cfg) {
+        return Component.literal("Event Log: " + (cfg.isRecordEvents() ? "ON" : "OFF"));
     }
 
     private void start(boolean andPost) {

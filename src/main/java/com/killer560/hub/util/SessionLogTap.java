@@ -8,8 +8,9 @@ import java.util.Set;
 
 /**
  * The session's mod log kept in memory: the INFO, WARN and ERROR lines of the mod's own loggers since the game started, the
- * newest {@value #MAX_LINES} of them and at most {@value #MAX_CHARS} characters. {@link ModLog} tees every logger here, always
- * (a release jar drops INFO and WARN from latest.log). Nothing is written to disk or sent anywhere from here: only a bug report the player makes ({@code bugreport/}, its
+ * newest {@value #MAX_LINES} of them and at most {@value #MAX_CHARS} characters, an exception with its top stack frames. {@link ModLog} tees every logger here, always
+ * (bugreportmenu-1122: a release jar drops INFO and WARN from latest.log, so a bug report had almost nothing from the mod).
+ * Nothing is written to disk or sent anywhere from here: only a bug report the player makes ({@code bugreport/}, its
  * mod-log.txt) or a ban report while Auto Report Bans is ON ({@code banreport/BanReportFeature}) reads it.
  *
  * <p>Pure Java, no Minecraft class, because ModLog is loaded long before the game.
@@ -19,10 +20,10 @@ import java.util.Set;
  */
 public final class SessionLogTap {
 
-    public static final int MAX_LINES = 4000;
-    public static final int MAX_LINE_CHARS = 600;
-    /** About 1.5 MB of text at worst, whatever the line lengths. */
-    public static final int MAX_CHARS = 1_500_000;
+    public static final int MAX_LINES = 16000;
+    public static final int MAX_LINE_CHARS = 900;
+    /** About 3 MB of text at worst, whatever the line lengths. */
+    public static final int MAX_CHARS = 3_000_000;
 
     /** Never kept: their lines quote other players' chat, names or messages. */
     static final Set<String> SKIP = Set.of(
@@ -49,6 +50,13 @@ public final class SessionLogTap {
         String text = message == null ? "" : message.replace('\r', ' ').replace('\n', ' ');
         if (thrown != null) {
             text += " | " + thrown.getClass().getName() + ": " + thrown.getMessage();
+            StackTraceElement[] st = thrown.getStackTrace();
+            for (int i = 0; i < Math.min(st.length, 8); i++) {
+                text += " <- " + (st[i].getClassName().startsWith("com.killer560.hub.") ? st[i].getClassName().substring(18) : st[i].getClassName()) + "." + st[i].getMethodName() + ":" + st[i].getLineNumber();
+            }
+            if (thrown.getCause() != null) {
+                text += " | caused by " + thrown.getCause().getClass().getName() + ": " + thrown.getCause().getMessage();
+            }
         }
         if (text.length() > MAX_LINE_CHARS) {
             text = text.substring(0, MAX_LINE_CHARS) + "...";

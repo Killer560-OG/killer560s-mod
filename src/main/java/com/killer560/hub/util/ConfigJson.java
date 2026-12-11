@@ -155,6 +155,7 @@ public final class ConfigJson {
 
     /** Writes the object pretty-printed, creating the folder first; a failure is ignored. */
     public static void write(java.nio.file.Path file, JsonObject obj) {
+        com.killer560.hub.bugreport.EventLog.configSaved(file, obj);
         try {
             java.nio.file.Files.createDirectories(file.getParent());
             java.nio.file.Files.writeString(file, PRETTY.toJson(obj), java.nio.charset.StandardCharsets.UTF_8);
