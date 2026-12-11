@@ -1788,8 +1788,15 @@ public final class SimonSaysFeature {
             applyMomentumStep(player, currentYaw, currentPitch, stepYaw, stepPitch, dtTicks);
             return;
         }
-        player.setYRot(currentYaw + stepYaw);
-        player.setXRot(Mth.clamp(currentPitch + stepPitch, -90f, 90f));
+        turnTo(player, currentYaw, currentPitch, currentYaw + stepYaw, currentPitch + stepPitch);
+    }
+
+    /** Sets the look of a smooth Rotate-mode turn, rounded to Fingerprint Scramble's fake sensitivity step when that is on. */
+    private static void turnTo(net.minecraft.client.player.LocalPlayer player, float curYaw, float curPitch,
+                               float wantYaw, float wantPitch) {
+        float[] r = com.killer560.hub.privacy.LookDither.humanized(curYaw, curPitch, wantYaw, wantPitch);
+        player.setYRot(r[0]);
+        player.setXRot(Mth.clamp(r[1], -90f, 90f));
     }
 
     /** 0 (off) to 1: the Momentum setting, only while Rotate mode is what is aiming. */
@@ -1811,8 +1818,7 @@ public final class SimonSaysFeature {
             momentumVelYaw = stepYaw / (float) dtTicks;
             momentumVelPitch = stepPitch / (float) dtTicks;
         }
-        player.setYRot(currentYaw + stepYaw);
-        player.setXRot(Mth.clamp(currentPitch + stepPitch, -90f, 90f));
+        turnTo(player, currentYaw, currentPitch, currentYaw + stepYaw, currentPitch + stepPitch);
     }
 
     /** With Momentum on, a click needs the crosshair ON the button face, inside {@link #MOMENTUM_FACE_FRACTION} of it
@@ -1844,8 +1850,7 @@ public final class SimonSaysFeature {
         float yawDelta = Mth.wrapDegrees(to[0] - currentYaw);
         float pitchDelta = Mth.wrapDegrees(to[1] - currentPitch);
         float frameSmoothing = 1f - (float) Math.pow(1.0 - STIM_SMOOTHING, dtTicks);
-        player.setYRot(currentYaw + yawDelta * frameSmoothing);
-        player.setXRot(Mth.clamp(currentPitch + pitchDelta * frameSmoothing, -90f, 90f));
+        turnTo(player, currentYaw, currentPitch, currentYaw + yawDelta * frameSmoothing, currentPitch + pitchDelta * frameSmoothing);
         if (Math.abs(yawDelta) < STIM_ON_TARGET_DEG && Math.abs(pitchDelta) < STIM_ON_TARGET_DEG) {
             stimDwellTicks += (float) dtTicks;
             if (stimDwellTicks >= STIM_DWELL_TICKS) {
@@ -1934,8 +1939,7 @@ public final class SimonSaysFeature {
         if (momentumOn) {
             applyMomentumStep(player, currentYaw, currentPitch, yawDelta * frameSmoothing, pitchDelta * frameSmoothing, dtTicks);
         } else {
-            player.setYRot(currentYaw + yawDelta * frameSmoothing);
-            player.setXRot(Mth.clamp(currentPitch + pitchDelta * frameSmoothing, -90f, 90f));
+            turnTo(player, currentYaw, currentPitch, currentYaw + yawDelta * frameSmoothing, currentPitch + pitchDelta * frameSmoothing);
         }
 
         // Fires only when the raycast confirms the block AND the delta is within 1.5 degrees (not at an edge); residual overshoot under 0.3 degrees counts as gone (the decay tail is long).
@@ -2098,8 +2102,7 @@ public final class SimonSaysFeature {
         float pitchDelta = Mth.wrapDegrees(rawTargetPitch + swayPitch - currentPitch);
         float perTickSmoothing = stillCatchingUp ? 0.35f : 0.08f;
         float frameSmoothing = 1f - (float) Math.pow(1.0 - perTickSmoothing, dtTicks);
-        player.setYRot(currentYaw + yawDelta * frameSmoothing);
-        player.setXRot(Mth.clamp(currentPitch + pitchDelta * frameSmoothing, -90f, 90f));
+        turnTo(player, currentYaw, currentPitch, currentYaw + yawDelta * frameSmoothing, currentPitch + pitchDelta * frameSmoothing);
     }
 
     /** A stone button is a thin box flush against its wall, so aim at its real shape's center, not the full block's. */

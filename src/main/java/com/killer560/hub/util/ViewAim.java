@@ -57,7 +57,12 @@ public final class ViewAim {
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> {
             try {
                 if (aimOwner != null && !routeRunning()) {
-                    engine.frame();
+                    com.killer560.hub.privacy.LookDither.humanizing = true;
+                    try {
+                        engine.frame();
+                    } finally {
+                        com.killer560.hub.privacy.LookDither.humanizing = false;
+                    }
                 }
             } catch (RuntimeException e) {
                 LOGGER.error("[ViewAim] aim frame failed", e);

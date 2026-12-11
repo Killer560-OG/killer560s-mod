@@ -252,6 +252,11 @@ public final class RouteRotation {
         if (newPitch == Mth.clamp(targetPitch, -90f, 90f) && overshootPitch == 0f && feintPitch == 0f) {
             curve = false;
         }
+        if (com.killer560.hub.privacy.LookDither.humanizing) {
+            float[] r = com.killer560.hub.privacy.LookDither.humanized(currentYaw, currentPitch, newYaw, newPitch);
+            newYaw = r[0];
+            newPitch = r[1];
+        }
         player.setYRot(newYaw);
         player.setYHeadRot(newYaw);
         player.setXRot(newPitch);

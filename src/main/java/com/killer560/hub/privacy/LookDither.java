@@ -17,6 +17,11 @@ public final class LookDither {
     private static double fake = -1;
     private static double carryYaw;
     private static double carryPitch;
+    /** True while ViewAim's eased turn runs: the only RouteRotation turns that are rounded. */
+    public static boolean humanizing;
+    /** Remainders of {@link #humanized} turns, in degrees. */
+    private static double hCarryYaw;
+    private static double hCarryPitch;
     /** The fake step of the current turn. */
     private static double g = 1;
 
@@ -27,6 +32,8 @@ public final class LookDither {
         fake = -1;
         carryYaw = 0;
         carryPitch = 0;
+        hCarryYaw = 0;
+        hCarryPitch = 0;
     }
 
     /** Vanilla's turn per mouse count at sensitivity {@code s}. */
@@ -37,11 +44,13 @@ public final class LookDither {
 
     /** True when this mouse turn is to be rounded (then call {@link #yaw} and {@link #pitch}). Render thread. */
     public static boolean on() {
-        if (!BuildVariant.CHEAT_FEATURES_ENABLED || !Fingerprint.active()) {
-            return false;
-        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.smoothCamera || mc.player == null || mc.player.isScoping()) {
+        return mc.player != null && !mc.options.smoothCamera && !mc.player.isScoping() && pickStep(mc);
+    }
+
+    /** Picks the session's fake step; true when it applies (cheat build, Fingerprint on, fake finer than the real one). */
+    private static boolean pickStep(Minecraft mc) {
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED || !Fingerprint.active()) {
             return false;
         }
         double real = mc.options.sensitivity().get();
@@ -64,6 +73,25 @@ public final class LookDither {
         }
         g = step(fake);
         return true;
+    }
+
+    /**
+     * A humanized own turn (Simon Says' Rotate mode, the eased ViewAim turns) from {@code cur} to {@code want}, each
+     * axis rounded to the fake step with the remainder carried; unchanged when Fingerprint Scramble is off. Never
+     * applied to No Rotate or snap turns. Yaw stays a delta on the running value (never wrapped); pitch is clamped.
+     */
+    public static float[] humanized(float curYaw, float curPitch, float wantYaw, float wantPitch) {
+        if (!pickStep(Minecraft.getInstance())) {
+            return new float[] {wantYaw, wantPitch};
+        }
+        double s = step(fake) * 0.15;
+        double dy = wantYaw - curYaw + hCarryYaw;
+        double dp = wantPitch - curPitch + hCarryPitch;
+        double oy = Math.rint(dy / s) * s;
+        double op = Math.rint(dp / s) * s;
+        hCarryYaw = dy - oy;
+        hCarryPitch = dp - op;
+        return new float[] {(float) (curYaw + oy), (float) Math.max(-90, Math.min(90, curPitch + op))};
     }
 
     public static double yaw(double d) {
