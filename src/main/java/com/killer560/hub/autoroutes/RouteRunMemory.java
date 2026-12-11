@@ -272,7 +272,7 @@ public final class RouteRunMemory {
                 p.x, p.y, p.z);
     }
 
-    /** A bat / crypt node timed out (or was skipped): never fired again this run, and Auto Secret never goes back for it. */
+    /** A node Auto Secret never goes back for this run; a bat or crypt node (timed out, skipped) is not fired again either. */
     public static void markGivenUp(String room, String nodeKey) {
         check();
         if (givenUpNodes.size() < 512 && givenUpNodes.add(nodeKey) && room != null) {
@@ -286,7 +286,7 @@ public final class RouteRunMemory {
         return givenUpNodes.contains(nodeKey);
     }
 
-    /** Whether the route gave up on a bat or crypt in {@code room} this run. */
+    /** Whether the route gave up on a node in {@code room} this run. */
     public static boolean givenUpIn(String room) {
         check();
         return room != null && givenUpRooms.contains(room);
@@ -350,7 +350,7 @@ public final class RouteRunMemory {
         return out;
     }
 
-    /** Nodes of {@code route} given up on this run (each a bat or crypt it will not go back for). */
+    /** Nodes of {@code route} given up on this run. */
     public static int givenUpCount(Route route) {
         check();
         int n = 0;

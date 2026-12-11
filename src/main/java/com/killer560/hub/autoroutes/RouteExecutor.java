@@ -1023,6 +1023,14 @@ public final class RouteExecutor {
         return stopReason;
     }
 
+    /** Auto Secret is leaving the route at this node because it cannot be done: no auto goes back for it this run. */
+    public static void giveUpActiveNode() {
+        RouteNode node = activeNode();
+        if (node != null && route != null) {
+            RouteRunMemory.markGivenUp(route.roomName(), RouteRunMemory.nodeKey(route, node));
+        }
+    }
+
     /** The node currently being performed / walked toward, for the renderer's active highlight. */
     static RouteNode activeNode() {
         if (!running) {

@@ -598,6 +598,10 @@ public final class AutoClearFeature {
     static final int HOP_STALE_ANSWER_TICKS = 6;
     private static boolean hopRefused = false;
     private static int hopRefusalFrom = 0;
+    /** The last refused hop: the server can say "blocks in the way" and still move him along it. */
+    private static Vec3 refusedFrom = null;
+    private static Vec3 refusedLook = null;
+    private static long refusedTick = Long.MIN_VALUE / 2;
     /** Hops the server refused and Auto Clear ended on that line. For the testkit. */
     private static int hopsRefused = 0;
 
@@ -1114,6 +1118,9 @@ public final class AutoClearFeature {
                 // four times and the target died to the first Implosion, yet the use stayed held to HOP_TIMEOUT_TICKS.
                 releaseUse(client);
                 hopsRefused++;
+                refusedFrom = hopStart;
+                refusedLook = hopLook;
+                refusedTick = ClearExecutor.clientTick();
                 hopsOffFor = targetDead ? hopsOffFor : targetId;
                 LOGGER.info("[AutoClear] the Hyperion hop toward {} ended after {} tick(s): the server refused it (blocks in "
                         + "the way){}", targetName, hopTicks, targetDead ? ", its target is dead" : " - etherwarping to it instead");
@@ -1314,8 +1321,11 @@ public final class AutoClearFeature {
                 return false;
             }
         }
-        if (travelStarted && doorTarget >= 0 && !failed) {
-            doorTripDone = doorTarget;   // the map took him as close to the door as it goes
+        if (travelStarted && !failed) {
+            pathFailures = 0;   // only failures in a row give a room or a door up
+            if (doorTarget >= 0) {
+                doorTripDone = doorTarget;   // the map took him as close to the door as it goes
+            }
         }
         travelStarted = false;
         return true;
@@ -1362,6 +1372,7 @@ public final class AutoClearFeature {
         if (room >= 0 && AutoClearTargets.isCleared(layout, room) && !princeHolds(client, layout, room)) {
             countTargetKill(client);
             roomsCleared++;
+            pathFailures = 0;
             RoomClock.end("cleared");
             LOGGER.info("[AutoClear] room cleared: {}{}", roomName, AutoClearTargets.isClearedOnMap(layout, room) ? ""
                     : " (its secret chest was grabbed - killer560's chest rule: " + ChestClearRule.describe() + ")");
@@ -1817,6 +1828,7 @@ public final class AutoClearFeature {
                 + " - going on now; the map's clear is counted when it comes, and the room is picked again if it has not"
                 + " come in {} ticks", roomName, deathsInRoom, leftToBats, PENDING_CLEAR_TICKS);
         RoomClock.end("left at its last death");
+        pathFailures = 0;
         releaseUse(client);
         roomName = null;
         targetId = -1;
@@ -2523,6 +2535,8 @@ public final class AutoClearFeature {
     private static int doorTarget = -1;
     /** The door a trip to its approach spot has finished for: from then on it is clicked from where he stands. */
     private static int doorTripDone = -1;
+    /** The tick this door was last found out of reach after a trip to it (0: never). */
+    private static long doorShortTick = 0L;
     private static boolean saidNoKey = false;
     /** Our last click on the door: its block-click sequence (the server acks it, util/ChestWindows), -1 none waiting. */
     private static int doorClickSeq = -1;
@@ -2669,6 +2683,7 @@ public final class AutoClearFeature {
         if (door != doorTarget) {
             doorTarget = door;
             doorTripDone = -1;
+            doorShortTick = 0L;
             saidNoKey = false;
             doorClickSeq = -1;
             doorAccepted = false;
@@ -2740,7 +2755,7 @@ public final class AutoClearFeature {
             // After a failed etherwarp toward it (a pocket the warp graph cannot leave), walk whenever there is a way on foot.
             if (!walkOffDoor && walkInsteadOfTrip(client, player, stand,
                     feet -> doorInReach(player, feet.add(0, eyeHeight, 0), click), "the wither door", true,
-                    pathFailures > 0)) {
+                    pathFailures > 0 || doorShortTick > 0)) {
                 return;
             }
             action = "etherwarp to the wither door";
@@ -2814,11 +2829,14 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] at wither door {} with no key, and a Wither Key lies in view - going for it", door);
             return;
         }
-        if (!inReach && doorOnly) {
-            // Door Only stands AT the door: a finished trip that left him out of reach is asked again every 2 s.
+        if (!inReach) {
+            // A correction, a mob's knockback or a trip that ended short: go in again, at once and then every 2 s.
             action = "waiting for the door to come into reach";
-            if (now % 40 == 0) {
+            if (now - doorShortTick >= 40) {
+                doorShortTick = now;
                 doorTripDone = -1;
+                LOGGER.info("[AutoClear] wither door {} is {} blocks away, out of reach - going to it again", door,
+                        String.format(Locale.US, "%.1f", Math.sqrt(new AABB(target).distanceToSqr(eye))));
             }
             return;
         }
@@ -2843,13 +2861,6 @@ public final class AutoClearFeature {
             }
         }
         Vec3 aimAt = Vec3.atCenterOf(target);
-        if (!inReach) {
-            // Measured to the block's box, as the server does. Out of reach from where the map leaves him: say so and
-            // stop, rather than clicking at a door the server will never let him reach.
-            stop(String.format(Locale.US, "the wither door is %.1f blocks away, out of reach from where the map put you",
-                    Math.sqrt(new AABB(target).distanceToSqr(eye))));
-            return;
-        }
         // The key's slot and the body's turn on the same tick (WitherDoorOpener's AIM step), the click on the next.
         int keySlot = blood ? -1 : ItemIdentity.findHotbarSlotById(player, "WITHER_KEY");
         boolean swapped = false;
@@ -3763,6 +3774,7 @@ public final class AutoClearFeature {
 
     private static void roomDoneWithoutMap() {
         roomsCleared++;
+        pathFailures = 0;
         RoomClock.end("done without a map");
         LOGGER.info("[AutoClear] room done without a map: {} ({} starred kill(s), none left in sight)", roomName,
                 killsInRoom);
@@ -6898,6 +6910,13 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] position packet {} -> {} {} tick(s) after the cast: the Wither Impact's own teleport"
                     + " along its look, not a correction", before == null ? "?" : fmt(before), fmt(at),
                     ClearExecutor.clientTick() - lastPressTick);
+            return;
+        }
+        if (castOwnTeleport(refusedFrom, refusedLook, at, ClearExecutor.clientTick() - refusedTick)) {
+            refusedFrom = null;
+            castTeleports++;
+            planKey = Long.MIN_VALUE;
+            LOGGER.info("[AutoClear] the refused Hyperion hop moved him after all, to {} - its own landing, not a correction", fmt(at));
             return;
         }
         corrections++;

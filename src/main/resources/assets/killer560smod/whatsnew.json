@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-11",
+  "summary": "Auto Clear no longer turns itself off when a correction or a",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear no longer turns itself off when a correction or a mob knocks you out of reach of a wither door, a refused Hyperion hop that still moves you is no longer called a server correction, and Autopilot no longer keeps going back to a route it had to leave."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-10",
   "summary": "Wither Door highlights now switch the moment you step into t",
   "sections": [

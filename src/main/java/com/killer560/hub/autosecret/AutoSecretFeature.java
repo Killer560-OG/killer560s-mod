@@ -5575,6 +5575,7 @@ public final class AutoSecretFeature {
                 // The node waits for a secret that Secret Aura has in reach but cannot click (no look reaches it): nothing
                 // will change while he stands there, so the run goes on elsewhere instead of standing until Route Stall
                 // (ap-solo293-1122: Solo stood 166 ticks at 293 on Lava Ravine's first node).
+                RouteExecutor.giveUpActiveNode();
                 Activities.stop("autoroutes", "Auto Secret: Secret Aura cannot reach the secret this node waits for");
                 secreted.add(target);
                 LOGGER.info("[AutoSecret] route {}: its secret await cannot be met by Secret Aura from here - moving on",
@@ -5582,6 +5583,7 @@ public final class AutoSecretFeature {
                 say(ModChat.bad("The route in "), ModChat.value(target), ModChat.dim(" waits for a secret out of reach - moving on"));
                 setPhase(Phase.SETTLE);
             } else if (RouteExecutor.aimHoldTicks() > AIM_STUCK_TICKS) {
+                RouteExecutor.giveUpActiveNode();
                 RouteExecutor.stop("Auto Secret: no look from here lands on the warp's block");
                 secreted.add(target);
                 LOGGER.info("[AutoSecret] route {}: a warp has had no landing look for {} ticks - moving on", target, AIM_STUCK_TICKS);
