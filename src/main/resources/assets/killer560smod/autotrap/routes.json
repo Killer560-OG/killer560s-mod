@@ -87,22 +87,25 @@
             ]
           },
           {
-            "type": "WALK",
-            "x": 27.5,
+            "type": "PATH",
+            "x": 27.7,
             "y": 65.0,
-            "z": 14.5,
-            "yaw": 153.220703,
-            "pitch": -29.655224,
+            "z": 14.3,
+            "yaw": 180.0,
+            "pitch": 0.0,
             "at": 0
           },
           {
-            "type": "WALK",
-            "x": 24.5,
+            "type": "PATH",
+            "x": 15.5,
             "y": 69.0,
-            "z": 7.5,
-            "yaw": 122.223145,
-            "pitch": 0.436561,
-            "at": 0
+            "z": 35.0,
+            "yaw": 0.0,
+            "pitch": 0.0,
+            "at": 0,
+            "box": true,
+            "width": 2.4,
+            "length": 1.0
           }
         ],
         "pathNote": "recorded movement - edit the nodes above, not this",

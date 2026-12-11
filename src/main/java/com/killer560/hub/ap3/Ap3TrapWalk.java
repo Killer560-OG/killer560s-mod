@@ -59,6 +59,9 @@ public final class Ap3TrapWalk {
     private static final double SAVED_MAX_SPEED_OFF = 0.15;
     /** Ap3Executor.ALIGN_REACH: an align starts only this close to its point; further out the walk plans again. */
     private static final double ALIGN_REACH = 4.0;
+    private static final int LAND_WAIT_TICKS = 40;
+    /** A warp lands him this close above its block; higher is a fall. */
+    private static final double LAND_GAP = 0.3;
 
     /** A walk's keys only fit the speed they were planned at: this far off (a part of it) it is planned again. */
     private static final double SPEED_FIT = 0.01;
@@ -102,6 +105,10 @@ public final class Ap3TrapWalk {
     /** Re-plans in a row that came back incomplete: each doubles the next one's clock, so a slow PC still gets there. */
     private static int stalls;
     private static boolean firstPlanDone;
+    /** begin() found him falling onto the saved walk's start: nothing is planned until he lands (see tick). */
+    private static boolean landWait;
+    private static Consumer<SavedWalk> refitTo;
+    private static SavedWalk walkSaved;
     private static Ap3RouteMath.RouteState planStart;
     private static Ap3RouteMath.RouteState predicted;
     private static Ap3DiscretePlanner.Model planModel;
@@ -126,13 +133,38 @@ public final class Ap3TrapWalk {
     private static double alignBest;
     private static int alignBestAt;
     private static int rewalks;
+    /** A run-out that would coast to rest further than this beside the doorway's line aligns first. */
+    private static final double EXIT_SIDE = 0.3;
     /** An align that has not come 0.01 closer in this many ticks while a block holds him walks again (at most twice). */
     private static final int STUCK_TICKS = 10;
+    /** With no block: an align that circles the node this long without closing in lets go and coasts to rest. */
+    private static final int CIRCLING_TICKS = 30;
+    private static boolean coasting;
+    /** Ticks at rest in the node with nothing left to press before the align ends there. */
+    private static final int REST_TICKS = 5;
+    private static int restTicks;
     private static final int MAX_REWALKS = 2;
     private static boolean lastSneak;
     /** A saved walk led into by an align onto its start ({@link #endLead}), and the pair's own gate meanwhile. */
     private static SavedWalk lead;
+    /** The second node is a way out, crossed at speed ({@link #begin}'s passThrough). */
+    private static boolean through;
     private static Ap3RoutePlanner.Gate walkGate;
+    /**
+     * The crossings a search goes through in order (TrapPrePlans.crossings: New Trap's pit exit), how many he has run
+     * through, the snapshot of the leg to the next one (read at each search) and of each leg after crossing i (to the next
+     * crossing or the gate, read once), and the pair's bundled walk, whose part past the first crossing a re-plan in the
+     * pit plays on.
+     */
+    private static volatile Ap3RoutePlanner.Gate[] chain;
+    private static volatile int passed;
+    /** A way-out walk ran through its gate's box (the walk ends only then, never short of it). */
+    private static boolean crossedGate;
+    private static volatile Ap3RoutePlanner.Terrain chainIn;
+    private static volatile Ap3RoutePlanner.Terrain[] chainLegs;
+    private static volatile SavedWalk bundled;
+    /** How the last {@link #planVia} went (legs, ticks, ms), for the walk log. */
+    private static volatile String lastVia = "";
 
     public static Phase phase() {
         return phase;
@@ -162,20 +194,40 @@ public final class Ap3TrapWalk {
 
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double half, String what, SavedWalk saved,
                              Consumer<SavedWalk> planned) {
-        begin(client, player, to, half, half, what, saved, planned, null);
+        begin(client, player, to, half, half, what, saved, planned, null, false, null);
     }
 
     /**
      * {@link #begin} with a gate of its own half size per axis (real x and z). {@code refit} receives a walk planned
-     * from where he stands when {@code saved} does not carry from there ({@link #strays}).
+     * from where he stands when {@code saved} does not carry from there ({@link #strays}). {@code passThrough}: the
+     * second node is a way OUT of the room (New Trap's pit exit past the door), so the walk crosses its box at speed and
+     * no align stops him. {@code viaReal}: crossings ({x, y, z, half x, half z} each, or null) a search goes through one
+     * leg each.
      */
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
-                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
+                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit,
+                             boolean passThrough, double[][] viaReal) {
         double half = Math.max(halfX, halfZ);
         cancel(null);
+        Ap3RoutePlanner.Gate[] c = null;
+        if (viaReal != null) {
+            c = new Ap3RoutePlanner.Gate[viaReal.length];
+            for (int i = 0; i < c.length; i++) {
+                double[] v = viaReal[i];
+                c[i] = gateAt(new Vec3(v[0], v[1], v[2]), v[3], v[4], true);
+            }
+        }
+        chain = c;
+        passed = 0;
+        crossedGate = false;
+        chainIn = null;
+        chainLegs = null;
+        bundled = saved;
         label = what == null ? "" : what;
         onPlanned = planned;
-        gate = gateAt(to, halfX, halfZ);
+        refitTo = refit;
+        through = passThrough;
+        gate = gateAt(to, halfX, halfZ, passThrough);
         phase = Phase.PLANNING;
         refusal = null;
         firstPlanDone = false;
@@ -192,7 +244,22 @@ public final class Ap3TrapWalk {
         Ap3RouteMath.RouteState from = Ap3RouteRunner.stateOf(player);
         LOGGER.info("[TrapWalk] {}: walk starts at ({}, {}, {}) to ({}, {}, {}), {} blocks, arriving within {} - AP3 path "
                         + "planning, no etherwarp", label, f(from.x), f(from.y), f(from.z), f(to.x), f(to.y), f(to.z),
-                f(Math.hypot(to.x - from.x, to.z - from.z)), f(half));
+                f(Math.hypot(to.x - from.x, to.z - from.z)), f(Math.min(halfX, halfZ)));
+        double above = saved == null || saved.steps().isEmpty()
+                || Math.hypot(from.x - saved.x(), from.z - saved.z()) > SAVED_MAX_OFF ? 0 : from.y - saved.y();
+        // A warp lands him 0.05 above the floor with the ground flag of where he stood before (ground or air
+        // acceleration on the first tick), a fall has him in the air: either way he lands first, then the walk plays from rest.
+        landWait = above > 0.01 && above <= LAND_GAP || above > LAND_GAP && above < 6 && !player.onGround() && from.vy < 0;
+        if (landWait) {
+            LOGGER.info("[TrapWalk] {}: falling {} above the saved walk's start - waiting for the landing", label, f(from.y - saved.y()));
+            walkSaved = saved;
+            return;
+        }
+        startFrom(client, player, from, saved);
+    }
+
+    /** The walk's start from where he stands: the saved walk when it fits, an align onto it, else the first plan's search. */
+    private static void startFrom(Minecraft client, LocalPlayer player, Ap3RouteMath.RouteState from, SavedWalk saved) {
         if (!readWorld(client, player, from, true)) {
             return;
         }
@@ -201,9 +268,9 @@ public final class Ap3TrapWalk {
                 return;
             }
             double off = Math.hypot(from.x - saved.x(), from.z - saved.z());
-            if (refit != null && off <= SAVED_MAX_OFF && Math.abs(from.y - saved.y()) < 0.6) {
+            if (refitTo != null && off <= SAVED_MAX_OFF && Math.abs(from.y - saved.y()) < 0.6) {
                 // He stands on the node, off the spot the walk was planned from: keep one planned from here for next time.
-                prePlan(client, player, new Vec3(from.x, from.y, from.z), gate, label, refit);
+                prePlan(client, player, new Vec3(from.x, from.y, from.z), gate, label, refitTo);
             }
             if (off <= ALIGN_REACH && Math.abs(from.y - saved.y()) < 0.6
                     && Math.hypot(saved.vx(), saved.vz()) <= SAVED_MAX_SPEED_OFF) { // a walk planned from rest
@@ -211,7 +278,7 @@ public final class Ap3TrapWalk {
                 // 50+ ticks, so align onto the saved start (about 10 ticks) and then play the saved walk.
                 lead = saved;
                 walkGate = gate;
-                gate = gateAt(new Vec3(saved.x(), saved.y(), saved.z()), SAVED_MAX_OFF / 2, SAVED_MAX_OFF / 2);
+                gate = gateAt(new Vec3(saved.x(), saved.y(), saved.z()), SAVED_MAX_OFF / 2, SAVED_MAX_OFF / 2, false);
                 phase = Phase.ALIGNING;
                 LOGGER.info("[TrapWalk] {}: {} off the saved walk's start at speed {} - aligning onto it, then playing it",
                         label, f(off), f(Math.hypot(from.vx, from.vz)));
@@ -246,7 +313,10 @@ public final class Ap3TrapWalk {
         cancel(null);
         label = what == null ? "" : what;
         onPlanned = null;
-        Ap3RoutePlanner.Gate g = gateAt(to, halfX, halfZ);
+        Ap3RoutePlanner.Gate g = gateAt(to, halfX, halfZ, false);
+        through = false;
+        chain = null;
+        bundled = null;
         gate = g;
         refusal = null;
         firstPlanDone = true; // nothing to save: a re-plan after a correction is never kept
@@ -343,7 +413,8 @@ public final class Ap3TrapWalk {
         firstPlanDone = true;
         phase = Phase.WALKING;
         LOGGER.info("[TrapWalk] {}: using the saved {}-tick walk ({} from where it was planned, speed {} off) - "
-                + "no search", label, p.ticks, f(off), f(speedOff));
+                + "no search; he is at y {} vy {} on ground {}, it was planned at y {} vy {} on ground {}", label, p.ticks,
+                f(off), f(speedOff), f(from.y), f(from.vy), from.onGround, f(saved.y()), f(saved.vy()), saved.onGround());
         return true;
     }
 
@@ -377,6 +448,9 @@ public final class Ap3TrapWalk {
         }
         phase = Phase.IDLE;
         runOut = false;
+        landWait = false;
+        walkSaved = null;
+        refitTo = null;
         lead = null;
         walkGate = null;
         plan = null;
@@ -440,8 +514,27 @@ public final class Ap3TrapWalk {
             return null;
         }
         ticks++;
+        if (landWait) {
+            // a ground flag left from before a warp reads true while he is still above the walk's floor
+            double above = player.getY() - walkSaved.y();
+            if (!(player.onGround() && (above < 0.01 || above > LAND_GAP)) && ticks <= LAND_WAIT_TICKS) {
+                return null;
+            }
+            landWait = false;
+            startFrom(client, player, Ap3RouteRunner.stateOf(player), walkSaved);
+            if (phase != Phase.WALKING) {
+                return null;
+            }
+        }
         if (phase == Phase.ALIGNING) {
             return tickAlign(player);
+        }
+        Ap3RoutePlanner.Gate[] c = chain;
+        if (c != null && passed < c.length && ranThrough(player, c[passed])) {
+            passed++;
+        }
+        if (through && !crossedGate && gate != null && ranThrough(player, gate)) {
+            crossedGate = true;
         }
         if (ticks > Ap3Config.getInstance().getRouteTimeoutTicks()) {
             refuse("AP3 could not walk it in " + Ap3Config.getInstance().getRouteTimeoutTicks()
@@ -540,6 +633,19 @@ public final class Ap3TrapWalk {
                 return null;
             }
             double off = Math.hypot(player.getX() - gate.x, player.getZ() - gate.z);
+            if (through) {
+                if (crossedGate) {
+                    arrive("crossed the way out at speed " + f(player.getDeltaMovement().horizontalDistance()));
+                    return null;
+                }
+                // the walk ran out short of the way out (a block in the way, a step it did not climb): never call
+                // that crossed - plan on from here
+                LOGGER.info("[TrapWalk] {}: the plan ran out {} from the way out - re-planning", label, f(off));
+                plan = null;
+                predicted = null;
+                retryIn = 0;
+                return null;
+            }
             if (off > ALIGN_REACH) {
                 LOGGER.info("[TrapWalk] {}: the plan ran out {} from the second node - re-planning", label, f(off));
                 plan = null;
@@ -547,13 +653,19 @@ public final class Ap3TrapWalk {
                 retryIn = 0;
                 return null;
             }
-            if (runOut) {
+            // Run on only when he stays in the doorway line (a braked walk can drift back out of it): else the walk node
+            // after clips the door frame.
+            if (runOut && (gate.halfW == gate.halfL
+                    || Math.abs(gate.halfW < gate.halfL ? gate.x - player.getX() - 2.2 * player.getDeltaMovement().x
+                    : gate.z - player.getZ() - 2.2 * player.getDeltaMovement().z) <= EXIT_SIDE)) {
                 arrive("ran on out of the room, " + f(off) + " from the second node - no align");
                 return null;
             }
             phase = Phase.ALIGNING;
             alignTicks = 0;
             settleTicks = 0;
+            restTicks = 0;
+            coasting = false;
             LOGGER.info("[TrapWalk] {}: walk plan done after {} tick(s), {} from the second node at speed {} - aligning "
                             + "onto it like an AP3 align", label, ticks, f(off),
                     String.format(Locale.US, "%.4f", player.getDeltaMovement().horizontalDistance()));
@@ -567,8 +679,11 @@ public final class Ap3TrapWalk {
             drifted = off > DRIFT_LIMIT;
             lost = off > LOST_LIMIT;
             if (drifted) {
-                LOGGER.info("[TrapWalk] {}: {} blocks off the plan at step {} - re-planning{}", label, f(off), stepIndex,
-                        lost ? " (lost - holding still)" : "");
+                LOGGER.info("[TrapWalk] {}: {} blocks off the plan at step {} - re-planning{}; he is at ({}, {}, {}) on "
+                                + "ground {} hit {}, the plan had ({}, {}, {}) on ground {}", label, f(off), stepIndex,
+                        lost ? " (lost - holding still)" : "", f(player.getX()), f(player.getY()), f(player.getZ()),
+                        player.onGround(), player.horizontalCollision, f(predicted.x), f(predicted.y), f(predicted.z),
+                        predicted.onGround);
             }
         }
         // Pinned on a wall or stair edge (no ground gained for PIN_TICKS while keys push): the walk does not fit this
@@ -645,16 +760,37 @@ public final class Ap3TrapWalk {
             return null;
         }
         settleTicks = 0;
+        boolean inNode = Math.abs(ex) <= gate.halfW && Math.abs(ez) <= gate.halfL;
+        if (coasting) {
+            if (!still) {
+                lastSneak = false;
+                return null;
+            }
+            coasting = false;
+            if (inNode) {
+                arrive(String.format(Locale.US, "at rest %.4f off after %d align tick(s), the align circled the node",
+                        err, alignTicks));
+                return null;
+            }
+            alignBest = err;
+            alignBestAt = alignTicks;
+        }
         if (alignTicks == 1 || err < alignBest - 0.01) {
             alignBest = err;
             alignBestAt = alignTicks;
+        } else if (!player.horizontalCollision && !still && alignTicks - alignBestAt >= CIRCLING_TICKS) {
+            // At a high speed the full taps can circle the point without closing in: let go and take where he stops.
+            coasting = true;
+            lastSneak = false;
+            return null;
         } else if (lead == null && rewalks < MAX_REWALKS && player.horizontalCollision
                 && alignTicks - alignBestAt >= STUCK_TICKS) {
             // The align steers a straight line and knows no blocks, so a walk that ended off its line can leave him
-            // pressed on a block face. The walk planner sees the blocks: plan the rest from here.
+            // pressed on a block face. The walk planner sees the blocks and stops short: plan the rest from here.
             rewalks++;
-            LOGGER.info("[TrapWalk] {}: the align is held by a block at ({}, {}), {} off for {} tick(s) - walking it again"
-                    + " ({} of {})", label, f(player.getX()), f(player.getZ()), String.format(Locale.US, "%.4f", err),
+            LOGGER.info("[TrapWalk] {}: the align is held by a block at ({}, {}), {} off for {} tick(s) - walking it"
+                    + " again ({} of {})", label,
+                    f(player.getX()), f(player.getZ()), String.format(Locale.US, "%.4f", err),
                     alignTicks - alignBestAt, rewalks, MAX_REWALKS);
             phase = Phase.WALKING;
             plan = null;
@@ -665,7 +801,7 @@ public final class Ap3TrapWalk {
             return null;
         }
         if (alignTicks > cfg.getAlignTimeoutTicks()) {
-            if (still && Math.abs(ex) <= gate.halfW && Math.abs(ez) <= gate.halfL) {
+            if (still && inNode) {
                 arrive(String.format(Locale.US, "align timed out after %d tick(s) at rest %.4f off, inside the node",
                         alignTicks, err));
             } else {
@@ -690,6 +826,18 @@ public final class Ap3TrapWalk {
         s.crouching = lastSneak;
         s.sentYaw = player.getYRot();
         Ap3DiscretePlanner.Plan p = Ap3DiscretePlanner.plan(s, m);
+        // At rest in the node with no key or turn left to try: the keys get no closer at this speed. Waiting out the
+        // timeout would end the same way, seconds later.
+        if (still && p.action.none() && Math.abs(Mth.wrapDegrees(p.yaw - player.getYRot())) < 0.01 && inNode) {
+            if (++restTicks >= REST_TICKS) {
+                arrive(String.format(Locale.US, "at rest %.4f off after %d align tick(s), the keys get no closer", err,
+                        alignTicks));
+                lastSneak = false;
+                return null;
+            }
+        } else {
+            restTicks = 0;
+        }
         float step = (float) Ap3Executor.ALIGN_YAW_STEP_FOR_WALK;
         float yaw = player.getYRot() + Mth.clamp(Mth.wrapDegrees(p.yaw - player.getYRot()), -step, step);
         Ap3DiscretePlanner.Action a = p.action;
@@ -736,7 +884,16 @@ public final class Ap3TrapWalk {
         }
         Ap3RouteRunner.Snap snap = Ap3RouteRunner.Snap.of(client.level, player, List.of(gate), start);
         snapshot = snap;
-        if (first) {
+        Ap3RoutePlanner.Gate[] c = chain;
+        if (c != null) {
+            int k = nextCrossing(c, gate, start);
+            passed = k;
+            chainIn = k < c.length ? Ap3RouteRunner.Snap.of(client.level, player, List.of(c[k]), start) : null;
+            if (chainLegs == null) {
+                chainLegs = legSnaps(client.level, player, c, gate, start);
+            }
+        }
+        if (first && !through) {
             double floor = snap.floorAt(gate.x, gate.z);
             if (Double.isNaN(floor) || Math.abs(floor - gate.y) > 1.0) {
                 refuse("the second node is not on ground AP3 can stand on (floor there: "
@@ -762,10 +919,26 @@ public final class Ap3TrapWalk {
         planning = true;
         final Ap3RouteMath.RouteState from = start.copy();
         final int seq = SEQ.incrementAndGet();
+        final Ap3RoutePlanner.Gate[] c = chain;
+        final int k = passed;
+        final Ap3RoutePlanner.Terrain in = chainIn;
+        final Ap3RoutePlanner.Terrain[] legs = chainLegs;
+        final boolean viaNow = c != null && k < c.length && in != null && legs != null;
+        final SavedWalk tail = bundled;
+        final Ap3RoutePlanner.Gate to = gate;
         worker = new Thread(() -> {
             try {
-                Ap3RoutePlanner.Plan p = first ? fullPlan(start, gates, snap, model, options)
+                if (viaNow) {
+                    Ap3RoutePlanner.Gate v = c[k];
+                    LOGGER.info("[TrapWalk] {}: {} at ({}, {}, {}) - planning through it ({} crossing(s) left)", label,
+                            k == 0 ? "below the crossing" : "next crossing " + (k + 1), f(v.x), f(v.y), f(v.z), c.length - k);
+                }
+                Ap3RoutePlanner.Plan p = viaNow ? planVia(start, c, k, in, legs, to, model, first, 1.0, 0, k == 0 ? tail : null)
+                        : first ? fullPlan(start, gates, snap, model, options)
                         : Ap3RoutePlanner.plan(start, gates, List.of(), snap, model, options);
+                if (viaNow) {
+                    LOGGER.info("[TrapWalk] {}: through the crossing - {}", label, lastVia);
+                }
                 synchronized (PUBLISH) {
                     if (seq >= pendingSeq) {
                         pendingFrom = from;
@@ -787,7 +960,10 @@ public final class Ap3TrapWalk {
     }
 
     /** The search options: {@code full} is the first plan's big budget and portfolio, else a re-plan's quick one. */
-    private static Ap3RoutePlanner.Options options(Ap3DiscretePlanner.Model model, Ap3RouteMath.RouteState start,
+    /** Dev only: the pre-plan generator's searches never walk (hold forward without sprint): vanilla's W double-tap sprints a re-pressed forward tick whatever the key says, so a table walk that pulses cannot be trusted. */
+    static volatile boolean genNoWalk;
+
+    static Ap3RoutePlanner.Options options(Ap3DiscretePlanner.Model model, Ap3RouteMath.RouteState start,
                                                    Ap3RoutePlanner.Gate to, boolean full) {
         Ap3Config cfg = Ap3Config.getInstance();
         Ap3RoutePlanner.Options options = new Ap3RoutePlanner.Options();
@@ -800,11 +976,162 @@ public final class Ap3TrapWalk {
         long scaled = (long) (BRUTE_FORCE_MS * Math.max(1.0, Math.min(8.0, span / 15.0)));
         options.budgetMs = full ? Math.max(cfg.getRouteBudgetMs(), scaled) : Math.min(cfg.getRouteBudgetMs(), 300L << Math.min(stalls, 3));
         options.portfolio = full;
+        options.allowWalking = !genNoWalk;
         return options;
     }
 
+    /** His last tick's travel ran through {@code v}'s box at its height (as the planner's own gate test). */
+    private static boolean ranThrough(LocalPlayer player, Ap3RoutePlanner.Gate v) {
+        return Ap3RoutePlanner.segmentHitsBox(player.xo, player.zo, player.getX(), player.getZ(), v.x - v.halfW,
+                v.z - v.halfL, v.x + v.halfW, v.z + v.halfL)
+                && Math.abs(player.getY() - v.y) <= Ap3RoutePlanner.GATE_Y_TOLERANCE;
+    }
+
+    /**
+     * The first crossing of {@code c} still ahead of him at {@code s}: none passed while below the first (in the pit),
+     * else at least {@link #passed}, and past the nearest one when he is nearer to what follows it than it is (a walk
+     * that went round a box, or a re-plan on the walkway).
+     */
+    private static int nextCrossing(Ap3RoutePlanner.Gate[] c, Ap3RoutePlanner.Gate to, Ap3RouteMath.RouteState s) {
+        if (below(s, c[0])) {
+            return 0;
+        }
+        int near = 0;
+        for (int i = 1; i < c.length; i++) {
+            if (Math.hypot(s.x - c[i].x, s.z - c[i].z) < Math.hypot(s.x - c[near].x, s.z - c[near].z)) {
+                near = i;
+            }
+        }
+        Ap3RoutePlanner.Gate after = near + 1 < c.length ? c[near + 1] : to;
+        if (Math.hypot(s.x - after.x, s.z - after.z) < Math.hypot(c[near].x - after.x, c[near].z - after.z)) {
+            near++;
+        }
+        return Math.max(passed, near);
+    }
+
+    /** He stands more than a block below the crossing {@code v} (in New Trap's pit). */
+    private static boolean below(Ap3RouteMath.RouteState s, Ap3RoutePlanner.Gate v) {
+        return s.y < v.y - 1.0;
+    }
+
+    /**
+     * The snapshot of each leg after crossing i of {@code c} (anchored at crossing i and the next crossing, or {@code to}
+     * after the last), read on the client thread.
+     */
+    static Ap3RoutePlanner.Terrain[] legSnaps(net.minecraft.client.multiplayer.ClientLevel level, LocalPlayer player,
+                                              Ap3RoutePlanner.Gate[] c, Ap3RoutePlanner.Gate to, Ap3RouteMath.RouteState like) {
+        Ap3RoutePlanner.Terrain[] out = new Ap3RoutePlanner.Terrain[c.length];
+        for (int i = 0; i < c.length; i++) {
+            Ap3RouteMath.RouteState there = like.copy();
+            there.x = c[i].x;
+            there.y = c[i].y;
+            there.z = c[i].z;
+            out[i] = Ap3RouteRunner.Snap.of(level, player, List.of(i + 1 < c.length ? c[i + 1] : to), there);
+        }
+        return out;
+    }
+
+    /**
+     * A walk from {@code start} through the crossings {@code c[k..]} to {@code to}, one leg per crossing, each searched in
+     * its own snapshot ({@code in} for the leg to {@code c[k]}, {@code legs[i]} for the leg after crossing i). Past
+     * {@code c[k]} it plays on with {@code tail} - the pair's bundled walk from where that walk crossed - when there is one.
+     * {@code full}: every leg gets the first plan's budget; else (a re-plan, standing still) a leg tries the quick search
+     * first and the full one only if that fails, and the first leg only the quick one.
+     */
+    static Ap3RoutePlanner.Plan planVia(Ap3RouteMath.RouteState start, Ap3RoutePlanner.Gate[] c, int k,
+                                        Ap3RoutePlanner.Terrain in, Ap3RoutePlanner.Terrain[] legs, Ap3RoutePlanner.Gate to,
+                                        Ap3DiscretePlanner.Model m, boolean full, double budgetScale, double wallCost,
+                                        SavedWalk tail) {
+        List<Ap3RoutePlanner.Step> all = new ArrayList<>();
+        Ap3RouteMath.RouteState mid = start.copy();
+        StringBuilder log = new StringBuilder();
+        for (int i = k; i <= c.length; i++) {
+            Ap3RoutePlanner.Gate target = i < c.length ? c[i] : to;
+            Ap3RoutePlanner.Terrain t = i == k ? in : legs[i - 1];
+            long t0 = System.nanoTime();
+            Ap3RoutePlanner.Plan b = null;
+            if (!full) {
+                Ap3RoutePlanner.Options oq = options(m, mid, target, false);
+                oq.wallCost = wallCost;
+                b = Ap3RoutePlanner.plan(mid, List.of(target), List.of(), t, m, oq);
+            }
+            if (i > k || full) {
+                if (b == null || !b.complete || b.steps.length == 0) {
+                    Ap3RoutePlanner.Options ob = options(m, mid, target, true);
+                    ob.budgetMs = (long) (ob.budgetMs * budgetScale);
+                    ob.wallCost = wallCost;
+                    b = fullPlan(mid, List.of(target), t, m, ob);
+                }
+            }
+            log.append(i == k ? "" : ", ").append(i < c.length ? "to crossing " + (i + 1) : "to the gate").append(' ')
+                    .append(b.steps.length).append(" ticks").append(b.complete ? "" : " INCOMPLETE").append(" in ")
+                    .append((System.nanoTime() - t0) / 1_000_000).append(" ms");
+            if (!b.complete || b.steps.length == 0) {
+                lastVia = log.toString();
+                return b;
+            }
+            for (Ap3RoutePlanner.Step st : b.steps) {
+                all.add(st);
+                Ap3RouteMath.step(mid, st.keys(), st.yaw(), st.jump(), st.sprint(), m, t.shapes());
+            }
+            if (i == k && tail != null && i < c.length) {
+                List<Ap3RoutePlanner.Step> rest = pastCrossing(tail, c[i], m, in, log);
+                if (rest != null) {
+                    log.append(", then the bundled walk's last ").append(rest.size()).append(" steps");
+                    all.addAll(rest);
+                    break;
+                }
+                log.append(", the bundled walk never crosses it here - searching on");
+            }
+        }
+        lastVia = log.toString();
+        Ap3RoutePlanner.Plan p = new Ap3RoutePlanner.Plan();
+        p.steps = all.toArray(new Ap3RoutePlanner.Step[0]);
+        p.ticks = p.steps.length;
+        p.complete = true;
+        return p;
+    }
+
+    /** The steps of {@code w} after the tick it first crosses {@code v}, or null when it never does. */
+    private static List<Ap3RoutePlanner.Step> pastCrossing(SavedWalk w, Ap3RoutePlanner.Gate v, Ap3DiscretePlanner.Model m,
+                                                           Ap3RoutePlanner.Terrain t, StringBuilder log) {
+        Ap3RouteMath.RouteState s = new Ap3RouteMath.RouteState();
+        s.x = w.x();
+        s.y = w.y();
+        s.z = w.z();
+        s.vx = w.vx();
+        s.vy = w.vy();
+        s.vz = w.vz();
+        s.onGround = w.onGround();
+        List<Ap3RoutePlanner.Step> steps = new ArrayList<>(w.steps().size());
+        for (SavedStep st : w.steps()) {
+            steps.add(new Ap3RoutePlanner.Step(new Ap3DiscretePlanner.Action(st.fw(), st.st(), st.sneak()), st.yaw(),
+                    st.jump(), st.sprint()));
+        }
+        double near = Double.MAX_VALUE;
+        double nearY = 0;
+        for (int i = 0; i < steps.size(); i++) {
+            Ap3RoutePlanner.Step st = steps.get(i);
+            double px = s.x;
+            double pz = s.z;
+            Ap3RouteMath.step(s, st.keys(), st.yaw(), st.jump(), st.sprint(), m, t.shapes());
+            // the tick's whole travel counts, as the planner's own gate test (a walk at speed steps over a small box)
+            if (Ap3RoutePlanner.segmentHitsBox(px, pz, s.x, s.z, v.x - v.halfW, v.z - v.halfL, v.x + v.halfW, v.z + v.halfL)
+                    && Math.abs(s.y - v.y) <= Ap3RoutePlanner.GATE_Y_TOLERANCE) {
+                return i + 1 < steps.size() ? steps.subList(i + 1, steps.size()) : null;
+            }
+            double d = Math.hypot(s.x - v.x, s.z - v.z);
+            if (d < near) {
+                near = d;
+                nearY = s.y - v.y;
+            }
+        }
+        log.append(" (nearest ").append(f(near)).append(" off, y ").append(f(nearY)).append(')');
+        return null;
+    }
+
     /** The full first search, with the 4x retry when it only ran out of clock (as AP3's first plan). */
-    private static Ap3RoutePlanner.Plan fullPlan(Ap3RouteMath.RouteState start, List<Ap3RoutePlanner.Gate> gates,
+    static Ap3RoutePlanner.Plan fullPlan(Ap3RouteMath.RouteState start, List<Ap3RoutePlanner.Gate> gates,
                                                  Ap3RoutePlanner.Terrain snap, Ap3DiscretePlanner.Model model,
                                                  Ap3RoutePlanner.Options options) {
         Ap3RoutePlanner.Plan p = Ap3RoutePlanner.plan(start, gates, List.of(), snap, model, options);
@@ -837,7 +1164,7 @@ public final class Ap3TrapWalk {
      */
     public static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Vec3 to, double half, String what,
                                   Consumer<SavedWalk> done) {
-        return prePlan(client, player, from, gateAt(to, half, half), what, done);
+        return prePlan(client, player, from, gateAt(to, half, half, false), what, done);
     }
 
     private static boolean prePlan(Minecraft client, LocalPlayer player, Vec3 from, Ap3RoutePlanner.Gate g, String what,
@@ -891,7 +1218,7 @@ public final class Ap3TrapWalk {
     }
 
     /** The gate a walk or an align ends on: {@code to} (feet), a W x L box of half sizes, landing on it. */
-    private static Ap3RoutePlanner.Gate gateAt(Vec3 to, double halfX, double halfZ) {
+    static Ap3RoutePlanner.Gate gateAt(Vec3 to, double halfX, double halfZ, boolean passThrough) {
         Ap3RoutePlanner.Gate g = new Ap3RoutePlanner.Gate();
         g.x = to.x;
         g.y = to.y;
@@ -901,7 +1228,7 @@ public final class Ap3TrapWalk {
         g.exactTol = Ap3Config.getInstance().getRouteExactTolerance();
         g.captureBlocks();
         g.group = 1;
-        g.mustLand = true; // the walk ends standing on the second node, like an AP3 route's last gate
+        g.mustLand = !passThrough; // the walk ends standing on the second node, like an AP3 route's last gate
         return g;
     }
 

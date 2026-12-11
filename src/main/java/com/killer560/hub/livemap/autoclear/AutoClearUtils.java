@@ -358,7 +358,16 @@ public final class AutoClearUtils {
      * else the etherwarpable block nearest the tile center. Type 1 (route start ring) falls back to type 0.
      */
     public static boolean pathToRoom(DungeonLayout layout, int room, int tileIdx, int type) {
-        if (!canPath(layout, true) || (type != 0 && type != 1) || room < 0) {
+        return pathToRoom(layout, room, tileIdx, type, false);
+    }
+
+    /**
+     * {@link #pathToRoom(DungeonLayout, int, int, int)}; {@code air}: the trip may start in the air ({@link #roomAllowsPath}),
+     * as Auto Secret's after a puzzle auto's own end (trap-beams-again-1129: Creeper Beams' AOTV last hit at y 82 picked a
+     * clear two rooms away, this refused it off the ground and the fall to the floor was waited out).
+     */
+    public static boolean pathToRoom(DungeonLayout layout, int room, int tileIdx, int type, boolean air) {
+        if (!(air ? roomAllowsPath(layout) : canPath(layout, true)) || (type != 0 && type != 1) || room < 0) {
             return false;
         }
         Minecraft client = Minecraft.getInstance();

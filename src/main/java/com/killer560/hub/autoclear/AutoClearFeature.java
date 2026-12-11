@@ -624,6 +624,18 @@ public final class AutoClearFeature {
      * next tick.
      */
     public static void clearRoom(String roomName, Runnable onDone, Consumer<String> onGiveUp) {
+        clearRoom(roomName, false, onDone, onGiveUp);
+    }
+
+    /** The trip into the room may start in the air ({@code air}): Auto Secret's after a puzzle auto ended mid-air. */
+    private static boolean airStart;
+
+    /**
+     * {@link #clearRoom(String, Runnable, Consumer)}; {@code air}: its first trip to the room may start in the air
+     * (trap-beams-again-1129: Creeper Beams' AOTV last hit at y 82 with the clear next door waited out the fall).
+     */
+    public static void clearRoom(String roomName, boolean air, Runnable onDone, Consumer<String> onGiveUp) {
+        airStart = false;
         if (!isAvailable()) {
             if (onGiveUp != null) {
                 onGiveUp.accept("Auto Clear is not available (switched off, not in a dungeon, or in the boss)");
@@ -637,6 +649,7 @@ public final class AutoClearFeature {
         AutoClearFeature.onDone = onDone;
         AutoClearFeature.onGiveUp = onGiveUp;
         begin("room " + roomName);
+        airStart = air;
     }
 
     public static boolean isBusy() {
@@ -5939,7 +5952,9 @@ public final class AutoClearFeature {
 
     private static void travelToRoom(Minecraft client, LocalPlayer player, DungeonLayout layout, int room) {
         releaseUse(client);
-        if (!AutoClearUtils.canPath(layout)) {
+        airStart &= !player.onGround();   // once he stands, the trip is an ordinary one
+        boolean air = airStart;
+        if (!(air ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout))) {
             if (!walkOutOfTrap(client, player, layout, room)) {
                 action = "waiting to land before the trip to " + roomName;
             }
@@ -5971,6 +5986,7 @@ public final class AutoClearFeature {
                     return true;
                 });
                 if (phase == Phase.TRAVEL) {
+                    airStart = false;
                     LOGGER.info(String.format(Locale.US, "[AutoClear] trip to room %s: to %s's last known spot %s, standing"
                                     + " on %s (%.1f blocks away)", roomName, k.name(), BlockPos.containing(p).toShortString(),
                             goal.toShortString(), player.position().distanceTo(Vec3.atCenterOf(goal))));
@@ -5995,7 +6011,8 @@ public final class AutoClearFeature {
         final int chosen = tile;
         action = "etherwarp to " + roomName;
         LOGGER.info("[AutoClear] trip to room {} (tile {})", roomName, chosen);
-        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0));
+        startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, room, chosen, 0, air));
+        airStart &= phase != Phase.TRAVEL;
     }
 
     /** The room (by {@link #targetsRoom}) its spawn spots were tried for: one trip a room, then the tile trip. */

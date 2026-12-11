@@ -256,6 +256,11 @@ final class Ap3RoutePlanner {
          * plan, which is the one that gets remembered; a re-plan mid-run has no time for it.
          */
         boolean portfolio;
+        /**
+         * Cost per tick that touches a wall at all (minor grazes too), in ticks. 0 everywhere but the trap pre-plan
+         * generator (trap-preplan-1130), which wants walks that keep clear of the walls when a clear one is about as quick.
+         */
+        double wallCost;
 
         Options copy() {
             Options c = new Options();
@@ -272,6 +277,7 @@ final class Ap3RoutePlanner {
             c.preferRunning = preferRunning;
             c.allowWalking = allowWalking;
             c.portfolio = portfolio;
+            c.wallCost = wallCost;
             return c;
         }
         /**
@@ -348,6 +354,8 @@ final class Ap3RoutePlanner {
         int clips;
         /** Collisions that gained no height - see where this is counted. Bumps are charged; climbing is not. */
         int bumps;
+        /** Ticks that touched a wall at all ({@link Options#wallCost}). */
+        int walls;
         /** Scratch for {@link #cutLayer}. */
         boolean picked;
         /** Ticks in a row spent standing on a block a Block node will place. */
@@ -1036,6 +1044,7 @@ final class Ap3RoutePlanner {
         // normal way up, and charging for it priced the way up out of reach - LedgeHarness's two inner-edge cases
         // went from 20 and 28 ticks to INCOMPLETE, two blocks low. A collision that gained nothing is a bump.
         c.bumps = n.bumps + (s.sprintBlocked && s.y <= n.s.y + 1.0E-9 ? 1 : 0);
+        c.walls = n.walls + (s.hitWall ? 1 : 0);
         c.crossed = crossed;
         // NOTE: the jump preference is deliberately NOT priced in here. f is what the beam prunes by, and charging
         // jumps made the beam drop every jumping state in favor of running ones that could not finish: a 5-block
@@ -1048,7 +1057,7 @@ final class Ap3RoutePlanner {
         // has to stay findable - which is exactly what charging JUMPS this way destroyed (see above).
         c.f = c.ticks + field.heuristic(s.x, s.z, s.y, s.vy, group, mask, groups, top)
                 + o.turnCost * Math.abs(wrap(yaw - n.s.yaw)) / 180.0
-                + c.bumps * CLIP_COST;
+                + c.bumps * CLIP_COST + c.walls * o.wallCost;
         long key = cell(s, group, mask);
         Node old = seen.get(key);
         if (old != null) {
@@ -1063,6 +1072,7 @@ final class Ap3RoutePlanner {
             old.jumps = c.jumps;
             old.clips = c.clips;
             old.bumps = c.bumps;
+            old.walls = c.walls;
             old.parent = c.parent;
             old.keys = c.keys;
             old.yaw = c.yaw;

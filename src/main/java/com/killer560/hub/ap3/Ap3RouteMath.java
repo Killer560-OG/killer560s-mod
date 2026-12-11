@@ -117,7 +117,9 @@ final class Ap3RouteMath {
         s.onGround = r.onGround;
         s.airTicks = r.onGround ? 0 : s.airTicks + 1;
         // A horizontal collision that is not minor drops the sprint; aiStep reads the flag next tick.
-        s.sprintBlocked = (r.hitX || r.hitZ) && !isCollisionMinor(inX, inZ, r.dx, r.dz);
+        s.hitWall = r.hitX || r.hitZ;
+        s.grazeOff = s.hitWall ? collisionAngle(inX, inZ, r.dx, r.dz) - MINOR_COLLISION_ANGLE : Double.NaN;
+        s.sprintBlocked = s.hitWall && !(s.grazeOff < 0.0);
         s.sprinting = sprintNow;
         s.crouching = a.sneak();
         s.yaw = yaw;
@@ -128,13 +130,18 @@ final class Ap3RouteMath {
      * 8 degrees of the direction the keys asked for.
      */
     static boolean isCollisionMinor(double inX, double inZ, double movedX, double movedZ) {
+        return collisionAngle(inX, inZ, movedX, movedZ) < MINOR_COLLISION_ANGLE;
+    }
+
+    /** The angle between the asked and the actual move in radians; NaN when either is too short to have one. */
+    static double collisionAngle(double inX, double inZ, double movedX, double movedZ) {
         double i2 = inX * inX + inZ * inZ;
         double m2 = movedX * movedX + movedZ * movedZ;
         if (i2 < 1.0E-5 || m2 < 1.0E-5) {
-            return false;
+            return Double.NaN;
         }
         double dot = inX * movedX + inZ * movedZ;
-        return Math.acos(Math.max(-1.0, Math.min(1.0, dot / Math.sqrt(i2 * m2)))) < MINOR_COLLISION_ANGLE;
+        return Math.acos(Math.max(-1.0, Math.min(1.0, dot / Math.sqrt(i2 * m2))));
     }
 
     /** 8 degrees in radians, as the {@code LocalPlayer} constant reads. */
@@ -158,6 +165,10 @@ final class Ap3RouteMath {
         boolean sprintBlocked;
         int airTicks;
         float yaw;
+        /** The last move was stopped on a horizontal axis (a wall; a stair walked up is not one). */
+        boolean hitWall;
+        /** A wall hit's angle past the minor-collision line (negative: minor, the sprint is kept); NaN with no angle. */
+        double grazeOff = Double.NaN;
 
         RouteState copy() {
             RouteState c = new RouteState();
@@ -173,6 +184,8 @@ final class Ap3RouteMath {
             c.sprintBlocked = sprintBlocked;
             c.airTicks = airTicks;
             c.yaw = yaw;
+            c.hitWall = hitWall;
+            c.grazeOff = grazeOff;
             return c;
         }
 

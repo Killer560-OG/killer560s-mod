@@ -67,8 +67,9 @@ public final class Ap3Module implements ModModule {
     private static final class Walker implements TrapWalk.Impl {
         @Override
         public void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
-                          TrapWalk.SavedWalk saved, Consumer<TrapWalk.SavedWalk> planned, Consumer<TrapWalk.SavedWalk> refit) {
-            Ap3TrapWalk.begin(client, player, to, halfX, halfZ, what, saved, planned, refit);
+                          TrapWalk.SavedWalk saved, Consumer<TrapWalk.SavedWalk> planned, Consumer<TrapWalk.SavedWalk> refit,
+                          boolean passThrough, double[][] viaReal) {
+            Ap3TrapWalk.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, passThrough, viaReal);
         }
 
         @Override

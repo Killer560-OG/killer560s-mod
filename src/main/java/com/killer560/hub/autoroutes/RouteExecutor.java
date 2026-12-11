@@ -3821,34 +3821,40 @@ public final class RouteExecutor {
                 double half = Math.min(dest.halfRealX(destRot), dest.halfRealZ(destRot)) * 0.8;
                 trapExit = leadsOutOnly(dest);
                 if (trapExit) {
-                    // killer560, 2026-12-02 ("it likes to jump into the walk node to leave the room"): the walk node after
-                    // an exit pair runs on from wherever he is, so its plan ends in a wide gate on the ground at full
-                    // speed instead of a tight one reached by a last jump and a coast (his 17:45 log: 16 ticks for 3.9 blocks).
-                    // wide only ALONG the exit walk's heading: sideways it must stay in the doorway line (union F 12-02: a
-                    // 1.5 square gate left him 1.36 off it and the walk hit the wall 3 blocks on, never leaving the room)
+                    // The walk node after an exit pair runs on from wherever he is, so its plan ends in a gate wide only
+                    // ALONG the exit walk's heading: sideways it must stay in the doorway line.
                     double yaw = Math.toRadians(RouteCoords.toRealYaw(frame, ordered.get(exitWalkAt(dest)).yaw));
                     boolean alongX = Math.abs(Math.sin(yaw)) > Math.abs(Math.cos(yaw));
                     exitHx = alongX ? Math.max(half, EXIT_GATE_HALF) : half;
                     exitHz = alongX ? half : Math.max(half, EXIT_GATE_HALF);
                 }
+                // A second node past the room's edge is the way out (New Trap's pit exit): crossed in its W x L box at speed.
+                boolean wayOut = com.killer560.hub.autotrap.TrapPrePlans.isWayOut(dest);
                 final Route walkRoute = route;
                 final RouteCoords.Frame walkFrame = frame;
                 final double walkShift = RouteCoords.realY(0);
-                // A saved walk that still fits the pair is never replaced by a fresh plan from wherever he stood
-                // (acrev-trap-1122: the bundled New Trap walk, his own, was overwritten by a plan 0.62 off the start, and
-                // every later start from the real spot then planned 4.1 s standing still). Only a pair with none saves.
-                TrapWalk.SavedWalk saved = savedWalk(frame, node, dest);
-                TrapWalk.begin(client, player, to, trapExit ? exitHx : half, trapExit ? exitHz : half, "Path #" + (route.indexOf(node) + 1) + " -> #"
-                        + (route.indexOf(dest) + 1) + " in " + frame.roomName(), saved,
-                        saved != null ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w),
-                        w -> {
+                String what = "Path #" + (route.indexOf(node) + 1) + " -> #" + (route.indexOf(dest) + 1) + " in "
+                        + frame.roomName();
+                // A bundled pair has a walk for every speed 100..700, planned offline - no search.
+                int speed = com.killer560.hub.autotrap.TrapPrePlans.speedOf(player);
+                TrapWalk.SavedWalk pre = com.killer560.hub.autotrap.TrapPrePlans.walk(frame, node, dest, speed);
+                if (pre != null) {
+                    LOGGER.info("[AutoRoutes] {}: pre-planned walk for speed {} ({} ticks) - no search", what, speed,
+                            pre.steps().size());
+                }
+                // A saved walk that still fits the pair is never replaced by a fresh plan from wherever he stood.
+                TrapWalk.SavedWalk saved = pre != null ? pre : wayOut ? null : savedWalk(frame, node, dest);
+                TrapWalk.begin(client, player, to, wayOut ? dest.halfRealX(destRot) : trapExit ? exitHx : half,
+                        wayOut ? dest.halfRealZ(destRot) : trapExit ? exitHz : half, what, saved,
+                        saved != null || wayOut ? null : w -> saveWalkIfNone(walkRoute, walkFrame, node, dest, w),
+                        pre != null ? null : w -> { // a bundled walk is never replaced: no refit search
                             if (walkRoute.nodes().contains(node) && walkRoute.nodes().contains(dest)) {
                                 // The search can end after he left this world: keep the height of the world it was planned in.
                                 saveWalk(walkRoute, walkFrame, node, dest, new TrapWalk.SavedWalk(w.x(),
                                         w.y() - walkShift + RouteCoords.realY(0), w.z(), w.vx(), w.vy(), w.vz(),
                                         w.onGround(), w.speed(), w.steps()));
                             }
-                        });
+                        }, wayOut, com.killer560.hub.autotrap.TrapPrePlans.crossingsReal(frame, dest));
                 if (trapExit) {
                     TrapWalk.runOut();
                 }
@@ -4027,6 +4033,7 @@ public final class RouteExecutor {
             }
             return;
         }
+        com.killer560.hub.autotrap.TrapPrePlans.warm();
         if (TrapWalk.prePlanning()) {
             return;
         }
@@ -4043,8 +4050,10 @@ public final class RouteExecutor {
                 continue;
             }
             RouteNode dest = r.pathDestination(n);
-            if (dest == null || hasWalk(n, dest) && !walkShort(player, f, n, dest)) {
-                continue;
+            if (dest == null || com.killer560.hub.autotrap.TrapPrePlans.isWayOut(dest)
+                    || com.killer560.hub.autotrap.TrapPrePlans.covers(f.roomName(), n, dest,
+                    com.killer560.hub.autotrap.TrapPrePlans.speedOf(player)) || hasWalk(n, dest) && !walkShort(player, f, n, dest)) {
+                continue; // a way out crosses at speed (planned live); a bundled pair has its walk for this speed
             }
             int rot = f.rotation();
             double half = Math.min(dest.halfRealX(rot), dest.halfRealZ(rot)) * 0.8; // as tickPath's walk arrives

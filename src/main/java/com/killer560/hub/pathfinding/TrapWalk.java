@@ -45,9 +45,13 @@ public final class TrapWalk {
     }
 
     public interface Impl {
-        /** A walk from where he stands to {@code to}, arriving inside a gate of half sizes {@code halfX}/{@code halfZ}; {@code saved} is a kept walk, {@code planned}/{@code refit} receive fresh plans. */
+        /**
+         * A walk from where he stands to {@code to}, arriving inside a gate of half sizes {@code halfX}/{@code halfZ};
+         * {@code saved} is a kept walk, {@code planned}/{@code refit} receive fresh plans. {@code passThrough} crosses the
+         * gate at speed; {@code viaReal} is crossings walked first, {x, y, z, half x, half z} each, or null.
+         */
         void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
-                   Consumer<SavedWalk> planned, Consumer<SavedWalk> refit);
+                   Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough, double[][] viaReal);
 
         /** An align onto {@code to} with no walk before it; {@code rewalk} ends a route's own walk onto a node. */
         void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, boolean rewalk);
@@ -76,7 +80,7 @@ public final class TrapWalk {
     public static Impl impl = new Impl() {
         @Override
         public void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what, SavedWalk saved,
-                          Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
+                          Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough, double[][] viaReal) {
         }
 
         @Override
@@ -129,12 +133,18 @@ public final class TrapWalk {
 
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double half, String what, SavedWalk saved,
                              Consumer<SavedWalk> planned) {
-        impl.begin(client, player, to, half, half, what, saved, planned, null);
+        impl.begin(client, player, to, half, half, what, saved, planned, null, false, null);
     }
 
     public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
                              SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit) {
-        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit);
+        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, false, null);
+    }
+
+    public static void begin(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what,
+                             SavedWalk saved, Consumer<SavedWalk> planned, Consumer<SavedWalk> refit, boolean passThrough,
+                             double[][] viaReal) {
+        impl.begin(client, player, to, halfX, halfZ, what, saved, planned, refit, passThrough, viaReal);
     }
 
     public static void beginAlign(Minecraft client, LocalPlayer player, Vec3 to, double halfX, double halfZ, String what) {

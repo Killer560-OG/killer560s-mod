@@ -1896,7 +1896,8 @@ final class Autopilot {
             trapRoomPart.put(key, AutopilotScore.roomValue(s));
         }
         out.add(new AutopilotPlanner.Candidate(AutopilotPlanner.Kind.SECRET, key, gain,
-                travel + AutopilotEstimates.routeWork(key, e.route(), offStart), mate, rushIndex));
+                travel + AutopilotEstimates.trapRouteWork(m == cleared ? r.name() : "",
+                        AutopilotEstimates.routeWork(key, e.route(), offStart)), mate, rushIndex));
     }
 
     /**

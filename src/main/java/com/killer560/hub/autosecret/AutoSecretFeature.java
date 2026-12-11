@@ -1183,6 +1183,9 @@ public final class AutoSecretFeature {
                 || phase == Phase.TRAVEL || phase == Phase.ROUTE || phase == Phase.AUTO_CLEAR) {
             if (puzzleHoldSaid != null && !Activities.isRunning("autopuzzles")) {
                 LOGGER.info("[AutoSecret] {} is done - carrying on ({})", puzzleHoldSaid, phase);
+                // A DECIDE held through the puzzle's run decides from where its end left him, in the air too, as
+                // onPuzzleEnded's (an air last hit waited 2 more ticks for the ground, 1129-sim-beams-exit-air).
+                airStart |= phase == Phase.DECIDE;
                 if (leftOnSentStep == null) {   // held outside the puzzle wait: still come back if the step misses
                     leftOnSentStep = com.killer560.hub.autopuzzles.AutoPuzzleActivity.pendingRoom();
                 }
@@ -4958,7 +4961,7 @@ public final class AutoSecretFeature {
         trip = t;   // a map path that fails at once is this trip's failure, not the last one's (tripFailed0)
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
         ClearExecutor.setExternalOwner(true);
-        if (!AutoClearUtils.pathToRoom(layout, r.room(), r.mainTile(), 0)) {
+        if (!AutoClearUtils.pathToRoom(layout, r.room(), r.mainTile(), 0, airStart)) {
             ClearExecutor.setExternalOwner(false);
             tripFailed("the map would not path to " + r.name());
             return false;
@@ -5778,6 +5781,7 @@ public final class AutoSecretFeature {
         // later (Redstone Key, sim 2026-10-20: the clear then waited 13 minutes behind it). As before any map trip: stop
         // a running route and let only a START node arm until he has been through one.
         AutoRoutesFeature.cancelForInteractiveMap("Auto Secret");
+        boolean air = airStart;   // setPhase drops it: a clear next door after a puzzle's air end starts from the air too
         setPhase(Phase.AUTO_CLEAR);
         if (leaveWaitRoom != null) {
             // The last-node wait holds this clear as it holds a map trip's first warp: a running Auto Clear stops Secret
@@ -5788,7 +5792,7 @@ public final class AutoSecretFeature {
             LOGGER.info("[AutoSecret] {} goes to Auto Clear once the last secrets of {} register", room, leaveWaitRoom);
             return;
         }
-        startClear(room);
+        startClear(room, air);
     }
 
     /** Ticks after he stands in a bad room that an insta clear is still unread before its mobs are called loaded (the flip
@@ -5804,10 +5808,13 @@ public final class AutoSecretFeature {
     }
 
     private static void startClear(String room) {
-        badInsideTicks = 0;
+        startClear(room, false);
+    }
+
+    private static void startClear(String room, boolean air) {
         int id = runId;
-        LOGGER.info("[AutoSecret] handing {} to Auto Clear", room);
-        AutoClearFeature.clearRoom(room, () -> Minecraft.getInstance().execute(() -> {
+        LOGGER.info("[AutoSecret] handing {} to Auto Clear{}", room, air ? " (its trip may start in the air)" : "");
+        AutoClearFeature.clearRoom(room, air, () -> Minecraft.getInstance().execute(() -> {
             if (id == runId && phase == Phase.AUTO_CLEAR) {
                 LOGGER.info("[AutoSecret] Auto Clear cleared {} - back to secrets (tick {})", room, ClearExecutor.clientTick());
                 note(ModChat.good("Cleared "), ModChat.value(room), ModChat.dim(" - back to secrets"));

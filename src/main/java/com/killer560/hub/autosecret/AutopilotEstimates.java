@@ -149,6 +149,18 @@ final class AutopilotEstimates {
         FACTORS.add(key, tag, Math.max(MIN_FACTOR, Math.min(MAX_FACTOR, work / uncorrected)));
     }
 
+    /**
+     * New Trap's Just Cleared route, his 11 finished runs of 2026-11-29 (median 8.5 s of work; the node count priced it at
+     * 3.1 s, x0.39) less the align onto #6 that running into the pocket's wall replaced (newtrap-corner-1129, 0.3 s in the
+     * sim). Every other trap route is priced by its node count.
+     */
+    static final double NEW_TRAP_SECONDS = 8.2;
+
+    /** A trap room's route work: New Trap's measured time when the route's own model prices it lower. */
+    static double trapRouteWork(String room, double work) {
+        return "New Trap".equals(room) ? Math.max(NEW_TRAP_SECONDS, work) : work;
+    }
+
     /** Seconds each Auto Puzzles auto takes standing in the room: his measured times (11-29), Ice Fill and Quiz unmeasured. */
     static double puzzleSeconds(String name) {
         return switch (name.toLowerCase(Locale.ROOT)) {
