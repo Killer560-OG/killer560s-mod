@@ -1,0 +1,21 @@
+{
+  "id": "speedmeter",
+  "name": "Speed Meter",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "speedmeter"
+    ],
+    "classes": [
+      "gui/tab/SpeedMeterTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.speedmeter.SpeedMeterModule"
+}

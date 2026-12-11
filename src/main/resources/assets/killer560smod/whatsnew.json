@@ -7,6 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "New Speed Meter card in HUDs & Helpers (off by default): a HUD with your speed in blocks per second, with an optional graph of the last three seconds and an airtime counter.",
      "Secret Routes is now its own card, off by default and independent of Secret Waypoints: it shows only the downloaded community routes and your own, never your Auto Routes (a saved Mine source moves to the downloaded routes). New /route add <name> puts a waypoint where you stand; /route undo, remove, list and clear edit the room's route.",
      "Auto Clear no longer turns itself off when a correction or a mob knocks you out of reach of a wither door, a refused Hyperion hop that still moves you is no longer called a server correction, and Autopilot no longer keeps going back to a route it had to leave.",
      "Fixed: items protected with Item Protect are no longer sold by Auto Sell, thrown by Quick Drop or moved out by other automation, and a sort whose sale fails no longer throws your sell list on the ground.",
