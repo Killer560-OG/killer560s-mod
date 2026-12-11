@@ -78,7 +78,7 @@ public final class WatcherHelper {
 
     /** Testkit: a bar reading at {@code now} (the real one comes from the Watcher's boss bar), then the predicted end in ms. */
     public static long predictForTest(int mobsLeft, int campSize, long now) {
-        WatcherEndPredictor.sample(mobsLeft, campSize, now);
+        WatcherEndPredictor.sample(mobsLeft, now);
         return WatcherEndPredictor.endMsForTest();
     }
 

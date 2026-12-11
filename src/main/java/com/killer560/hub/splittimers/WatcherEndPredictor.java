@@ -8,21 +8,25 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 /**
  * Predict End Camp Time: when "You have proven yourself" will come, re-estimated on every kill and every half second.
  * <p>
- * End = last reference (speak line or last kill) + mobs left x seconds per mob. Seconds per mob start at the floor's prior
- * (the median of the real Watchers: speak to done over the camp size) and blend with this run's own pace, the prior
- * weighing {@link #K0} kills.
+ * The Watcher sends his mobs on his own schedule, so the end starts as speak line + the floor's usual kill phase, and is
+ * handed over to "last kill + time per mob left" as the count falls. Constants are fitted on recorded camps.
  */
 public final class WatcherEndPredictor {
 
-    /** Door to "Let's see how you can handle this.", median of 648 real Watchers (11-22 s). */
-    static final long SPEAK_PRIOR_MS = 15_650L;
-    /** Pseudo-kills the prior weighs against this run's observed pace. */
-    private static final double K0 = 3.0;
+    /** Door to "Let's see how you can handle this.". */
+    private static final long SPEAK_PRIOR_MS = 15_400L;
+    /** His long intro (the knocked-down pillars) puts the speak line this much later. */
+    private static final long LONG_INTRO_MS = 8_000L;
+    private static final String LONG_INTRO =
+            "[BOSS] The Watcher: I've knocked down those pillars to go for a more...open concept.";
+    /** After a kill: this long plus {@link #PER_MOB_MS} for each mob left; trusted fully at 0 left, not at all at {@link #FULL}. */
+    private static final long AFTER_KILL_MS = 1_000L, PER_MOB_MS = 2_200L;
+    private static final double FULL = 20.0;
 
     private static long doorMs, speakMs, lastKillMs, endMs;
-    private static int size, left = -1;
+    private static int left = -1;
     private static String floor = "";
-    private static boolean done;
+    private static boolean done, longIntro;
     private static long tickCount;
     /** The HUD text, rebuilt only when the displayed second changes. */
     private static String text = "";
@@ -34,21 +38,27 @@ public final class WatcherEndPredictor {
     static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (doorMs != 0L && !done && ++tickCount % 10 == 0 && BloodCampConfig.getInstance().isPredictEndOn()) {
-                sample(BloodCampStats.mobsLeftNow(), BloodCampStats.campSize(), System.currentTimeMillis());
+                sample(BloodCampStats.mobsLeftNow(), System.currentTimeMillis());
             }
         });
     }
 
-    /** Seconds per mob before this run says anything: the median of speak to done over the camp size. */
-    static long priorPerMobMs(String floor) {
-        return floor != null && floor.endsWith("3") ? 3_260L : 2_300L;
+    /** Speak line to camp end: measured on F7 and M7, elsewhere seconds per mob times the camp's 8 + tier mobs. */
+    static long killPhaseMs(String floor) {
+        if ("F7".equals(floor)) {
+            return 35_900L;
+        }
+        if ("M7".equals(floor)) {
+            return 40_500L;
+        }
+        int tier = floor.isEmpty() ? 0 : Math.max(0, Character.digit(floor.charAt(floor.length() - 1), 10));
+        return (floor.endsWith("3") ? 3_260L : 2_300L) * (8 + tier);
     }
 
     static synchronized void reset() {
         doorMs = speakMs = lastKillMs = endMs = 0L;
         left = -1;
-        size = 0;
-        done = false;
+        done = longIntro = false;
         textKey = Long.MIN_VALUE;
     }
 
@@ -69,6 +79,8 @@ public final class WatcherEndPredictor {
             }
         } else if (SplitTimersFeature.WATCHER_DONE.pattern().matcher(plain).matches()) {
             onDone();
+        } else if (LONG_INTRO.equals(plain)) {
+            longIntro = true;
         }
     }
 
@@ -76,27 +88,22 @@ public final class WatcherEndPredictor {
         reset();
         doorMs = now;
         floor = floorName == null ? "" : floorName;
-        sample(-1, 0, now);
+        sample(-1, now);
     }
 
     static synchronized void onSpeak(long now) {
         speakMs = now;
-        sample(left, size, now);
+        sample(left, now);
     }
 
     static synchronized void onDone() {
         done = true;
     }
 
-    /** A bar reading ({@code mobsLeft} -1 = no bar yet, keep the last) at {@code now}: recomputes the estimate. */
-    static synchronized void sample(int mobsLeft, int campSize, long now) {
+    /** A bar reading ({@code mobsLeft} -1 = no bar, keep the last) at {@code now}: recomputes the estimate. */
+    static synchronized void sample(int mobsLeft, long now) {
         if (doorMs == 0L || done) {
             return;
-        }
-        if (campSize > 0) {
-            size = campSize;
-        } else if (size == 0) {
-            size = 8 + (floor.isEmpty() || !Character.isDigit(floor.charAt(floor.length() - 1)) ? 0 : floor.charAt(floor.length() - 1) - '0');
         }
         if (mobsLeft >= 0 && mobsLeft != left) {
             if (left >= 0 && mobsLeft < left && speakMs != 0L) {
@@ -104,16 +111,17 @@ public final class WatcherEndPredictor {
             }
             left = mobsLeft;
         }
-        int l = left < 0 ? size : left;
-        int kills = Math.max(0, size - l);
-        double prior = priorPerMobMs(floor);
-        double rate = lastKillMs > speakMs && kills > 0 ? (prior * K0 + (lastKillMs - speakMs)) / (K0 + kills) : prior;
-        long ref = speakMs == 0L ? Math.max(doorMs + SPEAK_PRIOR_MS, now) : Math.max(speakMs, lastKillMs);
-        long end = ref + Math.round(l * rate);
-        if (end < now) {
-            end = now + Math.round(Math.min(rate, 2_000.0));
+        long kill = killPhaseMs(floor);
+        if (speakMs == 0L) {
+            endMs = Math.max(doorMs + SPEAK_PRIOR_MS + (longIntro ? LONG_INTRO_MS : 0L), now + 1_000L) + kill;
+            return;
         }
-        endMs = end;
+        long end = speakMs + kill;
+        if (lastKillMs != 0L) {
+            double w = Math.max(0.0, 1.0 - left / FULL);
+            end = Math.round((1 - w) * end + w * (lastKillMs + AFTER_KILL_MS + PER_MOB_MS * left));
+        }
+        endMs = Math.max(end, now + 1_000L + 500L * Math.max(0, left));
     }
 
     static synchronized long endMsForTest() {

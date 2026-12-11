@@ -367,11 +367,6 @@ public final class BloodCampStats {
         return WatcherBar.mobsLeft(Minecraft.getInstance());
     }
 
-    /** The camp's size (calibrated from the bar, else 8 + tier). */
-    public static int campSize() {
-        return WatcherBar.total();
-    }
-
     /** Testkit: the Mobs Left value as the HUD shows it. */
     public static String mobsLeftForTest() {
         return mobsLeftText(Minecraft.getInstance());
