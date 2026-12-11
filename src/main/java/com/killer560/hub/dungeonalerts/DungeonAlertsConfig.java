@@ -102,17 +102,14 @@ public final class DungeonAlertsConfig {
     // Breaker Charges HUD: OFF.
     private boolean breakerChargesHud = false;
 
-    // featB-1108 alerts (all OFF; the party message is its own switch, also OFF).
+    // These alerts all default OFF.
     public boolean rareRoomAlert = false;
     public boolean rareDropAlert = false;
-    public boolean duplicateClassAlert = false;
-    public boolean duplicateClassParty = false;
     public boolean witherKingStatueBox = false;
     public boolean dimensionalSlashAlert = false;
     // Alert sound switches: each alert's pling, ON by default.
     public boolean rareRoomSound = true;
     public boolean rareDropSound = true;
-    public boolean duplicateClassSound = true;
     public boolean dimensionalSlashSound = true;
     public boolean keySpawnSound = true;
     public boolean roomAlertsSound = true;
@@ -122,13 +119,10 @@ public final class DungeonAlertsConfig {
     private static final BoolFields<DungeonAlertsConfig> BOOLS = new BoolFields<DungeonAlertsConfig>()
             .add("rareRoomAlert", false, c -> c.rareRoomAlert, (c, v) -> c.rareRoomAlert = v)
             .add("rareDropAlert", false, c -> c.rareDropAlert, (c, v) -> c.rareDropAlert = v)
-            .add("duplicateClassAlert", false, c -> c.duplicateClassAlert, (c, v) -> c.duplicateClassAlert = v)
-            .add("duplicateClassParty", false, c -> c.duplicateClassParty, (c, v) -> c.duplicateClassParty = v)
             .add("witherKingStatueBox", false, c -> c.witherKingStatueBox, (c, v) -> c.witherKingStatueBox = v)
             .add("dimensionalSlashAlert", false, c -> c.dimensionalSlashAlert, (c, v) -> c.dimensionalSlashAlert = v)
             .add("rareRoomSound", true, c -> c.rareRoomSound, (c, v) -> c.rareRoomSound = v)
             .add("rareDropSound", true, c -> c.rareDropSound, (c, v) -> c.rareDropSound = v)
-            .add("duplicateClassSound", true, c -> c.duplicateClassSound, (c, v) -> c.duplicateClassSound = v)
             .add("dimensionalSlashSound", true, c -> c.dimensionalSlashSound, (c, v) -> c.dimensionalSlashSound = v)
             .add("keySpawnSound", true, c -> c.keySpawnSound, (c, v) -> c.keySpawnSound = v)
             .add("roomAlertsSound", true, c -> c.roomAlertsSound, (c, v) -> c.roomAlertsSound = v)

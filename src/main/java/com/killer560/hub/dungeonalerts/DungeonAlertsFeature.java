@@ -66,7 +66,6 @@ public final class DungeonAlertsFeature {
                 KeySpawnAlert.onWorldChange();
                 RareRoomAlert.onWorldChange();
                 RareDropAlert.onWorldChange();
-                DuplicateClassAlert.onWorldChange();
                 WitherKingAlerts.onWorldChange();
             }
             LowHealthAlert.tick(client);
@@ -138,7 +137,6 @@ public final class DungeonAlertsFeature {
         return switch (key) {
             case RareRoomAlert.KEY -> c.rareRoomSound;
             case RareDropAlert.KEY -> c.rareDropSound;
-            case DuplicateClassAlert.KEY -> c.duplicateClassSound;
             case WitherKingAlerts.KEY -> c.dimensionalSlashSound;
             default -> true;
         };

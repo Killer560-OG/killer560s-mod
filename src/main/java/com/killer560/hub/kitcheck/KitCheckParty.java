@@ -1,10 +1,13 @@
 package com.killer560.hub.kitcheck;
 
+import com.killer560.hub.dungeonalerts.DungeonAlertsFeature;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.LeapMenuConfig;
 import com.killer560.hub.leapmenu.LeapOrderMode;
 import com.killer560.hub.leapmenu.PartyTracker;
+import com.killer560.hub.util.OutgoingChat;
 import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundEvents;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,7 +22,8 @@ import java.util.TreeSet;
  * Kit Check's party notes at the countdown: a teammate whose class differs from the previous run, and a class two or
  * more players share (a duplicate). "Previous run" is the party and classes of the last countdown Kit Check ran on in
  * this game session, kept in memory only. A duplicate player-and-class pair seen in that previous run is not warned
- * about again, and duplicates are never reported while a custom Leap Order is in use.
+ * about again, and duplicates are never reported while a custom Leap Order is in use. A reported duplicate can also
+ * play a pling and go to party chat.
  */
 final class KitCheckParty {
 
@@ -45,7 +49,7 @@ final class KitCheckParty {
             }
         }
         List<String> notes = new ArrayList<>();
-        if (cfg.isClassChange()) {
+        if (cfg.isEnabled() && cfg.isClassChange()) {
             now.forEach((key, c) -> {
                 DungeonClass was = lastClasses.get(key);
                 if (was != null && was != c) {
@@ -62,11 +66,19 @@ final class KitCheckParty {
             }
         });
         if (cfg.isDupeClass() && !customLeapOrder()) {
+            int before = notes.size();
             byClass.forEach((c, keys) -> {
                 if (keys.size() > 1 && keys.stream().anyMatch(k -> !lastDupes.contains(k + ":" + c.name()))) {
-                    notes.add(c.displayName() + " is a duplicate: " + String.join(" and ", keys.stream().map(display::get).toList()));
+                    String who = String.join(" and ", keys.stream().map(display::get).toList());
+                    notes.add(c.displayName() + " is a duplicate: " + who);
+                    if (cfg.isDupeParty()) {
+                        OutgoingChat.command("pc Duplicate class - " + c.displayName() + ": " + who);
+                    }
                 }
             });
+            if (notes.size() > before && cfg.isDupeSound()) {
+                DungeonAlertsFeature.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.5f);
+            }
         }
         if (now.size() > 1) {
             lastClasses = now;

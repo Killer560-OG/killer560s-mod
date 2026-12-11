@@ -29,7 +29,7 @@ public class DungeonAlertsTab extends BaseTab {
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         return switchRows(built, "Shadow Assassin Alert", "Room Alerts", "Key Spawn Alert", "Rare Room Alerts", "Rare Drop Alerts",
-                "Duplicate Class Alert", "Wither King Statue Box", "Dimensional Slash Alert");
+                "Wither King Statue Box", "Dimensional Slash Alert");
     }
 
     @Override
@@ -83,20 +83,13 @@ public class DungeonAlertsTab extends BaseTab {
         master(w, contentX, y, contentWidth, "Key Spawn Alert", cfg::isKeySpawnAlert, cfg::setKeySpawnAlert, requestRebuild);
         sound(w, contentX, y, contentWidth, "Key Spawn Sound", () -> cfg.keySpawnSound, v -> cfg.keySpawnSound = v);
 
-        // --- Rare Room, Rare Drop, Duplicate Class (+ optional party line) and the two Wither King alerts.
+        // --- Rare Room, Rare Drop and the two Wither King alerts.
         header(w, contentX, y, contentWidth, "Rare Room Alerts");
         master(w, contentX, y, contentWidth, "Rare Room Alerts", () -> cfg.rareRoomAlert, v -> cfg.rareRoomAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Rare Room Sound", () -> cfg.rareRoomSound, v -> cfg.rareRoomSound = v);
         header(w, contentX, y, contentWidth, "Rare Drop Alerts");
         master(w, contentX, y, contentWidth, "Rare Drop Alerts", () -> cfg.rareDropAlert, v -> cfg.rareDropAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Rare Drop Sound", () -> cfg.rareDropSound, v -> cfg.rareDropSound = v);
-        header(w, contentX, y, contentWidth, "Duplicate Class Alert");
-        master(w, contentX, y, contentWidth, "Duplicate Class Alert", () -> cfg.duplicateClassAlert, v -> cfg.duplicateClassAlert = v, requestRebuild);
-        sound(w, contentX, y, contentWidth, "Duplicate Class Sound", () -> cfg.duplicateClassSound, v -> cfg.duplicateClassSound = v);
-        if (cfg.duplicateClassAlert) {
-            toggle(w, contentX, y[0], contentWidth, "Party Message (Duplicate Class)", () -> cfg.duplicateClassParty, v -> cfg.duplicateClassParty = v);
-            y[0] += 22;
-        }
         header(w, contentX, y, contentWidth, "Wither King (M7)");
         master(w, contentX, y, contentWidth, "Wither King Statue Box", () -> cfg.witherKingStatueBox, v -> cfg.witherKingStatueBox = v, requestRebuild);
         master(w, contentX, y, contentWidth, "Dimensional Slash Alert", () -> cfg.dimensionalSlashAlert, v -> cfg.dimensionalSlashAlert = v, requestRebuild);

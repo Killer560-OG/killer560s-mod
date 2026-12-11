@@ -27,7 +27,8 @@
      "Etherwarp Overlay: new Precise Outline switch traces a block's exact shape, such as a cauldron's legs, and the Full Block Box option is gone. Etherwarp Waypoints, Secret Waypoints, Waypoint Routes and Secret Clicked have the same switch.",
      "Auto Blaze: before a shot that only just passes it now moves once (a short walk or one ether warp) to a spot where the shot has room to spare, and looks for that spot while the volley before it is still in the air. No new setting.",
      "Under the hood: the GIF player, DVD logo, Health and Mana Bars, Spring Boots, Custom Scoreboard, Pickup Log and fifteen Misc features are now modules of their own, another step toward picking your own features.",
-     "Arrow Align: fixed Leave Last Arrow skipping your preferred arrow when it was already solved; it now turns it back to one click short. The Trigger Bot gets its own Clicks Per Tick and Leave Last Arrow, and the Disable Leave Last Arrow While Crouching setting is removed."
+     "Arrow Align: fixed Leave Last Arrow skipping your preferred arrow when it was already solved; it now turns it back to one click short. The Trigger Bot gets its own Clicks Per Tick and Leave Last Arrow, and the Disable Leave Last Arrow While Crouching setting is removed.",
+     "The duplicate class warning is now only in Kit Check: Dungeon Alerts no longer has its own copy, its sound and party message switches moved to Kit Check, it works with Kit Check off too, and a switch you had on in either place stays on."
     ]
    }
   ]

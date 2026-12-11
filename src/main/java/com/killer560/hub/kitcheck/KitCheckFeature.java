@@ -22,7 +22,8 @@ import java.util.regex.Pattern;
  * something is short, shows one title and one chat line. It only reads: nothing is clicked, swapped or equipped, and
  * sacks are not visible to the client, so only the inventory counts. An item or effect it cannot read (no footer yet)
  * is never reported. Runs once per countdown, never per tick: on the first line whose data has arrived (floor, tab footer,
- * Booster Cookie state), else on the last line ("Starting in 1 second.") with whatever is known.
+ * Booster Cookie state), else on the last line ("Starting in 1 second.") with whatever is known. With Kit Check off and
+ * Warn On Duplicate Class on, only the duplicate check runs.
  */
 public final class KitCheckFeature {
 
@@ -37,10 +38,12 @@ public final class KitCheckFeature {
     }
 
     public static void register() {
+        // At boot, so an old Dungeon Alerts duplicate class switch is carried over before that file is saved without it.
+        KitCheckConfig.getInstance();
         ChatObserver.subscribe(c -> {
             String s = ChatObserver.strip(c);
             Matcher m = s != null && s.startsWith("Starting in ") ? COUNTDOWN.matcher(s.trim()) : null;
-            if (m != null && m.matches() && KitCheckConfig.getInstance().isEnabled()) {
+            if (m != null && m.matches() && (KitCheckConfig.getInstance().isEnabled() || KitCheckConfig.getInstance().isDupeClass())) {
                 Minecraft mc = Minecraft.getInstance();
                 int secs = m.group(1).charAt(0) - '0';
                 mc.execute(() -> run(mc, secs));
@@ -66,26 +69,29 @@ public final class KitCheckFeature {
         KitCheckConfig cfg = KitCheckConfig.getInstance();
         String footer = BoosterCookie.footer(client);
         boolean footerReady = footer != null && (footer.contains("Active Effects") || footer.contains("No effects active"));
-        if (secs > 1 && (floorNumber(DungeonState.getFloor()) < 0 || cfg.isGodPotion() && !footerReady
-                || cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.UNKNOWN)) {
+        boolean kit = cfg.isEnabled();
+        if (secs > 1 && (floorNumber(DungeonState.getFloor()) < 0 || kit && (cfg.isGodPotion() && !footerReady
+                || cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.UNKNOWN))) {
             return false;
         }
         lastCheckMs = now;
         checks++;
         List<String> missing = new ArrayList<>();
         List<String> refill = new ArrayList<>();
-        Inventory inv = client.player.getInventory();
-        item(missing, refill, "Spirit Leap", "leap", cfg.getLeaps(), count(inv, "SPIRIT_LEAP"));
-        item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), count(inv, "SUPERBOOM_TNT"));
-        item(missing, refill, "Decoy", null, cfg.getDecoys(), count(inv, "DECOY"));
-        if (cfg.getArrows() > 0) {
-            item(missing, refill, "Arrows", null, cfg.getArrows(), com.killer560.hub.modules.Modules.installed("quiver") ? Math.max(0, QuiverDisplayFeature.arrowCount(client.player)) : 0);
-        }
-        if (cfg.isGodPotion() && footerReady && !footer.contains("God Potion")) {
-            missing.add("God Potion");
-        }
-        if (cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.INACTIVE) {
-            missing.add("Booster Cookie");
+        if (kit) {
+            Inventory inv = client.player.getInventory();
+            item(missing, refill, "Spirit Leap", "leap", cfg.getLeaps(), count(inv, "SPIRIT_LEAP"));
+            item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), count(inv, "SUPERBOOM_TNT"));
+            item(missing, refill, "Decoy", null, cfg.getDecoys(), count(inv, "DECOY"));
+            if (cfg.getArrows() > 0) {
+                item(missing, refill, "Arrows", null, cfg.getArrows(), com.killer560.hub.modules.Modules.installed("quiver") ? Math.max(0, QuiverDisplayFeature.arrowCount(client.player)) : 0);
+            }
+            if (cfg.isGodPotion() && footerReady && !footer.contains("God Potion")) {
+                missing.add("God Potion");
+            }
+            if (cfg.isCookie() && BoosterCookie.state(client) == BoosterCookie.State.INACTIVE) {
+                missing.add("Booster Cookie");
+            }
         }
         lastReport = missing.isEmpty() ? null : String.join(", ", missing);
         List<String> notes = KitCheckParty.notes(client, cfg);

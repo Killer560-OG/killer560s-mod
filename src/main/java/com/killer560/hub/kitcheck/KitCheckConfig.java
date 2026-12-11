@@ -7,10 +7,14 @@ import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
 
-/** Kit Check settings: the switch and the least you want of each item (0 = not checked), never more than the kit maximum. */
+/**
+ * Kit Check settings: the switch and the least you want of each item (0 = not checked), never more than the kit maximum.
+ * Warn On Duplicate Class has its own switch and runs with Kit Check off too.
+ */
 public final class KitCheckConfig {
 
-    private static final Path PATH = ModPaths.config("killer560smod-kitcheck.json");
+    private static final Path CONFIG_PATH = ModPaths.config("killer560smod-kitcheck.json");
+    private static final Path ALERTS_PATH = ModPaths.config("killer560smod-dungeonalerts.json");
     public static final int MAX_LEAPS = 16, MAX_BOOM = 64, MAX_DECOYS = 64, MAX_ARROWS = 300;
     public static final int[] LEAP_STEPS = {0, 1, 2, 4, 8, 16}, BOOM_STEPS = {0, 1, 2, 4, 8, 16, 32, 64},
             ARROW_STEPS = {0, 25, 50, 100, 200, 300};
@@ -19,11 +23,13 @@ public final class KitCheckConfig {
             .add("godPotion", true, c -> c.godPotion, (c, v) -> c.godPotion = v)
             .add("cookie", false, c -> c.cookie, (c, v) -> c.cookie = v)
             .add("classChange", false, c -> c.classChange, (c, v) -> c.classChange = v)
-            .add("dupeClass", false, c -> c.dupeClass, (c, v) -> c.dupeClass = v);
+            .add("dupeClass", false, c -> c.dupeClass, (c, v) -> c.dupeClass = v)
+            .add("dupeSound", true, c -> c.dupeSound, (c, v) -> c.dupeSound = v)
+            .add("dupeParty", false, c -> c.dupeParty, (c, v) -> c.dupeParty = v);
 
     private static KitCheckConfig instance;
 
-    private boolean enabled, godPotion = true, cookie, classChange, dupeClass;
+    private boolean enabled, godPotion = true, cookie, classChange, dupeClass, dupeSound = true, dupeParty;
     private int leaps = MAX_LEAPS, boom = MAX_BOOM, decoys = MAX_DECOYS, arrows = MAX_ARROWS;
 
     public static KitCheckConfig getInstance() {
@@ -35,7 +41,7 @@ public final class KitCheckConfig {
 
     public static void load() {
         KitCheckConfig c = new KitCheckConfig();
-        JsonObject o = ConfigJson.read(PATH);
+        JsonObject o = ConfigJson.read(CONFIG_PATH);
         if (o != null) {
             BOOLS.load(c, o);
             c.setLeaps(ConfigJson.getInt(o, "leaps", MAX_LEAPS));
@@ -44,6 +50,19 @@ public final class KitCheckConfig {
             c.setArrows(ConfigJson.getInt(o, "arrows", MAX_ARROWS));
         }
         instance = c;
+        if (o == null || !o.has("dupeSound")) {
+            c.adoptDuplicateClassAlert(ConfigJson.read(ALERTS_PATH));
+        }
+    }
+
+    /** Dungeon Alerts used to have its own duplicate class alert: one saved ON turns this one on, with its sound and party line. */
+    private void adoptDuplicateClassAlert(JsonObject old) {
+        if (old != null && ConfigJson.getBool(old, "duplicateClassAlert", false)) {
+            dupeClass = true;
+            dupeSound = ConfigJson.getBool(old, "duplicateClassSound", true);
+            dupeParty = ConfigJson.getBool(old, "duplicateClassParty", false);
+            save();
+        }
     }
 
     public void save() {
@@ -53,7 +72,7 @@ public final class KitCheckConfig {
         o.addProperty("boom", boom);
         o.addProperty("decoys", decoys);
         o.addProperty("arrows", arrows);
-        ConfigJson.write(PATH, o);
+        ConfigJson.write(CONFIG_PATH, o);
     }
 
     /** The next value of a count row after {@code cur} in {@code steps}, one step in direction {@code dir}, wrapping. */
@@ -77,6 +96,10 @@ public final class KitCheckConfig {
     public void setClassChange(boolean v) { classChange = v; }
     public boolean isDupeClass() { return dupeClass; }
     public void setDupeClass(boolean v) { dupeClass = v; }
+    public boolean isDupeSound() { return dupeSound; }
+    public void setDupeSound(boolean v) { dupeSound = v; }
+    public boolean isDupeParty() { return dupeParty; }
+    public void setDupeParty(boolean v) { dupeParty = v; }
     public int getLeaps() { return leaps; }
     public void setLeaps(int v) { leaps = Math.max(0, Math.min(MAX_LEAPS, v)); }
     public int getBoom() { return boom; }

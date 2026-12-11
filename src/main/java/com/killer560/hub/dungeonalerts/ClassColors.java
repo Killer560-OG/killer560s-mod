@@ -52,8 +52,7 @@ public final class ClassColors {
             }
             tickCounter = 0;
             DungeonAlertsConfig cfg = DungeonAlertsConfig.getInstance();
-            boolean needed = cfg.classColorsEnabled || DuplicateClassAlert.wanted();
-            if (!needed || client.getConnection() == null || !DungeonState.isInDungeon() || !com.killer560.hub.util.SkyblockGate.allows()) {
+            if (!cfg.classColorsEnabled || client.getConnection() == null || !DungeonState.isInDungeon() || !com.killer560.hub.util.SkyblockGate.allows()) {
                 return;
             }
             for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
@@ -61,9 +60,6 @@ public final class ClassColors {
                 if (plain != null) {
                     parse(plain);
                 }
-            }
-            if (DuplicateClassAlert.wanted()) {
-                DuplicateClassAlert.check(CLASSES);
             }
         }));
     }

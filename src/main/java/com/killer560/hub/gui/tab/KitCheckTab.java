@@ -10,11 +10,17 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
-/** Kit Check settings: what the countdown check wants in your inventory. Information only. */
+/** Kit Check settings: what the countdown check wants in your inventory, and the party warnings. */
 public class KitCheckTab extends BaseTab {
 
     public KitCheckTab() {
         super("Kit Check");
+    }
+
+    /** The duplicate class warning runs on its own switch, so the card is ON while either is. */
+    @Override
+    public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
+        return switchRows(built, "Kit Check", "Warn On Duplicate Class");
     }
 
     @Override
@@ -22,11 +28,26 @@ public class KitCheckTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
         KitCheckConfig cfg = KitCheckConfig.getInstance();
-        if (masterClosed(widgets, "Kit Check", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
-                contentX, y, contentWidth)) {
-            return widgets;
-        }
+        boolean closed = masterClosed(widgets, "Kit Check", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
+                contentX, y, contentWidth);
         y += 26;
+        if (!closed) {
+            y = kitRows(widgets, cfg, contentX, y, contentWidth);
+        }
+        widgets.add(onOffButton("Warn On Duplicate Class", cfg::isDupeClass, cfg::setDupeClass, cfg::save,
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 22;
+        if (cfg.isDupeClass() || isSearchScan()) {
+            widgets.add(onOffButton("Duplicate Class Sound", cfg::isDupeSound, cfg::setDupeSound, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 22;
+            widgets.add(onOffButton("Party Message (Duplicate Class)", cfg::isDupeParty, cfg::setDupeParty, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+        }
+        return widgets;
+    }
+
+    private static int kitRows(List<AbstractWidget> widgets, KitCheckConfig cfg, int contentX, int y, int contentWidth) {
         y = count(widgets, "Spirit Leaps At Least", cfg::getLeaps, cfg::setLeaps, KitCheckConfig.LEAP_STEPS, cfg, contentX, y, contentWidth);
         y = count(widgets, "Superboom TNT At Least", cfg::getBoom, cfg::setBoom, KitCheckConfig.BOOM_STEPS, cfg, contentX, y, contentWidth);
         y = count(widgets, "Decoys At Least", cfg::getDecoys, cfg::setDecoys, KitCheckConfig.BOOM_STEPS, cfg, contentX, y, contentWidth);
@@ -39,10 +60,7 @@ public class KitCheckTab extends BaseTab {
         y += 22;
         widgets.add(onOffButton("Warn On Class Change", cfg::isClassChange, cfg::setClassChange, cfg::save,
                 null, contentX, y, contentWidth, 18));
-        y += 22;
-        widgets.add(onOffButton("Warn On Duplicate Class", cfg::isDupeClass, cfg::setDupeClass, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        return widgets;
+        return y + 22;
     }
 
     private static int count(List<AbstractWidget> widgets, String label, IntSupplier get, IntConsumer set,

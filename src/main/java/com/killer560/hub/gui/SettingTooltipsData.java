@@ -85,8 +85,6 @@ final class SettingTooltipsData {
         d.put("show", "While Chat Is Open draws the channel line above the chat input; Always draws it as its own HUD element you can move and scale in the HUD editor.");
         d.put("rare room alerts", "Shows a title and plays a sound the first time Trinity, Tomioka or Duncan shows up on the dungeon map.");
         d.put("rare drop alerts", "Shows a title and plays a sound when an Ice Spray Wand or a Skeleton Master Chestplate drops.");
-        d.put("duplicate class alert", "Shows a title naming the players who share a dungeon class, once per class each run.");
-        d.put("party message (duplicate class)", "Also sends the duplicate class to party chat. Off by default.");
         d.put("wither king statue box", "M7 phase 5: draws a box in each dragon's color around every statue still standing.");
         d.put("dimensional slash alert", "M7 phase 5: shows a title while you stand in a Dimensional Slash zone (around the glowstone the Wither King places).");
         d.put("key spawn alert", "Shows a title and plays a sound when a Wither Key or Blood Key appears.");
@@ -906,7 +904,9 @@ final class SettingTooltipsData {
         d.put("superboom tnt at least", "Warns if you carry fewer Superboom TNT than this (Off = not checked, 64 at most, the default).");
         d.put("decoys at least", "Warns if you carry fewer Decoys than this (Off = not checked, 64 at most, the default).");
         d.put("warn on class change", "At the countdown, names each teammate whose class differs from the previous run's party Kit Check saw this game session.");
-        d.put("warn on duplicate class", "At the countdown, names a class two or more teammates play. A player who was already a duplicate of that class last run is not warned about again, and nothing is said while you use a custom Leap Order (a non-Odin default order or hand-moved spots).");
+        d.put("warn on duplicate class", "At the countdown, names a class two or more teammates play. A player who was already a duplicate of that class last run is not warned about again, and nothing is said while you use a custom Leap Order (a non-Odin default order or hand-moved spots). Works with Kit Check off too.");
+        d.put("duplicate class sound", "Plays a pling with the duplicate class warning. Off keeps it silent.");
+        d.put("party message (duplicate class)", "Also sends the duplicate class warning to party chat. Off by default.");
         d.put("arrows at least", "Warns if your quiver holds fewer arrows than this (Off = not checked, 300 at most, the default).");
         d.put("check god potion", "Warns if the tab list shows effects but no God Potion among them. Nothing is said while the tab list has not loaded.");
         d.put("check booster cookie", "Warns if the tab list says your Booster Cookie is not active.");
@@ -2726,7 +2726,6 @@ final class SettingTooltipsData {
         d.put("key spawn sound", "Plays a pling when a Wither or Blood Key spawns. Off keeps the alert silent.");
         d.put("rare room sound", "Plays a pling when a rare room alert shows. Off keeps the alert silent.");
         d.put("rare drop sound", "Plays a pling when a rare drop alert shows. Off keeps the alert silent.");
-        d.put("duplicate class sound", "Plays a pling when the Duplicate Class alert shows. Off keeps the alert silent.");
         d.put("dimensional slash sound", "Plays a pling when the Dimensional Slash alert shows. Off keeps the alert silent.");
         d.put("mask invincibility/proc sound", "Plays a pling when a mask's invincibility pops. Off by default.");
         d.put("terracotta timer/text size", "How large the countdown text over each terracotta is, from 1x to 4x (2x by default).");
