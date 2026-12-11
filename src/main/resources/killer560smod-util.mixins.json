@@ -5,6 +5,7 @@
 	"package": "com.killer560.hub.util.mixin",
 	"client": [
 		"StillHoldMixin",
+		"MoveHoldMixin",
 		"ScreenRestoreOpenMixin",
 		"ScreenRestoreCloseMixin",
 		"BlinkReminderAccessor",

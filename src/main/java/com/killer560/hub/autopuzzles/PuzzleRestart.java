@@ -4,6 +4,7 @@ import com.killer560.hub.architect.ArchitectDraftConfig;
 import com.killer560.hub.architect.ArchitectDraftFeature;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.MoveHold;
 import com.killer560.hub.util.SackCommands;
 import com.killer560.hub.util.ServerLag;
 import net.minecraft.client.Minecraft;
@@ -20,6 +21,8 @@ import org.slf4j.Logger;
  * the server to use it up - the reset. Every puzzle auto starts over at the fail ({@link AutoPuzzlesFeature#rearm}), so
  * the room's auto solves the reset room as a room it has just entered, and other automation holds meanwhile
  * ({@link AutoPuzzleActivity#note}): Auto Secret and the Autopilot stay at the puzzle and never count the fail as done.
+ * A hotbar item the draft pushed into the inventory is swapped back however the restart ends. Movement is held
+ * ({@link MoveHold}) from the fail to the last click: Hypixel limbos an inventory click made while moving.
  * <p>
  * One interaction a tick through {@code ActionGate} (the use is {@link AutoPuzzleUtil#useItemRotated} with his own
  * look, so nothing turns), the swap on an earlier tick than the use, nothing while a screen is open. It gives up, with
@@ -35,6 +38,8 @@ public final class PuzzleRestart {
     private static final int FETCH_TICKS = 100;
     private static final int RESET_TICKS = 60;
     private static final int MAX_USES = 3;
+    /** Ticks with no screen open to get the moved item back before it is left where it is. */
+    private static final int RETURN_TICKS = 100;
 
     private enum Stage { IDLE, FETCH, USE, RESET }
 
@@ -48,6 +53,10 @@ public final class PuzzleRestart {
     private static boolean asked;
     private static int restarts;
     private static boolean keepView;
+    /** The hotbar item a draft pull pushed into inventory slot {@code from}; null once it is back. */
+    private record Moved(ItemStack item, int from, int hotbar) {}
+    private static Moved moved;
+    private static int returnTicks;
 
     private PuzzleRestart() {
     }
@@ -94,6 +103,7 @@ public final class PuzzleRestart {
         uses = 0;
         asked = false;
         to(Stage.FETCH);
+        MoveHold.hold();
         AutoPuzzlesFeature.rearm();
         AutoPuzzleActivity.note(TAG);
         LOGGER.info("[AutoPuzzles] Restart: '{}' failed (its auto is {}) - restarting it with an Architect's First Draft",
@@ -114,6 +124,7 @@ public final class PuzzleRestart {
         stage = next;
         since = AutoPuzzleActivity.clock();
         lag = ServerLag.mark();
+        returnTicks = 0;
     }
 
     private static boolean isDraft(ItemStack stack) {
@@ -151,20 +162,67 @@ public final class PuzzleRestart {
     }
 
     /**
-     * The sack put the draft in the main inventory: swaps it into the selected hotbar slot (one SWAP click on his own
-     * inventory menu, no held-slot change), once the action gate grants the tick. The use goes on a later tick.
+     * The sack put the draft in the main inventory: swaps it into the selected hotbar slot (no held-slot change) and
+     * remembers what it pushed out. The use goes on a later tick.
      */
     private static void pullToHotbar(Minecraft client, LocalPlayer player, int slot) {
-        if (client.gameMode == null || player.containerMenu != player.inventoryMenu
-                || com.killer560.hub.util.ModScreens.blocksAutomation(client)
-                || !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD)) {
+        Inventory inv = player.getInventory();
+        if (moved != null && !(inv.getItem(moved.hotbar).isEmpty() && sameItem(inv.getItem(moved.from), moved.item))) {
+            moved = null;
+        }
+        int hotbar = moved != null ? moved.hotbar : inv.getSelectedSlot();
+        ItemStack out = inv.getItem(hotbar).copy();
+        if (!swapSlots(client, player, slot, hotbar)) {
             return;
         }
-        int hotbar = player.getInventory().getSelectedSlot();
+        swapTick = AutoPuzzleActivity.clock();
+        if (moved == null && !out.isEmpty()) {
+            moved = new Moved(out, slot, hotbar);
+        }
+        ModChat.log("Architect", ModChat.text("Restart: moved the draft from inventory slot " + slot + " to the hotbar"));
+    }
+
+    /** One SWAP click on his own inventory menu, once the server has seen him stop and the action gate grants the tick. */
+    private static boolean swapSlots(Minecraft client, LocalPlayer player, int slot, int hotbar) {
+        if (client.gameMode == null || player.containerMenu != player.inventoryMenu
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return false;
+        }
+        MoveHold.hold();
+        if (!MoveHold.stopped(player)
+                || !com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD)) {
+            return false;
+        }
         client.gameMode.handleContainerInput(player.inventoryMenu.containerId, slot, hotbar,
                 net.minecraft.world.inventory.ContainerInput.SWAP, player);
-        swapTick = AutoPuzzleActivity.clock();
-        ModChat.log("Architect", ModChat.text("Restart: moved the draft from inventory slot " + slot + " to the hotbar"));
+        return true;
+    }
+
+    private static boolean sameItem(ItemStack a, ItemStack b) {
+        return !a.isEmpty() && a.getItem() == b.getItem() && a.getHoverName().getString().equals(b.getHoverName().getString());
+    }
+
+    /** After a restart, however it ended: swaps the pushed-out item back over the empty slot or the unused draft. */
+    private static void giveBack(Minecraft client, LocalPlayer player) {
+        if (moved == null || player.containerMenu != player.inventoryMenu
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return;
+        }
+        Inventory inv = player.getInventory();
+        ItemStack there = inv.getItem(moved.hotbar);
+        String name = moved.item.getHoverName().getString();
+        if (sameItem(there, moved.item)) {
+            moved = null;
+        } else if (++returnTicks > RETURN_TICKS) {
+            LOGGER.info("[AutoPuzzles] Restart: could not put '{}' back from slot {} to hotbar slot {}", name,
+                    moved.from, moved.hotbar + 1);
+            ModChat.send("Architect", ModChat.bad("Could not put " + name + " back in hotbar slot " + (moved.hotbar + 1) + "."));
+            moved = null;
+        } else if ((there.isEmpty() || isDraft(there)) && sameItem(inv.getItem(moved.from), moved.item)
+                && swapSlots(client, player, moved.from, moved.hotbar)) {
+            LOGGER.info("[AutoPuzzles] Restart: put '{}' back in hotbar slot {}", name, moved.hotbar + 1);
+            moved = null;
+        }
     }
 
     private static void giveUp(String why) {
@@ -198,14 +256,16 @@ public final class PuzzleRestart {
 
     /** Once a tick from {@link AutoPuzzlesFeature}, before the autos. */
     static void tick(Minecraft client, String roomName) {
-        if (stage == Stage.IDLE) {
-            return;
-        }
         LocalPlayer player = client.player;
-        if (!room.equals(roomName)) {
-            giveUp("you left the room");
+        if (stage == Stage.IDLE) {
+            giveBack(client, player);
             return;
         }
+        if (!room.equals(roomName) || !player.isAlive()) {
+            giveUp(player.isAlive() ? "you left the room" : "you died");
+            return;
+        }
+        MoveHold.hold();
         AutoPuzzleActivity.note(TAG);
         Inventory inv = player.getInventory();
         int waited = AutoPuzzleActivity.clock() - since - ServerLag.ticksSince(lag);
@@ -236,11 +296,11 @@ public final class PuzzleRestart {
                 int slot = hotbarDraft(inv);
                 if (slot < 0) {
                     to(Stage.FETCH);
-                } else if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
-                    if (waited > FETCH_TICKS) {
-                        giveUp("a screen stayed open");
-                    }
-                } else if (useStep(client, player) == 2) {
+                } else if (waited > FETCH_TICKS) {
+                    giveUp(com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen stayed open"
+                            : "the Architect's First Draft could not be used");
+                } else if (!com.killer560.hub.util.ModScreens.blocksAutomation(client) && MoveHold.stopped(player)
+                        && useStep(client, player) == 2) {
                     uses++;
                     draftsAtUse = drafts(inv);
                     to(Stage.RESET);
@@ -256,6 +316,7 @@ public final class PuzzleRestart {
                             + " its auto takes it again", AutoPuzzleActivity.clock() - since, room);
                     AutoPuzzleActivity.resetDone(room);
                     stage = Stage.IDLE;
+                    giveBack(client, player); // before the room's auto looks for its items
                 } else if (waited > RESET_TICKS) {
                     if (uses >= MAX_USES) {
                         giveUp("the Architect's First Draft was not used up after " + uses + " tries");
