@@ -584,7 +584,9 @@ public final class ScoreCalculatorFeature {
         ScoreCalculator.Inputs inputs = new ScoreCalculator.Inputs(floor, secretsPercent, secretsFound, crypts,
                 completedRooms, clearedPercent, deaths, puzzleCount, puzzlesCompleted, puzzlesFailed, seconds,
                 bloodDone, inBoss, mimicKilled, princeKilled, batKillers.size(), isPaul(cfg), cfg.isAssumeSpiritPet());
-        ScoreCalculator.Result result = ScoreCalculator.calculate(inputs);
+        // Hypixel's total only shows once a secret is found; until then a fully known map gives it.
+        ScoreCalculator.Result result = ScoreCalculator.calculate(inputs,
+                secretsFound > 0 && secretsPercent > 0 || !DungeonState.isInDungeon() ? 0 : DungeonModel.knownSecretTotal());
         if (inBoss && clearedPercent >= 100 && sidebarScore > 0 && sidebarScore != result.total()) {
             // In the boss Hypixel shows its exact live score in the sidebar; the estimate misses bonus kills nobody here saw, so the total is Hypixel's and the bonus takes up the gap.
             result = new ScoreCalculator.Result(sidebarScore, result.skill(), result.explore(), result.roomScore(),

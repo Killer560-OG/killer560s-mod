@@ -34,7 +34,8 @@
      "Blood Camp: the Camp Ends time is a better estimate. It misses by less on average, and bad misses are much rarer, especially in the middle of the camp and on Master 7.",
      "Auto Simon Says: the Timer Target is now 8 to 11 seconds (9.1 by default) for the four-round device, a saved target comes down with it, and Fixed Delay pacing has a new Delay Randomization slider.",
      "Menu: cards with more than one mode (Auto Arrow Align, Auto Blood Camp, Auto Terminals, Auto i4) show each mode as its own block with its settings right under its switch, and sliders have more room.",
-     "Full Block: Lever Shape has a 1.8.9 option with Minecraft 1.8.9's lever box."
+     "Full Block: Lever Shape has a 1.8.9 option with Minecraft 1.8.9's lever box.",
+     "Dungeon Map and Score Calculator show the floor's secret total and the secrets needed for S+ before the first secret is found, once every room on the map is identified."
     ]
    }
   ]

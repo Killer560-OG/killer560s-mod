@@ -47,6 +47,9 @@ public final class DungeonModel {
         String roomNameAt(double x, double z);
 
         String currentRoomType();
+
+        /** The floor's secret total from the room database, or 0 until every room is identified and revealed. */
+        default int knownSecretTotal() { return 0; }
     }
 
     private static final Rooms NONE = new Rooms() {
@@ -79,6 +82,8 @@ public final class DungeonModel {
 
     /** In (or entered this run) the current floor's boss room, or the boss phase is on. */
     public static boolean isInBoss() { return rooms.isInBoss(); }
+
+    public static int knownSecretTotal() { return rooms.knownSecretTotal(); }
 
     /** His grid cell, or -1 in the boss or outside the grid. */
     public static int currentRoomIndex() { return rooms.currentRoomIndex(); }

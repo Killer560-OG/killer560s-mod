@@ -131,6 +131,12 @@ public final class ScoreCalculator {
     public static final int PRINCE_BONUS = 1;
 
     public static Result calculate(Inputs in) {
+        return calculate(in, 0);
+    }
+
+    /** {@code mapTotalSecrets}: the room database's total for a fully known floor (0 = unknown), used only until the
+     *  tab list gives Hypixel's own. Only the total, needed and remaining secrets use it, never the score. */
+    public static Result calculate(Inputs in, int mapTotalSecrets) {
         String floor = in.floor();
         int floorNum = floorNumber(floor);
         double req = requiredSecretFraction(floor);
@@ -146,7 +152,7 @@ public final class ScoreCalculator {
         // totalSecrets: floor(100 / pct * found + 0.5).
         int totalSecrets = (in.secretsFound() > 0 && in.secretsPercent() > 0)
                 ? (int) Math.floor(100.0 / in.secretsPercent() * in.secretsFound() + 0.5)
-                : 0;
+                : Math.max(0, mapTotalSecrets);
 
         // Secret score from the tab percentage directly, so it works before the count line loads.
         int secretScore = clamp((int) Math.floor(in.secretsPercent() / req / 100.0 * 40.0), 0, 40);

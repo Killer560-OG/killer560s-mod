@@ -80,7 +80,7 @@ public final class LiveMapFeature {
         UNKNOWN, ROOM, DOOR_NORMAL, DOOR_WITHER, DOOR_BLOOD, DOOR_ENTRANCE
     }
 
-    private static final Tile[] grid = new Tile[GRID * GRID];
+    static final Tile[] grid = new Tile[GRID * GRID];
     /** Cells the world scan read in a loaded chunk and found nothing in: a slot with no room, a gap with no door. */
     private static final boolean[] seenEmpty = new boolean[GRID * GRID];
     /** Cells whose chunk the server just sent ({@link #onChunkArrived}), read on the next tick without the 250 ms wait. */

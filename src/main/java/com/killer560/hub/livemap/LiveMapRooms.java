@@ -19,4 +19,43 @@ public final class LiveMapRooms implements DungeonModel.Rooms {
     @Override public boolean isRoomCleared(int idx) { return LiveMapFeature.isRoomCleared(idx); }
     @Override public String roomNameAt(double x, double z) { return LiveMapFeature.roomNameAt(x, z); }
     @Override public String currentRoomType() { return LiveMapFeature.currentRoomType(); }
+
+    /**
+     * The floor's secret total from the room database, or 0 while any of it is unknown: a room with no database entry,
+     * one the map has not revealed to the player ({@link MapPainter#identityRevealed}, so a legit map leaks nothing), or
+     * a door whose far room is not on the map yet. The Score Calculator uses it until Hypixel's own total is available.
+     */
+    @Override public int knownSecretTotal() {
+        List<LiveMapFeature.RoomGroup> list = LiveMapFeature.groupsView();
+        boolean[] onMap = new boolean[LiveMapFeature.GRID * LiveMapFeature.GRID];
+        int total = 0;
+        for (LiveMapFeature.RoomGroup g : list) {
+            if (g.entry == null || g.entry.name == null || g.entry.name.equals(RoomStatus.hiddenForTest)
+                    || !MapPainter.identityRevealed(g)) {
+                return 0;
+            }
+            total += g.entry.secrets;
+            for (int t : g.tiles) {
+                onMap[t] = true;
+            }
+        }
+        if (list.isEmpty()) {
+            return 0;
+        }
+        for (int idx = 0; idx < onMap.length; idx++) {
+            int gx = idx % LiveMapFeature.GRID;
+            int gz = idx / LiveMapFeature.GRID;
+            if ((gx + gz) % 2 == 0) {
+                continue; // not a door/gap cell
+            }
+            if (LiveMapFeature.grid[idx] != LiveMapFeature.Tile.UNKNOWN && LiveMapFeature.grid[idx] != LiveMapFeature.Tile.ROOM || DungeonMapScanner.kindAt(idx) == DungeonMapScanner.KIND_DOOR) {
+                int a = gx % 2 == 1 ? idx - 1 : idx - LiveMapFeature.GRID;
+                int b = gx % 2 == 1 ? idx + 1 : idx + LiveMapFeature.GRID;
+                if (!onMap[a] || !onMap[b]) {
+                    return 0;
+                }
+            }
+        }
+        return total;
+    }
 }
