@@ -1535,6 +1535,14 @@ public final class BlinkCharge {
         return covered();
     }
 
+    /**
+     * A shot asked now would wait in {@link #shoot}: the bank is not covered, or Hypixel's quiet time after a teleport is
+     * still running. A route that holds for its release must test this, not {@link #shotCovered()}.
+     */
+    public static boolean shotWouldWait() {
+        return !covered() || hypixelQuietLeftMs() > 0L;
+    }
+
     /** A shot is waiting for the bank to be covered (testkit, HUD). */
     public static boolean shotWaiting() {
         return deferredWhy != null;

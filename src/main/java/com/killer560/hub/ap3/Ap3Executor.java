@@ -2821,6 +2821,7 @@ public final class Ap3Executor {
             alignModelReset();
             Ap3FastAlign.reset();
             tickNode = null;
+            alignWall = null;
             Vec3 entryVel = player.getDeltaMovement();
             alignEntryDist = dist;
             alignEntrySpeed = Math.hypot(entryVel.x, entryVel.z);
@@ -2835,6 +2836,19 @@ public final class Ap3Executor {
         boolean still = Ap3AlignMath.horizontalZeroed(vel.x, vel.z);
         alignObserve(player);
         observePush(player);
+        if (alignWall == null && (!fast || tickNode == node && tickOff)) {
+            alignWall = pointWall(client.level, player, ex, ez);
+            if (alignWall != null) {
+                axisKey = null;
+                LOGGER.info("[AP3] Align #{}: its point is on the wall he touches ({}) - sliding along it", number(node),
+                        alignWall.getName());
+            }
+        }
+        boolean pinned = alignWall != null && touching(client.level, player, alignWall);
+        if (pinned) {
+            // The wall holds the axis into it; only the along-wall error counts.
+            err = alignWall.getAxis() == Direction.Axis.X ? Math.abs(ez) : Math.abs(ex);
+        }
         if (keysBestEffort && still) {
             // Keys + Sneak could not get inside the tolerance and nothing in its search gets closer: done as it is.
             clearMovement();
@@ -2891,6 +2905,15 @@ public final class Ap3Executor {
         if (ledgeSettle(player, node, pos, still)) {
             return;
         }
+        if (alignWall != null) {
+            // Both planners model open ground: their plans push into the wall, it eats that move and they start over
+            // (node #353, 2 s of jitter). The axis align's wall slide steers the free axis alone.
+            Vec3 wall = new Vec3(alignWall.getStepX(), 0.0, alignWall.getStepZ());
+            Vec3 tan = new Vec3(-wall.z, 0.0, wall.x);
+            alignPredValid = false;
+            tickWallSlide(player, wall, tan, ex * tan.x + ez * tan.z, vel.x * tan.x + vel.z * tan.z, pinned);
+            return;
+        }
         Ap3DiscretePlanner.startBudget();
         try {
             boolean done = fast && (driveTick(player, node) || driveFast(player, ex, ez));
@@ -2924,6 +2947,21 @@ public final class Ap3Executor {
         } else {
             budgetSpentTicks = 0;
         }
+    }
+
+    /** The wall the running align's point sits against (it slides along it), or null on open ground. */
+    private static Direction alignWall;
+    private static final Direction[] SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
+
+    /** A side he touches whose wall the point is on (no farther from it than the tolerance), or null. */
+    private static Direction pointWall(Level level, LocalPlayer player, double ex, double ez) {
+        for (Direction d : SIDES) {
+            double toward = ex * d.getStepX() + ez * d.getStepZ();
+            if (toward > -alignTolerance && touching(level, player, d)) {
+                return d;
+            }
+        }
+        return null;
     }
 
     /** Ticks in a row the align's planning ran out of time; at {@link #BUDGET_GIVE_UP} the align ends. */
@@ -4020,6 +4058,13 @@ public final class Ap3Executor {
      * moving him counts.
      */
     public static void onServerPositionPacket(double dx, double dy, double dz) {
+        if (activeNode != null && activeNode.type == Ap3Node.Type.LEAP && step == Step.CONFIRM
+                && LeapManager.lastLeapMs() >= leapStartMs) {
+            // The clicked leap's own teleport: as quiet as any other warp or leap.
+            LOGGER.info("[AP3] leap #{}: the leap's own teleport ({} blocks), not a correction", number(activeNode),
+                    String.format(Locale.US, "%.2f", Math.sqrt(dx * dx + dy * dy + dz * dz)));
+            return;
+        }
         boolean moving = activeNode != null || holdDir != null || driving;
         boolean inAlign = activeNode != null && activeNode.type.isAlign();
         if (inAlign || traceActive) {
@@ -5590,7 +5635,7 @@ public final class Ap3Executor {
             // The release waits for GrimAC to cover the kept bank (after a leap / teleport, campaign-blink-1027): he stands
             // on the node; the tick the bank is covered the node finishes, the next node's walk goes in, and the shot fires
             // along it at the next tick start.
-            if (com.killer560.hub.blink.BlinkCharge.shotCovered() || !com.killer560.hub.blink.BlinkCharge.shotPending()) {
+            if (!com.killer560.hub.blink.BlinkCharge.shotWouldWait() || !com.killer560.hub.blink.BlinkCharge.shotPending()) {
                 releaseWaiting = false;
                 blinkHoldPaused = false;
                 LOGGER.info("[AP3] blinkrelease #{}: the bank is covered after {} tick(s) on the node - the shot fires now",
@@ -5637,13 +5682,14 @@ public final class Ap3Executor {
             releaseFired = 0;
             releaseResumeBy = -1L;
             releaseWatchFrom = blinkReleaseFrom;
-            if (k > 0 && !com.killer560.hub.blink.BlinkCharge.shotCovered()) {
-                // The shot will wait for cover at the next tick start (BlinkCharge.shoot): hold here meanwhile.
+            if (k > 0 && com.killer560.hub.blink.BlinkCharge.shotWouldWait()) {
+                // The shot will wait at the next tick start (BlinkCharge.shoot: cover or Hypixel's quiet time after a
+                // teleport): hold here meanwhile, or the route walks on live and Hypixel sets the shot back.
                 releaseWaiting = true;
                 blinkHoldPaused = true;
                 clearMovement();
-                LOGGER.info("[AP3] blinkrelease #{}: the kept bank is not covered yet (a teleport just now) - he holds on the "
-                        + "node until it is, then the shot fires", number(node));
+                LOGGER.info("[AP3] blinkrelease #{}: the kept bank is not covered yet or Hypixel's quiet time after a "
+                        + "teleport runs - he holds on the node until the shot can fire", number(node));
                 return;
             }
             finishNode();
