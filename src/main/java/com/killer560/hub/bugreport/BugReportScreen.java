@@ -29,7 +29,7 @@ public final class BugReportScreen extends Screen implements MenuThemedScreen {
     static final int DESCRIPTION_MAX = 3000;
     private static final int TITLE_MIN_FOR_POST = 4;
     /** The one line under the description (tested by 1122-ui-bugreport-menu). */
-    static final String PRIVACY_LINE = "This report contains none of your personal information.";
+    static final String PRIVACY_LINE = "Friends, chat, logins and other players' names are left out.";
 
     private final Screen parent;
     private String titleText = "";

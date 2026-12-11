@@ -215,21 +215,29 @@ public final class ObjectHiderFeature {
         if (cfg.isHideDiscordWarnings() && isDiscordWarning(text)) return false;
         if (cfg.isHideMicrosoftWarnings() && isMicrosoftWarning(text)) return false;
         if (cfg.isHideBanAnnouncements() && isBanAnnouncement(text)) return false;
-        return !cfg.isHideNonRankInvites() || !NON_RANK_INVITE.matcher(text.trim()).matches();
+        return !cfg.isHideNonRankInvites() || !isNonRankInvite(text);
     }
 
-    /** Same as {@code (?i).*discord.*staff.*|.*staff.*discord.*} with matches(), in one pass. */
+    /** Hypixel sends an invite as one message of several lines (bar, invite, accept hint, bar). */
+    private static boolean isNonRankInvite(String text) {
+        return text.contains(" has invited you to join ")
+                && text.lines().anyMatch(line -> NON_RANK_INVITE.matcher(line.trim()).matches());
+    }
+
+    /** A line with both words that no player typed. */
     public static boolean isDiscordWarning(String text) {
-        return singleLine(text) && indexOfAscii(text, "discord", 0) >= 0 && indexOfAscii(text, "staff", 0) >= 0;
+        return singleLine(text) && indexOfAscii(text, "discord", 0) >= 0 && indexOfAscii(text, "staff", 0) >= 0
+                && !ChatObserver.isPlayerChat(text);
     }
 
-    /** Same as {@code (?i).*microsoft account.*password.*} with matches(), in one pass. */
+    /** "microsoft account" and later "password" on one line that no player typed. */
     public static boolean isMicrosoftWarning(String text) {
         if (!singleLine(text)) {
             return false;
         }
         int at = indexOfAscii(text, "microsoft account", 0);
-        return at >= 0 && indexOfAscii(text, "password", at + "microsoft account".length()) >= 0;
+        return at >= 0 && indexOfAscii(text, "password", at + "microsoft account".length()) >= 0
+                && !ChatObserver.isPlayerChat(text);
     }
 
     /** No line terminator in it: a regex dot does not cross one, so the old patterns never matched across lines. */

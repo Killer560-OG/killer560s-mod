@@ -131,6 +131,11 @@ public final class BanReportFeature {
         if (!BanReportConfig.getInstance().isEnabled() || ++tick % 100 != 0) {
             return;
         }
+        noteVisiblePlayers(mc);
+    }
+
+    /** Remembers who is in the tab list and the world right now, for the name scrub. Client thread. */
+    public static void noteVisiblePlayers(Minecraft mc) {
         if (SEEN_NAMES.size() >= MAX_NAMES) {
             return;
         }
@@ -266,7 +271,7 @@ public final class BanReportFeature {
         return s.length() <= max ? s : s.substring(0, max - 3) + "...";
     }
 
-    /** Other players' names the scrub replaces: seen this session, plus every name in the mod's name cache. */
+    /** Other players' names the scrub replaces: seen this session, the mod's name cache and the friends list. */
     public static Set<String> otherNames(String selfName) {
         Set<String> out = new HashSet<>(SEEN_NAMES);
         Path cache = ModPaths.config("killer560smod-playernames.json");
@@ -276,6 +281,14 @@ public final class BanReportFeature {
             }
         } catch (Exception e) {
             LOGGER.info("[BanReport] name cache unreadable, scrubbing with the session's names only");
+        }
+        JsonObject friends = com.killer560.hub.util.ConfigJson.read(ModPaths.config("killer560smod-friendslist.json"));
+        if (friends != null && friends.get("friends") instanceof JsonArray list) {
+            for (JsonElement f : list) {
+                if (f.isJsonObject() && f.getAsJsonObject().has("name")) {
+                    collectNames(f.getAsJsonObject().get("name"), out);
+                }
+            }
         }
         if (selfName != null) {
             out.remove(selfName.toLowerCase(Locale.ROOT));

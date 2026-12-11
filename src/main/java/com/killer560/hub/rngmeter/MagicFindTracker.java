@@ -22,17 +22,13 @@ public final class MagicFindTracker {
         ChatObserver.subscribe(message -> onMessage(ChatObserver.raw(message)));
     }
 
-    /** A line a player typed; drop lines never match. */
-    private static final Pattern PLAYER_CHAT = Pattern.compile(
-            "^(?:(?:Party|Guild|Officer|Co-op) > |From |To )?(?:\\[[^\\]]{1,24}] )?[A-Za-z0-9_]{1,16}(?: \\[[^\\]]{1,24}])?: ");
-
     private static void onMessage(String text) {
         if (!text.contains("Magic Find)")) {
             return;
         }
         // A player could type a fake "(99999% Magic Find)".
         String plain = net.minecraft.ChatFormatting.stripFormatting(text);
-        if (plain == null || PLAYER_CHAT.matcher(plain.trim()).find()) return;
+        if (plain == null || com.killer560.hub.util.ChatObserver.isPlayerChat(plain.trim())) return;
         Matcher m = MAGIC_FIND_PATTERN.matcher(text);
         if (m.find()) {
             try {

@@ -30,20 +30,13 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /**
- * "/killer560 bugreport" bundles log, configs and environment into one zip. REDACTION IS THE POINT: the session
- * login and account proxy files are skipped entirely, everything else is redacted by key and by credential shape,
- * and every decision errs toward redacting too much.
+ * "/killer560 bugreport" bundles log, configs and environment into one zip. REDACTION IS THE POINT: logins, other
+ * players and history are left out ({@link ReportPrivacy}), the rest is redacted by key and by credential shape.
  */
 public final class BugReportFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-bugreport");
     private static final DateTimeFormatter TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
-
-    /** A raw login token and proxy credentials: skipped outright so a redaction bug can never leak them. */
-    private static final Set<String> FULLY_EXCLUDED_CONFIG_FILES = Set.of(
-            "killer560smod-session-login.json",
-            "killer560smod-account-proxies.json"
-    );
 
     /** JSON-key substrings (case-insensitive) that mark a value as secret; "key" is handled separately. */
     private static final String[] SECRET_KEY_MARKERS = {
@@ -125,7 +118,7 @@ public final class BugReportFeature {
             "automation.txt - dungeon floor and phase, ping, server TPS, server corrections, sim and automation state",
             "features-on.txt - every feature you have switched on",
             "state.txt, sidebar.txt, readers.txt, hud.txt - what the mod sees right now",
-            "configs/ - every mod setting file, secrets removed; configs/content/ - your selected AP3 route, Breaker Aura, Auto Routes, Waypoint Routes and etherwarp waypoint files");
+            "configs/ - the mod's setting files, without secrets, player names or history; configs/content/ - your selected AP3 route, Breaker Aura, Auto Routes, Waypoint Routes and etherwarp waypoint files");
 
     /** What the screen shows while a report is saved or posted. Called on the client thread. */
     public interface Listener {
@@ -171,6 +164,7 @@ public final class BugReportFeature {
         String self = mc.getUser() == null ? null : mc.getUser().getName();
         String selfUuid = mc.getUser() == null || mc.getUser().getProfileId() == null ? null : mc.getUser().getProfileId().toString();
         try {
+            com.killer560.hub.banreport.BanReportFeature.noteVisiblePlayers(mc);
             snapshot = ReportSnapshot.take(title, description);
             reportText = buildReportText();
         } catch (RuntimeException e) {
@@ -267,6 +261,7 @@ public final class BugReportFeature {
                 files.put("logs/latest.log", log);
             }
         }
+        ReportPrivacy.clean(files, snapshot.keySet(), self, selfUuid);
         files.replaceAll((name, text) -> noOwnUuid(text, selfUuid));
         StringBuilder index = new StringBuilder("What this bug report holds:\n");
         CONTENTS.forEach(c -> index.append("  ").append(c).append('\n'));
@@ -390,7 +385,7 @@ public final class BugReportFeature {
         List<Path> files = new ArrayList<>();
         try {
             for (Path entry : ModPaths.settingFiles()) {
-                if (!FULLY_EXCLUDED_CONFIG_FILES.contains(entry.getFileName().toString())) {
+                if (!ReportPrivacy.leftOut(entry.getFileName().toString())) {
                     files.add(entry);
                 }
             }
@@ -481,6 +476,8 @@ public final class BugReportFeature {
     private static String ownUuid;
     private static Pattern ownUuidPattern;
 
+    private static final Pattern LOG_LINE_START = Pattern.compile("^\\[(?:\\d{2}\\w{3}\\d{4} )?\\d{2}:\\d{2}:\\d{2}");
+
     /** The redacted {@code logs/latest.log}, or null if missing or unreadable. Never throws. */
     static String readRedactedLog(String self, String selfUuid) {
         Path logPath = FabricLoader.getInstance().getGameDir().resolve("logs").resolve("latest.log");
@@ -491,9 +488,15 @@ public final class BugReportFeature {
             String content = Files.readString(logPath, StandardCharsets.UTF_8);
             StringBuilder out = new StringBuilder(content.length());
             Set<String> names = com.killer560.hub.banreport.BanReportFeature.otherNames(self);
+            boolean inChat = false;
             for (String line : content.split("\n", -1)) {
+                // A multi-line chat message goes on without a timestamp: those lines are chat too.
+                if (inChat && !LOG_LINE_START.matcher(line).find()) {
+                    continue;
+                }
                 int chat = line.indexOf("[CHAT] ");
-                if (chat >= 0) {
+                inChat = chat >= 0;
+                if (inChat) {
                     line = line.substring(0, chat + 7) + "<chat removed>";
                 }
                 line = noOwnUuid(CONNECT_HOST.matcher(line).replaceAll("$1<server>"), selfUuid);

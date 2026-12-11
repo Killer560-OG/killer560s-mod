@@ -497,7 +497,7 @@ public final class ScoreCalculatorFeature {
                 }
                 return;
             }
-            if (plain.contains("to reset Higher Or Lower")) {
+            if (plain.contains("to reset Higher Or Lower") && !ChatObserver.isPlayerChat(plain)) {
                 chatDone.remove(BLAZE_KEY);
                 blazeFailed = false;
                 return;

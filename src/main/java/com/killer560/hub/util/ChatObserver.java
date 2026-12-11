@@ -73,6 +73,16 @@ public final class ChatObserver {
     private ChatObserver() {
     }
 
+    /** "[123] * [MVP+] Name: ", "Party > Name [Rank]: ", "From Name: ": how every line a player typed starts. */
+    private static final java.util.regex.Pattern PLAYER_CHAT = java.util.regex.Pattern.compile(
+            "^(?:(?:Party|Guild|Officer|Co-op) > |From |To )?(?:\\[\\d{1,4}] )?(?:[^\\x00-\\x7F]{1,3} )?(?:\\[[^\\]]{1,24}] )?"
+                    + "[A-Za-z0-9_]{1,16}(?: [^\\x00-\\x7F]{1,2})?(?: \\[[^\\]]{1,24}])?: ");
+
+    /** Whether a color-stripped line was typed by a player: a trigger for a server line must refuse these. */
+    public static boolean isPlayerChat(String plain) {
+        return PLAYER_CHAT.matcher(plain).find();
+    }
+
     /** {@code listener} gets every real (non-overlay) chat line once, whichever path it arrived by. */
     public static synchronized void subscribe(Consumer<Component> listener) {
         Consumer<Component>[] next = java.util.Arrays.copyOf(listeners, listeners.length + 1);

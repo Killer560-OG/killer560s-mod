@@ -72,10 +72,11 @@ public final class QuickDropFeature {
                 return;
             }
             String text = ChatFormatting.stripFormatting(message.getString()).toLowerCase(java.util.Locale.ROOT);
-            if (text.contains("cannot drop items yet")) {
+            // Only the server's own line: another player's chat always starts with their name.
+            if (text.startsWith("you cannot drop items yet")) {
                 thrown.remove(lastThrownSlot);
                 holdUntilTick = tickNo + 40;
-            } else if (text.contains("cannot drop")) {
+            } else if (text.startsWith("you cannot drop")) {
                 refused.add(lastThrown);
             }
         });
