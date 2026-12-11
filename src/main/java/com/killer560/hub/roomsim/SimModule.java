@@ -73,6 +73,7 @@ public final class SimModule implements ModModule {
         SimActionBar.register();
         // Per-tick pings from the sim's server, as Hypixel sends them: what util/ServerLag measures stalls by.
         SimServerTicks.register();
+        SimTalismans.register();
         SimSpiritSceptre.register();
         // Lets the Terminator's own arrows be recognized when they land, which arms Salvation.
         SimTerminator.register();

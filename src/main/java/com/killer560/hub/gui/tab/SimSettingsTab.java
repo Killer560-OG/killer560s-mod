@@ -106,6 +106,12 @@ public class SimSettingsTab extends BaseTab implements KeyCaptureTab {
                 com.killer560.hub.roomsim.SimLoadout::armor, com.killer560.hub.roomsim.SimLoadout::setArmor, () -> { })
                 .bounds(contentX, y, contentWidth, 18).build());
         y += 22;
+        w.add(onOffButton("Autostep Talisman", com.killer560.hub.roomsim.SimLoadout::autostep,
+                com.killer560.hub.roomsim.SimLoadout::setAutostep, () -> { }, null, contentX, y, contentWidth, 18));
+        y += 22;
+        w.add(onOffButton("Gravity Talisman", com.killer560.hub.roomsim.SimLoadout::gravity,
+                com.killer560.hub.roomsim.SimLoadout::setGravity, () -> { }, null, contentX, y, contentWidth, 18));
+        y += 22;
         // Where each set sits in /loadouts: two sets never share a spot, picking a taken one swaps them.
         for (com.killer560.hub.roomsim.SimArmor set : new com.killer560.hub.roomsim.SimArmor[]{
                 com.killer560.hub.roomsim.SimArmor.TERROR, com.killer560.hub.roomsim.SimArmor.THERMODYNAMIC}) {

@@ -38,6 +38,8 @@ public final class SimLoadout {
     private static String[] slots = new String[SLOTS];
     private static boolean applyOnLoad = true;
     private static SimArmor armor = SimArmor.NONE;
+    /** Autostep / Gravity Talisman enabled on the sim player (SimTalismans). */
+    private static boolean autostep, gravity;
     /** Hypixel loadout spot (1-12) each armor set is saved in, by ordinal (NONE unused): Terror 1, Thermodynamic 2. */
     private static final int[] DEFAULT_SPOTS = {0, 1, 2};
     private static final int[] spots = DEFAULT_SPOTS.clone();
@@ -190,6 +192,28 @@ public final class SimLoadout {
         applyArmor(Minecraft.getInstance());
     }
 
+    public static synchronized boolean autostep() {
+        load();
+        return autostep;
+    }
+
+    public static synchronized void setAutostep(boolean on) {
+        load();
+        autostep = on;
+        persist();
+    }
+
+    public static synchronized boolean gravity() {
+        load();
+        return gravity;
+    }
+
+    public static synchronized void setGravity(boolean on) {
+        load();
+        gravity = on;
+        persist();
+    }
+
     /** The /loadouts spot (1-12) {@code set} is saved in, 0 for NONE. */
     public static synchronized int spot(SimArmor set) {
         load();
@@ -253,6 +277,8 @@ public final class SimLoadout {
         slots = new String[SLOTS];
         applyOnLoad = true;
         armor = SimArmor.NONE;
+        autostep = false;
+        gravity = false;
         System.arraycopy(DEFAULT_SPOTS, 0, spots, 0, spots.length);
         java.util.Arrays.fill(kept, null);
         load();
@@ -266,6 +292,8 @@ public final class SimLoadout {
             JsonObject o = JsonParser.parseString(Files.readString(FILE, StandardCharsets.UTF_8))
                     .getAsJsonObject();
             applyOnLoad = !o.has("applyOnLoad") || o.get("applyOnLoad").getAsBoolean();
+            autostep = o.has("autostepTalisman") && o.get("autostepTalisman").getAsBoolean();
+            gravity = o.has("gravityTalisman") && o.get("gravityTalisman").getAsBoolean();
             if (o.has("armor")) {
                 try {
                     armor = SimArmor.valueOf(o.get("armor").getAsString());
@@ -304,6 +332,8 @@ public final class SimLoadout {
             JsonObject o = new JsonObject();
             o.addProperty("applyOnLoad", applyOnLoad);
             o.addProperty("armor", armor.name());
+            o.addProperty("autostepTalisman", autostep);
+            o.addProperty("gravityTalisman", gravity);
             JsonObject sp = new JsonObject();
             for (SimArmor a : SimArmor.values()) if (a != SimArmor.NONE) sp.addProperty(a.name(), spots[a.ordinal()]);
             o.add("spots", sp);
