@@ -67,7 +67,7 @@ public final class PriceData {
     }
 
     /** Facts about one item id from the items resource; {@code accessory} is null for anything not an accessory. */
-    public record ItemInfo(Double npcPrice, String museumCategory, List<String> museumSets,
+    public record ItemInfo(Double npcPrice, String museumCategory, List<String> museumSets, String museumParent,
                            List<List<Cost>> upgradeCosts, List<GemSlot> gemSlots, Accessory accessory) {
     }
 
@@ -304,9 +304,12 @@ public final class PriceData {
             Double npc = it.has("npc_sell_price") ? num(it.get("npc_sell_price")) : null;
             String museumCat = null;
             List<String> sets = List.of();
+            String museumParent = null;
             JsonObject md = obj(it, "museum_data");
             if (md != null) {
                 museumCat = str(md, "category");
+                JsonObject par = obj(md, "parent");
+                museumParent = par == null ? null : str(par, id);
                 JsonObject asd = obj(md, "armor_set_donation_xp");
                 if (asd != null && !asd.isEmpty()) {
                     sets = List.copyOf(asd.keySet());
@@ -334,7 +337,7 @@ public final class PriceData {
                     ? new Accessory(str(it, "name"), str(it, "tier") == null ? "COMMON" : str(it, "tier"),
                     "RIFT".equals(str(it, "origin"))) : null;
             if (npc == null && museumCat == null && upgrades.isEmpty() && slots.isEmpty() && acc == null) continue;
-            out.put(id, new ItemInfo(npc, museumCat, sets, upgrades, slots, acc));
+            out.put(id, new ItemInfo(npc, museumCat, sets, museumParent, upgrades, slots, acc));
         }
         return Collections.unmodifiableMap(out);
     }
@@ -485,6 +488,11 @@ public final class PriceData {
         if (info.museumCategory() != null) {
             JsonObject md = new JsonObject();
             md.addProperty("category", info.museumCategory());
+            if (info.museumParent() != null) {
+                JsonObject par = new JsonObject();
+                par.addProperty(id, info.museumParent());
+                md.add("parent", par);
+            }
             if (!info.museumSets().isEmpty()) {
                 JsonObject sets = new JsonObject();
                 for (String s : info.museumSets()) {

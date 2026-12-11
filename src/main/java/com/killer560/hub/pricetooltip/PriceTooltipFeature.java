@@ -155,7 +155,7 @@ public final class PriceTooltipFeature {
         if (cfg.isMuseum() && info != null && info.museumCategory() != null) {
             String label = "§eMuseum (" + title(info.museumCategory()) + ")";
             Boolean donated = MuseumDonations.isDonated(id, info);
-            out.add(Component.literal(donated == null ? label : label + ": " + (donated ? "§bDonated" : "§cNot Donated")));
+            out.add(Component.literal(donated == null ? label : label + ": " + (!donated ? "§cNot Donated" : MuseumDonations.isBorrowed(id, info) ? "§eBorrowed" : "§bDonated")));
         }
         return out.isEmpty() ? List.of() : List.copyOf(out);
     }

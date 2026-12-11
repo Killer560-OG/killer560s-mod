@@ -29,7 +29,8 @@
      "Under the hood: the GIF player, DVD logo, Health and Mana Bars, Spring Boots, Custom Scoreboard, Pickup Log and fifteen Misc features are now modules of their own, another step toward picking your own features.",
      "Arrow Align: fixed Leave Last Arrow skipping your preferred arrow when it was already solved; it now turns it back to one click short. The Trigger Bot gets its own Clicks Per Tick and Leave Last Arrow, and the Disable Leave Last Arrow While Crouching setting is removed.",
      "The duplicate class warning is now only in Kit Check: Dungeon Alerts no longer has its own copy, its sound and party message switches moved to Kit Check, it works with Kit Check off too, and a switch you had on in either place stays on.",
-     "Auto Restart Failed Puzzles now holds you still while it works your inventory, so an Architect's First Draft used while you walk no longer sends you to Limbo, and the item the draft pushed out of your hotbar is put back in its slot."
+     "Auto Restart Failed Puzzles now holds you still while it works your inventory, so an Architect's First Draft used while you walk no longer sends you to Limbo, and the item the draft pushed out of your hotbar is put back in its slot.",
+     "Price Tooltip: the museum line counts an upgraded donation, reads Borrowed for an item you took back out, refreshes every 2 minutes, and no longer says Not Donated when there is no museum data for you."
     ]
    }
   ]
