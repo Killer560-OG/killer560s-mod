@@ -750,6 +750,7 @@ final class AutoWeirdos {
             return;
         }
         actedPos = chest;
+        int windowsBefore = com.killer560.hub.util.ChestWindows.count();
         if (!AutoPuzzleUtil.interactBlock(client, chest)) {
             LOGGER.warn("[AutoPuzzles] Weirdos: no clickable shape at {} (state={}) - not opening this room", chest, state);
             CAMERA.release(player);
@@ -760,6 +761,7 @@ final class AutoWeirdos {
                 AutoPuzzleUtil.fmt(chest), WeirdosSolverFeature.getWrongChestCount(), WeirdosSolverFeature.getHeardCount(),
                 talked.size(), String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)), now - pendingSinceMs,
                 nowTick() - roomStartTick, nowTick());
+        com.killer560.hub.util.ChestWindows.armAutomation(client, chest, windowsBefore); // closed while Auto Clear etc. runs
         CAMERA.release(player);
         AutoPuzzleActivity.ended(); // the right chest is the solve: nothing follows
     }

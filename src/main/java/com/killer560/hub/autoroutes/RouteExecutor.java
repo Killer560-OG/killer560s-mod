@@ -6559,7 +6559,9 @@ public final class RouteExecutor {
             turnBody(player, player.getYRot() + Mth.wrapDegrees(RouteCoords.toRealYaw(frame, node.yaw)
                     - player.getYRot()), node.pitch);
         }
+        int windowsBefore = com.killer560.hub.util.ChestWindows.count();
         client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit);
+        com.killer560.hub.util.ChestWindows.armAutomation(client, hit.getBlockPos(), windowsBefore);
         com.killer560.hub.compat.McCompat.swingUse(player);
         logActed(node, " (empty hand: clicked " + client.level.getBlockState(hit.getBlockPos()).getBlock().getName().getString()
                 + " at " + hit.getBlockPos().toShortString() + ")");

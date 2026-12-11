@@ -788,6 +788,18 @@ public final class AutoPuzzleUtil {
                 || (hit instanceof BlockHitResult b && b.getBlockPos().equals(target));
     }
 
+    /** testkit (a Grim session, no room): an automation's chest click on {@code pos} as an aura sends it, armed as while one runs. */
+    static boolean chestClickForTest(net.minecraft.core.BlockPos pos) {
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        int before = com.killer560.hub.util.ChestWindows.count();
+        if (!gateWorldClick(client, pos)
+                || !interactBlock(client, pos)) {
+            return false;
+        }
+        com.killer560.hub.util.ChestWindows.armForTest(before);
+        return true;
+    }
+
     /** Claims this client tick's single automated interaction for the puzzle autos. Every {@link #interactBlock} caller passes
      *  this first, as its last check before touching its own attempt state, so a denied tick costs nothing: it is not inside
      *  {@code interactBlock} because that returns false for "no shape", a permanent failure.

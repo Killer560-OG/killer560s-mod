@@ -569,11 +569,15 @@ public final class SecretAuraFeature {
             heldUse += com.killer560.hub.util.ActionGate.setClicks(client.options.keyUse, 0);
             heldUseTick = com.killer560.hub.util.ActionGate.currentTick();
         }
+        int windowsBefore = lastClickWindows;
         net.minecraft.world.InteractionResult result = client.gameMode.useItemOn(client.player, InteractionHand.MAIN_HAND, hit);
         LOGGER.info("[SecretAura] click sent: kind={} pos={} face={} hit={},{},{} distToBox={} attempt={}/{} lever={} held={} swing={} tick={}",
                 bestKind, xyz(bestPos), hit.getDirection(), fmt(hit.getLocation().x), fmt(hit.getLocation().y),
                 fmt(hit.getLocation().z), fmt(Math.sqrt(bestDist)), count, MAX_ATTEMPTS, powered,
                 CheatUtils.plainName(client.player.getMainHandItem()), cfg.isAuraSwing(), tickNow());
+        if ("chest".equals(bestKind)) {
+            com.killer560.hub.util.ChestWindows.armAutomation(client, bestPos, windowsBefore);
+        }
         if (result == net.minecraft.world.InteractionResult.FAIL) {
             LOGGER.info("[SecretAura] Click on the {} at {} refused client-side (attempt {}/{}{})", bestKind,
                     bestPos.toShortString(), count, MAX_ATTEMPTS, com.killer560.hub.util.ShadowAssassinLeap.refuses(client,

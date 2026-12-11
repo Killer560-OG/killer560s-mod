@@ -2598,9 +2598,13 @@ public final class Ap3Executor {
                 net.minecraft.world.InteractionResult r;
                 com.killer560.hub.zpew.ZpewSource zpew = com.killer560.hub.zpew.ZeroPingEtherwarp.sending(com.killer560.hub.zpew.ZpewSource.AP3);
                 try {
+                    int windowsBefore = com.killer560.hub.util.ChestWindows.count();
                     r = b != null
                             ? client.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, b)
                             : client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                    if (b != null) {
+                        com.killer560.hub.util.ChestWindows.armAutomation(client, b.getBlockPos(), windowsBefore);
+                    }
                     // A block the item does nothing to (a staff at a wall): vanilla's right click then sends the use half
                     // too, which the server pairs with the block click. Without it the click stayed unpaired, and the
                     // server could take the route's NEXT use as its second half and drop it.

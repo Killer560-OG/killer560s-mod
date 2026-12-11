@@ -1,5 +1,6 @@
 package com.killer560.hub.util;
 
+import com.killer560.hub.modules.Activities;
 import net.minecraft.network.protocol.game.ClientboundOpenScreenPacket;
 import net.minecraft.world.inventory.MenuType;
 
@@ -122,6 +123,28 @@ public final class ChestWindows {
             return false;
         }
     }
+
+    /** The chest click of an aura or a route while an automation runs, and its window. */
+    private static final OwnClick AUTOMATION = new OwnClick();
+
+    /**
+     * After an automation's block click ({@code markBefore} = {@link #count} just before it): if it hit a chest while Auto
+     * Clear, Auto Secret (Autopilot), Auto Routes or AP3 runs, the window it opens is closed, also with Auto Close Chest
+     * off: left open it releases the sneak and every warp after it waits. A window he opened himself is never closed.
+     */
+    public static void armAutomation(net.minecraft.client.Minecraft client, net.minecraft.core.BlockPos pos, int markBefore) {
+        if (client.level != null && client.level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.ChestBlock
+                && (Activities.isRunning("autoclear") || Activities.isRunning("autosecret")
+                || Activities.isRunning("autoroutes") || Activities.isRunning("ap3"))) {
+            AUTOMATION.arm(markBefore);
+        }
+    }
+
+    /** testkit: arms the automation close as a running automation would. */
+    public static void armForTest(int markBefore) { AUTOMATION.arm(markBefore); }
+
+    /** Every client tick, at START where the autos run. */
+    public static void tickAutomation(net.minecraft.client.Minecraft client) { AUTOMATION.tick(client); }
 
     /** Hypixel's whole answer to a click on a chest it keeps shut (a puzzle's reward before the puzzle is done). */
     public static final String LOCKED_LINE = "That chest is locked!";

@@ -69,6 +69,7 @@ public final class ModBoot implements ClientModInitializer {
         // Right after it: a camera lease nobody renewed gives the body back under the view.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.criticalStart("ViewFreeze.startTick",
                 com.killer560.hub.util.ViewFreeze::startTick));
+        ClientTickEvents.START_CLIENT_TICK.register(com.killer560.hub.util.ChestWindows::tickAutomation);
 
         // Before anything reads a config: a setting whose meaning changed between builds has to be fixed
         // before a feature loads it, not after.
