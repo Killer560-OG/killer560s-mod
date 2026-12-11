@@ -627,7 +627,7 @@ public final class ChestProfitFeature {
      */
     private static void noteKeyWorth(List<ChestValue> chests) {
         CroesusRunMemory.Run run = openRun;
-        if (run == null || chests.isEmpty() || !DungeonChestValuer.pricesReady()) {
+        if (run == null || chests.isEmpty() || !DungeonChestValuer.pricesReady() || DungeonChestValuer.anyUnknown(chests)) {
             return;
         }
         Map<String, Long> left = new java.util.HashMap<>();
@@ -664,7 +664,8 @@ public final class ChestProfitFeature {
             }
         }
         boolean fresh = run != null && run.claimType != null && System.currentTimeMillis() - run.claimAtMs < CLAIM_TRUST_MS;
-        if (opened >= 2 || (fresh && run.claimKeyed) || !DungeonChestValuer.pricesReady()) {
+        if (opened >= 2 || (fresh && run.claimKeyed) || !DungeonChestValuer.pricesReady()
+                || DungeonChestValuer.anyUnknown(chests)) {
             return out;
         }
         if (claimed == null && fresh) {

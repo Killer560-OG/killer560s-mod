@@ -38,6 +38,7 @@ public final class HudInGameRenderer {
             "mining_ch_map",
             "collection_tracker",
             "room_name",
+            "blood_rush_splits",
             "qol_pickup_log");
 
     /** Elements that make sense off SkyBlock (clock, music, performance, position, chat channel, armor, pickups); every other element in this layer draws only on SkyBlock / p3sim. */

@@ -161,12 +161,14 @@ public final class CroesusExtras {
         long above = cfg.getRerollProtectAboveK() * 1000L;
         boolean priced = DungeonChestValuer.pricesReady();
         ChestValue value = priced ? DungeonChestValuer.fromChestScreen(type, ChestProfitFeature.containerStacks(screen)) : null;
-        if (value != null && value.profit() <= above) {
+        String unpriced = value == null ? null : value.unpricedItem();
+        if (value != null && unpriced == null && value.profit() <= above) {
             return false;
         }
         blockedRerolls++;
         LOGGER.info("[Croesus] Reroll Protection: reroll of the {} chest blocked ({}, threshold {}) - not sent ({} so far)",
-                type.display, value == null ? "prices not loaded" : "profit " + DungeonChestValuer.formatCoins(value.profit()),
+                type.display, value == null ? "prices not loaded" : unpriced != null ? "no price for " + unpriced
+                        : "profit " + DungeonChestValuer.formatCoins(value.profit()),
                 DungeonChestValuer.formatCoins(above), blockedRerolls);
         int id = screen.getMenu().containerId;
         if (id != warnedContainerId) {
@@ -174,6 +176,9 @@ public final class CroesusExtras {
             if (value == null) {
                 ModChat.send("Croesus", ModChat.text("Reroll blocked: prices have not loaded, so this chest's worth is"
                         + " unknown."), ModChat.dim(" Hold Ctrl to reroll anyway."));
+            } else if (unpriced != null) {
+                ModChat.send("Croesus", ModChat.text("Reroll blocked: no price for "), ModChat.value(unpriced),
+                        ModChat.text(", so this chest's worth is unknown."), ModChat.dim(" Hold Ctrl to reroll anyway."));
             } else {
                 ModChat.send("Croesus", ModChat.text("Reroll blocked: this chest makes "),
                         ModChat.good("+" + DungeonChestValuer.formatCoins(value.profit())),

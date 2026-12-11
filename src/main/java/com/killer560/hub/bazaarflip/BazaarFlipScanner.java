@@ -4,7 +4,6 @@ import com.killer560.hub.auction.BazaarApi;
 import com.killer560.hub.auction.BazaarOrderLevel;
 import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
-import com.killer560.hub.itembrowser.SkyblockItemStackFactory;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -234,7 +233,7 @@ public final class BazaarFlipScanner {
             if (book.getFirst().pricePerUnit() >= npc) {
                 continue;
             }
-            int stackSize = SkyblockItemStackFactory.materialMaxStackSize(entry.material());
+            int stackSize = BazaarStackSizes.of(entry.id());
             BazaarFlipCandidate candidate = size(entry.id(), entry.name(), book, npc, purse, stackSize, npcCoinsLeft);
             if (candidate == null) {
                 continue;

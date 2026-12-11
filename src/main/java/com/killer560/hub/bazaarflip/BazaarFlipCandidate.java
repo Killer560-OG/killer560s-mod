@@ -12,7 +12,7 @@ import java.util.Locale;
  * @param productId       real Hypixel Bazaar product id, e.g. {@code ENCHANTED_DIAMOND_BLOCK}
  * @param displayName     the catalog's display name, which is also what gets typed at {@code /bz}
  * @param stackSize       units per inventory slot used for the capacity cap (vanilla figure - see
- *                        {@code SkyblockItemStackFactory#materialMaxStackSize})
+ *                        {@code BazaarStackSizes#of})
  * @param units           units the walk says can actually be bought
  * @param spend           coins the walk says those units cost, level prices included
  * @param npcSellPrice    the item's {@code npc_sell_price} from the resources endpoint

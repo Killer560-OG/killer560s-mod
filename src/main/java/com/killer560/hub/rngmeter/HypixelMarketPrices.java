@@ -82,6 +82,9 @@ public final class HypixelMarketPrices {
 
     public boolean isRefreshing() { return refreshing; }
 
+    /** The Bazaar lands first; until the first scan ends, auction-only items have no price yet. */
+    public boolean isFirstScanRunning() { return refreshing && lastRefreshedAtMs == 0; }
+
     public long getLastRefreshedAtMs() { return lastRefreshedAtMs; }
 
     public String getLastError() { return lastError; }

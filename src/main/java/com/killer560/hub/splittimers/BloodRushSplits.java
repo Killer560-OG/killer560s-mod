@@ -479,8 +479,17 @@ public final class BloodRushSplits {
                 return List.of("§4Blood Rush", "§5Pipes§f: 9.45s §8| §ckey 8.70s", "§dDuncan§f: 7.20s §8| §ckey 6.05s §8| §7door 0.40s",
                         "§5Mural§f: 8.10s §8| §ckey 7.35s", "§6Average§f: 8.25s §8| §ckey 7.36s");
             }
-            return rows(stamp(), BloodRushSplitsConfig.getInstance().getStyle());
+            // width, height and render all ask each frame: rebuilt at most once a tick.
+            long now = System.currentTimeMillis();
+            if (now - shownAtMs >= 50L) {
+                shownAtMs = now;
+                shown = rows(stamp(), BloodRushSplitsConfig.getInstance().getStyle());
+            }
+            return shown;
         }
+
+        private static List<String> shown = List.of();
+        private static long shownAtMs = 0L;
 
         @Override
         public int width() {

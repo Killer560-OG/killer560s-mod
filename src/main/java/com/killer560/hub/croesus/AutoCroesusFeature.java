@@ -59,6 +59,8 @@ public final class AutoCroesusFeature {
     private static final long REROLL_TIMEOUT_MS = 6000L;
     /** How long a fresh session waits for the Bazaar/AH feed before giving up (see {@link #start}). */
     private static final long PRICE_WAIT_MS = 10_000L;
+    /** How long a run holding an unpriced drop waits for the first auction scan. */
+    private static final long AH_WAIT_MS = 30_000L;
     private static final long ENTITY_BIND_WINDOW_MS = 3000L;
     /** Measured ENTITY reach, squared (how far the Croesus NPC may be for a re-open click). */
     private static final double NPC_RANGE_SQ = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
@@ -105,6 +107,8 @@ public final class AutoCroesusFeature {
     private static boolean rerolledThisRun = false;
     /** Whether anything was claimed out of the run currently open: a run that gave a chest and then ran out of profitable ones is not "skipped". */
     private static boolean claimedThisRun = false;
+    /** An unpriced drop seen on the open chest screen: the run view leaves this run alone. */
+    private static String leftUnpriced = null;
     private static boolean kismetAvailable = true;
     private static String preRerollSignature = null;
     private static int lastPageClickedFrom = -1;
@@ -478,6 +482,7 @@ public final class AutoCroesusFeature {
                     currentRunKey = key;
                     rerolledThisRun = false;
                     claimedThisRun = false;
+                    leftUnpriced = null;
                     setState(State.WAIT_RUN_VIEW, now);
                     return;
                 }
@@ -558,6 +563,34 @@ public final class AutoCroesusFeature {
         }
         CroesusConfig cfg = CroesusConfig.getInstance();
         long minProfit = cfg.getAutoMinProfitK() * 1000L;
+
+        // A drop with no price is unknown, not worth 0: nothing in such a run is rerolled or chosen.
+        String unpriced = leftUnpriced != null ? leftUnpriced : chests.stream()
+                .filter(c -> !c.opened() && c.slot() >= 0 && !refusedChests.contains(chestKey(c.slot()))
+                        && (!c.requiresKey() || cfg.isAutoUseChestKeys()))
+                .map(ChestValue::unpricedItem).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        if (unpriced != null) {
+            if (com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.isFirstScanRunning() && inState < AH_WAIT_MS) {
+                return;
+            }
+            if (!goBack(client, screen, now)) {
+                return;
+            }
+            leftUnpriced = null;
+            if (currentRunKey != null) {
+                skippedRuns.add(currentRunKey);
+            }
+            if (onRevisitRun()) {
+                clearRevisit();
+            }
+            if (!claimedThisRun) {
+                skipped++;
+            }
+            ModChat.send("Auto Croesus", ModChat.text("Left a "),
+                    ModChat.value(String.valueOf(ChestProfitFeature.currentRunViewFloor())),
+                    ModChat.text(" run alone: no price for "), ModChat.value(unpriced), ModChat.dim(". Check it yourself."));
+            return;
+        }
 
         // Kismet first: before any chest of the run is claimed, a Bedrock chest worth less than Reroll Below is rerolled
         // (once per run, with a Kismet Feather, on a selected floor) and the run is judged again from the rerolled chest.
@@ -646,6 +679,12 @@ public final class AutoCroesusFeature {
                 return;
             }
             pendingReroll = false;
+            String unknown = DungeonChestValuer.fromChestScreen(chestTitle, stacks).unpricedItem();
+            if (unknown != null) {
+                leftUnpriced = unknown;
+                goBack(client, screen, now);
+                return;
+            }
             if (DungeonChestValuer.rerollNeedsKismet(button)) {
                 // another mod does the same: one "you have none" answer turns rerolling off for the whole session
                 // instead of re-asking on every run.
@@ -678,6 +717,12 @@ public final class AutoCroesusFeature {
         }
         ChestValue value = DungeonChestValuer.fromChestScreen(chestTitle, stacks);
         CroesusConfig cfg = CroesusConfig.getInstance();
+        if (value.unpricedCount() > 0) {
+            // A rerolled chest can land an unpriced drop: back out, and the run view leaves the run.
+            leftUnpriced = value.unpricedItem();
+            goBack(client, screen, now);
+            return;
+        }
         // The same key floor the run view chose this chest by (keyModeThreshold).
         long minProfit = value.requiresKey() ? keyFloor(cfg) : cfg.getAutoMinProfitK() * 1000L;
         if (value.profit() < minProfit) {
@@ -1041,6 +1086,7 @@ public final class AutoCroesusFeature {
         pendingReroll = false;
         rerolledThisRun = false;
         claimedThisRun = false;
+        leftUnpriced = null;
         kismetAvailable = true;
         preRerollSignature = null;
         lastPageClickedFrom = -1;

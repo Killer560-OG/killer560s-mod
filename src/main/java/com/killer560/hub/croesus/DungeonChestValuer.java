@@ -73,6 +73,25 @@ public final class DungeonChestValuer {
     /** @param requiresKey the chest's lore listed "Dungeon Chest Key": a key is spent opening it and its price is in {@link #cost}. */
     public record ChestValue(ChestType type, int slot, long cost, List<PricedItem> items, long value, long profit,
                              boolean opened, int unpricedCount, boolean requiresKey) {
+        /** The first drop with no price, or null. A chest holding one is of unknown worth: never reroll or choose on it. */
+        public String unpricedItem() {
+            for (PricedItem item : items) {
+                if (item.unpriced()) {
+                    return item.name();
+                }
+            }
+            return null;
+        }
+    }
+
+    /** Whether a chest still to be opened holds a drop with no price, so the run's chests cannot be ranked. */
+    static boolean anyUnknown(List<ChestValue> chests) {
+        for (ChestValue c : chests) {
+            if (!c.opened() && c.unpricedCount() > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static final Pattern CROESUS_MENU_TITLE = Pattern.compile("^(?:\\(\\d+/\\d+\\) )?Croesus$");

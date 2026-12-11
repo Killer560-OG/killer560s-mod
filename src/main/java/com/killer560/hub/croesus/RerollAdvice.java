@@ -92,6 +92,9 @@ public final class RerollAdvice {
 
     /** Auto Croesus: reroll this Bedrock chest by the verdict; null when there is no verdict (use Reroll Below). */
     public static Boolean autoVerdict(String floor, ChestValue chest) {
+        if (chest.unpricedCount() > 0) {
+            return false;
+        }
         Advice a = forChest(floor, chest.type(), chest.value());
         return a == null || !a.enough() ? null : a.reroll();
     }
@@ -128,9 +131,10 @@ public final class RerollAdvice {
         if (id != lastContainer || now - lastAtMs > 1000L) {
             lastContainer = id;
             lastAtMs = now;
-            lines = !DungeonChestValuer.pricesReady() ? List.of("Reroll: prices not loaded") : describe(
-                    forChest(ChestProfitFeature.floorForChestScreen(), type,
-                            DungeonChestValuer.fromChestScreen(type, ChestProfitFeature.containerStacks(screen)).value()));
+            ChestValue chest = DungeonChestValuer.fromChestScreen(type, ChestProfitFeature.containerStacks(screen));
+            lines = !DungeonChestValuer.pricesReady() ? List.of("Reroll: prices not loaded")
+                    : chest.unpricedCount() > 0 ? List.of("Reroll: no price for " + chest.unpricedItem())
+                    : describe(forChest(ChestProfitFeature.floorForChestScreen(), type, chest.value()));
         }
         Minecraft client = Minecraft.getInstance();
         lastDrawn = lines.get(0);
