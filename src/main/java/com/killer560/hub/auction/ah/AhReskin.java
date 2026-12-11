@@ -312,6 +312,11 @@ public final class AhReskin {
             return;
         }
         ContainerInput input = shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
+        Slot slot = menu.slots.get(h.slot());
+        if (com.killer560.hub.itemprotect.ItemProtect.isPlayerInventorySlot(slot)
+                && com.killer560.hub.itemprotect.ItemProtect.shouldBlockSlotClick(st.screen, slot, h.slot(), button, input)) {
+            return;
+        }
         mc.gameMode.handleContainerInput(menu.containerId, h.slot(), button, input, mc.player);
         st.clicksSent++;
         st.lastClick = h.slot() + " " + button + " " + input.name() + " " + h.label();

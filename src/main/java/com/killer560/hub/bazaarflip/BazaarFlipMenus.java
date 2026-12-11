@@ -116,10 +116,10 @@ public final class BazaarFlipMenus {
         return page.content().stream().filter(it -> it.name().equalsIgnoreCase(name)).findFirst().orElse(null);
     }
 
-    /** The first of the player's own slots holding the product, or null. */
+    /** The first of the player's own slots holding the product and not protected by Item Protect (it is sold), or null. */
     public static Slot firstProductSlot(AbstractContainerMenu menu, String productId, String displayName) {
         for (Slot slot : playerSlots(menu)) {
-            if (isProduct(slot.getItem(), productId, displayName)) {
+            if (isProduct(slot.getItem(), productId, displayName) && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(slot.getItem())) {
                 return slot;
             }
         }

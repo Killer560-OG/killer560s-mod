@@ -658,6 +658,13 @@ final class BazaarFlipAutopilot {
             String id = next.productId();
             long have = carried(client, id);
             long held = holdings.getOrDefault(id, 0L);
+            if (carriesProtected(client, id)) {
+                avoid.add(id);
+                holdings.remove(id);
+                ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "),
+                        ModChat.text("Item Protect protects one you carry."));
+                return;
+            }
             if (have > held) {
                 // Sell Instantly, a Sell Offer and the NPC take every unit: never his own. Leave the stock with him.
                 avoid.add(id);
@@ -1707,6 +1714,17 @@ final class BazaarFlipAutopilot {
             }
         }
         return total;
+    }
+
+    private static boolean carriesProtected(Minecraft client, String id) {
+        String name = nameOf(id);
+        for (int i = 0; i < 36; i++) {
+            ItemStack stack = client.player.getInventory().getItem(i);
+            if (BazaarFlipMenus.isProduct(stack, id, name) && com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String nameOf(String id) {

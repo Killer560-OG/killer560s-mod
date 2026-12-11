@@ -320,7 +320,12 @@ public final class AutoSellFeature {
         for (Slot slot : slots) {
             ItemStack stack = slot.getItem();
             if (!stack.isEmpty()) {
-                out.add(new AutoSellVisit.Stack(slot.index, keepOrIdentity(stack, keep), stack.getCount()));
+                String id = keepOrIdentity(stack, keep);
+                // A protected stack goes by an identity that is on no list, so it is never picked.
+                if (id != null && com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
+                    id += "_PROTECTED";
+                }
+                out.add(new AutoSellVisit.Stack(slot.index, id, stack.getCount()));
             }
         }
         return out;
@@ -382,6 +387,9 @@ public final class AutoSellFeature {
         }
         if (!AutoSellVisit.sellable(lists(cfg), identity)) {
             return identity + " is not sellable by the lists";
+        }
+        if (com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
+            return identity + " is protected by Item Protect";
         }
         return null;
     }

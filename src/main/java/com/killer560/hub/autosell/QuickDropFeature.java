@@ -91,8 +91,8 @@ public final class QuickDropFeature {
     }
 
     /** The next own-inventory stack to throw out: its identity is on the Auto Sell list, is
-     *  not on the never-sell list, was not refused by the server and is not an Item Protect item (only when {@code honorProtect}: Quick Drop itself never asked, and the extra check made its throws bunch up on 26.2); null when none is left. */
-    public static Slot nextListed(AbstractContainerMenu menu, Set<Integer> skip, boolean honorProtect) {
+     *  not on the never-sell list, was not refused by the server and is not an Item Protect item; null when none is left. */
+    public static Slot nextListed(AbstractContainerMenu menu, Set<Integer> skip) {
         AutoSellConfig cfg = AutoSellConfig.getInstance();
         Set<String> sell = cfg.getSellIdentities();
         boolean keep = cfg.isKeepMaxSkeletonMaster();
@@ -104,7 +104,7 @@ public final class QuickDropFeature {
             String id = AutoSellFeature.keepOrIdentity(stack, keep);
             if (id != null && !refused.contains(id) && !cfg.getNeverSellIdentities().contains(id)
                     && sell.contains(id)
-                    && !(honorProtect && com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack))) {
+                    && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
                 return slot;
             }
         }
@@ -160,7 +160,7 @@ public final class QuickDropFeature {
         if (!menu.getCarried().isEmpty() || System.nanoTime() - lastThrowNanos < 60_000_000L) {
             return;
         }
-        Slot slot = nextListed(menu, thrown, false);
+        Slot slot = nextListed(menu, thrown);
         if (slot != null && ActionGate.tryAct(ActionGate.Actor.QUICK_DROP, screen)) {
             throwSlot(client, menu, slot, thrown);
         }

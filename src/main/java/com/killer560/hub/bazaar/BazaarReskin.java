@@ -362,6 +362,11 @@ public final class BazaarReskin {
             return false;
         }
         ContainerInput input = shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
+        net.minecraft.world.inventory.Slot own = menu.slots.get(slot);
+        if (com.killer560.hub.itemprotect.ItemProtect.isPlayerInventorySlot(own)
+                && com.killer560.hub.itemprotect.ItemProtect.shouldBlockSlotClick(st.screen, own, slot, button, input)) {
+            return false;
+        }
         mc.gameMode.handleContainerInput(menu.containerId, slot, button, input, mc.player);
         st.clicksSent++;
         st.lastClick = slot + " " + button + " " + input.name() + " " + label;

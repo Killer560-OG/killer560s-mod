@@ -127,7 +127,8 @@ public final class ReclaimMenu {
         pending.clear();
         Inventory inv = Minecraft.getInstance().player.getInventory();
         for (int i = 0; i < 36; i++) {
-            if (!skipSlots.contains(i) && ReclaimRules.reason(inv.getItem(i)) != null) {
+            if (!skipSlots.contains(i) && ReclaimRules.reason(inv.getItem(i)) != null
+                    && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(inv.getItem(i))) {
                 pending.add(i);
             }
         }
@@ -181,7 +182,8 @@ public final class ReclaimMenu {
             return;
         }
         for (Slot s : c.getMenu().slots) {
-            if (s.container instanceof Inventory || ReclaimRules.reason(s.getItem()) == null) {
+            if (s.container instanceof Inventory || ReclaimRules.reason(s.getItem()) == null
+                    || com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(s.getItem())) {
                 continue;
             }
             Inventory inv = mc.player.getInventory();

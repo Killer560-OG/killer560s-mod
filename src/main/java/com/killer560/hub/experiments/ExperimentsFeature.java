@@ -615,7 +615,7 @@ public final class ExperimentsFeature {
                     && cfg.isEnabled() && cfg.isClickProtectionEnabled() && !runDriving(cfg)) {
                 ItemStack carried = menu.getCarried();
                 boolean holdingNow = carried != null && !carried.isEmpty();
-                if (holdingNow && !wasHoldingCarriedItem) {
+                if (holdingNow && !wasHoldingCarriedItem && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(carried)) {
                     client.gameMode.handleContainerInput(menu.containerId, -999, 0, ContainerInput.PICKUP, client.player);
                 }
                 wasHoldingCarriedItem = holdingNow;

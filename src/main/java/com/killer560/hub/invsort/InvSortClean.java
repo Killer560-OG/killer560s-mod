@@ -19,10 +19,9 @@ import java.util.Set;
  * Sell/Drop Listed Items Before Sorting (invsort-selldrop-1204, killer560 2026-12-04: "if i do invsort with something in my
  * inventory that is a sell item or drop item thing then have it sell/drop it before it sorts"). The step between the start of
  * a run and its loadout, storage and sort. Selling is Auto Sell's own: this opens {@code /trades}, Auto Sell sells the sell
- * list in that menu by itself, and the menu is closed again; if the Trades menu does not open (no Booster Cookie) or Auto Sell
- * is off, one chat line says so and only the drop list is acted on. Dropping is Quick Drop's own helper (one whole-stack throw
- * per tick through {@link ActionGate}, on the inventory menu with no screen open). Item Protect items and the never-sell list
- * are never sold or dropped.
+ * list in that menu by itself, and the menu is closed again. Listed items are thrown only with Auto Sell off and Quick Drop
+ * on (its own helper, one whole-stack throw per tick through {@link ActionGate}): a sale that fails never throws anything.
+ * Item Protect items and the never-sell list are never sold or dropped.
  */
 final class InvSortClean {
 
@@ -48,13 +47,18 @@ final class InvSortClean {
         for (Slot slot : menu.slots) {
             sell |= AutoSellFeature.isOwnInventorySlot(slot) && AutoSellFeature.isSellListed(slot.getItem());
         }
-        if (sell && AutoSellConfig.getInstance().isEnabled()) {
+        if (!sell) {
+            return null;
+        }
+        AutoSellConfig cfg = AutoSellConfig.getInstance();
+        if (cfg.isEnabled()) {
             return new InvSortClean(Phase.SELL_OPEN);
         }
-        if (sell) {
-            say("Auto Sell is off, so nothing was sold before the sort.");
+        if (cfg.isQuickDropEnabled()) {
+            return new InvSortClean(Phase.DROP);
         }
-        return QuickDropFeature.nextListed(menu, Set.of(), true) == null ? null : new InvSortClean(Phase.DROP);
+        say("Auto Sell is off, so nothing was sold before the sort.");
+        return null;
     }
 
     private static void say(String text) {
@@ -71,7 +75,7 @@ final class InvSortClean {
                     go(Phase.SELL_WAIT);
                 } else if (ticks > OPEN_TICKS) {
                     say("Could not open the Trades menu (it needs a Booster Cookie), so nothing was sold before the sort.");
-                    go(screen == null ? Phase.DROP : Phase.CLOSE);
+                    go(Phase.CLOSE);
                 } else if (screen == null && ticks == 1 && mayAct) {
                     client.player.connection.sendCommand("trades");
                     ModChat.log(InventorySorterCommands.FEATURE, ModChat.text("Opening /trades to sell listed items first"));
@@ -89,7 +93,7 @@ final class InvSortClean {
             }
             case CLOSE -> {
                 if (screen == null) {
-                    go(Phase.DROP);
+                    return true;
                 } else if (ActionGate.tryAct(ActionGate.Actor.INVENTORY_SORTER, screen)) {
                     client.player.closeContainer();
                 }
@@ -99,7 +103,7 @@ final class InvSortClean {
                     return ticks > OPEN_TICKS; // let a screen close first, then give up
                 }
                 AbstractContainerMenu menu = client.player.inventoryMenu;
-                Slot slot = menu.getCarried().isEmpty() ? QuickDropFeature.nextListed(menu, thrown, true) : null;
+                Slot slot = menu.getCarried().isEmpty() ? QuickDropFeature.nextListed(menu, thrown) : null;
                 if (slot == null) {
                     return true;
                 }

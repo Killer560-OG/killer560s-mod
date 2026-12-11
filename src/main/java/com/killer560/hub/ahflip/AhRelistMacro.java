@@ -513,7 +513,7 @@ public final class AhRelistMacro {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         for (Slot slot : BazaarFlipMenus.playerSlots(c.getMenu())) {
             ItemStack s = slot.getItem();
-            if (s.isEmpty()) {
+            if (s.isEmpty() || com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(s)) {
                 continue;
             }
             String name = BazaarFlipMenus.nameOf(s);
@@ -555,7 +555,8 @@ public final class AhRelistMacro {
     private static boolean inMenuInventory(AbstractContainerScreen<?> c, String key) {
         for (Slot slot : BazaarFlipMenus.playerSlots(c.getMenu())) {
             ItemStack s = slot.getItem();
-            if (!s.isEmpty() && key.equals(AhItemKey.of(s, BazaarFlipMenus.nameOf(s)))) {
+            if (!s.isEmpty() && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(s)
+                    && key.equals(AhItemKey.of(s, BazaarFlipMenus.nameOf(s)))) {
                 return true;
             }
         }

@@ -594,7 +594,7 @@ public final class TerminalSolverFeature {
         }
         Minecraft client = Minecraft.getInstance();
         ItemStack carried = screen.getMenu().getCarried();
-        boolean holdingNow = carried != null && !carried.isEmpty();
+        boolean holdingNow = carried != null && !carried.isEmpty() && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(carried);
         if (holdingNow && !wasHoldingCarriedItem && client.player != null && client.gameMode != null) {
             // Returning without updating wasHoldingCarriedItem is deliberate: the clear is retried until the gate lets it through.
             if (!ActionGate.tryAct(ActionGate.Actor.TERMINAL_SOLVER, screen)) return;

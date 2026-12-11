@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Auto Clear no longer turns itself off when a correction or a mob knocks you out of reach of a wither door, a refused Hyperion hop that still moves you is no longer called a server correction, and Autopilot no longer keeps going back to a route it had to leave."
+     "Auto Clear no longer turns itself off when a correction or a mob knocks you out of reach of a wither door, a refused Hyperion hop that still moves you is no longer called a server correction, and Autopilot no longer keeps going back to a route it had to leave.",
+     "Fixed: items protected with Item Protect are no longer sold by Auto Sell, thrown by Quick Drop or moved out by other automation, and a sort whose sale fails no longer throws your sell list on the ground."
     ]
    }
   ]
