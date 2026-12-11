@@ -61,7 +61,7 @@ public final class ArrowAlignFeature {
     private static final int[] pending = new int[25];
     private static final long[] lastClickMs = new long[25];
     private static int[] solution = null;
-    /** Grid index the Aura leaves undone before S3 (-1 none, -2 not chosen yet for this solution). */
+    /** Grid index the Aura leaves undone before P3 (-1 none, -2 not chosen yet for this solution). */
     private static int heldIndex = -2;
     private static boolean active = false;
     private static ClientLevel lastLevel = null;
@@ -628,14 +628,14 @@ public final class ArrowAlignFeature {
         return onLook >= 0 ? onLook : nearest;
     }
 
-    /** The frame left undone, or -1: Leave Last Arrow off on both the Aura and the Trigger Bot (or that one off), or S3
+    /** The frame left undone, or -1: Leave Last Arrow off on both the Aura and the Trigger Bot (or that one off), or P3
      *  started; -2 while a frame's rotation is still unread (the pick waits, so a frame not read yet cannot lose its place). Chosen once per solution by
      *  {@link #leavesBefore}, an already solved frame included. */
     private static int heldIndexNow() {
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
         boolean wanted = cfg.isAuraEnabled() && cfg.isAuraLeaveLastArrow()
                 || cfg.isTriggerBotEnabled() && cfg.isTriggerBotLeaveLastArrow();
-        if (!wanted || !beforeS3()) {
+        if (!wanted || !beforeP3()) {
             return -1;
         }
         if (heldIndex == -2) {
@@ -652,7 +652,7 @@ public final class ArrowAlignFeature {
                 }
             }
             heldIndex = best;
-            LOGGER.info("[ArrowAlign] Leave Last Arrow: frame {} kept one click from done until S3 (needed {})", best,
+            LOGGER.info("[ArrowAlign] Leave Last Arrow: frame {} kept one click from done until P3 (needed {})", best,
                     best < 0 ? 0 : clicksNeeded(best));
         }
         return heldIndex;
@@ -669,10 +669,10 @@ public final class ArrowAlignFeature {
         return a / 5 != b / 5 ? a / 5 > b / 5 : a % 5 < b % 5;
     }
 
-    /** True in a Floor 7 fight until the P3 stage tracker reaches S3 (the Predev stretch). */
-    static boolean beforeS3() {
+    /** True in a Floor 7 fight until P3 starts. */
+    static boolean beforeP3() {
         return com.killer560.hub.fastleap.Floor7Tracker.inF7Boss()
-                && com.killer560.hub.fastleap.Floor7Tracker.getStage().number < 3;
+                && com.killer560.hub.fastleap.Floor7Tracker.getPhase().ordinal() < com.killer560.hub.fastleap.Floor7Tracker.Phase.P3.ordinal();
     }
 
     /** Frames are clicked with the look as it is, never a body turn: while an AP3 route runs or he holds a movement key. */
@@ -689,7 +689,7 @@ public final class ArrowAlignFeature {
     }
 
     /** Clicks the Aura or Trigger Bot may still send to a frame: all it needs, except the Leave Last Arrow frame, left ONE click from done
-     *  (turned all the way round if it was already solved) so the device completes on one click once S3 starts. */
+     *  (turned all the way round if it was already solved) so the device completes on one click once P3 starts. */
     private static int auraClicksLeft(int index) {
         int needed = clicksNeeded(index);
         int held = heldIndexNow();
