@@ -44,6 +44,8 @@ public class AutoI4Tab extends BaseTab {
         int col2aX = contentX;
         int col2bX = contentX + col2W + gap;
 
+        widgets.add(com.killer560.hub.gui.SectionHeaders.row(contentX, y, contentWidth, "Auto i4", true));
+        y += 16;
         widgets.add(onOffButton("Auto i4", cfg::isAutoI4Enabled, cfg::setAutoI4Enabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;

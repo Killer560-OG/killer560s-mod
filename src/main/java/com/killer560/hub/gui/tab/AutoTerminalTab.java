@@ -36,6 +36,8 @@ public class AutoTerminalTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Terminals", true));
+        y += 16;
         widgets.add(onOffButton("Auto Terminals", () -> cfg().isAutoTerminalsEnabled(), v -> cfg().setAutoTerminalsEnabled(v), () -> cfg().save(),
                 requestRebuild, contentX, y, 220, 20));
         y += 26;

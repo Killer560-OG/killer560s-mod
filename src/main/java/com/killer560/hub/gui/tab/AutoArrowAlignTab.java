@@ -40,21 +40,15 @@ public class AutoArrowAlignTab extends BaseTab {
         }
         int y = contentY;
         ArrowAlignConfig cfg = ArrowAlignConfig.getInstance();
-        int gap = 8;
-        int col2W = (contentWidth - gap) / 2;
-        int col2aX = contentX;
-        int col2bX = contentX + col2W + gap;
 
+        // One block per mode: header, its switch, its settings.
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot", true));
+        y += 16;
         widgets.add(onOffButton("Trigger Bot", cfg::getTriggerBotRaw, cfg::setTriggerBotEnabled, cfg::save,
-                requestRebuild, col2aX, y, col2W, 18));
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 22;
 
-        widgets.add(onOffButton("Aura", cfg::getAuraRaw, cfg::setAuraEnabled, cfg::save,
-                requestRebuild, col2bX, y, col2W, 18));
-        y += 28;
-
-        if (cfg.getTriggerBotRaw()) {
-            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot Settings", true));
-            y += 14;
+        if (cfg.getTriggerBotRaw() || isSearchScan()) {
             widgets.add(onOffButton("Trigger Bot Only During P3", cfg::isTriggerBotOnlyP3, cfg::setTriggerBotOnlyP3, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 22;
@@ -69,12 +63,17 @@ public class AutoArrowAlignTab extends BaseTab {
             y += 22;
             widgets.add(onOffButton("Disable Trigger Bot While Crouching", cfg::isTriggerBotDisableWhileCrouching,
                     cfg::setTriggerBotDisableWhileCrouching, cfg::save, null, contentX, y, contentWidth, 18));
-            y += 28;
+            y += 22;
         }
 
-        if (cfg.getAuraRaw()) {
-            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Aura Settings", true));
-            y += 14;
+        y += 6;
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Aura", true));
+        y += 16;
+        widgets.add(onOffButton("Aura", cfg::getAuraRaw, cfg::setAuraEnabled, cfg::save,
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 22;
+
+        if (cfg.getAuraRaw() || isSearchScan()) {
             widgets.add(onOffButton("Aura Only During P3", cfg::isAuraOnlyP3, cfg::setAuraOnlyP3, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 22;

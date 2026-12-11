@@ -117,7 +117,9 @@ public abstract class RangeSliderWidget extends AbstractWidget implements MenuAn
                 r.fill(x0, y0, x0 + w, y0 + h - 1, MenuStyle.alpha(MenuStyle.TXT, Math.round(0x0E * band)));
             }
             MenuStyle.separator(r, x0, x0 + w, y0 + h - 2);
-            int cy = y0 + h - 6;
+            boolean tall = h >= RowLayout.SLIDER_H;
+            int cy = y0 + h - (tall ? 9 : 6);
+            int textY = y0 + (tall ? 4 : 1);
             int tx0 = x0 + HANDLE_WIDTH / 2;
             int tx1 = x0 + w - HANDLE_WIDTH / 2;
             r.outline(tx0, cy - 2, tx1 - tx0, 4, MenuStyle.BLACK);
@@ -130,9 +132,9 @@ public abstract class RangeSliderWidget extends AbstractWidget implements MenuAn
             MenuStyle.knob(r, lowC - 4, cy - 4, hover);
             MenuStyle.knob(r, highC - 4, cy - 4, hover);
             r.submit();
-            graphics.text(font, MenuStyle.ellipsize(label, w - 12 - font.width(value)), x0 + 4, y0 + 1,
+            graphics.text(font, MenuStyle.ellipsize(label, w - 12 - font.width(value)), x0 + 4, textY,
                     MenuStyle.ease(MenuStyle.TXT, MenuStyle.TXT_HOVER, band), MenuStyle.TEXT_SHADOW);
-            graphics.text(font, value, x0 + w - 4 - font.width(value), y0 + 1, MenuStyle.DIM, MenuStyle.TEXT_SHADOW);
+            graphics.text(font, value, x0 + w - 4 - font.width(value), textY, MenuStyle.DIM, MenuStyle.TEXT_SHADOW);
             return;
         }
         graphics.fill(x0, y0, x0 + w, y0 + h, TRACK_BG);

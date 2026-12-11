@@ -944,6 +944,9 @@ public class ModScreen extends Screen {
         } else if (openFeature == tab) {
             widenLoneRows(built, contentX, contentW);
         }
+        if (openFeature == tab) {
+            RowLayout.normalize(built); // a slider's height follows the width it ended up with
+        }
         widgets.addAll(built);
         java.util.Set<AbstractWidget> dimmed = java.util.Set.of();
         AbstractWidget banner = null;

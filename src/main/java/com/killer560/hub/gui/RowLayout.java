@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The one spacing standard of every menu card: setting rows 18 high, 4 apart; section headers 12 high, 4 above their
+ * The one spacing standard of every menu card: setting rows 18 high (a slider with its text above the track 28), 4 apart; section headers 12 high, 4 above their
  * first row and 6 under the row before them. {@link #normalize} applies it to what a tab built, so a tab's own y steps
  * (20, 24, 26 ...) cannot make one card look different from the next. Only y and height of plain setting rows and
  * headers change; text, boxes, previews and panels keep their size, and a gap of {@link #KEEP} or more (room a tab
@@ -16,6 +16,8 @@ import java.util.List;
 public final class RowLayout {
 
     public static final int ROW_H = 18;
+    /** A slider drawn on two lines (label and value over a full-width track). */
+    public static final int SLIDER_H = 28;
     public static final int ROW_GAP = 4;
     public static final int HEADER_H = 12;
     public static final int HEADER_GAP_BELOW = 4;
@@ -31,7 +33,11 @@ public final class RowLayout {
         if (w instanceof StringWidget && !w.active && w.getHeight() <= 14) {
             return Kind.HEADER;
         }
-        return ModScreen.isSimpleRow(w) && w.getHeight() >= 14 && w.getHeight() <= 24 ? Kind.ROW : Kind.OTHER;
+        return ModScreen.isSimpleRow(w) && w.getHeight() >= 14 && w.getHeight() <= SLIDER_H ? Kind.ROW : Kind.OTHER;
+    }
+
+    private static int rowHeight(AbstractWidget w) {
+        return w instanceof RangeSliderWidget || w instanceof ThemedSliderButton s && !s.rowLayout() ? SLIDER_H : ROW_H;
     }
 
     /** Builds a tab's widgets laid out to the standard (what the menu shows). */
@@ -60,12 +66,16 @@ public final class RowLayout {
             int j = i;
             boolean allRows = true;
             boolean allHeaders = true;
+            int rowH = ROW_H;
             while (j < order.size() && order.get(j).getY() < Math.max(bottom, top + 1)) {
                 AbstractWidget w = order.get(j);
                 bottom = Math.max(bottom, w.getY() + w.getHeight());
                 Kind k = kind(w);
                 allRows &= k == Kind.ROW;
                 allHeaders &= k == Kind.HEADER;
+                if (k == Kind.ROW) {
+                    rowH = Math.max(rowH, rowHeight(w));
+                }
                 j++;
             }
             Kind kind = allRows ? Kind.ROW : allHeaders ? Kind.HEADER : Kind.OTHER;
@@ -77,7 +87,7 @@ public final class RowLayout {
             } else if (prevKind != null && oldGap < KEEP && prevKind == Kind.ROW) {
                 newTop = prevNewBottom + Math.max(oldGap, ROW_GAP);
             }
-            int h = kind == Kind.ROW ? ROW_H : kind == Kind.HEADER ? HEADER_H : bottom - top;
+            int h = kind == Kind.ROW ? rowH : kind == Kind.HEADER ? HEADER_H : bottom - top;
             for (int n = i; n < j; n++) {
                 AbstractWidget w = order.get(n);
                 w.setY(newTop + (w.getY() - top));
@@ -85,7 +95,8 @@ public final class RowLayout {
                     w.setHeight(h);
                 }
             }
-            shift = newTop - top;
+            // A row that grew pushes what follows a kept gap down too.
+            shift = newTop - top + Math.max(0, h - (bottom - top));
             prevOldBottom = bottom;
             prevNewBottom = newTop + h;
             prevKind = kind;

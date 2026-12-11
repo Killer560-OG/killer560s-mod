@@ -279,7 +279,7 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
     }
 
     /** Whether the menu row layout (label | track | value) fits; otherwise the text sits above a full-width track. */
-    private boolean rowLayout() {
+    boolean rowLayout() {
         var font = Minecraft.getInstance().font;
         String[] s = split();
         return getWidth() - font.width(s[0]) - Math.max(24, font.width(s[1])) - 24 >= 36;
@@ -407,10 +407,11 @@ public abstract class ThemedSliderButton extends AbstractSliderButton implements
             }
             MenuStyle.separator(r, x0, x0 + w, y0 + h - 2);
             boolean row = rowLayout();
-            int cy = row ? y0 + h / 2 - 1 : y0 + h - 6;
+            boolean tall = h >= RowLayout.SLIDER_H;
+            int cy = row ? y0 + h / 2 - 1 : y0 + h - (tall ? 9 : 6);
             MenuStyle.sliderTrack(r, t[0], t[1], cy, anim.value.get(), hv);
             r.submit();
-            int textY = row ? y0 + (h - 8) / 2 : y0 + 1;
+            int textY = row ? y0 + (h - 8) / 2 : y0 + (tall ? 4 : 1);
             int labelColor = this.active ? MenuStyle.ease(MenuStyle.TXT, MenuStyle.TXT_HOVER, hv) : MenuStyle.DIM2;
             if (row) {
                 graphics.text(font, MenuStyle.ellipsize(s[0], t[0] - x0 - 14), x0 + 4, textY, labelColor, MenuStyle.TEXT_SHADOW);

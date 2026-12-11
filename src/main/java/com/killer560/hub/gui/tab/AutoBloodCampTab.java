@@ -63,11 +63,6 @@ public class AutoBloodCampTab extends BaseTab {
         }
         int y = contentY;
         BloodCampConfig cfg = BloodCampConfig.getInstance();
-        int gap = 8;
-        int col2W = (contentWidth - gap) / 2;
-        int col2aX = contentX;
-        int col2bX = contentX + col2W + gap;
-
         if (!cfg.isEnabledRaw()) {
             widgets.add(new StringWidget(contentX, y, contentWidth, 12,
                     Component.literal("§7Needs Blood Camp ON (its own tab) - it predicts the mobs these act on."),
@@ -75,26 +70,23 @@ public class AutoBloodCampTab extends BaseTab {
             y += 16;
         }
 
+        // One block per mode (header, switch, its settings), then the rows both use.
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Trigger Bot", true));
+        y += 16;
         widgets.add(onOffButton("Trigger Bot", cfg::getTriggerBotRaw, cfg::setTriggerBotEnabled, cfg::save,
-                requestRebuild, col2aX, y, col2W, 18));
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 26;
 
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Aura", true));
+        y += 16;
         widgets.add(SettingsButtonWidget.builder(onOff("Aura", cfg.getAuraRaw()), btn -> {
                     cfg.setAuraEnabled(!cfg.getAuraRaw());
                     cfg.save();
                     requestRebuild.run(); // shows or hides Freecam Mode
-                }).bounds(col2bX, y, col2W, 18).build());
+                }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // Only-as-mage toggle for both automations, so above the Aura's own row.
-        widgets.add(onOffButton("Mage Only", cfg::isMageOnly, cfg::setMageOnly, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 20;
-        widgets.add(onOffButton("Work Just Outside Blood Room", cfg::isWorkOutside, cfg::setWorkOutside, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 20;
-
         if (cfg.getAuraRaw() || scanningForSearch) {
-            // The Aura's own options, so they sit with the switches above the Attack Speed group.
             // Rotate = the humanized turn; No Rotate = Auto Simon Says' mechanism (body turned for one tick, camera held).
             widgets.add(SettingsButtonWidget.cycling(rotationText(cfg), (btn, dir) -> {
                         cfg.setAuraRotate(!cfg.isAuraRotate());
@@ -103,11 +95,6 @@ public class AutoBloodCampTab extends BaseTab {
                         requestRebuild.run(); // Freecam Mode shows only in Rotate
                     }).bounds(contentX, y, contentWidth, 18).build());
             y += 20;
-        }
-        widgets.add(onOffButton("Best Weapon", cfg::isBestWeapon, cfg::setBestWeapon, cfg::save,
-                null, contentX, y, contentWidth, 18));
-        y += 20;
-        if (cfg.getAuraRaw() || scanningForSearch) {
             widgets.add(onOffButton("Kill Silverfish", cfg::isAuraSilverfish, cfg::setAuraSilverfish, cfg::save,
                     null, contentX, y, contentWidth, 18));
             y += 20;
@@ -149,6 +136,18 @@ public class AutoBloodCampTab extends BaseTab {
             y += 20;
         }
 
+        y += 6;
+        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Shared Settings", true));
+        y += 16;
+        widgets.add(onOffButton("Mage Only", cfg::isMageOnly, cfg::setMageOnly, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
+        widgets.add(onOffButton("Work Just Outside Blood Room", cfg::isWorkOutside, cfg::setWorkOutside, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
+        widgets.add(onOffButton("Best Weapon", cfg::isBestWeapon, cfg::setBestWeapon, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
         // Everything about WHEN a click goes (Auto Detect Lag, Trigger Offset, Never Miss) under one small red header.
         if (cfg.getTriggerBotRaw() || cfg.getAuraRaw() || scanningForSearch) {
             widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
