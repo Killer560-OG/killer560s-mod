@@ -118,6 +118,13 @@ public final class RoomClock {
         tripWhat = what;
     }
 
+    /** The open trip's price, worked out again from the route it really flies. */
+    static void reprice(int priced) {
+        if (tripStart >= 0) {
+            tripPriced = priced;
+        }
+    }
+
     /** The trip ended (landed, failed or abandoned): one {@code trip time} line, and its ticks into the room's figure. */
     static void tripEnded(boolean failed) {
         if (room == null || tripStart < 0) {

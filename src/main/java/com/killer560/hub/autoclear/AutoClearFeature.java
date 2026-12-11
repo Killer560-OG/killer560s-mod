@@ -1007,17 +1007,38 @@ public final class AutoClearFeature {
     /** The tripCell that price came from (-1 none: a walk, an unpriced trip), and the open trip's. */
     private static int tripPriceCell = -1;
     private static int tripOpenCell = -1;
+    /**
+     * A trip onto a stand in another room: warpsTo's straight line knows nothing of walls and doors (Carpets priced 2 warps
+     * from Hallway, its route 11). Its price is set again from the first warp queue started after it was priced
+     * ({@link ClearExecutor#queueSeq}, -1 = not such a trip), and it stays out of the straight-line cells it would skew.
+     */
+    private static int crossSeq = -1;
+    private static int crossWarps = 0;
+    private static double crossBlocks = 0;
+    private static int crossOpenSeq = -1;
 
     private static void clockTick() {
         boolean moving = phase == Phase.TRAVEL || phase == Phase.WALK;
         if (RoomClock.running()) {
             if (moving && !RoomClock.tripOpen()) {
                 RoomClock.tripStarted(action, tripPrice, phase == Phase.WALK);
-                tripOpenCell = phase == Phase.WALK ? -1 : tripPriceCell;
+                tripOpenCell = phase == Phase.WALK || crossSeq >= 0 ? -1 : tripPriceCell;
+                crossOpenSeq = phase == Phase.WALK ? -1 : crossSeq;
                 tripPrice = -1;
                 tripPriceCell = -1;
+                crossSeq = -1;
             } else if (!moving && phase != Phase.RELEASE && RoomClock.tripOpen()) {
                 RoomClock.tripEnded(ClearExecutor.lastPathFailed());
+            }
+            if (crossOpenSeq >= 0 && RoomClock.tripOpen() && ClearExecutor.queueSeq() != crossOpenSeq) {
+                crossOpenSeq = -1;
+                int real = ClearExecutor.queueWarps();
+                if (real != crossWarps) {
+                    int price = tripTicks(real);
+                    RoomClock.reprice(price);
+                    LOGGER.info(String.format(Locale.US, "[AutoClear] trip into another room priced again by its route:"
+                            + " %d warp(s), not %d (%.1f blocks straight) - ~%d ticks", real, crossWarps, crossBlocks, price));
+                }
             }
         }
         String bucket = clockBucket();
@@ -4713,6 +4734,11 @@ public final class AutoClearFeature {
         final BlockPos goal = spot;
         tripPrice = etherTicks;
         tripPriceCell = tripCell(warps, priceBlocks);
+        DungeonLayout here = DungeonLayout.capture();
+        crossSeq = here.roomAtWorld(feet.x, feet.z) == here.roomAtWorld(goal.getX() + 0.5, goal.getZ() + 0.5) ? -1
+                : ClearExecutor.queueSeq();
+        crossWarps = warps;
+        crossBlocks = priceBlocks;
         action = "etherwarp toward " + targetName + " (~" + etherTicks + " ticks vs hops "
                 + (cachedHops < 0 ? "none" : "~" + hypeTicks) + ")";
         startTrip(client, player, () -> {
@@ -5351,9 +5377,17 @@ public final class AutoClearFeature {
     /** What {@code warps} warps add over {@code known} (negative when fewer), by Multi Warp's bursts (WarpPace): a chain
      *  past a measured count costs {@link #ETHER_TICKS_PER_WARP} a burst, so with Multi Warp it hardly grows with distance. */
     static double warpTicksBeyond(int warps, int known) {
-        return warps == known ? 0
-                : WarpPace.ticks(warps, ETHER_TICKS_PER_WARP) - WarpPace.ticks(known, ETHER_TICKS_PER_WARP);
+        double per = paceSeen == 0 ? ETHER_TICKS_PER_WARP : paceMean / 100.0;
+        return warps == known ? 0 : WarpPace.ticks(warps, per) - WarpPace.ticks(known, per);
     }
+
+    /**
+     * Ticks a warp of this run's 3+ warp trips took (x100, ring as {@link #learnTrip}), for the warps past a measured count:
+     * the fixed {@link #ETHER_TICKS_PER_WARP} priced the sim's 9-11 warp entry trips (~1.1 ticks a warp) 60% over.
+     */
+    private static final int[] paceRing = new int[TRIP_SAMPLES];
+    private static int paceSeen = 0;
+    private static double paceMean = 0;
 
     private static String tripCostNote(int warps) {
         int w = Math.max(1, Math.min(3, warps));
@@ -5447,6 +5481,10 @@ public final class AutoClearFeature {
         }
         int w = Math.min(3, uses);
         tripMean[w] = learnTrip(tripRing[w], tripSeen[w]++, ticks);
+        if (uses >= 3) {
+            int pace = (int) Math.round(100 * ticks / WarpPace.ticks(uses, 1.0));
+            paceMean = learnTrip(paceRing, paceSeen++, Math.max(50, Math.min(100 * 2 * ETHER_TICKS_PER_WARP, pace)));
+        }
         if (tripSeen[w] == 1 || tripSeen[w] % 10 == 0) {
             LOGGER.info(String.format(Locale.US, "[AutoClear] trip cost learned: 1 warp ~%s, 2 warps ~%s, 3+ warps ~%s ticks",
                     tripSeen[1] > 0 ? String.format(Locale.US, "%.1f (%d)", tripMean[1], tripSeen[1]) : "?",

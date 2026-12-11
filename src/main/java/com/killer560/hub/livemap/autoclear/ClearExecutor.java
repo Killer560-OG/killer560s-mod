@@ -277,6 +277,18 @@ public final class ClearExecutor {
         return lastPathFailed;
     }
 
+    /** Warp queues started (a plan run, a replan), and the last one's warps: Auto Clear prices a trip by its real route. */
+    private static int queueSeq = 0;
+    private static int queueWarps = 0;
+
+    public static int queueSeq() {
+        return queueSeq;
+    }
+
+    public static int queueWarps() {
+        return queueWarps;
+    }
+
     /** Searches that handed back no plan, ever: a caller that started a trip sees its plan fail the tick it does,
      *  busy or not in between (Auto Secret, rlfc-noway: a search answered inside one tick never showed as busy). */
     private static int failSeq;
@@ -1759,6 +1771,8 @@ public final class ClearExecutor {
             finishSettleNow();
         }
         nodes = new ArrayList<>(trimmedForGoal(path));
+        queueWarps = nodes.size();
+        queueSeq++;
         position = null;
         pendingInteract = null;
         onComplete = complete;
