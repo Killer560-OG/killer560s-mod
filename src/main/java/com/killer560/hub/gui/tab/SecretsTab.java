@@ -19,6 +19,7 @@ public class SecretsTab extends FolderTab {
                 // Secret Sound, Secret Clicked and the Secrets HUD share one tab
                 new SecretTab(),
                 new SecretWaypointsTab(),
+                new SecretRoutesTab(),
                 new EtherwarpTab()
         ));
         // The cheat sections (Secret Aura, Lever Aura, Secret Triggerbot, Full Block) are in CheatSecretsTab.

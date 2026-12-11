@@ -46,6 +46,7 @@ public final class SearchCommands {
             Map.entry("reparty", "RepartyTab"),
             Map.entry("ar", "AutoRoutesTab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
+            Map.entry("route", "SecretRoutesTab"),
             Map.entry("ah", "AuctionHouseTab"),
             Map.entry("bz", "BazaarTab"),
             Map.entry("bzflip", "BazaarAdvisorTab"),

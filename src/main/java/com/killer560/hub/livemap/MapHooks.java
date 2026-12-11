@@ -42,7 +42,7 @@ public final class MapHooks {
         LiveMapFeature.addScanConsumer("WitherDoors", () -> com.killer560.hub.modules.Modules.installed("witherdoors")
                 && com.killer560.hub.witherdoors.WitherDoorsConfig.getInstance().isEnabled());
         LiveMapFeature.addScanConsumer("PredictiveRooms", () -> com.killer560.hub.livemap.predict.PredictiveRoomsConfig.getInstance().isAnyOn());
-        LiveMapFeature.addScanConsumer("SecretWaypoints", () -> SecretWaypointsConfig.getInstance().isEnabled());
+        LiveMapFeature.addScanConsumer("SecretWaypoints", () -> SecretWaypointsConfig.getInstance().isEnabled() || SecretWaypointsConfig.getInstance().isCommunityRoutes());
         if (com.killer560.hub.modules.Modules.installed("puzzlesolvers")) {
             LiveMapFeature.addScanConsumer("Boulder", () -> BoulderSolverConfig.getInstance().isEnabled());
             LiveMapFeature.addScanConsumer("Quiz", () -> QuizSolverConfig.getInstance().isEnabled());

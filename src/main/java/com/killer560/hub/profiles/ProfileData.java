@@ -78,7 +78,7 @@ public final class ProfileData {
     static final Set<String> SHARED_NAMES = Set.of(
             // Recorded routes and picks: AP3 chains (and its pre-folder file), Auto Routes, Waypoint Routes, Etherwarp
             // Waypoints, Breaker Aura configs.
-            "ap3", "ap3.json", "autoroutes.json", "waypointroutes-routes.json", "etherwarp-waypoints.json", "breakeraura",
+            "ap3", "ap3.json", "autoroutes.json", "waypointroutes-routes.json", "secretroutes-own.json", "etherwarp-waypoints.json", "breakeraura",
             // Inventory Sorter layouts (crosshair presets stay per profile).
             "invsort",
             // Files he imported: map check-mark sprites, fonts, menu click sounds, theme music.

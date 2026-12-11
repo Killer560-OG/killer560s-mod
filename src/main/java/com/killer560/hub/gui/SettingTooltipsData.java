@@ -1964,8 +1964,7 @@ final class SettingTooltipsData {
         d.put("mask invincibility/proc sound", "Plays a pling when a mask's invincibility pops. Off by default.");
         d.put("mask invincibility/pitch", "How high or low the proc sound plays; 1.0 is normal.");
         d.put("mask invincibility/test", "Plays the proc sound once with the sound, volume and pitch set here.");
-        d.put("secret waypoints/community routes", "In a room where you have no route of your own, draws the premade community route (downloaded once a day).");
-        d.put("secret waypoints/route source", "Prebuilt shows the community route, Mine your own Auto Routes route, Mine First yours where you have one.");
+        d.put("secret routes", "Draws a route through each room you stand in: your own waypoints from /route add where you have them, else the community route downloaded once a day. Never your Auto Routes. Works without Secret Waypoints.");
         d.put("shortbow auto clicker", "Cheat build: while you hold a shortbow and keep the use key down, sends a left click swing at a random rate between the two Clicks Per Second values. Nothing is attacked or dug.");
         d.put("shortbow auto clicker/clicks per second", "Lowest and highest swings per second, 3-15; each click picks a new rate in between.");
     }

@@ -9,5 +9,6 @@ public final class SecretWaypointsModule implements ModModule {
     @Override
     public void register(ModuleContext ctx) {
         com.killer560.hub.secretwaypoints.SecretWaypointsFeature.register();
+        SecretRoutesCommand.register();
     }
 }

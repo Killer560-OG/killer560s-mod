@@ -105,7 +105,8 @@ public final class SecretWaypointsFeature {
 
     /** Whether this room's waypoints render: whether the feature is on. */
     public static boolean isRoomShown(String roomName) {
-        return roomName != null && SecretWaypointsConfig.getInstance().isEnabled();
+        SecretWaypointsConfig c = SecretWaypointsConfig.getInstance();
+        return roomName != null && (c.isEnabled() || c.isCommunityRoutes());
     }
 
     /** Forces the next client tick to rebuild the waypoint snapshot (config change, room toggle, world change). */
@@ -417,8 +418,8 @@ public final class SecretWaypointsFeature {
     private static void refreshCacheIfStale(boolean inDungeon) {
         SecretWaypointsConfig cfg = SecretWaypointsConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        if (!cfg.isEnabled() || !inDungeon || client.player == null) {
-            String why = !cfg.isEnabled() ? "feature off" : !inDungeon ? "not in a dungeon" : "no player";
+        if (!(cfg.isEnabled() || cfg.isCommunityRoutes()) || !inDungeon || client.player == null) {
+            String why = !(cfg.isEnabled() || cfg.isCommunityRoutes()) ? "feature off" : !inDungeon ? "not in a dungeon" : "no player";
             if (changed("idle", why)) {
                 LOGGER.info("[SecretWaypoints] no waypoints: {}", why);
             }
@@ -503,11 +504,13 @@ public final class SecretWaypointsFeature {
                         sizeOf(entry.secretCoords.wither), sizeOf(entry.secretCoords.bat),
                         sizeOf(entry.secretCoords.redstoneKey));
             }
-            addGroup(entry.secretCoords.chest, clayX, clayZ, rotation, cfg.getChestColor(), Kind.CHEST, "chest", cfg, seen);
-            addGroup(entry.secretCoords.item, clayX, clayZ, rotation, cfg.getItemColor(), Kind.ITEM, "item", cfg, seen);
-            addGroup(entry.secretCoords.wither, clayX, clayZ, rotation, cfg.getWitherColor(), Kind.WITHER, "wither", cfg, seen);
-            addGroup(entry.secretCoords.bat, clayX, clayZ, rotation, cfg.getBatColor(), Kind.BAT, "bat", cfg, seen);
-            addGroup(entry.secretCoords.redstoneKey, clayX, clayZ, rotation, cfg.getRedstoneKeyColor(), Kind.ITEM, "key", cfg, seen);
+            if (cfg.isEnabled()) {
+                addGroup(entry.secretCoords.chest, clayX, clayZ, rotation, cfg.getChestColor(), Kind.CHEST, "chest", cfg, seen);
+                addGroup(entry.secretCoords.item, clayX, clayZ, rotation, cfg.getItemColor(), Kind.ITEM, "item", cfg, seen);
+                addGroup(entry.secretCoords.wither, clayX, clayZ, rotation, cfg.getWitherColor(), Kind.WITHER, "wither", cfg, seen);
+                addGroup(entry.secretCoords.bat, clayX, clayZ, rotation, cfg.getBatColor(), Kind.BAT, "bat", cfg, seen);
+                addGroup(entry.secretCoords.redstoneKey, clayX, clayZ, rotation, cfg.getRedstoneKeyColor(), Kind.ITEM, "key", cfg, seen);
+            }
             addCommunityRoute(entry.name, clayX, clayZ, rotation, cfg);
         }
         if (changed("anyCell:" + currentIdx, anyCell + "|" + rooms.size())) {
@@ -517,6 +520,7 @@ public final class SecretWaypointsFeature {
             }
         }
         // Levers are not in the room database, so scanned live. currentIdx is -1 in boss, so this is clear-only.
+        if (!cfg.isEnabled()) return;
         scanLevers(cfg, currentIdx, seen);
         addCrypts(cfg, currentIdx);
     }
@@ -1007,23 +1011,26 @@ public final class SecretWaypointsFeature {
     }
 
     /**
-     * The next uncollected leg of the room's community route: its path as a line, its etherwarp, mine and click
-     * spots as boxes. Route Source picks his own saved route or the community one (Mine First: his own where he has one), and the leg ends where its secret is already taken.
+     * The room's Secret Route: the player's own (/route add) where he has one, else the next uncollected leg of the
+     * downloaded community route (its path as a line, its etherwarp, mine and click spots as boxes; the leg ends where its secret is already taken).
      */
     private static void addCommunityRoute(String room, int clayX, int clayZ, int rotation, SecretWaypointsConfig cfg) {
         if (!cfg.isCommunityRoutes()) return;
-        com.killer560.hub.autoroutes.Route own = com.killer560.hub.modules.Modules.installed("autoroutes")
-                ? com.killer560.hub.autoroutes.RouteStore.getInstance().ownRoute(room) : null;
-        if (own != null && own.isEmpty()) own = null;
-        SecretWaypointsConfig.RouteSource src = cfg.getRouteSource();
-        if (src != SecretWaypointsConfig.RouteSource.PREBUILT && own != null) {
-            addOwnRoute(own, clayX, clayZ, rotation);
+        int shift = com.killer560.hub.dungeon.SimHooks.isActive() ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
+        List<OwnRoutes.Point> own = OwnRoutes.forRoom(room);
+        if (own != null) {
+            List<net.minecraft.world.phys.Vec3> pts = new ArrayList<>();
+            for (OwnRoutes.Point p : own) {
+                BlockPos b = realOf(new int[]{p.x(), p.y(), p.z()}, clayX, clayZ, rotation, shift);
+                pts.add(new net.minecraft.world.phys.Vec3(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5));
+                CACHED.add(new Waypoint(new AABB(b), b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5,
+                        0.2f, 0.9f, 1f, 0.55f, b, Kind.ROUTE, p.name().isEmpty() ? "Route" : p.name()));
+            }
+            if (pts.size() > 1) routeLines = java.util.Collections.singletonList(pts.toArray(new net.minecraft.world.phys.Vec3[0]));
             return;
         }
-        if (src == SecretWaypointsConfig.RouteSource.MINE) return;
         List<CommunityRoutes.Step> steps = CommunityRoutes.forRoom(room);
         if (steps == null) return;
-        int shift = com.killer560.hub.dungeon.SimHooks.isActive() ? com.killer560.hub.secrets.DungeonState.simYOffset() : 0;
         for (CommunityRoutes.Step s : steps) {
             if (s.secret() != null) {
                 BlockPos end = realOf(s.secret(), clayX, clayZ, rotation, shift);
@@ -1046,34 +1053,6 @@ public final class SecretWaypointsFeature {
             routeBox(s.interacts(), clayX, clayZ, rotation, shift, 1f, 1f, 0.2f, "Interact");
             return;
         }
-    }
-
-    /** His own saved Auto Routes route for the room, drawn like a community leg: its nodes in order as a line, etherwarp landings, mine/boom spots and item uses as boxes. */
-    private static void addOwnRoute(com.killer560.hub.autoroutes.Route route, int clayX, int clayZ, int rotation) {
-        com.killer560.hub.autoroutes.RouteCoords.Frame f = new com.killer560.hub.autoroutes.RouteCoords.Frame(route.roomName(), clayX, clayZ, rotation);
-        List<net.minecraft.world.phys.Vec3> pts = new ArrayList<>();
-        for (com.killer560.hub.autoroutes.RouteNode n : route.nodesInPathOrder()) {
-            net.minecraft.world.phys.Vec3 at = com.killer560.hub.autoroutes.RouteCoords.toReal(f, n.x, n.y, n.z);
-            pts.add(at);
-            switch (n.type) {
-                case ETHERWARP -> ownBox(n.hasLanding ? com.killer560.hub.autoroutes.RouteCoords.toReal(f, n.landingX, n.landingY, n.landingZ) : at, 0.2f, 0.9f, 1f, "Etherwarp");
-                case BOOM -> ownBox(at, 1f, 0.55f, 0.1f, "Mine");
-                case DUNGEON_BREAKER -> {
-                    for (BlockPos b : n.breakerBlocks) {
-                        ownBox(com.killer560.hub.autoroutes.RouteCoords.toReal(f, b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5), 1f, 0.55f, 0.1f, "Mine");
-                    }
-                }
-                case USE_ITEM -> ownBox(at, 1f, 1f, 0.2f, "Interact");
-                default -> { }
-            }
-        }
-        if (pts.size() > 1) routeLines = java.util.Collections.singletonList(pts.toArray(new net.minecraft.world.phys.Vec3[0]));
-    }
-
-    private static void ownBox(net.minecraft.world.phys.Vec3 p, float r, float g, float b, String label) {
-        BlockPos real = BlockPos.containing(p);
-        CACHED.add(new Waypoint(new AABB(real), real.getX() + 0.5, real.getY() + 0.5, real.getZ() + 0.5,
-                r, g, b, 0.55f, real, Kind.ROUTE, label));
     }
 
     /** Test hook: points in the community route line drawn this frame. */

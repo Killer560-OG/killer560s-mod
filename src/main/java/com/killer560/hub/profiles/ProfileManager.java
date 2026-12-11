@@ -43,6 +43,8 @@ public final class ProfileManager {
             "killer560smod-qol-reminder-list.json",
             // Downloaded community route file (a cache, refreshed daily).
             "killer560smod-communityroutes.json",
+            // His own /route waypoints: shared content, never a setting.
+            "killer560smod-secretroutes-own.json",
             // Mining history (Lobby Tracker visits, Nucleus Run Profit, Profit Per Hour session): records, not settings.
             "killer560smod-mining-lobbies.json",
             "killer560smod-mining-fiestaflask.json",

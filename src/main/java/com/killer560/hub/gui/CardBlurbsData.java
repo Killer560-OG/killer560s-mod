@@ -36,6 +36,7 @@ final class CardBlurbsData {
         d.put("AutoSuperboomTab", "Booms cracked walls.");
         d.put("SecretSoundTab", "Sound on each secret.");
         d.put("SecretWaypointsTab", "Boxes on room secrets.");
+        d.put("SecretRoutesTab", "Routes to each secret.");
         d.put("DungeonInfoTab", "Secrets found in this room.");
         d.put("I4SensorsTab", "Highlights the i4 blocks you hit.");
         d.put("AutoI4Tab", "Shoots the i4 device and leaps after it.");
