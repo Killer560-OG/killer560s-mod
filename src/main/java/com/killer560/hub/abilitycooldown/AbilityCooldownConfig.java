@@ -50,6 +50,7 @@ public final class AbilityCooldownConfig {
     private boolean showWhenReady = false;
     private boolean colorByRemaining = true;
     private int maxLines = 6;
+    private boolean dropGuard = false;
 
     private boolean soundDetection = true;
     private boolean actionBarDetection = true;
@@ -88,6 +89,7 @@ public final class AbilityCooldownConfig {
                 cfg.showWhenReady = ConfigJson.getBool(root, "showWhenReady", cfg.showWhenReady);
                 cfg.colorByRemaining = ConfigJson.getBool(root, "colorByRemaining", cfg.colorByRemaining);
                 cfg.maxLines = clampLines(ConfigJson.getInt(root, "maxLines", cfg.maxLines));
+                cfg.dropGuard = ConfigJson.getBool(root, "dropGuard", cfg.dropGuard);
                 cfg.soundDetection = ConfigJson.getBool(root, "soundDetection", cfg.soundDetection);
                 cfg.actionBarDetection = ConfigJson.getBool(root, "actionBarDetection", cfg.actionBarDetection);
                 cfg.clickWindowMs = clampClickWindow(ConfigJson.getInt(root, "clickWindowMs", cfg.clickWindowMs));
@@ -144,6 +146,7 @@ public final class AbilityCooldownConfig {
             root.addProperty("showWhenReady", showWhenReady);
             root.addProperty("colorByRemaining", colorByRemaining);
             root.addProperty("maxLines", maxLines);
+            root.addProperty("dropGuard", dropGuard);
             root.addProperty("soundDetection", soundDetection);
             root.addProperty("actionBarDetection", actionBarDetection);
             root.addProperty("clickWindowMs", clickWindowMs);
@@ -213,6 +216,14 @@ public final class AbilityCooldownConfig {
 
     public void setMaxLines(int v) {
         maxLines = clampLines(v);
+    }
+
+    public boolean isDropGuard() {
+        return dropGuard;
+    }
+
+    public void setDropGuard(boolean v) {
+        dropGuard = v;
     }
 
     public boolean isSoundDetection() {

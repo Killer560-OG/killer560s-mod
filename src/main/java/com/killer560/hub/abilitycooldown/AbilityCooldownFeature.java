@@ -58,6 +58,14 @@ public final class AbilityCooldownFeature {
         // flag; the next client tick clears (a client.execute task can be dropped by a pause-menu leave).
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> AbilityCooldownState.requestReset());
         ClientTickEvents.END_CLIENT_TICK.register(client -> AbilityCooldownState.drainReset());
+
+        // Before the key handling of the same tick, so a drop press never reaches the game.
+        ClientTickEvents.START_CLIENT_TICK.register(client -> {
+            AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
+            if (cfg.isDropGuard() && cfg.isEnabled() && AbilityCooldownState.swallowDrops(client) > 0) {
+                com.killer560.hub.notify.ModOverlayMessage.show("Drop blocked: ability on cooldown", 1500L);
+            }
+        });
     }
 
     private static InteractionResult noteOwnClick(Player player, Level level) {

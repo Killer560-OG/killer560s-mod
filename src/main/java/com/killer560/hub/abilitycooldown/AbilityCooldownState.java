@@ -388,6 +388,40 @@ public final class AbilityCooldownState {
         return tag.getStringOr("id", null);
     }
 
+    private static ItemStack guardStack = ItemStack.EMPTY;
+    private static List<ItemAbility> guardAbilities = List.of();
+
+    /** Drop Guard: the drop key's pending presses are thrown away while the held item's own ability is cooling down.
+     *  The held stack's abilities are looked up once per new stack, not per tick. In a dungeon the key is the class
+     *  ability and never drops the item, so it always goes out. Returns the number of presses swallowed. */
+    static int swallowDrops(Minecraft client) {
+        if (client.player == null || com.killer560.hub.compat.McCompat.screen(client) != null || ENDS_AT.isEmpty()
+                || com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+            return 0;
+        }
+        ItemStack held = client.player.getMainHandItem();
+        if (held != guardStack) {
+            guardStack = held;
+            guardAbilities = new ArrayList<>();
+            String id = skyblockId(held);
+            for (ItemAbility a : ItemAbility.values()) {
+                if (a.matchesItem(id) || a == ItemAbility.WITHER_IMPACT && hasAllWitherComboScrolls(held)) {
+                    guardAbilities.add(a);
+                }
+            }
+        }
+        for (ItemAbility a : guardAbilities) {
+            if (isOnCooldown(a)) {
+                int n = 0;
+                while (client.options.keyDrop.consumeClick()) {
+                    n++;
+                }
+                return n;
+            }
+        }
+        return 0;
+    }
+
     /** The three scroll ids Wither Impact needs on one item, as raw Skyblock ids. */
     private static final Set<String> WITHER_COMBO_SCROLL_IDS =
             Set.of("WITHER_SHIELD_SCROLL", "SHADOW_WARP_SCROLL", "IMPLOSION_SCROLL");

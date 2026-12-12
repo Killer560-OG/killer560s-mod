@@ -26,5 +26,7 @@ public final class AbilityCooldownModule implements ModModule {
         ctx.tooltip("click window", "How soon after clicking an item a heard ability sound counts as yours.");
         ctx.tooltip("show when ready", "Keeps an ability on the list as READY once its cooldown ends.");
         ctx.tooltip("dungeon abilities only", "Only times abilities that matter in dungeons.");
+        ctx.searchAlias("drop key", "ability cooldowns");
+        ctx.tooltip("block drop on cooldown", "While the item in your hand has an ability on cooldown, the drop key (Q and Ctrl+Q) does nothing, so it is not thrown away by accident. Needs Ability Cooldowns on; in a dungeon the key stays your class ability.");
     }
 }

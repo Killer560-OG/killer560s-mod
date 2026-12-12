@@ -90,6 +90,10 @@ public class AbilityCooldownTab extends BaseTab {
         });
         y[0] += 24;
 
+        header(w, contentX, y, contentWidth, "Safety");
+        toggle(w, contentX, y[0], contentWidth, "Block Drop On Cooldown", cfg::isDropGuard, cfg::setDropGuard, cfg);
+        y[0] += 24;
+
         header(w, contentX, y, contentWidth, "Mage Cooldown Reduction");
         // "Am I a Mage" is auto-detected (AbilityCooldownState#multiplier, PartyTracker.selfClass()); only the SIZE of the
         // cut stays a setting, same shape as RagAxeTab's "Mage Cut" button.
