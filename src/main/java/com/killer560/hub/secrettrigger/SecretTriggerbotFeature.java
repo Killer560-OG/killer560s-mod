@@ -62,6 +62,8 @@ public final class SecretTriggerbotFeature {
     private static boolean swapBackPending = false;
     private static long lastClickMs = 0;
     private static BlockPos lastClickedChest = null;
+    /** A chest Hypixel answered "locked": clickable again once the crosshair has left it. */
+    private static BlockPos lockedChest = null;
     private static Object lastLevel = null;
     private static int lastGeneration = 0;
 
@@ -70,6 +72,17 @@ public final class SecretTriggerbotFeature {
 
     public static void register() {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("SecretTriggerbotFeature.tick", SecretTriggerbotFeature::tick));
+        // Secret Aura has no chat listener of its own.
+        com.killer560.hub.util.ChatObserver.subscribe(message -> {
+            if (com.killer560.hub.util.ChestWindows.LOCKED_LINE.equals(
+                    com.killer560.hub.util.ChatObserver.strip(message).trim())) {
+                if (lastClickedChest != null && System.currentTimeMillis() - lastClickMs <= 1500L) {
+                    lockedChest = lastClickedChest;
+                    lastClickedChest = null;
+                }
+                SecretAuraFeature.noteChestLocked();
+            }
+        });
     }
 
     private static void tick(Minecraft client) {
@@ -224,6 +237,10 @@ public final class SecretTriggerbotFeature {
     /** Runs before the screen gate: an opened chest GUI means the looked-at or just-clicked chest was looted. */
     private static void updateDone(Minecraft client, long now) {
         BlockHitResult hit = crosshairBlock(client);
+        if (lockedChest != null && (hit == null || !hit.getBlockPos().equals(lockedChest))) {
+            clicked.remove(lockedChest.asLong());
+            lockedChest = null;
+        }
         if (McCompat.screen(client) instanceof ContainerScreen) {
             if (lastClickedChest != null && now - lastClickMs < CHEST_GUI_CONFIRM_MS) {
                 markDone(lastClickedChest, "chest GUI opened after click");
@@ -271,6 +288,7 @@ public final class SecretTriggerbotFeature {
 
     private static void reset(String why) {
         clicked.clear();
+        lockedChest = null;
         leverSeenState.clear();
         pendingPos = null;
         originalSlot = -1;

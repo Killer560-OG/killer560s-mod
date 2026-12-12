@@ -154,12 +154,20 @@ public final class SecretWaypointsFeature {
             }
         }
         if (best != null && COLLECTED.add(best.pos())) {
+            if (kind == null && best.kind() == Kind.CHEST) {
+                clickedChest = best.pos();
+                clickedChestMs = System.currentTimeMillis();
+            }
             LOGGER.info("[SecretWaypoints] collected: {} at {} by {} (event at {}, radius {})", best.label(),
                     best.pos().toShortString(), kind == null ? "block click" : kind.name().toLowerCase(java.util.Locale.ROOT),
                     pos.toShortString(), maxDist);
             invalidateCache();
         }
     }
+
+    /** The chest waypoint last taken by a click, put back if Hypixel answers that it is locked. */
+    private static BlockPos clickedChest;
+    private static long clickedChestMs;
 
     /** Last value logged per key, so a decision logs only when it changes. Cleared on a new run. */
     private static final java.util.Map<String, String> NOTED = new java.util.HashMap<>();
@@ -769,6 +777,14 @@ public final class SecretWaypointsFeature {
     }
 
     private static void onChat(net.minecraft.network.chat.Component message) {
+        if (clickedChest != null && System.currentTimeMillis() - clickedChestMs <= 1500L
+                && com.killer560.hub.util.ChestWindows.LOCKED_LINE.equals(
+                com.killer560.hub.util.ChatObserver.strip(message).trim())) {
+            COLLECTED.remove(clickedChest);
+            LOGGER.info("[SecretWaypoints] chest at {} was locked: waypoint back", clickedChest.toShortString());
+            clickedChest = null;
+            invalidateCache();
+        }
         if (!princeFallen && DungeonState.isInDungeon()
                 && com.killer560.hub.scorecalc.ScoreCalculator.PRINCE_KILLED.matcher(
                 com.killer560.hub.util.ChatObserver.strip(message).trim()).matches()) {

@@ -92,6 +92,8 @@ public final class SecretAuraFeature {
     /** {@code util/ChestWindows.count} as the last chest click went out: a chest window since then is its answer, shown
      *  or not (Auto Close Chest cancels the screen, so "a screen opened" never fires with it on). */
     private static int lastClickWindows = 0;
+    /** Chests Hypixel answered "locked": tried again once he has walked out of reach of them. */
+    private static final Set<Long> locked = new HashSet<>();
     /** Redstone Key skulls seen in reach this run; one that stops being a key skull has been picked up (by anyone). */
     private static final Set<Long> keySkullsSeen = new HashSet<>();
     /**
@@ -285,6 +287,18 @@ public final class SecretAuraFeature {
                 }
             }
             updateDone(client, now);
+        }
+        if (!locked.isEmpty() && client.player != null) {
+            double far = CheatUtilsConfig.clickRange(cfg.getAuraRange()) + 2.0;
+            Vec3 at = client.player.getEyePosition();
+            locked.removeIf(key -> {
+                if (at.distanceToSqr(Vec3.atCenterOf(BlockPos.of(key))) <= far * far) {
+                    return false;
+                }
+                attempts.remove(key);
+                done.remove(key);
+                return true;
+            });
         }
         // In a dungeon only: whatever it found elsewhere is wiped by the reset entering a dungeon brings.
         if (inDungeon && client.level != null && client.player != null && cfg.isSecretAuraEnabled()) {
@@ -975,6 +989,13 @@ public final class SecretAuraFeature {
         keyFound = false;
     }
 
+    /** "That chest is locked!" (heard by {@code secrettrigger.SecretTriggerbotFeature}) answers the aura's last click. */
+    public static void noteChestLocked() {
+        if (lastClickKey != null && com.killer560.hub.blink.BlinkCharge.nowMs() - lastClickMs <= 1500L) {
+            locked.add(lastClickKey);
+        }
+    }
+
     /** Shared with {@code secrettrigger.SecretTriggerbotFeature}: whether this secret is already looted/flipped. */
     public static boolean isDone(BlockPos pos) {
         return done.contains(pos.asLong());
@@ -1102,6 +1123,7 @@ public final class SecretAuraFeature {
         lastChosenLogged = Long.MIN_VALUE;
         lastHeldKey = null;
         done.clear();
+        locked.clear();
         firstSeenMs.clear();
         attempts.clear();
         leverInitialState.clear();
