@@ -123,6 +123,25 @@ public final class OutgoingChat {
         return !(k.forward() || k.backward() || k.left() || k.right() || k.sprint() || k.shift() || p.isSprinting());
     }
 
+    /** A line the player typed in a box of his own, sent as vanilla's chat screen sends it (recent list, then command or chat). False when nothing went. */
+    public static boolean typed(String text) {
+        String msg = net.minecraft.util.StringUtil.trimChatMessage(text == null ? "" : text.trim().replaceAll("\\s+", " "));
+        Minecraft client = Minecraft.getInstance();
+        if (msg.isEmpty() || !connected(client)) {
+            return false;
+        }
+        net.minecraft.client.gui.components.ChatComponent chat = com.killer560.hub.compat.McCompat.chat(client);
+        if (chat != null) {
+            chat.addRecentChat(msg);
+        }
+        if (msg.startsWith("/")) {
+            client.player.connection.sendCommand(msg.substring(1));
+        } else {
+            client.player.connection.sendChat(msg);
+        }
+        return true;
+    }
+
     /** Held lines still waiting for a terminal to close, for the testkit and diagnostics. */
     public static synchronized int pending() { return HELD.size(); }
 

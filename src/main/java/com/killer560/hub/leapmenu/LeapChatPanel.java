@@ -12,7 +12,6 @@ import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.util.StringUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -227,28 +226,8 @@ final class LeapChatPanel {
         input.setValue("");
         historyAt = -1;
         scroll = 0;
-        sendAsChat(typed);
-    }
-
-    /** {@code ChatScreen.handleChatInput(text, true)}, without needing a ChatScreen. */
-    static void sendAsChat(String text) {
-        String msg = StringUtil.trimChatMessage(text == null ? "" : text.trim().replaceAll("\\s+", " "));
-        if (msg.isEmpty()) {
-            return;
-        }
-        Minecraft client = Minecraft.getInstance();
-        ChatComponent chat = McCompat.chat(client);
-        if (chat != null) {
-            chat.addRecentChat(msg);
-        }
-        if (client.player == null) {
-            return;
-        }
-        sent++;
-        if (msg.startsWith("/")) {
-            client.player.connection.sendCommand(msg.substring(1));
-        } else {
-            client.player.connection.sendChat(msg);
+        if (com.killer560.hub.util.OutgoingChat.typed(typed)) {
+            sent++;
         }
     }
 

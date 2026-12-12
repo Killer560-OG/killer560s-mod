@@ -134,6 +134,8 @@ public final class SearchAliases {
             Map.entry("exp table", "experiment"),
             // killer560 (2026-10-18): "make chat keybinds also pop up if I search something like chat commands" - the tab was
             // renamed from Command Shortcuts, so the old names find it too.
+            Map.entry("chat in chest", "chat in menus"),
+            Map.entry("inventory chat", "chat in menus"),
             Map.entry("chat command", "chat keybind"),
             Map.entry("command shortcut", "chat keybind"),
             Map.entry("command keybind", "chat keybind"),

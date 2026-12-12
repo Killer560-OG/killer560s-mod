@@ -35,7 +35,8 @@
      "Mining, Foraging, the Garden Plot Menu and Farming are taken out of the mod until after the 2.0 release; your settings files stay as they are and the features return afterwards.",
      "Multi Warp: after the server answers fewer warps than a burst sent, the next burst is one warp narrower and six clean full bursts bring it back. Etherwarp Overlay: new Steady Landing Check and Explain Missed Landing switches (off by default)",
      "Auto Routes, Auto Secret and Auto Clear no longer count a chest, lever or skull click as a secret when the server never shows it took (chest not opened, lever not flipped, skull still there): the click is taken back from the run, the map count and the chest rule after about 3 seconds",
-     "The features text no longer carries internal build notes, dates or who asked for a change, so the website feature cards read cleanly."
+     "The features text no longer carries internal build notes, dates or who asked for a change, so the website feature cards read cleanly.",
+     "New Chat In Menus card in Chat (off by default): while a chest, inventory or other menu is open, the chat key opens a small chat box over it; Enter sends the line like normal chat and Escape closes only the box, so the menu stays open and nothing in it is clicked."
     ]
    }
   ]

@@ -1,0 +1,25 @@
+{
+  "id": "chatingui",
+  "name": "Chat In Menus",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Chat",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "chatingui"
+    ],
+    "classes": [
+      "gui/tab/ChatInGuiTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/chatingui/**"
+  ],
+  "entry": "com.killer560.hub.chatingui.ChatInGuiModule",
+  "requires": [
+    "core",
+    "inventorysearch"
+  ]
+}
