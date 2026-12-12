@@ -393,7 +393,7 @@ final class Ap3RoutePlanner {
         // The field is the same for every attempt below - same world, same gates, same start - and on a large
         // course it is a 145x185 grid with a flood per gate. Building it inside search() meant building it three
         // times over for one plan, which is time the search never got to spend on searching.
-        Field field = new Field(start, gates, blocked, terrain, o);
+        Field field = new Field(start, gates, blocked, terrain, o, m.maxUpStep);
         if (o.portfolio) {
             return portfolio(start, gates, blocked, terrain, m, o, field);
         }
@@ -674,7 +674,7 @@ final class Ap3RoutePlanner {
         lo.preferRunning = false;
         lo.beam = Math.min(6000, o.beam * 2);
         lo.budgetMs = Math.max(200, Math.min(leftMs, Math.max(600, o.budgetMs / 2)));
-        Field field = new Field(from, leg, blocked, terrain, lo);
+        Field field = new Field(from, leg, blocked, terrain, lo, m.maxUpStep);
         // Running first here too: this path was handing back plans with two and four jumps in them. The jumpless preference lives in portfolio(), which this never goes through, so a leg that could
         // be run was being jumped whenever jumping happened to be a tick quicker. Half the leg's allowance is
         // plenty: with jumps off the search either finds the way across quickly or runs out of places to stand.
@@ -683,7 +683,7 @@ final class Ap3RoutePlanner {
             run.allowJump = false;
             run.budgetMs = Math.max(150, lo.budgetMs / 2);
             Plan onFoot = search(from, leg, blocked, terrain, m, run,
-                    new Field(from, leg, blocked, terrain, run));
+                    new Field(from, leg, blocked, terrain, run, m.maxUpStep));
             if (onFoot.complete) {
                 return List.of(onFoot.steps);
             }
@@ -1157,9 +1157,13 @@ final class Ap3RoutePlanner {
          */
         final boolean[] startKnown;
         final List<Gate> gates;
+        /** The live step height ({@link Ap3DiscretePlanner.Model#maxUpStep}). */
+        final double stepUp;
 
-        Field(Ap3RouteMath.RouteState start, List<Gate> gates, List<Blocked> blocked, Terrain terrain, Options o) {
+        Field(Ap3RouteMath.RouteState start, List<Gate> gates, List<Blocked> blocked, Terrain terrain, Options o,
+              double stepUp) {
             this.gates = gates;
+            this.stepUp = stepUp;
             double lo_x = start.x, hi_x = start.x, lo_z = start.z, hi_z = start.z;
             for (Gate g : gates) {
                 lo_x = Math.min(lo_x, g.x - g.halfW);
@@ -1198,7 +1202,7 @@ final class Ap3RoutePlanner {
                     }
                 }
             }
-            double climb = o.allowJump ? JUMP_CLIMB : Ap3RouteCollide.MAX_UP_STEP;
+            double climb = o.allowJump ? Math.max(JUMP_CLIMB, stepUp) : stepUp;
             surface = floor;
             dist = new float[gates.size()][];
             for (int g = 0; g < gates.size(); g++) {
@@ -1332,7 +1336,7 @@ final class Ap3RoutePlanner {
                             break; // that is a wall to a jump starting this low, not something to fly over
                         }
                         if (!hole(wall, floor, cur, mid)
-                                && floor[mid] <= floor[cur] + Ap3RouteCollide.MAX_UP_STEP) {
+                                && floor[mid] <= floor[cur] + stepUp) {
                             // Ordinary ground at his own level: the walking neighbors already handle it, and
                             // stopping here is what keeps this loop cheap. Without this the scan runs its full
                             // length in all eight directions from every lip cell on open ground, and the field
@@ -1488,7 +1492,7 @@ final class Ap3RoutePlanner {
                 // the moment it lands - that is what jumping is - so an arc across a gap is never charged. A fall
                 // is below it and, over a void, cannot get back up.
                 if (startKnown[gate] && Float.isNaN(surface[cell]) && !Double.isNaN(y) && vy < 0
-                        && y < gates.get(gate).y - Ap3RouteCollide.MAX_UP_STEP) {
+                        && y < gates.get(gate).y - stepUp) {
                     out += UNDER_PENALTY;
                 }
             } else {
@@ -1496,7 +1500,7 @@ final class Ap3RoutePlanner {
             }
             if (!Double.isNaN(y)) {
                 double under = surface[cell] - y;
-                if (under > Ap3RouteCollide.MAX_UP_STEP) {
+                if (under > stepUp) {
                     out += UNDER_PENALTY * under;
                 }
             }

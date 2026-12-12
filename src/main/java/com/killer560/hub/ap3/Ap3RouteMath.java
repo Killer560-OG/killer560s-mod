@@ -92,7 +92,7 @@ final class Ap3RouteMath {
 
         double height = s.crouching ? Ap3RouteCollide.CROUCH_HEIGHT : Ap3RouteCollide.HEIGHT;
         Ap3RouteCollide.Result r =
-                Ap3RouteCollide.collide(s.x, s.y, s.z, height, vx, vy, vz, onGround, world,
+                Ap3RouteCollide.collide(s.x, s.y, s.z, height, vx, vy, vz, onGround, m.stepFor(s.crouching), world,
                         Ap3RouteCollide.scratch());
         s.x += r.dx;
         s.y += r.dy;

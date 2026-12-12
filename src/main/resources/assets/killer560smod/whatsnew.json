@@ -9,7 +9,8 @@
     "items": [
      "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give.",
      "New QoL Visuals card in HUDs & Helpers (off by default): Name Tag Range and Armor Stand Range stop drawing name tags and armor stands beyond a distance, plus switches to hide explosion, potion swirl, firework, portal and enchant glyph and splash particles, damage camera tilt, the underwater tint and the dark overlay inside blocks.",
-     "Every feature card with settings of its own now has a Reset word in its drawer (click, then Sure?) that puts only that feature's settings back to their defaults, and a small accent dot on the card and drawer title while any of them differs from the default."
+     "Every feature card with settings of its own now has a Reset word in its drawer (click, then Sure?) that puts only that feature's settings back to their defaults, and a small accent dot on the card and drawer title while any of them differs from the default.",
+     "AP3 and Blink Charge movement predictions now use your live step height, so they stay right while the Autostep Talisman lets you walk up a full block (off while sneaking)."
     ]
    }
   ]

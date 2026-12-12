@@ -2811,7 +2811,7 @@ public final class BlinkCharge {
         boolean ground = p.onGround();
         for (int i = 0; i < ticks; i++) {
             com.killer560.hub.ap3.Ap3RouteCollide.Result r = com.killer560.hub.ap3.Ap3RouteCollide.collide(x, y, z,
-                    p.getBbHeight(), dx, vy, dz, ground, world, sc);
+                    p.getBbHeight(), dx, vy, dz, ground, com.killer560.hub.ap3.Ap3RouteCollide.stepOf(p.maxUpStep()), world, sc);
             x += r.dx;
             y += r.dy;
             z += r.dz;

@@ -326,6 +326,10 @@ Route nodes, the align planners and their measured physics. Split out of the pro
   then died in lava under a same-tick swap (testkit 1109-boss-ee3route-same-swap, whose fake Breaker budget is right). The
   AP3 finder (killer560s-mod-logs/ap3finder-1112, class folder outR25 since breakercharges-1123) kills a planned state the
   tick a listed pick is in reach with no charge left (death `dryPick`), so no searched route can count on a recharge.
+- The Autostep Talisman (step height 1.0, back to 0.6 while sneaking) climbs the one-block walls a route runs along as a
+  guide: the S3 lever jump of 12-01 walked up the wall at x2.3 z63.9 and died in lava, and the S4 lava-pit release changes
+  too. A route is checked with the finder at `-Dphys.step=1.0` and the sim route job option `autostep 1`; the S3 tail of
+  12-12 holds with and without it. The Gravity Talisman (0.2) breaks every lava section until each is searched again.
 
 ## Built-in routes
 

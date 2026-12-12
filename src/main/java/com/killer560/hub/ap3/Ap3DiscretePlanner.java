@@ -112,6 +112,12 @@ final class Ap3DiscretePlanner {
          * every W after a sneak tap is a sprinting W (a 1.3x push the model must expect).
          */
         boolean sprintKeyHeld;
+        /** The live step height, {@code maxUpStep()} (1.0 with the Autostep Talisman, which sneaking turns off). */
+        double maxUpStep = Ap3RouteCollide.MAX_UP_STEP;
+
+        double stepFor(boolean crouching) {
+            return crouching ? Math.min(maxUpStep, Ap3RouteCollide.MAX_UP_STEP) : maxUpStep;
+        }
 
         double tickSpeed(boolean sprinting) {
             if (onGround) {

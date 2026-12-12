@@ -25,8 +25,13 @@ public final class Ap3RouteCollide {
     static final double HALF_WIDTH = 0.3;
     static final double HEIGHT = 1.8;
     static final double CROUCH_HEIGHT = 1.5;
-    /** {@code Player.maxUpStep}: the step-height attribute, 0.6 for a player. */
-    static final double MAX_UP_STEP = 0.6;
+    /** {@code Player.maxUpStep}: the step-height attribute, 0.6 for a player (1.0 with the Autostep Talisman). */
+    public static final double MAX_UP_STEP = 0.6;
+
+    /** The live step height, exactly {@link #MAX_UP_STEP} unless raised (the float attribute reads 0.6000000238). */
+    public static double stepOf(float live) {
+        return live > MAX_UP_STEP + 1e-6 ? live : MAX_UP_STEP;
+    }
     /** {@code Shapes.collide} / {@code VoxelShape.collideX}: below this a move is treated as zero. */
     private static final double EPSILON = 1.0E-7;
     /** {@code Mth.equal}: how far two doubles may differ and still count as the same; decides a wall hit. */
@@ -360,7 +365,7 @@ public final class Ap3RouteCollide {
      * that is above 0, at most {@code maxUpStep} and not the height the plain move already reached. Sorted ascending;
      * the first one that helps is taken.
      */
-    private static int candidateStepHeights(Box base, List<Box> shapes, float collidedY, Scratch sc) {
+    private static int candidateStepHeights(Box base, List<Box> shapes, float collidedY, double maxUpStep, Scratch sc) {
         float[] heights = sc.heights;
         int n = 0;
         for (int i = 0; i < shapes.size(); i++) {
@@ -373,7 +378,7 @@ public final class Ap3RouteCollide {
                 if (h == collidedY) {
                     continue;
                 }
-                if (h > (float) MAX_UP_STEP) {
+                if (h > (float) maxUpStep) {
                     break; // the planes are ascending: nothing higher up this shape can help either
                 }
                 boolean dup = false;
@@ -435,6 +440,12 @@ public final class Ap3RouteCollide {
      */
     public static Result collide(double x, double y, double z, double height,
                           double dx, double dy, double dz, boolean wasOnGround, Shapes world, Scratch sc) {
+        return collide(x, y, z, height, dx, dy, dz, wasOnGround, MAX_UP_STEP, world, sc);
+    }
+
+    /** {@link #collide} with the player's live step height ({@code maxUpStep()}). */
+    public static Result collide(double x, double y, double z, double height, double dx, double dy, double dz,
+                                 boolean wasOnGround, double maxUpStep, Shapes world, Scratch sc) {
         Box box = sc.box;
         box.minX = x - HALF_WIDTH;
         box.maxX = x + HALF_WIDTH;
@@ -448,7 +459,7 @@ public final class Ap3RouteCollide {
         Box scratch = sc.axis;
         double[] moved = sc.moved;
         // One gather, sized to also cover the step-up probe (MAX_UP_STEP higher, a sliver lower).
-        gather(world, box, dx, dy, dz, STEP_SEARCH_SLIVER, MAX_UP_STEP, shapes);
+        gather(world, box, dx, dy, dz, STEP_SEARCH_SLIVER, maxUpStep, shapes);
         if (dx == 0.0 && dy == 0.0 && dz == 0.0) {
             moved[0] = 0.0;
             moved[1] = 0.0;
@@ -468,7 +479,7 @@ public final class Ap3RouteCollide {
                 base.shift(0.0, moved[1], 0.0);
             }
             List<Box> stepShapes = shapes; // the single gather above already covers the probe's reach
-            int nHeights = candidateStepHeights(base, stepShapes, (float) moved[1], sc);
+            int nHeights = candidateStepHeights(base, stepShapes, (float) moved[1], maxUpStep, sc);
             double flatSq = moved[0] * moved[0] + moved[2] * moved[2];
             double[] stepped = sc.stepped;
             for (int hi = 0; hi < nHeights; hi++) {

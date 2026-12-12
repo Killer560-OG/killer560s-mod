@@ -618,6 +618,7 @@ public final class Ap3TrapPrePlanGen {
         m.blockFriction = 0.6f;
         m.onGround = true;
         m.sneakMul = b.sneakMul;
+        m.maxUpStep = b.maxUpStep;
         m.tolerance = b.tolerance;
         m.trig = b.trig;
         m.yawSteerable = b.yawSteerable;
@@ -732,6 +733,7 @@ public final class Ap3TrapPrePlanGen {
         am.blockFriction = m.blockFriction;
         am.onGround = true;
         am.sneakMul = m.sneakMul;
+        am.maxUpStep = m.maxUpStep;
         am.trig = m.trig;
         am.tolerance = Ap3Config.getInstance().getAlignTolerance();
         am.yawSteerable = true;

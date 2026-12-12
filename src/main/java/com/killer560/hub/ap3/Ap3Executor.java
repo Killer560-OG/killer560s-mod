@@ -4228,6 +4228,7 @@ public final class Ap3Executor {
         m.blockFriction = blockFriction(player);
         m.onGround = player.onGround();
         m.sneakMul = sneakSpeed(player);
+        m.maxUpStep = Ap3RouteCollide.stepOf(player.maxUpStep());
         m.tolerance = alignTolerance;
         m.trig = MTH;
         m.yawSteerable = yawSteerable;
