@@ -768,7 +768,7 @@ public final class ClearExecutor {
                 }
                 if (result == null) {
                     // Says why (la-warpmiss-1126: four bare "Failed after 1ms" on a Pressure Plates ledge, 2026-11-25).
-                    // Auto Secret says its own failure once, so here it is only logged while it runs.
+                    // Auto Secret and Auto Clear say their own failure and plan again, so here it is only logged while they run.
                     lastPathFailed = true;
                     failSeq++;
                     lastFailReason = refused;
@@ -776,7 +776,7 @@ public final class ClearExecutor {
                     goalComplete = null;
                     net.minecraft.network.chat.Component[] line = {ModChat.bad("Failed"), ModChat.dim(" after "),
                             ModChat.value(took + "ms"), ModChat.dim(refused == null ? "" : ": " + refused)};
-                    if (Activities.isRunning("autosecret")) {
+                    if (Activities.isRunning("autosecret") || Activities.isRunning("autoclear")) {
                         ModChat.log(CHAT, line);
                     } else {
                         ModChat.send(CHAT, line);

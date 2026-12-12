@@ -20,7 +20,8 @@
      "Fast Leap: each leap can now be Off, Fast or Auto for each class you play (Set Class Targets page; Same uses the Universal value).",
      "The proxy screens have separate IP address and Port boxes, a highlighted Socks4/Socks5 selector and labeled login fields (the sim join-by-address row has the two boxes too), and a text box can be clicked into again after pressing Enter.",
      "A secret chest that answers \"That chest is locked!\" now gets its waypoint back, and Secret Aura and Secret Triggerbot can click it again later.",
-     "Auto Routes, Auto Clear, Auto Secret and AP3 do nothing while you are a dungeon ghost."
+     "Auto Routes, Auto Clear, Auto Secret and AP3 do nothing while you are a dungeon ghost.",
+     "Auto Clear keeps the Interactive Map's Failed line out of chat, and its learned warp speed starts fresh each dungeon run."
     ]
    }
   ]

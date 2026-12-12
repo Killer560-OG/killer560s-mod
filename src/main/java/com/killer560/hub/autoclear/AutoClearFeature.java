@@ -763,6 +763,7 @@ public final class AutoClearFeature {
     private static void begin(String what) {
         Minecraft client = Minecraft.getInstance();
         running = true;
+        forgetPaceIfNewRun();
         weaponMissingSince = Long.MIN_VALUE;
         phase = Phase.IDLE;
         roomName = null;
@@ -5301,6 +5302,22 @@ public final class AutoClearFeature {
      */
     private static final double[] tripMeanAt = new double[12];
     private static final int[] tripSeenAt = new int[12];
+    private static int paceRun = -1;
+
+    /** Warp speed is learned per dungeon run: a slow run (lag, another server) must not price the next one. */
+    private static void forgetPaceIfNewRun() {
+        int run = DungeonModel.resetGeneration();
+        if (run == paceRun) {
+            return;
+        }
+        paceRun = run;
+        java.util.Arrays.fill(tripMean, 0);
+        java.util.Arrays.fill(tripSeen, 0);
+        java.util.Arrays.fill(tripMeanAt, 0);
+        java.util.Arrays.fill(tripSeenAt, 0);
+        paceSeen = 0;
+        paceMean = 0;
+    }
     /**
      * The last {@link #TRIP_SAMPLES} trips of each cell and each warp count; the price is their mean with the slowest
      * one capped at twice the mean of the rest (acplan-mw-1203, acperfect2-1204). The 0.7/0.3 running mean before it was
