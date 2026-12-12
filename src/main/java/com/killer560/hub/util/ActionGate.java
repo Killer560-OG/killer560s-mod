@@ -441,6 +441,9 @@ public final class ActionGate {
     /** The client tick count, advanced at the start of every client tick ({@link #onClientTick}). */
     public static long currentTick() { return tick; }
 
+    /** Whether an automated action was accepted within the last {@code ms} milliseconds. */
+    public static boolean actedWithin(long ms) { return System.nanoTime() - lastActionNanos < ms * 1_000_000L; }
+
     /** The actor that holds this tick (1 + its ordinal), 0 for none: bug report event log. */
     public static int claimantIdNow() { return claimant != null && claimedTick == tick ? claimant.ordinal() + 1 : 0; }
 

@@ -1,0 +1,21 @@
+{
+  "id": "antimacro",
+  "name": "Anti Macro Check",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Misc",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "antimacro"
+    ],
+    "classes": [
+      "gui/tab/AntiMacroTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.antimacro.AntiMacroModule"
+}

@@ -252,6 +252,7 @@ public final class ModPaths {
         t.put("autojoinskyblock", "skyblock/autojoinskyblock");
         // Kick Rejoin Timer (killer560smod-kickrejoin.json, 2026-11-03).
         t.put("kickrejoin", "skyblock/kickrejoin");
+        t.put("antimacro", "skyblock/antimacro");
         // Calculator, Wiki Lookup, Chat Mention Alert, Reminders, Item Pickup Log (qol-port-1126).
         t.put("qol", "skyblock/qol");
 

@@ -7,6 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "New Anti Macro Check card in Misc (off by default): while any mod automation runs, it warns you in chat with the alarm sound when the server moves you, turns your camera or switches your hotbar slot, or a private message arrives. It only warns; nothing is stopped.",
      "New Speed Meter card in HUDs & Helpers (off by default): a HUD with your speed in blocks per second, with an optional graph of the last three seconds and an airtime counter.",
      "Ability Cooldowns: new Block Drop On Cooldown switch (off by default) stops the drop key from throwing away an ability item while its cooldown is running; in a dungeon the key stays your class ability.",
      "Secret Routes is now its own card, off by default and independent of Secret Waypoints: it shows only the downloaded community routes and your own, never your Auto Routes (a saved Mine source moves to the downloaded routes). New /route add <name> puts a waypoint where you stand; /route undo, remove, list and clear edit the room's route.",
