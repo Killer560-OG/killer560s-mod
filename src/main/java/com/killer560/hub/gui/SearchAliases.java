@@ -108,6 +108,9 @@ public final class SearchAliases {
             Map.entry("container value", "chest value"),
             Map.entry("storage value", "chest value"),
             Map.entry("chest worth", "chest value"),
+            Map.entry("trade value", "trade total"),
+            Map.entry("trade worth", "trade total"),
+            Map.entry("trade price", "trade total"),
             Map.entry("recipe cost", "craft cost"),
             Map.entry("crafting cost", "craft cost"),
             // killer560 (2026-11-10): "the get sent to lobby thing" should come up for lobby / lobbied.

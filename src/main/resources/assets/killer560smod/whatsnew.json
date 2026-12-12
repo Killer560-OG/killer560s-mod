@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-12",
+  "summary": "New Trade Total card in Items (off by default): in the playe",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-11",
   "summary": "Auto Clear no longer turns itself off when a correction or a",
   "sections": [
@@ -7,6 +20,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give.",
      "New Share Extra Data card in Misc (both builds): when on, it sends anonymous game data that a request signed by killer560 asks for, first the dungeon maps you see, to build an exact map predictor. A random id made on your PC, never your name unless you turn that on, never accounts, tokens, emails or chat, and at most one upload a day. Off in a fresh install; the first-launch tour asks, and skipping the tour turns it on like crash reports, with a chat line saying so. Delete My Uploaded Data on the card removes what was sent.",
      "New Anti Macro Check card in Misc (off by default): while any mod automation runs, it warns you in chat with the alarm sound when the server moves you, turns your camera or switches your hotbar slot, or a private message arrives. It only warns; nothing is stopped.",
      "New Speed Meter card in HUDs & Helpers (off by default): a HUD with your speed in blocks per second, with an optional graph of the last three seconds and an airtime counter.",

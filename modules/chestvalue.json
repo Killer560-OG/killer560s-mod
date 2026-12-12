@@ -11,7 +11,8 @@
       "chestvalue"
     ],
     "classes": [
-      "gui/tab/ChestValueTab"
+      "gui/tab/ChestValueTab",
+      "gui/tab/TradeTotalTab"
     ]
   },
   "assets": [
