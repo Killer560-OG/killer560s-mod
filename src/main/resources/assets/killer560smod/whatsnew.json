@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give."
+     "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give.",
+     "New QoL Visuals card in HUDs & Helpers (off by default): Name Tag Range and Armor Stand Range stop drawing name tags and armor stands beyond a distance, plus switches to hide explosion, potion swirl, firework, portal and enchant glyph and splash particles, damage camera tilt, the underwater tint and the dark overlay inside blocks."
     ]
    }
   ]
@@ -23,6 +24,7 @@
      "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give.",
      "New Share Extra Data card in Misc (both builds): when on, it sends anonymous game data that a request signed by killer560 asks for, first the dungeon maps you see, to build an exact map predictor. A random id made on your PC, never your name unless you turn that on, never accounts, tokens, emails or chat, and at most one upload a day. Off in a fresh install; the first-launch tour asks, and skipping the tour turns it on like crash reports, with a chat line saying so. Delete My Uploaded Data on the card removes what was sent.",
      "New Anti Macro Check card in Misc (off by default): while any mod automation runs, it warns you in chat with the alarm sound when the server moves you, turns your camera or switches your hotbar slot, or a private message arrives. It only warns; nothing is stopped.",
+     "New QoL Visuals card in HUDs & Helpers (off by default): Name Tag Range and Armor Stand Range stop drawing name tags and armor stands beyond a distance, plus switches to hide explosion, potion swirl, firework, portal and enchant glyph and splash particles, damage camera tilt, the underwater tint and the dark overlay inside blocks.",
      "New Speed Meter card in HUDs & Helpers (off by default): a HUD with your speed in blocks per second, with an optional graph of the last three seconds and an airtime counter.",
      "Ability Cooldowns: new Block Drop On Cooldown switch (off by default) stops the drop key from throwing away an ability item while its cooldown is running; in a dungeon the key stays your class ability.",
      "Secret Routes is now its own card, off by default and independent of Secret Waypoints: it shows only the downloaded community routes and your own, never your Auto Routes (a saved Mine source moves to the downloaded routes). New /route add <name> puts a waypoint where you stand; /route undo, remove, list and clear edit the room's route.",

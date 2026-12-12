@@ -1,0 +1,21 @@
+{
+  "id": "qolvisuals",
+  "name": "QoL Visuals",
+  "kind": "feature",
+  "cheat": false,
+  "category": "HUD",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "qolvisuals"
+    ],
+    "classes": [
+      "gui/tab/QolVisualsTab"
+    ]
+  },
+  "requires": [
+    "core"
+  ],
+  "entry": "com.killer560.hub.qolvisuals.QolVisualsModule"
+}

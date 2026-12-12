@@ -1,0 +1,16 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"compatibilityLevel": "JAVA_25",
+	"package": "com.killer560.hub.qolvisuals.mixin",
+	"client": [
+		"QolArmorStandMixin",
+		"QolHurtTiltMixin",
+		"QolNameTagMixin",
+		"QolParticleMixin",
+		"QolScreenOverlayMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	}
+}
