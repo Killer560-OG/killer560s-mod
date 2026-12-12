@@ -6,10 +6,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
@@ -286,6 +292,7 @@ public final class AwaitEvents {
         }
         tickMimic(client);
         tickKey(client);
+        tickUnconfirmed(client);
         KeySpots.tick(client);
         if (!active) {
             // No route running: only remember which secret bats died (Auto Clear's Implosion, his own hit), so a BAT node
@@ -484,7 +491,11 @@ public final class AwaitEvents {
         LOGGER.info("[AutoRoutes] secret click sent: {} at {} face {} holding {} at tick {} ({})", kind, pos.toShortString(),
                 face, client.player == null ? "?" : client.player.getMainHandItem().getHoverName().getString(), ticks,
                 active ? "route running - counts for the waiting node" : "no route running - remembered for the start");
+        boolean fresh = !RouteRunMemory.has("block " + pos.asLong());
         RouteRunMemory.gotSecret("block " + pos.asLong(), Vec3.atCenterOf(pos), kind + " at " + pos.toShortString());
+        if (fresh) {
+            awaitServer(client, pos, b);
+        }
         if (!active) {
             // Its window can arrive after a route that counts it has started: waited under like any other (below).
             if (b == Blocks.CHEST) {
@@ -801,16 +812,111 @@ public final class AwaitEvents {
             return;
         }
         chestClicks.pollLast();
-        String key = "block " + last.pos().asLong();
+        lockedChests++;
+        LOGGER.info("[AwaitEvents] chest at {} was locked: not a secret ({})", last.pos().toShortString(),
+                takeBack("block " + last.pos().asLong(), last.pos()));
+    }
+
+    /** A counted click that is no secret: out of the run memory, the map's count, the open window and the unconfirmed list. */
+    private static String takeBack(String key, BlockPos pos) {
+        unconfirmed.remove(pos.asLong());
         boolean remembered = RouteRunMemory.forgetSecret(key);
         boolean inWindow = counted.remove(key);
         if (inWindow) {
             secrets = Math.max(0, secrets - 1);
         }
         recent.removeIf(r -> key.equals(r.key()));
-        lockedChests++;
-        LOGGER.info("[AwaitEvents] chest at {} was locked: not a secret (run memory {}, await window {})",
-                last.pos().toShortString(), remembered ? "forgot it" : "did not have it", inWindow ? "took it back" : "did not have it");
+        return "run memory " + (remembered ? "forgot it" : "did not have it") + ", await window "
+                + (inWindow ? "took it back" : "did not have it");
+    }
+
+    /** A chest, lever or skull click counts at once (a route waits no tick) but stays on this list until the server shows
+     *  it took: the chest opened, the lever flipped, the skull gone. */
+    private record Unconfirmed(BlockPos pos, int tick, long lag, long ms, Boolean powered, int maxEntityId) {
+    }
+
+    private static final Map<Long, Unconfirmed> unconfirmed = new java.util.LinkedHashMap<>();
+    private static Object unconfirmedLevel;
+    /** Ticks after the click (plus server stall) the server has to show it took before the click is taken back. */
+    static final int CONFIRM_TICKS = 60;
+    /** A pending click this old (wall clock) was left by Auto Routes being off: dropped, never taken back. */
+    private static final long STALE_MS = 15_000L;
+    private static int confirmedClicks;
+    private static int unconfirmedBack;
+
+    private static void awaitServer(Minecraft client, BlockPos pos, Block b) {
+        if (unconfirmedLevel != client.level) {
+            unconfirmed.clear();
+            unconfirmedLevel = client.level;
+        }
+        if (unconfirmed.size() >= 16) {
+            unconfirmed.remove(unconfirmed.keySet().iterator().next());
+        }
+        Boolean powered = b == Blocks.LEVER ? client.level.getBlockState(pos).getValue(LeverBlock.POWERED) : null;
+        int max = 0;
+        if (b == Blocks.CHEST) {
+            for (Entity e : client.level.entitiesForRendering()) {
+                max = Math.max(max, e.getId());
+            }
+        }
+        unconfirmed.putIfAbsent(pos.asLong(), new Unconfirmed(pos.immutable(), ticks,
+                com.killer560.hub.util.ServerLag.mark(), System.currentTimeMillis(), powered, max));
+    }
+
+    private static void tickUnconfirmed(Minecraft client) {
+        if (unconfirmed.isEmpty()) {
+            return;
+        }
+        if (unconfirmedLevel != client.level) {
+            unconfirmed.clear();
+            unconfirmedLevel = client.level;
+            return;
+        }
+        boolean menu = com.killer560.hub.compat.McCompat.screen(client)
+                instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen;
+        long now = System.currentTimeMillis();
+        var it = unconfirmed.values().iterator();
+        while (it.hasNext()) {
+            Unconfirmed u = it.next();
+            if (now - u.ms() > STALE_MS) {
+                it.remove();
+                continue;
+            }
+            if (!client.level.isLoaded(u.pos())) {
+                continue;
+            }
+            BlockState st = client.level.getBlockState(u.pos());
+            boolean took = u.powered() != null ? st.getBlock() != Blocks.LEVER || st.getValue(LeverBlock.POWERED) != u.powered()
+                    : st.getBlock() == Blocks.CHEST
+                    ? menu || client.level.getBlockEntity(u.pos()) instanceof ChestBlockEntity c && c.getOpenNess(0f) > 0f
+                    || !client.level.getEntitiesOfClass(ItemEntity.class, new AABB(u.pos()).inflate(CHEST_DROP_RANGE),
+                            i -> i.getId() > u.maxEntityId()).isEmpty()
+                    : !(st.getBlock() instanceof AbstractSkullBlock);
+            if (took) {
+                it.remove();
+                confirmedClicks++;
+                continue;
+            }
+            if (ticks - u.tick() > CONFIRM_TICKS + com.killer560.hub.util.ServerLag.ticksSince(u.lag())) {
+                it.remove();
+                unconfirmedBack++;
+                LOGGER.info("[AwaitEvents] click at {} never showed on the server {} tick(s) later: not a secret ({})",
+                        u.pos().toShortString(), ticks - u.tick(), takeBack("block " + u.pos().asLong(), u.pos()));
+            }
+        }
+    }
+
+    /** For the testkit: clicks the server showed it took, clicks taken back for never showing, clicks still waiting. */
+    static int confirmedClicks() {
+        return confirmedClicks;
+    }
+
+    static int unconfirmedBack() {
+        return unconfirmedBack;
+    }
+
+    static int unconfirmedCount() {
+        return unconfirmed.size();
     }
 
     private static int lockedChests;
