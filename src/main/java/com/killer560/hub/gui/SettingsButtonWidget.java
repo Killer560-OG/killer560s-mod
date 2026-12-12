@@ -86,6 +86,11 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         return toggled;
     }
 
+    /** Re-chooses a {@link Builder#toggle} chip in place (a segmented selector). */
+    public void setToggle(boolean on) {
+        this.toggled = on;
+    }
+
     /** Built with {@link Builder#compact()} (read by the testkit). */
     public boolean isCompact() {
         return compact;

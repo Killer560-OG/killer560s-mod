@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.DropdownWidget;
+import com.killer560.hub.gui.HostPortBoxes;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -60,7 +61,8 @@ public final class SimMultiplayerScreen extends Screen {
     private static volatile List<Room> rooms = List.of();
     private static volatile String listState = "";
     private Room passwordFor;
-    private CommitEditBox joinPassword, addressBox;
+    private CommitEditBox joinPassword;
+    private HostPortBoxes addressBoxes;
     private int listTicks;
     private final LanServerDetection.LanServerList lanList = new LanServerDetection.LanServerList();
     private LanServerDetection.LanServerDetector lanDetector;
@@ -243,10 +245,14 @@ public final class SimMultiplayerScreen extends Screen {
             setFocused(joinPassword);
             y += ROW;
         }
-        addressBox = box(x + 110, y, w - 110 - 64, 255, "Address (host:port)", addressBox == null ? "" : addressBox.getValue());
+        addressBoxes = new HostPortBoxes(this.font, x + 110, y, w - 110 - 64, 18, 48,
+                addressBoxes == null ? "" : addressBoxes.host.getValue(),
+                addressBoxes == null ? "" : addressBoxes.port.getValue(), this::addRenderableWidget);
+        addressBoxes.host.hint("IP address");
+        addressBoxes.port.hint("25565");
         SettingsButtonWidget go = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Join"),
                 b -> joinAddress()).bounds(x + w - 60, y, 60, 18).build());
-        addressBox.pressOnEnter(go);
+        addressBoxes.onEnter(go::press);
         if (listed == 0 && listState.isEmpty()) listState = "No rooms listed.";
     }
 
@@ -380,8 +386,8 @@ public final class SimMultiplayerScreen extends Screen {
     }
 
     private void joinAddress() {
-        String a = addressBox.getValue().trim();
-        if (a.isEmpty() || !ServerAddress.isValidAddress(a)) {
+        String a = addressBoxes.address();
+        if (a.isEmpty() || addressBoxes.badPort() || !ServerAddress.isValidAddress(a)) {
             say("Type an address like 192.168.1.20:25565.", MenuStyle.RED);
             return;
         }

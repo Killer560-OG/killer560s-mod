@@ -9,6 +9,7 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 import java.util.List;
@@ -104,9 +105,21 @@ public class CommitEditBox extends EditBox {
         return true;
     }
 
+    /** Called by a commit action that refused the value: no green edge. */
+    public void rejected() {
+        flashUntil = 0;
+    }
+
     /** Commits made so far, mod-wide. */
     public static int commitCount() {
         return commits;
+    }
+
+    /** Enter leaves the screen still holding this box as its focus, so a click must take the cursor back itself. */
+    @Override
+    public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        setFocused(true);
+        super.onClick(event, doubleClick);
     }
 
     @Override
