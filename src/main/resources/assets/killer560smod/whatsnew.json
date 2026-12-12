@@ -7,6 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "New Share Extra Data card in Misc (both builds): when on, it sends anonymous game data that a request signed by killer560 asks for, first the dungeon maps you see, to build an exact map predictor. A random id made on your PC, never your name unless you turn that on, never accounts, tokens, emails or chat, and at most one upload a day. Off in a fresh install; the first-launch tour asks, and skipping the tour turns it on like crash reports, with a chat line saying so. Delete My Uploaded Data on the card removes what was sent.",
      "New Anti Macro Check card in Misc (off by default): while any mod automation runs, it warns you in chat with the alarm sound when the server moves you, turns your camera or switches your hotbar slot, or a private message arrives. It only warns; nothing is stopped.",
      "New Speed Meter card in HUDs & Helpers (off by default): a HUD with your speed in blocks per second, with an optional graph of the last three seconds and an airtime counter.",
      "Ability Cooldowns: new Block Drop On Cooldown switch (off by default) stops the drop key from throwing away an ability item while its cooldown is running; in a dungeon the key stays your class ability.",
@@ -37,7 +38,8 @@
      "Auto Routes, Auto Secret and Auto Clear no longer count a chest, lever or skull click as a secret when the server never shows it took (chest not opened, lever not flipped, skull still there): the click is taken back from the run, the map count and the chest rule after about 3 seconds",
      "The features text no longer carries internal build notes, dates or who asked for a change, so the website feature cards read cleanly.",
      "New Chat In Menus card in Chat (off by default): while a chest, inventory or other menu is open, the chat key opens a small chat box over it; Enter sends the line like normal chat and Escape closes only the box, so the menu stays open and nothing in it is clicked.",
-     "Settings profile tests no longer fail on the Mining, Foraging and Garden configs that are removed until 2.0."
+     "Settings profile tests no longer fail on the Mining, Foraging and Garden configs that are removed until 2.0.",
+     "New Share Extra Data card in Misc: sends anonymous game data that a signed request from us asks for, first the dungeon maps you see, under a random id and at most once a day; never your account, tokens or chat. Asked in the first-launch tour (skipping the tour turns it on, with one chat line saying so); off anytime, and Delete My Uploaded Data removes what you sent."
     ]
    }
   ]

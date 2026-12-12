@@ -36,6 +36,7 @@
       "reboot",
       "relay/mixin",
       "shared",
+      "shareextra",
       "sharesite",
       "testing",
       "updatecheck",

@@ -119,6 +119,8 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.crashreport.CrashReportFeature.register();
         // Share To Website (ON by default): uploads a finished run off-thread; a world join retries a waiting upload or delete.
         com.killer560.hub.sharesite.ShareToWebsite.register();
+        // Share Extra Data (opt-in through the tour, OFF in a fresh config): one join listener; nothing runs before a join.
+        com.killer560.hub.shareextra.ShareExtra.register();
         // Online Count (always on, no setting): an anonymous session id and the island, once a minute on Hypixel.
         com.killer560.hub.onlinecount.OnlinePresence.register();
         Modules.loadHere("autojoinskyblock");

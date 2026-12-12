@@ -246,6 +246,8 @@ public final class LiveMapFeature {
     // Hooks the features set (FeatureDungeonHooks): this grid lives in the dungeon library and names no feature.
     /** Runs on every grid reset (the map's mimic marks, Party Data's run). */
     public static Runnable onReset = () -> { };
+    /** Runs first on every grid reset, while the finished map is still held (Share Extra Data's map copy). */
+    public static Runnable beforeReset = () -> { };
     /** Runs each dungeon tick outside boss, before the scan (the map's mimic kill latch). */
     public static Consumer<Minecraft> dungeonTick = c -> { };
     /** Runs first on every tick, with the tick counter (the Mini Boss map marker). */
@@ -296,6 +298,7 @@ public final class LiveMapFeature {
     }
 
     private static void resetGrid(String reason) {
+        beforeReset.run();
         simRoomExtent = null;
         java.util.Arrays.fill(grid, Tile.UNKNOWN);
         java.util.Arrays.fill(seenEmpty, false);

@@ -15,6 +15,7 @@ final class CardBlurbsData {
         // doc-rng-1101 and doc-mining-1101 cards: their tooltips were cut to fit (testkit 1060, uifix-1102).
         // staging-mining-3 cards (2026-11-04).
         d.put("FingerprintScrambleTab", "Shows servers a plain vanilla game.");
+        d.put("ShareExtraDataTab", "Sends anonymous data we ask for.");
         d.put("HomeMainTab", "Update notice, HUD keys and scale.");
         d.put("DiscordRpcTab", "Shows the mod on Discord.");
         d.put("AutoUpdateTab", "Installs new mod versions.");

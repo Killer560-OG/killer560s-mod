@@ -603,6 +603,9 @@ final class SettingTooltipsData {
         d.put("home/check status", "Asks the relay whether this Minecraft account is linked to a Discord account, and to which.");
         d.put("home/unlink", "Deletes the link between this Minecraft account and your Discord on the relay.");
         d.put("include my minecraft name", "Puts your Minecraft name and UUID on a crash report, so killer560 can ask you about it. Off: the report says an anonymous player.");
+        d.put("share extra data", "ON: sends anonymous game data that a signed request from killer560 asks for (first the dungeon maps you see) under a random id made on this PC, at most once a day per request. Never accounts, tokens, keys, emails or chat. OFF: nothing is collected or sent.");
+        d.put("include account name and linked discord", "Adds your Minecraft name and the Discord you linked to your uploads, so we can ask you about them. Off (default): uploads carry only the random id. Never sent with Streamer Mode on.");
+        d.put("delete my uploaded data", "Asks the relay to delete everything this PC's random id has uploaded, and drops what is waiting here. Works with the switch off too.");
         d.put("include my discord", "With your Minecraft name on, also names the Discord you linked in Discord Link (no ping). Not linked: nothing is added."); 
         d.put("home/skyblock only", "Pauses every feature while you're not on Hypixel Skyblock or p3sim.");
         d.put("skyblock only", "Limits this feature to Hypixel Skyblock and p3sim.");

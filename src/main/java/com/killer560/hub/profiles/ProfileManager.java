@@ -358,6 +358,7 @@ public final class ProfileManager {
                 com.killer560.hub.bugreport.BugReportConfig::load,
                 com.killer560.hub.banreport.BanReportConfig::load,
                 com.killer560.hub.crashreport.CrashReportConfig::load,
+                com.killer560.hub.shareextra.ShareExtraConfig::load,
                 com.killer560.hub.gui.MenuConfig::load,
                 com.killer560.hub.gui.ModuleKeybinds::load,
                 com.killer560.hub.gui.DescriptionConfig::load,
@@ -847,7 +848,10 @@ public final class ProfileManager {
             // Auto Crash Reports likewise: the switch, the name consent and the send history are his alone.
             "killer560smod-crashreport.json", Set.of("enabled", "shareName", "enabledAt", "reported", "sentAt"),
             // Share To Website: publishing his stats is his own choice too.
-            "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown")
+            "killer560smod-sharesite.json", Set.of("enabled", "pendingDelete", "noticeShown"),
+            // Share Extra Data: his consent and its upload state.
+            "killer560smod-shareextra.json", Set.of("enabled", "shareIdent", "skipNotice", "lastFetchMs", "lastUploadMs",
+                    "lastUploadWish", "uploadDay")
     );
 
     /** {@code bytes} (an imported setting file) with its {@link #IMPORT_LOCKED_FIELDS} set to the live values, each in

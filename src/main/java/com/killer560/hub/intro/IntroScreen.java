@@ -4,6 +4,9 @@ import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoupdate.AutoUpdateConfig;
 import com.killer560.hub.banreport.BanReportConfig;
 import com.killer560.hub.crashreport.CrashReportConfig;
+import com.killer560.hub.gui.tab.ShareExtraDataTab;
+import com.killer560.hub.shareextra.ShareExtra;
+import com.killer560.hub.shareextra.ShareExtraConfig;
 import com.killer560.hub.discordlink.DiscordLink;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuAnim;
@@ -44,7 +47,7 @@ import java.util.Map;
  *
  * <p>Scenes: welcome (time estimate, Skip Guide), how to open the mod (the real Open Menu key), the menu with a theme and
  * a main menu style to pick (nothing changes until a choice is clicked), "change it anytime", which variant this is, the
- * cheat build's Auto Report Bans question, the Auto Crash Reports question and the Auto Update question (each must be answered before Next; Yes is the
+ * cheat build's Auto Report Bans question, the Auto Crash Reports and Share Extra Data questions and the Auto Update question (each must be answered before Next; Yes is the
  * suggested answer), the menus, then Discord, YouTube and bug reports. Every button is an {@link IntroButton}, drawn like
  * the bubble.
  */
@@ -52,7 +55,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
 
     /** One stop of the tour. */
     public enum Scene {
-        WELCOME, OPEN_MENU, THEME, THEME_DONE, VARIANT, BAN_LOGS, CRASH_REPORTS, DISCORD_LINK, AUTO_UPDATE, SHARE_WEBSITE, MENUS, COMMUNITY
+        WELCOME, OPEN_MENU, THEME, THEME_DONE, VARIANT, BAN_LOGS, CRASH_REPORTS, SHARE_EXTRA, DISCORD_LINK, AUTO_UPDATE, SHARE_WEBSITE, MENUS, COMMUNITY
     }
 
     private enum Spot { LEFT, NEAR, RIGHT }
@@ -77,6 +80,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
     /** The answers to the two questions, null until one is clicked (Next waits for it). */
     private Boolean banChoice;
     private Boolean crashChoice;
+    private Boolean shareExtraChoice;
     private Boolean updateChoice;
     // menus scene
     private static final String[] TOUR_CATEGORIES = {"Dungeons", "HUD", "Items", "Cosmetics", "Misc", "Home"};
@@ -132,6 +136,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         scenes.add(Scene.VARIANT);
         scenes.add(Scene.BAN_LOGS);
         scenes.add(Scene.CRASH_REPORTS);
+        scenes.add(Scene.SHARE_EXTRA);
         scenes.add(Scene.DISCORD_LINK);
         scenes.add(Scene.AUTO_UPDATE);
         scenes.add(Scene.SHARE_WEBSITE);
@@ -181,6 +186,9 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
                     + "the crash report, your mods and the features you had on to my admins, with your Minecraft name "
                     + "(you can turn that off in {Home}) and no tokens or IPs, so we can fix it. Nothing is sent unless you "
                     + "say yes.";
+            case SHARE_EXTRA -> "Want to share extra data? {Share Extra Data} sends anonymous game data we ask for, first "
+                    + "the dungeon maps you see, so we can build an exact map predictor. A random id, never your account, "
+                    + "tokens or chat. Turn it off anytime in {Misc > " + ShareExtraDataTab.NAME + "}.";
             case DISCORD_LINK -> discordLinkText();
             case AUTO_UPDATE -> "{Auto Update} keeps the mod up to date by itself, installing new versions when you close "
                     + "the game. Want it on? You can change it anytime in {Home}.";
@@ -227,6 +235,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         return switch (scene()) {
             case BAN_LOGS -> banChoice == null;
             case CRASH_REPORTS -> crashChoice == null;
+            case SHARE_EXTRA -> shareExtraChoice == null;
             case AUTO_UPDATE -> updateChoice == null;
             default -> false;
         };
@@ -337,6 +346,7 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             }
             case BAN_LOGS -> rowsOf.add(yesNo("Yes, share them", banChoice, this::chooseBanLogs));
             case CRASH_REPORTS -> rowsOf.add(yesNo("Yes, send them", crashChoice, this::chooseCrashReports));
+            case SHARE_EXTRA -> rowsOf.add(yesNo("Yes, share it", shareExtraChoice, this::chooseShareExtra));
             case DISCORD_LINK -> {
                 // Never blocks the tour: the relay calls run off-thread and the reply rebuilds this scene only while
                 // it is still on screen.
@@ -586,6 +596,13 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
         rebuildWidgets();
     }
 
+    /** The Share Extra Data answer: sets its switch to it and saves. */
+    public void chooseShareExtra(boolean yes) {
+        ShareExtra.setEnabled(yes);
+        shareExtraChoice = yes;
+        rebuildWidgets();
+    }
+
     /** The Auto Update answer: sets Auto Update to it and saves. */
     public void chooseAutoUpdate(boolean yes) {
         AutoUpdateConfig cfg = AutoUpdateConfig.getInstance();
@@ -616,6 +633,11 @@ public class IntroScreen extends Screen implements MenuThemedScreen {
             }
             if (crashChoice == null) {
                 chooseCrashReports(true);
+            }
+            if (shareExtraChoice == null) {
+                // turned on by the skip: one chat line at the next world join says so
+                ShareExtraConfig.getInstance().setSkipNotice(true);
+                chooseShareExtra(true);
             }
             if (updateChoice == null) {
                 chooseAutoUpdate(true);

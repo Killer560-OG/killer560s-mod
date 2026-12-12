@@ -56,6 +56,8 @@ public final class ProfileData {
             "loadout-cache.json",
             // Whether this install has seen the first-launch tour: about the install, not a setup to share.
             "intro.json",
+            // Share Extra Data's install id (a secret), wish cache, sent-item hashes and waiting uploads.
+            "shareextra-id.txt", "shareextra-wishes.cache", "shareextra-seen.txt", "shareextra-pending",
             // History, not setup: run history and the best-friends play records.
             "runs", "social",
             // The Map Designer's list of floors he played: history like the runs.

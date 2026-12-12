@@ -14,6 +14,7 @@ public final class LiveMapModule implements ModModule {
         com.killer560.hub.maplog.MapLogger.register();
         com.killer560.hub.livemap.InteractiveMapFeature.register();
         com.killer560.hub.livemap.predict.RoomPredictor.register();
+        MapShareCollector.register();
         ctx.menuFile();
         ctx.card("Dungeons", LiveMapTab::new);
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {

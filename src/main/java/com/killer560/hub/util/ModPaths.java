@@ -340,6 +340,7 @@ public final class ModPaths {
         t.put("crashreport", "system/crashreport");
         // Share To Website (sharesite-1119): its switch and whether a delete still has to reach the relay.
         t.put("sharesite", "system/sharesite");
+        t.put("shareextra", "system/shareextra");
         // The first-launch tour (2026-11-01): whether it has run.
         t.put("intro", "system/intro");
         t.put("bug-reports", "system/bugreport");

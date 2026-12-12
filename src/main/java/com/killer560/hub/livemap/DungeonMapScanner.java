@@ -69,6 +69,9 @@ final class DungeonMapScanner {
     private static long nextCalibrationAttemptMs = 0;
     /** The world the map was calibrated in: a run held for a rejoin keeps it past the world change (runstart-stale-1122). */
     private static Object calibratedLevel;
+    /** The floor and wall time when the map was first read this run. */
+    private static String calibratedFloor;
+    private static long calibratedAtMs;
 
     static {
         reset();
@@ -120,6 +123,18 @@ final class DungeonMapScanner {
     /** The map's 128x128 color bytes as last read, or null before a calibrated read. Never written by callers. */
     static byte[] pixels() {
         return calibrated ? pixels : null;
+    }
+
+    static String calibratedFloor() {
+        return calibratedFloor;
+    }
+
+    static long calibratedAtMs() {
+        return calibratedAtMs;
+    }
+
+    static int startCorner(boolean xAxis) {
+        return xAxis ? startCornerX : startCornerZ;
     }
 
     static int pixelsVersion() {
@@ -235,6 +250,8 @@ final class DungeonMapScanner {
             if (!calibrate(colors)) {
                 return false;
             }
+            calibratedFloor = DungeonState.getFloor();
+            calibratedAtMs = now;
             version++;
         }
 

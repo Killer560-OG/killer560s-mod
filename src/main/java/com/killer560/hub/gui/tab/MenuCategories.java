@@ -47,7 +47,7 @@ public final class MenuCategories {
         // Core's own cards.
         Map<String, List<BaseTab>> legacy = new HashMap<>();
         legacy.put("Dungeons", List.of(new InteropTab()));
-        legacy.put("Misc", List.of(new FingerprintScrambleTab()));
+        legacy.put("Misc", List.of(new FingerprintScrambleTab(), new ShareExtraDataTab()));
 
         List<BaseTab> top = new ArrayList<>();
         top.add(home);
