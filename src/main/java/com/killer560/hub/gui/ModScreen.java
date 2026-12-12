@@ -295,6 +295,7 @@ public class ModScreen extends Screen {
                 tabs = com.killer560.hub.testing.TestingMenu.arrange(tabs);
             }
             MenuCategories.relink(tabs);
+            CardReset.scan(tabs);
         }
     }
 
@@ -748,6 +749,7 @@ public class ModScreen extends Screen {
 
     private void rebuild() {
         rebuilds++;
+        CardReset.invalidate();
         collectRowAnims();
         this.clearWidgets();
         SettingTooltips.clearScopes();
@@ -1037,6 +1039,21 @@ public class ModScreen extends Screen {
         contentPane = new ScrollingContentPane(contentX - 4, contentY - 4, contentW + 8, visibleContentHeight + 4, widgets);
         contentPane.dimmed = dimmed;
         this.addRenderableWidget(contentPane);
+    }
+
+    private long resetArmedAt;
+
+    private boolean resetArmed() {
+        return System.currentTimeMillis() - resetArmedAt < 4000;
+    }
+
+    /** The drawer's "Reset" word beside the star: a card with settings of its own only. */
+    private int[] drawerResetBounds() {
+        if (openFeature == null || !CardReset.resettable(openFeature)) {
+            return null;
+        }
+        int[] st = drawerStarBounds();
+        return new int[]{st[0] - 36, drawerY + 5, 34, 14};
     }
 
     /** The OFF banner's height and the room it takes above the rows (the standard row pitch). */
@@ -1414,6 +1431,7 @@ public class ModScreen extends Screen {
     @Override
     public boolean keyPressed(KeyEvent keyEvent) {
         MenuAnim.input();
+        CardReset.invalidate();
         KeyCaptureTab listening = findListeningKeyCaptureTab();
         if (listening != null) {
             // One rule for every key row: Escape, Backspace and Delete clear the bind, anything else binds.
@@ -1639,6 +1657,7 @@ public class ModScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        CardReset.invalidate();
         if (dragBar != null) {
             dragBar = null;
             return true;
@@ -1767,6 +1786,18 @@ public class ModScreen extends Screen {
         if (inside(mx, my, st)) {
             clickSound();
             toggleFavourite(openFeature);
+            return true;
+        }
+        int[] rs = drawerResetBounds();
+        if (rs != null && inside(mx, my, rs)) {
+            clickSound();
+            if (resetArmed()) {
+                resetArmedAt = 0;
+                CardReset.reset(openFeature);
+                rebuild();
+            } else {
+                resetArmedAt = System.currentTimeMillis();
+            }
             return true;
         }
         if (advancedLabel(openFeature)) {
@@ -2586,6 +2617,7 @@ public class ModScreen extends Screen {
         boolean smooth = MenuAnim.mode() == MenuAnim.Mode.SMOOTH;
         float prevFade = MenuAnim.pushFade(pageFade);
         g.enableScissor(gridX + 1, clipTop, gridX + gridW - 1, clipBottom);
+        CardReset.newFrame();
         try {
             for (Item it : items) {
                 int y = it.y - shown + pageDy;
@@ -2703,6 +2735,9 @@ public class ModScreen extends Screen {
                         : (starHover ? MenuStyle.OR : MenuStyle.DIM2), true);
             }
             g.text(font, "⚙", x + w - 13, y + h - 12, MenuStyle.ease(MenuStyle.GEAR, MenuStyle.OR2, Math.max(hv, sl)), false);
+            if (CardReset.changed(tab)) {
+                changedDot(g, x + w - 21, y + h - 9);
+            }
             // the switched-off veil fades with the switch (and lifts while the card is open)
             float veil = (1f - a.on.get()) * (1f - sl);
             if (veil > 0f) {
@@ -2716,6 +2751,14 @@ public class ModScreen extends Screen {
                 g.pose().popMatrix();
             }
         }
+    }
+
+    /** The "changed from default" dot, in the menu's accent. */
+    private static void changedDot(GuiGraphicsExtractor g, int x, int y) {
+        GuiRects r = GuiRects.begin(g);
+        r.fill(x + 1, y, x + 4, y + 5, MenuStyle.OR);
+        r.fill(x, y + 1, x + 5, y + 4, MenuStyle.OR);
+        r.submit();
     }
 
     private void drawDrawer(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -2756,14 +2799,24 @@ public class ModScreen extends Screen {
         int[] c = drawerCloseBounds();
         boolean closeHover = inside(mouseX, mouseY, c, 2);
         int[] st = drawerStarBounds();
-        int titleMax = st[0] - drawerX - 14;
+        int[] rs = drawerResetBounds();
+        int titleMax = (rs != null ? rs[0] : st[0]) - drawerX - 14;
         String title = MenuStyle.ellipsize(openFeature.name, titleMax);
         int titleColour = openFeature.isCheatOnly() ? MenuStyle.RED_TITLE : MenuStyle.OR;
         MenuStyle.text(g, MenuStyle.bold(title), drawerX + 9,
                 drawerY + 9, titleColour);
+        if (CardReset.changed(openFeature)) {
+            changedDot(g, drawerX + 9 + font.width(title) + 7, drawerY + 12);
+        }
         boolean fav = MenuConfig.getInstance().isFavourite(id(openFeature));
         boolean starHover = inside(mouseX, mouseY, st);
         g.text(font, fav ? "★" : "☆", st[0] + 2, st[1] + 3, fav || starHover ? MenuStyle.OR : MenuStyle.DIM2, true);
+        if (rs != null) {
+            boolean armed = resetArmed();
+            String word = armed ? "Sure?" : "Reset";
+            g.text(font, word, rs[0] + (rs[2] - font.width(word)) / 2, rs[1] + 3,
+                    armed ? MenuStyle.RED_TITLE : inside(mouseX, mouseY, rs) ? MenuStyle.OR : MenuStyle.DIM, true);
+        }
         g.text(font, "✕", c[0] + 2, c[1] + 2, closeHover ? MenuStyle.OR : MenuStyle.DIM, true);
         if (adv) {
             String[] names = {"Basic", "Advanced"};

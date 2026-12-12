@@ -117,6 +117,10 @@ public final class ProfileManager {
     );
 
     /** Whether a file name is one of this mod's own setting files that profiles may copy; applied on save and on apply/import/export, so a zip cannot overwrite his login token or proxy assignments. */
+    public static boolean isSettingFileName(String fileName) {
+        return isProfileSettingFile(fileName);
+    }
+
     private static boolean isProfileSettingFile(String fileName) {
         return fileName != null
                 && fileName.startsWith("killer560smod-")
