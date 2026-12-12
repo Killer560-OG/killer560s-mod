@@ -32,6 +32,9 @@ public class TrajectoriesTab extends BaseTab {
         widgets.add(onOffButton("Shortbows", cfg::isShowShortbows, cfg::setShowShortbows, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
+        widgets.add(onOffButton("Thrown Items", cfg::isShowThrown, cfg::setShowThrown, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
         widgets.add(onOffButton("Ender Pearls", cfg::isShowPearls, cfg::setShowPearls, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
@@ -52,9 +55,9 @@ public class TrajectoriesTab extends BaseTab {
         });
         y += 22;
 
-        widgets.add(swatchRow(contentX, y, contentWidth, "Arc Color", cfg.getColor() != 0 ? cfg.getColor() : TrajectoriesConfig.DEFAULT_COLOR,
-                TrajectoriesConfig.DEFAULT_COLOR, c -> {
-                    cfg.setColor(c);
+        widgets.add(swatchRow(contentX, y, contentWidth, "Arc Color", cfg.effectiveColor(),
+                TrajectoriesConfig.themeColor(), c -> {
+                    cfg.setColor(c == TrajectoriesConfig.themeColor() ? 0 : c);
                     cfg.save();
                 }));
 

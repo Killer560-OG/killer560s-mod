@@ -21,10 +21,10 @@ public final class TrajectoriesConfig {
     private boolean showBows = false;
     private boolean showPearls = true;
     private boolean showShortbows = true;
+    private boolean showThrown = false;
     private int range = 30;
-    /** Arc and landing box color as ARGB; 0 = the built-in light blue. */
+    /** Arc and landing box color as ARGB; 0 = the menu theme's accent. */
     private int color;
-    public static final int DEFAULT_COLOR = 0xFF4DE6FF;
 
     private TrajectoriesConfig() {
     }
@@ -49,6 +49,7 @@ public final class TrajectoriesConfig {
             cfg.showBows = ConfigJson.getBool(obj, "showBows", false);
             cfg.showPearls = ConfigJson.getBool(obj, "showPearls", true);
             cfg.showShortbows = ConfigJson.getBool(obj, "showShortbows", true);
+            cfg.showThrown = ConfigJson.getBool(obj, "showThrown", false);
             cfg.setRange(ConfigJson.getInt(obj, "range", 30));
             cfg.color = ConfigJson.getInt(obj, "color", 0);
             instance = cfg;
@@ -63,6 +64,7 @@ public final class TrajectoriesConfig {
         obj.addProperty("showBows", showBows);
         obj.addProperty("showPearls", showPearls);
         obj.addProperty("showShortbows", showShortbows);
+        obj.addProperty("showThrown", showThrown);
         obj.addProperty("color", color);
         obj.addProperty("range", range);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -87,7 +89,17 @@ public final class TrajectoriesConfig {
 
     public int getColor() { return color; }
 
+    /** The set color, or the menu theme's accent (lifted on a light theme) while none is set. */
+    public int effectiveColor() { return color != 0 ? color : themeColor(); }
+
+    public static int themeColor() { return com.killer560.hub.gui.ThemeAccent.onDark(com.killer560.hub.gui.ThemeAccent.accent(0xFFFF8A1F)); }
+
     public void setColor(int argb) { this.color = argb == 0 ? 0 : argb | 0xFF000000; }
+
+    /** Thrown snowballs and eggs fly like a pearl. */
+    public boolean isShowThrown() { return showThrown; }
+
+    public void setShowThrown(boolean showThrown) { this.showThrown = showThrown; }
 
     public int getRange() { return range; }
 

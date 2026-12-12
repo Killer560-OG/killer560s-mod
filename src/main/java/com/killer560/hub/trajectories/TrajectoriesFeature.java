@@ -12,6 +12,7 @@ import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.EnderpearlItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -117,6 +118,11 @@ public final class TrajectoriesFeature {
             if (speed == 0) return;
             renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, false, speed);
             record("BOW", new float[]{yaw}, pitch, speed);
+            return;
+        }
+        if (cfg.isShowThrown() && (item == Items.SNOWBALL || item == Items.EGG)) {
+            renderTrajectory(context, client.level, player, AutoPuzzleUtil.arrowOrigin(eye, yaw, false), yaw, pitch, true, 1.5);
+            record("THROWN", new float[]{yaw}, pitch, 1.5);
             return;
         }
         if (cfg.isShowPearls() && item instanceof EnderpearlItem) {
@@ -284,9 +290,8 @@ public final class TrajectoriesFeature {
                                           float yaw, float pitch, boolean isPearl, double speed) {
         Sim sim = simulate(level, player, start, yaw, pitch, isPearl, speed, TrajectoriesConfig.getInstance().getRange());
         List<Vec3> points = sim.points();
-        int argb = TrajectoriesConfig.getInstance().getColor();
-        float cr = argb == 0 ? 0.3f : (argb >> 16 & 255) / 255f, cg = argb == 0 ? 0.9f : (argb >> 8 & 255) / 255f,
-                cb = argb == 0 ? 1.0f : (argb & 255) / 255f;
+        int argb = TrajectoriesConfig.getInstance().effectiveColor();
+        float cr = (argb >> 16 & 255) / 255f, cg = (argb >> 8 & 255) / 255f, cb = (argb & 255) / 255f;
         if (points.size() >= 2) {
             WorldRenderUtils.renderLineStrip(context, points, cr, cg, cb, 1f, 2f);
             lastArcs.add(points);

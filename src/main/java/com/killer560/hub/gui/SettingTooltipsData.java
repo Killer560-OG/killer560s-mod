@@ -1567,7 +1567,8 @@ final class SettingTooltipsData {
         d.put("waypoint box line width", "Thickness of the outline on Etherwarp waypoint boxes.");
         d.put("waypoint line width", "Thickness of the outline on Secret Waypoint boxes.");
         d.put("door line width", "Thickness of the outline on Wither and Blood door boxes.");
-        d.put("arc color", "The color of the predicted arc and its landing box.");
+        d.put("arc color", "The color of the predicted arc and its landing box. Follows the menu theme until you pick one.");
+        d.put("thrown items", "Also shows the predicted flight of a held Snowball or Egg.");
         d.put("livid color", "Livid Solver: Match Livid draws the highlight and the tracer in the Livid's own wool color. Custom uses the Highlight Color and Tracer Color you set below.");
         d.put("tracer color", "Livid Solver, Custom color mode: the color of the line from you to Livid.");
         d.put("tracer thickness", "How thick the line from you to Livid is drawn, in units from 1 to 10.");
