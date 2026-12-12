@@ -172,6 +172,9 @@ public final class FastLeapConfig {
      *  Universal Targets page for everyone; true uses the Set Class Targets page's pick for the class you play, falling
      *  back to the Universal target for a class with none set. */
     private boolean useClassTargets = false;
+    /** Per-class Off / Fast / Auto: the class you play -> "G:" group or "R:" P3 row -> mode. A missing key inherits the
+     *  overall value; only read with Targets on Set Class. */
+    private final Map<DungeonClass, Map<String, LeapMode>> classModes = new EnumMap<>(DungeonClass.class);
     private final Map<LeapGroup, GroupSettings> groups = new EnumMap<>(LeapGroup.class);
     private final Map<LeapTarget, TargetSettings> targets = new EnumMap<>(LeapTarget.class);
 
@@ -290,6 +293,21 @@ public final class FastLeapConfig {
                         }
                     }
                 }
+                if (obj.has("classModes") && obj.get("classModes").isJsonObject()) {
+                    JsonObject cm = obj.getAsJsonObject("classModes");
+                    for (DungeonClass mine : DungeonClass.values()) {
+                        if (!cm.has(mine.name()) || !cm.get(mine.name()).isJsonObject()) {
+                            continue;
+                        }
+                        for (Map.Entry<String, JsonElement> e : cm.getAsJsonObject(mine.name()).entrySet()) {
+                            try {
+                                cfg.setClassMode(e.getKey(), mine, LeapMode.valueOf(e.getValue().getAsString()));
+                            } catch (Exception ignored) {
+                                // a hand-edited value: that one entry is skipped
+                            }
+                        }
+                    }
+                }
                 // Before 2026-11-02 a per-class target applied whenever one was set; a file without the key keeps that
                 // (Set Class when any is set - with none set the two read the same).
                 cfg.dropNames();
@@ -354,6 +372,13 @@ public final class FastLeapConfig {
                 t.add(target.name(), o);
             }
             obj.add("targets", t);
+            JsonObject cm = new JsonObject();
+            classModes.forEach((mine, modes) -> {
+                JsonObject o = new JsonObject();
+                modes.forEach((k, v) -> o.addProperty(k, v.name()));
+                cm.add(mine.name(), o);
+            });
+            obj.add("classModes", cm);
             Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
         } catch (Exception e) {
             LOGGER.warn("[FastLeap] Failed to save {}", CONFIG_PATH, e);
@@ -570,10 +595,58 @@ public final class FastLeapConfig {
         }
     }
 
-    /** True when the row is on in exactly {@code mode} (cheat builds only). */
+    /** True when the row is on in exactly {@code mode} for the class you play (cheat builds only). */
     public boolean isRowLeap(LeapTarget row, LeapMode mode) {
-        TargetSettings s = targets.get(row);
-        return BuildVariant.CHEAT_FEATURES_ENABLED && s.leapOn && s.leapMode == mode;
+        return BuildVariant.CHEAT_FEATURES_ENABLED && effectiveRowMode(row, activeClass()) == mode;
+    }
+
+    /** The class whose own modes apply now: the one you play, with Targets on Set Class and any class value set. */
+    private DungeonClass activeClass() {
+        return useClassTargets && !classModes.isEmpty() ? com.killer560.hub.leapmenu.PartyTracker.selfClass() : null;
+    }
+
+    private LeapMode classMode(String key, DungeonClass mine) {
+        Map<String, LeapMode> m = mine == null ? null : classModes.get(mine);
+        return m == null ? null : m.get(key);
+    }
+
+    private void setClassMode(String key, DungeonClass mine, LeapMode mode) {
+        if (mode != null) {
+            classModes.computeIfAbsent(mine, c -> new java.util.LinkedHashMap<>()).put(key, mode);
+            return;
+        }
+        Map<String, LeapMode> m = classModes.get(mine);
+        if (m != null && m.remove(key) != null && m.isEmpty()) {
+            classModes.remove(mine);
+        }
+    }
+
+    /** What {@code mine} sets for this leap, null = it inherits the overall value. */
+    public LeapMode getClassLeapMode(LeapGroup group, DungeonClass mine) {
+        return classMode("G:" + group.name(), mine);
+    }
+
+    public LeapMode getClassRowMode(LeapTarget row, DungeonClass mine) {
+        return classMode("R:" + row.name(), mine);
+    }
+
+    public void setClassLeapMode(LeapGroup group, DungeonClass mine, LeapMode mode) {
+        setClassMode("G:" + group.name(), mine, mode);
+    }
+
+    public void setClassRowMode(LeapTarget row, DungeonClass mine, LeapMode mode) {
+        setClassMode("R:" + row.name(), mine, mode);
+    }
+
+    /** The mode a leap runs in for {@code mine}: the class's own value, else the overall one. */
+    public LeapMode effectiveLeapMode(LeapGroup group, DungeonClass mine) {
+        LeapMode own = getClassLeapMode(group, mine);
+        return own != null ? own : getLeapMode(group);
+    }
+
+    public LeapMode effectiveRowMode(LeapTarget row, DungeonClass mine) {
+        LeapMode own = getClassRowMode(row, mine);
+        return own != null ? own : getRowLeapMode(row);
     }
 
     /** Off when no P3 row is on, else Auto when any on row is Auto, else Fast. */
@@ -590,7 +663,7 @@ public final class FastLeapConfig {
 
     /** Fast: his left click with a leap item leaps to this section's target. */
     public boolean isLeapFast(LeapGroup group) {
-        return BuildVariant.CHEAT_FEATURES_ENABLED && (group == LeapGroup.P3 ? anyRow(LeapMode.FAST) : groups.get(group).mode == LeapMode.FAST);
+        return BuildVariant.CHEAT_FEATURES_ENABLED && (group == LeapGroup.P3 ? anyRow(LeapMode.FAST) : effectiveLeapMode(group, activeClass()) == LeapMode.FAST);
     }
 
     private boolean anyRow(LeapMode mode) {
@@ -614,7 +687,7 @@ public final class FastLeapConfig {
 
     /** Auto: the leap fires by itself when its trigger happens (and his left click does not). */
     public boolean isLeapAuto(LeapGroup group) {
-        return BuildVariant.CHEAT_FEATURES_ENABLED && (group == LeapGroup.P3 ? anyRow(LeapMode.AUTO) : groups.get(group).mode == LeapMode.AUTO);
+        return BuildVariant.CHEAT_FEATURES_ENABLED && (group == LeapGroup.P3 ? anyRow(LeapMode.AUTO) : effectiveLeapMode(group, activeClass()) == LeapMode.AUTO);
     }
 
     /** true makes the leap Auto; false turns an Auto leap Off (a Fast one stays Fast). */

@@ -1405,7 +1405,7 @@ final class SettingTooltipsData {
                 {"p4", "the P4 target in the middle. Auto leaps on Necron's 2nd 'ARGH!'"},
                 {"relic", "the Relic target in P5. Auto leaps as soon as you pick up a relic"}};
         for (String[] t : leapTriggers) {
-            d.put("fast/auto leap/" + t[0] + " leap", "Fast/Auto column: goes to " + t[1] + ". Off: unused (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap there leaps. Auto: it leaps by itself. Left click forward, right click back (cheat build only).");
+            d.put("fast/auto leap/" + t[0] + " leap", "Fast/Auto column: goes to " + t[1] + ". Off: unused (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap there leaps. Auto: it leaps by itself. On Set Class Targets it is that class's own value (Same = the Universal one; used while Targets is Set Class). Left click forward, right click back (cheat build only).");
         }
         // The 2026-11-02 layout: front page, then the Universal Targets and Set Class Targets pages.
         d.put("fast/auto leap/targets", "Which targets the leaps use: Universal (the Universal Targets page, whatever class you play) or Set Class (the Set Class Targets page's pick for the class you are playing; a leap with none set there uses its Universal target). Left click forward, right click back (cheat build only).");
@@ -1432,7 +1432,7 @@ final class SettingTooltipsData {
         String[] p3 = {"s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
         String[] p3Spots = {"i3 leap", "i4 leap", "s1 to s2", "s2 to s3", "s3 to s4", "s4 to core"};
         for (String r : p3Spots) {
-            d.put("fast/auto leap/" + r + (r.endsWith("leap") ? "" : " leap"), "Fast/Auto column: this P3 leap alone. Off: it never leaps, whatever the other P3 rows do (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. I3 Leap Off means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick; I4 Leap Off means no leap at the Simon Says device in section 1 or 2. Left click forward, right click back (cheat build only).");
+            d.put("fast/auto leap/" + r + (r.endsWith("leap") ? "" : " leap"), "Fast/Auto column: this P3 leap alone. Off: it never leaps, whatever the other P3 rows do (its target and mode are kept, dimmed). Fast: your left click with a Spirit Leap or Infinileap in this P3 spot leaps. Auto: it leaps by itself when the section (for I3 Leap, your section 3 device) completes. I3 Leap Off means no leap at all in section 3 before section 1 is finished, even for the S3 to S4 pick; I4 Leap Off means no leap at the Simon Says device in section 1 or 2. On Set Class Targets it is that class's own value (Same = the Universal one; used while Targets is Set Class). Left click forward, right click back (cheat build only).");
         }
         for (int sec = 0; sec < 4; sec++) {
             leapCells(d, p3[sec], "the P3 leap while you stand in section " + (sec + 1));

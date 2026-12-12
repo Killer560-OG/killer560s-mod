@@ -16,7 +16,8 @@
      "Auto Ice Fill hops without waiting for each landing when Zero Ping Etherwarp is on and works for Auto Puzzles, about three times faster.",
      "Auto puzzles: Auto Beams now finishes a room that was already partly solved, typing in chat no longer cancels Teleport Maze's chest and exit, and Quiz First leaves a Quiz a teammate is already doing.",
      "Auto Update now installs only releases signed by the mod author.",
-     "What's New no longer lists the history of features that are removed until 2.0."
+     "What's New no longer lists the history of features that are removed until 2.0.",
+     "Fast Leap: each leap can now be Off, Fast or Auto for each class you play (Set Class Targets page; Same uses the Universal value)."
     ]
    }
   ]
