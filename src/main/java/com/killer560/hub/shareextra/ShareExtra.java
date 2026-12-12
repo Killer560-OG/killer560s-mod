@@ -392,7 +392,8 @@ public final class ShareExtra {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(ModNet.url(SERVICE, base() + "/share/upload")))
                     .timeout(Duration.ofSeconds(20))
                     .header("Content-Type", "application/gzip")
-                    .header("X-Install", id())
+                    // "-Token" names: the relay host's request logs redact them, so the id never sits beside an address there
+                    .header("X-Install-Token", id())
                     .header("X-Wish", w.id())
                     .header("X-Mod", modVersion())
                     .header("X-Variant", BuildInfo.variant())
@@ -400,7 +401,7 @@ public final class ShareExtra {
                     .POST(HttpRequest.BodyPublishers.ofByteArray(body));
             String ident = ident();
             if (ident != null) {
-                b.header("X-Ident", ident);
+                b.header("X-Ident-Token", ident);
             }
             int status = ModNet.send(HTTP, b.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
             lastResult = "upload HTTP " + status;
@@ -459,7 +460,7 @@ public final class ShareExtra {
             int status = -1;
             try {
                 HttpRequest req = HttpRequest.newBuilder(URI.create(ModNet.url(SERVICE, base() + "/share/delete")))
-                        .timeout(Duration.ofSeconds(20)).header("X-Install", id())
+                        .timeout(Duration.ofSeconds(20)).header("X-Install-Token", id())
                         .POST(HttpRequest.BodyPublishers.noBody()).build();
                 status = ModNet.send(HTTP, req, HttpResponse.BodyHandlers.discarding()).statusCode();
             } catch (Exception ignored) {

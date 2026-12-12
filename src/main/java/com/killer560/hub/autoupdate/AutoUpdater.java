@@ -118,7 +118,8 @@ public final class AutoUpdater {
 
     /** The jar asset name for a Minecraft version and variant: {@code killer560smod-<mod>-<mc>-<variant>.jar}. */
     public static boolean assetMatches(String name, String minecraft, String variant) {
-        if (name == null || !name.startsWith("killer560smod-") || name.contains("-testing")) {
+        // a plain file name only: it is resolved inside the staging folder
+        if (name == null || !name.matches("killer560smod-[A-Za-z0-9._+-]+") || name.contains("..") || name.contains("-testing")) {
             return false;
         }
         return name.endsWith("-" + minecraft + "-" + variant + ".jar");
