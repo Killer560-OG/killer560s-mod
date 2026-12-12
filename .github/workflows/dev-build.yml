@@ -48,6 +48,8 @@ jobs:
           ls -la dist
           test "$(ls dist/*.jar | wc -l)" -eq 4
 
+      # The signing key is never in CI: until tools/sign-release.mjs --release dev-latest runs on the owner's PC and
+      # attaches SHA256SUMS.txt.sig, mod versions with signature checks do not install this build (older ones still do).
       # Auto Update's two checks: the jar's SHA-256, and the commit it was built from (also embedded in every jar as
       # killer560smod-build.properties, which this step confirms so the two can never disagree).
       - name: Checksums and commit
@@ -85,7 +87,7 @@ jobs:
           - \`*-cheat.jar\` - adds the automation features. Against Hypixel's rules; your risk.
 
           Install steps are in the Discord's how-to-install channel. Stable versions are the numbered releases.
-          Auto Update's Beta channel installs these; \`SHA256SUMS.txt\` lists each jar's checksum.
+          Auto Update's Beta channel installs these once \`SHA256SUMS.txt.sig\` is attached (signed on the owner's PC, never here); \`SHA256SUMS.txt\` lists each jar's checksum.
           EOF
           gh release create dev-latest dist/*.jar dist/SHA256SUMS.txt dist/commit.txt \
             --prerelease \

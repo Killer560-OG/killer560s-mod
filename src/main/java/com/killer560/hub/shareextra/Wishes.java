@@ -5,21 +5,17 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.Ed25519Check;
 
 import java.nio.charset.StandardCharsets;
-import java.security.KeyFactory;
-import java.security.PublicKey;
-import java.security.Signature;
-import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 
 /** The signed wish list from the relay: Ed25519 check over the exact body bytes, then the wishes this build may serve. */
 final class Wishes {
 
-    /** The relay's public key (SPKI DER, base64). The private key is a relay secret only. */
+    /** The relay's public key (SPKI DER, base64). The private key stays on the owner's PC (relay scripts/sign-wishes.mjs). */
     static final String PUBLIC_KEY = "MCowBQYDK2VwAyEAgRdVf5VRAEZusFOkE6Yf7j5B2OTwAvMCMYKuGvV7jwo=";
     /** Testkit only: another public key (SPKI or raw 32 bytes, base64), honored only inside a client gametest. */
     static final String TEST_KEY_PROPERTY = "killer560.shareextra.testPubKey";
@@ -27,7 +23,6 @@ final class Wishes {
     static final int MAX_BODY = 64 * 1024;
     static final long MAX_ITEMS = 1000;
     static final long MAX_BYTES = 512 * 1024;
-    private static final byte[] SPKI_PREFIX = {0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00};
 
     record Wish(String id, String collector, String note, double sampleRate, long maxBytes, int maxItems) {
     }
@@ -39,35 +34,9 @@ final class Wishes {
     private Wishes() {
     }
 
-    private static PublicKey key() throws Exception {
-        String k = PUBLIC_KEY;
-        String test = System.getProperty(TEST_KEY_PROPERTY);
-        if (test != null && System.getProperty("fabric.client.gametest") != null) {
-            k = test;
-        }
-        byte[] der = Base64.getDecoder().decode(k.trim());
-        if (der.length == 32) {
-            byte[] full = new byte[SPKI_PREFIX.length + 32];
-            System.arraycopy(SPKI_PREFIX, 0, full, 0, SPKI_PREFIX.length);
-            System.arraycopy(der, 0, full, SPKI_PREFIX.length, 32);
-            der = full;
-        }
-        return KeyFactory.getInstance("Ed25519").generatePublic(new X509EncodedKeySpec(der));
-    }
-
     /** True only for a valid Ed25519 signature over exactly {@code body}; false on anything malformed. */
     static boolean verify(byte[] body, String sigB64) {
-        if (body == null || sigB64 == null || body.length > MAX_BODY) {
-            return false;
-        }
-        try {
-            Signature s = Signature.getInstance("Ed25519");
-            s.initVerify(key());
-            s.update(body);
-            return s.verify(Base64.getDecoder().decode(sigB64.trim()));
-        } catch (Exception e) {
-            return false;
-        }
+        return body != null && body.length <= MAX_BODY && Ed25519Check.verify(PUBLIC_KEY, TEST_KEY_PROPERTY, body, sigB64);
     }
 
     /** The wishes of a VERIFIED body that this mod version and variant serve and that have not expired; null when malformed. */

@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.autoupdate.AutoUpdateConfig.Channel;
+import com.killer560.hub.util.Ed25519Check;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
 import org.slf4j.Logger;
@@ -31,7 +32,7 @@ import java.util.stream.Stream;
 
 /**
  * Auto Update's network half, no Minecraft in it: ask GitHub for the channel's release, pick the asset for this jar's Minecraft version and variant and stage it, only when built from a different commit, from this repository's release downloads, and the SHA-256 matches {@code SHA256SUMS.txt}.
- * A release needs {@code SHA256SUMS.txt} and {@code commit.txt} or it is never installed. Hosts {@code github-api} and {@code github-download} are read through {@link ModNet} so the testkit can fake them.
+ * A release needs {@code SHA256SUMS.txt}, its signature {@code SHA256SUMS.txt.sig} and {@code commit.txt} or it is never installed. Hosts {@code github-api} and {@code github-download} are read through {@link ModNet} so the testkit can fake them.
  */
 public final class AutoUpdater {
 
@@ -42,6 +43,13 @@ public final class AutoUpdater {
     public static final String BETA_TAG = "dev-latest";
     public static final String SUMS_ASSET = "SHA256SUMS.txt";
     public static final String COMMIT_ASSET = "commit.txt";
+    /** Ed25519 over {@link #signedMessage}: SHA256SUMS.txt plus the commit. Made only on the owner's PC
+     *  (tools/sign-release.py); a release without a valid one is never installed. */
+    public static final String SIG_ASSET = "SHA256SUMS.txt.sig";
+    /** The release signing public key (SPKI DER, base64); the private key never leaves the owner's PC. */
+    static final String RELEASE_PUBLIC_KEY = "MCowBQYDK2VwAyEA4D5fu1i1A1xOK5ZkFGNP4GnRsIlncUa910EeYb5C1xQ=";
+    /** Testkit only: another public key, honored only inside a client gametest. */
+    static final String TEST_KEY_PROPERTY = "killer560.autoupdate.testPubKey";
     /** Written by deploy-to-instances.py into each instance's game folder: that instance never auto-updates. */
     public static final String MARKER_FILE = "killer560smod-no-auto-update";
     public static final String STAGED_FILE = "staged.json";
@@ -63,6 +71,8 @@ public final class AutoUpdater {
         /** An asset URL that is not this repository's release download. */
         BAD_SOURCE,
         NO_CHECKSUM,
+        /** SHA256SUMS.txt.sig missing or not made with the release key: nothing downloaded. */
+        BAD_SIGNATURE,
         CHECKSUM_MISMATCH,
         ERROR
     }
@@ -191,6 +201,7 @@ public final class AutoUpdater {
         String prefix = allowedDownloadPrefix();
         JsonObject jarAsset = null;
         String sumsUrl = null;
+        String sigUrl = null;
         String commitUrl = null;
         JsonArray assets = rel.has("assets") ? rel.getAsJsonArray("assets") : new JsonArray();
         for (JsonElement el : assets) {
@@ -204,6 +215,8 @@ public final class AutoUpdater {
                 jarAsset = a;
             } else if (SUMS_ASSET.equals(name)) {
                 sumsUrl = url;
+            } else if (SIG_ASSET.equals(name)) {
+                sigUrl = url;
             } else if (COMMIT_ASSET.equals(name)) {
                 commitUrl = url;
             }
@@ -213,7 +226,7 @@ public final class AutoUpdater {
         }
         String assetName = jarAsset.get("name").getAsString();
         String jarUrl = jarAsset.has("browser_download_url") ? jarAsset.get("browser_download_url").getAsString() : "";
-        for (String u : new String[]{jarUrl, sumsUrl, commitUrl}) {
+        for (String u : new String[]{jarUrl, sumsUrl, sigUrl, commitUrl}) {
             if (u != null && !(u.startsWith(prefix) && u.length() > prefix.length() && !u.contains(".."))) {
                 LOGGER.warn("[AutoUpdate] refused {}: not under {}", u, prefix);
                 return new Outcome(Status.BAD_SOURCE, "refused " + u, assetName, null, tag, null, null);
@@ -235,7 +248,18 @@ public final class AutoUpdater {
                     tag, null, null);
         }
 
-        String expected = expectedSha(fetchSmallText(http, sumsUrl), assetName);
+        if (sigUrl == null) {
+            return new Outcome(Status.BAD_SIGNATURE, "no " + SIG_ASSET + " in " + tag, assetName, remoteCommit, tag,
+                    null, null);
+        }
+        String sums = fetchSmallText(http, sumsUrl);
+        if (!Ed25519Check.verify(RELEASE_PUBLIC_KEY, TEST_KEY_PROPERTY, signedMessage(sums, remoteCommit),
+                fetchSmallText(http, sigUrl))) {
+            LOGGER.warn("[AutoUpdate] {} refused: {} is not signed with the release key", tag, SUMS_ASSET);
+            return new Outcome(Status.BAD_SIGNATURE, SIG_ASSET + " does not verify", assetName, remoteCommit, tag,
+                    null, null);
+        }
+        String expected = expectedSha(sums, assetName);
         if (expected == null) {
             return new Outcome(Status.NO_CHECKSUM, "no checksum for " + assetName, assetName, remoteCommit, tag,
                     null, null);
@@ -280,6 +304,12 @@ public final class AutoUpdater {
         Files.writeString(dir.resolve(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
         LOGGER.info("[AutoUpdate] staged {} ({}, {}), SHA-256 verified", assetName, shortOf(remoteCommit), tag);
         return new Outcome(Status.STAGED, "verified", assetName, remoteCommit, tag, notes, target);
+    }
+
+    /** The signed bytes: SHA256SUMS.txt exactly as published, then "commit " + the 40-hex commit + "\n", so an old
+     *  signed release cannot be paired with another commit.txt. tools/sign-release.py builds the same bytes. */
+    static byte[] signedMessage(String sums, String commit) {
+        return (sums + "commit " + commit.toLowerCase(Locale.ROOT) + "\n").getBytes(StandardCharsets.UTF_8);
     }
 
     static String shortOf(String commit) {

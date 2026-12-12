@@ -104,6 +104,7 @@ public class AutoUpdateTab extends BaseTab {
             case BLOCKED -> "§7" + shortReason(o.detail());
             case NO_RELEASE, NO_ASSET -> "§7no update";
             case BAD_SOURCE, NO_CHECKSUM, CHECKSUM_MISMATCH -> "§crejected";
+            case BAD_SIGNATURE -> "§7not signed yet";
             case ERROR -> "§cfailed";
         });
     }

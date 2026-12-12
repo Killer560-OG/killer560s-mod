@@ -10,7 +10,9 @@ DIST_DIR holds the four jars, each built with -Prelease=true (see CLAUDE.md, "Re
   * there is exactly one jar per Minecraft version and variant, named killer560smod-<mod>-<mc>-<cheat|legit>.jar,
     and none is a -testing jar;
   * every jar's killer560smod-build.properties says release=true and names the same 40-hex commit.
-Then it writes DIST_DIR/SHA256SUMS.txt and DIST_DIR/commit.txt. Attach all six files to the release.
+Then it writes DIST_DIR/SHA256SUMS.txt and DIST_DIR/commit.txt. Sign them on the owner's PC with
+`node tools/sign-release.mjs DIST_DIR` (writes SHA256SUMS.txt.sig) and attach all seven files to the release:
+Auto Update refuses a release without a valid signature.
 """
 import hashlib
 import os
@@ -87,7 +89,7 @@ def main():
     print("commit %s" % commit)
     for (mc, variant), name in sorted(seen.items()):
         print("  %-7s %-5s %s" % (mc, variant, name))
-    print("wrote SHA256SUMS.txt and commit.txt in %s - attach them with the %d jar(s)" % (dist, len(jars)))
+    print("wrote SHA256SUMS.txt and commit.txt in %s - now run node tools/sign-release.mjs %s, then attach the .sig, both files and the %d jar(s)" % (dist, dist, len(jars)))
 
 
 if __name__ == "__main__":
