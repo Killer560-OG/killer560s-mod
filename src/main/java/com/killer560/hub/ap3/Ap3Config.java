@@ -335,8 +335,7 @@ public final class Ap3Config {
                 if (colors != null) {
                     for (Ap3Node.Type t : Ap3Node.Type.values()) {
                         // Fall back to the pre-rename key so a color picked for "Line" carries over to "Align".
-                        int fallback = ConfigJson.getInt(colors, legacyColorKey(t), cfg.nodeColors.get(t));
-                        cfg.nodeColors.put(t, ConfigJson.getInt(colors, t.name(), fallback));
+                        cfg.nodeColors.put(t, ConfigJson.getInt(colors, ConfigJson.firstKey(colors, t.name(), legacyColorKey(t)), cfg.nodeColors.get(t)));
                     }
                 }
                 cfg.setThickness(ConfigJson.getFloat(o, "thickness", cfg.thickness));

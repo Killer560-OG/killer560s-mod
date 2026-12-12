@@ -109,6 +109,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("sim");
         com.killer560.hub.updatecheck.UpdateCheckFeature.registerStartupNotice();
         com.killer560.hub.autoupdate.AutoUpdateFeature.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, s, c) -> com.killer560.hub.util.ConfigJson.flushBrokenNotices());
         com.killer560.hub.reboot.RebootFeature.register();
         HypixelJoinWatcher.register();
         com.killer560.hub.accounts.AccountActivity.register();

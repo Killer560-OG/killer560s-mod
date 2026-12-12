@@ -127,10 +127,21 @@ public final class ConfigJson {
             if (java.nio.file.Files.mismatch(file, backup) == -1L) return backup;
             java.nio.file.Path second = file.resolveSibling(stem + ".broken-" + System.currentTimeMillis() + ".json");
             java.nio.file.Files.copy(file, second);
+            pruneBroken(file, stem);
             return second;
         } catch (Exception e) {
             ModLog.get("killer560smod-config").warn("[Config] could not back up unreadable {}", file, e);
             return null;
+        }
+    }
+
+    /** Keeps the newest 3 timestamped {@code <stem>.broken-<millis>.json} copies. */
+    private static void pruneBroken(java.nio.file.Path file, String stem) throws java.io.IOException {
+        try (var st = java.nio.file.Files.list(file.getParent())) {
+            var old = st.filter(p -> p.getFileName().toString().startsWith(stem + ".broken-"))
+                    .sorted(java.util.Comparator.comparingLong((java.nio.file.Path p) -> p.toFile().lastModified()).reversed())
+                    .skip(3).toList();
+            for (java.nio.file.Path p : old) java.nio.file.Files.deleteIfExists(p);
         }
     }
 
@@ -149,8 +160,45 @@ public final class ConfigJson {
         try {
             return com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (Exception e) {
+            backupBroken(file);
+            noticeBroken(file);
             return null;
         }
+    }
+
+    private static final java.util.List<String> BROKEN_NOTICES = new java.util.ArrayList<>();
+    private static final java.util.Set<String> WARNED = new java.util.HashSet<>();
+
+    /** One chat warning per unreadable file; held until the player joins a world (load runs before one exists). */
+    private static void noticeBroken(java.nio.file.Path file) {
+        synchronized (BROKEN_NOTICES) {
+            String n = file.getFileName().toString();
+            if (BROKEN_NOTICES.size() < 8 && WARNED.add(n)) BROKEN_NOTICES.add(n);
+        }
+    }
+
+    /** Sends and clears the held warnings; called on world join. */
+    public static void flushBrokenNotices() {
+        String[] names;
+        synchronized (BROKEN_NOTICES) {
+            if (BROKEN_NOTICES.isEmpty()) return;
+            names = BROKEN_NOTICES.toArray(new String[0]);
+            BROKEN_NOTICES.clear();
+        }
+        for (String n : names) {
+            ModChat.send("Config", ModChat.bad(n + " could not be read, so defaults were loaded. "),
+                    ModChat.text("A copy was kept next to it as .broken."));
+        }
+    }
+
+    /** The first of {@code key} then {@code legacy} names that holds a value in {@code obj}, else {@code key}: a renamed
+     *  setting keeps its saved value, e.g. {@code getInt(o, firstKey(o, "new", "old"), def)}. */
+    public static String firstKey(JsonObject obj, String key, String... legacy) {
+        if (prim(obj, key) != null) return key;
+        for (String k : legacy) {
+            if (prim(obj, k) != null) return k;
+        }
+        return key;
     }
 
     /** Writes the object pretty-printed, creating the folder first; a failure is ignored. */
