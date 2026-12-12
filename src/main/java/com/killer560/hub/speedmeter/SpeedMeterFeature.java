@@ -149,7 +149,7 @@ public final class SpeedMeterFeature {
             g.text(font, speedText, x, y, 0xFFFFFFFF, true);
             int bottom = y + HudText.ROW;
             if (air()) {
-                g.text(font, airText, x, bottom, airTicks > 0 ? 0xFFFFAA00 : 0xFFAAAAAA, true);
+                g.text(font, airText, x, bottom, airTicks > 0 ? ThemeAccent.light(0xFFFFAA00) : 0xFFAAAAAA, true);
                 bottom += HudText.ROW;
             }
             if (graph()) {

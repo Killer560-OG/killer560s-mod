@@ -30,7 +30,8 @@
      "Ice Path Solver: Hide Silverfish now also hides the TNT block on the silverfish's head, so only the hitbox shows.",
      "Under the hood: Descriptions and Correction Alarm are now optional modules for jars built from a pick of modules; Auto Update stays in every jar. Nothing changes in a full jar.",
      "With Fingerprint Scramble on, the mod's own humanized look turns (Simon Says Rotate mode and the eased aim turns) are now rounded to the fake mouse sensitivity step like your real mouse turns; snap turns and No Rotate are unchanged.",
-     "New Item Compare card in Items (off by default): hover armor or a weapon and its tooltip adds each stat's difference from the piece you wear in that slot or the item in your hand, green for more and red for less, with a one-line verdict."
+     "New Item Compare card in Items (off by default): hover armor or a weapon and its tooltip adds each stat's difference from the piece you wear in that slot or the item in your hand, green for more and red for less, with a one-line verdict.",
+     "Mining, Foraging, the Garden Plot Menu and Farming are taken out of the mod until after the 2.0 release; your settings files stay as they are and the features return afterwards."
     ]
    }
   ]
