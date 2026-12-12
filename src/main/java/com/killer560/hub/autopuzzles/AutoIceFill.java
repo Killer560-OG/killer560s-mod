@@ -322,14 +322,16 @@ final class AutoIceFill {
                         + " point {}, where he stands", lastIndex, landWait, index);
                 lastIndex = index;
                 ticks = 0;
-            } else {
-                // The landing is the server position packet that sets the gate's 1-tick teleport settle; one arriving after the hop's
-                // 3-tick waiver ran out would deny the next hop and cost ~3 ticks.
-                com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 2);
+                return;
+            }
+            // The landing is the server position packet that sets the gate's 1-tick teleport settle; one arriving after the hop's
+            // 3-tick waiver ran out would deny the next hop and cost ~3 ticks.
+            com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 2);
+            if (!chainsHops(index)) {
                 note("landing" + lastIndex, "waiting: hop to point {} not landed yet (standing on point {})",
                         lastIndex, index);
+                return;
             }
-            return;
         }
         if (player.isShiftKeyDown() || client.options.keyShift.isDown()) {
             // A use while sneaking is an etherwarp, not the one-block hop (an etherwarp reposition lets go of its
@@ -406,6 +408,22 @@ final class AutoIceFill {
             LOGGER.debug("[AutoIceFill] point {}: delay tick {} of {}", lastIndex, ticks + 1, cfg.getIceFillDelayTicks());
             ticks++;
         }
+    }
+
+    /** Hops sent ahead of the last landing at most, while {@link #chainsHops} chains them. */
+    private static final int CHAIN_MAX = 4;
+
+    /**
+     * The next hop may go before the last one landed, only with Zero Ping Etherwarp working for Auto Puzzles. Every hop is
+     * aimed from its own path point, and he is never moved here. A section's first tile and Adaptive still wait for the
+     * server, at most {@link #CHAIN_MAX} hops are out, and none goes ahead while the server stalls (two uses in one server
+     * tick are the two-tile move that breaks a section).
+     */
+    private static boolean chainsHops(int standing) {
+        com.killer560.hub.zpew.ZeroPingEtherwarpConfig z = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance();
+        return standing < lastIndex && lastIndex - standing < CHAIN_MAX && z.isActiveHere()
+                && z.worksFor(com.killer560.hub.zpew.ZpewSource.AUTO_PUZZLES)
+                && com.killer560.hub.util.ServerLag.ticksSince(hopLag) == 0;
     }
 
     /**
