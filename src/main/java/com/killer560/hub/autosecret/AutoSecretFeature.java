@@ -1638,6 +1638,9 @@ public final class AutoSecretFeature {
             }
             return goToQuiz(layout, quiz);
         }
+        if (!here && com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther("Quiz") != null) {
+            return false; // a teammate is answering it: Auto Quiz will not click there
+        }
         long left = com.killer560.hub.puzzlesolvers.QuizState.ticksUntilAnswerable();
         // Ice Fill while the first question's long cooldown runs (it is done whatever the estimate: his order).
         if (com.killer560.hub.puzzlesolvers.QuizState.question() == 1

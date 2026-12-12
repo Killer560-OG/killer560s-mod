@@ -2352,6 +2352,10 @@ public final class AutoClearFeature {
      * rooms go on meanwhile - their keys are what opens it.
      */
     private static String quizPutOffReason(DungeonLayout layout, int quiz) {
+        String mate = com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(QUIZ);
+        if (mate != null) {
+            return mate + " is already doing it"; // Auto Quiz will not click there
+        }
         int here = layout.currentRoom();
         if (here < 0 || here == quiz) {
             return null;
@@ -2377,6 +2381,10 @@ public final class AutoClearFeature {
         }
         if (!quizWanted()) {
             endQuiz("Quiz First, Auto Quiz or the Quiz Solver is off");
+            return;
+        }
+        if (com.killer560.hub.autopuzzles.PartyOccupancy.heldByOther(QUIZ) != null) {
+            endQuiz("a teammate was in it first");
             return;
         }
         int here = layout.currentRoom();

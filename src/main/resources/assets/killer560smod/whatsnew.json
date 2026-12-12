@@ -13,7 +13,8 @@
      "AP3 and Blink Charge movement predictions now use your live step height, so they stay right while the Autostep Talisman lets you walk up a full block (off while sneaking).",
      "Trajectories has a new Thrown Items switch (off by default) that shows the flight of a held Snowball or Egg like a pearl, and its arc and landing box now follow the menu theme color until you pick one.",
      "Share Extra Data now sends its random install id and optional name in a way the server's request logs cannot record, and Auto Update only accepts a plain jar file name from a release.",
-     "Auto Ice Fill hops without waiting for each landing when Zero Ping Etherwarp is on and works for Auto Puzzles, about three times faster."
+     "Auto Ice Fill hops without waiting for each landing when Zero Ping Etherwarp is on and works for Auto Puzzles, about three times faster.",
+     "Auto puzzles: Auto Beams now finishes a room that was already partly solved, typing in chat no longer cancels Teleport Maze's chest and exit, and Quiz First leaves a Quiz a teammate is already doing."
     ]
    }
   ]

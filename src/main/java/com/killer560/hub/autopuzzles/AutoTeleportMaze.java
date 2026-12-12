@@ -635,6 +635,8 @@ final class AutoTeleportMaze {
                     && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
                 return;
             }
+            finishStageStartMs = System.currentTimeMillis(); // time behind a screen is not the stage's
+            finishStageLag = com.killer560.hub.util.ServerLag.mark();
             logHeld("finishScreen", "finish stage " + finishStage + " waits - a screen is open ("
                     + McCompat.screen(client).getClass().getSimpleName() + ")");
             return;

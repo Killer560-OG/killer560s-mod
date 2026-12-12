@@ -64,6 +64,7 @@ public final class BeamsSolverFeature {
     private static final List<CandidatePair> CANDIDATES = loadCandidates();
     private static List<ActivePair> activePairs = new ArrayList<>();
     private static RoomEntry lastRoomEntry = null;
+    private static boolean solved;
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzles");
     /** Logging only: last room state and last scan result logged, so a line is written on CHANGE, never per tick. */
@@ -81,6 +82,11 @@ public final class BeamsSolverFeature {
             }
         }
         return out;
+    }
+
+    /** This visit's room reads solved: four pairs joined (by anyone, at any time) or the tab list says so. */
+    public static boolean roomSolved() {
+        return solved;
     }
 
     public static void register() {
@@ -121,6 +127,7 @@ public final class BeamsSolverFeature {
             if (!activePairs.isEmpty()) {
                 activePairs = new ArrayList<>();
             }
+            solved = false;
             com.killer560.hub.util.HighlightSuppression.solving(false);
             lastRoomEntry = null;
             return;
@@ -129,6 +136,7 @@ public final class BeamsSolverFeature {
         if (current != lastRoomEntry) {
             lastRoomEntry = current;
             activePairs = new ArrayList<>();
+            solved = false;
             assigned.clear();
             shownOrder.clear();
             creeperFeet = null;
@@ -185,6 +193,7 @@ public final class BeamsSolverFeature {
             finish();
             return;
         }
+        solved = false;
         com.killer560.hub.util.HighlightSuppression.solving(BeamsSolverConfig.getInstance().isHideOtherHighlights());
         // A pair that is no longer lit is done (or was never lit): free its color for a pair seen later.
         java.util.Set<Integer> live = new java.util.HashSet<>();
@@ -212,6 +221,7 @@ public final class BeamsSolverFeature {
 
     /** The room is solved: nothing drawn, and the other highlights come back. */
     private static void finish() {
+        solved = true;
         activePairs = new ArrayList<>();
         com.killer560.hub.util.HighlightSuppression.solving(false);
     }

@@ -174,7 +174,10 @@ public final class AutoBeams {
             LOGGER.info("[AutoPuzzles] Beams: the solver's list fell {} -> {} - pair {} of 4 solved ({} tick(s) into the"
                     + " visit)", lastPairCount, pairs.size(), solvedPairs + 1, sinceVisit());
         }
-        if (lastPairCount >= 0 && pairs.size() < lastPairCount && ++solvedPairs == 4) {
+        boolean fourth = lastPairCount >= 0 && pairs.size() < lastPairCount && ++solvedPairs == 4;
+        // A pair joined before this run is never seen to drop, so the solver reading the room solved ends it too.
+        if (fourth || solvedPairs < 4 && BeamsSolverFeature.roomSolved()) {
+            solvedPairs = 4;
             LOGGER.info("[AutoPuzzles] Beams: done - four pairs joined after {} tick(s) (melee hits {}, warps {}, AOTV {},"
                     + " shots {})", sinceVisit(), meleeHits, meleeWarps, meleeDashes, meleeShots);
             ModChat.log(AutoPuzzlesFeature.CHAT, ModChat.text("Creeper Beams: "), ModChat.good("done"), ModChat.text("."));

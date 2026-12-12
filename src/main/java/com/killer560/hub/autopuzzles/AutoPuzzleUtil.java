@@ -100,6 +100,9 @@ public final class AutoPuzzleUtil {
 
     /** Whether he holds a movement key himself (the real keyboard, not what an auto set), for the walks that must hand over to him. */
     public static boolean userMoving(Minecraft client) {
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+            return false; // the keys go to the screen: typing in chat is not him moving
+        }
         java.util.Set<String> forced = heldForTest;
         for (net.minecraft.client.KeyMapping m : new net.minecraft.client.KeyMapping[]{client.options.keyUp,
                 client.options.keyDown, client.options.keyLeft, client.options.keyRight, client.options.keyJump}) {
