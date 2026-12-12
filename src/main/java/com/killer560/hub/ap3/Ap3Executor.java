@@ -907,7 +907,7 @@ public final class Ap3Executor {
         }
         lastSelfPos = pos;
         tickReleaseWatch(client, player);
-        if (player.isDeadOrDying() || player.isSpectator()
+        if (player.isDeadOrDying() || player.isSpectator() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)
                 || McCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen) {
             stop("you died");
             applyFallbackKeys(client);

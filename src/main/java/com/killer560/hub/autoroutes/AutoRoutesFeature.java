@@ -1100,6 +1100,15 @@ public final class AutoRoutesFeature {
             gate("no player / level");
             return;
         }
+        // A dungeon ghost (dead until the run revives him) drives nothing: no node arms, a running route stops.
+        if (DungeonState.isInDungeon() && com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)) {
+            hidden = true;
+            gate("inert: you are a ghost");
+            if (RouteExecutor.isRunning()) {
+                RouteExecutor.stop("you died");
+            }
+            return;
+        }
         // Before the route's own tick: what an await counts, and Kill Mimic, which holds the route while it works.
         AwaitEvents.tick(client);
         MimicKiller.tick(client);

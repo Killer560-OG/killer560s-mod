@@ -946,7 +946,7 @@ public final class AutoClearFeature {
             stop("the boss was entered");
             return;
         }
-        if (player.isDeadOrDying()) {
+        if (player.isDeadOrDying() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)) {
             stop("you died");
             return;
         }

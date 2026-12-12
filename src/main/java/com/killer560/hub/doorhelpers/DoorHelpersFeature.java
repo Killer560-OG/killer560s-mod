@@ -86,15 +86,23 @@ public final class DoorHelpersFeature {
         return DungeonModel.isInBoss() ? "in boss" : null;
     }
 
-    /** The reference {@code Dungeon.isDead}: the tab list shows you as DEAD, or hotbar slot 1 is the ghost "Haunt" item. */
+    private static ItemStack lastFirst;
+    private static boolean lastHaunt;
+
+    /** The reference {@code Dungeon.isDead}: the tab list shows you as DEAD, or hotbar slot 1 is the ghost "Haunt" item.
+     *  Route features ask it every tick: the item name is read again only when slot 1 holds a different stack. */
     public static boolean isDead(Minecraft client) {
         if (client.player == null) {
             return true;
         }
-        if (PartyTracker.isDead(client.player.getName().getString())) {
+        if (PartyTracker.isDead(client.player.getGameProfile().name())) {
             return true;
         }
         ItemStack first = client.player.getInventory().getItem(0);
-        return !first.isEmpty() && first.getHoverName().getString().contains("Haunt");
+        if (first != lastFirst) {
+            lastFirst = first;
+            lastHaunt = !first.isEmpty() && first.getHoverName().getString().contains("Haunt");
+        }
+        return lastHaunt;
     }
 }

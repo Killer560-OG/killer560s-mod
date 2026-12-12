@@ -1275,7 +1275,7 @@ public final class AutoSecretFeature {
                 return true;
             }
         }
-        if (client.player.isDeadOrDying()) {
+        if (client.player.isDeadOrDying() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)) {
             stop("you died", true);
             return true;
         }
