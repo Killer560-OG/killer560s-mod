@@ -2,8 +2,12 @@
 
 python tools/whatsnew-add.py "line one" "line two" [--date YYYY-MM-DD] [--summary TEXT] [--section Title]
 Lines go in one section (default "More") of that date's update; a new date is added at the top. Run by the merge train.
+Lines about a Remove-for-2.0 feature are marked removed20 (tools/whatsnew_removed20.py) and stay hidden until 2.0.
 """
-import argparse, datetime, json, pathlib
+import argparse, datetime, json, pathlib, sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import whatsnew_removed20
 
 F = pathlib.Path(__file__).resolve().parent.parent / "src/main/resources/assets/killer560smod/whatsnew.json"
 
@@ -24,7 +28,8 @@ if sec is None:
     sec = {"title": a.section, "blurb": "Changes in this update.", "items": []}
     up["sections"].append(sec)
 for l in a.lines:
-    if l not in sec["items"]:
+    if l not in map(whatsnew_removed20.text, sec["items"]):
         sec["items"].append(l)
+whatsnew_removed20.tag(data)
 F.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 print(f"{a.date}: {len(sec['items'])} line(s) in {a.section}")

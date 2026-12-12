@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.RemoveFor20;
 import org.slf4j.Logger;
 
 import java.io.InputStreamReader;
@@ -17,8 +18,9 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The What's New screen's data: the bundled {@code assets/killer560smod/whatsnew.json}, a list (newest first) of
  * {@code {date, summary, sections:[{title, blurb, items:[text | {text, cheat}]}]}}. Read once, lazily, off the render
- * thread (the screen starts it); an item marked {@code cheat} only shows in a cheat build, and a section left with no
- * items is dropped. {@code tools/whatsnew-add.py} appends a ship's changelog lines.
+ * thread (the screen starts it); an item marked {@code cheat} only shows in a cheat build, one marked {@code removed20}
+ * (a Remove-for-2.0 feature, tools/whatsnew_removed20.py) only while {@link RemoveFor20#ACTIVE}, and a section left
+ * with no items is dropped. {@code tools/whatsnew-add.py} appends a ship's changelog lines.
  */
 public final class WhatsNewData {
 
@@ -58,9 +60,8 @@ public final class WhatsNewData {
                     JsonObject s = se.getAsJsonObject();
                     List<String> items = new ArrayList<>();
                     for (JsonElement ie : s.getAsJsonArray("items")) {
-                        boolean cheat = ie.isJsonObject() && ie.getAsJsonObject().has("cheat")
-                                && ie.getAsJsonObject().get("cheat").getAsBoolean();
-                        if (!cheat || BuildVariant.CHEAT_FEATURES_ENABLED) {
+                        boolean cheat = flag(ie, "cheat");
+                        if ((!cheat || BuildVariant.CHEAT_FEATURES_ENABLED) && (RemoveFor20.ACTIVE || !flag(ie, "removed20"))) {
                             items.add(ie.isJsonObject() ? ie.getAsJsonObject().get("text").getAsString() : ie.getAsString());
                         }
                     }
@@ -76,5 +77,9 @@ public final class WhatsNewData {
             LOGGER.warn("whatsnew.json unreadable: {}", ex.toString());
         }
         return out;
+    }
+
+    private static boolean flag(JsonElement item, String name) {
+        return item.isJsonObject() && item.getAsJsonObject().has(name) && item.getAsJsonObject().get(name).getAsBoolean();
     }
 }

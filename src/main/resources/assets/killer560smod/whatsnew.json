@@ -15,7 +15,8 @@
      "Share Extra Data now sends its random install id and optional name in a way the server's request logs cannot record, and Auto Update only accepts a plain jar file name from a release.",
      "Auto Ice Fill hops without waiting for each landing when Zero Ping Etherwarp is on and works for Auto Puzzles, about three times faster.",
      "Auto puzzles: Auto Beams now finishes a room that was already partly solved, typing in chat no longer cancels Teleport Maze's chest and exit, and Quiz First leaves a Quiz a teammate is already doing.",
-     "Auto Update now installs only releases signed by the mod author."
+     "Auto Update now installs only releases signed by the mod author.",
+     "What's New no longer lists the history of features that are removed until 2.0."
     ]
    }
   ]
@@ -56,7 +57,10 @@
      "Under the hood: Descriptions and Correction Alarm are now optional modules for jars built from a pick of modules; Auto Update stays in every jar. Nothing changes in a full jar.",
      "With Fingerprint Scramble on, the mod's own humanized look turns (Simon Says Rotate mode and the eased aim turns) are now rounded to the fake mouse sensitivity step like your real mouse turns; snap turns and No Rotate are unchanged.",
      "New Item Compare card in Items (off by default): hover armor or a weapon and its tooltip adds each stat's difference from the piece you wear in that slot or the item in your hand, green for more and red for less, with a one-line verdict.",
-     "Mining, Foraging, the Garden Plot Menu and Farming are taken out of the mod until after the 2.0 release; your settings files stay as they are and the features return afterwards.",
+     {
+      "text": "Mining, Foraging, the Garden Plot Menu and Farming are taken out of the mod until after the 2.0 release; your settings files stay as they are and the features return afterwards.",
+      "removed20": true
+     },
      "Multi Warp: after the server answers fewer warps than a burst sent, the next burst is one warp narrower and six clean full bursts bring it back. Etherwarp Overlay: new Steady Landing Check and Explain Missed Landing switches (off by default)",
      "Auto Routes, Auto Secret and Auto Clear no longer count a chest, lever or skull click as a secret when the server never shows it took (chest not opened, lever not flipped, skull still there): the click is taken back from the run, the map count and the chest rule after about 3 seconds",
      "The features text no longer carries internal build notes, dates or who asked for a change, so the website feature cards read cleanly.",
@@ -657,7 +661,10 @@
      "Dungeons Autopilot with Blood First now waits for a cleared room's key even when the room was cleared so fast that the map had not yet shown the door the key opens, instead of planning another room first.",
      "Slot Binds: several slots can now be bound to the same slot (for example three inventory slots to hotbar slot 1). Setup is quicker: hold the bind key and click a slot, then click each slot to link with it (click a linked slot to unlink it); every bind is drawn while you set up, and Clear All Binds removes them all after a confirming click. Cheat build: the Inventory Sorter screen has a Slot Binds editor (the Slot Binds button, or /invsort binds) that shows and edits the same binds.",
      "Auto Routes: etherwarps now chain one a tick whatever your ping, with or without Zero Ping Etherwarp, and the saved warps inside a path pair chain too (each used to wait for the last one's landing first); a server correction mid-chain is reported and the route flies on from where the server put you.",
-     "New Garden Plot Menu (Items, off by default): with your inventory open in the Garden, a 5x5 grid of your plots with the Barn in the middle sits beside it, and a click on a plot teleports you there.",
+     {
+      "text": "New Garden Plot Menu (Items, off by default): with your inventory open in the Garden, a 5x5 grid of your plots with the Barn in the middle sits beside it, and a click on a plot teleports you there.",
+      "removed20": true
+     },
      "Dungeons Autopilot: the Progress HUD lists every room and puzzle still planned, those behind shut wither doors too, and counts the doors in its time left; when the Quiz shows on the map during Ice Fill it finishes the section it is on, opens the Quiz, then comes back for the rest of Ice Fill; a known puzzle behind a wither door is opened early when a key is held; it no longer goes back to the Quiz long before the next question opens: right after a room's route it can still clear a room meanwhile, and when no room's route fits the wait it does the one that comes back least late instead of standing at the Quiz; in a Quiz countdown with no key held it picks up a Wither Key lying in reach, so a later countdown can open a wither door",
      "Auto Routes: a boom node whose blast changed nothing while cracked brick it is meant to break still stands is now sent again (at most twice, 16 ticks apart) instead of the route moving on and waiting at a later node for the wall",
      "Auto Clear no longer stands still about two seconds in a long room before it goes looking for mobs it cannot see yet: when part of the room was never in sight it starts moving after a quarter second.",
@@ -781,21 +788,39 @@
  },
  {
   "date": "2026-11-25",
-  "summary": "Highlight Optimal Blocks: every box is now a log you can act",
+  "summary": "Profile Viewer SkyBlockPV styles: the profile list now looks",
   "sections": [
    {
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Highlight Optimal Blocks: every box is now a log you can actually hit, touching air and in reach from the ground around the tree (no more branch tips or buried logs; a log nothing on the ground can reach is drawn dim), and once you break a log it shows the best logs on every nearby tree of that kind until you break another kind or leave the island.",
-     "Regenerating Trees now stops marking a tree the moment its last log is back, instead of lingering after it is fully regrown.",
+     {
+      "text": "Highlight Optimal Blocks: every box is now a log you can actually hit, touching air and in reach from the ground around the tree (no more branch tips or buried logs; a log nothing on the ground can reach is drawn dim), and once you break a log it shows the best logs on every nearby tree of that kind until you break another kind or leave the island.",
+      "removed20": true
+     },
+     {
+      "text": "Regenerating Trees now stops marking a tree the moment its last log is back, instead of lingering after it is fully regrown.",
+      "removed20": true
+     },
      "Profile Viewer SkyBlockPV styles: the profile list now looks like the original's dark buttons, and the Net Worth hover lists its sources under the original's category names in its order.",
      "The Text Shadow and Background settings of the dungeon timer HUDs no longer cost any frame time while you play.",
-     "Invisibug Highlight: the box now goes the moment you catch the bug, a new bug is boxed after 3 particles (half a second) instead of 7, and the new Remembered Spots setting (on by default) marks every spot an Invisibug was found at with a ring and a post, so you can walk to one that is too far away for its particles to reach you; a bug at a remembered spot is boxed from its first particle.",
-     "Beacon Tuner Auto Tune is now far faster than tuning by hand: it starts as soon as the beacon's colors and speeds are read, pauses your pane for exactly as long as it needs (or catches up at Speed 5) so both step together, no longer mixes up your two panes after a pause or re-turns Pitch, and no longer waits when both beacon beats step together",
+     {
+      "text": "Invisibug Highlight: the box now goes the moment you catch the bug, a new bug is boxed after 3 particles (half a second) instead of 7, and the new Remembered Spots setting (on by default) marks every spot an Invisibug was found at with a ring and a post, so you can walk to one that is too far away for its particles to reach you; a bug at a remembered spot is boxed from its first particle.",
+      "removed20": true
+     },
+     {
+      "text": "Beacon Tuner Auto Tune is now far faster than tuning by hand: it starts as soon as the beacon's colors and speeds are read, pauses your pane for exactly as long as it needs (or catches up at Speed 5) so both step together, no longer mixes up your two panes after a pause or re-turns Pitch, and no longer waits when both beacon beats step together",
+      "removed20": true
+     },
      "Auto Clear: after a Wither Impact that leaves only mobs an etherwarp reaches, the next warp now goes the same tick the kill is seen instead of one or two ticks later (about 8% faster room clears in the dungeon sim)",
-     "Beacon Ready Alert has two new settings: Keep Showing Until Tuned (a Beacon Ready line stays on your HUD until you tune the beacon instead of a title that fades) and Cooldown HUD (counts down to the next time you can tune it). Both are off by default and the line can be moved in the HUD editor.",
-     "Beacon Ready Alert's HUD line now actually appears on screen (it was missing from the HUD draw list).",
+     {
+      "text": "Beacon Ready Alert has two new settings: Keep Showing Until Tuned (a Beacon Ready line stays on your HUD until you tune the beacon instead of a title that fades) and Cooldown HUD (counts down to the next time you can tune it). Both are off by default and the line can be moved in the HUD editor.",
+      "removed20": true
+     },
+     {
+      "text": "Beacon Ready Alert's HUD line now actually appears on screen (it was missing from the HUD draw list).",
+      "removed20": true
+     },
      "Auto Clear: a path warp no longer draws an anticheat flag when your own right click on a block lands in the same tick; the warp waits one tick and goes right after your click.",
      "Profile Viewer: the Classic style's island panorama pictures are now available to download on demand (they are fetched for the island you are viewing and checked before use).",
      "Compactor Preview now previews only the Personal Deletor (no compactor shows a preview any more), and How Lucky Are You counts Looting from a held axe or fishing rod.",
@@ -809,8 +834,14 @@
      "Testkit: new case 1125-autoharp-campfire plays a full 197-note Melody's Harp song with rests and same-column repeats at a 100 ms round trip and needs every note.",
      "Chest Value: when the list is longer than the panel shows, scroll the mouse wheel over the panel to move through the items (the last line says how many are below and above), and the Reset Position button is gone from its tab.",
      "Etherwarp Overlay: the box now goes through the same blocks the server's etherwarp goes through, including big dripleaf stems (the hanging vines on Galatea's mangrove trees) and candles, which used to stop it although the warp went past them.",
-     "Beacon Ready Alert: new Color setting for the title and HUD line (Auto follows the menu theme; right click puts it back to Auto).",
-     "Invisibug Highlight: a new Tracer Line option draws a line to the nearest Invisibug that has been found, and when none is found it leads you through the remembered spots you have not checked yet. Remembered spots are now a flat circle where bugs spawn instead of a ring with a post, and sightings a few blocks apart are one spot with a larger circle instead of many circles.",
+     {
+      "text": "Beacon Ready Alert: new Color setting for the title and HUD line (Auto follows the menu theme; right click puts it back to Auto).",
+      "removed20": true
+     },
+     {
+      "text": "Invisibug Highlight: a new Tracer Line option draws a line to the nearest Invisibug that has been found, and when none is found it leads you through the remembered spots you have not checked yet. Remembered spots are now a flat circle where bugs spawn instead of a ring with a post, and sightings a few blocks apart are one spot with a larger circle instead of many circles.",
+      "removed20": true
+     },
      "Testing only: the Auto Routes warp-after-click test now expects the warp three ticks after firing, which the sneak-age rule requires.",
      "Auto Routes: a warp that cannot go from where you stand no longer freezes you - a movement key takes over and stops the route, and a left click really sends the warp instead of hitting a block",
      "Chest Value now also works in a minion's menu: it totals the items in the minion's storage, the coins its hopper holds and the fuel, hopper, upgrades and skin in its slots, shows how much the minion has generated, and lists the minion's Craft Cost from tier I up to its tier apart from the total (new Minions switch in the Chest Value tab, on by default).",
@@ -819,10 +850,19 @@
      "Dungeon Mob Highlight: a plain mob standing next to a starred one that just died is no longer highlighted (or targeted by Auto Clear) as starred, and a mob with its own plain name tag is never taken for a starred one",
      "Menu search: a result row's on/off switch now matches the feature's real state after a setting changes by keybind, command or profile, and pressing it flips the setting you see.",
      "Blood Camp: the Mobs Left HUD reads the right number on a real Watcher bar (it read one high on many steps, an F7 camp now starts at 15), with Never Miss a click that did no damage is clicked again at your weapon's pace, and a mob of the next run is no longer taken for a blood mob of the last one.",
-     "Regenerating Trees: the marks now also cover the leaves a chopped tree leaves behind, not only the logs.",
-     "Beacon Ready Alert: the beacon timer is no longer a draggable HUD element. The cooldown (now the Cooldown Timer setting, counting down every second) and the Beacon Ready line are text drawn over the beacon block itself, in the Color you picked, shown only where the beacon is loaded.",
+     {
+      "text": "Regenerating Trees: the marks now also cover the leaves a chopped tree leaves behind, not only the logs.",
+      "removed20": true
+     },
+     {
+      "text": "Beacon Ready Alert: the beacon timer is no longer a draggable HUD element. The cooldown (now the Cooldown Timer setting, counting down every second) and the Beacon Ready line are text drawn over the beacon block itself, in the Color you picked, shown only where the beacon is loaded.",
+      "removed20": true
+     },
      "Auto Clear no longer turns or swaps to the Hyperion in the tick your own right click goes out, which on GrimAC servers could make the Hyperion vanish from your hotbar and stop the clear; if the weapon briefly leaves the hotbar it now waits up to half a second for it instead of stopping. A walk no longer starts its keys in the tick a teleport lands (no more GrimAC Simulation flag after a Wither Impact).",
-     "Beacon Tuner: Auto Tune now lines your pane up so it steps on the same tick as the beacon's, not just in the same slot (a pane stepping a few ticks behind is paused for the rest of the lap), and on a slow beacon it runs your pane at Speed 5 to catch up whenever that is quicker than waiting for the loop to come around; it tells your two panes apart when they share a color, never clicks a button again before the server has answered the last click, and says done whichever button finished the tune.",
+     {
+      "text": "Beacon Tuner: Auto Tune now lines your pane up so it steps on the same tick as the beacon's, not just in the same slot (a pane stepping a few ticks behind is paused for the rest of the lap), and on a slow beacon it runs your pane at Speed 5 to catch up whenever that is quicker than waiting for the loop to come around; it tells your two panes apart when they share a color, never clicks a button again before the server has answered the last click, and says done whichever button finished the tune.",
+      "removed20": true
+     },
      "Interactive Map, Autopilot and Auto Clear: a warp sent two ticks after the sneak is now aimed so it lands on its planned block from the standing eye too when such a look exists, so it no longer lands a block past its aim and sends the warps behind it from the wrong spot.",
      "Secret Aura now clicks a room's last chest as soon as it is in reach while Auto Secret holds its warp out, instead of about 10 ticks later on the last tick of the wait.",
      "Fast Align no longer draws an anticheat flag when its last step would be too small for the game to send, and an approach steer is no longer used where its path has no floor under it, so the align no longer walks off a ledge.",
@@ -834,27 +874,45 @@
  },
  {
   "date": "2026-11-24",
-  "summary": "Beacon Tuner: it now reads the Moonglade Beacon's real Tune ",
+  "summary": "Dungeon sim: a new floor no longer shows chunks of the floor",
   "sections": [
    {
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Beacon Tuner: it now reads the Moonglade Beacon's real Tune Frequency and Upgrade Signal Strength menus and outlines the Color, Speed and Pitch clicks your beat still needs, and tells you whether it is in step (Foraging, off by default, display only).",
-     "Beacon Tuner (cheat build only): a new Auto Tune switch, off by default with a Click Delay setting, clicks your Color, Speed and Pitch buttons in the Moonglade Beacon's Tune Frequency and Upgrade Signal Strength menus to match the beacon's beat and uses Pause to put your pane in the same slot as the beacon's, so the tune finishes by itself.",
+     {
+      "text": "Beacon Tuner: it now reads the Moonglade Beacon's real Tune Frequency and Upgrade Signal Strength menus and outlines the Color, Speed and Pitch clicks your beat still needs, and tells you whether it is in step (Foraging, off by default, display only).",
+      "removed20": true
+     },
+     {
+      "text": "Beacon Tuner (cheat build only): a new Auto Tune switch, off by default with a Click Delay setting, clicks your Color, Speed and Pitch buttons in the Moonglade Beacon's Tune Frequency and Upgrade Signal Strength menus to match the beacon's beat and uses Pause to put your pane in the same slot as the beacon's, so the tune finishes by itself.",
+      "removed20": true
+     },
      "Dungeon sim: a new floor no longer shows chunks of the floor before it, so Room Prediction no longer rules out the right room early in a floor.",
-     "Regenerating Trees now draws a tree only once it starts regenerating (its first chopped log coming back), not the moment you break a block of it.",
-     "Regenerating Trees now outlines a log you break yourself and clears a box when the log comes back as chunk data instead of a block update.",
+     {
+      "text": "Regenerating Trees now draws a tree only once it starts regenerating (its first chopped log coming back), not the moment you break a block of it.",
+      "removed20": true
+     },
+     {
+      "text": "Regenerating Trees now outlines a log you break yourself and clears a box when the log comes back as chunk data instead of a block update.",
+      "removed20": true
+     },
      "Auto Clear: it now remembers how long each room really took to clear and, once a room has been cleared 3 times, uses that time for the clear-time estimate and for Dungeons Autopilot's choice of what to do next, instead of one 12 second guess for every room (new Learned Room Costs switch, on by default, cheat build).",
      "Custom Scoreboard: the Copper and Sowdust lines now read the Garden's tab list even when the sidebar has no such line (the tab shows them indented), accept symbols before the label and abbreviated values, show whenever a source has a value, keep the last value while you stay in the Garden, and count a Garden named only by the sidebar. Bug reports list the last Copper read with its time and island.",
      "Croesus: new Reroll Advice switch (off by default) writes under the Reroll Chest button whether a fresh chest of this floor is worth more than the one on screen once the Kismet Feather is paid, from the average and median of the chests you claimed, and says so when there are fewer than 10 claims; the cheat build's Auto Croesus can reroll by that verdict instead of its fixed Reroll Below.",
-     "Foraging: every foraging feature (Agatha Contest Overlay, Beacon Ready Alert, Beeheemoth Highlight, Invisibug Highlight, Regenerating Trees, Tree Gift Messages) has its own card with its switch in the Foraging category. Invisibug Highlight no longer has a range setting and marks every Invisibug, and a box now goes away a fraction of a second after its Invisibug's particles stop, so it no longer hangs around after you kill it.",
+     {
+      "text": "Foraging: every foraging feature (Agatha Contest Overlay, Beacon Ready Alert, Beeheemoth Highlight, Invisibug Highlight, Regenerating Trees, Tree Gift Messages) has its own card with its switch in the Foraging category. Invisibug Highlight no longer has a range setting and marks every Invisibug, and a box now goes away a fraction of a second after its Invisibug's particles stop, so it no longer hangs around after you kill it.",
+      "removed20": true
+     },
      "Kit Check (Dungeon, off by default): when the dungeon countdown starts it checks your inventory against the minimums you set (Spirit Leaps, Superboom TNT, Decoys, arrows, and a God Potion or Booster Cookie from the tab list) and shows one title and one chat line naming what is short. It only looks and never clicks or equips anything.",
      "Settings: every puzzle solver (Boulder, Quiz, Weirdos, Ice Path, Water Board, Blaze, Tic Tac Toe, Creeper Beams) now has color rows for what it draws and all solvers a Solver Highlight Line Width slider; new rows for Inventory Search Highlight Color, Storage Search Chest ESP Color (follows the menu theme until you pick one), Cape pattern colors in Make Your Own, Etherwarp Waypoints show distance and line width, Secret Waypoints and Wither Doors line width, and Trajectories Arc Color. Nothing changes until you change a row.",
      "Auto Leap: the four P3 leap rows are now named for the leap they make (S1 to S2, S2 to S3, S3 to S4 and S4 to Core) and there is a new first row, I3 Leap. While section 1 is active and you stand in section 3, a Fast Leap click goes to I3 Leap's target instead of S3 to S4's, and with the P3 leap on Auto you leap to it by yourself the moment you complete the section 3 device. Once section 1 is finished it never applies. I3 Leap starts as None, so nothing changes until you pick someone; your saved picks keep working.",
      "Chat Hider has a box for your own words or lines to hide; Dungeon Alerts has a sound switch for each alert; the Mask Invincibility timers can play a sound when a mask pops; the Terracotta Timer has a text size slider and can show ticks; and the dungeon timer HUDs each have Text Shadow and Background switches.",
      "Profit Trackers (/profit) has a new Best Floor To Farm card: coins per hour for each floor from your own runs and Croesus claims, with your time between runs counted and \"not enough data yet\" for a floor with fewer than 3 claimed runs.",
-     "Foraging: new Sweep Overlay card outlines the logs your next swing on a Galatea tree will fell, and new Highlight Optimal Blocks card boxes the log whose swing fells the most.",
+     {
+      "text": "Foraging: new Sweep Overlay card outlines the logs your next swing on a Galatea tree will fell, and new Highlight Optimal Blocks card boxes the log whose swing fells the most.",
+      "removed20": true
+     },
      "Auto E-Table now waits until the stakes menu has finished loading before it picks a stake, and writes one line to the log with the state of every stake and why it picked the one it did.",
      "Death Patterns: a new Dungeons card keeps your own deaths (floor, where, cause, class, time into the run) and shows where and to what you keep dying over your last 20 runs of a floor, with a one-line reminder at a repeated one (off by default).",
      "Send Melody Progress lines now go to party chat the moment a row is done, not after the terminal closes. The Melody progress message can now be customized.",
@@ -864,10 +922,19 @@
      "Fast/Auto Leap: a leap whose Spirit Leap is not in your hand now swaps to it and opens its menu in the same tick, and every automatic leap clicks your target's head in the first tick its menu is there, one tick sooner than before: the Crystal leap now clicks 2 ticks after your pickup line (it was 3, and 5 when it had to swap), and with the leap menu already open it clicks the head in the next tick.",
      "Dungeon Sim (cheat build): with mobs on, rooms you load on their own are timed from the end of loading to the last starred mob dying, your best and average time per room is kept, and Route Practice has a new Weak Rooms set that steps through your five slowest rooms (it turns mobs on); a Room Drill Timer shows the time.",
      "Queue Leap tests now check the wire is split into client ticks before every tick check.",
-     "Regenerating Trees now highlights only the logs that are still standing in a tree you are chopping, not the ones that are coming back, and has a Style setting: Fill, Fill + Outline, Outline or Recolor Block.",
+     {
+      "text": "Regenerating Trees now highlights only the logs that are still standing in a tree you are chopping, not the ones that are coming back, and has a Style setting: Fill, Fill + Outline, Outline or Recolor Block.",
+      "removed20": true
+     },
      "Applying a profile no longer treats the Death Patterns record file as a setting.",
-     "Foraging: Highlight Optimal Blocks now shows the whole plan from the start: every log you should hit to fell the tree in the fewest swings is boxed at once, the next one to hit also filled, and each box goes when its log is gone.",
-     "Beacon Tuner: no more text over the tuning menus, only the button outlines; the two beacon beats of a Signal Strength upgrade are told apart even when they share a color, and so are yours; Auto Tune pauses and unpauses on the right steps (Pause holds a beat's step timer) and keeps its Click Delay through lag",
+     {
+      "text": "Foraging: Highlight Optimal Blocks now shows the whole plan from the start: every log you should hit to fell the tree in the fewest swings is boxed at once, the next one to hit also filled, and each box goes when its log is gone.",
+      "removed20": true
+     },
+     {
+      "text": "Beacon Tuner: no more text over the tuning menus, only the button outlines; the two beacon beats of a Signal Strength upgrade are told apart even when they share a color, and so are yours; Auto Tune pauses and unpauses on the right steps (Pause holds a beat's step timer) and keeps its Click Delay through lag",
+      "removed20": true
+     },
      "Auto Clear: the check that keeps it out of a dead-end pocket now runs a couple of milliseconds a tick instead of stalling one frame, with the same decisions",
      "Auto Melody's Harp (cheat build only) no longer clicks notes a row early when your ping reads higher than the time the server really takes to answer your clicks, which lost notes during lag spikes.",
      "Profile Viewer styles: NEU Classic's frame and Basic Info now match the original (its tab order, icons and colored tab names, the profile name in teal with the gamemode icon, recent players as head tabs on the right edge, the name box under the panel, weights and net worth over the player, the SkyBlock level block and the 2 x 8 skill and slayer grid with its bars and hovers); the SkyBlockPV styles' main page starts 10 px down, adds K/D and an Essence section, and its lines and chips show their hovers.",
@@ -899,7 +966,10 @@
      "Dungeon sim: a key room that is not yet shown on the map is now judged insta cleared at the moment its wither door is clicked, not when the door blocks go, as Hypixel does.",
      "Auto Clear: with Blood Rush Split off, Full Clear now takes the rooms in the order that walks the fewest map tiles instead of always doing the rooms off the blood rush first (about 3% fewer ticks on the test floors). Blood Rush Split is unchanged.",
      "Auto Sell: new Keep 50% Skeleton Master Chestplates switch (on by default) stops Auto Sell from selling a Skeleton Master Chestplate that has the maximum 50% base stat boost.",
-     "Beacon Ready Alert: a title and a pling tell you when your foraging beacon can be tuned again (Misc, off by default).",
+     {
+      "text": "Beacon Ready Alert: a title and a pling tell you when your foraging beacon can be tuned again (Misc, off by default).",
+      "removed20": true
+     },
      "Auto Reclaim: the Reclaim Inventory button and Pull And Reclaim now also reclaim armor pieces that carry Boosters (such as Fig armor), which they reported as nothing to reclaim; the stop line now says which kinds it knows.",
      "Dungeon Sim map designer: Play now refuses a drawn or generated map with a room that no door path reaches from the Entrance (such as four rooms that touch only through a puzzle in the middle of a cross), and says so in the status line.",
      "Dungeons Autopilot: the estimate of how long clearing a room takes is now a running mean over the whole session instead of an average of the last two or three rooms, so room order is no longer ranked on a swinging figure",
@@ -922,7 +992,10 @@
      "Auto Anvil now also combines Karma, Petalfall, Bug Blender, Feast, Lapidary, Respite and Smarty Pants books, which it used to skip, and tells you in chat which book types it left alone because it has no rule for them.",
      "Simon Says no longer says the device broke after a teammate finishes it while you were just watching.",
      "Reclaim Inventory now finds every item you can reclaim Boosters from, not only armor.",
-     "Invisibug Highlight: a new Galatea setting (off by default) boxes where each Invisibug is, found from the one circling particle it gives off, and drops the box 2 seconds after the particles stop.",
+     {
+      "text": "Invisibug Highlight: a new Galatea setting (off by default) boxes where each Invisibug is, found from the one circling particle it gives off, and drops the box 2 seconds after the particles stop.",
+      "removed20": true
+     },
      "Auto Terminals Melody: the lookahead no longer sends clicks the server ignores when Hypixel shows the next row late, and the false 2.5 s 'pacing dropped' stall note is gone.",
      "Auto Clear: a starred mob whose name tag trails behind it (fast mobs such as the Speedy Skeleton Soldier) is now recognized as starred, instead of Auto Clear teleporting around the room looking for a mob that stands next to you.",
      "Item Protect: a protected item can now be put in the anvil to upgrade it; it is still blocked from being the sacrificed item.",
@@ -931,7 +1004,10 @@
      "Leap Order: applying a profile no longer puts an old copy of your picks, pins and run memory back (it read as a changed party and reset the classes mid-run), a class you set on a player now stays until you change it (a tab-list class change no longer clears it or shows the reset notice), and each player's Class button is now a drop-down where you pick Auto or a class directly.",
      "Auto Anvil now also combines Gravity, Prismatic, Stealth (up to V) and the four Vitality books (up to X).",
      "Blood Camp: the party message of ticks lost is no longer sent as yours when you are not the Mage and only stood in the room; a non-Mage who kills at least 3 blood mobs himself still counts as camping.",
-     "Foraging: new Regenerating Trees card outlines the logs of a chopped Galatea tree until the game puts them back, about 30 to 50 seconds later.",
+     {
+      "text": "Foraging: new Regenerating Trees card outlines the logs of a chopped Galatea tree until the game puts them back, about 30 to 50 seconds later.",
+      "removed20": true
+     },
      "Auto Trap: editing the built-in New Trap or Old Trap route with the node editor, undo or the Dungeon Breaker block pick now starts your own route from a copy of it and saves your change, like adding or deleting a node already does.",
      "Auto Clear: it no longer warps into a closed-off pocket it cannot get back out of (it picks another spot or skips that mob), and between Quiz questions it finishes what it started before going back instead of sometimes returning early. |"
     ]
@@ -940,16 +1016,25 @@
  },
  {
   "date": "2026-11-22",
-  "summary": "Corpse Locator works again in Mineshafts: an ordinary armor ",
+  "summary": "Lever Aura flicks again while the server keeps teleporting y",
   "sections": [
    {
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Corpse Locator works again in Mineshafts: an ordinary armor stand nearby no longer switched it (and the Mineshaft HUD and detection) off for the session. New cheat-build Corpse Scan finds every loaded Frozen Corpse at any distance, and \"You've already looted this corpse!\" now marks that corpse looted.",
-     "Mining no longer freezes the game for a moment on island changes (Dark Stone redrew the whole block texture atlas twice), a rare drop message no longer stalls the game while Luck rebuilt every row",
+     {
+      "text": "Corpse Locator works again in Mineshafts: an ordinary armor stand nearby no longer switched it (and the Mineshaft HUD and detection) off for the session. New cheat-build Corpse Scan finds every loaded Frozen Corpse at any distance, and \"You've already looted this corpse!\" now marks that corpse looted.",
+      "removed20": true
+     },
+     {
+      "text": "Mining no longer freezes the game for a moment on island changes (Dark Stone redrew the whole block texture atlas twice), a rare drop message no longer stalls the game while Luck rebuilt every row",
+      "removed20": true
+     },
      "Lever Aura flicks again while the server keeps teleporting you (a teleport every tick no longer holds every flick back).",
-     "Corpse Locator now boxes a Frozen Corpse only once it has been in your line of sight; after that it stays marked through walls. The cheat build's Corpse Scan still finds every loaded corpse.",
+     {
+      "text": "Corpse Locator now boxes a Frozen Corpse only once it has been in your line of sight; after that it stays marked through walls. The cheat build's Corpse Scan still finds every loaded corpse.",
+      "removed20": true
+     },
      "Auto Correct now fixes a mistyped /warp destination against every Fast Travel destination, and completes a cut-off one like /warp bas to /warp base when exactly one destination fits.",
      "Auto Routes: a secret bat that was already standing there when a node began waiting (or that spawned far off and was then walked up to) now counts toward the node's secret await, so the route no longer stalls on it",
      "Auto Trap: New Trap and Old Trap have bundled Just Cleared routes and the mode defaults to Just Cleared (Full Trap only with your own capture), and a start-node warp into a trap room now lands on the route's start block instead of firing from the trap's doorway and being refused (\"You cannot use abilities in this room!\").",
@@ -1165,7 +1250,10 @@
      "none (test fix: the luck cases turn on the default-off RNG Meter and Experiments tracker; mod unchanged, lesson only)",
      "Deployable range spheres and circles (Mining) now stay put: each deployable keeps the spot it was first seen at instead of following its bobbing label, so the sphere no longer shifts and flickers.",
      "New Chat Channel Indicator (off by default, Chat category): a line just above the chat input, \"Chat: Party (5 members)\", names the Hypixel chat channel your next message goes to (All, Party, Guild, Officer, Skyblock Co-op or a private conversation), with Show Member Count and Use Hypixel Colors settings.",
-     "Mining HUDs: the Fiesta Flask timer now counts down every second between tab reads and ends when the tab drops it or reads zero, and a mining ability you are using shows Active until it ends, then its cooldown.",
+     {
+      "text": "Mining HUDs: the Fiesta Flask timer now counts down every second between tab reads and ends when the tab drops it or reads zero, and a mining ability you are using shows Active until it ends, then its cooldown.",
+      "removed20": true
+     },
      "Auto Terminals (cheat) has a new Mode setting: Normal keeps paced clicks with Burst Finish, Burst sends every click in bursts of up to Max Clicks Per Burst with a Delay Between Bursts.",
      "Dungeon sim: InfiniLeap and Spirit Leap open the leap menu and teleport to a teammate, a new Sim Teammates setting places up to four standing teammates, Sim Class and Class Level settings pick Healer, Mage, Berserk, Archer or Tank with their Drop Stack and Drop abilities, and Bonzo's Mask and Spirit Mask save you from a lethal hit with 3 seconds of invulnerability while a fishing rod swaps your pet between Phoenix and Golden Dragon",
      "Auto Terminals Burst mode now keeps bursts at least 75 ms apart even at a delay of 0, so a late server tick no longer takes two bursts at once.",
@@ -1174,12 +1262,18 @@
      "Lever Aura and other block-clicking automation no longer draw an anticheat flag when a teleport arrives right as they click",
      "Blood Rush Helper and the Dungeon Sim now use one shared set of spawn boxes for every room it covers (our own boxes only for the one room it lacks); spawn learning, its switches and the learned-spots file are gone. NOTE for achype-1117: BloodRushSpots is deleted; read spots from BloodRushData.worldBoxes(room, frame) (AABB per box; old knownSpots point = ((minX+maxX)/2, minY, (minZ+maxZ)/2)) or BloodRushData.boxes(room) (room-relative).",
      "Magic Find now raises every mob and slayer drop in How Lucky Are You (cap 500), Looting no longer changes its odds, Special accessories give no Magical Power in the Accessory Advisor, and the Rift Prism counts as a normal accessory.",
-     "Powder mining Treasure Chest highlight now works only in the Crystal Hollows.",
+     {
+      "text": "Powder mining Treasure Chest highlight now works only in the Crystal Hollows.",
+      "removed20": true
+     },
      "RNG Meter's Superpairs list now matches the in-game Experimentation Table: ten enchantment books added, and Drain and Woodsplitter books are priced under their Bazaar names.",
      "Profile Viewer: the Rift Accessory Bag is now a view of the Rift page, accessory Sort cycles Rarity, Alphabetical and Missing First, missing accessories sit among the owned ones, and an accessory marked Enabled: Off shows as Disabled.",
      "AP3 (cheat): Align stops you within a tick of entering the block, waits your dig a tick while it steers, and keeps the frozen view through a server teleport; Fast Align after a Spirit Leap into its block stops you 4-5 ticks after the landing tick (it used to give up on the fast plan and fall back to the regular align)",
      "Swap Accounts: a new Sort button (Default, Name A-Z, Name Z-A, Recently Played, Most Playtime) and a Proxy filter (All, With Proxy, No Proxy) sit next to the search box and are remembered; the Playing as badge now grows to fit any name instead of cutting it, and so does the Swap Accounts button on the plain title screen.",
-     "Fiesta Flask Timer counts down by the second from the moment you drink and never pauses, snapping to the server's time whenever the tab list shows it; Mana Bar: Maniac Miner keeps draining for up to 50 seconds (was 35) and still stops at once on its end line."
+     {
+      "text": "Fiesta Flask Timer counts down by the second from the moment you drink and never pauses, snapping to the server's time whenever the tab list shows it; Mana Bar: Maniac Miner keeps draining for up to 50 seconds (was 35) and still stops at once on its end line.",
+      "removed20": true
+     }
     ]
    }
   ]
@@ -1215,7 +1309,10 @@
      "Blink Charge keeps its bank through teleports with no anticheat flags: a teleport sends its waiting answers and confirm at once (no more ~1 s teleport holds), warps in quick succession keep what the server covers, a second press joins a waiting shot, and Hypixel key releases fire within 50 ms; a mob teleported back near you while answers are held is held too, so hitting it during a delayed shot no longer flags; the lag threshold remembers your connection across Charge on and off",
      "AP3: a walk or run node crossed during an align no longer takes over from the node you stand on when the align ends",
      "Blood Rush Helper now shows the same boxes and role split as other mods that use the shared Blood Rush table, and reads party role claims in the shared chat format; rooms the table lacks keep our learned spots.",
-     "New Fiesta Flask Timer (Mining, off by default): a movable HUD line counting down your Fiesta Flask effect, with an expiry alert and an optional warning before it ends",
+     {
+      "text": "New Fiesta Flask Timer (Mining, off by default): a movable HUD line counting down your Fiesta Flask effect, with an expiry alert and an optional warning before it ends",
+      "removed20": true
+     },
      "Auto i4: new Terror Aim (default on) - with 2+ Terror Armor pieces at 10 Hydra Strike stacks your Machine Gun Shortbow's wider spread is aimed to cover more targets (the Terminator's usual aim already covers the row); Auto i4 also no longer shoots in the same tick as your own attack or hotbar key.",
      "Dungeon features keep working when you leave and rejoin the same run mid-dungeon (map, collected secrets, splits, score, run timer, puzzles, boss phase, Blood Camp timer and stats, Blood Rush Helper, Leap Counter)",
      "Dungeon sim: /wd opens the wardrobe, /stats, /eq and /equipment open Your Equipment and Stats where a click on a mask or helmet in your inventory swaps it with the one you wear, the wardrobe lists only armor sets, Terror and Thermodynamic armor are the real pieces in their real dyes, and /tpto i4 and /tpto sharpshooter take you to the section 4 device",
@@ -1224,7 +1321,10 @@
      "AP3: a run node walking into an align whose point is past a drop no longer aims off the platform at it, so the align starts at the edge and settles as close as is safe again.",
      "Enchanted book slot text now abbreviates Drain, Pyroclasm, Woodsplitter, Gravity and Dragon Tracer by the name shown, not the old internal name (Drain was SY, now DR).",
      "Collection Tracker: the per-hour rate now follows how fast you are gaining right now (a recent window, the Only Recent seconds or 5 minutes) instead of the whole session average and reads 0/h after an idle window; gains made with a menu open are no longer lost (moving items between a menu and your inventory is not a gain); compacted forms like Enchanted Gold count at their base value (160 each) without double counting sack lines. Ships after colltrack-hide-1116 (same files).",
-     "Fiesta Flask Timer: the Duration Minutes setting is gone; the flask always lasts Hypixel's fixed 60 minutes, and any time Hypixel shows for it still wins"
+     {
+      "text": "Fiesta Flask Timer: the Duration Minutes setting is gone; the flask always lasts Hypixel's fixed 60 minutes, and any time Hypixel shows for it still wins",
+      "removed20": true
+     }
     ]
    }
   ]
@@ -1243,16 +1343,31 @@
      "Accessory Advisor: drag the panel anywhere (Reset Position in its tab), a mode button on the panel, and click an accessory's name to copy it",
      "Enchants tab: new Hide Enchant Descriptions switch removes the description lines under each enchant name in item tooltips (enchanted books keep theirs unless Also On Enchanted Books is on); the enchant color settings now live in the same Enchants tab",
      "Boss sim: starting or resetting a section or phase refills your Dungeon Breaker to full charges.",
-     "Glacite Tunnels commissions: the commission route, waypoints and progress now cover the Tunnels' commissions; right-click a commission in the menu to route to it",
-     "Commission Block Colors (off by default): the ores your open collector commission needs stand out and other ores are dimmed, in the Glacite Tunnels, Dwarven Mines and Crystal Hollows",
-     "Swap To Drill On Pigeon (cheat): picks the drill by the powder the finished commission gives (Mithril, Gemstone or Glacite) and its real powder bonus; new Rank Drills By setting (Powder Bonus or Compact Level)",
+     {
+      "text": "Glacite Tunnels commissions: the commission route, waypoints and progress now cover the Tunnels' commissions; right-click a commission in the menu to route to it",
+      "removed20": true
+     },
+     {
+      "text": "Commission Block Colors (off by default): the ores your open collector commission needs stand out and other ores are dimmed, in the Glacite Tunnels, Dwarven Mines and Crystal Hollows",
+      "removed20": true
+     },
+     {
+      "text": "Swap To Drill On Pigeon (cheat): picks the drill by the powder the finished commission gives (Mithril, Gemstone or Glacite) and its real powder bonus; new Rank Drills By setting (Powder Bonus or Compact Level)",
+      "removed20": true
+     },
      "Dungeon Sim: a left click on a terminal opens it just like a right click",
      "Mod Chat Lobby mode no longer sends a command to find your lobby; it reads the server id Hypixel already shows on the scoreboard",
      "Bug Report: /bugreport and /logreport now build the report zip too.",
-     "Glacite Mineshafts (all off by default): Mineshaft alert, entrance and ladder waypoints, corpse locator with loot value, and a cold / time-in-shaft HUD",
+     {
+      "text": "Glacite Mineshafts (all off by default): Mineshaft alert, entrance and ladder waypoints, corpse locator with loot value, and a cold / time-in-shaft HUD",
+      "removed20": true
+     },
      "Auto Routes: Master Mode One Try makes crypt, Mimic and Prince kill steps use one ability and move on in a Master Mode floor, and Skip Kills skips them.",
      "Dungeon sim: new Sim Armor setting wears four pieces of Terror (Hydra Strike always at 10 stacks, two extra arrows plus damage and arrow speed bonuses) or Thermodynamic (Attack Speed at the raised cap), saved with the loadout",
-     "Treasure Chest Alert now only sounds and shows in the Crystal Hollows.",
+     {
+      "text": "Treasure Chest Alert now only sounds and shows in the Crystal Hollows.",
+      "removed20": true
+     },
      "Auto Routes: a saved path warp that can no longer go from its spot (a block now in its line, or its landing block gone for a second) is planned again from where you stand and flown, instead of waiting for a left click; stepping back onto a warp spot no longer stalls 2 s after landing",
      "Blink Charge no longer draws an anticheat flag when a lag release of its held answers lands in the same tick as Zero Ping Etherwarp Aimed Warps.",
      "Servers can no longer tell the mod is installed from anything the client sends: no mod text can be read back through signs, anvils or key names, and the mod no longer shows up in the server's resource pack check.",
@@ -1279,7 +1394,10 @@
      "AP3: your own right click, dig or hotbar swap during a route no longer throws the held walk off or stops AP3 (held one tick and sent)",
      "Sim Terminator: spam left-clicking now shoots every 4 ticks (5.00 shots/s at 100 Attack Speed, like Hypixel); holding right click stays 4.00/s",
      "Storm Bow: releases a held Last Breath at a set charge tick (default 34.25), with optional Terminator swap and walk; Auto M5: walks to your saved mid, Ragnarock buff, aims at and kills the real Livid (cheat, both off by default)",
-     "Treasure Chest Highlight: a chest that appears beside a block you just dug is now always boxed, even when the chat line is missing, you have moved away, or another player's chest appeared near you first",
+     {
+      "text": "Treasure Chest Highlight: a chest that appears beside a block you just dug is now always boxed, even when the chat line is missing, you have moved away, or another player's chest appeared near you first",
+      "removed20": true
+     },
      "Internal test fixes for Blink and Auto Path Pilot test cases (no change for players)",
      "Fewer anticheat flags while you move: Auto Close Chest waits until you stand still before it closes the chest (chat and commands are never delayed)",
      "Profiles: AP3 routes, Auto Routes, waypoints, Breaker Aura and Inventory Sorter layouts and imported fonts and sounds are now shared by every profile on the instance, so loading another profile never loses a route; each profile still keeps which route file it uses",
@@ -1314,7 +1432,10 @@
      "none (test fixes; profiles no longer carry sim mob looks / Carnival history records)",
      "Online Count: /online now counts you in a singleplayer world (the sim) or on another server too",
      "Dungeon Breaker: removed the Zero Ping option (it never acted); Don't break secrets stays",
-     "Swap To Drill On Pigeon no longer prints the Swapped to line in chat.",
+     {
+      "text": "Swap To Drill On Pigeon no longer prints the Swapped to line in chat.",
+      "removed20": true
+     },
      "AP3: a server teleport that sets your look ends the look glide; Blink Charge teleport hold is capped just under the answer delay (no TimerLimit)",
      "Dungeon sim: typing /pc, /ac, /msg and the other chat commands no longer shows red or an unknown-command error, and Mask Swapper no longer sends /stats in the sim",
      "Scrollable Tooltips: the mouse wheel now scrolls a tall tooltip on every screen (inventory, creative, menus, Profile Viewer), and the server resending a slot no longer snaps it back to the top",
@@ -1420,7 +1541,8 @@
      },
      {
       "text": "Swap To Drill On Pigeon also works on a block-targeted use.",
-      "cheat": true
+      "cheat": true,
+      "removed20": true
      }
     ]
    },
@@ -1519,7 +1641,7 @@
  },
  {
   "date": "2026-11-05",
-  "summary": "Structure Scanner and more sim items",
+  "summary": "The sim counts as a dungeon for every gated feature.",
   "sections": [
    {
     "title": "Dungeons",
@@ -1535,8 +1657,14 @@
     "title": "Mining",
     "blurb": "Crystal Hollows.",
     "items": [
-     "Structure Scanner moved into the Crystal Hollows Map tab.",
-     "Jungle Pickaxe Alert in the Crystal Hollows.",
+     {
+      "text": "Structure Scanner moved into the Crystal Hollows Map tab.",
+      "removed20": true
+     },
+     {
+      "text": "Jungle Pickaxe Alert in the Crystal Hollows.",
+      "removed20": true
+     },
      {
       "text": "Powder Chest Triggerbot: Min and Max CPS and Swap Back When Mining.",
       "cheat": true
@@ -1572,8 +1700,14 @@
     "blurb": "Mining tools.",
     "items": [
      "Collection Tracker HUD with amount, tier, progress and rate.",
-     "Deployables: lantern range circle and timer HUD.",
-     "Powder Tracker counts powder from the tab's totals.",
+     {
+      "text": "Deployables: lantern range circle and timer HUD.",
+      "removed20": true
+     },
+     {
+      "text": "Powder Tracker counts powder from the tab's totals.",
+      "removed20": true
+     },
      {
       "text": "Powder Chest Triggerbot clicks claimed Crystal Hollows chests.",
       "cheat": true
@@ -1593,18 +1727,28 @@
  },
  {
   "date": "2026-11-03",
-  "summary": "Mining groups and powder grinding",
+  "summary": "Auto Terminals: First Click Delay setting.",
   "sections": [
    {
     "title": "Mining",
     "blurb": "Powder grinding.",
     "items": [
-     "Treasure Chest Highlight and Alert, Powder Tracker, 2x Powder Alert and Chest Loot Compact.",
-     "Mining menu groups: Commissions and Mithril, Powder Mining, General.",
-     "Commission HUD reads the open Commissions menu.",
+     {
+      "text": "Treasure Chest Highlight and Alert, Powder Tracker, 2x Powder Alert and Chest Loot Compact.",
+      "removed20": true
+     },
+     {
+      "text": "Mining menu groups: Commissions and Mithril, Powder Mining, General.",
+      "removed20": true
+     },
+     {
+      "text": "Commission HUD reads the open Commissions menu.",
+      "removed20": true
+     },
      {
       "text": "Lockpick Helper and Swap To Drill On Pigeon.",
-      "cheat": true
+      "cheat": true,
+      "removed20": true
      }
     ]
    },
