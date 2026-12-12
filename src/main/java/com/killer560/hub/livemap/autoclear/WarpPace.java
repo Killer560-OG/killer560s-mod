@@ -71,10 +71,10 @@ public final class WarpPace {
             return 1;
         }
         if (c.effectiveNoBlink()) {
-            return com.killer560.hub.zpew.ZeroPingEtherwarp.oneUsePerTick() ? 1 : 10;
+            return com.killer560.hub.zpew.ZeroPingEtherwarp.oneUsePerTick() ? 1 : com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(10);
         }
         return Activities.isRunning("blinkcharge") || c.wantsAutoCharge()
-                ? Math.max(1, com.killer560.hub.blink.BlinkCharge.cap()) : 1;
+                ? com.killer560.hub.zpew.ZeroPingEtherwarp.burstCap(Math.max(1, com.killer560.hub.blink.BlinkCharge.cap())) : 1;
     }
 
     /** Ticks the burst waits for the sneak to be heard (ClearExecutor.SNEAK_HEARD_TICKS). */

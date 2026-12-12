@@ -8334,6 +8334,10 @@ public final class RouteExecutor {
                 answeredAt = f.sentAt();
                 zpConfirmed++;
                 if (i == match) {
+                    InFlight nxt = inFlight.peekFirst();
+                    if (answeredRun > 1 && (nxt == null || nxt.sentAt() != answeredAt)) {
+                        com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(answeredRun);
+                    }
                     WarpPace.noteLandingTicks((int) (warpAge(f)));
                     lastLandingAt = execTicks;
                 }
@@ -8521,6 +8525,13 @@ public final class RouteExecutor {
             return;
         }
         zpBroken++;
+        if (head.sentAt() == answeredAt) {
+            int uses = answeredRun;
+            for (InFlight f : inFlight) {
+                if (f.sentAt() == answeredAt) uses++;
+            }
+            com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(uses);
+        }
         if (head.sentAt() == answeredAt && answeredRun == 1
                 && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().effectiveNoBlink()) {
             int uses = 1;

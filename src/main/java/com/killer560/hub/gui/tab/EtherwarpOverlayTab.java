@@ -55,6 +55,14 @@ public class EtherwarpOverlayTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
+        widgets.add(onOffButton("Steady Landing Check", cfg::isSteadyCheck, cfg::setSteadyCheck, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+
+        widgets.add(onOffButton("Explain Missed Landing", cfg::isExplainMiss, cfg::setExplainMiss, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 22;
+
         // Style + colors (a color option and a filled option).
         widgets.add(SettingsButtonWidget.cycling(styleText(cfg), (btn, dir) -> {
                     cfg.setStyle(dir > 0 ? cfg.getStyle().next() : cfg.getStyle().previous());

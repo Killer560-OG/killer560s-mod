@@ -50,6 +50,10 @@ public final class EtherwarpOverlayConfig {
     private boolean showThroughBlocks = false;
     /** Moves the crosshair onto the spot the server's etherwarp ray meets. */
     private boolean serverCrosshair = true;
+    /** A landing counts only when the settled and the hovering eye (0.05 higher) agree on the block. */
+    private boolean steadyCheck = false;
+    /** Says in chat why the box is red (and why a landing is unsteady). */
+    private boolean explainMiss = false;
     // Defaults reproduce the pre-option look exactly (outline only, green/red) so nobody's setup changes.
     private Style style = Style.OUTLINE;
     private int safeColor = DEFAULT_SAFE_COLOR;
@@ -79,6 +83,8 @@ public final class EtherwarpOverlayConfig {
             cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
             cfg.showThroughBlocks = ConfigJson.getBool(obj, "showThroughBlocks", cfg.showThroughBlocks);
             cfg.serverCrosshair = ConfigJson.getBool(obj, "serverCrosshair", cfg.serverCrosshair);
+            cfg.steadyCheck = ConfigJson.getBool(obj, "steadyCheck", cfg.steadyCheck);
+            cfg.explainMiss = ConfigJson.getBool(obj, "explainMiss", cfg.explainMiss);
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, cfg.style);
             cfg.safeColor = ConfigJson.getInt(obj, "safeColor", cfg.safeColor);
             cfg.failedColor = ConfigJson.getInt(obj, "failedColor", cfg.failedColor);
@@ -95,6 +101,8 @@ public final class EtherwarpOverlayConfig {
         obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("showThroughBlocks", showThroughBlocks);
         obj.addProperty("serverCrosshair", serverCrosshair);
+        obj.addProperty("steadyCheck", steadyCheck);
+        obj.addProperty("explainMiss", explainMiss);
         obj.addProperty("style", style.name());
         obj.addProperty("safeColor", safeColor);
         obj.addProperty("failedColor", failedColor);
@@ -123,6 +131,22 @@ public final class EtherwarpOverlayConfig {
 
     public void setServerCrosshair(boolean serverCrosshair) {
         this.serverCrosshair = serverCrosshair;
+    }
+
+    public boolean isSteadyCheck() {
+        return steadyCheck;
+    }
+
+    public void setSteadyCheck(boolean steadyCheck) {
+        this.steadyCheck = steadyCheck;
+    }
+
+    public boolean isExplainMiss() {
+        return explainMiss;
+    }
+
+    public void setExplainMiss(boolean explainMiss) {
+        this.explainMiss = explainMiss;
     }
 
     public boolean isShowThroughBlocks() {

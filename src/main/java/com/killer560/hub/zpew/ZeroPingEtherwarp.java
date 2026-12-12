@@ -212,6 +212,8 @@ public final class ZeroPingEtherwarp {
             deferredClicks = 0;
             fallbackSaid = false;
             oneUsePerTick = false;
+            ceiling = Integer.MAX_VALUE;
+            cleanBursts = 0;
             sameTickStrikes = 0;
             shiftSent = false;
             synchronized (PENDING) {
@@ -399,8 +401,29 @@ public final class ZeroPingEtherwarp {
             }
             bank = ZeroPingEtherwarpConfig.NO_BLINK_MAX_WARPS;
         }
-        return Math.max(zc.cappedWarpsPerTick(), bank);
+        return burstCap(Math.max(zc.cappedWarpsPerTick(), bank));
     }
+
+    /** Width ceiling: a partial grant backs it off one, 6 clean full-width bursts bring one back (it only trims bursts the server refused). */
+    private static int ceiling = Integer.MAX_VALUE;
+    private static int cleanBursts;
+
+    public static int burstCap(int cap) { return Math.min(cap, ceiling); }
+
+    /** {@code sent} warps left in one tick and the server answered fewer. */
+    public static void partialGrant(int sent) {
+        ceiling = Math.max(2, Math.min(ceiling, sent) - 1);
+        cleanBursts = 0;
+    }
+
+    /** A burst of {@code width} warps was answered in full. */
+    public static void cleanBurst(int width) {
+        if (ceiling == Integer.MAX_VALUE || width < ceiling || ++cleanBursts < 6) return;
+        cleanBursts = 0;
+        if (++ceiling >= ZeroPingEtherwarpConfig.MAX_WARPS_PER_TICK) ceiling = Integer.MAX_VALUE;
+    }
+
+    public static int ceiling() { return ceiling; }
 
     /** This server runs only the first etherwarp use of a tick (Hypixel main; alpha runs them all): until he disconnects,
      *  No Blink chains go one warp a tick. */

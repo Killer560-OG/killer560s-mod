@@ -1997,6 +1997,17 @@ public final class ClearExecutor {
         return uses;
     }
 
+    /** The newest confirmed hop closed a burst sent in one tick (2 or more hops): a clean burst for the width ceiling. */
+    private static void noteBurstAnswered() {
+        int at = hopSendTicks.size() - sentHops() + confirmed;
+        if (at < 2 || at > hopSendTicks.size()) return;
+        long tick = hopSendTicks.get(at - 1);
+        if (at < hopSendTicks.size() && hopSendTicks.get(at) == tick) return;
+        int width = 1;
+        while (at - 1 - width >= 0 && hopSendTicks.get(at - 1 - width) == tick) width++;
+        if (width > 1) com.killer560.hub.zpew.ZeroPingEtherwarp.cleanBurst(width);
+    }
+
     /** The tick's movement packet still has to report a hop's look: the body is not given back before it (BadPacketsJ). */
     private static boolean hopWentThisTick() {
         return !hopSendTicks.isEmpty() && hopSendTicks.get(hopSendTicks.size() - 1) == clientTicks;
@@ -2697,6 +2708,7 @@ public final class ClearExecutor {
                     WarpPace.noteLandingTicks((int) (clientTicks - lastIssueTick));
                 }
                 confirmed = match + 1;
+                noteBurstAnswered();
                 lastGood = issued.get(match);
                 ticksSinceProgress = 0;
                 strayWarps = 0;   // the server answers in order: nothing of the dropped queue is still to come
@@ -2740,6 +2752,7 @@ public final class ClearExecutor {
         if (ticksSinceProgress > deadline + ServerLag.ticksSince(progressLag)) {
             int sameTick = inFlight ? sameTickLost() : 0;
             if (sameTick > 0) {
+                com.killer560.hub.zpew.ZeroPingEtherwarp.partialGrant(sameTick);
                 com.killer560.hub.zpew.ZeroPingEtherwarp.sameTickLost(hopSource(), sameTick);
             } else if (inFlight && lastGood != null && !noMana) {
                 TripCache.refuseHop(lastGood, issued.get(confirmed));   // the plan from here must not send it again

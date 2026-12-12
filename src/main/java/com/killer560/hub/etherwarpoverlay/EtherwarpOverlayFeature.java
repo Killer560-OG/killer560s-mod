@@ -35,8 +35,8 @@ public final class EtherwarpOverlayFeature {
 
     private static final String ETHERWARP_CONDUIT_ID = "ETHERWARP_CONDUIT";
 
-    private record EtherPos(boolean succeeded, BlockPos pos, BlockState state) {
-        static final EtherPos NONE = new EtherPos(false, null, null);
+    private record EtherPos(boolean succeeded, BlockPos pos, BlockState state, String why) {
+        static final EtherPos NONE = new EtherPos(false, null, null, "no block in range along the look");
     }
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-etherwarpoverlay");
@@ -158,6 +158,12 @@ public final class EtherwarpOverlayFeature {
         Vec3 zpewFeet = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? com.killer560.hub.zpew.ZeroPingEtherwarp.predictedFeet() : null;
         Vec3 castFeet = zpewFeet != null ? zpewFeet : client.player.position();
         EtherPos etherPos = getEtherPos(client.level, castFeet, client.player, distance);
+        if (cfg.isSteadyCheck() && etherPos.succeeded()) {
+            etherPos = steady(client.level, castFeet, client.player, distance, etherPos);
+        }
+        if (cfg.isExplainMiss()) {
+            explain(etherPos);
+        }
         if (etherPos.pos() != null && zpewFeet == null) {
             // The spot the server's ray meets: where it enters the voxel it stopped on (a zpew-predicted cast starts
             // somewhere the camera is not, so there is no crosshair to move for it).
@@ -430,6 +436,14 @@ public final class EtherwarpOverlayFeature {
         return pos != null && pos.succeeded() ? pos.pos() : null;
     }
 
+    /** {@link #resolveTargetAlong}, kept only when the same cast from {@link #HOVER} higher lands on the same block (else null). */
+    public static BlockPos resolveTargetSteady(Level level, Vec3 feet, net.minecraft.world.entity.player.Player player,
+                                               double distance, float yaw, float pitch, boolean sneaking) {
+        BlockPos settled = resolveTargetAlong(level, feet, player, distance, yaw, pitch, sneaking);
+        return settled != null && settled.equals(resolveTargetAlong(level, feet.add(0.0, HOVER, 0.0), player, distance, yaw,
+                pitch, sneaking)) ? settled : null;
+    }
+
     /**
      * How far a right click by {@code player} right now would etherwarp (57 plus Tuned Transmission), or -1 when it would not: no
      * etherwarp item in the main hand, or not sneaking with anything but the bare conduit.
@@ -465,6 +479,39 @@ public final class EtherwarpOverlayFeature {
         double eyeHeight = player.getPose() == Pose.SWIMMING ? 0.4
                 : player.isCrouching() ? com.killer560.hub.livemap.autoclear.TeleportUtils.sneakEye() : 1.62;
         return new Vec3(position.x, position.y + eyeHeight, position.z);
+    }
+
+    /** The eye Hypixel casts from can sit {@link #HOVER} higher for a tick after a landing or jump. */
+    private static final double HOVER = 0.05;
+
+    /** {@code first} (from the settled eye) kept only when the hovering eye lands on the same block, else a failure naming both. */
+    private static EtherPos steady(Level level, Vec3 feet, net.minecraft.world.entity.player.Player player, double distance,
+                                   EtherPos first) {
+        EtherPos hover = getEtherPos(level, feet.add(0.0, HOVER, 0.0), player, distance);
+        if (hover.succeeded() && hover.pos().equals(first.pos())) {
+            return first;
+        }
+        return new EtherPos(false, first.pos(), first.state(), "unsteady: the settled eye lands on " + first.pos().toShortString()
+                + " but the hovering eye " + (hover.succeeded() ? "on " + hover.pos().toShortString() : "has no landing"));
+    }
+
+    private static String lastWhy;
+    private static long lastWhyAt;
+
+    /** One chat line with the reason a landing is refused: again only when the reason changes, or after 3 s. */
+    private static void explain(EtherPos pos) {
+        if (pos.succeeded()) {
+            lastWhy = null;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        String why = pos.pos() == null ? pos.why() : pos.why() + " (" + pos.pos().toShortString() + ")";
+        if (why.equals(lastWhy) && now - lastWhyAt < 3000L) {
+            return;
+        }
+        lastWhy = why;
+        lastWhyAt = now;
+        com.killer560.hub.util.ModChat.send("Etherwarp", com.killer560.hub.util.ModChat.text("No landing: " + why));
     }
 
     private static EtherPos getEtherPos(Level level, Vec3 position, net.minecraft.world.entity.player.Player player,
@@ -515,16 +562,16 @@ public final class EtherwarpOverlayFeature {
                 BlockPos feetPos = new BlockPos(blockPos.getX(), clearanceBaseY, blockPos.getZ());
                 BlockState feetState = level.getBlockState(feetPos);
                 if (!isPassable(feetState) || blocksFeet(feetState)) {
-                    return new EtherPos(false, blockPos, state);
+                    return new EtherPos(false, blockPos, state, "no room to stand: the block above the target is in the way");
                 }
 
                 BlockPos headPos = new BlockPos(blockPos.getX(), clearanceBaseY + 1, blockPos.getZ());
                 BlockState headState = level.getBlockState(headPos);
                 if (!isPassable(headState) || blocksFeet(headState)) {
-                    return new EtherPos(false, blockPos, state);
+                    return new EtherPos(false, blockPos, state, "no room for your head: the second block above the target is in the way");
                 }
 
-                return new EtherPos(true, blockPos, state);
+                return new EtherPos(true, blockPos, state, null);
             }
 
             if (x == endX && y == endY && z == endZ) {
