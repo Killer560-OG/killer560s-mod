@@ -144,6 +144,11 @@ final class LocalPlanner {
                 out.add(new Move(down, 1.2));
             }
         }
+        // A ladder that starts a block over the floor (Old Trap's pit): a jump puts the feet in it.
+        if (!onLadder && !inWater && WalkTerrain.climbable(level, at.above()) && passable(level, at.above(2))
+                && inBounds(at.above(), origin)) {
+            out.add(new Move(at.above(), 1.6));
+        }
         boolean crouchedHere = crouchOnly(level, at);
         for (int[] d : DIRS) {
             boolean diagonal = d[0] != 0 && d[1] != 0;

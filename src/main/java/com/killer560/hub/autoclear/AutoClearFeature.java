@@ -5939,6 +5939,9 @@ public final class AutoClearFeature {
      * through the door toward {@code target}, ended the tick his feet are in the next room (the key room walk's end).
      * @return true when a walk is running or was tried this tick
      */
+    private static long walkOutFailKey = Long.MIN_VALUE;
+    private static int walkOutFailTick;
+
     private static boolean walkOutOfTrap(Minecraft client, LocalPlayer player, DungeonLayout layout, int target) {
         int here = layout.currentRoom();
         if (here < 0 || here == target || AutoClearUtils.roomAllowsPath(layout) || !player.onGround()
@@ -5960,8 +5963,18 @@ public final class AutoClearFeature {
         int dz = cell / DungeonLayout.GRID - door / DungeonLayout.GRID;
         BlockPos goal = keyStand(layout, next, true, gap.offset(dx * KEY_GOAL_IN, 0, dz * KEY_GOAL_IN));
         java.util.function.Predicate<Vec3> in = feet -> KeyRooms.inside(layout, next, feet.x, feet.z);
+        long key = player.blockPosition().asLong() * 31 + next;
+        if (key == walkOutFailKey && player.tickCount - walkOutFailTick < 20) {
+            return false;   // the planner found no way from this block a moment ago: no search every tick
+        }
         ShortWalk.Plan plan = goal == null ? null : ShortWalk.plan(client.level, player, goal.above(), in);
         if (plan == null) {
+            if (key != walkOutFailKey) {
+                LOGGER.info("[AutoClear] in {}: no walk out toward {} (goal {})", layout.name(here), layout.name(next),
+                        goal == null ? "none" : goal.toShortString());
+            }
+            walkOutFailKey = key;
+            walkOutFailTick = player.tickCount;
             return false;
         }
         tripPrice = plan.ticks();

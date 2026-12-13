@@ -54,6 +54,7 @@ public final class ShortWalk {
     private static int lastCombo;
     private static double best;
     private static int sinceProgress;
+    private static double climbY;
     private static long lagMark;
     private static boolean mixinApplied;
 
@@ -163,6 +164,7 @@ public final class ShortWalk {
         lastCombo = 0;
         best = Double.MAX_VALUE;
         sinceProgress = 0;
+        climbY = Double.NEGATIVE_INFINITY;
         lagMark = ServerLag.mark();
         clearKeys();
         pressed = false;
@@ -248,6 +250,13 @@ public final class ShortWalk {
                 && (!plan.doneAtEnd() || plan.doneAt().test(pos))) {
             return Status.ARRIVED;
         }
+        // Up a ladder (or jumping into one over his head) toward a higher point: height is the progress.
+        boolean climbing = pts.get(next).y > pos.y + 0.5
+                && (player.onClimbable() || WalkTerrain.climbable(level, player.blockPosition().above()));
+        if (climbing && pos.y > climbY + 0.05) {
+            climbY = pos.y;
+            sinceProgress = 0;
+        }
         if (remaining < best - PROGRESS) {
             best = remaining;
             sinceProgress = 0;
@@ -287,7 +296,7 @@ public final class ShortWalk {
         double hz = Math.cos(heading);
         double riseAhead = WalkTerrain.riseAhead(level, pos, hx, hz);
         boolean jumpable = WalkTerrain.jumpable(level, player, pos, hx, hz, riseAhead, jumpH);
-        if (player.onGround() && wantForward && (jumpable || player.isInWater() && carrot.y > pos.y + 0.3)) {
+        if (player.onGround() && wantForward && (jumpable || climbing || player.isInWater() && carrot.y > pos.y + 0.3)) {
             wantJump = true;
             jumpsPressed++;
         }
