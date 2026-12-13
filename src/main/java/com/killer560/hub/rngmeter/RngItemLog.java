@@ -49,6 +49,12 @@ public final class RngItemLog {
         save();
     }
 
+    /** Drops rewards Hypixel no longer lists in {@code group}: everything outside {@code names}. */
+    public static synchronized void retain(String group, java.util.Set<String> names) {
+        Map<String, Long> groupMap = LOG.get(group);
+        if (groupMap != null && groupMap.keySet().retainAll(names)) save();
+    }
+
     public static Map<String, Long> get(String group) { return LOG.getOrDefault(group, Map.of()); }
 
     /** One background writer: merge() runs on the render thread. The map is copied under the lock; the last write wins. */

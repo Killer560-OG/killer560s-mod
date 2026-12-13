@@ -15,6 +15,7 @@ public final class RngItemNames {
     private static Map<String, String> extra() {
         Map<String, String> map = new LinkedHashMap<>();
         map.put("Auto Recombobulator", "AUTO_RECOMBOBULATOR");
+        map.put("Auto Recombobulator 3000", "AUTO_RECOMBOBULATOR");
         map.put("Dark Orb", "DARK_ORB");
         map.put("Fel Skull", "FEL_SKULL");
         map.put("Giant Tooth", "GIANT_TOOTH");

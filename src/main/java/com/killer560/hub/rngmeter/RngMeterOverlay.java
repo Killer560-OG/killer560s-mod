@@ -170,7 +170,8 @@ public final class RngMeterOverlay {
             rescanCommitted(screen, title);
             List<RngItem> scanned = committedScan;
             if (scanned.isEmpty()) {
-                // A category-picker screen: no rewards, nothing to draw.
+                // A category-picker screen: no rewards, no panel; only the meter holding the best is marked.
+                pickMeter(screen);
                 return;
             }
             HudElement element = java.util.Objects.requireNonNull(HudElementRegistry.byId(ELEMENT_ID));
@@ -186,8 +187,8 @@ public final class RngMeterOverlay {
                 List<RngMeterEngine.RankedItem> shown = withUnpricedDyesFirst(RngMeterEngine.rankAll(scanned));
                 shownRowCount = shown.size();
                 scrollOffset = Math.min(scrollOffset, maxScrollOffset(shown.size()));
+                pickBest(screen, title, shown);
                 memoLines = rankingLines(shown, committedSelected);
-                pickBest(screen, shown);
                 memoSize = sizeOf(memoLines);
                 memoScan = scanned;
                 memoSel = committedSelected;
@@ -209,18 +210,62 @@ public final class RngMeterOverlay {
         }
     }
 
-    /** The one best reward over every logged page (most coins per point, a tie to the first name); highlighted only on the page showing it. */
-    private static void pickBest(AbstractContainerScreen<?> screen, List<RngMeterEngine.RankedItem> shown) {
+    /** The most coins per point, a tie to the first name; null when nothing is priced. */
+    private static RngMeterEngine.RankedItem top(List<RngMeterEngine.RankedItem> rows) {
+        RngMeterEngine.RankedItem top = null;
+        for (RngMeterEngine.RankedItem r : rows) {
+            if (r.coinsPerPity() == null) continue;
+            int c = top == null ? 1 : Double.compare(r.coinsPerPity(), top.coinsPerPity());
+            if (c > 0 || (c == 0 && r.item().name().compareTo(top.item().name()) < 0)) top = r;
+        }
+        return top;
+    }
+
+    /** Marks the one best reward over every logged page, or on another page the arrow leading to it. */
+    private static void pickBest(AbstractContainerScreen<?> screen, String title, List<RngMeterEngine.RankedItem> shown) {
+        RngMeterEngine.RankedItem top = RngMeterConfig.getInstance().isHighlightBest() ? top(shown) : null;
+        bestName = top == null ? null : top.item().name();
+        Integer slot = null;
+        if (bestName != null) {
+            slot = visibleSlots.get(bestName);
+            if (slot == null) slot = visibleSlots.get(towards(title, bestName));
+        }
+        bestSlot = slot == null ? -1 : slot;
+        bestScreen = screen;
+    }
+
+    /** The arrow to click for a reward not on this page: toward its page if seen, else toward pages not yet seen. */
+    private static String towards(String title, String name) {
+        int[] page = pageOf(title);
+        Map<Integer, java.util.Set<String>> pages = PAGES.getOrDefault(normalizeGroupKey(title), Map.of());
+        for (Map.Entry<Integer, java.util.Set<String>> e : pages.entrySet()) {
+            if (e.getValue().contains(name)) return e.getKey() > page[0] ? "Next Page" : "Previous Page";
+        }
+        for (int p = page[0] + 1; p <= page[1]; p++) {
+            if (!pages.containsKey(p)) return "Next Page";
+        }
+        return "Previous Page";
+    }
+
+    private static long meterPickedAtMs;
+
+    /** On a list of meters (Catacombs floors, slayers): marks the one whose logged best pays most per point. */
+    private static void pickMeter(AbstractContainerScreen<?> screen) {
+        long now = System.currentTimeMillis();
+        if (screen == bestScreen && now - meterPickedAtMs < RESCAN_MS) return;
+        meterPickedAtMs = now;
         int best = -1;
+        double bestCpp = 0;
         if (RngMeterConfig.getInstance().isHighlightBest()) {
-            RngMeterEngine.RankedItem top = null;
-            for (RngMeterEngine.RankedItem r : shown) {
-                if (r.coinsPerPity() == null) continue;
-                int c = top == null ? 1 : Double.compare(r.coinsPerPity(), top.coinsPerPity());
-                if (c > 0 || (c == 0 && r.item().name().compareTo(top.item().name()) < 0)) top = r;
+            for (Map.Entry<String, Integer> e : visibleSlots.entrySet()) {
+                // The top row is the menu's own header icon.
+                if (e.getValue() < 9 || RngItemLog.get(e.getKey()).isEmpty()) continue;
+                RngMeterEngine.RankedItem top = top(RngMeterEngine.rankAll(itemsFromLog(e.getKey())));
+                if (top != null && top.coinsPerPity() > bestCpp) {
+                    bestCpp = top.coinsPerPity();
+                    best = e.getValue();
+                }
             }
-            Integer slot = top == null ? null : visibleSlots.get(top.item().name());
-            if (slot != null) best = slot;
         }
         bestSlot = best;
         bestScreen = screen;
@@ -231,19 +276,22 @@ public final class RngMeterOverlay {
     /** Test hook: when 0 or more, the pulse reads this time instead of the wall clock. */
     public static volatile long pulseClockForTest = -1L;
 
+    private static long now() {
+        return pulseClockForTest >= 0 ? pulseClockForTest : System.currentTimeMillis();
+    }
+
     /** Strength 0..1 of the highlight at {@code ms}. */
     public static double pulse(long ms) {
         return 0.5 + 0.5 * Math.sin(2 * Math.PI * (ms % PULSE_MS) / PULSE_MS);
     }
 
-    /** Called from extractSlot (slot-local pose): a pulsing theme-colored fill plus a 2 px border pulsing toward white. */
+    /** Called from extractSlot (slot-local pose): a pulsing theme fill, a 2 px border pulsing toward white and an outer glow. */
     public static void drawBestSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (slot.index != bestSlot || screen != bestScreen || !RngMeterConfig.getInstance().isHighlightBest()
                 || !RngMeterConfig.getInstance().isEnabled()) return;
-        long t = pulseClockForTest >= 0 ? pulseClockForTest : System.currentTimeMillis();
-        double f = pulse(t);
+        double f = pulse(now());
         int c = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
-        int fill = ((int) (255 * (0.25 + 0.45 * f)) << 24) | (c & 0xFFFFFF);
+        int fill = ((int) (255 * (0.25 + 0.6 * f)) << 24) | (c & 0xFFFFFF);
         int edge = 0xFF000000 | lerpToWhite(c, f);
         int x = slot.x, y = slot.y;
         graphics.fill(x, y, x + 16, y + 16, fill);
@@ -251,6 +299,11 @@ public final class RngMeterOverlay {
         graphics.fill(x - 1, y + 15, x + 17, y + 17, edge);
         graphics.fill(x - 1, y + 1, x + 1, y + 15, edge);
         graphics.fill(x + 15, y + 1, x + 17, y + 15, edge);
+        int glow = ((int) (255 * f) << 24) | (c & 0xFFFFFF);
+        graphics.fill(x - 3, y - 3, x + 19, y - 1, glow);
+        graphics.fill(x - 3, y + 17, x + 19, y + 19, glow);
+        graphics.fill(x - 3, y - 1, x - 1, y + 17, glow);
+        graphics.fill(x + 17, y - 1, x + 19, y + 17, glow);
     }
 
     private static int lerpToWhite(int c, double f) {
@@ -261,10 +314,11 @@ public final class RngMeterOverlay {
     }
 
     private static long lastErrorLogMs = 0L;
-    /** Visible reward name to menu slot index, from the last scan of the open page. */
+    /** Item name (rewards, page arrows, meter icons) to menu slot index, from the last scan of the open page. */
     private static volatile Map<String, Integer> visibleSlots = Map.of();
     private static volatile AbstractContainerScreen<?> bestScreen;
     private static volatile int bestSlot = -1;
+    private static volatile String bestName;
 
     /** Logs a failure at most every 5 s (a draw that throws does so every frame). */
     public static void logThrottled(String what, Exception e) {
@@ -298,6 +352,7 @@ public final class RngMeterOverlay {
                 toMerge.put(item.name(), item.pityXp());
             }
             RngItemLog.merge(groupKey, toMerge);
+            notePage(title, candidate);
 
             committedTitle = title;
             committedScan = itemsFromLog(groupKey);
@@ -344,9 +399,13 @@ public final class RngMeterOverlay {
         }
         if (!toMerge.isEmpty()) {
             RngItemLog.merge(groupKey, toMerge);
+        }
+        if (notePage(title, scan.items()) || !toMerge.isEmpty()) {
             committedScan = itemsFromLog(groupKey);
-            LOGGER.info("RNG Meter \"{}\": {} more reward(s) read after the page settled: {}", groupKey,
-                    toMerge.size(), toMerge.keySet());
+            if (!toMerge.isEmpty()) {
+                LOGGER.info("RNG Meter \"{}\": {} more reward(s) read after the page settled: {}", groupKey,
+                        toMerge.size(), toMerge.keySet());
+            }
         }
     }
 
@@ -360,7 +419,33 @@ public final class RngMeterOverlay {
     /** Test hook: how many rewards the open page's committed scan holds (testkit 7xx). */
     public static int committedCount() { return committedScan.size(); }
 
-    private static final Pattern PAGE_PREFIX = Pattern.compile("^\\(\\d+/\\d+\\)\\s*");
+    private static final Pattern PAGE_PREFIX = Pattern.compile("^\\((\\d+)/(\\d+)\\)\\s*");
+
+    /** Reward names per page of each meter opened this session (render thread only). */
+    private static final Map<String, Map<Integer, java.util.Set<String>>> PAGES = new java.util.HashMap<>();
+
+    /** {page, pages} from a "(2/3) " title prefix; {1, 1} without one. */
+    private static int[] pageOf(String title) {
+        Matcher m = PAGE_PREFIX.matcher(title);
+        return m.find() ? new int[]{Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))} : new int[]{1, 1};
+    }
+
+    /** Remembers this page's rewards and, once every page was seen, forgets logged ones on none of them. True when changed. */
+    private static boolean notePage(String title, List<RngItem> items) {
+        if (items.isEmpty()) return false;
+        int[] page = pageOf(title);
+        String group = normalizeGroupKey(title);
+        Map<Integer, java.util.Set<String>> pages = PAGES.computeIfAbsent(group, k -> new java.util.HashMap<>());
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (RngItem item : items) names.add(item.name());
+        if (names.equals(pages.put(page[0], names))) return false;
+        if (pages.size() >= page[1]) {
+            java.util.Set<String> all = new java.util.HashSet<>();
+            pages.values().forEach(all::addAll);
+            RngItemLog.retain(group, all);
+        }
+        return true;
+    }
 
     /** Strips a leading "(1/2) " pagination marker so every page of one floor/menu shares the same log key. */
     private static String normalizeGroupKey(String title) { return PAGE_PREFIX.matcher(title).replaceFirst(""); }
@@ -419,6 +504,7 @@ public final class RngMeterOverlay {
                     .map(Component::getString)
                     .toList();
             String name = cleanItemName(stack.getHoverName().getString());
+            slotOf.putIfAbsent(name, slot.index);
             if (selected == null) {
                 selected = parseSelectedInfo(lore);
             }
@@ -440,7 +526,6 @@ public final class RngMeterOverlay {
                 LOGGER.warn("No price mapping for RNG Meter reward \"{}\" (required score {})", name, requiredScore);
             }
             found.add(new RngItem("", name, id != null ? id : "", RngSource.BAZAAR, requiredScore, false));
-            slotOf.putIfAbsent(name, slot.index);
         }
         // Real items but no known score anchor: probably a new menu format; log the raw lore.
         if (found.isEmpty() && nonEmptySeen > 0 && !unparsedSamples.isEmpty()) {
@@ -601,7 +686,8 @@ public final class RngMeterOverlay {
     }
 
     /** One line of the ranking panel: text, color, and its offset below the panel's top. */
-    private record RankLine(String text, int color, int dy) {
+    private record RankLine(String text, int color, int dy, boolean best) {
+        RankLine(String text, int color, int dy) { this(text, color, dy, false); }
     }
 
     private static List<RngItem> memoScan;
@@ -627,6 +713,11 @@ public final class RngMeterOverlay {
     private static void drawLines(GuiGraphicsExtractor graphics, int x, int y, List<RankLine> lines) {
         var font = Minecraft.getInstance().font;
         for (RankLine line : lines) {
+            if (line.best()) {
+                int accent = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00) & 0xFFFFFF;
+                graphics.fill(x - 2, y + line.dy() - 1, x + font.width(line.text()) + 2, y + line.dy() + 9,
+                        ((int) (255 * (0.2 + 0.5 * pulse(now()))) << 24) | accent);
+            }
             graphics.text(font, line.text(), x, y + line.dy(), line.color());
         }
     }
@@ -696,6 +787,7 @@ public final class RngMeterOverlay {
         for (int i = start; i < rows.size() && shown < VISIBLE_ROWS; i++) {
             RngMeterEngine.RankedItem r = rows.get(i);
             String line;
+            boolean best = r.item().name().equals(bestName);
             if (r.price() == null && isDye(r.item().name())) {
                 // A dye with no AH listing is called out, not shown as a pricing gap.
                 line = String.format(Locale.US, "§6%s: 0 listings", r.item().name());
@@ -704,7 +796,7 @@ public final class RngMeterOverlay {
                 String cpp = r.coinsPerPity() != null ? String.format(Locale.US, "%,.1f", r.coinsPerPity()) : "N/A";
                 line = String.format(Locale.US, "%s%s: %s coins/pt", color, r.item().name(), cpp);
             }
-            out.add(new RankLine(line, 0xFFFFFFFF, cursorY));
+            out.add(new RankLine(best ? "§e§l» " + line : line, 0xFFFFFFFF, cursorY, best));
             cursorY += 10;
             shown++;
         }
