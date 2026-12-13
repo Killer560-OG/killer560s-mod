@@ -445,6 +445,7 @@ public final class SimCreeperPuzzle {
                     for (int i = 0; i < c.length && i < world.size(); i++) {
                         if (!c[i]) continue;
                         Pair pair = world.get(i);
+                        if (com.killer560.hub.dungeon.SimHost.solvers.beamHidden(pair.a(), pair.b())) continue;
                         List<net.minecraft.world.phys.Vec3> line = List.of(
                                 new net.minecraft.world.phys.Vec3(pair.a().getX() + 0.5,
                                         pair.a().getY() + 0.5, pair.a().getZ() + 0.5),

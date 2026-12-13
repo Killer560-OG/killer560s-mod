@@ -735,6 +735,7 @@ final class SettingTooltipsData {
         d.put("show tracer", "Draws a line to the next target this solver highlights.");
         d.put("alt. timing", "Uses the alternate lever timings instead of the default ones.");
         d.put("hide other highlights while solving", "While you are in the Creeper Beams room and it is not solved, every other mod highlight (mob and door outlines, waypoints, boxes, other solvers) is hidden so only this solver shows. They come back the moment the room is solved or you leave it. Etherwarp, Auto Routes, AP3 and Pathfinding drawings stay.");
+        d.put("hide completed beams", "Hides the game's beam between two lanterns once they are joined the way this solver pairs them. A pair joined any other way keeps its beam.");
         d.put("show order lines", "Draws lines connecting the next few blazes in kill order.");
         d.put("show invuln timer", "Shows a HUD countdown of Livid's opening invulnerability.");
         d.put("spirit leaps at least", "Warns if you carry fewer Spirit Leaps than this (Off = not checked, 16 at most, the default). Sacks are not visible to the mod, only your inventory.");

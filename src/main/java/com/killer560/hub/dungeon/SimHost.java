@@ -62,6 +62,9 @@ public final class SimHost {
         default boolean waterActiveSet() { return false; }
 
         default void waterForgetBoard() { }
+
+        /** Creeper Beams "Hide Completed Beams" for this joined pair. */
+        default boolean beamHidden(net.minecraft.core.BlockPos a, net.minecraft.core.BlockPos b) { return false; }
     }
 
     /** Run Summary. */

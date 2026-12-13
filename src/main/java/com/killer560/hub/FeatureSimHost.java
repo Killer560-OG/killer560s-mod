@@ -59,6 +59,11 @@ final class FeatureSimHost {
 
         @Override
         public void waterForgetBoard() { com.killer560.hub.puzzlesolvers.WaterSolverFeature.forgetBoard(); }
+
+        @Override
+        public boolean beamHidden(net.minecraft.core.BlockPos a, net.minecraft.core.BlockPos b) {
+            return com.killer560.hub.puzzlesolvers.BeamsSolverFeature.hidesBeam(a, b);
+        }
     }
 
     /** The runsummary package. */

@@ -16,6 +16,7 @@ public final class BeamsSolverConfig extends SolverConfigBase {
 
     private boolean showTracer = true;
     private boolean hideOtherHighlights;
+    private boolean hideCompletedBeams;
 
     /** Which lit pairs are drawn: every one, one at a time, or the current one and the next. */
     public enum ShowMode {
@@ -47,6 +48,7 @@ public final class BeamsSolverConfig extends SolverConfigBase {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.showTracer = ConfigJson.getBool(obj, "showTracer", true);
             cfg.hideOtherHighlights = ConfigJson.getBool(obj, "hideOtherHighlights", false);
+            cfg.hideCompletedBeams = ConfigJson.getBool(obj, "hideCompletedBeams", false);
             cfg.showMode = ConfigJson.getEnum(obj, "showMode", ShowMode.class, ShowMode.ALL);
         }
         instance = cfg;
@@ -58,6 +60,7 @@ public final class BeamsSolverConfig extends SolverConfigBase {
         obj.addProperty("enabled", enabled);
         obj.addProperty("showTracer", showTracer);
         obj.addProperty("hideOtherHighlights", hideOtherHighlights);
+        obj.addProperty("hideCompletedBeams", hideCompletedBeams);
         obj.addProperty("showMode", showMode.name());
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -73,4 +76,8 @@ public final class BeamsSolverConfig extends SolverConfigBase {
     public boolean isHideOtherHighlights() { return hideOtherHighlights; }
 
     public void setHideOtherHighlights(boolean on) { this.hideOtherHighlights = on; }
+
+    public boolean isHideCompletedBeams() { return hideCompletedBeams; }
+
+    public void setHideCompletedBeams(boolean on) { this.hideCompletedBeams = on; }
 }

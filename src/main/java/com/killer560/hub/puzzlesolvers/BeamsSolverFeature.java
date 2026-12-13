@@ -65,6 +65,12 @@ public final class BeamsSolverFeature {
     private static List<ActivePair> activePairs = new ArrayList<>();
     private static RoomEntry lastRoomEntry = null;
     private static boolean solved;
+    /** Rooms solved in {@link #doneLevel} -> pairs still lit then: the solve removes blocks, so the joins cannot be counted again. */
+    private static final java.util.Map<String, Integer> doneRooms = new java.util.HashMap<>();
+    /** Each candidate lantern's intended partner, both ways, for the last Creeper Beams room seen. */
+    private static volatile java.util.Map<BlockPos, BlockPos> partners = java.util.Map.of();
+    private static volatile String partnersRoom;
+    private static Level doneLevel;
 
     private static final org.slf4j.Logger LOGGER = com.killer560.hub.util.ModLog.get("killer560smod-puzzles");
     /** Logging only: last room state and last scan result logged, so a line is written on CHANGE, never per tick. */
@@ -87,6 +93,20 @@ public final class BeamsSolverFeature {
     /** This visit's room reads solved: four pairs joined (by anyone, at any time) or the tab list says so. */
     public static boolean roomSolved() {
         return solved;
+    }
+
+    /** Whether the game's beam between these two lanterns is hidden: the switch is on and they are a pair as this solver pairs them. */
+    public static boolean hidesBeam(BlockPos a, BlockPos b) {
+        BeamsSolverConfig cfg = BeamsSolverConfig.getInstance();
+        return b.equals(partners.get(a)) && cfg.isEnabled() && cfg.isHideCompletedBeams();
+    }
+
+    /** Hypixel draws a joined beam as a guardian standing at one lantern aiming at an armor stand half a block under the other. */
+    public static boolean hidesBeam(net.minecraft.world.entity.Entity guardian, net.minecraft.world.phys.Vec3 targetFeet) {
+        if (partners.isEmpty()) return false;
+        BlockPos a = guardian.blockPosition();
+        BlockPos b = partners.get(a);
+        return b != null && targetFeet.distanceToSqr(b.getX() + 0.5, b.getY() - 0.5, b.getZ() + 0.5) < 1.0 && hidesBeam(a, b);
     }
 
     public static void register() {
@@ -118,6 +138,12 @@ public final class BeamsSolverFeature {
     private static void tick(Minecraft client) { tickInner(client); }
 
     private static void tickInner(Minecraft client) {
+        if (client.level != doneLevel) {
+            doneLevel = client.level;
+            doneRooms.clear();
+            partners = java.util.Map.of();
+            partnersRoom = null;
+        }
         if (!BeamsSolverConfig.getInstance().isEnabled() || !DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             if (!"none".equals(LOG.roomKey)) {
                 LOG.room("none", "solver idle: enabled=" + BeamsSolverConfig.getInstance().isEnabled()
@@ -167,9 +193,17 @@ public final class BeamsSolverFeature {
     }
 
     private static void rescan(Level level, int[] clayAndRotation) {
-        if (com.killer560.hub.cheatutils.SecretAuraFeature.puzzleDone("Creeper Beams")) {
-            finish();
-            return;
+        String roomKey = "room " + clayAndRotation[0] + "," + clayAndRotation[1] + " rot " + clayAndRotation[2];
+        if (!roomKey.equals(partnersRoom)) {
+            partnersRoom = roomKey;
+            java.util.Map<BlockPos, BlockPos> map = new java.util.HashMap<>();
+            for (CandidatePair c : CANDIDATES) {
+                BlockPos a = realPos(c.x1(), c.y1(), c.z1(), clayAndRotation);
+                BlockPos b = realPos(c.x2(), c.y2(), c.z2(), clayAndRotation);
+                map.put(a, b);
+                map.put(b, a);
+            }
+            partners = java.util.Map.copyOf(map);
         }
         List<ActivePair> found = new ArrayList<>();
         int joined = 0;
@@ -188,8 +222,18 @@ public final class BeamsSolverFeature {
                 found.add(new ActivePair(a, b, -1, true, i));
             }
         }
+        int lit = (int) found.stream().filter(p -> !p.misaligned()).count();
+        Integer litAtSolve = doneRooms.get(roomKey);
+        // All four joined pairs are lanterns again: the puzzle was armed anew (the sim), not Hypixel tearing the room down.
+        if (litAtSolve != null && lit >= litAtSolve + BEAMS_TO_SOLVE) {
+            doneRooms.remove(roomKey);
+        }
         // The fourth joined pair solves the room: the tab list says so only a moment later, and the other lit pairs stay lit.
-        if (joined >= BEAMS_TO_SOLVE) {
+        if (joined >= BEAMS_TO_SOLVE && doneRooms.putIfAbsent(roomKey, lit) == null) {
+            LOGGER.info("[BeamsSolver] solved: {} stays done", roomKey);
+        }
+        // Not latched on the tab list or map: right after a world change they can still show the last run's answer.
+        if (doneRooms.containsKey(roomKey) || com.killer560.hub.cheatutils.SecretAuraFeature.puzzleDone("Creeper Beams")) {
             finish();
             return;
         }

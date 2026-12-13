@@ -25,7 +25,8 @@
      "Menu cards no longer show the changed-from-default dot, and Reset keeps a feature on if it was on (off if it was off); Leap Menu Reset now also restores its two order settings, and a slow config write no longer undoes a Reset.",
      "Mod User Tag now works on its own: with See Other Mod Users or Show Me As A Mod User on, mod users in the same lobby, party or dungeon always see each other's tag in the tab list and over their heads, whether Mod Chat is on, off, or set to Party",
      "Highlights that show through walls, like the pink Fairy door box, no longer turn blue when there is water behind the wall in front of them.",
-     "Ender Nodes drops a mined node again, and the Mana Bar counts Maniac Miner block breaks again, in the testing jars."
+     "Ender Nodes drops a mined node again, and the Mana Bar counts Maniac Miner block breaks again, in the testing jars.",
+     "Creeper Beams Solver: it no longer flashes back on just after the puzzle is solved, and the new Hide Completed Beams switch (off by default) hides the game's beam for pairs joined the way the solver shows them."
     ]
    }
   ]
