@@ -9,8 +9,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Accessory Advisor settings - see {@link com.killer560.hub.accadvisor.AccessoryAdvisor}: the switch, the ranking mode
- *  and how many rows the panel shows. */
+/** Accessory Advisor settings - see {@link com.killer560.hub.accadvisor.AccessoryAdvisor}: the switch and how
+ *  many rows the panel shows. The mode and the other choices are buttons on the panel in the bag. */
 public class AccessoryAdvisorTab extends BaseTab {
 
     public AccessoryAdvisorTab() {
@@ -28,13 +28,6 @@ public class AccessoryAdvisorTab extends BaseTab {
             return widgets;
         }
         y += 26;
-
-        widgets.add(SettingsButtonWidget.cycling(Component.literal("Mode: " + cfg.getMode().label), (btn, dir) -> {
-                    cfg.setMode(SettingsButtonWidget.step(cfg.getMode(), dir));
-                    cfg.save();
-                    btn.setMessage(Component.literal("Mode: " + cfg.getMode().label));
-                }).bounds(contentX, y, contentWidth, 18).build());
-        y += 22;
 
         int span = AccessoryAdvisorConfig.MAX_ROWS - AccessoryAdvisorConfig.MIN_ROWS + 1;
         widgets.add(SettingsButtonWidget.cycling(Component.literal("Rows: " + cfg.getRows()), (btn, dir) -> {

@@ -24,6 +24,8 @@ public final class AccessoryCatalog {
     private static final Logger LOGGER = ModLog.get("killer560smod-accadvisor");
     static final String MISC_URL = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/constants/misc.json";
     private static final long FAMILY_RETRY_MS = 60_000L;
+    /** Numbered chains the upgrade table stops short of (Master Skull 8-10) or leaves out (Crux): id prefix -> top tier. */
+    private static final Map<String, Integer> CHAINS = Map.of("MASTER_SKULL_TIER_", 10, "CRUX_TALISMAN_", 7);
 
     // Upgrade families (NEU misc.json); replaced whole off-thread.
     private static volatile Map<String, String> familyOf = Map.of();
@@ -126,15 +128,12 @@ public final class AccessoryCatalog {
     /** Joins every id with the ids it upgrades into (union-find), so a family key is shared by the whole chain. */
     public static void setFamilies(Map<String, List<String>> upgrades, Set<String> skip) {
         Map<String, String> parent = new HashMap<>();
-        for (Map.Entry<String, List<String>> e : upgrades.entrySet()) {
-            for (String to : e.getValue()) {
-                String a = root(parent, e.getKey());
-                String b = root(parent, to);
-                if (!a.equals(b)) {
-                    parent.put(b, a);
-                }
+        upgrades.forEach((from, tos) -> tos.forEach(to -> join(parent, from, to)));
+        CHAINS.forEach((prefix, top) -> {
+            for (int t = 2; t <= top; t++) {
+                join(parent, prefix + 1, prefix + t);
             }
-        }
+        });
         Map<String, String> fam = new HashMap<>();
         for (String id : new ArrayList<>(parent.keySet())) {
             fam.put(id, root(parent, id));
@@ -143,6 +142,14 @@ public final class AccessoryCatalog {
         ignored = Set.copyOf(skip);
         familiesLoaded = true;
         familiesVersion++;
+    }
+
+    private static void join(Map<String, String> parent, String from, String to) {
+        String a = root(parent, from);
+        String b = root(parent, to);
+        if (!a.equals(b)) {
+            parent.put(b, a);
+        }
     }
 
     private static String root(Map<String, String> parent, String id) {

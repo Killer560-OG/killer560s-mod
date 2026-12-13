@@ -23,6 +23,7 @@
       "partydata/PartyDataConfig",
       "accadvisor/AccessoryCatalog",
       "accadvisor/AccessoryRanker",
+      "accadvisor/AccessoryRecipes",
       "accadvisor/AccessoryAdvisorConfig",
       "social/BestFriendsStore",
       "social/FriendsListConfig",
@@ -37,6 +38,9 @@
       "lfg/LfgListing"
     ]
   },
+  "assets": [
+    "assets/killer560smod/accessories/**"
+  ],
   "requires": [
     "core",
     "lib-dungeon",

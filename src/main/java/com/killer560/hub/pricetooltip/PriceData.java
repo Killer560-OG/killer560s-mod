@@ -59,10 +59,12 @@ public final class PriceData {
     public record GemSlot(String type, List<Cost> costs) {
     }
 
-    /** An accessory's display name and base rarity (Hypixel leaves {@code tier} out for COMMON). */
-    public record Accessory(String name, String tier, boolean rift) {
+    /** An accessory's display name and base rarity (Hypixel leaves {@code tier} out for COMMON), Hypixel's own text on how
+     *  it is obtained (raw; null when it has none) and what it requires ("Spider Slayer 7"; empty when nothing). */
+    public record Accessory(String name, String tier, boolean rift, boolean soulbound, boolean noRecomb, String obtainment,
+                            String needs) {
         public Accessory(String name, String tier) {
-            this(name, tier, false);
+            this(name, tier, false, false, false, null, "");
         }
     }
 
@@ -335,11 +337,29 @@ public final class PriceData {
             }
             Accessory acc = "ACCESSORY".equals(str(it, "category"))
                     ? new Accessory(str(it, "name"), str(it, "tier") == null ? "COMMON" : str(it, "tier"),
-                    "RIFT".equals(str(it, "origin"))) : null;
+                    "RIFT".equals(str(it, "origin")), it.has("soulbound"), "false".equals(str(it, "can_recombobulate")),
+                    str(it, "obtainment"), needs(it)) : null;
             if (npc == null && museumCat == null && upgrades.isEmpty() && slots.isEmpty() && acc == null) continue;
             out.put(id, new ItemInfo(npc, museumCat, sets, museumParent, upgrades, slots, acc));
         }
         return Collections.unmodifiableMap(out);
+    }
+
+    /** "Spider Slayer 7" from Hypixel's requirements, or the cache's copy of that text. */
+    private static String needs(JsonObject it) {
+        if (it.has("needs")) return str(it, "needs");
+        if (!it.has("requirements") || !it.get("requirements").isJsonArray()) return "";
+        List<String> out = new ArrayList<>();
+        for (JsonElement el : it.getAsJsonArray("requirements")) {
+            JsonObject r = el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
+            String boss = str(r, "slayer_boss_type");
+            if (boss != null && !boss.isEmpty()) {
+                out.add(Character.toUpperCase(boss.charAt(0)) + boss.substring(1) + " Slayer " + str(r, "level"));
+            } else if ("HEART_OF_THE_MOUNTAIN".equals(str(r, "type"))) {
+                out.add("Heart of the Mountain " + str(r, "tier"));
+            }
+        }
+        return String.join(", ", out);
     }
 
     private static List<Cost> costs(JsonElement el) {
@@ -484,6 +504,16 @@ public final class PriceData {
             if (info.accessory().rift()) {
                 o.addProperty("origin", "RIFT");
             }
+            if (info.accessory().soulbound()) {
+                o.addProperty("soulbound", true);
+            }
+            if (info.accessory().noRecomb()) {
+                o.addProperty("can_recombobulate", false);
+            }
+            if (info.accessory().obtainment() != null) {
+                o.addProperty("obtainment", info.accessory().obtainment());
+            }
+            o.addProperty("needs", info.accessory().needs());
         }
         if (info.museumCategory() != null) {
             JsonObject md = new JsonObject();
@@ -556,8 +586,10 @@ public final class PriceData {
                 JsonObject wrap = JsonParser.parseString(Files.readString(itemsFile, StandardCharsets.UTF_8)).getAsJsonObject();
                 if (wrap.has("items") && wrap.get("items").isJsonArray()) {
                     items = parseItems(wrap.getAsJsonArray("items"));
-                    // A cache written before accessories or their Rift origin were kept is refetched.
-                    boolean hasAccessories = items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().rift());
+                    // A cache written before accessories (accadvisor-1113), their Rift origin (pv0273-1117) or how they are
+                    // obtained (accadvisor-1202) were kept is refetched on the next pass.
+                    boolean hasAccessories = items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().rift())
+                            && items.values().stream().anyMatch(i -> i.accessory() != null && i.accessory().obtainment() != null);
                     itemsFetchedAt = hasAccessories ? (long) num(wrap.get("fetchedAt")) : 0;
                 }
             }

@@ -14,7 +14,8 @@
      "Added a security policy: how to report a security problem privately.",
      "GitHub has a latest-dev branch that follows the newest dev build.",
      "Removed the status line on the Lights Device tab and the red ban-warning lines on the Auto Melody's Harp, Inventory Walk and Freeze State tabs.",
-     "Dungeon sim: the Watcher's mobs now appear in the air at the height they do on Hypixel and drop to the floor."
+     "Dungeon sim: the Watcher's mobs now appear in the air at the height they do on Hypixel and drop to the floor.",
+     "Accessory Advisor: real costs (crafting from what you own, recombobulators, bag slots), Only Maxed, Recombs and a budget or Magical Power goal on the bag panel; the mode option is only in the Accessory Bag; Master Skull 8-10, Crux and Divine accessories counted correctly"
     ]
    }
   ]

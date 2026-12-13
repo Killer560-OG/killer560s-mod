@@ -5,6 +5,8 @@ import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Persisted "Accessory Advisor" settings - see {@link AccessoryAdvisor}. Ships disabled. Visual only. */
 public final class AccessoryAdvisorConfig {
@@ -25,6 +27,34 @@ public final class AccessoryAdvisorConfig {
         }
     }
 
+    /** What the buy plan works towards: at most {@link #coins}, or at least {@link #mp} more Magical Power. */
+    public enum Goal {
+        OFF("Goal: Off", 0, 0),
+        COINS_10M("Budget: 10M", 10_000_000L, 0),
+        COINS_25M("Budget: 25M", 25_000_000L, 0),
+        COINS_50M("Budget: 50M", 50_000_000L, 0),
+        COINS_100M("Budget: 100M", 100_000_000L, 0),
+        COINS_250M("Budget: 250M", 250_000_000L, 0),
+        COINS_500M("Budget: 500M", 500_000_000L, 0),
+        COINS_1B("Budget: 1B", 1_000_000_000L, 0),
+        COINS_5B("Budget: 5B", 5_000_000_000L, 0),
+        MP_10("Goal: +10 MP", 0, 10),
+        MP_25("Goal: +25 MP", 0, 25),
+        MP_50("Goal: +50 MP", 0, 50),
+        MP_100("Goal: +100 MP", 0, 100),
+        MP_200("Goal: +200 MP", 0, 200);
+
+        public final String label;
+        public final long coins;
+        public final int mp;
+
+        Goal(String label, long coins, int mp) {
+            this.label = label;
+            this.coins = coins;
+            this.mp = mp;
+        }
+    }
+
     public static final int MIN_ROWS = 3;
     public static final int MAX_ROWS = 15;
 
@@ -36,6 +66,11 @@ public final class AccessoryAdvisorConfig {
     private boolean enabled = false;
     private Mode mode = Mode.BEST_OVERALL;
     private int rows = 8;
+    private boolean onlyMaxed = false;
+    private boolean recombs = false;
+    private Goal goal = Goal.OFF;
+    /** SkyBlock profile -> coins for one more bag slot, as Jacobus last showed it. */
+    private final Map<String, Integer> slotCoins = new HashMap<>();
 
     private AccessoryAdvisorConfig() {
     }
@@ -54,6 +89,12 @@ public final class AccessoryAdvisorConfig {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.mode = ConfigJson.getEnum(obj, "mode", Mode.class, Mode.BEST_OVERALL);
             cfg.setRows(ConfigJson.getInt(obj, "rows", 8));
+            cfg.onlyMaxed = ConfigJson.getBool(obj, "onlyMaxed", false);
+            cfg.recombs = ConfigJson.getBool(obj, "recombs", false);
+            cfg.goal = ConfigJson.getEnum(obj, "goal", Goal.class, Goal.OFF);
+            if (obj.get("slotCoins") instanceof JsonObject slots) {
+                slots.keySet().forEach(k -> cfg.slotCoins.put(k, ConfigJson.getInt(slots, k, 0)));
+            }
         }
         instance = cfg;
         version++;
@@ -64,6 +105,12 @@ public final class AccessoryAdvisorConfig {
         obj.addProperty("enabled", enabled);
         obj.addProperty("mode", mode.name());
         obj.addProperty("rows", rows);
+        obj.addProperty("onlyMaxed", onlyMaxed);
+        obj.addProperty("recombs", recombs);
+        obj.addProperty("goal", goal.name());
+        JsonObject slots = new JsonObject();
+        slotCoins.forEach(slots::addProperty);
+        obj.add("slotCoins", slots);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -87,6 +134,43 @@ public final class AccessoryAdvisorConfig {
 
     public void setMode(Mode mode) {
         this.mode = mode == null ? Mode.BEST_OVERALL : mode;
+        version++;
+    }
+
+    public boolean isOnlyMaxed() {
+        return onlyMaxed;
+    }
+
+    public void setOnlyMaxed(boolean onlyMaxed) {
+        this.onlyMaxed = onlyMaxed;
+        version++;
+    }
+
+    public boolean isRecombs() {
+        return recombs;
+    }
+
+    public void setRecombs(boolean recombs) {
+        this.recombs = recombs;
+        version++;
+    }
+
+    public Goal getGoal() {
+        return goal;
+    }
+
+    public void setGoal(Goal goal) {
+        this.goal = goal == null ? Goal.OFF : goal;
+        version++;
+    }
+
+    /** Coins for one more bag slot on this SkyBlock profile, 0 until the player opened Jacobus' menu. */
+    public int getSlotCoins(String profile) {
+        return slotCoins.getOrDefault(profile, 0);
+    }
+
+    public void setSlotCoins(String profile, int coins) {
+        slotCoins.put(profile, coins);
         version++;
     }
 
