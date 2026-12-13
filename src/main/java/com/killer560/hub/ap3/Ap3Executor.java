@@ -252,6 +252,11 @@ public final class Ap3Executor {
     /** Scratch: the nodes {@link #scanBoxes} triggered this tick, for the "queued behind" report. */
     private static final List<Ap3Node> triggeredThisTick = new ArrayList<>();
     private static Vec3 lastSelfPos;
+    /** His positions over the last {@value #LAGBACK_TICKS} ticks (ring): a jump back onto one is a server lagback. */
+    private static final int LAGBACK_TICKS = 60;
+    private static final Vec3[] recentPos = new Vec3[LAGBACK_TICKS];
+    private static int recentAt;
+    private static final double LAGBACK_MATCH = 0.75;
 
     private static Ap3Node activeNode;
     private static Step step;
@@ -534,6 +539,7 @@ public final class Ap3Executor {
         moverDeferred.clear();
         triggeredThisTick.clear();
         lastSelfPos = null;
+        java.util.Arrays.fill(recentPos, null);
     }
 
     /** The input mixin asks this before touching anything. */
@@ -810,6 +816,21 @@ public final class Ap3Executor {
         return false;
     }
 
+    /** A jump that lands within {@value #LAGBACK_MATCH} blocks of where he stood in the last few seconds, with no leap
+     *  of his (Hypixel's leap line, a landing on a player, AP3's own leap) behind it. */
+    private static boolean isLagback(LocalPlayer player, Vec3 pos) {
+        if (System.currentTimeMillis() - lastLeapLineMs < 3000L || landedOnPlayer(player)
+                || (activeNode != null && activeNode.type == Ap3Node.Type.LEAP && step == Step.CONFIRM)) {
+            return false;
+        }
+        for (Vec3 p : recentPos) {
+            if (p != null && p.distanceToSqr(pos) <= LAGBACK_MATCH * LAGBACK_MATCH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void onLeapHappened(String why) {
         RouteRotation.rebase(); // the teleport's own camera change is not the player's mouse
         // The server just set our rotation itself (a teleport carries one), so the running server-side yaw is
@@ -895,7 +916,12 @@ public final class Ap3Executor {
             // A reload is different: nothing you stand in fires until you re-enter.
             arm(current, !arrival, player);
         }
-        if (lastSelfPos != null && jumped) {
+        if (lastSelfPos != null && jumped && isLagback(player, pos)) {
+            // Only his own teleports cancel the route (killer560 12-12, option A): a server lagback onto a spot he
+            // stood on moments ago is reported by onServerPositionPacket and AP3 carries on from there.
+            LOGGER.info("[AP3] {} block jump back onto a recent position: a server lagback, carrying on",
+                    String.format(Locale.US, "%.1f", pos.distanceTo(lastSelfPos)));
+        } else if (lastSelfPos != null && jumped) {
             onLeapHappened("you leapt");
             // Only a LEAP pulls him into an align beside the landing (killer560, 2026-10-27: "only have leaps pull me
             // to aligns not the others"): Hypixel's own leap line just now, or a landing on another player (a leap
@@ -906,6 +932,8 @@ public final class Ap3Executor {
             }
         }
         lastSelfPos = pos;
+        recentPos[recentAt] = pos;
+        recentAt = (recentAt + 1) % LAGBACK_TICKS;
         tickReleaseWatch(client, player);
         if (player.isDeadOrDying() || player.isSpectator() || com.killer560.hub.doorhelpers.DoorHelpersFeature.isDead(client)
                 || McCompat.screen(client) instanceof net.minecraft.client.gui.screens.DeathScreen) {

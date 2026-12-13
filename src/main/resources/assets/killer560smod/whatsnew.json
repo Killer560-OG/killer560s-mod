@@ -22,7 +22,8 @@
      "A secret chest that answers \"That chest is locked!\" now gets its waypoint back, and Secret Aura and Secret Triggerbot can click it again later.",
      "Auto Routes, Auto Clear, Auto Secret and AP3 do nothing while you are a dungeon ghost.",
      "Auto Clear keeps the Interactive Map's Failed line out of chat, and its learned warp speed starts fresh each dungeon run.",
-     "Inventory Walk: Menu Chain is removed, so the mod never opens or closes a menu on its own; a click in a menu while you walk now goes after one still tick instead of waiting for you to stop sliding, and clicking your SkyBlock Menu star from your inventory while walking no longer closes the menu it opens. Menu Walk no longer says it flags GrimAC: it draws no GrimAC line."
+     "Inventory Walk: Menu Chain is removed, so the mod never opens or closes a menu on its own; a click in a menu while you walk now goes after one still tick instead of waiting for you to stop sliding, and clicking your SkyBlock Menu star from your inventory while walking no longer closes the menu it opens. Menu Walk no longer says it flags GrimAC: it draws no GrimAC line.",
+     "AP3: a server lagback no longer stops a running route; it still stops when you leap or etherwarp away."
     ]
    }
   ]
