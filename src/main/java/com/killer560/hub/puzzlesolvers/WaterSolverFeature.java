@@ -19,7 +19,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import com.killer560.hub.notify.ModOverlayMessage;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -80,7 +79,6 @@ public final class WaterSolverFeature {
             board.observe(client.level, serverTicks, serverTicks - lastAnyClickTick < CLICK_SETTLE_TICKS);
         }
         recoveryTick(client);
-        statusTick();
     }
 
     private static boolean inBoardRoom() {
@@ -224,6 +222,24 @@ public final class WaterSolverFeature {
                 identifier, extendedSlots, optimized(), solutions);
     }
 
+    /** Whether {@code times}, run on {@code dry} until the water settles, ends with every door of {@code mask} held open. */
+    private static boolean doorsStayOpen(WaterFlowModel dry, int[] outlets, int mask, Map<String, List<Double>> times, int[][] gap) {
+        List<WaterReplanner.Click> clicks = new ArrayList<>();
+        for (Map.Entry<String, List<Double>> e : times.entrySet()) {
+            LeverBlock lever = WaterBoards.fromKey(e.getKey());
+            if (lever == null) continue;
+            for (double t : e.getValue()) clicks.add(new WaterReplanner.Click(lever.ordinal(), Math.round(t * 20)));
+        }
+        clicks.sort(Comparator.comparingLong(WaterReplanner.Click::tick).thenComparingInt(WaterReplanner.Click::lever));
+        return new WaterReplanner(outlets, mask, 0, WaterBoardLive.GATE_DELAY, gap, Long.MAX_VALUE)
+                .run(dry.copy(), clicks, 0).done() >= 0;
+    }
+
+    /** Null until checked, then whether the plan in use holds every door open on this board as read. */
+    private static volatile Boolean doorsHeld;
+
+    public static Boolean doorsHeldForTest() { return doorsHeld; }
+
     private static void loadTimes(Map<String, List<Double>> leverTimes) {
         solutions.clear();
         for (LeverBlock lever : LeverBlock.values()) {
@@ -232,6 +248,7 @@ public final class WaterSolverFeature {
         worstLate = 0;
         carriedClicks = 0;
         replansThisTry = 0;
+        lateReplans = 0;
         replanned = false;
         for (Map.Entry<String, List<Double>> entry : leverTimes.entrySet()) {
             LeverBlock lever = WaterBoards.fromKey(entry.getKey());
@@ -335,7 +352,7 @@ public final class WaterSolverFeature {
                 return;
             }
             if (!solutions.containsKey(lever)) return;
-            notice = null;
+            boolean early = lever == LeverBlock.WATER && waterHeld();
             if (lever == LeverBlock.WATER && openedWaterTick == -1 && phase == Phase.SOLVING) {
                 openedWaterTick = serverTicks;
                 LOGGER.info("[WaterSolver] water lever opened at solver tick {} - timed clicks count from here",
@@ -345,6 +362,7 @@ public final class WaterSolverFeature {
             String off = offPlan(lever);
             lastClickTick = serverTicks;
             lever.clicked++;
+            if (early) off = "the water was opened before every lever was set";
             if (off != null) askReplan(off, false);
             remainingCache = null;
             List<Double> times = solutions.get(lever);
@@ -390,12 +408,13 @@ public final class WaterSolverFeature {
         }
     }
 
-    /** On a replanned board, a click more than {@link #REPLAN_OFF_TICKS} from its time: what went wrong, else null. */
+    /** A click too far from its time (on the bundled plan: too late): what went wrong, else null. */
     private static String offPlan(LeverBlock lever) {
         List<Double> times = solutions.get(lever);
-        if (!replanned || openedWaterTick == -1 || times == null || lever.clicked >= times.size()) return null;
+        if (openedWaterTick == -1 || times == null || lever.clicked >= times.size()
+                || !replanned && times.get(lever.clicked) == 0.0) return null;
         long off = serverTicks - openedWaterTick - Math.round(times.get(lever.clicked) * 20);
-        return Math.abs(off) <= REPLAN_OFF_TICKS ? null : "the " + lever.name().toLowerCase(Locale.ROOT) + " lever was "
+        return (replanned ? Math.abs(off) <= REPLAN_OFF_TICKS : off <= LATE_REPLAN_TICKS) ? null : "the " + lever.name().toLowerCase(Locale.ROOT) + " lever was "
                 + String.format(Locale.ROOT, "%.1fs", Math.abs(off) / 20f) + (off > 0 ? " late" : " early");
     }
 
@@ -405,8 +424,6 @@ public final class WaterSolverFeature {
         solutions.put(lever, List.of(0.0));
         remainingCache = null;
         String name = lever.name().toLowerCase(Locale.ROOT);
-        notice = "§cClick the " + name + " lever back";
-        noticeLever = lever;
         LOGGER.info("[WaterSolver] off the plan: the {} lever is not used on this board - one click back planned", name);
         com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Off the plan"),
                 com.killer560.hub.util.ModChat.text(" - the " + name + " lever is not part of this board. Click it again to put it back, then carry on."));
@@ -416,10 +433,6 @@ public final class WaterSolverFeature {
     private static final int EARLY_OK_TICKS = 10;
     /** A timed click this many server ticks overdue means the board is lost: reset at once, not after the last click. */
     private static final int LATE_LOST_TICKS = 30;
-    /** One short line saying what went wrong, drawn at the lever to click next; null when the plan is on track. */
-    private static String notice;
-    private static LeverBlock noticeLever;
-
     /**
      * A click off the plan: the lever has no planned click left, or its next one is more than {@link #EARLY_OK_TICKS}
      * away. It is not counted; one click back is planned first (the lever is out of its state) and the plan goes on.
@@ -439,8 +452,6 @@ public final class WaterSolverFeature {
         String name = lever.name().toLowerCase(Locale.ROOT);
         String why = due < 0 ? "an extra click on the " + name + " lever"
                 : "the " + name + " lever clicked " + String.format(Locale.ROOT, "%.1fs", (due - now) / 20f) + " early";
-        notice = "§cClick the " + name + " lever back";
-        noticeLever = lever;
         askReplan(why, false);
         LOGGER.info("[WaterSolver] off the plan: {} - one click back planned before its next click", why);
         com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Off the plan"),
@@ -499,7 +510,15 @@ public final class WaterSolverFeature {
         if (current == null || !"Water Board".equals(current.name)) return;
 
         List<Map.Entry<LeverBlock, Double>> flat = remainingClicks();
+        tracersDrawn = 0;
 
+        if (cfg.isCrosshairTracer() && !flat.isEmpty()) {
+            BlockPos next = leverRealPos(flat.get(0).getKey());
+            SolverEspRender.renderLineStrip(SolverEspConfig.Solver.WATER, 2, context,
+                    List.of(com.killer560.hub.util.WorldRenderUtils.tracerOrigin(context), Vec3.atCenterOf(next)),
+                    1.0f, 0.8f, 0.2f, 1f, 2f);
+            tracersDrawn++;
+        }
         if (cfg.isShowTracer() && !flat.isEmpty()) {
             LeverBlock first = flat.get(0).getKey();
             BlockPos firstPos = leverRealPos(first);
@@ -519,18 +538,14 @@ public final class WaterSolverFeature {
             if (flat.size() > 1) {
                 LeverBlock second = flat.get(1).getKey();
                 BlockPos secondPos = leverRealPos(second);
-                if (!secondPos.equals(firstPos)) {
+                if (!secondPos.equals(firstPos) && !cfg.isCrosshairTracer()) {
                     List<Vec3> line = List.of(
                             new Vec3(firstPos.getX() + 0.5, firstPos.getY() + 0.5, firstPos.getZ() + 0.5),
                             new Vec3(secondPos.getX() + 0.5, secondPos.getY() + 0.5, secondPos.getZ() + 0.5));
                     SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, 2, context, line, 1.0f, 0.8f, 0.2f, 1f, 2f);
+                    tracersDrawn++;
                 }
             }
-        }
-
-        if (notice != null) {
-            BlockPos at = leverRealPos(noticeLever);
-            renderWorldText(context, at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5, notice);
         }
 
         for (Map.Entry<LeverBlock, List<Double>> entry : solutions.entrySet()) {
@@ -539,34 +554,54 @@ public final class WaterSolverFeature {
             BlockPos pos = leverRealPos(lever);
             for (int i = lever.clicked; i < times.size(); i++) {
                 int timeInTicks = Math.round(times.get(i).floatValue() * 20f);
-                String label = phase == Phase.RESET ? resetLabel(lever) : labelFor(timeInTicks);
+                String label = labelFor(lever, timeInTicks);
+                if (label == null) continue;
                 double yOffset = i * 0.5 + 1.5;
                 renderWorldText(context, pos.getX() + 0.5, pos.getY() + yOffset, pos.getZ() + 0.5, label);
             }
         }
     }
 
-    private static final String[] RESET_LABELS = new String[8 * 7];
+    private static final String READY = "§a§lCLICK ME!";
 
-    /** "1. COAL": the lever's place in the click order while the board is put back. */
-    private static String resetLabel(LeverBlock lever) {
-        List<Map.Entry<LeverBlock, Double>> flat = remainingClicks();
-        for (int n = 0; n < flat.size() && n < 8; n++) {
-            if (flat.get(n).getKey() != lever) continue;
-            int slot = n * 7 + lever.ordinal();
-            String label = RESET_LABELS[slot];
-            if (label == null) RESET_LABELS[slot] = label = "§a§l" + (n + 1) + ". " + lever.name();
-            return label;
+    /** What stands over {@code lever} for a click at {@code timeInTicks}: ready, a countdown, or null while it must wait. */
+    private static String labelFor(LeverBlock lever, int timeInTicks) {
+        if (phase == Phase.RESET) {
+            // The water lever goes back first, so the supply stops while the rest are clicked.
+            return lever == LeverBlock.WATER || !solutions.containsKey(LeverBlock.WATER)
+                    || LeverBlock.WATER.clicked >= solutions.get(LeverBlock.WATER).size() ? READY : null;
         }
-        return "§a§lCLICK ME!";
+        if (lever == LeverBlock.WATER && waterHeld()) return null;
+        if (isReadyNow(timeInTicks)) return READY;
+        return secondsLabel(openedWaterTick == -1 ? timeInTicks : openedWaterTick + timeInTicks - serverTicks);
     }
 
-    private static String labelFor(int timeInTicks) {
-        if (isReadyNow(timeInTicks)) return "§a§lCLICK ME!";
-        if (openedWaterTick == -1) return secondsLabel(timeInTicks);
-        long remaining = openedWaterTick + timeInTicks - serverTicks;
-        return secondsLabel(remaining);
+    /** The water is not open yet and another lever still has a click due no later than it: never show it as ready. */
+    private static boolean waterHeld() {
+        List<Double> water = solutions.get(LeverBlock.WATER);
+        if (phase != Phase.SOLVING || openedWaterTick != -1 || water == null || LeverBlock.WATER.clicked >= water.size()) {
+            return false;
+        }
+        double at = water.get(LeverBlock.WATER.clicked);
+        for (Map.Entry<LeverBlock, List<Double>> e : solutions.entrySet()) {
+            LeverBlock lever = e.getKey();
+            if (lever != LeverBlock.WATER && lever.clicked < e.getValue().size() && e.getValue().get(lever.clicked) <= at) {
+                return true;
+            }
+        }
+        return false;
     }
+
+    public static String labelForTest(LeverBlock lever) {
+        List<Double> times = solutions.get(lever);
+        return times == null || lever.clicked >= times.size() ? null
+                : labelFor(lever, (int) Math.round(times.get(lever.clicked) * 20));
+    }
+
+    /** Tracer lines drawn in the last frame. */
+    private static int tracersDrawn;
+
+    public static int tracersForTest() { return tracersDrawn; }
 
     // "§eN.Ns" per tick value, memoized: the value changes once a tick. Small direct-mapped table.
     private static final int LABEL_SLOTS = 32;
@@ -628,13 +663,11 @@ public final class WaterSolverFeature {
             lever.clicked = 0;
         }
         remainingCache = null;
-        notice = null;
         patternIdentifier = -1;
         openedWaterTick = -1;
         tickCounter = 0;
         worstLate = 0;
         java.util.Arrays.fill(pendingUntil, 0L);
-        status = null;
         phase = Phase.SOLVING;
         boardTimes = null;
         live = null;
@@ -724,8 +757,8 @@ public final class WaterSolverFeature {
                     return;
                 }
                 if (openedWaterTick == -1 || lastClickTick < 0 || serverTicks - lastClickTick < FAIL_AFTER_TICKS
-                        || !remainingClicks().isEmpty()) return;
-                if (woolClear(client.level, cr) || replanned && waterReachedAll()) {
+                        || !remainingClicks().isEmpty() || replanned && serverTicks < planDoneTick + 40) return;
+                if (woolClear(client.level, cr)) {
                     lastBoard = null; // solved: nothing to come back to
                     return;
                 }
@@ -794,7 +827,6 @@ public final class WaterSolverFeature {
             if (start != null && start != leverPowered(level, lever)) solutions.put(lever, List.of(0.0));
         }
         remainingCache = null;
-        notice = null;
         openedWaterTick = -1;
         carriedClicks = 0;
         replanWhy = null;
@@ -806,7 +838,7 @@ public final class WaterSolverFeature {
         LOGGER.info("[WaterSolver] recovery {}: {} - clicking back {}", recoveries, why, solutions.keySet());
         if (fromSolving) {
             String how = solutions.isEmpty() ? "Every lever is already back - wait for the water to drain."
-                    : "Click " + clickNames() + " back (numbered at each lever).";
+                    : "Click " + clickNames() + " back.";
             com.killer560.hub.util.ModChat.send("Water Solver", com.killer560.hub.util.ModChat.bad("Board failed"),
                     com.killer560.hub.util.ModChat.text(" - " + why + ". " + how));
         }
@@ -816,22 +848,13 @@ public final class WaterSolverFeature {
     }
 
     /** "WATER, COAL, GOLD": the levers still to click, in click order. */
-    private static String clickNames() { return clickNames(false); }
-
-    private static String clickNames(boolean numbered) {
+    private static String clickNames() {
         StringBuilder b = new StringBuilder();
         for (Map.Entry<LeverBlock, Double> e : remainingClicks()) {
             if (b.length() > 0) b.append(", ");
-            if (numbered) b.append(countChar(b, ',') + 1).append(' ');
             b.append(e.getKey().name());
         }
         return b.toString();
-    }
-
-    private static int countChar(CharSequence text, char c) {
-        int n = 0;
-        for (int i = 0; i < text.length(); i++) if (text.charAt(i) == c) n++;
-        return n;
     }
 
     private static String lateNote() {
@@ -875,7 +898,12 @@ public final class WaterSolverFeature {
     /** Model cells off in a 20-tick check that mean the water went another way than planned. */
     private static final int REPLAN_MISMATCH = 4;
     /** New plans an attempt gets before a failure is put back by a reset instead. */
-    private static final int MAX_REPLANS = 3;
+    private static final int MAX_REPLANS = 8;
+    /** A click on the bundled plan this late is planned around. */
+    private static final int LATE_REPLAN_TICKS = 20;
+    /** Late replans this try: each gives him longer to reach the first lever. */
+    private static int lateReplans;
+    private static long planDoneTick;
     private static String replanWhy;
     private static boolean replanFallbackReset;
     private static boolean replanSecondSet;
@@ -923,6 +951,7 @@ public final class WaterSolverFeature {
             return true;
         }
         if (replansThisTry >= MAX_REPLANS) return false;
+        if (fallbackReset && why.contains("late")) lateReplans++;
         replanWhy = why;
         replanFallbackReset = fallbackReset;
         replanSecondSet = fallbackReset && why.startsWith("the water did not finish");
@@ -974,12 +1003,6 @@ public final class WaterSolverFeature {
         return mask;
     }
 
-    /** Water has reached every color of this board and no other: a new plan's own goal, met. */
-    private static boolean waterReachedAll() {
-        WaterBoardLive board = live;
-        return board != null && boardSlots != null && board.reached == boardMask();
-    }
-
     private static String ticksText(long ticks) {
         return String.format(Locale.ROOT, "%.1fs", ticks / 20f);
     }
@@ -1002,7 +1025,8 @@ public final class WaterSolverFeature {
         long bundled = Math.round(lastTime * 20) + SIM_FINISH_TICKS;
         int[][] gap = leverGaps();
         int restoreMask = restore;
-        List<List<WaterReplanner.Click>> seeds = bundledSeeds(base, gap);
+        long lead = REPLAN_LEAD_TICKS * Math.max(1, Math.min(3, lateReplans));
+        List<List<WaterReplanner.Click>> seeds = bundledSeeds(base, lead, gap);
         int job = ++replanJob;
         replanResult = null;
         replansThisTry++;
@@ -1015,7 +1039,7 @@ public final class WaterSolverFeature {
             try {
                 long deadline = System.nanoTime() + REPLAN_BUDGET_MS * 1_000_000L;
                 plan = new WaterReplanner(board.outlets, targets, forbidden, WaterBoardLive.GATE_DELAY, gap, deadline)
-                        .plan(model, REPLAN_LEAD_TICKS, reached, seeds);
+                        .plan(model, lead, reached, seeds);
                 resetTicks = REPLAN_LEAD_TICKS + WaterReplanner.drainTicks(model, restoreMask, REPLAN_LEAD_TICKS, gap,
                         WaterBoardLive.GATE_DELAY) + bundled;
             } catch (RuntimeException e) {
@@ -1034,7 +1058,7 @@ public final class WaterSolverFeature {
     private static final int SIM_FINISH_TICKS = 40;
 
     /** The clicks still to go on the current plan, each moved later by 0 to 10 s: the plan as it was, carried on late. */
-    private static List<List<WaterReplanner.Click>> bundledSeeds(long base, int[][] gap) {
+    private static List<List<WaterReplanner.Click>> bundledSeeds(long base, long lead, int[][] gap) {
         List<Map.Entry<LeverBlock, Double>> rest = new ArrayList<>(remainingClicks());
         rest.sort((x, y) -> compareClick(x.getKey(), x.getValue(), y.getKey(), y.getValue()));
         List<List<WaterReplanner.Click>> seeds = new ArrayList<>();
@@ -1045,8 +1069,8 @@ public final class WaterSolverFeature {
             int prevLever = -1;
             for (Map.Entry<LeverBlock, Double> e : rest) {
                 int lever = e.getKey().ordinal();
-                long t = e.getValue() == 0.0 ? REPLAN_LEAD_TICKS
-                        : Math.max(REPLAN_LEAD_TICKS, openedWaterTick + Math.round(e.getValue() * 20) - base + shift);
+                long t = e.getValue() == 0.0 ? lead
+                        : Math.max(lead, openedWaterTick + Math.round(e.getValue() * 20) - base + shift);
                 if (prevLever >= 0) t = Math.max(t, prevTick + gap[prevLever][lever]);
                 seed.add(new WaterReplanner.Click(lever, t));
                 prevTick = t;
@@ -1083,10 +1107,10 @@ public final class WaterSolverFeature {
             solutions.computeIfAbsent(LeverBlock.values()[c.lever()], k -> new ArrayList<>()).add(c.tick() / 20.0);
         }
         remainingCache = null;
-        notice = null;
         worstLate = 0;
         lastClickTick = serverTicks;
         replanned = true;
+        planDoneTick = r.base() + r.plan().done();
         planSerial++;
         String why = replanWhy;
         replanWhy = null;
@@ -1114,15 +1138,6 @@ public final class WaterSolverFeature {
         startReset(level, why);
     }
 
-    // What the player is told to do right now, one line above the hotbar (and for the tests).
-    private static String status;
-    private static String shownStatus;
-    private static long shownStatusTick;
-
-    /** The current instruction in plain words, or null when there is none. */
-    public static String statusForTest() { return status; }
-
-    public static String resetLabelForTest(LeverBlock lever) { return resetLabel(lever); }
 
     public static boolean resetting() { return phase == Phase.RESET; }
 
@@ -1131,44 +1146,6 @@ public final class WaterSolverFeature {
         List<BlockPos> out = new ArrayList<>();
         for (LeverBlock lever : LeverBlock.values()) out.add(leverRealPos(lever));
         return out;
-    }
-
-    private static void statusTick() {
-        status = null;
-        if (patternIdentifier == -1 || boardTimes == null) return;
-        RoomEntry room = DungeonModel.currentRoomEntry();
-        if (room == null || !"Water Board".equals(room.name)) return;
-        status = buildStatus();
-        if (status != null && (!status.equals(shownStatus) || serverTicks - shownStatusTick >= 20)) {
-            shownStatus = status;
-            shownStatusTick = serverTicks;
-            ModOverlayMessage.show("§e[Water] §f" + status, 1500);
-        }
-    }
-
-    private static String buildStatus() {
-        switch (phase) {
-            case DRAIN -> {
-                int left = lastWater < 0 ? 0 : Math.max(0, lastWater - waterBaseline);
-                return "Levers are back - wait for the water to drain" + (left > 0 ? " (" + left + " blocks)" : "");
-            }
-            case RESET -> {
-                List<Map.Entry<LeverBlock, Double>> flat = remainingClicks();
-                return flat.isEmpty() ? null : "Reset: click " + clickNames(true);
-            }
-            default -> {
-                if (replanWhy != null && replanFallbackReset) return "Working out a new plan from where the water is";
-                if (notice != null && noticeLever != null) return "Click the " + noticeLever.name().toLowerCase(Locale.ROOT) + " lever back";
-                List<Map.Entry<LeverBlock, Double>> flat = remainingClicks();
-                if (flat.isEmpty()) return openedWaterTick == -1 ? null : "All clicks done - wait for the water";
-                Map.Entry<LeverBlock, Double> first = flat.get(0);
-                String name = first.getKey().name().toLowerCase(Locale.ROOT);
-                int ticks = Math.round(first.getValue().floatValue() * 20f);
-                if (isReadyNow(ticks)) return "Click the " + name + " lever now";
-                long left = openedWaterTick + ticks - serverTicks;
-                return "Next: the " + name + " lever in " + (left + 19) / 20 + "s";
-            }
-        }
     }
 
     private static boolean leverPowered(Level level, LeverBlock lever) {

@@ -732,6 +732,7 @@ final class SettingTooltipsData {
         d.put("show all remaining clicks", "Outlines every remaining Boulder tile at once instead of just the next one.");
         d.put("alternate path", "Uses the alternate 'hard' route set instead of the default 'easy' routes.");
         d.put("show ruled-out chests", "Also outlines chests in red once an NPC's line proves they are empty.");
+        d.put("crosshair tracer", "Water Board Solver: one line from your crosshair to the lever to click next, in place of the lever-to-lever line.");
         d.put("show tracer", "Draws a line to the next target this solver highlights.");
         d.put("alt. timing", "Uses the alternate lever timings instead of the default ones.");
         d.put("hide other highlights while solving", "While you are in the Creeper Beams room and it is not solved, every other mod highlight (mob and door outlines, waypoints, boxes, other solvers) is hidden so only this solver shows. They come back the moment the room is solved or you leave it. Etherwarp, Auto Routes, AP3 and Pathfinding drawings stay.");

@@ -16,6 +16,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
 
     private boolean optimizedPath = false;
     private boolean showTracer = true;
+    private boolean crosshairTracer = false;
 
     private WaterSolverConfig() {
     }
@@ -34,6 +35,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.optimizedPath = ConfigJson.getBool(obj, "optimizedPath", false);
             cfg.showTracer = ConfigJson.getBool(obj, "showTracer", true);
+            cfg.crosshairTracer = ConfigJson.getBool(obj, "crosshairTracer", false);
         }
         instance = cfg;
         com.killer560.hub.util.FeatureBits.changed();
@@ -44,6 +46,7 @@ public final class WaterSolverConfig extends SolverConfigBase {
         obj.addProperty("enabled", enabled);
         obj.addProperty("optimizedPath", optimizedPath);
         obj.addProperty("showTracer", showTracer);
+        obj.addProperty("crosshairTracer", crosshairTracer);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -55,4 +58,8 @@ public final class WaterSolverConfig extends SolverConfigBase {
     public boolean isShowTracer() { return showTracer; }
 
     public void setShowTracer(boolean showTracer) { this.showTracer = showTracer; }
+
+    public boolean isCrosshairTracer() { return crosshairTracer; }
+
+    public void setCrosshairTracer(boolean crosshairTracer) { this.crosshairTracer = crosshairTracer; }
 }

@@ -32,6 +32,8 @@ public class WaterSolverTab extends BaseTab {
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.WATER, contentX, contentWidth, y, true);
         SolverEspRows.after(widgets, py -> onOffButton("Show Tracer", cfg::isShowTracer, cfg::setShowTracer, cfg::save,
                 null, contentX, py, contentWidth, 18));
+        SolverEspRows.after(widgets, py -> onOffButton("Crosshair Tracer", cfg::isCrosshairTracer, cfg::setCrosshairTracer,
+                cfg::save, null, contentX, py, contentWidth, 18));
 
         return widgets;
     }
