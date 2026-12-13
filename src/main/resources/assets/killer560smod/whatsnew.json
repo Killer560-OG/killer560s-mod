@@ -10,7 +10,8 @@
      "Text fixes: the docs name Minecraft 26.3 and 26.2, five hover texts for settings that no longer exist are gone, and the Bazaar Flipper Autopilot entry lists the keys that really stop it.",
      "Clear Wither Doors: an opened wither door or the green room gate now stays glass while it falls, and the dungeon sim drops opened doors the way Hypixel does.",
      "Dungeon Map Mini Boss: in Stairs it now marks the lower miniboss and ignores the upper one, like Auto Clear and Mob ESP.",
-     "Leap Counter: in Phase 5 a Mage counter (1 leap, off by default) now follows the relic counter, every counter has its own on/off switch, and Posmsg has a new Mage Leap ring."
+     "Leap Counter: in Phase 5 a Mage counter (1 leap, off by default) now follows the relic counter, every counter has its own on/off switch, and Posmsg has a new Mage Leap ring.",
+     "Added a security policy: how to report a security problem privately."
     ]
    }
   ]
