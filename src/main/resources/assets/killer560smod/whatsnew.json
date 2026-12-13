@@ -13,7 +13,8 @@
      "Leap Counter: in Phase 5 a Mage counter (1 leap, off by default) now follows the relic counter, every counter has its own on/off switch, and Posmsg has a new Mage Leap ring.",
      "Added a security policy: how to report a security problem privately.",
      "GitHub has a latest-dev branch that follows the newest dev build.",
-     "Removed the status line on the Lights Device tab and the red ban-warning lines on the Auto Melody's Harp, Inventory Walk and Freeze State tabs."
+     "Removed the status line on the Lights Device tab and the red ban-warning lines on the Auto Melody's Harp, Inventory Walk and Freeze State tabs.",
+     "Dungeon sim: the Watcher's mobs now appear in the air at the height they do on Hypixel and drop to the floor."
     ]
    }
   ]

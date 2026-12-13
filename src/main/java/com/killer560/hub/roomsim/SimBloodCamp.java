@@ -7,6 +7,7 @@ import com.killer560.hub.util.ModLog;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -48,6 +49,9 @@ public final class SimBloodCamp {
     // The Watcher flies in straight lines at 0.6 blocks a tick; HOVER (ticks at a case after its skull left) is estimated.
     private static final double SPEED = 0.6;
     private static final int HOVER = 20;
+    // Real camps: a skull stops 3.6 above the floor (2.6 above center.y), its mob appears 2 above that and drops.
+    private static final double END_HEIGHT = 2.6;
+    private static final double MOB_ABOVE = 2;
 
     /** Greeting per floor (index 0 = Entrance); F4 and F7 are measured, the rest estimated. */
     private static final String[] GREETINGS = {
@@ -71,6 +75,8 @@ public final class SimBloodCamp {
         Entity mob;
         Entity tag;
         boolean killed;
+        double floor;
+        double fallSpeed;
         /** Boomer affix: drops a lit TNT where it dies. */
         boolean boomer;
         PrimedTnt tnt;
@@ -235,6 +241,7 @@ public final class SimBloodCamp {
                     level.addFreshEntity(t.tnt);
                 }
             }
+            fall(t);
             boom(server, level, t);
             allDown &= t.killed;
         }
@@ -390,21 +397,22 @@ public final class SimBloodCamp {
         }
         t.skull.discard();
         float yaw = (float) Math.toDegrees(Math.atan2(-(center.x - t.to.x), center.z - t.to.z));
-        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y, t.to.z, t.skin, (t.boomer ? "Boomer " : "") + t.name, yaw);
+        Entity[] made = SimMobs.spawnBloodMob(level, t.to.x, t.to.y + MOB_ABOVE, t.to.z, t.skin, (t.boomer ? "Boomer " : "") + t.name, yaw);
+        t.floor = floorUnder(level, t.to);
         t.mob = made[0];
         t.tag = made[1];
         com.killer560.hub.compat.McEntities.setInvulnerable(t.mob, tick < killable);
     }
 
-    /** Where a trip ends: {@code distance} from its case toward a spot near the room's center, at the lowest open height. */
+    /** Where a trip ends: {@code distance} from its case toward a spot near the room's center, in the air. */
     private static Vec3 landing(ServerLevel level, Vec3 from, double distance) {
         double tx = center.x + rng.nextDouble() * 8 - 4, tz = center.z + rng.nextDouble() * 8 - 4;
         double hx = tx - from.x, hz = tz - from.z, hl = Math.sqrt(hx * hx + hz * hz);
         hx /= hl;
         hz /= hl;
         Vec3 to = null;
-        for (double y = center.y - 1; y <= center.y + 4; y += 1) {
-            double v = Math.min(distance, Math.max(0, from.y - y));
+        for (double y = center.y + END_HEIGHT; y <= center.y + END_HEIGHT + 3; y += 1) {
+            double v = Math.max(-distance, Math.min(distance, from.y - y));
             double h = Math.sqrt(distance * distance - v * v);
             to = new Vec3(from.x + hx * h, from.y - v, from.z + hz * h);
             BlockPos feet = BlockPos.containing(to);
@@ -414,6 +422,24 @@ public final class SimBloodCamp {
             }
         }
         return to;
+    }
+
+    /** The top of the first solid block under {@code from}: where a mob dropped there stops. */
+    private static double floorUnder(ServerLevel level, Vec3 from) {
+        for (BlockPos p = BlockPos.containing(from); p.getY() >= center.y - 3; p = p.below()) {
+            var shape = level.getBlockState(p).getCollisionShape(level, p);
+            if (!shape.isEmpty()) return p.getY() + shape.max(Direction.Axis.Y);
+        }
+        return center.y - 1;
+    }
+
+    /** A landed mob and its tag drop with vanilla gravity (a no-AI mob never falls by itself). */
+    private static void fall(Trip t) {
+        if (t.mob == null || t.killed || t.mob.getY() <= t.floor) return;
+        t.fallSpeed = (t.fallSpeed - 0.08) * 0.98;
+        double y = Math.max(t.floor, t.mob.getY() + t.fallSpeed);
+        t.mob.setPos(t.mob.getX(), y, t.mob.getZ());
+        t.tag.setPos(t.mob.getX(), y + t.mob.getBbHeight() + 0.1, t.mob.getZ());
     }
 
     /** A Boomer's TNT going off: removed the tick before vanilla would blow it (no block damage), with sound and chat line. */
