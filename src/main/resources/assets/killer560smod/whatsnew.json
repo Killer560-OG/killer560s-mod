@@ -12,7 +12,8 @@
      "Dungeon Map Mini Boss: in Stairs it now marks the lower miniboss and ignores the upper one, like Auto Clear and Mob ESP.",
      "Leap Counter: in Phase 5 a Mage counter (1 leap, off by default) now follows the relic counter, every counter has its own on/off switch, and Posmsg has a new Mage Leap ring.",
      "Added a security policy: how to report a security problem privately.",
-     "GitHub has a latest-dev branch that follows the newest dev build."
+     "GitHub has a latest-dev branch that follows the newest dev build.",
+     "Removed the status line on the Lights Device tab and the red ban-warning lines on the Auto Melody's Harp, Inventory Walk and Freeze State tabs."
     ]
    }
   ]

@@ -80,17 +80,6 @@ public class FreezeStateTab extends BaseTab implements KeyCaptureTab {
         }
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Freeze State", true));
         y += 16;
-        String[] warning = {
-                "§4§l!! NEVER USE THIS ON HYPIXEL - INSTANT BAN !!",
-                "§cRewinding teleports your character, and a frozen player in the air",
-                "§clooks like hovering. Singleplayer or p3sim only. On Hypixel the step",
-                "§ckeys refuse."
-        };
-        for (String line : warning) {
-            w.add(new StringWidget(contentX, y, contentWidth, 10, Component.literal(line), font));
-            y += 11;
-        }
-        y += 6;
         String[] help = {
                 "§7Freeze State key - freeze / resume. While frozen the camera is free and",
                 "§7/ap3 add uses where the camera looks, not your character's facing.",

@@ -11,7 +11,6 @@ public class AutoHarpTab extends IslandFeatureTab {
 
     @Override
     protected void rows(Rows r) {
-        r.note(IslandRows.AUTOMATION_NOTE);
         r.toggle("Auto Detect Lag", "detectLag");
         r.toggle("Auto Detect Ping", "detectPing");
         r.slider("Click Offset", "offset", v -> (v > 0 ? "+" : "") + v + " ms");

@@ -24,9 +24,6 @@ import java.util.function.Supplier;
  */
 final class IslandRows {
 
-    /** The note every cheat-only island tab shows under its switch (and its tooltips repeat). */
-    static final String AUTOMATION_NOTE = "Automation: can get you banned; keep it off on the main server";
-
     private IslandRows() {
     }
 
@@ -96,12 +93,6 @@ final class IslandRows {
 
     static int note(List<AbstractWidget> w, int x, int y, int width, String text) {
         w.add(new StringWidget(x, y, width, 12, Component.literal("§7" + text), Minecraft.getInstance().font));
-        return y + 14;
-    }
-
-    /** The red note a cheat-only tab shows under its switch. */
-    static int automationNote(List<AbstractWidget> w, int x, int y, int width) {
-        w.add(new StringWidget(x, y, width, 12, Component.literal("§c" + AUTOMATION_NOTE), Minecraft.getInstance().font));
         return y + 14;
     }
 }

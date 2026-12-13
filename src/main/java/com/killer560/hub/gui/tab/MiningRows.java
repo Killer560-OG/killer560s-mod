@@ -20,9 +20,6 @@ import java.util.function.Supplier;
  */
 final class MiningRows {
 
-    /** Shown in red at the top of every automation tab, and in its switch's tooltip. */
-    static final String AUTOMATION_WARNING = "Automation: can get you banned; keep it off on the main server";
-
     private MiningRows() {
     }
 
@@ -51,13 +48,6 @@ final class MiningRows {
     static void note(List<AbstractWidget> w, int x, int[] y, int width, String text) {
         w.add(new StringWidget(x, y[0], width, 10, Component.literal("§7" + text), Minecraft.getInstance().font));
         y[0] += 12;
-    }
-
-    /** The red automation warning line. */
-    static void automationWarning(List<AbstractWidget> w, int x, int[] y, int width) {
-        w.add(new StringWidget(x, y[0], width, 10, Component.literal("§c" + AUTOMATION_WARNING),
-                Minecraft.getInstance().font));
-        y[0] += 14;
     }
 
     static void toggle(List<AbstractWidget> w, int x, int y, int width, String label, BooleanSupplier get,

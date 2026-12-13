@@ -7,7 +7,6 @@ import com.killer560.hub.invwalk.InventoryWalkConfig;
 import com.killer560.hub.util.KeyUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -66,7 +65,6 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return w;
         }
-        var font = Minecraft.getInstance().font;
         InventoryWalkConfig cfg = InventoryWalkConfig.getInstance();
         int y = contentY;
         w.add(onOffButton("Inventory Walk", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild, contentX, y, contentWidth, ROW));
@@ -76,16 +74,6 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         }
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Inventory Walk", true));
         y += 16;
-        String[] warning = {
-                "§cKeeps your movement keys working while a menu is open. The server sees",
-                "§cyou move with a menu open, which a normal client cannot do. Ban risk.",
-                "§7Tested against GrimAC only - that says nothing about Watchdog."
-        };
-        for (String line : warning) {
-            w.add(new StringWidget(contentX, y, contentWidth, 10, Component.literal(line), font));
-            y += 11;
-        }
-        y += 6;
         w.add(SettingsButtonWidget.cycleEnum(() -> screensText(cfg), cfg::getScreens, cfg::setScreens, cfg::save).bounds(contentX, y, contentWidth, ROW).build());
         y += ROW + 4;
         w.add(onOffButton("Jump", cfg::isJump, cfg::setJump, cfg::save, null, contentX, y, contentWidth, ROW));

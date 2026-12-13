@@ -4,9 +4,7 @@ import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.lightsdevice.LightsDeviceConfig;
 import com.killer560.hub.lightsdevice.LightsDeviceFeature;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -81,9 +79,6 @@ public class LightsDeviceTab extends BaseTab {
             toggle(w, contentX, y, "Triggerbot Swing Hand", cfg::isTriggerSwingHand, cfg::setTriggerSwingHand, null);
         }
 
-        y[0] += 4;
-        w.add(new StringWidget(contentX, y[0], contentWidth, 12, LightsDeviceFeature.statusText(), Minecraft.getInstance().font));
-        y[0] += 16;
         return w;
     }
 

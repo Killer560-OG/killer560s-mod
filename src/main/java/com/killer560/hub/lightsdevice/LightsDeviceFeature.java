@@ -13,7 +13,6 @@ import com.killer560.hub.compat.McCompat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
@@ -376,12 +375,5 @@ public final class LightsDeviceFeature {
     /** How many flicks went out this session. */
     public static int flickCount() {
         return flickCount;
-    }
-
-    /** For the tab's status line. */
-    public static Component statusText() {
-        int section = P3SectionTracker.section();
-        String s = section >= 5 ? "Core open" : section > 2 ? "Past S2" : section == 2 ? "S2 open" : "S2 not open";
-        return Component.literal("§7Tracked: §f" + s + (P3SectionTracker.lightsCompleted() ? " §7| §aLights done" : ""));
     }
 }
