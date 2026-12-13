@@ -19,6 +19,12 @@ README replaced: `Structure Scanner (in the Crystal Hollows Map tab), ` -> ``
 README replaced: `Swap To Drill On Pigeon, ` -> ``
 README replaced: `Corpse Scan, ` -> ``
 
+## Other one-line replacements (undo on restore)
+
+docs/FEATURES.md: `Dungeons, Mining, HUD,` -> `Dungeons, HUD,` (menu line)
+docs/FEATURES.md: `the Mob ESP and Commission Mobs glow styles still draw` -> `the Mob ESP glow style still draws`
+fabric.mod.json description: `plus mining, inventory, chat` -> `plus inventory, chat`
+
 ## docs/FEATURES.md
 
 **Foraging**

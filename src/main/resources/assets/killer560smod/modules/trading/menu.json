@@ -51,7 +51,6 @@
   "bazaar/hide huds in bazaar": "Hides every HUD (bars, map, timers, overlays) while the Bazaar is open. The scoreboard stays up, and the Bazaar panel makes room beside it.",
   "bazaar/hypixel menu key": "Hold this key while a Bazaar menu is open to see and use Hypixel's own menu instead.",
   "bazaar/open key": "Optional keybind that opens the Bazaar screen (needs an active Booster Cookie).",
-  "bazaar/open manage orders": "Opens Hypixel's Bazaar and presses Manage Orders for you, as the follow-up to this click (needs an active Booster Cookie and Follow-up Click).",
   "bazaar/theme": "The colors the Bazaar draws in. Theme Default follows the mod menu's theme; or pick one for this screen alone.",
   "bazaar/track my orders": "Reads your buy orders and sell offers whenever you open Hypixel's Manage Orders, so each order shows whether it is still the top one. Read only: nothing is clicked."
  }

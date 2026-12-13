@@ -6,7 +6,6 @@
   "custom party finder": "Our own party finder (/pf or /partyfinder) for Dungeons, Diana, Fishing and Misc, shared by every mod user through the mod's relay.",
   "custom party finder/activity": "The floor your party is for (Entrance is no longer offered). Click to step forward, right click to step back.",
   "custom party finder/any floor": "Shows only parties for the floor you pick here. Click to step through the floors.",
-  "custom party finder/any reqs": "Shows every party, whatever your Cata Level, Secrets or S+ PB. I meet hides the ones you are under.",
   "custom party finder/auto accept invite": "After a leader accepts your join request, their Hypixel party invite is accepted for you (once, within a minute).",
   "custom party finder/auto accept requests": "Sends the party invite to a player who asks to join and meets your listing's requirements, without waiting for your click.",
   "custom party finder/check requirements": "Checks a listing's Cata Level, Secrets and S+ PB against your stats before asking to join (and waits while your stats are still loading). Other requirements are shown, not checked.",

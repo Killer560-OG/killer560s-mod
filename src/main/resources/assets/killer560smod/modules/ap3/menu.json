@@ -63,7 +63,6 @@
   "ap3/stop ap3": "Stops whatever AP3 is doing and releases every key (same as /ap3 stop).",
   "ap3/test mode": "Dry run: nodes run without waiting on terminals or teammates, and any key press stops everything.",
   "ap3/force dungeon": "Testing only: makes AP3 act as if you are in the F7/M7 boss so you can place and test nodes anywhere.",
-  "ap3/forced area": "The area AP3 pretends you are in while Force Dungeon is on; left click cycles forward, right click back.",
   "ap3/send stopwatch to party": "Posts a stopwatch's time to party chat when it stops.",
   "ap3/stopwatch hud": "Shows a running Stopwatch node's time, then its last time, on a movable HUD (Stopwatch nodes always print to chat).",
   "ap3/show nodes": "Draws your AP3 nodes in the world; off hides them but they still work.",
