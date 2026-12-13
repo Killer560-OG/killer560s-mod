@@ -11,7 +11,8 @@
      "Clear Wither Doors: an opened wither door or the green room gate now stays glass while it falls, and the dungeon sim drops opened doors the way Hypixel does.",
      "Dungeon Map Mini Boss: in Stairs it now marks the lower miniboss and ignores the upper one, like Auto Clear and Mob ESP.",
      "Leap Counter: in Phase 5 a Mage counter (1 leap, off by default) now follows the relic counter, every counter has its own on/off switch, and Posmsg has a new Mage Leap ring.",
-     "Added a security policy: how to report a security problem privately."
+     "Added a security policy: how to report a security problem privately.",
+     "GitHub has a latest-dev branch that follows the newest dev build."
     ]
    }
   ]
