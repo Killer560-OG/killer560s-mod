@@ -38,7 +38,7 @@ public final class MinionValue {
     private static final AtomicInteger ARRIVALS = new AtomicInteger();
 
     /** A fuel, hopper, upgrade or skin item; value -1 = no price. */
-    public record Part(String slot, String name, double value) {
+    public record Part(String slot, String name, double value, int at) {
     }
 
     /** Craft cost of tiers I..tier: what could be priced, how many ingredients (or tiers) could not, still loading. */
@@ -72,11 +72,11 @@ public final class MinionValue {
         boolean hopper = tag(hopperStack) != null;
         double coins = hopper ? heldCoins(hopperStack) : 0;
         List<Part> parts = new ArrayList<>(5);
-        part(parts, "Fuel", at(top, FUEL));
-        part(parts, "Hopper", hopperStack);
-        part(parts, "Upgrade", at(top, UPGRADE_1));
-        part(parts, "Upgrade", at(top, UPGRADE_2));
-        part(parts, "Skin", at(top, SKIN));
+        part(parts, "Fuel", top, FUEL);
+        part(parts, "Hopper", top, SHIPPING);
+        part(parts, "Upgrade", top, UPGRADE_1);
+        part(parts, "Upgrade", top, UPGRADE_2);
+        part(parts, "Skin", top, SKIN);
         double total = items.total() + coins;
         for (Part p : parts) {
             total += Math.max(0, p.value());
@@ -100,10 +100,11 @@ public final class MinionValue {
         return tag == null || ItemKeys.id(tag) == null ? null : tag;
     }
 
-    private static void part(List<Part> parts, String slot, ItemStack s) {
+    private static void part(List<Part> parts, String slot, List<ItemStack> top, int i) {
+        ItemStack s = at(top, i);
         if (tag(s) != null) {
             double v = ChestValue.unitValue(s) * s.getCount();
-            parts.add(new Part(slot, s.getHoverName().getString(), v > 0 ? v : -1));
+            parts.add(new Part(slot, s.getHoverName().getString(), v > 0 ? v : -1, i));
         }
     }
 
@@ -179,20 +180,26 @@ public final class MinionValue {
     }
 
     /** The panel: total, the storage list (scrolled by offset), hopper coins, parts, Generated, then Craft Cost apart. */
-    static List<String> format(Result r, int offset) {
+    static List<String> format(Result r, int offset, List<List<Integer>> rows) {
         List<String> out = new ArrayList<>();
         out.add("§lMinion Value: §r" + coins(r.total()));
-        List<String> items = ChestValue.format(r.storage(), offset);
+        rows.add(List.of());
+        List<List<Integer>> stored = new ArrayList<>();
+        List<String> items = ChestValue.format(r.storage(), offset, stored);
         if (items.size() > 1) {
             out.addAll(items.subList(1, items.size()));
+            stored.subList(1, stored.size()).forEach(s -> rows.add(s.stream().map(i -> STORAGE[i]).toList()));
         } else {
             out.add("§8Storage empty");
+            rows.add(List.of());
         }
         if (r.hopper()) {
             out.add("§eHopper Coins  " + coins(r.hopperCoins()));
+            rows.add(List.of(SHIPPING));
         }
         for (Part p : r.parts()) {
             out.add("§7" + p.slot() + ": §f" + ChestValue.clip(p.name()) + "  " + (p.value() > 0 ? coins(p.value()) : "§8?"));
+            rows.add(List.of(p.at()));
         }
         if (r.generated() >= 0) {
             out.add("§7Generated: §f" + String.format(Locale.ROOT, "%,d", r.generated()));
@@ -200,6 +207,9 @@ public final class MinionValue {
         Craft c = r.craft();
         String cost = c.loading() ? "§8loading..." : coins(c.priced()) + (c.unknown() > 0 ? " §8+ ?" : "");
         out.add("§7Craft Cost (" + c.tiers() + ")  " + cost);
+        while (rows.size() < out.size()) {
+            rows.add(List.of());
+        }
         return out;
     }
 }

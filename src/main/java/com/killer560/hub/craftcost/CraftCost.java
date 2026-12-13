@@ -7,6 +7,7 @@ import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
+import com.killer560.hub.hud.RowHover;
 import com.killer560.hub.pricetooltip.ItemKeys;
 import com.killer560.hub.pricetooltip.PriceData;
 import com.killer560.hub.util.ChatObserver;
@@ -59,7 +60,8 @@ public final class CraftCost {
             "§71x §fHyperion  §62.5k", "§7Instant Buy: §6125k");
 
     /** One panel line: each piece with its x, the cost right-aligned to {@code costEnd}, and the command a click sends (null: none). */
-    record Row(String qty, int qtyX, String name, int nameX, String cost, int costX, int costEnd, String bin, int y, String cmd) {
+    record Row(String qty, int qtyX, String name, int nameX, String cost, int costX, int costEnd, String bin, int y, String cmd,
+               List<Integer> slots) {
     }
 
     /** The built panel: rows plus the size, fixed until the recipe or the prices change. */
@@ -201,6 +203,7 @@ public final class CraftCost {
             layout = result < 0 ? Layout.EMPTY : build(grid, client.font, set, amountFor(menu, id(res), res.getCount(), set), res);
         }
         if (layout.rows().isEmpty()) {
+            RowHover.show(screen, g, List.of(), true);
             return;
         }
         // Beside the container on the roomier side; scaled down only when neither side holds the whole panel (never cut).
@@ -214,6 +217,8 @@ public final class CraftCost {
         g.nextStratum();
         element.draw(g, onLeft ? left - pw - 4 : left + 176 + 4, acc.killer560smod$getTopPos(), pw,
                 Math.round(layout.height() * fit), CraftCost::drawPanel);
+        int under = rowUnder(mouseX, mouseY);
+        RowHover.show(screen, g, under < 0 ? List.of() : layout.rows().get(under).slots(), false);
     }
 
     /** Remembers a click on a grid ingredient and how many of it this menu needs, for the recipe it may open. */
@@ -257,6 +262,11 @@ public final class CraftCost {
 
     /** The clickable row under (mx, my) as last drawn, else -1. */
     private static int rowAt(double mx, double my) {
+        int i = rowUnder(mx, my);
+        return i < 0 || layout.rows().get(i).cmd() == null ? -1 : i;
+    }
+
+    private static int rowUnder(double mx, double my) {
         if (!element.hits(mx, my)) {
             return -1;
         }
@@ -264,7 +274,7 @@ public final class CraftCost {
         List<Row> rows = layout.rows();
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
-            if (r.cmd() != null && ly >= r.y() - 1 && ly < r.y() + LINE - 1) {
+            if (ly >= r.y() - 1 && ly < r.y() + LINE - 1) {
                 return i;
             }
         }
@@ -331,13 +341,16 @@ public final class CraftCost {
     /** The grid's ingredients merged by item id with their buy order and instant buy costs; empty when the grid has none. */
     static Layout build(List<ItemStack> grid, Font font, Multi multi, int amt, ItemStack res) {
         computes++;
-        record Acc(String name, int[] count) {
+        record Acc(String name, int[] count, List<Integer> slots) {
         }
         Map<String, Acc> merged = new LinkedHashMap<>();
-        for (ItemStack s : grid) {
+        for (int i = 0; i < grid.size(); i++) {
+            ItemStack s = grid.get(i);
             String id = id(s);
             if (id != null) {
-                merged.computeIfAbsent(id, k -> new Acc(s.getHoverName().getString(), new int[1])).count[0] += s.getCount();
+                Acc a = merged.computeIfAbsent(id, k -> new Acc(s.getHoverName().getString(), new int[1], new ArrayList<>()));
+                a.count[0] += s.getCount();
+                a.slots.add(GRID[i]);
             }
         }
         if (merged.isEmpty()) {
@@ -347,7 +360,7 @@ public final class CraftCost {
         double order = 0, instant = 0, order2 = 0, instant2 = 0;
         boolean incomplete = false, anyBazaar = false, anyBin = false;
         // {qty, name, cost, bin, command} per line; the title and the totals use the same columns.
-        record Pr(String[] cells, double total) {
+        record Pr(String[] cells, double total, List<Integer> slots) {
         }
         List<Pr> rows = new ArrayList<>();
         for (Map.Entry<String, Acc> e : merged.entrySet()) {
@@ -387,7 +400,7 @@ public final class CraftCost {
                     cost = "§8not on Bazaar";
                 }
             }
-            rows.add(new Pr(new String[]{"§7" + a.count[0] + "x" + qty2, "§f" + a.name, cost + cost2, bin, cmd}, rowTotal));
+            rows.add(new Pr(new String[]{"§7" + a.count[0] + "x" + qty2, "§f" + a.name, cost + cost2, bin, cmd}, rowTotal, List.copyOf(a.slots)));
         }
         String plus = incomplete ? "+" : "";
         List<String[]> all = new ArrayList<>();
@@ -419,7 +432,8 @@ public final class CraftCost {
             if (i == 1 || i == all.size() - (amt > 1 ? 2 : 1) && anyBazaar || amt > 1 && i == all.size() - 1) {
                 y += GAP;
             }
-            out.add(new Row(r[0], PAD + qtyW - font.width(r[0]), r[1], nameX, r[2], costEnd - font.width(r[2]), costEnd, r[3], y, r[4]));
+            out.add(new Row(r[0], PAD + qtyW - font.width(r[0]), r[1], nameX, r[2], costEnd - font.width(r[2]), costEnd, r[3], y, r[4],
+                    i > 0 && i <= rows.size() ? rows.get(i - 1).slots() : List.of()));
             y += LINE;
         }
         Map<String, Long> needs = new LinkedHashMap<>();

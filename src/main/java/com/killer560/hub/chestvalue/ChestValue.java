@@ -4,6 +4,7 @@ import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
+import com.killer560.hub.hud.RowHover;
 import com.killer560.hub.pricetooltip.ItemKeys;
 import com.killer560.hub.pricetooltip.ItemValueCalc;
 import com.killer560.hub.pricetooltip.PriceData;
@@ -47,8 +48,8 @@ public final class ChestValue {
     private static final int PAD = 4, LINE = 10, NAME_PX = 120;
     private static final int CHESTS = 0, ENDER = 1, BACKPACK = 2, OTHER = 3, MINION = 4;
 
-    /** One merged line: the same item (and the same worth) with the stacks added. */
-    public record Line(String name, int count, double value) {
+    /** One merged line: the same item (and the same worth) with the stacks added; slots = their indexes in the stacks. */
+    public record Line(String name, int count, double value, List<Integer> slots) {
     }
 
     /** What a container is worth: lines sorted and cut, the total of the priced ones, how many were unpriced or cut. */
@@ -60,6 +61,8 @@ public final class ChestValue {
     private static ContainerOverlayElement element;
     private static ContainerOverlayElement storageElement;
     private static List<String> lines = List.of();
+    /** Per line, the menu slots it stands for. */
+    private static List<List<Integer>> rowSlots = List.of();
     private static int panelWidth;
     private static String builtKey = "";
     private static long lastTouchMs;
@@ -123,7 +126,7 @@ public final class ChestValue {
         ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> !onScroll(client, mx, my, sy));
         ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, partialTick) -> {
             try {
-                render(client, container, kind, g);
+                render(client, container, kind, g, mouseX, mouseY);
             } catch (RuntimeException e) {
                 LOGGER.error("[ChestValue] render failed", e);
             }
@@ -135,7 +138,8 @@ public final class ChestValue {
         });
     }
 
-    private static void render(Minecraft client, AbstractContainerScreen<?> screen, int kind, GuiGraphicsExtractor g) {
+    private static void render(Minecraft client, AbstractContainerScreen<?> screen, int kind, GuiGraphicsExtractor g,
+                               int mouseX, int mouseY) {
         ChestValueConfig cfg = ChestValueConfig.getInstance();
         if (!cfg.isEnabled() || !shows(cfg, kind) || !SkyblockGate.allows()) {
             return;
@@ -167,6 +171,7 @@ public final class ChestValue {
             rebuildLines(client);
         }
         if (lines.isEmpty()) {
+            RowHover.show(screen, g, List.of(), true);
             return;
         }
         AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) screen;
@@ -178,12 +183,16 @@ public final class ChestValue {
         panelY = acc.killer560smod$getTopPos();
         g.nextStratum();
         // Minion boxes keep the normal position; Ender Chest and backpack pages (overlay on or off) have their own.
-        (kind == ENDER || kind == BACKPACK ? storageElement : element)
-                .draw(g, x, acc.killer560smod$getTopPos(), panelWidth, panelHeight(), ChestValue::drawPanel);
+        ContainerOverlayElement box = kind == ENDER || kind == BACKPACK ? storageElement : element;
+        box.draw(g, x, acc.killer560smod$getTopPos(), panelWidth, panelHeight(), ChestValue::drawPanel);
+        int row = RowHover.row(box, PAD, LINE, rowSlots.size(), mouseX, mouseY);
+        RowHover.show(screen, g, row < 0 ? List.of() : rowSlots.get(row), StoragePages.overlayHides(screen.getTitle()));
     }
 
     private static void rebuildLines(Minecraft client) {
-        lines = minion != null ? MinionValue.format(minion, scroll) : last == null ? List.of() : format(last, scroll);
+        rowSlots = new ArrayList<>();
+        lines = minion != null ? MinionValue.format(minion, scroll, rowSlots)
+                : last == null ? List.of() : format(last, scroll, rowSlots);
         int w = 0;
         for (String l : lines) {
             w = Math.max(w, client.font.width(l));
@@ -224,12 +233,13 @@ public final class ChestValue {
     /** Values the stacks (empty and id-less ones are skipped), merges the same item and sorts; pure, no screen needed. */
     public static Result compute(List<ItemStack> stacks, ChestValueConfig.Sort sort, int maxLines) {
         computes++;
-        record Acc(String name, int[] count, double[] value, boolean priced) {
+        record Acc(String name, int[] count, double[] value, boolean priced, List<Integer> slots) {
         }
         Map<String, Acc> merged = new LinkedHashMap<>();
         double total = 0;
         int unpriced = 0;
-        for (ItemStack s : stacks) {
+        for (int i = 0; i < stacks.size(); i++) {
+            ItemStack s = stacks.get(i);
             if (s.isEmpty()) {
                 continue;
             }
@@ -242,7 +252,8 @@ public final class ChestValue {
             double unit = unitValue(s);
             boolean priced = unit > 0;
             Acc a = merged.computeIfAbsent(id + "|" + name + "|" + Math.round(unit) + "|" + priced,
-                    k -> new Acc(name, new int[1], new double[1], priced));
+                    k -> new Acc(name, new int[1], new double[1], priced, new ArrayList<>()));
+            a.slots.add(i);
             a.count[0] += s.getCount();
             a.value[0] += unit * s.getCount();
             if (priced) {
@@ -253,7 +264,7 @@ public final class ChestValue {
         }
         List<Line> all = new ArrayList<>(merged.size());
         for (Acc a : merged.values()) {
-            all.add(new Line(a.name, a.count[0], a.priced ? a.value[0] : -1));
+            all.add(new Line(a.name, a.count[0], a.priced ? a.value[0] : -1, List.copyOf(a.slots)));
         }
         Comparator<Line> byName = Comparator.comparing(l -> l.name().toLowerCase(java.util.Locale.ROOT));
         all.sort(sort == ChestValueConfig.Sort.NAME ? byName : Comparator.comparingDouble(Line::value).reversed().thenComparing(byName));
@@ -279,12 +290,15 @@ public final class ChestValue {
         return font.width(name) <= NAME_PX ? name : font.plainSubstrByWidth(name, NAME_PX - font.width("...")) + "...";
     }
 
-    static List<String> format(Result r, int offset) {
+    /** The panel's lines; {@code rows} gets one entry per line, the stack indexes it stands for. */
+    static List<String> format(Result r, int offset, List<List<Integer>> rows) {
         List<String> out = new ArrayList<>();
         out.add("§lChest Value: §r§6" + coins(r.total()));
+        rows.add(List.of());
         int n = r.lines().size();
         for (Line l : r.all().subList(offset, offset + n)) {
             out.add("§7" + l.count() + "x §f" + clip(l.name()) + "  " + (l.value() < 0 ? "§8?" : "§6" + coins(l.value())));
+            rows.add(l.slots());
         }
         if (r.more() > 0) {
             int below = r.all().size() - offset - n;
@@ -293,6 +307,9 @@ public final class ChestValue {
         }
         if (r.unpriced() > 0) {
             out.add("§8" + r.unpriced() + " unpriced");
+        }
+        while (rows.size() < out.size()) {
+            rows.add(List.of());
         }
         return out;
     }

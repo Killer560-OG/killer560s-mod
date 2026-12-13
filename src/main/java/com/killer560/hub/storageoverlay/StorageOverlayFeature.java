@@ -889,6 +889,14 @@ public final class StorageOverlayFeature {
             if (reclaimHit) { // Auto Reclaim: this page holds an item to reclaim
                 graphics.outline(panelX, panelY, PANEL_WIDTH, panelHeight, StoragePages.gridMarks.panelColor());
             }
+            // A hovered value-list row (Chest Value): contents index i is menu slot 9 + i.
+            for (int i = 0; active && i < contents.size(); i++) {
+                if (com.killer560.hub.hud.RowHover.lit(com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()), 9 + i)) {
+                    int accent = com.killer560.hub.gui.ThemeAccent.accent(0xFFFFAA00) & 0xFFFFFF;
+                    com.killer560.hub.util.SlotBox.draw(graphics, panelX + (i % 9) * SLOT_SIZE + 3, gridY + (i / 9) * SLOT_SIZE + 1,
+                            0x60000000 | accent, 0xFF000000 | accent);
+                }
+            }
             // The Storage Item Search hit; the real slot is hidden, so only the grid can outline it.
             if (key.equals(highlightKey) && highlightIndex >= 0 && highlightIndex < contents.size()
                     && System.currentTimeMillis() < highlightUntil) {

@@ -1009,6 +1009,8 @@ public final class ChestProfitFeature {
             drawPanel(screen, graphics, pos, lines);
             return;
         }
+        // Line index -> the slot it names (run view), or the reward name to find in the chest.
+        java.util.Map<Integer, Object> rowOf = new java.util.HashMap<>();
         if (kind == Kind.RUN_VIEW && DungeonChestValuer.RUN_VIEW_TITLE.matcher(title).matches()) {
             lines.add(new Line("Chest Profit" + (runViewFloor != null ? " - " + runViewFloor : ""), 0xFF000000 | ModChat.ORANGE, null, 0));
             if (!DungeonChestValuer.pricesReady()) {
@@ -1020,6 +1022,7 @@ public final class ChestProfitFeature {
             for (ChestValue c : chests) {
                 String label = c.type().display + (c.opened() ? " (opened)" : "") + (c.unpricedCount() > 0 ? " *" : "");
                 int labelColor = c.opened() ? 0xFF000000 | ModChat.DIM : c.type().color;
+                rowOf.put(lines.size(), c.slot());
                 lines.add(new Line(label, labelColor, signed(c.profit()), c.opened() ? 0xFF000000 | ModChat.DIM : profitColor(c.profit())));
                 if (c.slot() >= 0 && c.slot() < marks.length && marks[c.slot()] == CHEST_KEY) {
                     keyChest = c;
@@ -1027,6 +1030,7 @@ public final class ChestProfitFeature {
             }
             if (keyChest != null && CroesusConfig.getInstance().isHighlightKeyChest()) {
                 long withKey = DungeonChestValuer.profitWithKey(keyChest);
+                rowOf.put(lines.size(), keyChest.slot());
                 lines.add(new Line("Key: " + keyChest.type().display, 0xFF000000 | ModChat.TEXT, signed(withKey), profitColor(withKey)));
             }
             if (chests.stream().anyMatch(c -> c.unpricedCount() > 0)) {
@@ -1040,6 +1044,7 @@ public final class ChestProfitFeature {
             }
             for (PricedItem item : v.items()) {
                 String right = item.excluded() ? "excluded" : item.unitPrice() == null ? "?" : DungeonChestValuer.formatCoins(item.total());
+                rowOf.put(lines.size(), item.name());
                 lines.add(new Line(item.name(), 0xFF000000 | ModChat.TEXT, right,
                         0xFF000000 | (item.unitPrice() == null ? ModChat.DIM : ModChat.LIGHT_ORANGE)));
             }
@@ -1050,6 +1055,28 @@ public final class ChestProfitFeature {
             return;
         }
         drawPanel(screen, graphics, pos, lines);
+        Minecraft mc = Minecraft.getInstance();
+        int row = com.killer560.hub.hud.RowHover.row(panelElement, PANEL_PADDING, 10, lines.size(),
+                mc.mouseHandler.getScaledXPos(mc.getWindow()), mc.mouseHandler.getScaledYPos(mc.getWindow()));
+        com.killer560.hub.hud.RowHover.show(screen, graphics, slotsOf(screen, rowOf.get(row)), false);
+    }
+
+    /** The slots of one list line: a chest's own slot, or every reward slot of that name. */
+    private static List<Integer> slotsOf(AbstractContainerScreen<?> screen, Object of) {
+        if (of instanceof Integer slot) {
+            return slot < 0 ? List.of() : List.of(slot);
+        }
+        List<Integer> out = new ArrayList<>();
+        if (of != null) {
+            List<ItemStack> stacks = containerStacks(screen);
+            for (int i = 0; i < stacks.size(); i++) {
+                if (!stacks.get(i).isEmpty()
+                        && com.killer560.hub.util.ChatObserver.stripCodes(stacks.get(i).getHoverName().getString()).trim().equals(of)) {
+                    out.add(i);
+                }
+            }
+        }
+        return out;
     }
 
     private static String signed(long profit) {
