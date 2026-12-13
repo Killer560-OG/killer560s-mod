@@ -1,28 +1,21 @@
 package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.WorldRenderUtils;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
-import com.mojang.renderpearl.api.pipeline.DepthStencilState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 import java.util.List;
-import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
 /**
  * Every puzzle/boss solver's world drawing goes through here instead of {@link WorldRenderUtils}, so the solver's own setting
  * ({@link SolverEspConfig#isThroughWalls(SolverEspConfig.Solver)}) decides whether its answer shows through blocks. Both modes use this class's
- * own render types, which WRITE depth: on 26.3 water is drawn after the box and would paint over one that wrote none (docs/LESSONS-GUI.md).
+ * shared render types, which leave depth behind: on 26.3 water is drawn after the box and would paint over one that wrote none (docs/LESSONS-GUI.md).
  */
 public final class SolverEspRender {
 
@@ -45,27 +38,9 @@ public final class SolverEspRender {
 
     /** Holder idiom - built once, on {@link #init()}. */
     private static final class ThroughWalls {
-        /** Passes every fragment and WRITES depth, so water behind the box fails its depth test and water in front still tints it. */
-        private static final Optional<DepthStencilState> WRITE_DEPTH_ALWAYS = Optional.of(new DepthStencilState(
-                CompareOp.ALWAYS_PASS, true));
+        static final RenderType LINES = com.killer560.hub.util.EspTypes.LINES_THRU;
 
-        private static final RenderPipeline.Builder LINES_BASE = com.killer560.hub.compat.McRender.linesColorTarget(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET))
-                .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/solver_lines_through_walls"))
-                .withCull(false)
-                .withDepthStencilState(WRITE_DEPTH_ALWAYS);
-        private static final RenderPipeline.Builder FILLED_BASE = RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/solver_filled_through_walls"))
-                .withCull(false)
-                .withDepthStencilState(WRITE_DEPTH_ALWAYS);
-
-        // OIT pipelines (26.3, Improved Transparency on): without them the first blended draw throws; see McRender.withOitNoDepth.
-        static final RenderType LINES = RenderType.create("killer560smod_solver_lines_through_walls",
-                McRender.withOitNoDepth(McRender.sortLinesOnUpload(RenderSetup.builder(RenderPipelines.register(LINES_BASE.build()))),
-                        "killer560smod_solver_lines", true).createRenderSetup());
-
-        static final RenderType FILLED = RenderType.create("killer560smod_solver_filled_through_walls",
-                McRender.withOitNoDepth(RenderSetup.builder(RenderPipelines.register(FILLED_BASE.build())).sortOnUpload(),
-                        "killer560smod_solver_filled", false).createRenderSetup());
+        static final RenderType FILLED = com.killer560.hub.util.EspTypes.FILLED_THRU;
     }
 
     /** The depth-tested types are the shared ones (util/EspTypes, depth-biased against z-fighting a block face). */

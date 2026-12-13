@@ -317,6 +317,10 @@ mod menu (rows, sliders, tooltips, themes, animation) and the painted main menu 
   9cdc0feb2; only the fill's front edge showed), with Improved Transparency off. Moved to `COLLECT_SUBMITS`: 0 of 24 with it
   off and 0 of 24 on (mithrilarea-1103). A full-block box hides a frame's offset; a fill a few hundredths of a block thick
   shows it, so any thin overlay drawn on a block face belongs in COLLECT_SUBMITS.
+- **A through-walls highlight must not write its own depth (highlight-water-1212).** ALWAYS_PASS with depth write
+  put the far box's depth over the wall in front of it, so water behind that wall painted over the box (the pink Fairy
+  door read dark blue). The `*_THRU` types now write no depth and `EspTypes.depthPass` adds a depth-only, depth-tested
+  draw (`McRender.submitGeometry`), so depth only ever moves toward the camera. Testkit 1212-esp-thru-wallwater-*.
 - **A highlight box that writes no depth gets water behind it painted over it on 26.3.** The Blaze Solver fill (default Through
   Walls, and the depth-tested one too) showed blue water bands where a water column stood behind the blaze: the water pass runs
   after the box, and `debugFilledBox` / a no-depth type leave the depth buffer alone, so water farther than the box still passed

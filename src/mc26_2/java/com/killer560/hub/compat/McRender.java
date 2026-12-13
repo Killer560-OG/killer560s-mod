@@ -133,8 +133,23 @@ public final class McRender {
         poseStack.pushPose();
         poseStack.translate(-cam.x, -cam.y, -cam.z);
         // submitCustomGeometry captures the pose at submit time, so popping at once is correct although the callback runs later.
-        context.submitNodeCollector().order(0).submitCustomGeometry(poseStack, type, geometry::draw);
+        submitGeometry(context.submitNodeCollector(), poseStack, type, geometry);
         poseStack.popPose();
+    }
+
+    /** Submits world geometry; a through-walls type gets its depth-only draw too ({@code EspTypes.depthPass}). */
+    public static void submitGeometry(SubmitNodeCollector collector, PoseStack poseStack, RenderType type, Geometry geometry) {
+        collector.order(0).submitCustomGeometry(poseStack, type, geometry::draw);
+        RenderType depth = com.killer560.hub.util.EspTypes.depthPass(type);
+        if (depth != null) collector.order(0).submitCustomGeometry(poseStack, depth, geometry::draw);
+    }
+
+    /** Makes a pipeline write no color. */
+    public static RenderPipeline.Builder noColor(RenderPipeline.Builder builder) {
+        return builder.withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(
+                java.util.Optional.of(com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT),
+                com.mojang.blaze3d.pipeline.ColorTargetState.DEFAULT.format(),
+                com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_NONE));
     }
 
     /** Draws text in the world. {@code font} is unused but stays so both versions' copies match. */

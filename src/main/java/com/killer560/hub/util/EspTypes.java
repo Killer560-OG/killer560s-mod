@@ -12,11 +12,12 @@ import net.minecraft.resources.Identifier;
 import java.util.Optional;
 
 /**
- * The mod's world-space highlight render types, all of which WRITE depth (docs/LESSONS-GUI.md "A highlight box that
- * writes no depth"): water is drawn after the features pass on 26.3, so a box or line that left the depth buffer alone
- * had water behind it painted over it. {@link #FILLED} / {@link #LINES} are the depth-tested ones (replacing vanilla's
- * {@code debugFilledBox} and {@code LINES_TRANSLUCENT}), {@link #FILLED_THRU} / {@link #LINES_THRU} the through-walls ones
- * (the depth test always passes, depth is still written). Each has its Improved Transparency (OIT) pipelines, or 26.3
+ * The mod's world-space highlight render types. Each leaves its depth behind (docs/LESSONS-GUI.md "A highlight box that
+ * writes no depth"): water is drawn after the features pass on 26.3 and would paint over a box that wrote none.
+ * {@link #FILLED} / {@link #LINES} are the depth-tested ones (replacing vanilla's {@code debugFilledBox} and
+ * {@code LINES_TRANSLUCENT}), {@link #FILLED_THRU} / {@link #LINES_THRU} the through-walls ones: the depth test always
+ * passes and writes nothing, then {@link #depthPass} writes depth only where the box is the nearest surface. Writing the
+ * depth of a box behind a wall would let water behind that wall paint over it. Each has its Improved Transparency (OIT) pipelines, or 26.3
  * with that option on throws every frame.
  * <p>
  * {@link #init()} must run at client init, before the renderer precompiles its pipeline list (called from the client entrypoint).
@@ -26,8 +27,8 @@ public final class EspTypes {
     private EspTypes() {
     }
 
-    private static final Optional<DepthStencilState> WRITE_DEPTH_ALWAYS = Optional.of(new DepthStencilState(
-            CompareOp.ALWAYS_PASS, true));
+    private static final Optional<DepthStencilState> ALWAYS_NO_WRITE = Optional.of(new DepthStencilState(
+            CompareOp.ALWAYS_PASS, false));
 
     /**
      * Depth bias (slope factor, constant) of the depth-tested types, the same pair vanilla's {@code pipeline/lines_depth_bias}
@@ -87,22 +88,44 @@ public final class EspTypes {
                             .build()))), "killer560smod_esp_lines_depth", true, BIAS_SLOPE, BIAS_CONSTANT)
                     .createRenderSetup());
 
-    /** Through walls (always passes) but writes depth. */
+    /** Through walls (always passes). */
     public static final RenderType FILLED_THRU = RenderType.create("killer560smod_esp_filled_thru",
             McRender.withOitNoDepth(RenderSetup.builder(RenderPipelines.register(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
                     .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_filled_thru"))
                     .withCull(false)
-                    .withDepthStencilState(WRITE_DEPTH_ALWAYS)
+                    .withDepthStencilState(ALWAYS_NO_WRITE)
                     .build())).sortOnUpload(), "killer560smod_esp_filled_thru", false).createRenderSetup());
 
-    /** Through-walls lines that write depth. */
+    /** Through-walls lines. */
     public static final RenderType LINES_THRU = RenderType.create("killer560smod_esp_lines_thru",
             McRender.withOitNoDepth(McRender.sortLinesOnUpload(RenderSetup.builder(RenderPipelines.register(
                     McRender.linesColorTarget(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET))
                             .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_lines_thru"))
                             .withCull(false)
-                            .withDepthStencilState(WRITE_DEPTH_ALWAYS)
+                            .withDepthStencilState(ALWAYS_NO_WRITE)
                             .build()))), "killer560smod_esp_lines_thru", true).createRenderSetup());
+
+    /** {@link #FILLED_THRU}'s second draw: depth only (no color), depth tested. */
+    private static final RenderType FILLED_THRU_DEPTH = RenderType.create("killer560smod_esp_filled_thru_depth",
+            RenderSetup.builder(RenderPipelines.register(McRender.noColor(RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET))
+                    .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_filled_thru_depth"))
+                    .withCull(false)
+                    .withDepthStencilState(DEPTH_BIASED)
+                    .build())).createRenderSetup());
+
+    /** {@link #LINES_THRU}'s second draw. */
+    private static final RenderType LINES_THRU_DEPTH = RenderType.create("killer560smod_esp_lines_thru_depth",
+            McRender.sortLinesOnUpload(RenderSetup.builder(RenderPipelines.register(
+                    McRender.noColor(RenderPipeline.builder(RenderPipelines.LINES_SNIPPET))
+                            .withLocation(Identifier.fromNamespaceAndPath("killer560smod", "pipeline/esp_lines_thru_depth"))
+                            .withCull(false)
+                            .withDepthStencilState(DEPTH_BIASED)
+                            .build()))).createRenderSetup());
+
+    /** The depth-only type drawn with a through-walls one, or null for any other type. */
+    public static RenderType depthPass(RenderType type) {
+        return type == FILLED_THRU ? FILLED_THRU_DEPTH : type == LINES_THRU ? LINES_THRU_DEPTH : null;
+    }
 
     /** Forces the class to load (registers the pipelines). Safe to call any number of times. */
     public static void init() {

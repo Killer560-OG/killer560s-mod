@@ -232,7 +232,7 @@ public final class EtherwarpOverlayFeature {
         poseStack.pushPose();
         poseStack.scale(scale, scale, scale);
         poseStack.translate(-cam.x, -cam.y, -cam.z);
-        context.submitNodeCollector().order(0).submitCustomGeometry(poseStack, type, geometry::draw);
+        McRender.submitGeometry(context.submitNodeCollector(), poseStack, type, geometry);
         poseStack.popPose();
     }
 
