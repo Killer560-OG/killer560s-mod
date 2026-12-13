@@ -128,7 +128,7 @@ public final class BanReportFeature {
     }
 
     private static void onTick(Minecraft mc) {
-        if (!BanReportConfig.getInstance().isEnabled() || ++tick % 100 != 0) {
+        if (++tick % 100 != 0) { // also with reporting off: Bug Report scrubs these names
             return;
         }
         noteVisiblePlayers(mc);

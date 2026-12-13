@@ -60,3 +60,4 @@ paths:
 ### Proxy Client bypass
 - Proxy Client bypass (proxyloopback-1111): `proxy/ProxyInstall.install` (called by `ChannelInitializerMixin`) puts a one-shot gate handler behind the SOCKS handler; on connect() it removes the proxy handler for localhost, loopback, link-local and private-range (10/8, 172.16/12, 192.168/16, fc00::/7) targets, so a local test server joins directly. Proven with an EmbeddedChannel (8 addresses). A README name of a removed feature (Room Preview, roompreviewdel-1109) fails 1102-ui-search-readme only in a checkout older than that merge; check the README of origin/26.3 first. Run javac for ad-hoc tests with JAVA_HOME's JDK (the PATH one reads Java 25 class files as bad).
 
+- Proxy: a failed server-list status ping falls back to `ServerStatusPinger.pingLegacyServer`, its own Bootstrap that skips `Connection$1`; `proxy/mixin/LegacyPingMixin` cancels it while the proxy is on. Check any new vanilla connect path the same way.

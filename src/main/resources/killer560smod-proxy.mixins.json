@@ -4,7 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.proxy.mixin",
 	"client": [
-		"ChannelInitializerMixin"
+		"ChannelInitializerMixin",
+		"LegacyPingMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

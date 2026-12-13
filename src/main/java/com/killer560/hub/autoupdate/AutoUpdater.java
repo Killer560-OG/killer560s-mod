@@ -244,6 +244,7 @@ public final class AutoUpdater {
             return new Outcome(Status.ERROR, COMMIT_ASSET + " is not a commit", assetName, null, tag, null, null);
         }
         if (sameCommit(remoteCommit, r.currentCommit())) {
+            clearStaging(r.stagingDir()); // an older staged jar must not replace this one on exit
             return new Outcome(Status.UP_TO_DATE, "already on " + shortOf(remoteCommit), assetName, remoteCommit,
                     tag, null, null);
         }

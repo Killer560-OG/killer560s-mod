@@ -188,7 +188,9 @@ public final class AutoUpdateFeature {
             Path staging = AutoUpdateConfig.stagingDir();
             JsonObject staged = AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE));
             String asset = AutoUpdater.str(staged, "asset");
-            if (asset == null || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())) {
+            if (asset == null || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
+                    // staged for a channel since switched away from
+                    || !AutoUpdateConfig.getInstance().effectiveChannel().name().equals(AutoUpdater.str(staged, "channel"))) {
                 return;
             }
             Path newJar = staging.resolve(asset);

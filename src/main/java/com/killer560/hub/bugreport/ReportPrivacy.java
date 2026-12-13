@@ -47,7 +47,8 @@ final class ReportPrivacy {
             "leapmenu", Set.of("ign", "uuid", "lastLeapOrder", "lastRunParty", "lastRunClasses", "lastRunTabClasses",
                     "swapPicks", "setBeforeRun", "lastRunPlaying"),
             "fastleap", Set.of("name"),
-            "i4leap", Set.of("targetName", "backupName"));
+            "i4leap", Set.of("targetName", "backupName"),
+            "carrytracker", Set.of("name"));
 
     /** Free text a name can be typed into. */
     private static final Set<String> TEXT = Set.of("message", "partyText", "extraWords");
