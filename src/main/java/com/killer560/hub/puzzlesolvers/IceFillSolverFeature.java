@@ -178,81 +178,65 @@ public final class IceFillSolverFeature {
     private static String lastVerdict = "none";
 
     /**
-     * Etherwarp Protection: the tile under his feet decides. Plain ICE (not registered yet) blocks every warp; packed or blue ice allows a warp
-     * onto the next tile of the drawn path (or the next tile still to fill), or onto ANY touching unused ice tile from which the exit can still be
-     * reached (his own route); a used tile is never allowed. Anything not ice allows everything. With no path, nothing is refused.
+     * Etherwarp Protection. Standing on plain ICE (not registered yet) blocks every warp. Otherwise a warp onto the ice must
+     * land on the next spot of the drawn path and nowhere else; off the path's used tile the next spot is the first one still
+     * to fill. Warps to anything that is not ice go through from off the ice, or once the floor under him is filled.
      *
      * @param feet   where he stands
      * @param target the block the etherwarp would land ON, or null when it would fail
      * @return "allow: ..." or "block: ..."
      */
     public static String etherwarpVerdict(Level level, Vec3 feet, BlockPos target, List<Vec3> path) {
-        var ice = net.minecraft.world.level.block.Blocks.ICE;
         BlockPos here = BlockPos.containing(feet.x, feet.y + 0.01, feet.z);
-        var under = level.getBlockState(here.below());
-        if (under.isAir() && !level.getBlockState(here.below(2)).isAir()) {
+        if (level.getBlockState(here.below()).isAir() && !level.getBlockState(here.below(2)).isAir()) {
             here = here.below();
-            under = level.getBlockState(here.below());
         }
-        if (under.is(ice)) {
+        if (isPlainIce(level, here.below())) {
             return "block: the tile under you has not turned to packed ice yet";
         }
-        if (!under.is(net.minecraft.world.level.block.Blocks.PACKED_ICE)
-                && !under.is(net.minecraft.world.level.block.Blocks.BLUE_ICE)) {
-            return "allow: not standing on the ice";
-        }
+        boolean onUsed = isUsedIce(level, here.below());
         if (path == null || path.isEmpty()) return "allow: no path known";
         if (target == null) return "allow: the etherwarp has nowhere to land";
         List<BlockPos> tiles = pathTiles(path);
+        if (tiles.stream().noneMatch(t -> isPlainIce(level, t.below()))) return "allow: nothing left to fill";
         BlockPos landing = target.above();
-        var landUnder = level.getBlockState(landing.below());
-        if (landUnder.is(net.minecraft.world.level.block.Blocks.PACKED_ICE) || landUnder.is(net.minecraft.world.level.block.Blocks.BLUE_ICE)) {
-            return "block: " + landing.toShortString() + " is ice you already used";
-        }
         int at = -1;
+        int onPath = -1;
+        boolean floorFilled = true;
         for (int i = 0; i < tiles.size(); i++) {
             BlockPos t = tiles.get(i);
-            if (t.getX() == here.getX() && t.getZ() == here.getZ() && Math.abs(t.getY() - here.getY()) <= 1) {
-                at = i;
-            }
+            if (sameTile(t, here)) at = i;
+            if (sameTile(t, landing)) onPath = i;
+            if (t.getY() == here.getY() && isPlainIce(level, t.below())) floorFilled = false;
         }
-        if (at >= 0) {
-            if (at + 1 < tiles.size() && sameTile(tiles.get(at + 1), landing)) return "allow: the next spot on the path";
-            for (int j = at + 1; j < tiles.size(); j++) {
-                if (level.getBlockState(tiles.get(j).below()).is(ice)) {
-                    if (sameTile(tiles.get(j), landing)) return "allow: the next tile still to fill";
-                    break;
-                }
-            }
+        if (isUsedIce(level, target) && (onUsed || onPath >= 0)) {
+            return "block: " + landing.toShortString() + " is ice you already used";
         }
-        if (landing.getY() == here.getY() && Math.abs(landing.getX() - here.getX()) + Math.abs(landing.getZ() - here.getZ()) == 1
-                && landUnder.is(ice)) {
-            BlockPos exit = null;
-            for (int i = tiles.size() - 1; i >= 0 && exit == null; i--) {
-                if (tiles.get(i).getY() == here.getY()) exit = tiles.get(i);
+        if (onUsed && at < 0) return "block: you are on packed ice off the path";
+        // The next spot: the following tile, or (past the stairs, or from off the line) the first one still to fill.
+        if (at >= 0 && at + 1 < tiles.size() && onPath == at + 1) return "allow: the next spot on the path";
+        for (int j = at + 1; j < tiles.size(); j++) {
+            BlockPos under = tiles.get(j).below();
+            if (isPlainIce(level, under)) {
+                if (onPath == j) return "allow: the next spot on the path";
+                break;
             }
-            if (exit == null || reachesExit(level, landing, exit)) return "allow: a touching unused tile, the exit is still reachable";
-            return "block: " + landing.toShortString() + " cuts you off from the exit";
+            if (at >= 0 && isUsedIce(level, under)) break;
         }
-        return at < 0 ? "block: you are on packed ice off the path"
-                : "block: " + landing.toShortString() + " is not the next spot on the path";
+        if (!isPlainIce(level, target)) {
+            if (!onUsed) return "allow: not standing on the ice";
+            if (floorFilled) return "allow: nothing left to fill on this floor";
+        }
+        return "block: " + landing.toShortString() + " is not the next spot on the path";
     }
 
-    /** True when unused ice tiles (one level, four directions, at most 400 looked at) lead from {@code start} to {@code exit} or a tile touching it. */
-    private static boolean reachesExit(Level level, BlockPos start, BlockPos exit) {
-        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
-        java.util.HashSet<BlockPos> seen = new java.util.HashSet<>();
-        queue.add(start);
-        seen.add(start);
-        while (!queue.isEmpty() && seen.size() <= 400) {
-            BlockPos p = queue.poll();
-            if (Math.abs(p.getX() - exit.getX()) + Math.abs(p.getZ() - exit.getZ()) <= 1) return true;
-            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                BlockPos n = p.relative(d);
-                if (level.getBlockState(n.below()).is(net.minecraft.world.level.block.Blocks.ICE) && seen.add(n)) queue.add(n);
-            }
-        }
-        return seen.size() > 400;
+    private static boolean isPlainIce(Level level, BlockPos pos) {
+        return level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.ICE);
+    }
+
+    private static boolean isUsedIce(Level level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        return state.is(net.minecraft.world.level.block.Blocks.PACKED_ICE) || state.is(net.minecraft.world.level.block.Blocks.BLUE_ICE);
     }
 
     private static boolean sameTile(BlockPos tile, BlockPos landing) {
