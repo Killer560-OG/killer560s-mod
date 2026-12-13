@@ -93,6 +93,9 @@ public final class PartyInteropState {
     private static int p3SectionTotal = -1;
     private static final Map<String, Fact<RoomSecrets>> ROOMS = new LinkedHashMap<>();
     private static final Map<String, Fact<Long>> DRAGONS = new LinkedHashMap<>();
+    /** Each player's own secret count for the run (the end-of-run Stats block's "Secrets Found"), by lower-case name. */
+    private static final Map<String, Fact<Integer>> PLAYER_SECRETS = new LinkedHashMap<>();
+    private static final int MAX_PLAYERS = 8;
 
     private PartyInteropState() {
     }
@@ -219,6 +222,41 @@ public final class PartyInteropState {
         }
     }
 
+    /** One player's own secret count this run. A more trusted source replaces a less trusted one; the same source only
+     *  climbs. {@code reporter} is the player the count belongs to. */
+    public static boolean offerPlayerSecrets(String player, int found, InteropSource source) {
+        if (player == null || player.isBlank() || source == null || found < 0) {
+            return false;
+        }
+        String key = player.toLowerCase(Locale.US);
+        synchronized (LOCK) {
+            Fact<Integer> held = PLAYER_SECRETS.get(key);
+            if (held == null ? PLAYER_SECRETS.size() >= MAX_PLAYERS
+                    : source.rank() < held.source().rank() || source == held.source() && found <= held.value()) {
+                return false;
+            }
+            PLAYER_SECRETS.put(key, new Fact<>(found, source, player, System.currentTimeMillis()));
+            return true;
+        }
+    }
+
+    /** @return that player's own secret count this run, or null when nobody has told us. */
+    public static Fact<Integer> playerSecrets(String player) {
+        synchronized (LOCK) {
+            return player == null ? null : PLAYER_SECRETS.get(player.toLowerCase(Locale.US));
+        }
+    }
+
+    /** The count this client read for itself ({@link InteropSource#SELF}), or null. */
+    public static Fact<Integer> ownSecrets() {
+        synchronized (LOCK) {
+            for (Fact<Integer> f : PLAYER_SECRETS.values()) {
+                if (f.source() == InteropSource.SELF) return f;
+            }
+            return null;
+        }
+    }
+
     public static boolean flag(Flag flag) {
         synchronized (LOCK) {
             return FLAGS.containsKey(flag);
@@ -275,6 +313,7 @@ public final class PartyInteropState {
             p3SectionTotal = -1;
             ROOMS.clear();
             DRAGONS.clear();
+            PLAYER_SECRETS.clear();
         }
     }
 

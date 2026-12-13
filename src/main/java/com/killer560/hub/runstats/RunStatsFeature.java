@@ -35,6 +35,9 @@ public final class RunStatsFeature {
     private static int pendingTicks = -1;
     private static int pollTick = 0;
     private static int secretTick = 0;
+    /** Extra ticks the summary may wait for teammates' shared secret counts. */
+    private static final int SHARE_WAIT_TICKS = 100;
+    private static int shareWait = 0;
     private RunStatsFeature() {
     }
 
@@ -60,6 +63,7 @@ public final class RunStatsFeature {
             client.player.connection.sendCommand("showextrastats");
         }
         pendingTicks = Math.max(1, cfg.getDelaySeconds() * 20);
+        shareWait = 0;
     }
 
 
@@ -91,6 +95,11 @@ public final class RunStatsFeature {
             }
         }
         if (pendingTicks < 0 || pendingTicks-- > 0) return;
+        if (shareWait < SHARE_WAIT_TICKS && RunStatsTracker.awaitingShares(client)) {
+            shareWait += 10;
+            pendingTicks = 10;
+            return;
+        }
         pendingTicks = -1;
         printSummary(client, cfg);
     }

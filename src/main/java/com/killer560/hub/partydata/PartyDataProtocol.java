@@ -23,7 +23,7 @@ final class PartyDataProtocol {
     static final String KEY_ROOM = "dg.v1.room";
     static final String KEY_DOOR = "dg.v1.door";
     static final String KEY_DRAGON = "dg.v1.dragon";
-    /** Per-player secret total. Documented for forward compatibility; nothing publishes it yet. */
+    /** The sender's own secret count for the run (the end-of-run Stats block); {@code who} is the packet's {@code from}. */
     static final String KEY_PLAYER_SECRETS = "dg.v1.playerSecrets";
     /** F7/M7 Melody terminal progress: the sender's own open terminal in the {@code type}/{@code slot} numbering of {@code BridgeTables}; {@code who} is the packet's {@code from}. */
     static final String KEY_MELODY = "dg.v1.melody";
@@ -68,6 +68,12 @@ final class PartyDataProtocol {
         };
     }
 
+
+    static JsonObject playerSecretsPayload(int secrets) {
+        JsonObject o = new JsonObject();
+        o.addProperty("secrets", secrets);
+        return o;
+    }
 
     static JsonObject counterPayload(String counterWireName, int value) {
         JsonObject o = new JsonObject();

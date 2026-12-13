@@ -1,6 +1,9 @@
 package com.killer560.hub.runstats;
 
 import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.interop.InteropConfig;
+import com.killer560.hub.interop.PartyInteropState;
+import com.killer560.hub.relay.RelayClient;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.livemap.RunStatsBridge;
 import com.killer560.hub.profileviewer.api.ProfileViewerApi;
@@ -31,7 +34,8 @@ import java.util.regex.Pattern;
  *     clearer walked out are missed.
  * <li><b>Secrets</b> - the Stats block's "Secrets Found: N" is the viewer's own count (exact); everyone else is the delta
  *     of the lifetime secret count between run start and end, shown only once it adds up to the tab list's team total
- *     (see {@link SecretRun}). Off by default because it hits the network.
+ *     (see {@link SecretRun}). Off by default because it hits the network. A teammate whose own copy of the mod shared
+ *     their count over Party Interop's relay feed is exact without it.
  * <li><b>Deaths</b> - straight from the run's "{@code ☠}" chat lines.
  * </ul>
  */
@@ -50,7 +54,7 @@ public final class RunStatsTracker {
     private static final Map<String, String> DISPLAY_NAMES = new LinkedHashMap<>();
     /** Newest lifetime secret total seen per player this session (bounded); a stale start read is lifted to it. */
     private static final Map<String, Long> KNOWN_TOTALS = new ConcurrentHashMap<>();
-    public static final Pattern OWN_SECRETS = Pattern.compile("^Secrets Found: (\\d{1,6})$"); // also read by Run Summary
+    public static final Pattern OWN_SECRETS = com.killer560.hub.interop.SelfDerivation.OWN_SECRETS; // also read by Run Summary
 
     private static volatile List<PlayerRunStats> lastRun = List.of();
     /** This run's secret counts; a lookup that finishes after a reset feeds the run it was asked for, never the new one. */
@@ -141,13 +145,23 @@ public final class RunStatsTracker {
     public static synchronized List<PlayerRunStats> buildRows(Minecraft client) {
         boolean rooms = RunStatsConfig.getInstance().isTrackRooms();
         List<PlayerRunStats> out = new ArrayList<>();
-        for (String name : partyNames(client)) {
+        List<String> party = partyNames(client);
+        SecretRun run = secretRun;
+        String self = client.player == null ? null : client.player.getGameProfile().name();
+        if (self != null) run.setSelf(self);
+        for (String name : party) {
+            if (name.equalsIgnoreCase(self)) continue;
+            run.addPlayer(name);
+            PartyInteropState.Fact<Integer> shared = PartyInteropState.playerSecrets(name);
+            if (shared != null) run.setShared(name, shared.value());
+        }
+        for (String name : party) {
             String key = key(name);
             Set<String> solo = SOLO_ROOMS.get(key);
             Set<String> stacked = STACKED_ROOMS.get(key);
             List<String> deaths = DEATHS.getOrDefault(key, List.of());
             DungeonClass cls = PartyTracker.classOf(name);
-            int secrets = secretRun.secrets(name);
+            int secrets = run.secrets(name);
             out.add(new PlayerRunStats(displayName(name), cls,
                     rooms ? (solo == null ? 0 : solo.size()) : -1,
                     rooms ? (stacked == null ? 0 : stacked.size()) : -1,
@@ -155,6 +169,22 @@ public final class RunStatsTracker {
         }
         lastRun = List.copyOf(out);
         return lastRun;
+    }
+
+    /** A teammate is in our relay party room but their count has not come in yet (each sends it on its own Stats block). */
+    static boolean awaitingShares(Minecraft client) {
+        InteropConfig cfg = InteropConfig.getInstance();
+        if (!cfg.isEnabled() || !cfg.isRelayData() || !RelayClient.isConnected() || !RelayClient.room().startsWith("party:")) {
+            return false;
+        }
+        String self = client.player == null ? "" : client.player.getGameProfile().name();
+        for (String name : RelayClient.online()) {
+            if (!name.equalsIgnoreCase(self) && PartyTracker.teammates().stream().anyMatch(name::equalsIgnoreCase)
+                    && PartyInteropState.playerSecrets(name) == null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Room names behind a player's counts, for the hover tooltip: {@code [soloRooms, stackedRooms]}. */

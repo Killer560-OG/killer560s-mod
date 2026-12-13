@@ -1595,7 +1595,7 @@ final class SettingTooltipsData {
         d.put("party interop/party interop", "Shares and receives dungeon run info with your party; turn off to stop both.");
         d.put("party interop/work it out myself", "Works out dungeon run info on its own from what Hypixel already sends you.");
         d.put("party interop/read party chat", "Reads the announcements other dungeon mods make in party chat.");
-        d.put("party interop/use mod relay", "Accepts dungeon info from other players running this mod.");
+        d.put("party interop/use mod relay", "Accepts dungeon info from party members running this mod, including the secret count each one shares for Run Stats.");
         d.put("party interop/local mod bridge", "Reads dungeon info from NoammAddons and Odin if you have them installed.");
         d.put("superboom color", "Marker color for Superboom nodes.");
         d.put("auto routes/path color", "Marker color for Path nodes.");
@@ -1786,7 +1786,7 @@ final class SettingTooltipsData {
         d.put("profiles/rename", "Turns this profile's name into a box: type the new name, then Save or Enter.");
         d.put("fade color", "Turns your display name into a two-color gradient instead of one flat color.");
         d.put("animation speed", "How fast your name's Wave or Pulse runs, from 0.25x to 3x.");
-        d.put("party interop/share dungeon data with party", "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay.");
+        d.put("party interop/share dungeon data with party", "Shares your dungeon info (rooms, secrets, mimic, dragons) with your party over the mod relay. At the end of a run it also sends your own secret count, only the number, to party members running this mod.");
         d.put("party interop/cross-mod bridge", "Shares dungeon data both ways with users of Devonian and Odin.");
         d.put("party interop/devonian bridge", "Shares room secret counts with Devonian users in your dungeon party.");
         d.put("party interop/odin bridge", "Shows Odin users' Melody progress in F7/M7 P3 (and shares yours if Share My Progress is on), and swaps found secrets and room places with Odin users' map sync for the whole run, yours only if Party Dungeon Data sharing is on.");

@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
  * server chat line everyone in the party receives, so the party-wide count needs no relay at all.</li>
  * <li><b>Blood door opened</b> and the <b>Watcher's "You may pass"</b> line - same, server chat.</li>
  * <li><b>Prince / Bat bonus lines</b> - {@code A Prince falls. +1 Bonus Score}, server chat (the Score Calculator's patterns).</li>
+ * <li><b>The end-of-run Stats block's</b> {@code Secrets Found: N} - this player's OWN count (the tab list holds the team's).</li>
  * </ul>
  * Facts derived elsewhere are pushed in by their owning feature: {@code ScoreCalculatorFeature} reports the mimic
  * and the tab list's Secrets/Crypts/Deaths, {@code WitherDragonsFeature} the M7 dragon spawns.
@@ -36,6 +37,8 @@ public final class SelfDerivation {
     private static final Pattern WATCHER_DONE =
             Pattern.compile("^\\[BOSS] The Watcher: You have proven yourself\\. You may pass\\.$");
     private static final String BLOOD_DOOR_OPENED = "The BLOOD DOOR has been opened!";
+    /** Trimmed Stats block line; also read by Run Stats and Run Summary. */
+    public static final Pattern OWN_SECRETS = Pattern.compile("^Secrets Found: (\\d{1,6})$");
 
     // Hypixel's dungeon action bar carries "§7(§b2§7/§b4§7) Secrets"; formatting-stripped that is "(2/4) Secrets".
     // Other renderings drop the brackets, so both shapes are accepted; gated on being in a dungeon.
@@ -74,6 +77,14 @@ public final class SelfDerivation {
             };
             // The denominator lets the state tell a new P3 section (7/7, then 1/8) from a number going backward.
             PartyInteropState.offerCounter(counter, done, parseInt(m.group(5)), InteropSource.SELF, m.group(1));
+            return;
+        }
+        Matcher own = OWN_SECRETS.matcher(plain.trim());
+        if (own.matches()) {
+            net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+            if (player != null) {
+                PartyInteropState.offerPlayerSecrets(player.getGameProfile().name(), parseInt(own.group(1)), InteropSource.SELF);
+            }
             return;
         }
         if (BLOOD_DOOR_OPENED.equals(plain)) {

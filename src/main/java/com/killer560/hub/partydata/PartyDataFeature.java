@@ -49,13 +49,10 @@ import java.util.Map;
  * <li>Rooms and doors - {@link DungeonLayout#current()}, this client's own map scan. Sent once per
  * grid cell, the moment that cell resolves to a named room or a door, never re-derived from world blocks
  * directly.</li>
+ * <li>Your own secret count for the run ({@code dg.v1.playerSecrets}, only the number) - the SELF fact
+ * {@link com.killer560.hub.interop.SelfDerivation} reads off the end-of-run Stats block. Run Stats shows the ones
+ * teammates send.</li>
  * </ul>
- * <b>Not published:</b> {@code dg.v1.playerSecrets} (per-player secret total). There is no existing SELF
- * signal for "secrets I personally opened" anywhere in this mod - {@link PartyInteropState.Counter#SECRETS_FOUND}
- * is the party's shared total (read off the tab list, which is identical for everyone in the run), not a
- * per-player figure. Inventing a personal-secrets detector would be re-deriving a fact this feature is
- * supposed to only relay, so the key is documented and consumed (for a future peer, or this mod's own next
- * version) but never sent by this build.
  * <p>
  * <b>Consume.</b> Every inbound packet is checked against {@link PartyDataProtocol}'s strict schema (known
  * key, correct types, sane ranges) before it touches anything, and only while connected to a {@code party:}
@@ -268,6 +265,11 @@ public final class PartyDataFeature {
                 out.add(new SelfFact(KEY_ROOM_SECRETS, "roomSecrets:" + entry.getKey(),
                         PartyDataProtocol.roomSecretsPayload(entry.getKey(), fact.value().found(), fact.value().total())));
             }
+        }
+        PartyInteropState.Fact<Integer> own = PartyInteropState.ownSecrets();
+        if (own != null) {
+            out.add(new SelfFact(PartyDataProtocol.KEY_PLAYER_SECRETS, "playerSecrets",
+                    PartyDataProtocol.playerSecretsPayload(own.value())));
         }
         for (WitherDragon d : WitherDragon.values()) {
             WitherDragon.State state = d.state();
@@ -524,7 +526,7 @@ public final class PartyDataFeature {
             case PartyDataProtocol.KEY_PLAYER_SECRETS -> {
                 int secrets = PartyDataProtocol.readPlayerSecrets(value);
                 if (secrets >= 0) {
-                    PartyRoomIntel.offerPlayerSecrets(from, secrets);
+                    PartyInteropState.offerPlayerSecrets(from, secrets, InteropSource.RELAY);
                 }
             }
             case PartyDataProtocol.KEY_MELODY -> {

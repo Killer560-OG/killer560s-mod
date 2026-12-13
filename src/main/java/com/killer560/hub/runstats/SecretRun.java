@@ -18,6 +18,9 @@ import java.util.Map;
  * total) and lags the run before it (a start read misses its secrets, inflating the delta), and a delta known to be
  * wrong is never shown: it reads "?". Lifetime totals only grow, so a start read is lifted to the newest total already
  * seen for that player this session ({@code known}).
+ *
+ * <p>A teammate whose own mod shared their Stats block count ({@link #setShared}) is exact too, as long as it fits in the
+ * team total; their delta is then not needed. When every player but one is exact, that one is the team total minus the rest.
  */
 public final class SecretRun {
 
@@ -30,6 +33,7 @@ public final class SecretRun {
     private final Map<String, Long> end = new LinkedHashMap<>();
     private final Map<String, String> display = new LinkedHashMap<>();
     private final Map<String, long[]> tries = new HashMap<>();
+    private final Map<String, Integer> shared = new HashMap<>();
     private String self;
     private int own = -1;
     private int team = -1;
@@ -90,6 +94,31 @@ public final class SecretRun {
 
     public synchronized void setTeam(int n) { team = n; }
 
+    /** A party member, counted even with no API read (an unmeasured one blocks reconciling). */
+    public synchronized void addPlayer(String name) { display.putIfAbsent(key(name), name); }
+
+    /** {@code name}'s own count as their mod shared it. */
+    public synchronized void setShared(String name, int n) {
+        if (n < 0) return;
+        addPlayer(name);
+        shared.put(key(name), n);
+    }
+
+    /** A shared count that fits in the team total, else null. */
+    private Integer exact(String k) {
+        Integer n = shared.get(k);
+        return n != null && (team < 0 || n <= team) ? n : null;
+    }
+
+    /** Teammates with no exact count. */
+    private List<String> open() {
+        List<String> out = new ArrayList<>();
+        for (String k : display.keySet()) {
+            if (!k.equals(self) && exact(k) == null) out.add(k);
+        }
+        return out;
+    }
+
     /** Players to read at the end: those whose total has not moved yet, or all of them when every one moved but the sum falls short. */
     public synchronized List<String> endTargets() {
         List<String> unchanged = new ArrayList<>();
@@ -100,18 +129,29 @@ public final class SecretRun {
         return unchanged.isEmpty() && !done() ? new ArrayList<>(start.keySet().stream().map(display::get).toList()) : unchanged;
     }
 
-    private long sum() {
+    /** Own + every exact shared count. */
+    private long exactSum() {
         long sum = own < 0 ? 0 : own;
-        for (Map.Entry<String, Long> e : start.entrySet()) {
-            Long after = end.get(e.getKey());
-            if (after != null) sum += Math.max(0, after - e.getValue());
+        for (String k : display.keySet()) {
+            Integer n = k.equals(self) ? null : exact(k);
+            if (n != null) sum += n;
+        }
+        return sum;
+    }
+
+    private long sum() {
+        long sum = exactSum();
+        for (String k : open()) {
+            Long before = start.get(k);
+            Long after = end.get(k);
+            if (before != null && after != null) sum += Math.max(0, after - before);
         }
         return sum;
     }
 
     private boolean complete() {
-        for (String k : start.keySet()) {
-            if (!end.containsKey(k)) return false;
+        for (String k : open()) {
+            if (start.containsKey(k) && !end.containsKey(k)) return false;
         }
         return true;
     }
@@ -123,8 +163,8 @@ public final class SecretRun {
 
     /** A player who never got a start read was not measured, and the sum could match by luck without them. */
     private boolean everyoneMeasured() {
-        for (String k : display.keySet()) {
-            if (!k.equals(self) && !start.containsKey(k)) return false;
+        for (String k : open()) {
+            if (!start.containsKey(k)) return false;
         }
         return true;
     }
@@ -136,10 +176,17 @@ public final class SecretRun {
 
     private boolean done() { return reconciled() || hopeless(); }
 
-    /** Secrets for {@code name}: the player's own count is exact; others only once reconciled; -1 = unknown. */
+    /** Secrets for {@code name}: the player's own count and shared counts are exact; the last one left is the team total
+     *  minus those; others only once reconciled; -1 = unknown. */
     public synchronized int secrets(String name) {
         String k = key(name);
         if (k.equals(self)) return own;
+        Integer exact = exact(k);
+        if (exact != null) return exact;
+        List<String> open = open();
+        if (own >= 0 && team >= 0 && open.size() == 1 && open.get(0).equals(k) && exactSum() <= team) {
+            return (int) (team - exactSum());
+        }
         Long before = start.get(k);
         Long after = end.get(k);
         if (before == null || after == null || !reconciled()) return -1;

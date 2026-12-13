@@ -5,7 +5,8 @@ import java.util.Map;
 
 /**
  * Party-reported map facts that {@link com.killer560.hub.interop.PartyInteropState} has no slot for: rooms and doors a
- * party mate identified, and each player's secret total (last write wins per key, always from the wire).
+ * party mate identified (last write wins per cell, always from the wire). Per-player secret counts live in
+ * {@code PartyInteropState#playerSecrets}.
  * <p>
  * Not fed into {@link com.killer560.hub.livemap.LiveMapFeature}, which builds its layout only from this client's own
  * scan; filling a room from a mate's report would need a "provisional" entry seam in {@code DungeonLayout#capture()}.
@@ -24,8 +25,6 @@ public final class PartyRoomIntel {
     /** Keyed by "col,row": a grid cell holds one room, so a later report for it replaces the earlier. */
     private static final Map<String, KnownRoom> ROOMS = new LinkedHashMap<>();
     private static final Map<String, KnownDoor> DOORS = new LinkedHashMap<>();
-    /** Per-player secret totals - {@code dg.v1.playerSecrets}. Keyed by the relay-verified sender name. */
-    private static final Map<String, Integer> PLAYER_SECRETS = new LinkedHashMap<>();
 
     private PartyRoomIntel() {
     }
@@ -46,17 +45,6 @@ public final class PartyRoomIntel {
         }
     }
 
-    public static void offerPlayerSecrets(String player, int secrets) {
-        if (player == null || player.isBlank()) return;
-        synchronized (LOCK) {
-            Integer held = PLAYER_SECRETS.get(player);
-            // Monotonic within a run, same rule PartyInteropState uses for its own counters.
-            if (held == null || secrets > held) {
-                PLAYER_SECRETS.put(player, secrets);
-            }
-        }
-    }
-
     public static Map<String, KnownRoom> roomSnapshot() {
         synchronized (LOCK) {
             return new LinkedHashMap<>(ROOMS);
@@ -74,7 +62,6 @@ public final class PartyRoomIntel {
         synchronized (LOCK) {
             ROOMS.clear();
             DOORS.clear();
-            PLAYER_SECRETS.clear();
         }
     }
 

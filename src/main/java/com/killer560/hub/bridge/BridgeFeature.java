@@ -289,7 +289,7 @@ public final class BridgeFeature {
         } else if (msg instanceof DevonianCodec.SecretTracker st) {
             String teammate = teammate(st.ign());
             if (teammate != null) {
-                PartyRoomIntel.offerPlayerSecrets(teammate, st.secrets());
+                PartyInteropState.offerPlayerSecrets(teammate, st.secrets(), InteropSource.SOCKET);
             }
         }
     }
