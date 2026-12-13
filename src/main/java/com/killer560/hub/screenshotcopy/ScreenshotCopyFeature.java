@@ -178,6 +178,7 @@ public final class ScreenshotCopyFeature {
 
     /** Client entrypoint: the {@code /k560screenshot edit <file name>} command the chat clicks run. */
     public static void register() {
+        com.killer560.hub.util.OffCommands.gate(COMMAND, "Screenshot Editor", () -> ScreenshotCopyConfig.getInstance().isEditorEnabled());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal(COMMAND)
                         .requires(src -> ScreenshotCopyConfig.getInstance().isEditorEnabled())

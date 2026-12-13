@@ -11,7 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Party Interop settings - see {@link InteropFeature}. Ships disabled, like every new feature.
+ * Persisted Party Interop settings - see {@link InteropFeature}. Every switch defaults ON (sharing and receiving default on).
  * <p>
  * Each feed is switchable on its own: chat parsing depends on other mods' wording, the local bridge only works
  * with those mods installed, and the relay only carries our own users' data.

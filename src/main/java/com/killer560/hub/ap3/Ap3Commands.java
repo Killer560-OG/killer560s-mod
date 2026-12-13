@@ -201,6 +201,7 @@ public final class Ap3Commands {
     /** Call once from {@code ModBoot#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
         // /freezestate and /rewind were removed (killer560, 2026-11-01): Freeze State runs from its three keys.
+        com.killer560.hub.util.OffCommands.gate("ap3", FEATURE, () -> Ap3Config.getInstance().isEnabledRaw());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("ap3")
                         // killer560 (2026-09-28): "make it so the commands do not show or try to do anything if

@@ -25,7 +25,8 @@
      "Inventory Walk: Menu Chain is removed, so the mod never opens or closes a menu on its own; a click in a menu while you walk now goes after one still tick instead of waiting for you to stop sliding, and clicking your SkyBlock Menu star from your inventory while walking no longer closes the menu it opens. Menu Walk no longer says it flags GrimAC: it draws no GrimAC line.",
      "AP3: a server lagback no longer stops a running route; it still stops when you leap or etherwarp away.",
      "Hovering a line in the Chest Value, Minion Value, Craft Cost or Croesus Chest Profit list now highlights that item in the container, every slot of a merged line included.",
-     "Auto Clear no longer gives up on a key room at the start of a run while it is still working out the floor, and Wither Door highlights now notice a ranked teammate picking up a key."
+     "Auto Clear no longer gives up on a key room at the start of a run while it is still working out the floor, and Wither Door highlights now notice a ranked teammate picking up a key.",
+     "/ap3, /ar, /autoroutes, /termism, /simboss and the screenshot edit command are now answered by the mod instead of being sent to the server while their feature is off, and the mod only tells its relay which build you run if you chose to show it."
     ]
    }
   ]

@@ -155,6 +155,9 @@ public final class AutoRoutesCommands {
 
     /** Call once from {@code ModBoot#onInitializeClient} (see INTEGRATION.md). */
     public static void register() {
+        for (String root : new String[]{"ar", "autoroutes"}) {
+            com.killer560.hub.util.OffCommands.gate(root, FEATURE, () -> AutoRoutesConfig.getInstance().isEnabledRaw());
+        }
         // The same tree is BUILT TWICE under the two names: a Brigadier redirect forwards children but not the root's own executes.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(root("ar"));

@@ -10,7 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Persisted Cross-Mod Bridge settings, see {@link BridgeFeature}. Everything defaults OFF, master and per-mod.
+ * Persisted Cross-Mod Bridge settings, see {@link BridgeFeature}. Everything defaults ON, master and per-mod.
  */
 public final class BridgeConfig {
 

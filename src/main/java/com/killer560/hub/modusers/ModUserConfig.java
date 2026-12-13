@@ -60,8 +60,11 @@ public final class ModUserConfig {
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
-    /** This build's own variant name: "cheat" or "legit". */
-    public static String ownVariant() { return BuildVariant.CHEAT_FEATURES_ENABLED ? "cheat" : "legit"; }
+    /**
+     * The variant the relay hello declares: the one shown to others, and "legit" while nothing is shown. The relay uses
+     * it only to cap what may be shown, so the real build is never sent beyond what the player chose to show.
+     */
+    public String helloVariant() { return share ? getShareAs() : "legit"; }
 
     public boolean isSeeOthers() { return seeOthers; }
 

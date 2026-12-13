@@ -29,7 +29,7 @@ final class FeatureSocialHooks {
             com.killer560.hub.modusers.ModUserConfig cfg = com.killer560.hub.modusers.ModUserConfig.getInstance();
             JsonObject hello = new JsonObject();
             hello.addProperty("type", "hello");
-            hello.addProperty("variant", com.killer560.hub.modusers.ModUserConfig.ownVariant());
+            hello.addProperty("variant", cfg.helloVariant());
             hello.addProperty("share", cfg.isShare());
             hello.addProperty("shareAs", cfg.getShareAs());
             return hello;

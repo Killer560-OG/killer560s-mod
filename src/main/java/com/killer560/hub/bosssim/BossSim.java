@@ -157,6 +157,11 @@ public final class BossSim {
             }
             return InteractionResult.PASS;
         });
+        // /start is also a server command name, so only /simboss is kept off the wire.
+        com.killer560.hub.util.OffCommands.gate("simboss", "The boss sim", () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return mc.getCurrentServer() == null && (mc.getSingleplayerServer() == null || SimState.canAct(mc));
+        });
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> {
             // /start is the short name; same tree, same handler.
             for (String name : new String[]{"simboss", "start"}) {

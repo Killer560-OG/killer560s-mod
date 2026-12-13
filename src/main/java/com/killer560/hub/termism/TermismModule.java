@@ -21,6 +21,7 @@ public final class TermismModule implements ModModule {
 
     private static void command() {
         // Termism: the command half; TermismTab is the settings half.
+        com.killer560.hub.util.OffCommands.gate("termism", "Termism", TermismConfig::isEnabled);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("termism")
                         .requires(src -> com.killer560.hub.termism.TermismConfig.isEnabled())

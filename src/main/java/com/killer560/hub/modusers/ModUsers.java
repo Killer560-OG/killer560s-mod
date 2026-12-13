@@ -73,9 +73,9 @@ public final class ModUsers {
         return true;
     }
 
-    /** Tells the relay this build's variant and the player's sharing choice. Safe to call when not connected. */
+    /** Tells the relay the player's sharing choice. Safe to call when not connected. */
     public static void announce() {
         ModUserConfig cfg = ModUserConfig.getInstance();
-        RelayClient.sendHello(ModUserConfig.ownVariant(), cfg.isShare(), cfg.getShareAs());
+        RelayClient.sendHello(cfg.helloVariant(), cfg.isShare(), cfg.getShareAs());
     }
 }
