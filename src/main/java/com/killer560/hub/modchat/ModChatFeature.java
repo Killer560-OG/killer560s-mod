@@ -37,6 +37,8 @@ public final class ModChatFeature {
      *  Auto Meow). Each answers false or does nothing without them. */
     public static volatile java.util.function.BooleanSupplier partyRoomData = () -> false;
     public static volatile java.util.function.BooleanSupplier songs = () -> false;
+    /** Mod Tag is on (see others or show yourself): it needs the LOBBY room, whatever Mod Chat's mode. */
+    public static volatile java.util.function.BooleanSupplier modTag = () -> false;
     public static volatile java.util.function.BiConsumer<String, String> lineListeners = (from, message) -> { };
 
     private ModChatFeature() {
@@ -67,7 +69,11 @@ public final class ModChatFeature {
         // Song Tag packets ride the relay and its line is drawn over players within 16 blocks (the LOBBY): so Share My Song
         // or Show Others' Songs keeps the relay up, in the lobby room when Mod Chat does not choose one.
         boolean songsOn = songTagWantsRelay();
-        boolean on = (chatOn || dataOn || songsOn || chNeedsLobby)
+        // Mod Tag tags players you can SEE, so it needs the lobby room (in a dungeon: the instance, the whole party);
+        // a party room only matches when every member's PartyTracker lists the same names.
+        boolean tagOn = modTag.getAsBoolean();
+        boolean lobbyWanted = songsOn || tagOn;
+        boolean on = (chatOn || dataOn || songsOn || chNeedsLobby || tagOn)
                 && client.getConnection() != null && client.player != null;
         // Party dungeon data only travels in a party room. In a dungeon the lobby IS the party, so while sharing is on a
         // dungeon always uses the party room even if Mod Chat is set to Lobby; elsewhere Mod Chat keeps its chosen mode.
@@ -83,18 +89,18 @@ public final class ModChatFeature {
             mode = cfg.getRoomMode();
             // With no party Mod Chat chose no room, so Song Tag takes the lobby room; Mod Chat neither sends nor shows a
             // line there (chatHeld).
-            held = songsOn && mode == RelayRoom.Mode.PARTY && RelayRoom.current(mode) == null;
+            held = lobbyWanted && mode == RelayRoom.Mode.PARTY && RelayRoom.current(mode) == null;
             if (held) {
                 mode = RelayRoom.Mode.LOBBY;
             }
         } else {
-            mode = songsOn ? RelayRoom.Mode.LOBBY : RelayRoom.Mode.PARTY;
+            mode = lobbyWanted ? RelayRoom.Mode.LOBBY : RelayRoom.Mode.PARTY;
         }
         chatHeld = held;
         lastMode = mode;
         // Only reads the sidebar id when a lobby room could use it: Lobby mode, or Song Tag's
         // lobby link below. Nothing is ever sent for it.
-        HypixelLocation.tick(client, on && (mode == RelayRoom.Mode.LOBBY || songsOn));
+        HypixelLocation.tick(client, on && (mode == RelayRoom.Mode.LOBBY || lobbyWanted));
         // null (never a wider fallback room) when the chosen mode's room can't be computed yet - RelayClient
         // goes NO_ROOM and stays disconnected instead of guessing. See RelayRoom's class doc.
         String room = on ? RelayRoom.current(mode) : null;
@@ -102,7 +108,7 @@ public final class ModChatFeature {
         RelayClient.update(on, cfg.getRelayUrl(), room);
         // Song Tag reaches everyone in the LOBBY: while the main socket sits in a party room, a second one (RelayTap)
         // carries only the songs in the lobby room. Not in a dungeon: its instance holds only the party.
-        String lobby = on && songsOn && !com.killer560.hub.secrets.DungeonState.isInDungeon()
+        String lobby = on && (tagOn || songsOn && !com.killer560.hub.secrets.DungeonState.isInDungeon())
                 ? RelayRoom.current(RelayRoom.Mode.LOBBY) : null;
         RelayTap.update(cfg.getRelayUrl(), lobby != null && !lobby.equals(room) ? lobby : null);
     }

@@ -40,6 +40,9 @@ public final class RelayTap {
      *  player's name. Set by legacy (Mod Tag, Song Tag). */
     public static volatile java.util.function.Supplier<JsonObject> hello = () -> null;
     public static volatile java.util.function.BiConsumer<String, String> lobbyEvent = (event, name) -> { };
+    /** Mod Tag's answer to the lobby's mod-user table (null: none, or the link closed) and to a mod presence (null: gone). */
+    public static volatile java.util.function.Consumer<JsonObject> modUsers = m -> { };
+    public static volatile java.util.function.BiConsumer<String, String> modPresence = (name, shared) -> { };
 
     private RelayTap() {
     }
@@ -55,6 +58,14 @@ public final class RelayTap {
     }
 
     public static boolean isConnected() { return socket != null; }
+
+    /** Sends the hello again (the sharing choice changed). Safe when not connected. */
+    public static void resendHello() {
+        JsonObject hi = socket == null ? null : hello.get();
+        if (hi != null) {
+            send(hi);
+        }
+    }
 
     public static String room() { return activeRoom; }
 
@@ -107,6 +118,7 @@ public final class RelayTap {
         socket = null;
         activeRoom = "";
         online = List.of();
+        modUsers.accept(null);
         if (ws != null) {
             try {
                 ws.abort();
@@ -185,6 +197,8 @@ public final class RelayTap {
         switch (RelayClient.str(packet, "type")) {
             case "welcome" -> {
                 online = RelayClient.names(packet);
+                JsonElement mods = packet.get("mods");
+                modUsers.accept(mods != null && mods.isJsonObject() ? mods.getAsJsonObject() : null);
                 JsonObject hi = hello.get();
                 if (hi != null) {
                     send(hi);
@@ -195,6 +209,12 @@ public final class RelayTap {
                 String event = RelayClient.str(packet, "event");
                 if (packet.has("online")) {
                     online = RelayClient.names(packet);
+                }
+                if ("mod".equals(event)) {
+                    JsonElement shared = packet.get("shareAs");
+                    modPresence.accept(name, shared != null && shared.isJsonPrimitive() ? shared.getAsString() : null);
+                } else if ("leave".equals(event)) {
+                    modPresence.accept(name, null);
                 }
                 lobbyEvent.accept(event, name);
             }

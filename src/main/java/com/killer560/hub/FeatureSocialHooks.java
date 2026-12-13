@@ -17,7 +17,15 @@ final class FeatureSocialHooks {
             com.killer560.hub.modusers.ModUsers.onWelcome(mods);
             com.killer560.hub.modusers.ModUsers.announce();
         };
-        if (com.killer560.hub.modules.Modules.installed("modusers")) RelayClient.modPresence = (name, shared) -> com.killer560.hub.modusers.ModUsers.onPresence(name, shared);
+        if (com.killer560.hub.modules.Modules.installed("modusers")) {
+            RelayClient.modPresence = (name, shared) -> com.killer560.hub.modusers.ModUsers.onPresence(name, shared);
+            RelayTap.modUsers = com.killer560.hub.modusers.ModUsers::onLobbyWelcome;
+            RelayTap.modPresence = com.killer560.hub.modusers.ModUsers::onLobbyPresence;
+            ModChatFeature.modTag = () -> {
+                com.killer560.hub.modusers.ModUserConfig cfg = com.killer560.hub.modusers.ModUserConfig.getInstance();
+                return cfg.isSeeOthers() || cfg.isShare();
+            };
+        }
         if (com.killer560.hub.modules.Modules.installed("spotify")) RelayClient.uuidData = (from, uuid, key, value) -> {
             if (!com.killer560.hub.spotify.RemoteSongs.KEY.equals(key)) {
                 return false;
