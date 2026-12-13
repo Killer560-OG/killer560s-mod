@@ -26,7 +26,8 @@
      "Mod User Tag now works on its own: with See Other Mod Users or Show Me As A Mod User on, mod users in the same lobby, party or dungeon always see each other's tag in the tab list and over their heads, whether Mod Chat is on, off, or set to Party",
      "Highlights that show through walls, like the pink Fairy door box, no longer turn blue when there is water behind the wall in front of them.",
      "Ender Nodes drops a mined node again, and the Mana Bar counts Maniac Miner block breaks again, in the testing jars.",
-     "Creeper Beams Solver: it no longer flashes back on just after the puzzle is solved, and the new Hide Completed Beams switch (off by default) hides the game's beam for pairs joined the way the solver shows them."
+     "Creeper Beams Solver: it no longer flashes back on just after the puzzle is solved, and the new Hide Completed Beams switch (off by default) hides the game's beam for pairs joined the way the solver shows them.",
+     "/online now shows Limbo, lobbies and games outside SkyBlock instead of one \"not Skyblock\" line, and the Profile Viewer's Status names the game, mode and map."
     ]
    }
   ]

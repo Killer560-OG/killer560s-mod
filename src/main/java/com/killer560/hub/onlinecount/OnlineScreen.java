@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** The /online screen: the same counts the Discord /online shows (players grouped by island, no names), read from the
+/** The /online screen: the same counts the Discord /online shows (players grouped by where they are, no names), read from the
  *  relay off the render thread, with a Refresh button. */
 public class OnlineScreen extends Screen {
     private static final int W = 300;
@@ -108,7 +108,11 @@ public class OnlineScreen extends Screen {
             ScreenChrome.text(g, total + (total == 1 ? " player" : " players") + " online right now", px + 12, y, MenuStyle.OR);
             y += 16;
             int max = (py + panelH - 12 - y) / ROW;
-            for (int i = 0; i < r.size() && i < max; i++) {
+            int shown = r.size() <= max ? r.size() : max - 1;
+            if (shown < r.size()) {
+                ScreenChrome.text(g, "+" + (r.size() - shown) + " more places", px + 12, y + shown * ROW, MenuStyle.DIM);
+            }
+            for (int i = 0; i < shown; i++) {
                 var e = r.get(i);
                 ScreenChrome.text(g, e.getKey(), px + 12, y, MenuStyle.TXT);
                 String n = String.valueOf(e.getValue());

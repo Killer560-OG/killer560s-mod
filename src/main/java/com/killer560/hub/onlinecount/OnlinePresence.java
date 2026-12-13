@@ -2,6 +2,7 @@ package com.killer560.hub.onlinecount;
 
 import com.google.gson.JsonObject;
 import com.killer560.hub.relay.RelayEndpoint;
+import com.killer560.hub.scoreboard.ScoreboardData;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.FeatureGuard;
@@ -14,6 +15,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.world.scores.Objective;
 import org.slf4j.Logger;
 
 import java.net.URI;
@@ -27,16 +29,22 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Online Count: while in a world or on the title screen, one {@code POST /presence} goes to the relay every
  * {@link #INTERVAL_MS} (and soon after an island change) with exactly two fields: {@code session}, a random
- * in-memory id, and {@code location}, the island or area ("Main Menu", "Singleplayer", "Other Server" outside Hypixel).
+ * in-memory id, and {@code location}: the SkyBlock island or area; elsewhere on Hypixel "Limbo", a lobby or a game (with
+ * its mode when the sidebar names one), read only from what the client already shows; "Main Menu", "Singleplayer" or
+ * "Other Server" outside Hypixel.
  * Leaving Hypixel sends "Offline" once. Always on in both builds.
  * <p>
  * Never in a client gametest unless {@code -Dkiller560.test.presence=true}. Every failure is silent: no chat,
@@ -67,6 +75,15 @@ public final class OnlinePresence {
     public static final String OTHER_SERVER = "Other Server";
 
     private static final Pattern TAB_AREA = Pattern.compile("^(?:Area|Dungeon):\\s*(.{1,40})$");
+    /** Sidebar title -> game. The relay (src/presence.ts) lists the same games and modes; anything else is not guessed. */
+    private static final Map<String, String> GAMES = Stream.of("Bed Wars", "SkyWars", "Duels", "Murder Mystery",
+                    "Build Battle", "TNT Games", "Arcade Games", "Mega Walls", "Smash Heroes", "Blitz SG", "UHC Champions",
+                    "Speed UHC", "Cops and Crims", "Warlords", "VampireZ", "Arena Brawl", "The Walls", "Paintball",
+                    "Quakecraft", "Turbo Kart Racers", "Wool Wars", "Wool Games", "Housing", "The Pit", "Prototype")
+            .collect(Collectors.toMap(g -> g.toUpperCase(Locale.ROOT), g -> g));
+    private static final Set<String> MODES = Set.of("Solo", "Doubles", "Teams", "Normal", "Insane", "Ranked", "Mega",
+            "Solo Normal", "Solo Insane", "Teams Normal", "Teams Insane", "3v3v3v3", "4v4v4v4", "4v4");
+    public static final String LIMBO = "Limbo";
     private static final Pattern NOT_SAFE = Pattern.compile("[^A-Za-z0-9 '.()\\-]");
 
     /** Made once per game start: 128 random bits as hex. Never written anywhere but the heartbeat. */
@@ -86,6 +103,10 @@ public final class OnlinePresence {
     private static String lastLocation = "";
     private static int tick;
 
+    /** The level the Limbo line arrived in (the line can beat the level switch by a moment), null when not in Limbo. */
+    private static volatile Object limboLevel;
+    private static long limboAt;
+
     // Any thread.
     private static volatile boolean live;
     private static volatile boolean warned;
@@ -98,9 +119,18 @@ public final class OnlinePresence {
 
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("OnlinePresence", OnlinePresence::onTick));
+        // The whole line, so player chat quoting it ("name: ...") never counts.
+        ChatObserver.subscribe(message -> {
+            String line = ChatObserver.strip(message);
+            if (line.equals("You were spawned in Limbo.") || line.equals("You are AFK. Move around to return from AFK.")) {
+                limboLevel = Minecraft.getInstance().level;
+                limboAt = System.currentTimeMillis();
+            }
+        });
         // Netty thread (CLAUDE.md): read only the volatile flag and queue the send; no client or world state.
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             try {
+                limboLevel = null;
                 if (live) {
                     live = false;
                     send(OFFLINE);
@@ -178,8 +208,41 @@ public final class OnlinePresence {
 
     /** Where the player is, from the mod's own detection. Client thread. */
     static String currentLocation(Minecraft mc) {
-        String floor = DungeonState.getFloor();
-        return locationFor(SkyblockGate.isOnSkyblock() || DungeonState.isInDungeon(), readTabArea(mc), floor);
+        if (limboLevel != null && limboLevel != mc.level) {
+            limboLevel = System.currentTimeMillis() - limboAt < 3_000L ? mc.level : null;
+        }
+        if (limboLevel != null) return LIMBO;
+        String location = locationFor(SkyblockGate.isOnSkyblock() || DungeonState.isInDungeon(), readTabArea(mc),
+                DungeonState.getFloor());
+        if (!NOT_SKYBLOCK.equals(location)) return location;
+        Objective sidebar = ScoreboardData.sidebarObjective(mc);
+        return sidebar == null ? location
+                : placeFor(sidebar.getDisplayName().getString(), ScoreboardData.sidebarNow(mc), hasLobbyItem(mc));
+    }
+
+    /** Where on Hypixel outside SkyBlock: "Main Lobby", "SkyWars Lobby", "SkyWars (Insane)"; unknown titles stay generic. */
+    public static String placeFor(String title, List<String> sidebar, boolean lobbyItem) {
+        String t = clean(title).toUpperCase(Locale.ROOT);
+        if (t.equals("HYPIXEL")) return lobbyItem ? "Main Lobby" : NOT_SKYBLOCK;
+        String game = GAMES.get(t.equals("THE HYPIXEL PIT") ? "THE PIT" : t);
+        if (game == null) return NOT_SKYBLOCK;
+        if (lobbyItem) return game + " Lobby";
+        for (String line : sidebar) {
+            String plain = clean(line); // "Mode: Solo" reads "Mode Solo"
+            if (plain.startsWith("Mode ")) {
+                String mode = plain.substring(5).strip();
+                if (MODES.contains(mode)) return clean(game + " (" + mode + ")");
+            }
+        }
+        return game;
+    }
+
+    /** Hypixel's lobbies hand out a "Game Menu" compass; games and their waiting rooms do not. */
+    private static boolean hasLobbyItem(Minecraft mc) {
+        for (int i = 0; i < 9; i++) {
+            if (clean(mc.player.getInventory().getItem(i).getHoverName().getString()).startsWith("Game Menu")) return true;
+        }
+        return false;
     }
 
     /** The location string for a state: a dungeon floor first, then the tab's Area line on Skyblock, else not Skyblock. */
@@ -327,6 +390,7 @@ public final class OnlinePresence {
             RESULTS.clear();
         }
         mode = MODE_NONE;
+        limboLevel = null;
         lastSentAt = 0L;
         lastLocation = "";
     }

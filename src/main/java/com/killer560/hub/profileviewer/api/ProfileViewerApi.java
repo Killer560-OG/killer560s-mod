@@ -513,6 +513,15 @@ public final class ProfileViewerApi {
             Map.entry("rift", "The Rift"), Map.entry("garden", "Garden"), Map.entry("kuudra", "Kuudra's Hollow"),
             Map.entry("dark_auction", "Dark Auction"), Map.entry("farming_2", "Farming Islands"));
 
+    /** Hypixel's game type ids whose names are not just the id title-cased. */
+    private static final Map<String, String> GAME_NAMES = Map.ofEntries(
+            Map.entry("BEDWARS", "Bed Wars"), Map.entry("SKYWARS", "SkyWars"), Map.entry("SKYBLOCK", "SkyBlock"),
+            Map.entry("TNTGAMES", "TNT Games"), Map.entry("MCGO", "Cops and Crims"), Map.entry("SURVIVAL_GAMES", "Blitz SG"),
+            Map.entry("WALLS3", "Mega Walls"), Map.entry("SUPER_SMASH", "Smash Heroes"), Map.entry("BATTLEGROUND", "Warlords"),
+            Map.entry("UHC", "UHC Champions"), Map.entry("SPEED_UHC", "Speed UHC"), Map.entry("SKYCLASH", "SkyClash"),
+            Map.entry("GINGERBREAD", "Turbo Kart Racers"), Map.entry("VAMPIREZ", "VampireZ"), Map.entry("ARENA", "Arena Brawl"),
+            Map.entry("LEGACY", "Classic Games"), Map.entry("SMP", "SMP"));
+
     static StatusResult parseStatus(JsonObject json) {
         long now = System.currentTimeMillis();
         if (json == null) return new StatusResult(StatusState.UNAVAILABLE, "", 0, now);
@@ -520,12 +529,20 @@ public final class ProfileViewerApi {
         if (session == null) return new StatusResult(StatusState.HIDDEN, "", 0, now);
         boolean online = session.has("online") && session.get("online").isJsonPrimitive() && session.get("online").getAsBoolean();
         if (!online) return new StatusResult(StatusState.OFFLINE, "", 0, now);
-        String game = SbProfile.titleCase(jsonStr(session, "gameType", "Unknown").toLowerCase(java.util.Locale.ROOT));
+        String type = jsonStr(session, "gameType", "Unknown").toUpperCase(java.util.Locale.ROOT);
+        String game = GAME_NAMES.getOrDefault(type, SbProfile.titleCase(type));
         String mode = jsonStr(session, "mode", "");
         String map = jsonStr(session, "map", "");
-        String where = "SkyBlock".equalsIgnoreCase(game.replace(" ", "")) || "SKYBLOCK".equals(jsonStr(session, "gameType", ""))
-                ? "SkyBlock: " + (!map.isEmpty() ? map : SB_MODES.getOrDefault(mode, mode.isEmpty() ? "Unknown" : SbProfile.titleCase(mode)))
-                : game + (mode.isEmpty() ? "" : ": " + SbProfile.titleCase(mode));
+        String where;
+        if (type.equals("SKYBLOCK")) {
+            where = "SkyBlock: " + (!map.isEmpty() ? map : SB_MODES.getOrDefault(mode, mode.isEmpty() ? "Unknown" : SbProfile.titleCase(mode)));
+        } else if (mode.equalsIgnoreCase("LOBBY")) {
+            where = game + " Lobby";
+        } else {
+            // "BEDWARS_FOUR_FOUR" repeats the game in the mode.
+            String m = mode.toUpperCase(java.util.Locale.ROOT).startsWith(type + "_") ? mode.substring(type.length() + 1) : mode;
+            where = game + (m.isEmpty() ? "" : ": " + SbProfile.titleCase(m)) + (map.isEmpty() ? "" : " - " + map);
+        }
         return new StatusResult(StatusState.ONLINE, where, 0, now, where.startsWith("SkyBlock: ") ? mode : "");
     }
 
