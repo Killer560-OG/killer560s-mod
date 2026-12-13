@@ -9,11 +9,13 @@ import com.killer560.hub.util.SkyblockGate;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 
 /**
  * Persisted Leap Counter settings ({@code killer560smod-leapcounter.json}). Master ships OFF. The feature getters AND
  * {@link SkyblockGate#allows()}; the tab reads {@code getEnabledRaw()} so the menu keeps showing the saved value.
- * Expected-leap defaults: S2 4, S3 3, S4 4; S1 uses the Simon Says entry (3), Core and Relic 4. 0 turns a section off.
+ * Expected-leap defaults: S2 4, S3 3, S4 4; S1 uses the Simon Says entry (3), Core and Relic 4. 0 turns a section off, and
+ * so does its own switch. The mage counter (P5, after the relic one) always expects 1 and ships off.
  */
 public final class LeapCounterConfig {
 
@@ -36,6 +38,8 @@ public final class LeapCounterConfig {
     private int countS4 = 4;
     private int countCore = 4;
     private int countRelic = 4;
+    /** The per-counter switches that are on. */
+    private final EnumSet<LeapTracker.Section> on = EnumSet.complementOf(EnumSet.of(LeapTracker.Section.MAGE));
 
     /** How close (blocks) a teammate must land to you to count. The spots use 1-3 blocks; 3 is the loosest
      *  of its P3 entries and leaves room for a leaper being nudged off you on landing. */
@@ -87,6 +91,9 @@ public final class LeapCounterConfig {
             cfg.setCountS4(ConfigJson.getInt(obj, "countS4", 4));
             cfg.setCountCore(ConfigJson.getInt(obj, "countCore", 4));
             cfg.setCountRelic(ConfigJson.getInt(obj, "countRelic", 4));
+            for (LeapTracker.Section s : LeapTracker.Section.values()) {
+                cfg.setOn(s, ConfigJson.getBool(obj, "on" + s.name(), cfg.isOn(s)));
+            }
             cfg.setRadius(ConfigJson.getFloat(obj, "radius", 3f));
             cfg.setJumpDistance(ConfigJson.getFloat(obj, "jumpDistance", 8f));
             cfg.alert = ConfigJson.getBool(obj, "alert", true);
@@ -107,6 +114,9 @@ public final class LeapCounterConfig {
         obj.addProperty("countS4", countS4);
         obj.addProperty("countCore", countCore);
         obj.addProperty("countRelic", countRelic);
+        for (LeapTracker.Section s : LeapTracker.Section.values()) {
+            obj.addProperty("on" + s.name(), isOn(s));
+        }
         obj.addProperty("radius", radius);
         obj.addProperty("jumpDistance", jumpDistance);
         obj.addProperty("alert", alert);
@@ -141,7 +151,7 @@ public final class LeapCounterConfig {
 
     /** The configured count for a section, before the party-size cap {@link LeapTracker#target()} applies. */
     public int countFor(LeapTracker.Section section) {
-        if (section == null) {
+        if (section == null || !isOn(section)) {
             return 0;
         }
         return switch (section) {
@@ -151,7 +161,17 @@ public final class LeapCounterConfig {
             case S4 -> countS4;
             case CORE -> countCore;
             case RELIC -> countRelic;
+            case MAGE -> 1;
         };
+    }
+
+    public boolean isOn(LeapTracker.Section s) { return on.contains(s); }
+    public void setOn(LeapTracker.Section s, boolean v) {
+        if (v) {
+            on.add(s);
+        } else {
+            on.remove(s);
+        }
     }
 
     private static int clampCount(int v) {

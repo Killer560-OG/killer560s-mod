@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  * teammate to you counts, an etherwarp landing included.
  * <h2>"Standing on a leap spot"</h2>
  * There are no spot coordinates: you are in a countable section (P3 S1-S4, the core once "The Core entrance is opening!"
- * moves the stage to S5, or P5 for the relic) and not walking (own movement under {@link #STATIONARY_MAX_DELTA} blocks
+ * moves the stage to S5, or P5 for the relic and then the mage) and not walking (own movement under {@link #STATIONARY_MAX_DELTA} blocks
  * that tick). Your position when the first leap lands is the anchor; moving more than {@code radius} from it, a section
  * change or your own leap resets the count. Sections come from {@link Floor7Tracker} (chat-driven stage between boxes).
  * <h2>The core</h2>
@@ -46,14 +46,15 @@ import java.util.regex.Pattern;
  */
 public final class LeapTracker {
 
-    /** Where you can be leapt to. S1-S4 are Floor7Tracker's P3 stages, CORE its S5, RELIC is P5. */
+    /** Where you can be leapt to. S1-S4 are Floor7Tracker's P3 stages, CORE its S5, RELIC then MAGE are P5. */
     public enum Section {
-        S1, S2, S3, S4, CORE, RELIC;
+        S1, S2, S3, S4, CORE, RELIC, MAGE;
 
         public String label() {
             return switch (this) {
                 case CORE -> "Core";
                 case RELIC -> "Relic";
+                case MAGE -> "Mage";
                 default -> name();
             };
         }
@@ -72,6 +73,9 @@ public final class LeapTracker {
     private static final int REJOIN_WARMUP_TICKS = 40;
     /** Own movement per tick above this = walking, not standing on a spot (sprint is ~0.28/tick). */
     private static final double STATIONARY_MAX_DELTA = 0.2;
+    /** The P5 mage leap spot; standing on it counts for the mage even if the relic count never filled. */
+    private static final Vec3 MAGE_SPOT = new Vec3(80.127, 6.0, 99.343);
+    private static final double MAGE_SPOT_RADIUS = 3.0;
 
     private static final Logger LOGGER = ModLog.get("killer560smod-leapcounter");
 
@@ -96,6 +100,8 @@ public final class LeapTracker {
     private static final java.util.Set<Integer> LOGGED = new java.util.HashSet<>();
     private static boolean complete = false;
     private static boolean completionPending = false;
+    /** The relic count filled this run, so the mage counter is next. */
+    private static boolean relicDone = false;
 
     private LeapTracker() {
     }
@@ -164,6 +170,7 @@ public final class LeapTracker {
         target = 0;
         ticksInSection = 0;
         lastSelfPos = null;
+        relicDone = false;
         // HISTORY too: the staleness guard is a tick delta and the tick counter stops while the feature is off, so old
         // samples would look recent when it is switched back on.
         HISTORY.clear();
@@ -192,7 +199,11 @@ public final class LeapTracker {
             return;
         }
         tick++;
+        LeapCounterConfig cfg = LeapCounterConfig.getInstance();
         Section now = currentSection();
+        if (now == Section.RELIC) {
+            now = relicOrMage(cfg, client.player.position());
+        }
         if (now == null) {
             deactivate();
             return;
@@ -204,7 +215,6 @@ public final class LeapTracker {
         }
         ticksInSection++;
 
-        LeapCounterConfig cfg = LeapCounterConfig.getInstance();
         int configured = cfg.countFor(section);
         List<String> party = PartyTracker.teammates();
         target = capTarget(configured, party);
@@ -249,7 +259,19 @@ public final class LeapTracker {
         if (!complete && target > 0 && COUNTED.size() >= target) {
             complete = true;
             completionPending = true;
+            relicDone |= section == Section.RELIC;
         }
+    }
+
+    /** Which P5 counter is running. A filled relic count stays up until you leave that spot (or leap). */
+    private static Section relicOrMage(LeapCounterConfig cfg, Vec3 self) {
+        if (cfg.countFor(Section.MAGE) == 0) {
+            return Section.RELIC;
+        }
+        boolean mage = cfg.countFor(Section.RELIC) == 0
+                || self.distanceToSqr(MAGE_SPOT) <= MAGE_SPOT_RADIUS * MAGE_SPOT_RADIUS
+                || relicDone && !(section == Section.RELIC && complete);
+        return mage ? Section.MAGE : Section.RELIC;
     }
 
     private static final int NONE = 0, JUMPED = 1, NEW = 2;

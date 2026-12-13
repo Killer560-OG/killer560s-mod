@@ -382,6 +382,13 @@ final class SettingTooltipsData {
         d.put("s4 leaps", "Teammates expected to leap to you in section 4. 0 turns it off.");
         d.put("core leaps", "Teammates expected to leap into the core while you are inside it; one who lands anywhere in the core counts, not only near you. 0 turns it off.");
         d.put("relic leaps", "Teammates expected to leap to you in Phase 5. 0 turns it off.");
+        d.put("s1 counter", "Counts leaps to you in section 1. Off keeps its number for later.");
+        d.put("s2 counter", "Counts leaps to you in section 2. Off keeps its number for later.");
+        d.put("s3 counter", "Counts leaps to you in section 3. Off keeps its number for later.");
+        d.put("s4 counter", "Counts leaps to you in section 4. Off keeps its number for later.");
+        d.put("core counter", "Counts leaps into the core while you are inside it.");
+        d.put("relic counter", "Counts leaps to you in Phase 5 for the relics.");
+        d.put("mage counter", "Phase 5: after the relic count fills and you leave that spot, or on the mage leap spot, waits for 1 leap.");
         d.put("detection", "Counts a teammate as leaping to you when they cover the Jump Distance quickly and land within the Leap Radius (in the core, anywhere inside it).");
         d.put("leap radius", "How close to you, in blocks, a teammate must land to count (1-8). Not used in the core, where any landing inside the core counts.");
         d.put("jump distance", "Blocks a teammate must travel quickly for the arrival to count as a leap (3-20).");

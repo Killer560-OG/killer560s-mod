@@ -5,6 +5,7 @@ import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.leapcounter.LeapCounterConfig;
+import com.killer560.hub.leapcounter.LeapTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.StringWidget;
@@ -55,6 +56,15 @@ public class LeapCounterTab extends BaseTab {
         countSlider(w, contentX, y[0], half, "Core Leaps", cfg::getCountCore, cfg::setCountCore, cfg);
         countSlider(w, colB, y[0], half, "Relic Leaps", cfg::getCountRelic, cfg::setCountRelic, cfg);
         y[0] += 24;
+
+        header(w, contentX, y, contentWidth, "Counters");
+        LeapTracker.Section[] sections = LeapTracker.Section.values();
+        for (int i = 0; i < sections.length; i++) {
+            LeapTracker.Section s = sections[i];
+            toggle(w, i % 2 == 0 ? contentX : colB, y[0] + i / 2 * 22, half, s.label() + " Counter",
+                    () -> cfg.isOn(s), v -> cfg.setOn(s, v), cfg);
+        }
+        y[0] += (sections.length + 1) / 2 * 22 + 2;
 
         header(w, contentX, y, contentWidth, "Detection");
         w.add(new ThemedSliderButton(contentX, y[0], half, 18, radiusText(cfg),

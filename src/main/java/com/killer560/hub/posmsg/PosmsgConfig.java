@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Persisted list of {@link PosmsgEntry} waypoints, the master enable and the seeded built-in room presets (Simon Says, EE2, EE3, Outcore, Recore, Necron's Platform, P5). Unknown keys from older configs are ignored. */
+/** Persisted list of {@link PosmsgEntry} waypoints, the master enable and the seeded built-in room presets (Simon Says, EE2, EE3, Outcore, Recore, Necron's Platform, P5, Mage Leap). Unknown keys from older configs are ignored. */
 public final class PosmsgConfig {
 
     private static final Path CONFIG_PATH =
@@ -116,6 +116,7 @@ public final class PosmsgConfig {
         put(new Preset("Recore", "at recore", 54.5, 115.0, 58.5, 4.0));
         put(new Preset("Necron's Platform", "at necron's platform", 54.5, 65.0, 76.5, 8.0));
         put(new Preset("P5", "at p5", 54.5, 5.0, 76.5, 3.0));
+        put(new Preset("Mage Leap", "at mage leap", 80.127, 6.0, 99.343, 3.0));
     }
 
     private static void put(Preset p) { PRESETS.put(p.name(), p); }
