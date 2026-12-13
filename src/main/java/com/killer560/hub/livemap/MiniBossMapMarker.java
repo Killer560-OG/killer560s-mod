@@ -23,7 +23,8 @@ import java.util.Set;
  * Dungeon Map Mini Boss (br-minimap-1202; Blood Rush Helper's switch of that name): a small marker on the Dungeon Map and the
  * Interactive Map where the miniboss of a big room (2x1, 3x1, 4x1, L) will stand, in the room's real rotation. Only the mini,
  * never ordinary mobs. The spots are recorded first sightings ({@code br-minispots.json}, rebuilt by tools/bloodrush/build-mini-spots.py);
- * a room with no recording has none. A room whose mini Auto Clear and Mob ESP ignore ({@link MobEspFeature#ignoresMinibossIn}) has none.
+ * a room with no recording has none. A miniboss Auto Clear and Mob ESP ignore gets no marker and is
+ * never followed ({@link MobEspFeature#countedMiniRoom}).
  * Shown only on a room the map shows revealed and named with a known rotation, gone once the map shows it cleared or the
  * mini is seen dead, and moved onto the real mini while it is in sight. Painted inside the map's cached segments: the draw
  * key carries {@link #drawKey}, so nothing is repainted unless a sighting changes.
@@ -103,8 +104,8 @@ public final class MiniBossMapMarker {
                     && MobEspFeature.isMinibossName(p.getName().getString()))) {
                 continue;
             }
-            String room = LiveMapFeature.roomNameAt(p.getX(), p.getZ());
-            if (room == null || !table().containsKey(room) || ignored(room) || DEAD.contains(room)) {
+            String room = MobEspFeature.countedMiniRoom(p);
+            if (room == null || !table().containsKey(room) || DEAD.contains(room)) {
                 continue;
             }
             if (p.isDeadOrDying() || p.getHealth() <= 0) {

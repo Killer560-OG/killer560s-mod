@@ -616,6 +616,11 @@ public final class MobEspFeature {
         return "Stairs".equals(room) ? stairsUpper(p) : ignoresMinibossIn(room);
     }
 
+    /** The room a miniboss in view counts for (its home room), or null when it is left alone or no room is known. */
+    public static String countedMiniRoom(Player p) {
+        return ignoredMini(p) ? null : homeRoom(p);
+    }
+
     /** Stairs has two minibosses; only the lower one (y about 69) must die to clear it, never the upper (y about 83). */
     private static final double STAIRS_UPPER_MIN_Y = 80.0, STAIRS_UPPER_MAX_Y = 86.0;
     /** A mini seen again under a new entity id this close (blocks) to a known upper one's spot is that one. */
