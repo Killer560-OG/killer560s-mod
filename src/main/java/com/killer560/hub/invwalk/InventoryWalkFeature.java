@@ -167,9 +167,6 @@ public final class InventoryWalkFeature {
         }
         if (player != null) {
             sendWalkHeld(client);
-            if (client.getConnection() != null) {
-                MenuChain.everyTick(client);
-            }
         }
         if (menuWalking) {
             unmaskedTicks = 0;
@@ -194,22 +191,24 @@ public final class InventoryWalkFeature {
             }
             carrying.clear();
             walkHeld.clear();
-            MenuChain.reset();
         } else if (!heldClicks.isEmpty()) {
             // Before the screen check: a close is held after its screen has gone, and still needs its still tick.
             heldClickTicks++;
             boolean inv = inventoryBatch(player);
+            boolean serverMenu = player.containerMenu != player.inventoryMenu;
             if (inv && keylessTickLeft(player)) {
                 // The keyless tick has left: the clicks and a close of container 0 go now, between ticks, and his keys come
                 // back this tick, as vanilla does when a screen closes.
-                if (!(heldClicks.peekLast() instanceof ServerboundContainerClosePacket)) {
+                // Not after a click on his SkyBlock Menu star: the server opens that menu, and the close would shut it.
+                if (!(heldClicks.peekLast() instanceof ServerboundContainerClosePacket) && !clicksMenuStar(player)) {
                     heldClicks.addLast(new ServerboundContainerClosePacket(0));
                     inventoryCloses++;
                 }
                 flushClicks(client, "one keyless tick left (own inventory, then its close)");
                 pauseLeft = 0;
-            } else if (!inv && readyToSend(player) && !MenuChain.inFlight()) {
-                flushClicks(client, "he is standing still");
+            } else if (!inv && (serverMenu ? keylessTickLeft(player) : readyToSend(player))) {
+                // A server menu needs only the keyless tick (MultiActionsC); waiting out the slide lost clicks to main's age close.
+                flushClicks(client, serverMenu ? "the keyless tick left" : "he is standing still");
                 if (active) {
                     // Not when the menu has gone: a pause left over would stop him in the next menu, unheard by the server.
                     pauseLeft = Math.max(pauseLeft, AFTER_CLICK_STILL_TICKS);
@@ -244,14 +243,7 @@ public final class InventoryWalkFeature {
             LOGGER.info("[InvWalk] on in {} (title \"{}\") at {}", activeScreen, screen.getTitle().getString(), fmt(activeStart));
         }
         activeTicks++;
-        if (screen != menuScreen && menuScreen != null && MenuChain.takeSwap()) {
-            // Menu Chain's fresh open of the same menu: only its age starts again.
-            if (lookToggledIn == menuScreen) {
-                lookToggledIn = screen;
-            }
-            menuScreen = screen;
-            menuTicks = 0;
-        } else if (screen != menuScreen) {
+        if (screen != menuScreen) {
             menuSummary(player);
             menuScreen = screen;
             menuTicks = 0;
@@ -265,9 +257,6 @@ public final class InventoryWalkFeature {
         menuWalking = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isMenuWalk()
                 && screen instanceof AbstractContainerScreen<?> cs && cs.getMenu().containerId != 0;
         setMasking(client, menuWalking);
-        if (menuWalking) {
-            MenuChain.menuTick(client, ((AbstractContainerScreen<?>) screen).getMenu(), menuTicks);
-        }
 
         List<String> held = new ArrayList<>();
         boolean paused = pauseLeft > 0 || !heldClicks.isEmpty();
@@ -400,20 +389,6 @@ public final class InventoryWalkFeature {
      * a sneak.
      */
     public static boolean onPacketSent(Packet<?> packet) {
-        if (MenuChain.onPacketSent(packet)) {
-            return true;
-        }
-        if (MenuChain.ours()) {
-            return false;
-        }
-        boolean held = menuWalkSent(packet);
-        if (packet instanceof ServerboundContainerClickPacket c) {
-            MenuChain.onClick(c, held && heldClicks.peekLast() == packet);
-        }
-        return held;
-    }
-
-    private static boolean menuWalkSent(Packet<?> packet) {
         if (packet instanceof ServerboundPlayerInputPacket) {
             owedInput = null;
         } else if ((owedInput != null || owedSprint != null)
@@ -712,6 +687,20 @@ public final class InventoryWalkFeature {
         return !stack.isEmpty() && "SKYBLOCK_MENU".equals(com.killer560.hub.autoroutes.ItemIdentity.skyblockId(stack));
     }
 
+    private static boolean clicksMenuStar(LocalPlayer player) {
+        if (isMenuStar(player.inventoryMenu.getCarried())) {
+            return true;
+        }
+        var slots = player.inventoryMenu.slots;
+        for (Packet<?> p : heldClicks) {
+            if (p instanceof ServerboundContainerClickPacket c && c.slotNum() >= 0 && c.slotNum() < slots.size()
+                    && isMenuStar(slots.get(c.slotNum()).getItem())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Every held packet is a container-0 click (or its close) and his inventory is still the open menu. */
     private static boolean inventoryBatch(LocalPlayer player) {
         if (player.containerMenu != player.inventoryMenu || !craftGridEmpty(player)) {
@@ -753,11 +742,6 @@ public final class InventoryWalkFeature {
     /** The last input and sprint state that LEFT the connection hold no movement (Blink Charge's teleport hold asks). */
     public static boolean serverHasStillInput() {
         return serverStill();
-    }
-
-    /** The server's last input has a movement key, or it has him sprinting (Menu Chain starts only then). */
-    static boolean serverMoving() {
-        return moving(serverInput) || Boolean.TRUE.equals(serverSprinting);
     }
 
     private static boolean moving(Input in) {
@@ -825,10 +809,9 @@ public final class InventoryWalkFeature {
                         + "his still tick" : "");
         sendingHeld = true;
         com.killer560.hub.blink.BlinkFeature.clicksJoinHold = joinHold;
-        int chainMenu = MenuChain.shownId();
         try {
             while (!heldClicks.isEmpty()) {
-                Packet<?> p = MenuChain.retarget(heldClicks.pollFirst(), chainMenu);
+                Packet<?> p = heldClicks.pollFirst();
                 if (client.getConnection() != null) {
                     client.getConnection().send(p);
                 }
