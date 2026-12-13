@@ -307,8 +307,9 @@ public final class SimDoors {
 
     private static void registerServerTick() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (!SimState.isActive() || PENDING.isEmpty()) return;
+            if (!SimState.isActive() || (PENDING.isEmpty() && !SimDoorFall.active())) return;
             try {
+                SimDoorFall.tick();
                 List<Door> ready = new ArrayList<>();
                 for (Map.Entry<Door, Integer> entry : PENDING.entrySet()) {
                     int remaining = entry.getValue() - 1;
@@ -352,6 +353,7 @@ public final class SimDoors {
                 sp.getItemInHand(hand).shrink(1);
             }
             ServerLevel level = server.overworld();
+            SimDoorFall.drop(level, door.blocks());
             for (BlockPos p : door.blocks()) {
                 level.setBlockAndUpdate(p, Blocks.BARRIER.defaultBlockState());
             }
@@ -371,6 +373,7 @@ public final class SimDoors {
         if (server == null) return false;
         server.execute(() -> {
             ServerLevel level = server.overworld();
+            SimDoorFall.drop(level, door.blocks());
             for (BlockPos p : door.blocks()) {
                 level.setBlockAndUpdate(p, Blocks.BARRIER.defaultBlockState());
             }
@@ -394,6 +397,7 @@ public final class SimDoors {
             // Clear the blocks recorded at carve time (no grid scan; a room can have several gated doorways, and a scan could hit decorative infested brick).
             for (Door door : DOORS) {
                 if (door.type() != DungeonLayout.DOOR_ENTRANCE) continue;
+                SimDoorFall.drop(level, door.blocks());
                 for (BlockPos at : door.blocks()) {
                     if (!level.getBlockState(at).isAir()) {
                         level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
@@ -547,5 +551,6 @@ public final class SimDoors {
         BLOCK_INDEX.clear();
         CARVED.clear();
         PENDING.clear();
+        SimDoorFall.clear();
     }
 }

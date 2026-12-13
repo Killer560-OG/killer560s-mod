@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Text fixes: the docs name Minecraft 26.3 and 26.2, five hover texts for settings that no longer exist are gone, and the Bazaar Flipper Autopilot entry lists the keys that really stop it."
+     "Text fixes: the docs name Minecraft 26.3 and 26.2, five hover texts for settings that no longer exist are gone, and the Bazaar Flipper Autopilot entry lists the keys that really stop it.",
+     "Clear Wither Doors: an opened wither door or the green room gate now stays glass while it falls, and the dungeon sim drops opened doors the way Hypixel does."
     ]
    }
   ]

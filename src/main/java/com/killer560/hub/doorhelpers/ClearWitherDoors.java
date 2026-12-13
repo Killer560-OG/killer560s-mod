@@ -151,6 +151,22 @@ public final class ClearWitherDoors {
         return Blocks.GLASS.defaultBlockState();
     }
 
+    /**
+     * Hypixel drops an opened door as falling-block entities riding invisible bats: one spawned in a
+     * wither or entrance door's column with the door's own block shows as glass for its whole fall.
+     */
+    public static BlockState fallingGlass(double x, double z, BlockState state) {
+        if (!(state.is(Blocks.COAL_BLOCK) || state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS))) {
+            return state;
+        }
+        int bx = (int) Math.floor(x);
+        int bz = (int) Math.floor(z);
+        boolean[] hit = {false};
+        DoorScanner.forEachDoor(d -> hit[0] |= (d.type() == DoorScanner.DoorType.WITHER || d.type() == DoorScanner.DoorType.ENTRANCE)
+                && Math.abs(bx - d.x()) <= 1 && Math.abs(bz - d.z()) <= 1);
+        return hit[0] ? Blocks.GLASS.defaultBlockState() : state;
+    }
+
     /** Puts every real block back where the glass still stands, and forgets them all. */
     static void restore(Minecraft client) {
         if (client.level != null && client.level == savedLevel) {
