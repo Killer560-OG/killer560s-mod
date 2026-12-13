@@ -1,5 +1,6 @@
 {
 	"required": true,
+	"plugin": "com.killer560.hub.antimacro.AntiMacroMixinPlugin",
 	"minVersion": "0.8",
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.antimacro.mixin",

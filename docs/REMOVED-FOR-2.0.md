@@ -1,7 +1,7 @@
 # Removed for 2.0 (killer560, 2026-12-01)
 
 Text taken out of README.md and docs/FEATURES.md while `util/RemoveFor20.ACTIVE` is false (Mining, Foraging, Garden Plot
-Menu, Farming). The code stays in the repo. To restore after the 2.0 push: set ACTIVE to `true`, put each block back in
+Menu, Farming, Anti Macro Check). The code stays in the repo. To restore after the 2.0 push: set ACTIVE to `true`, put each block back in
 front of its "restore before" line, and undo the README replacements. Look Command (lookcmd-1128) never reached 26.3.
 
 ## README.md
@@ -113,3 +113,10 @@ fabric.mod.json description: `plus mining, inventory, chat` -> `plus inventory, 
 
 <!-- restore before: **Diagnostics** -->
 
+## Anti Macro Check (returns cheat only)
+
+`AntiMacroModule.AVAILABLE` already limits it to cheat builds, so setting ACTIVE brings it back there only. Add
+`Anti Macro Check` to README's **Cheat Build Only** line, and put this back in docs/FEATURES.md, restore before:
+**Kick Rejoin Timer**
+
+- Anti Macro Check — (Misc, cheat build only, off by default) while any mod automation is running (Auto Clear, Auto Routes, AP3, Autopilot and the rest) it warns you, in chat and with the correction alarm sound, when something that can mean a staff macro check happens: **Server Teleport** (the server moves you a block or more), **Server Camera Turn** (it turns your camera 10 degrees or more), **Server Hotbar Switch** (it changes the slot you hold) and **Private Message** (a "From name: text" line arrives). Each trigger has its own switch. A move or turn within 2 seconds of your own item use (an etherwarp or teleport answer) or 10 seconds of a world change is expected and stays quiet. It only warns: nothing is stopped, paused or undone.

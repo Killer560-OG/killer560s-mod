@@ -1,14 +1,22 @@
 package com.killer560.hub.antimacro;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.gui.tab.AntiMacroTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
+import com.killer560.hub.util.RemoveFor20;
 
 /** Anti Macro Check's registration point: its check, config reload, menu card and texts. */
 public final class AntiMacroModule implements ModModule {
 
+    /** Remove for 2.0, and cheat only once it returns. */
+    public static final boolean AVAILABLE = RemoveFor20.ACTIVE && BuildVariant.CHEAT_FEATURES_ENABLED;
+
     @Override
     public void register(ModuleContext ctx) {
+        if (!AVAILABLE) {
+            return;
+        }
         AntiMacroCheck.register();
         ctx.config(AntiMacroConfig::load);
         ctx.searchAlias("macro check", "anti macro check");
