@@ -1,5 +1,7 @@
 package com.killer560.hub.util;
 
+import com.killer560.hub.shared.SharedWriter;
+
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -28,6 +30,7 @@ import java.util.Map;
  * (the message's leading {@code [Tag]}, or {@code -}), then the message with any WARN/ERROR level in front of it.
  *
  * <p>Thread-safe: features log from the render thread, the Netty thread and the integrated server thread alike.
+ * Writes, flushes and closes run in order on {@link SharedWriter}: a disk can block for a second.
  */
 public final class SessionRecorderSink {
 
@@ -154,11 +157,7 @@ public final class SessionRecorderSink {
     public static void flush() {
         synchronized (LOCK) {
             if (out != null && dirty) {
-                try {
-                    out.flush();
-                } catch (IOException ignored) {
-                    // Next write reports it by failing the same way; nothing to do from a flush.
-                }
+                onWriter(out, Writer::flush);
                 dirty = false;
             }
         }
@@ -201,50 +200,65 @@ public final class SessionRecorderSink {
     private static void writeLocked(String line) {
         if (out == null) return;
         byte[] encoded = (line + "\n").getBytes(StandardCharsets.UTF_8);
-        try {
-            if (bytes + encoded.length > MAX_BYTES - CUT_RESERVE) {
-                String last = stamp() + " t=" + tick + " +- recorder cut file reached the 20 MB limit after " + lines
-                        + " lines - nothing more is recorded this session\n";
-                out.write(last);
-                bytes += last.getBytes(StandardCharsets.UTF_8).length;
-                lines++;
-                cut = true;
-                active = false;
-                out.close();
-                out = null;
-                return;
-            }
-            out.write(line);
-            out.write('\n');
-            bytes += encoded.length;
+        if (bytes + encoded.length > MAX_BYTES - CUT_RESERVE) {
+            String last = stamp() + " t=" + tick + " +- recorder cut file reached the 20 MB limit after " + lines
+                    + " lines - nothing more is recorded this session\n";
+            onWriter(out, w -> {
+                w.write(last);
+                w.close();
+            });
+            bytes += last.getBytes(StandardCharsets.UTF_8).length;
             lines++;
-            dirty = true;
-        } catch (IOException e) {
+            cut = true;
             active = false;
-            try {
-                out.close();
-            } catch (IOException ignored) {
-                // Already failing; the file keeps what reached it.
-            }
             out = null;
+            return;
+        }
+        onWriter(out, w -> {
+            w.write(line);
+            w.write('\n');
+        });
+        bytes += encoded.length;
+        lines++;
+        dirty = true;
+    }
+
+    private interface WriterOp {
+        void run(Writer w) throws IOException;
+    }
+
+    private static void onWriter(Writer w, WriterOp op) {
+        SharedWriter.submit(() -> {
+            try {
+                op.run(w);
+            } catch (IOException e) {
+                abandon(w);
+            }
+        });
+    }
+
+    /** A write failed: the session ends, and the file keeps what reached it. */
+    private static void abandon(Writer w) {
+        synchronized (LOCK) {
+            if (out == w) {
+                active = false;
+                out = null;
+            }
+        }
+        try {
+            w.close();
+        } catch (IOException ignored) {
+            // Already failing.
         }
     }
 
     private static void closeLocked(String why) {
-        if (out == null) {
-            active = false;
-            return;
-        }
-        if (why != null) {
+        if (out != null && why != null) {
             writeLocked(stamp() + " t=" + tick + " +- recorder stop " + clean(why) + " (" + lines + " lines)");
         }
         active = false;
         if (out != null) {
-            try {
-                out.close();
-            } catch (IOException ignored) {
-                // The file keeps whatever was flushed.
-            }
+            onWriter(out, Writer::close);
             out = null;
         }
     }

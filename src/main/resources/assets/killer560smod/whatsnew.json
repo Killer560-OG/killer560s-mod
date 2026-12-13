@@ -28,7 +28,8 @@
      "Auto Clear no longer gives up on a key room at the start of a run while it is still working out the floor, and Wither Door highlights now notice a ranked teammate picking up a key.",
      "/ap3, /ar, /autoroutes, /termism, /simboss and the screenshot edit command are now answered by the mod instead of being sent to the server while their feature is off, and the mod only tells its relay which build you run if you chose to show it.",
      "Auto Clear started in Old Trap now climbs the ladder out of the pit and walks on toward the next room instead of waiting there for good; short walks can now climb a ladder that starts a block above the floor.",
-     "Proxy Client no longer retries a failed server list ping without the proxy; bug reports scrub Carry Tracker client names; Auto Update no longer installs an outdated staged jar."
+     "Proxy Client no longer retries a failed server list ping without the proxy; bug reports scrub Carry Tracker client names; Auto Update no longer installs an outdated staged jar.",
+     "Session Recorder now writes its file in the background, so a slow disk cannot freeze the game while recording."
     ]
    }
   ]

@@ -2,6 +2,7 @@ package com.killer560.hub.sessionrecorder;
 
 import com.killer560.hub.autoupdate.BuildInfo;
 import com.killer560.hub.gui.ThemeAccent;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
@@ -49,8 +50,10 @@ public final class SessionRecorder {
         registered = true;
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("SessionRecorder.tick", SessionRecorder::tick));
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> SessionRecorderSink.close("game closed"));
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> SessionRecorderSink.close("JVM shutdown"),
-                "killer560smod-sessionrecorder-exit"));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            SessionRecorderSink.close("JVM shutdown");
+            SharedWriter.drain(4000); // the writer's own exit drain may have run before this close was queued
+        }, "killer560smod-sessionrecorder-exit"));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> SessionRecorderSink.note("world",
                 "joined " + (client.getSingleplayerServer() != null ? "a singleplayer world (sim)" : "a server")));
         // Runs on the Netty thread; the sink is thread-safe and this touches nothing in the game.
