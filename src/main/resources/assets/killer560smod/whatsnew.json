@@ -28,7 +28,8 @@
      "Ender Nodes drops a mined node again, and the Mana Bar counts Maniac Miner block breaks again, in the testing jars.",
      "Creeper Beams Solver: it no longer flashes back on just after the puzzle is solved, and the new Hide Completed Beams switch (off by default) hides the game's beam for pairs joined the way the solver shows them.",
      "/online now shows Limbo, lobbies and games outside SkyBlock instead of one \"not Skyblock\" line, and the Profile Viewer's Status names the game, mode and map.",
-     "Freecam is now cheat build only, and a new Scroll Changes Speed switch (off by default) lets the mouse wheel set its flying speed without moving the hotbar."
+     "Freecam is now cheat build only, and a new Scroll Changes Speed switch (off by default) lets the mouse wheel set its flying speed without moving the hotbar.",
+     "With Face Door on Arrival on, wither and blood doors are now faced in the very tick you land at them: the Interactive Map no longer waits about 9 ticks after the landing, and Dungeons Autopilot and Auto Clear face the door on arrival even while the click waits for a key or for the mobs behind it."
     ]
    }
   ]

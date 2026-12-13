@@ -221,8 +221,11 @@ public final class AutoClearUtils {
         // isnt a wither or blood door then it shouldnt snap my camera").
         int type = layout.doorType(door);
         boolean needsAim = type == DungeonLayout.DOOR_WITHER || type == DungeonLayout.DOOR_BLOOD;
-        Runnable arrival = faceOnArrival && needsAim ? () -> faceDoor(door) : null;
-        ClearExecutor.etherPath(goal, arrival);
+        if (faceOnArrival && needsAim) {
+            ClearExecutor.etherPathLand(goal, () -> faceDoor(door));   // the turn goes out in the landing's own tick
+        } else {
+            ClearExecutor.etherPath(goal, null);
+        }
         return true;
     }
 

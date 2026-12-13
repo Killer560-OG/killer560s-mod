@@ -843,6 +843,13 @@ public final class AutoSecretFeature {
         if (routeJustCompleted() && !Activities.isRunning("autopuzzles")) {
             onRouteDone(client);
         }
+        if (phase == Phase.TRAVEL && trip == Trip.DOOR) {
+            // A door trip's arrival is taken here, not at END, so the turn to the door goes out in the landing's own tick.
+            ClearExecutor.finishArrivalEarly(client);
+            if (ClearExecutor.arrivalSeq() != arrivalSeqAtStart) {
+                tickTravel(client);
+            }
+        }
         if (phase == Phase.DECIDE && decideEnd != endTicks && !stopChecks(client) && !holdForPuzzle() && !holdForMimic()) {
             // DECIDE set after the last END (Auto Clear's hand-back runs after this handler's END): decided now, so the
             // trip's sneak goes in this tick's input instead of a tick after the next END (tl1127-sneak-after-impact).
@@ -4804,6 +4811,9 @@ public final class AutoSecretFeature {
         setPhase(Phase.DOOR);
         doorLastClickTick = -1000;
         faceDoorOnArrival(doorCell);
+        if (AutoSecretConfig.getInstance().isFaceDoorOnArrival() && DungeonLayout.doorShut(doorCell, doorBlood)) {
+            WitherDoorOpener.face(doorLock);   // faced on arrival, whether or not the click is held
+        }
         tickDoor(); // the click is asked for in the arrival tick, not the next (acwaits-1121)
     }
 

@@ -58,6 +58,27 @@ final class WitherDoorOpener {
         borderHeldSinceMs = -1;
     }
 
+    /** Body and camera onto the door now (the arrival tick), unless the look the server heard already strikes it. */
+    static void face(BlockPos lockBlock) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        if (player == null || client.level == null || com.killer560.hub.util.DigAim.heardLookStrikes(player, lockBlock)) {
+            return;
+        }
+        Vec3 eye = player.getEyePosition();
+        BlockHitResult hit = BlockHits.surface(client.level, lockBlock, eye);
+        if (hit != null) {
+            aim(player, eye, hit);
+        }
+    }
+
+    private static void aim(LocalPlayer player, Vec3 eye, BlockHitResult hit) {
+        Vec3 d = hit.getLocation().subtract(eye);
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
+        BODY.turnToShown(player, yaw, Mth.clamp(pitch, -90f, 90f));
+    }
+
     static void cancel() {
         step = Step.IDLE;
         lock = null;
@@ -166,10 +187,7 @@ final class WitherDoorOpener {
                 if (slot >= 0) {
                     com.killer560.hub.util.HotbarSelect.select(client, player, slot);
                 }
-                Vec3 d = hit.getLocation().subtract(eye);
-                float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
-                float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z)));
-                BODY.turnToShown(player, yaw, Mth.clamp(pitch, -90f, 90f));
+                aim(player, eye, hit);
                 step = Step.CLICK;
                 return;
             }

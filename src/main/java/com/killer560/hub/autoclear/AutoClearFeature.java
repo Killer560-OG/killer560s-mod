@@ -1,5 +1,6 @@
 package com.killer560.hub.autoclear;
 
+import com.killer560.hub.autosecret.AutoSecretConfig;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.DungeonLayout;
@@ -2585,6 +2586,18 @@ public final class AutoClearFeature {
     private static int doorTarget = -1;
     /** The door a trip to its approach spot has finished for: from then on it is clicked from where he stands. */
     private static int doorTripDone = -1;
+    /** The door already faced while its click waits (no key yet, mobs behind not made), -1 none. */
+    private static int doorFacedWaiting = -1;
+
+    /** At the door with its click held: body and camera onto it now, once; the click's own turn comes when it may go. */
+    private static void faceWhileWaiting(LocalPlayer player, Vec3 eye, BlockPos target, int door) {
+        if (doorFacedWaiting == door || !AutoSecretConfig.getInstance().isFaceDoorOnArrival()) {
+            return;
+        }
+        doorFacedWaiting = door;
+        TeleportUtils.Rotation r = TeleportUtils.getDirection(eye, Vec3.atCenterOf(target));
+        BODY.turnShown(player, player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot()), Mth.clamp(r.pitch(), -90f, 90f));
+    }
     /** The tick this door was last found out of reach after a trip to it (0: never). */
     private static long doorShortTick = 0L;
     private static boolean saidNoKey = false;
@@ -2734,6 +2747,7 @@ public final class AutoClearFeature {
         if (door != doorTarget) {
             doorTarget = door;
             doorTripDone = -1;
+            doorFacedWaiting = -1;
             doorShortTick = 0L;
             saidNoKey = false;
             doorClickSeq = -1;
@@ -2893,6 +2907,7 @@ public final class AutoClearFeature {
             return;
         }
         if (!key) {
+            faceWhileWaiting(player, eye, target, door);
             action = "waiting at the " + (blood ? "blood" : "wither") + " door - no key";
             if (!saidNoKey) {
                 saidNoKey = true;
@@ -2908,6 +2923,7 @@ public final class AutoClearFeature {
                 LOGGER.info("[AutoClear] the room behind wither door {} has no mobs yet - clicking once it does", door);
             }
             if (now - doorUnmadeSinceTick < KeyRooms.UNMADE_WAIT_TICKS) {
+                faceWhileWaiting(player, eye, target, door);
                 action = "waiting for the mobs behind the wither door";
                 return;
             }

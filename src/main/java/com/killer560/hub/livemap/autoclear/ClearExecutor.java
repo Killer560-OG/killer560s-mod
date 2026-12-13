@@ -455,6 +455,15 @@ public final class ClearExecutor {
         etherPath(to, -1, complete);
     }
 
+    /** {@link #etherPathFast} that ends itself at the START of the tick its last landing is confirmed, so the completion
+     *  (a turn to a door) goes out in the landing's own tick; for a trip no feature asks {@link #finishArrivalEarly} for. */
+    public static void etherPathLand(BlockPos to, Runnable complete) {
+        etherPathFast(to, complete);
+        goalFinishSelf = true;
+    }
+
+    private static boolean goalFinishSelf;
+
     /** A warp from {@code at} onto {@code to} never landed before (TripCache's refused hops): the direct trip would send it
      *  again, so the planner (which plans around it) takes the trip (acrev-refused-direct: Wizard, 6 sends of one warp). */
     static boolean directRefused(Vec3 at, BlockPos to) {
@@ -571,6 +580,7 @@ public final class ClearExecutor {
         }
         replans = 0;
         heldReplans = 0;
+        goalFinishSelf = false;
         goalNearVeto = nextNearVeto;
         nextNearVeto = null;
         plan(to, tileIdx, complete);
@@ -2420,6 +2430,9 @@ public final class ClearExecutor {
         // Every warp of ours answered (checkLandings), or with none issued the old position-packet signal. The
         // 40-tick fallback stays for a server that sends nothing at all; checkLandings gives up on an unanswered
         // warp after STALL_TICKS, well before it.
+        if (goalFinishSelf && finishArrivalEarly(client)) {
+            return;
+        }
         boolean answered = issued.isEmpty() ? positionPacketSeen : confirmed >= issued.size();
         if (syncDelay == 1 && syncWaitTicks == 0) {
             syncLag = ServerLag.mark();
