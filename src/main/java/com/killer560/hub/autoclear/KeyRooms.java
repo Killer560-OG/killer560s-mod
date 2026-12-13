@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -19,7 +20,8 @@ import java.util.Set;
 
 /**
  * The rooms that still hold the key to a shut door, so no automation insta clears one. For every locked wither door
- * and the locked blood door: the room on its near side (fewer rooms from the Entrance), while not cleared on the map.
+ * and the locked blood door: the room on the one side reached from the Entrance past fewer shut doors (then fewer
+ * rooms), while not cleared on the map.
  * A key room is never warped into until entered ({@link #mustNotWarpInto}); "entered" is the map's state or
  * him having stood in it ({@link #observe}). Client thread, read-only.
  */
@@ -158,7 +160,7 @@ public final class KeyRooms {
         boolean witherCovered = shutWither > 0 && com.killer560.hub.doorkeys.DungeonKeys.witherKeys() >= shutWither;
         boolean bloodCovered = com.killer560.hub.doorkeys.DungeonKeys.bloodKey() == 1;
         int entrance = AutoClearTargets.entranceRoom(layout);
-        int[] dist = AutoClearTargets.bfsDistances(layout, entrance >= 0 ? entrance : layout.currentRoom());
+        int[] cost = doorCosts(layout, entrance >= 0 ? entrance : layout.currentRoom());
         for (int idx = 0; idx < cells; idx++) {
             int type = layout.doorType(idx);
             if ((type != DungeonLayout.DOOR_WITHER && type != DungeonLayout.DOOR_BLOOD) || !layout.isLocked(idx)
@@ -168,22 +170,46 @@ public final class KeyRooms {
             int[] sides = sides(layout, idx);
             int a = sides[0];
             int b = sides[1];
-            int da = a < 0 ? Integer.MAX_VALUE : dist[a];
-            int db = b < 0 ? Integer.MAX_VALUE : dist[b];
-            for (int r : new int[]{a, b}) {
-                if (r < 0) {
-                    continue;
-                }
-                int dr = r == a ? da : db;
-                int other = r == a ? db : da;
-                // Cleared on the map only: the chest rule does not count, since the room's mobs may still stand.
-                if (dr > other || AutoClearTargets.isClearedOnMap(layout, r) || !mayHoldKey(layout, r)) {
-                    continue;
-                }
+            int ca = a < 0 ? Integer.MAX_VALUE : cost[a];
+            int cb = b < 0 ? Integer.MAX_VALUE : cost[b];
+            // One side only; a loop can put both equally far, then the one that can hold a key.
+            int r = ca < cb || (ca == cb && a >= 0 && mayHoldKey(layout, a)) ? a : b;
+            // Cleared on the map only: the chest rule does not count, since the room's mobs may still stand.
+            if (r >= 0 && !AutoClearTargets.isClearedOnMap(layout, r) && mayHoldKey(layout, r)) {
                 out.add(new Guard(r, idx, type == DungeonLayout.DOOR_BLOOD));
             }
         }
         return out;
+    }
+
+    /** Per room from {@code from}: 1000 for every shut door on the way plus 1 per room, so no side reads near through its own door. */
+    private static int[] doorCosts(DungeonLayout layout, int from) {
+        int[] cost = new int[layout.roomCount()];
+        Arrays.fill(cost, Integer.MAX_VALUE);
+        if (from < 0 || from >= cost.length) {
+            return cost;
+        }
+        cost[from] = 0;
+        for (boolean changed = true; changed; ) {
+            changed = false;
+            for (int idx = 0; idx < DungeonLayout.GRID * DungeonLayout.GRID; idx++) {
+                if (!layout.isDoor(idx)) {
+                    continue;
+                }
+                int[] s = sides(layout, idx);
+                if (s[0] < 0 || s[1] < 0) {
+                    continue;
+                }
+                int step = layout.isLocked(idx) ? 1000 : 1;
+                for (int i = 0; i < 2; i++) {
+                    if (cost[s[i]] != Integer.MAX_VALUE && cost[s[i]] + step < cost[s[1 - i]]) {
+                        cost[s[1 - i]] = cost[s[i]] + step;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        return cost;
     }
 
     /** The guard on {@code room}, or null when no shut door's key is in it. */

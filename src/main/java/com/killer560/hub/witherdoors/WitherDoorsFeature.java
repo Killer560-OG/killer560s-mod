@@ -84,27 +84,13 @@ public final class WitherDoorsFeature {
     /** Forces the next client tick to rebuild the highlight snapshot (config change, world change). */
     public static void invalidateCache() { cacheStampMs = 0L; }
 
-    /** "<Name> has obtained Wither Key!" - the server line, not anything a player can type. */
-    private static final java.util.regex.Pattern KEY_OBTAINED_WITHER =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Wither Key!?$");
-
-    /** With or without the leading "A ". */
-    private static final java.util.regex.Pattern WITHER_KEY_PICKED_UP =
-            java.util.regex.Pattern.compile("^(?:A )?Wither Key was picked up!?$");
-
-    /** "<Name> has obtained Blood Key!" */
-    private static final java.util.regex.Pattern KEY_OBTAINED_BLOOD =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9_]{1,16} has obtained Blood Key!?$");
-
-    private static final java.util.regex.Pattern BLOOD_KEY_PICKED_UP =
-            java.util.regex.Pattern.compile("^(?:A )?Blood Key was picked up!?$");
-
-    /** "<Name> opened a WITHER door!" - the server line; a player's chat always has a prefix before the name. */
-    private static final java.util.regex.Pattern WITHER_DOOR_OPENED =
-            java.util.regex.Pattern.compile("^[A-Za-z0-9_]{1,16} opened a WITHER door!?$");
-
-    private static final java.util.regex.Pattern BLOOD_DOOR_OPENED =
-            java.util.regex.Pattern.compile("^The BLOOD DOOR has been opened!?$");
+    // DungeonKeys' patterns: a ranked player's line is "[MVP+] Name has obtained Wither Key!".
+    private static final java.util.regex.Pattern KEY_OBTAINED_WITHER = com.killer560.hub.doorkeys.DungeonKeys.WITHER_OBTAINED;
+    private static final java.util.regex.Pattern WITHER_KEY_PICKED_UP = com.killer560.hub.doorkeys.DungeonKeys.WITHER_PICKED_UP;
+    private static final java.util.regex.Pattern KEY_OBTAINED_BLOOD = com.killer560.hub.doorkeys.DungeonKeys.BLOOD_OBTAINED;
+    private static final java.util.regex.Pattern BLOOD_KEY_PICKED_UP = com.killer560.hub.doorkeys.DungeonKeys.BLOOD_PICKED_UP;
+    private static final java.util.regex.Pattern WITHER_DOOR_OPENED = com.killer560.hub.doorkeys.DungeonKeys.WITHER_DOOR_OPENED;
+    private static final java.util.regex.Pattern BLOOD_DOOR_OPENED = com.killer560.hub.doorkeys.DungeonKeys.BLOOD_DOOR_OPENED;
 
     private static void onChat(String raw) {
         String msg = com.killer560.hub.util.ChatObserver.stripCodes(raw);

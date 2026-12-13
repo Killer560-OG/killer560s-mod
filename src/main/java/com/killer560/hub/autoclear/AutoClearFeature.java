@@ -805,6 +805,7 @@ public final class AutoClearFeature {
         keyEntrySaid.clear();
         walkForKeyRoom = -1;
         keyRoomTrip = false;
+        keyRoomTripName = null;
         resetQuiz();
         resetRoam();
         midasFor = null;
@@ -1314,9 +1315,12 @@ public final class AutoClearFeature {
             // 1020-sim-ac-keyroom stopped "out of reach from where the map put you" on the way back).
             doorTripDone = -1;
         }
+        String keyRoomTried = null;
         if (keyRoomTrip) {
             // A trip to a key room's door is not the trip to the wither door (openDoor's "arrived").
             keyRoomTrip = false;
+            keyRoomTried = keyRoomTripName;
+            keyRoomTripName = null;
             if (!failed) {
                 travelStarted = false;
             }
@@ -1342,6 +1346,9 @@ public final class AutoClearFeature {
             // kept him in the Entrance past 1126-sim-ac-entrance-exit's 40 ticks (acdrops-1127).
             coldFails++;
             coldWaitUntil = ClearExecutor.clientTick() + COLD_WAIT_TICKS;
+            if (keyRoomTried != null) {   // counted when it started
+                keyWalkFails.computeIfPresent(keyRoomTried, (k, n) -> n > 1 ? n - 1 : null);
+            }
             LOGGER.info("[AutoClear] trip {} failed while the floor graph is still warming up - not counted ({} of {}),"
                     + " trying again once it is warm", action, coldFails, MAX_COLD_FAILS);
             travelStarted = false;
@@ -2788,6 +2795,7 @@ public final class AutoClearFeature {
                 startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, step[0], step[1], 0));
                 if (phase == Phase.TRAVEL) {
                     keyRoomTrip = true;   // not the trip to the door: openDoor's "arrived" stays unset
+                    keyRoomTripName = null;
                     LOGGER.info("[AutoClear] wither door {}: its chunks are not loaded here - trip toward it into {} (tile {})",
                             door, layout.name(step[0]), step[1]);
                 }
@@ -6136,6 +6144,8 @@ public final class AutoClearFeature {
     /** The trip under way is to a key room's door (keyRoomEntry) or a room on the way to a far wither door, not to the
      *  wither door itself. */
     private static boolean keyRoomTrip = false;
+    /** The key room whose door the trip under way goes to (its try is in keyWalkFails), else null. */
+    private static String keyRoomTripName = null;
     /** Key rooms the "walking in" line was logged for this run. */
     private static final Set<String> keyEntrySaid = new HashSet<>();
     /** Within this many blocks (level) of the door's gap the walk in starts; farther, an etherwarp to the near side. */
@@ -6267,6 +6277,7 @@ public final class AutoClearFeature {
         });
         if (phase == Phase.TRAVEL) {
             keyRoomTrip = true;
+            keyRoomTripName = name;
             keyApproachTrips++;
             // Each try counts against the room (a trip, or a walk that failed), so a trip that keeps ending somewhere
             // other than the door cannot go on for ever: one trip and one walk is a normal way in.
