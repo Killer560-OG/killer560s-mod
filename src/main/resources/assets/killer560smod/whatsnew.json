@@ -16,7 +16,8 @@
      "Removed the status line on the Lights Device tab and the red ban-warning lines on the Auto Melody's Harp, Inventory Walk and Freeze State tabs.",
      "Dungeon sim: the Watcher's mobs now appear in the air at the height they do on Hypixel and drop to the floor.",
      "Accessory Advisor: real costs (crafting from what you own, recombobulators, bag slots), Only Maxed, Recombs and a budget or Magical Power goal on the bag panel; the mode option is only in the Accessory Bag; Master Skull 8-10, Crux and Divine accessories counted correctly",
-     "Missing Enchants: a new Show Key setting (default Shift) picks which key or mouse button you hold to see them; if you clear it with Backspace they always show."
+     "Missing Enchants: a new Show Key setting (default Shift) picks which key or mouse button you hold to see them; if you clear it with Backspace they always show.",
+     "Auto Reclaim is now only in the cheat version of the mod."
     ]
    }
   ]

@@ -15,12 +15,17 @@ public class AutoReclaimTab extends BaseTab {
     }
 
     @Override
+    public boolean isCheatOnly() {
+        return true;
+    }
+
+    @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         AutoReclaimConfig cfg = AutoReclaimConfig.getInstance();
         masterClosed(widgets, "Auto Reclaim", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, contentY, contentWidth);
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isEnabled() || isSearchScan())) {
+        if (cfg.isEnabled() || isSearchScan()) {
             int y = contentY + 28;
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - Automation", true));
             widgets.add(onOffButton("Pull And Reclaim", cfg::isPullAndReclaim, cfg::setPullAndReclaim, cfg::save,
