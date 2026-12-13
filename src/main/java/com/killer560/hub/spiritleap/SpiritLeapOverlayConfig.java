@@ -34,6 +34,27 @@ public final class SpiritLeapOverlayConfig {
     private boolean showCore = false;
     private boolean coreOnly = false;
     private boolean coreHighlight = false;
+    private CoreColorMode coreColorMode = CoreColorMode.CLASS;
+    /** How see-through the highlight's fill is, in percent. */
+    private int coreFillTransparency = 75;
+    /** Index 0 is the one custom color, 1..4 the four leap spots; 0 = not picked (the menu theme's color). */
+    private final int[] coreFill = new int[5];
+    private final int[] coreLine = new int[5];
+
+    /** Where Highlight Core Quadrant takes its colors from. */
+    public enum CoreColorMode {
+        CLASS("Class"),
+        CUSTOM("Custom"),
+        PER_SPOT("Per Spot");
+
+        private final String label;
+
+        CoreColorMode(String label) {
+            this.label = label;
+        }
+
+        public String label() { return label; }
+    }
 
     /** How the custom leap menu lays out its targets. */
     public enum LeapStyle {
@@ -85,6 +106,12 @@ public final class SpiritLeapOverlayConfig {
         cfg.showCore = ConfigJson.getBool(obj, "showCore", false);
         cfg.coreOnly = ConfigJson.getBool(obj, "coreOnly", false);
         cfg.coreHighlight = ConfigJson.getBool(obj, "coreHighlight", false);
+        cfg.coreColorMode = ConfigJson.getEnum(obj, "coreColorMode", CoreColorMode.class, cfg.coreColorMode);
+        cfg.setCoreFillTransparency(Math.round(ConfigJson.getFloat(obj, "coreFillTransparency", 75)));
+        for (int i = 0; i < 5; i++) {
+            cfg.coreFill[i] = Math.round(ConfigJson.getFloat(obj, "coreFill" + i, 0));
+            cfg.coreLine[i] = Math.round(ConfigJson.getFloat(obj, "coreLine" + i, 0));
+        }
         instance = cfg;
     }
 
@@ -99,6 +126,12 @@ public final class SpiritLeapOverlayConfig {
         obj.addProperty("showCore", showCore);
         obj.addProperty("coreOnly", coreOnly);
         obj.addProperty("coreHighlight", coreHighlight);
+        obj.addProperty("coreColorMode", coreColorMode.name());
+        obj.addProperty("coreFillTransparency", coreFillTransparency);
+        for (int i = 0; i < 5; i++) {
+            obj.addProperty("coreFill" + i, coreFill[i]);
+            obj.addProperty("coreLine" + i, coreLine[i]);
+        }
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -136,6 +169,19 @@ public final class SpiritLeapOverlayConfig {
     public boolean isCoreHighlight() { return coreHighlight; }
 
     public void setCoreHighlight(boolean v) { coreHighlight = v; }
+
+    public CoreColorMode getCoreColorMode() { return coreColorMode; }
+
+    public void setCoreColorMode(CoreColorMode v) { coreColorMode = v == null ? CoreColorMode.CLASS : v; }
+
+    public int getCoreFillTransparency() { return coreFillTransparency; }
+
+    public void setCoreFillTransparency(int percent) { coreFillTransparency = Math.max(0, Math.min(100, percent)); }
+
+    /** The picked color of the custom fill (or outline), 0 = none: slot 0 for Custom, 1..4 for the leap spots. */
+    public int getCoreColor(boolean fill, int slot) { return (fill ? coreFill : coreLine)[slot]; }
+
+    public void setCoreColor(boolean fill, int slot, int argb) { (fill ? coreFill : coreLine)[slot] = argb; }
 
     public void setStyle(LeapStyle style) { this.style = style == null ? LeapStyle.BOXES : style; }
 

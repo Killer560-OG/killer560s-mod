@@ -132,7 +132,7 @@ public class LeapMenuTab extends BaseTab {
         return y + SECTION_GAP;
     }
 
-    /** Show Who Is In Core (leapcore-1202): S4 only; its two options show while the switch is on (or in a menu search). */
+    /** Show Who Is In Core: its options show while the switch is on (or in a menu search). */
     private int buildCoreSection(List<AbstractWidget> widgets, int x, int y, int width, Runnable requestRebuild) {
         widgets.add(sectionHeader(x, y, width, "Who Is In Core", false));
         y += HEADER_H;
@@ -145,10 +145,66 @@ public class LeapMenuTab extends BaseTab {
             widgets.add(onOffButton("Only Show Players In Core", cfg::isCoreOnly, cfg::setCoreOnly, cfg::save,
                     null, x, y, half, ROW));
             widgets.add(onOffButton("Highlight Core Quadrant", cfg::isCoreHighlight, cfg::setCoreHighlight, cfg::save,
-                    null, x + half + GAP, y, Math.max(1, width - half - GAP), ROW));
+                    requestRebuild, x + half + GAP, y, Math.max(1, width - half - GAP), ROW));
             y += ROW + GAP;
+            if (cfg.isCoreHighlight() || isSearchScan()) {
+                y = buildCoreColors(widgets, x, y, width, requestRebuild);
+            }
         }
         return y + SECTION_GAP;
+    }
+
+    private static final String[] CORE_SPOTS = {"Top Left", "Top Right", "Bottom Left", "Bottom Right"};
+
+    private int buildCoreColors(List<AbstractWidget> widgets, int x, int y, int width, Runnable requestRebuild) {
+        SpiritLeapOverlayConfig cfg = SpiritLeapOverlayConfig.getInstance();
+        int half = (width - GAP) / 2;
+        int rightX = x + half + GAP;
+        int rightW = Math.max(1, width - half - GAP);
+        widgets.add(SettingsButtonWidget.cycling(Component.literal("Core Color: " + cfg.getCoreColorMode().label()),
+                (btn, dir) -> {
+                    cfg.setCoreColorMode(SettingsButtonWidget.step(cfg.getCoreColorMode(), dir));
+                    cfg.save();
+                    requestRebuild.run();
+                }).bounds(x, y, half, ROW).build());
+        widgets.add(steppedSlider(rightX, y, rightW, ROW, fillText(cfg), 0, 100, cfg.getCoreFillTransparency(), 5,
+                v -> cfg.setCoreFillTransparency((int) v), () -> fillText(cfg), cfg::save));
+        y += ROW + GAP;
+        boolean scan = isSearchScan();
+        if (scan || cfg.getCoreColorMode() == SpiritLeapOverlayConfig.CoreColorMode.CUSTOM) {
+            y = coreColorRow(widgets, "Core", 0, x, y, half, rightX, rightW, requestRebuild);
+        }
+        if (scan || cfg.getCoreColorMode() == SpiritLeapOverlayConfig.CoreColorMode.PER_SPOT) {
+            for (int spot = 0; spot < 4; spot++) {
+                y = coreColorRow(widgets, CORE_SPOTS[spot], spot + 1, x, y, half, rightX, rightW, requestRebuild);
+            }
+        }
+        return y;
+    }
+
+    private int coreColorRow(List<AbstractWidget> widgets, String name, int slot, int x, int y, int half, int rightX,
+                             int rightW, Runnable requestRebuild) {
+        widgets.add(coreColor(name + " Fill Color", true, slot, x, y, half, requestRebuild));
+        widgets.add(coreColor(name + " Outline Color", false, slot, rightX, y, rightW, requestRebuild));
+        return y + ROW + GAP;
+    }
+
+    /** A color not picked yet shows (and resets to) the menu theme's. */
+    private AbstractWidget coreColor(String label, boolean fill, int slot, int x, int y, int w, Runnable requestRebuild) {
+        SpiritLeapOverlayConfig cfg = SpiritLeapOverlayConfig.getInstance();
+        com.killer560.hub.gui.OverlayPalette menu =
+                com.killer560.hub.gui.OverlayThemes.of(com.killer560.hub.gui.OverlayThemes.LEAP_MENU);
+        int theme = menu == null ? com.killer560.hub.gui.ThemeAccent.accent(0xFFCC6600) : menu.accent();
+        int now = cfg.getCoreColor(fill, slot);
+        return com.killer560.hub.gui.ColorSwatch.button(label, now == 0 ? theme : now, theme, argb -> {
+            cfg.setCoreColor(fill, slot, argb);
+            cfg.save();
+            requestRebuild.run();
+        }, x, y, w);
+    }
+
+    private static Component fillText(SpiritLeapOverlayConfig cfg) {
+        return Component.literal("Core Fill Transparency: " + cfg.getCoreFillTransparency() + "%");
     }
 
     private int buildLeapMessageSection(List<AbstractWidget> widgets, int x, int y, int width, Runnable requestRebuild) {

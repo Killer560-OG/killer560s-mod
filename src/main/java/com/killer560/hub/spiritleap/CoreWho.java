@@ -1,12 +1,14 @@
 package com.killer560.hub.spiritleap;
 
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.gui.OverlayPalette;
 import com.killer560.hub.gui.OverlayThemes;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.leapmenu.LeapMenuFeature;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.leveraura.P3SectionTracker;
+import com.killer560.hub.secrets.DungeonRun;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.splittimers.CoreArea;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -23,24 +25,29 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Show Who Is In Core (leapcore-1202, killer560 2026-12-02): during F7/M7 P3 section 4, which teammates are already in
- * the Core, for the Custom Leap Menu ("Only Show Players In Core") and a faint outline on the screen quarter where each
- * one's leap button sits ("Highlight Core Quadrant").
+ * Show Who Is In Core: from F7/M7 P3 section 4 until you are inside the Core yourself, which teammates are already
+ * there, for the Custom Leap Menu ("Only Show Players In Core") and a filled, outlined panel on the screen quarter where
+ * each one's leap button sits ("Highlight Core Quadrant").
  * <p>
  * A teammate counts only when their player entity is loaded, is not dead on the tab list and stands inside
  * {@link CoreArea}: one outside the server's tracking range has no position, and is never guessed at (no map marker
  * carries a height, so none can say "in core"). The quarter is the spot {@link LeapMenuFeature#layout} gives that
  * teammate for the class you play, from every teammate and not only those in Core, so a button never moves because
- * others are hidden. Everything is read once a tick while it is on and in S4 and cached; a frame only draws the cached
- * four flags. It never touches {@code LeapMenuFeature.layout}, so Fast Leap, Auto Leap, Queue Leap and AP3 leaps keep
+ * others are hidden. Everything is read once a tick while it is active and cached; a frame only draws the cached
+ * flags and colors. It never touches {@code LeapMenuFeature.layout}, so Fast Leap, Auto Leap, Queue Leap and AP3 leaps keep
  * their targets.
  */
 public final class CoreWho {
 
     private static final Set<String> IN_CORE = new HashSet<>();
     private static final boolean[] LIT = new boolean[4];
+    private static final int[] FILL = new int[4];
+    private static final int[] LINE = new int[4];
     private static boolean anyLit;
     private static int ticks;
+    /** You have been in the Core this run: it stays off, even if you leave again. */
+    private static boolean entered;
+    private static int run = -1;
 
     private CoreWho() {
     }
@@ -52,10 +59,12 @@ public final class CoreWho {
                 (graphics, deltaTracker) -> draw(graphics));
     }
 
-    /** The switch is on and P3's section 4 is running (the core entrance not yet opening). */
+    /** The switch is on, P3 reached section 4 (or the core opened), the run goes on and you have not been in the Core. */
     public static boolean active() {
+        int section = P3SectionTracker.section();
         return SpiritLeapOverlayConfig.getInstance().isShowCore() && com.killer560.hub.util.SkyblockGate.allows()
-                && DungeonState.isF7OrM7() && P3SectionTracker.running() && P3SectionTracker.section() == 4;
+                && DungeonState.isF7OrM7() && !entered && !DungeonRun.ended()
+                && (section == 5 || section == 4 && P3SectionTracker.running());
     }
 
     private static void clear() {
@@ -73,12 +82,25 @@ public final class CoreWho {
             return;
         }
         P3SectionTracker.poll(client);
-        // You are already in: nothing left to decide, the outline is gone (and the menu lists everyone again).
-        if (!active() || CoreArea.contains(client.player.position())) {
+        if (run != P3SectionTracker.generation()) {
+            run = P3SectionTracker.generation();
+            entered = false;
+            clear();
+        }
+        // You are in: nothing left to decide (a ghost flying through does not count).
+        if (active() && CoreArea.contains(client.player.position())
+                && !PartyTracker.isDead(client.player.getGameProfile().name())) {
+            entered = true;
+        }
+        if (!active()) {
             clear();
             return;
         }
         Set<String> now = new HashSet<>();
+        // With the core open, whoever was seen there has gone through, though the fight then takes them out of the box.
+        if (P3SectionTracker.section() == 5) {
+            IN_CORE.stream().filter(n -> !PartyTracker.isDead(n)).forEach(now::add);
+        }
         for (Player p : LeapMenuFeature.currentPartyMembers()) {
             String name = p.getGameProfile().name();
             if (p.getUUID().version() == 4 && !PartyTracker.isDead(name) && CoreArea.contains(p.position())) {
@@ -99,14 +121,32 @@ public final class CoreWho {
         if (!SpiritLeapOverlayConfig.getInstance().isCoreHighlight() || IN_CORE.isEmpty()) {
             return;
         }
+        SpiritLeapOverlayConfig cfg = SpiritLeapOverlayConfig.getInstance();
+        OverlayPalette menu = OverlayThemes.of(OverlayThemes.LEAP_MENU);
+        int theme = menu == null ? ThemeAccent.accent(0xFFCC6600) : menu.accent();
+        int alpha = Math.round((100 - cfg.getCoreFillTransparency()) * 2.55f) << 24;
         String[] spots = LeapMenuFeature.layout(PartyTracker.teammatesInLeapOrder(), LeapMenuFeature.playingClass());
         for (int i = 0; i < 4; i++) {
             LIT[i] = spots[i] != null && IN_CORE.contains(spots[i].toLowerCase(Locale.ROOT));
             anyLit |= LIT[i];
+            if (LIT[i]) {
+                FILL[i] = alpha | color(cfg, true, i, spots[i], theme) & 0xFFFFFF;
+                LINE[i] = 0xFF000000 | color(cfg, false, i, spots[i], theme);
+            }
         }
     }
 
-    /** Who the custom menu keeps from {@code names}: null keeps all (switch or "Only Show" off, not S4, or nobody known in
+    private static int color(SpiritLeapOverlayConfig cfg, boolean fill, int spot, String name, int theme) {
+        if (cfg.getCoreColorMode() == SpiritLeapOverlayConfig.CoreColorMode.CLASS) {
+            DungeonClass cls = PartyTracker.classOf(name);
+            return cls == null ? theme : cls.color();
+        }
+        int picked = cfg.getCoreColor(fill,
+                cfg.getCoreColorMode() == SpiritLeapOverlayConfig.CoreColorMode.PER_SPOT ? spot + 1 : 0);
+        return picked == 0 ? theme : picked;
+    }
+
+    /** Who the custom menu keeps from {@code names}: null keeps all (switch or "Only Show" off, not active, or nobody known in
      *  Core, where an empty menu would help no one). */
     public static Predicate<String> keeper(List<String> names) {
         if (!SpiritLeapOverlayConfig.getInstance().isCoreOnly() || !active() || IN_CORE.isEmpty()
@@ -121,9 +161,6 @@ public final class CoreWho {
         if (!anyLit || McCompat.hasScreen(client) || McCompat.hudHidden(client)) {
             return;
         }
-        OverlayPalette menu = OverlayThemes.of(OverlayThemes.LEAP_MENU);
-        int rgb = (menu == null ? ThemeAccent.accent(0xFFCC6600) : menu.accent()) & 0xFFFFFF;
-        int color = 0x66000000 | rgb;
         int w = client.getWindow().getGuiScaledWidth();
         int h = client.getWindow().getGuiScaledHeight();
         for (int i = 0; i < 4; i++) {
@@ -131,7 +168,10 @@ public final class CoreWho {
                 // The same halves the leap menu clicks by (spotFor): column = x past the middle, row = y past it.
                 int x0 = i % 2 == 0 ? 0 : w / 2;
                 int y0 = i < 2 ? 0 : h / 2;
-                graphics.outline(x0 + 1, y0 + 1, (i % 2 == 0 ? w / 2 : w - w / 2) - 2, (i < 2 ? h / 2 : h - h / 2) - 2, color);
+                int pw = (i % 2 == 0 ? w / 2 : w - w / 2) - 2;
+                int ph = (i < 2 ? h / 2 : h - h / 2) - 2;
+                graphics.fill(x0 + 1, y0 + 1, x0 + 1 + pw, y0 + 1 + ph, FILL[i]);
+                graphics.outline(x0 + 1, y0 + 1, pw, ph, LINE[i]);
             }
         }
     }
