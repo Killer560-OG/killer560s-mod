@@ -20,6 +20,7 @@ public final class FreecamConfig {
     private float speed = 10f;
     private boolean passThroughBlocks = false;
     private boolean startAtPlayer = true;
+    private boolean scrollSpeed = false;
 
     private FreecamConfig() {
     }
@@ -39,6 +40,7 @@ public final class FreecamConfig {
             cfg.setSpeed(ConfigJson.getFloat(obj, "speed", cfg.speed));
             cfg.passThroughBlocks = ConfigJson.getBool(obj, "passThroughBlocks", cfg.passThroughBlocks);
             cfg.startAtPlayer = ConfigJson.getBool(obj, "startAtPlayer", cfg.startAtPlayer);
+            cfg.scrollSpeed = ConfigJson.getBool(obj, "scrollSpeed", cfg.scrollSpeed);
         }
         instance = cfg;
     }
@@ -49,6 +51,7 @@ public final class FreecamConfig {
         obj.addProperty("speed", speed);
         obj.addProperty("passThroughBlocks", passThroughBlocks);
         obj.addProperty("startAtPlayer", startAtPlayer);
+        obj.addProperty("scrollSpeed", scrollSpeed);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -84,5 +87,13 @@ public final class FreecamConfig {
 
     public void setStartAtPlayer(boolean startAtPlayer) {
         this.startAtPlayer = startAtPlayer;
+    }
+
+    public boolean isScrollSpeed() {
+        return scrollSpeed;
+    }
+
+    public void setScrollSpeed(boolean scrollSpeed) {
+        this.scrollSpeed = scrollSpeed;
     }
 }

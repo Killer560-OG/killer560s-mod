@@ -1,19 +1,22 @@
 package com.killer560.hub.freecam;
 
+import com.killer560.hub.BuildVariant;
 import com.killer560.hub.gui.tab.FreecamTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 
-/** Freecam's registration point: its feature, config reload, menu card and texts. */
+/** Freecam's registration point (cheat build only; the legit jar leaves the whole module out): its feature, config reload, menu card and texts. */
 public final class FreecamModule implements ModModule {
 
     @Override
     public void register(ModuleContext ctx) {
         ctx.path("freecam", "interface/freecam");
-        FreecamFeature.register();
         ctx.config(FreecamConfig::load);
-        ctx.card("Misc", FreecamTab::new);
-        ctx.blurb("FreecamTab", "Fly a camera around while your character stands still.");
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            FreecamFeature.register();
+            ctx.card("Misc", FreecamTab::new);
+        }
+        ctx.blurb("FreecamTab", "Fly a camera around freely.");
         ctx.searchAlias("free cam", "freecam");
         ctx.searchAlias("free camera", "freecam");
         ctx.searchAlias("detached camera", "freecam");
@@ -22,5 +25,6 @@ public final class FreecamModule implements ModModule {
         ctx.tooltip("speed", "How fast the Freecam camera flies, in blocks per second. Drag the slider.");
         ctx.tooltip("pass through blocks", "On: the camera flies through blocks. Off: it stops at them.");
         ctx.tooltip("start at player", "On: Freecam always starts at your eyes. Off: it starts again where you left it.");
+        ctx.tooltip("scroll changes speed", "On: while Freecam flies and no screen is open, the mouse wheel raises and lowers its speed instead of changing your hotbar slot.");
     }
 }

@@ -15,6 +15,11 @@ public class FreecamTab extends BaseTab {
     }
 
     @Override
+    public boolean isCheatOnly() {
+        return true;
+    }
+
+    @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         FreecamConfig cfg = FreecamConfig.getInstance();
@@ -32,6 +37,9 @@ public class FreecamTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
         widgets.add(onOffButton("Start At Player", cfg::isStartAtPlayer, cfg::setStartAtPlayer, cfg::save,
+                requestRebuild, contentX, y, contentWidth, 18));
+        y += 22;
+        widgets.add(onOffButton("Scroll Changes Speed", cfg::isScrollSpeed, cfg::setScrollSpeed, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));
         return widgets;
     }

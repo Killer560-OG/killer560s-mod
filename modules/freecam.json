@@ -2,7 +2,7 @@
   "id": "freecam",
   "name": "Freecam",
   "kind": "feature",
-  "cheat": false,
+  "cheat": true,
   "category": "Misc",
   "section": "",
   "recommends": [],

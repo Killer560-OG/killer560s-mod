@@ -27,7 +27,8 @@
      "Highlights that show through walls, like the pink Fairy door box, no longer turn blue when there is water behind the wall in front of them.",
      "Ender Nodes drops a mined node again, and the Mana Bar counts Maniac Miner block breaks again, in the testing jars.",
      "Creeper Beams Solver: it no longer flashes back on just after the puzzle is solved, and the new Hide Completed Beams switch (off by default) hides the game's beam for pairs joined the way the solver shows them.",
-     "/online now shows Limbo, lobbies and games outside SkyBlock instead of one \"not Skyblock\" line, and the Profile Viewer's Status names the game, mode and map."
+     "/online now shows Limbo, lobbies and games outside SkyBlock instead of one \"not Skyblock\" line, and the Profile Viewer's Status names the game, mode and map.",
+     "Freecam is now cheat build only, and a new Scroll Changes Speed switch (off by default) lets the mouse wheel set its flying speed without moving the hotbar."
     ]
    }
   ]
@@ -192,6 +193,7 @@
      "Kit Check no longer skips silently when the floor, the tab list or your Booster Cookie status has not loaded yet at the first countdown line: it waits for them and checks at the last countdown line at the latest. It also has two new optional switches: Warn On Class Change names a teammate whose class differs from the previous run, and Warn On Duplicate Class names a class two or more teammates play (not repeated for the same players, and silent while you use a custom Leap Order).",
      "Termism now has an ON/OFF switch (on by default): while it is off, /termism is gone from auto-fill and does nothing, and the practice screen cannot open.",
      "Freelook is now cheat build only: its card sits in the cheat block of Misc and the legit jar no longer registers it.",
+     "Freecam is now cheat build only: its card sits in the cheat block of Misc and the legit jar no longer holds it at all. Cheat settings and keybinds carry over. New Scroll Changes Speed switch (off by default) lets the mouse wheel set the flying speed.",
      "Sound Effects: no per-sound switches, each sound and its volume slider are a group with a gap, a Set All section applies one sound or volume to every row, and the tab has one master switch.",
      "Trajectories: the arc follows the camera between ticks, slows in water, and stops at the first entity in its path.",
      "Creeper Beams: in Next mode the two sets show again after two pairs are done (a repeated pair in the solution list filled both slots with one line), and the beams hide as soon as a hit finishes the puzzle.",

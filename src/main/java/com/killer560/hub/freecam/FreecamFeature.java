@@ -1,6 +1,9 @@
 package com.killer560.hub.freecam;
 
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.compat.McCompat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
@@ -25,6 +28,8 @@ public final class FreecamFeature {
     private static boolean placed;
     private static double x, y, z, px, py, pz;
     private static float yaw, pitch;
+    /** Ticks until a wheel-changed speed is written, so a spin of the wheel is one save. */
+    private static int saveIn;
 
     private FreecamFeature() {
     }
@@ -34,6 +39,9 @@ public final class FreecamFeature {
     }
 
     static void tick(Minecraft mc) {
+        if (saveIn > 0 && --saveIn == 0) {
+            FreecamConfig.getInstance().save();
+        }
         boolean want = FreecamConfig.getInstance().isEnabled() && mc.player != null && mc.level != null;
         if (want && !active) {
             start(mc);
@@ -77,7 +85,23 @@ public final class FreecamFeature {
     }
 
     public static boolean isActive() {
-        return active;
+        return BuildVariant.CHEAT_FEATURES_ENABLED && active;
+    }
+
+    /**
+     * The mouse wheel: with Scroll Changes Speed on, the camera flying and no screen open, one notch changes the speed by
+     * about a fifth. @return true when the wheel was used here, so the hotbar does not move.
+     */
+    public static boolean onScroll(double yOffset) {
+        FreecamConfig cfg = FreecamConfig.getInstance();
+        if (!isActive() || !cfg.isScrollSpeed() || yOffset == 0.0 || McCompat.screen(Minecraft.getInstance()) != null) {
+            return false;
+        }
+        int now = Math.round(cfg.getSpeed());
+        cfg.setSpeed(yOffset > 0 ? Math.max(now + 1, Math.round(now * 1.2f)) : Math.min(now - 1, Math.round(now / 1.2f)));
+        ModOverlayMessage.show("Freecam speed: " + (int) cfg.getSpeed() + " blocks/s", 1500);
+        saveIn = 20;
+        return true;
     }
 
     /** The mouse, while active: turns the camera. Yaw is never wrapped; pitch stays in -90..90. */
