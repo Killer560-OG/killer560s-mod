@@ -21,7 +21,8 @@
      "Show Who Is In Core now fills the whole leap quarter with a see-through color (transparency slider; class, custom or per spot colors) and stays until you have been in the Core.",
      "Ice Fill Etherwarp Protection now only lets a warp onto the ice land on the very next spot of the line.",
      "Run Stats now shows teammates' exact secret counts: each player running the mod shares only their own end-of-run count with party members running it, through Party Interop, and the last teammate left is worked out from the team total.",
-     "RNG Meter Highlight Best: when the best item is on another page the page arrow pulses, the floor or slayer list marks the meter holding it, the ranking marks its row, and rewards Hypixel no longer lists no longer hide the highlight."
+     "RNG Meter Highlight Best: when the best item is on another page the page arrow pulses, the floor or slayer list marks the meter holding it, the ranking marks its row, and rewards Hypixel no longer lists no longer hide the highlight.",
+     "Menu cards no longer show the changed-from-default dot, and Reset keeps a feature on if it was on (off if it was off); Leap Menu Reset now also restores its two order settings, and a slow config write no longer undoes a Reset."
     ]
    }
   ]

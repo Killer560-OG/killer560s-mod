@@ -1,12 +1,11 @@
 package com.killer560.hub.gui;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.gui.tab.FolderTab;
+import com.killer560.hub.leapmenu.LeapMenuConfig;
 import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.profiles.ProfileManager;
+import com.killer560.hub.routes.AsyncFileWriter;
 import com.killer560.hub.util.ModLog;
 import org.slf4j.Logger;
 
@@ -15,12 +14,10 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,15 +25,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * "Reset to defaults" and the "changed from default" dot of a feature card.
+ * "Reset to defaults" of a feature card: every setting goes back to its default, the card's on/off switches stay as they were.
  *
  * <p>A card owns the {@code *Config} classes only its own tab class refers to (found once, off the render thread, by
  * reading the constant pool of each tab class); a config two cards share belongs to neither, so a reset never reaches
- * another card. A config's defaults are what its own {@code load()} yields with its setting files missing, the same
- * way a profile apply and the blank profile reach them: {@link #defaultsOf} gets them once per session by moving the
- * files aside for that moment (under ProfileManager's lock, so its poll never sees it) and putting them back.
- * The dot compares the saved file with those defaults and is recomputed only after {@link #invalidate()} (menu open,
- * a click, a key), a few configs a frame.
+ * another card.
  *
  * <p>Left out: folder/category tabs, Menu Theme and the Profiles/Modules pages, and every config in gui/hud/proxy/profiles/intro
  * packages; keybinds, shared routes and other data files are not touched (only profile setting files are).
@@ -44,7 +37,6 @@ import java.util.Set;
 public final class CardReset {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-cardreset");
-    private static final int PER_FRAME = 3;
     private static final String BACKUP = "killer560smod-card-reset-backup";
 
     private CardReset() {
@@ -56,20 +48,14 @@ public final class CardReset {
     /** Tab -> the configs only it uses; null until the scan thread is done. */
     private static volatile Map<BaseTab, List<Cfg>> owned;
     private static boolean scanning;
-    private static final Map<Class<?>, Map<Path, JsonElement>> DEFAULTS = new HashMap<>();
-    private static final Map<BaseTab, Boolean> CHANGED = new IdentityHashMap<>();
-    private static int budget;
-
     /** Starts the ownership scan for the menu's tab list (a daemon thread, once per tab list). */
     public static synchronized void scan(List<BaseTab> top) {
         owned = null;
-        CHANGED.clear();
         scanning = true;
         List<BaseTab> leaves = new ArrayList<>();
         collect(top, leaves);
         Thread t = new Thread(() -> {
             Map<BaseTab, List<Cfg>> map = ownership(leaves);
-            restorePending(map);
             synchronized (CardReset.class) {
                 owned = map;
                 scanning = false;
@@ -95,75 +81,55 @@ public final class CardReset {
         return m != null && m.containsKey(tab);
     }
 
-    /** Forget the dots (a menu open, a click, a key): the next draws recompute them. */
-    public static void invalidate() {
-        CHANGED.clear();
-    }
-
-    /** Called once a frame before the cards draw: how many configs may be worked out this frame. */
-    public static void newFrame() {
-        budget = PER_FRAME;
-    }
-
-    /** Whether any of the card's saved settings differ from the defaults; false when not (yet) known. */
-    public static boolean changed(BaseTab tab) {
-        Boolean known = CHANGED.get(tab);
-        if (known != null) {
-            return known;
-        }
-        Map<BaseTab, List<Cfg>> m = owned;
-        List<Cfg> cfgs = m == null ? null : m.get(tab);
-        if (cfgs == null) {
-            return false;
-        }
-        boolean differs = false;
-        for (Cfg c : cfgs) {
-            Map<Path, JsonElement> def = DEFAULTS.get(c.type);
-            if (def == null && budget <= 0) {
-                return false;
-            }
-            Map<Path, JsonElement> now = readFiles(c.files);
-            if (now.isEmpty()) {
-                continue;
-            }
-            if (def == null) {
-                budget--;
-                def = defaultsOf(c);
-            }
-            for (Map.Entry<Path, JsonElement> e : now.entrySet()) {
-                JsonElement d = def.get(e.getKey());
-                if (d != null && !withoutIds(d).equals(withoutIds(e.getValue()))) {
-                    differs = true;
-                }
-            }
-        }
-        CHANGED.put(tab, differs);
-        return differs;
-    }
-
-    /** Puts every setting of the card back to its default and saves; true when something was reset. */
+    /** Puts every setting of the card but its on/off switches back to its default and saves; true when something was reset. */
     public static boolean reset(BaseTab tab) {
         Map<BaseTab, List<Cfg>> m = owned;
         List<Cfg> cfgs = m == null ? null : m.get(tab);
         if (cfgs == null) {
             return false;
         }
+        Map<String, Boolean> switches = switches(tab);
         synchronized (ProfileManager.class) {
             for (Cfg c : cfgs) {
                 try {
                     call(c.type, "save");
+                    AsyncFileWriter.flush(); // a queued write would land after the delete and bring the old values back
                     backup(c);
                     deleteAll(c.files);
                     call(c.type, "load");
                     call(c.type, "save");
+                    if (c.type == LeapMenuConfig.class) {
+                        LeapMenuConfig.getInstance().resetSettings();
+                    }
                 } catch (Throwable t) {
                     LOGGER.warn("[CardReset] {} could not be reset", c.type.getSimpleName(), t);
                 }
             }
         }
+        restore(tab, switches);
         ProfileManager.syncActiveProfile();
-        invalidate();
         return true;
+    }
+
+    /** The card's switch rows by label, and whether each is on. */
+    private static Map<String, Boolean> switches(BaseTab tab) {
+        Map<String, Boolean> out = new LinkedHashMap<>();
+        MasterSwitch m = FeatureCards.masterSwitch(tab, null);
+        if (m != null) {
+            m.parts().forEach(p -> out.put(p.parts().label(), p.isOn()));
+        }
+        return out;
+    }
+
+    /** Presses each switch the reset changed, on freshly built rows: one press can change what the others read. */
+    private static void restore(BaseTab tab, Map<String, Boolean> was) {
+        was.forEach((label, on) -> {
+            MasterSwitch m = FeatureCards.masterSwitch(tab, null);
+            if (m != null) {
+                m.parts().stream().filter(p -> p.parts().label().equals(label) && p.isOn() != on).findFirst()
+                        .ifPresent(SettingsButtonWidget::press);
+            }
+        });
     }
 
     /** The configs a card resets, by class name (tests). */
@@ -181,113 +147,6 @@ public final class CardReset {
     /** True once the scan finished (tests wait for it). */
     public static synchronized boolean ready() {
         return owned != null && !scanning;
-    }
-
-    private static Map<Path, JsonElement> defaultsOf(Cfg c) {
-        Map<Path, JsonElement> def = new LinkedHashMap<>();
-        synchronized (ProfileManager.class) {
-            Map<Path, byte[]> saved = new LinkedHashMap<>();
-            try {
-                call(c.type, "save");
-                for (Path p : c.files) {
-                    if (Files.isRegularFile(p)) {
-                        saved.put(p, Files.readAllBytes(p));
-                        Files.createDirectories(pending(p).getParent());
-                        Files.write(pending(p), saved.get(p));
-                    }
-                }
-                deleteAll(c.files);
-                call(c.type, "load");
-                call(c.type, "save");
-                def.putAll(readFiles(c.files));
-            } catch (Throwable t) {
-                LOGGER.warn("[CardReset] defaults of {} not read", c.type.getSimpleName(), t);
-            } finally {
-                try {
-                    deleteAll(c.files);
-                    for (Map.Entry<Path, byte[]> e : saved.entrySet()) {
-                        Files.write(e.getKey(), e.getValue());
-                    }
-                    for (Path p : saved.keySet()) {
-                        Files.deleteIfExists(pending(p));
-                    }
-                    call(c.type, "load");
-                } catch (Throwable t) {
-                    LOGGER.error("[CardReset] settings of {} not put back", c.type.getSimpleName(), t);
-                }
-            }
-        }
-        DEFAULTS.put(c.type, def);
-        return def;
-    }
-
-    /** A copy without random UUID "id" members (a seeded default list gets new ids on every generation, which is no change of the player's). */
-    private static JsonElement withoutIds(JsonElement e) {
-        JsonElement c = e.deepCopy();
-        dropIds(c);
-        return c;
-    }
-
-    private static void dropIds(JsonElement e) {
-        if (e.isJsonObject()) {
-            JsonObject o = e.getAsJsonObject();
-            JsonElement id = o.get("id");
-            if (id != null && id.isJsonPrimitive() && id.getAsString().matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
-                o.remove("id");
-            }
-            o.entrySet().forEach(m -> dropIds(m.getValue()));
-        } else if (e.isJsonArray()) {
-            e.getAsJsonArray().forEach(CardReset::dropIds);
-        }
-    }
-
-    private static Map<Path, JsonElement> readFiles(List<Path> files) {
-        Map<Path, JsonElement> out = new LinkedHashMap<>();
-        for (Path p : files) {
-            try {
-                if (Files.isRegularFile(p)) {
-                    out.put(p, JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8)));
-                }
-            } catch (Exception ignored) {
-                // an unreadable file counts as not there
-            }
-        }
-        return out;
-    }
-
-    /** Copy of a live file kept while the defaults are read (files are moved aside then); a game killed in that window is healed by {@link #restorePending}. */
-    private static Path pending(Path p) {
-        return p.getParent().resolve(BACKUP).resolve("pending").resolve(p.getFileName().toString());
-    }
-
-    private static void restorePending(Map<BaseTab, List<Cfg>> map) {
-        Set<Cfg> seen = new HashSet<>();
-        for (List<Cfg> l : map.values()) {
-            for (Cfg c : l) {
-                if (!seen.add(c)) {
-                    continue;
-                }
-                boolean any = false;
-                for (Path p : c.files) {
-                    try {
-                        if (Files.isRegularFile(pending(p))) {
-                            Files.copy(pending(p), p, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                            Files.delete(pending(p));
-                            any = true;
-                        }
-                    } catch (Throwable t) {
-                        LOGGER.error("[CardReset] pending copy of {} not restored", p, t);
-                    }
-                }
-                if (any) {
-                    try {
-                        call(c.type, "load");
-                    } catch (Throwable t) {
-                        LOGGER.warn("[CardReset] {} not reloaded after restore", c.type.getSimpleName(), t);
-                    }
-                }
-            }
-        }
     }
 
     private static void backup(Cfg c) throws java.io.IOException {

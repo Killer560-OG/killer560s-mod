@@ -402,6 +402,14 @@ public final class LeapMenuConfig {
         return out;
     }
 
+    /** Card Reset: this file is shared content that Reset never deletes, so its two settings are put back here. */
+    public void resetSettings() {
+        LeapMenuConfig fresh = new LeapMenuConfig();
+        showResetNotice = fresh.showResetNotice;
+        defaultOrder = fresh.defaultOrder;
+        save();
+    }
+
     public boolean isShowResetNotice() {
         return showResetNotice;
     }
