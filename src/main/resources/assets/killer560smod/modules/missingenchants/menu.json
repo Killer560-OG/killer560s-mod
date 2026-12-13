@@ -1,8 +1,9 @@
 {
  "blurbs": {
-  "MissingEnchantsTab": "Shift shows missing enchants."
+  "MissingEnchantsTab": "A held key shows missing enchants."
  },
  "tooltips": {
-  "missing enchants": "Hold Shift over a SkyBlock item to list the normal enchants its type can still take that it does not have. Never lists ultimate enchants or ones that conflict with an enchant on the item."
+  "missing enchants": "Hold the Show Key (Shift by default) over a SkyBlock item to list the normal enchants its type can still take that it does not have. Never lists ultimate enchants or ones that conflict with an enchant on the item.",
+  "show key": "Key or mouse button you hold to see missing enchants on an item tooltip. Shift means either Shift. Backspace or Delete while binding clears it, and they are then always shown. Esc while binding keeps the old key."
  }
 }

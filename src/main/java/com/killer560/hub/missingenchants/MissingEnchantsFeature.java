@@ -31,7 +31,7 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * Missing Enchants: holding Shift over a SkyBlock item adds a section listing every normal enchant its type can take that it does
+ * Missing Enchants: holding the Show Key (Shift by default) over a SkyBlock item adds a section listing every normal enchant its type can take that it does
  * not have. Ultimate enchants are never listed (not as missing, not as below max). An enchant that conflicts with one the item has
  * (the groups in {@code assets/killer560smod/skyblock/missing-enchants.json}, each confirmed against current SkyBlock wiki pages)
  * and the "never" list (Knockback) are left out. Optionally a second list of enchants below their highest level.
@@ -63,7 +63,7 @@ public final class MissingEnchantsFeature {
     private static volatile boolean clearRequested;
     private static volatile Data data;
     private static volatile boolean loading;
-    /** Testkit: forces the Shift state (null = the real keys). */
+    /** Testkit: forces the Show Key state (null = the real keys). */
     public static volatile Boolean shiftForTest;
 
     private MissingEnchantsFeature() {
@@ -175,13 +175,14 @@ public final class MissingEnchantsFeature {
         return sb.toString().replace(" Of ", " of ");
     }
 
-    private static boolean shiftDown() {
+    private static boolean showKeyDown(int key) {
         Boolean f = shiftForTest;
         if (f != null) {
             return f;
         }
         var window = Minecraft.getInstance().getWindow();
-        return KeyUtil.isKeyDown(window, Keys.LEFT_SHIFT) || KeyUtil.isKeyDown(window, Keys.RIGHT_SHIFT);
+        return key == KeyUtil.NONE || KeyUtil.isKeyDown(window, key)
+                || key == Keys.LEFT_SHIFT && KeyUtil.isKeyDown(window, Keys.RIGHT_SHIFT);
     }
 
     private static Result build(ItemStack stack, CustomData cd, boolean belowMax) {
@@ -203,11 +204,11 @@ public final class MissingEnchantsFeature {
     }
 
     /**
-     * Called from the tooltip mixin: {@code lines} unchanged, or while Shift is held a copy with the sections added.
+     * Called from the tooltip mixin: {@code lines} unchanged, or while the Show Key is held a copy with the sections added.
      */
     public static List<Component> append(ItemStack stack, List<Component> lines) {
         MissingEnchantsConfig cfg = MissingEnchantsConfig.getInstance();
-        if (!cfg.isEnabled() || stack == null || stack.isEmpty() || lines == null || lines.isEmpty() || !shiftDown()) {
+        if (!cfg.isEnabled() || stack == null || stack.isEmpty() || lines == null || lines.isEmpty() || !showKeyDown(cfg.getKeyCode())) {
             return lines;
         }
         if (data == null) {
