@@ -18,7 +18,8 @@ import java.util.stream.Stream;
 /**
  * The build's module check (gradle task modcheck; docs/MODULES.md). Reads modules/*.json and every compiled class's
  * constant pool and reports: descriptor problems, classes no module owns, and references from a module to one it does
- * not require. Warn-only, except for a module whose descriptor says "strict": true (exit 1).
+ * not require. Warn-only, except for a module whose descriptor says "strict": true, and for a mixin of a module left out
+ * of some jars that calls a module which stays (exit 1).
  * Run by the java source launcher: java -cp <classes>;<gson> ModCheck.java <modules dir> <resources dir> <report> <classes dir>...
  */
 public class ModCheck {
@@ -119,6 +120,23 @@ public class ModCheck {
             System.out.println("modcheck: " + (strict ? "ERROR " : "WARN ") + line + (strict ? "" : " (warn-only)"));
             report.append('\n').append(line).append('\n');
             pair.getValue().forEach((c, to) -> report.append("  ").append(c).append(" -> ").append(String.join(", ", to)).append('\n'));
+        }
+        // A jar without a removed module loses its mixins, so none of them may feed a module that stays.
+        for (Map.Entry<String, Set<String>> e : refs.entrySet()) {
+            String from = owner.get(e.getKey());
+            if (from == null || !e.getKey().contains("/mixin/") || set.get(from).omitFrom().isEmpty()) {
+                continue;
+            }
+            for (String ref : e.getValue()) {
+                String to = owner.get(ref);
+                if (to != null && !to.equals("core") && set.get(to).omitFrom().isEmpty()) {
+                    String line = e.getKey() + " (module " + from + ", left out of some jars) calls " + ref + " (module " + to
+                            + "): move that hook into a mixin of " + to;
+                    System.out.println("modcheck: ERROR " + line);
+                    report.append("ERROR ").append(line).append('\n');
+                    fail = true;
+                }
+            }
         }
         Path out = Path.of(args[2]);
         Files.createDirectories(out.getParent());

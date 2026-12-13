@@ -11,18 +11,18 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Highlight Selected Loadout: in Hypixel's "(N/M) Loadouts" menu the loadout he has on gets a green slot background and
- * border behind the item (drawn from {@code miningqol/mixin/CommissionMenuSlotMixin}). Draw-only: no click, no packet.
+ * border behind the item (drawn from {@code loadoutkeybinds/mixin/LoadoutSlotMixin}). Draw-only: no click, no packet.
  *
- * <p>It is on when a slot's lore says so ("Selected", "Equipped", ... a whole line, never "Click to equip"); else by the
- * last "You equipped Loadout N!" chat line, placed on its page (twelve a page, {@link LoadoutKeybindsFeature#LOADOUT_SLOTS}
- * order). A renamed loadout is announced by name and matched to the slot with that item name, else nothing is
- * highlighted. The chat lines are anchored, so a player's message cannot set them.
+ * <p>Hypixel marks the loadout he has on by leaving "Left-click to equip!" off its lore: a saved loadout ("Right-click to
+ * edit") without it is on. Two saved loadouts with the same gear both lose the line; the last "You equipped Loadout N!"
+ * chat line picks between them. With no saved-loadout lore on the page the chat line alone decides, placed on its page
+ * (twelve a page, {@link LoadoutKeybindsFeature#LOADOUT_SLOTS} order); a renamed loadout is announced by name and
+ * matched to the slot with that item name. The chat lines are anchored, so a player's message cannot set them.
  */
 public final class LoadoutHighlight {
 
@@ -34,9 +34,6 @@ public final class LoadoutHighlight {
     /** A renamed loadout's line: "You equipped Dwarven Coms!" (anchored and bounded like the numbered one). */
     private static final Pattern EQUIPPED_NAMED = Pattern.compile("^You equipped (.{1,32})!$");
     private static final Logger LOGGER = ModLog.get("killer560smod-loadoutkeybinds");
-    private static final Set<String> SELECTED_LINES = Set.of("selected", "equipped", "active", "currently selected",
-            "currently equipped", "currently active", "this loadout is selected", "this loadout is equipped",
-            "this loadout is active", "you are using this loadout");
 
     /** The loadout number Hypixel last said he equipped, or 0. */
     private static volatile int lastEquipped = 0;
@@ -72,18 +69,23 @@ public final class LoadoutHighlight {
         equipVersion++;
     }
 
-    /** Whether lore lines (codes stripped) mark this loadout as the one on (also the testkit's hook). */
-    public static boolean selected(List<String> lore) {
-        for (String raw : lore) {
-            String l = raw.trim().toLowerCase(Locale.ROOT).replaceAll("[!.]+$", "").trim();
-            if (l.contains("click to equip")) {
-                continue;
-            }
-            if (SELECTED_LINES.contains(l) || l.contains("click to unequip")) {
+    /** Whether lore lines (codes stripped) are a saved loadout's, and whether it is the one on (also the testkit's hook). */
+    private static boolean saved(List<String> lore) {
+        for (String l : lore) {
+            if (l.toLowerCase(Locale.ROOT).contains("right-click to edit")) {
                 return true;
             }
         }
         return false;
+    }
+
+    public static boolean selected(List<String> lore) {
+        for (String l : lore) {
+            if (l.toLowerCase(Locale.ROOT).contains("click to equip")) {
+                return false;
+            }
+        }
+        return saved(lore);
     }
 
     /** The menu slot index of the loadout that is on in {@code screen}, or -1. */
@@ -112,43 +114,50 @@ public final class LoadoutHighlight {
         }
         cachedScreen = screen;
         cachedFor = equipVersion;
+        int said = chatSlot(slots, Integer.parseInt(title.group(1)));
         int found = -1;
+        boolean anySaved = false;
         for (int i = 0; i < LoadoutKeybindsFeature.LOADOUT_SLOTS.length; i++) {
             int s = LoadoutKeybindsFeature.LOADOUT_SLOTS[i];
             ItemStack stack = s < slots.size() ? slots.get(s).getItem() : ItemStack.EMPTY;
             cachedStacks[i] = stack;
-            if (found < 0 && !stack.isEmpty()) {
-                List<String> lore = DungeonChestValuer.cleanLore(stack);
-                if (!loreLogged) {
-                    loreLogged = true;
-                    LOGGER.info("[LoadoutHighlight] first loadout slot lore read: slot {} \"{}\" {}", s,
-                            DungeonChestValuer.strip(stack.getHoverName().getString()), lore);
-                }
-                if (selected(lore)) {
-                    found = s;
-                }
+            if (stack.isEmpty()) {
+                continue;
+            }
+            List<String> lore = DungeonChestValuer.cleanLore(stack);
+            if (!loreLogged) {
+                loreLogged = true;
+                LOGGER.info("[LoadoutHighlight] first loadout slot lore read: slot {} \"{}\" {}", s,
+                        DungeonChestValuer.strip(stack.getHoverName().getString()), lore);
+            }
+            anySaved |= saved(lore);
+            if (selected(lore) && (found < 0 || s == said)) {
+                found = s;
             }
         }
+        cachedSlot = anySaved ? found : said;
+        return cachedSlot;
+    }
+
+    /** The slot the last "You equipped ...!" line names on this page, or -1. */
+    private static int chatSlot(List<Slot> slots, int page) {
         String name = lastName;
-        if (found < 0 && name != null) {
+        if (name != null) {
             for (int s : LoadoutKeybindsFeature.LOADOUT_SLOTS) {
                 if (s < slots.size() && name.equals(DungeonChestValuer.strip(slots.get(s).getItem().getHoverName().getString()).trim())) {
-                    found = s;
-                    break;
+                    return s;
                 }
             }
-        } else if (found < 0 && lastEquipped > 0) {
-            int page = Integer.parseInt(title.group(1));
-            int i = lastEquipped - 1 - (page - 1) * LoadoutKeybindsFeature.LOADOUT_SLOTS.length;
-            if (i >= 0 && i < LoadoutKeybindsFeature.LOADOUT_SLOTS.length) {
-                int s = LoadoutKeybindsFeature.LOADOUT_SLOTS[i];
-                if (s < slots.size() && !slots.get(s).getItem().isEmpty()) {
-                    found = s;
-                }
+            return -1;
+        }
+        int i = lastEquipped - 1 - (page - 1) * LoadoutKeybindsFeature.LOADOUT_SLOTS.length;
+        if (lastEquipped > 0 && i >= 0 && i < LoadoutKeybindsFeature.LOADOUT_SLOTS.length) {
+            int s = LoadoutKeybindsFeature.LOADOUT_SLOTS[i];
+            if (s < slots.size() && !slots.get(s).getItem().isEmpty()) {
+                return s;
             }
         }
-        cachedSlot = found;
-        return found;
+        return -1;
     }
 
     public static void drawSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {

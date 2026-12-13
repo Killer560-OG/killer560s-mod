@@ -36,6 +36,8 @@ Every jar is now an assembled one. After the normal compile and the jar task's o
   that do not exist, and every reference from a module to one it does not require (from the constant pools). Warn-only,
   one summary line per module pair, except for a module whose descriptor says `"strict": true`: that fails the build.
   Core may name the `always` libraries; every other core reference into a module sits behind `Modules.installed`.
+  It also fails the build when a mixin of a module with `omitFrom` calls a module that stays: a jar without the
+  first loses that hook, so it goes in a mixin of the module it serves.
 - the split and the assembler (`modules/pack/ModulePack`, run inside the jar task): the jar is cut into
   `build/modules/<mc>-<variant>/<id>.zip` plus `catalog.json` (each module's descriptor fields, its mixin configs, zip
   size and sha256, and a content hash), then put back together from those zips. Entries move as stored bytes
@@ -526,7 +528,7 @@ account list and the leap map read them); `ProfileViewerConfig` was there alread
 `autoanvil` (card cheat build only), `chestvalue`, `craftcost`, `gyrooverlay`, `hideeffects`, `itemalerts`,
 `missingenchants`, `revertmasterstars`, `tooltipscroll`, `slottext` and `compactorpreview`, all `requires core, legacy`.
 Those with a `register()` run at their old place in the boot. Inventory Theme's potion-panel mixin asks
-`Modules.installed("hideeffects")`, the commission-menu slot mixin asks it for `compactorpreview`, and Slot Text adds its
+`Modules.installed("hideeffects")`, the compactor menu's slot colors come from its own mixin, and Slot Text adds its
 per-kind hover texts itself. Testkit 1210-modules-items.
 
 ## Chat leftovers, Mod User Tag and Items part 2 (ms1210-chatrest)

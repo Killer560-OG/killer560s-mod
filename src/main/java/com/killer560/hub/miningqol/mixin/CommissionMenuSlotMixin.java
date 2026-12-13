@@ -20,13 +20,8 @@ public abstract class CommissionMenuSlotMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/inventory/Slot;isFake()Z"), require = 0)
     private void killer560smod$commissionSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY,
                                               CallbackInfo ci) {
-        AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
         if (com.killer560.hub.util.RemoveFor20.ACTIVE) {
-            CommissionMenuHighlight.drawSlot(graphics, screen, slot);
-        }
-        com.killer560.hub.loadoutkeybinds.LoadoutHighlight.drawSlot(graphics, screen, slot);
-        if (com.killer560.hub.modules.Modules.installed("compactorpreview")) {
-            com.killer560.hub.compactorpreview.CompactorMenuHighlight.drawSlot(graphics, screen, slot);
+            CommissionMenuHighlight.drawSlot(graphics, (AbstractContainerScreen<?>) (Object) this, slot);
         }
     }
 }
