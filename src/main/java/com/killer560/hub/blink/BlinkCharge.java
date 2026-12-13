@@ -629,6 +629,21 @@ public final class BlinkCharge {
      * with that look instead. True when the move was re-sent (the original is not to be sent).
      */
     static boolean carryOwedLook(Connection c, Packet<?> packet, ChannelFutureListener listener, boolean flush) {
+        if (packet instanceof ServerboundUseItemPacket) {
+            useUnmoved = true;
+        } else if (packet instanceof ServerboundClientTickEndPacket) {
+            // A use whose look a banked tick already "sent" gets no move from vanilla: report it before the tick-end,
+            // or the server still has the old look there (BadPacketsJ: a chest click, a still wait, then the warp).
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (rotationOwed && useUnmoved && !movedThisTick && stash == null && player != null) {
+                rotationOwed = false;
+                c.send(new ServerboundMovePlayerPacket.Rot(owedYaw, owedPitch, player.onGround(),
+                        player.horizontalCollision));
+            }
+            useUnmoved = movedThisTick = false;
+        } else if (packet instanceof ServerboundMovePlayerPacket) {
+            movedThisTick = true;
+        }
         if (rotationOwed && packet instanceof ServerboundMovePlayerPacket move) {
             // A banked tick took a turn of the camera with it (its move was not sent), and vanilla, having "sent" it,
             // will not report that look again until he turns once more. The next move that goes out carries it, or
@@ -1550,6 +1565,8 @@ public final class BlinkCharge {
 
     /** A banked tick's move carried a new look that has not reached the server yet; the next move sent carries it. */
     private static volatile boolean rotationOwed;
+    private static boolean useUnmoved;
+    private static boolean movedThisTick;
     private static float owedYaw;
     private static float owedPitch;
     private static long rotationsCarried;
@@ -2298,13 +2315,18 @@ public final class BlinkCharge {
     /** One whole client tick by hand: {@code first} (its use), his movement tick and its move, the tick-end. */
     private static void runTick(Runnable first, LocalPlayer player, Connection c) {
         passing = true;
+        long moves = movesOnWire;
         try {
             first.run();
             player.setOldPosAndRot();
             player.tickCount++;
             player.tick();
             com.killer560.hub.compat.McCompat.sendPlayerChanges(player);
-            reportLookOnWire(player, c);
+            // Never a second flying packet in one tick (TickTimer): a move that went may differ from his yaw only by
+            // PlaceRotationGuard's nudge, and re-reporting it also repeats a look next tick (AimDuplicateLook).
+            if (movesOnWire == moves) {
+                reportLookOnWire(player, c);
+            }
             player.connection.send(ServerboundClientTickEndPacket.INSTANCE); // through the send taps, as vanilla sends it
         } finally {
             passing = false;
@@ -2314,6 +2336,7 @@ public final class BlinkCharge {
     /** The look of the last move with a rotation that really went on the wire ({@link #onWire}); NaN before one. */
     private static volatile float wireYaw = Float.NaN;
     private static volatile float wirePitch = Float.NaN;
+    private static volatile long movesOnWire;
     /** Spent ticks whose move had to be sent by {@link #reportLookOnWire} (vanilla thought the look already sent). */
     private static long spentLooksReported;
 
@@ -2321,6 +2344,7 @@ public final class BlinkCharge {
      *  head and only gets here when it is really let go. Any thread. */
     public static void onWire(Packet<?> packet) {
         if (packet instanceof ServerboundMovePlayerPacket move) {
+            movesOnWire++;
             if (move.hasRotation()) {
                 wireYaw = move.getYRot(0f);
                 wirePitch = move.getXRot(0f);
