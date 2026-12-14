@@ -8,12 +8,12 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.ContainerInput;
 
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Loadout GUI keybind navigation: in Hypixel's "(N/M) Loadout" menu (up to 12 loadout slots a page) number-row keys and
  * the left/right arrows click the slots and page arrows with a container click, like {@code AutoLeapFeature}/{@code SlotBinds}.
+ * Wardrobe Keybinds is the same code on the "Wardrobe (N/M)" menu ({@link KeyMenu}).
  */
 public final class LoadoutKeybindsFeature {
 
@@ -42,15 +42,19 @@ public final class LoadoutKeybindsFeature {
         LoadoutHighlight.register();
     }
 
-    /** True for Hypixel's "(N/M) Loadout" menu - the one screen any of this feature's clicks go to. */
+    /** True for Hypixel's "(N/M) Loadout" menu. */
     static boolean isLoadoutScreen(Screen screen) {
+        return isMenu(screen, KeyMenu.LOADOUT);
+    }
+
+    static boolean isMenu(Screen screen, KeyMenu menu) {
         return screen instanceof AbstractContainerScreen<?> container
-                && LOADOUT_TITLE.matcher(container.getTitle().getString()).find();
+                && menu.title.matcher(container.getTitle().getString()).find();
     }
 
     private static void onScreenInit(Minecraft client, Screen screen, int scaledWidth, int scaledHeight) {
-        if (!LoadoutKeybindsConfig.getInstance().isEnabled()
-                || !(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+        if (!(screen instanceof AbstractContainerScreen<?> containerScreen)
+                || !LoadoutKeybindsConfig.getInstance().isEnabled() && !WardrobeKeybindsConfig.getInstance().isEnabled()) {
             return;
         }
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> !press(client, containerScreen, com.killer560.hub.compat.McInput.key(event)));
@@ -59,18 +63,27 @@ public final class LoadoutKeybindsFeature {
                 !press(client, containerScreen, com.killer560.hub.util.KeyUtil.codeForMouseButton(com.killer560.hub.compat.McInput.button(event))));
     }
 
-    /** Clicks the loadout or page arrow bound to {@code code} (a key or a KeyUtil mouse code); true if it did. */
     private static boolean press(Minecraft client, AbstractContainerScreen<?> containerScreen, int code) {
+        for (KeyMenu menu : KeyMenu.values()) {
+            if (menu.config().isEnabled() && press(client, containerScreen, code, menu)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Clicks the slot or page arrow bound to {@code code} (a key or a KeyUtil mouse code); true if the key was used. */
+    private static boolean press(Minecraft client, AbstractContainerScreen<?> containerScreen, int code, KeyMenu menu) {
         if (code == -1 || client.gameMode == null || client.player == null) {
             return false;
         }
-        LoadoutKeybindsConfig cfg = LoadoutKeybindsConfig.getInstance();
+        KeyMenuConfig cfg = menu.config();
         // Which bind this is comes first (a few int compares); the title regex runs only for a bound key.
         boolean next = code == cfg.getNextPageKey();
         boolean previous = !next && code == cfg.getPreviousPageKey();
         int keyIndex = -1;
         if (!next && !previous) {
-            for (int i = 0; i < LOADOUT_SLOTS.length; i++) {
+            for (int i = 0; i < cfg.slotCount(); i++) {
                 if (cfg.getSlotKey(i) == code) {
                     keyIndex = i;
                     break;
@@ -80,29 +93,34 @@ public final class LoadoutKeybindsFeature {
                 return false;
             }
         }
-        Matcher matcher = LOADOUT_TITLE.matcher(containerScreen.getTitle().getString());
-        if (!matcher.find()) {
+        int[] page = menu.page(containerScreen.getTitle().getString());
+        if (page == null) {
             return false;
         }
-        int current = Integer.parseInt(matcher.group(1));
-        int total = Integer.parseInt(matcher.group(2));
         int slot;
         if (next) {
-            if (current >= total) {
+            if (page[0] >= page[1]) {
                 return false;
             }
-            slot = NEXT_PAGE_SLOT;
+            slot = menu.nextSlot;
         } else if (previous) {
-            if (current <= 1) {
+            if (page[0] <= 1) {
                 return false;
             }
-            slot = PREVIOUS_PAGE_SLOT;
+            slot = menu.previousSlot;
         } else {
-            slot = LOADOUT_SLOTS[keyIndex];
+            slot = menu.slots[keyIndex];
         }
         if (LoadoutSwapper.isBusy()) {
-            // An "Open, Swap, Close" is driving this menu: swallow his bound key rather than send a second click.
+            // An "Open, Swap, Close" or a pending auto close owns this menu: swallow the key, no second click.
             return true;
+        }
+        if (menu == KeyMenu.WARDROBE && keyIndex >= 0
+                && KeyMenu.dye(containerScreen.getMenu().getSlot(slot).getItem()) != KeyMenu.Dye.READY) {
+            return true; // empty, locked or already on: the key is used up, nothing is clicked
+        }
+        if (keyIndex >= 0 && cfg.isAutoClose()) {
+            LoadoutSwapper.awaitConfirm(menu, keyIndex);
         }
         client.gameMode.handleContainerInput(containerScreen.getMenu().containerId, slot, 0,
                 ContainerInput.PICKUP, client.player);

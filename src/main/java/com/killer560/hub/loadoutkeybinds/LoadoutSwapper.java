@@ -1,6 +1,7 @@
 package com.killer560.hub.loadoutkeybinds;
 
 import com.killer560.hub.util.mixin.KeyMappingKeyAccessor;
+import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.compat.McCompat;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
@@ -17,11 +18,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.item.ItemStack;
 import org.slf4j.Logger;
 
 /**
- * A slot key set to "Open, Swap, Close": pressed with no screen open, it sends {@code /loadouts}, waits for the
- * "(N/M) Loadout" menu, clicks that slot's loadout, and closes the menu.
+ * A slot key set to "Open, Swap, Close": pressed with no screen open, it sends {@code /loadouts} (or {@code /wardrobe},
+ * see {@link KeyMenu}), waits for that menu, clicks that slot, and closes the menu. Auto Close On Change reuses the
+ * close step after an in-menu key: it waits for the server to show the swap, then closes.
  * <p>
  * The {@code /loadouts} is his own key press, so it only tells {@link ActionGate} it happened ({@link ActionGate#noteCommand}).
  * The click and the close are automation, each through {@link ActionGate#tryAct}, so one per tick and never on another
@@ -40,18 +43,20 @@ public final class LoadoutSwapper {
     private static final long STEP_TIMEOUT_MS = 3_000L;
     private static final int PLAYER_INVENTORY_SLOTS = 36;
 
-    private enum Stage { IDLE, AWAIT_MENU, CLICK, CLOSE }
+    private enum Stage { IDLE, AWAIT_MENU, CLICK, CONFIRM, CLOSE }
 
     private static Stage stage = Stage.IDLE;
+    private static KeyMenu menu = KeyMenu.LOADOUT;
+    private static int equipsBefore;
     private static int slotIndex = -1;
     private static long phaseStartedMs = 0L;
     private static long startedMs = 0L;
     private static long clickTick = -1L;
     private static Object lastLevel = null;
-    /** The /loadouts page a page-arrow click left, until the next page's screen replaces it. */
+    /** The menu page a page-arrow click left, until the next page's screen replaces it. */
     private static Screen turnedFrom;
-    private static boolean[] wasDown = new boolean[12];
-    private static boolean openWasDown;
+    private static final boolean[][] wasDown = new boolean[KeyMenu.values().length][12];
+    private static final boolean[] openWasDown = new boolean[KeyMenu.values().length];
     /** Test hook (docs/TESTING-HOOKS.md): stands in for the Open Loadouts key being held. Null in play. */
     public static volatile Boolean openKeyHeldForTest;
 
@@ -68,7 +73,7 @@ public final class LoadoutSwapper {
      *  Sorter calls it. False, with nothing sent, while a swap runs, a menu is open or {@code number} is out of range. */
     public static boolean requestLoadout(Minecraft client, int number) {
         lastSwapped = false;
-        return request(client, number - 1);
+        return request(client, KeyMenu.LOADOUT, number - 1);
     }
 
     /** True when the last swap got as far as clicking the loadout and closing the menu. */
@@ -83,7 +88,7 @@ public final class LoadoutSwapper {
         }
         Screen screen = McCompat.screen(client);
         finish("cancelled by the caller");
-        if (LoadoutKeybindsFeature.isLoadoutScreen(screen)) {
+        if (LoadoutKeybindsFeature.isMenu(screen, menu)) {
             screen.onClose();
         }
     }
@@ -112,52 +117,56 @@ public final class LoadoutSwapper {
         switch (stage) {
             case AWAIT_MENU -> awaitMenu(client, now);
             case CLICK -> click(client, player, now);
+            case CONFIRM -> confirm(client, now);
             case CLOSE -> close(client, now);
             default -> finish("unreachable");
         }
     }
 
-    /** Edge-detects every "Open, Swap, Close" key, only while no screen is open. */
+    /** Edge-detects every "Open, Swap, Close" and Open key, only while no screen is open. */
     private static void pollKeys(Minecraft client) {
-        LoadoutKeybindsConfig cfg = LoadoutKeybindsConfig.getInstance();
-        boolean live = cfg.isEnabled() && client.player != null && client.getWindow() != null;
         boolean noScreen = McCompat.screen(client) == null;
-        for (int i = 0; i < wasDown.length; i++) {
-            int key = cfg.getSlotKey(i);
-            boolean osc = live && cfg.getSlotMode(i) == LoadoutKeybindsConfig.Mode.OPEN_SWAP_CLOSE && key != KeyUtil.NONE;
-            boolean down = osc && KeyUtil.isBindDown(client.getWindow(), key);
-            // The key is the loadout's: eat vanilla's queued clicks for it (a hotbar slot) at START_CLIENT_TICK, before
-            // handleKeybinds reads them; a click found here is a press too.
-            boolean clicked = osc && noScreen && consumeVanillaClicks(client, key);
-            // Under a screen the state is tracked but never acted on, so a key held as the screen closes is not a press.
-            if (((down && !wasDown[i]) || clicked) && noScreen && stage == Stage.IDLE) {
-                request(client, i);
+        for (KeyMenu m : KeyMenu.values()) {
+            KeyMenuConfig cfg = m.config();
+            boolean live = cfg.isEnabled() && client.player != null && client.getWindow() != null;
+            boolean[] down = wasDown[m.ordinal()];
+            for (int i = 0; i < cfg.slotCount(); i++) {
+                int key = cfg.getSlotKey(i);
+                boolean osc = live && cfg.getSlotMode(i) == LoadoutKeybindsConfig.Mode.OPEN_SWAP_CLOSE && key != KeyUtil.NONE;
+                boolean held = osc && KeyUtil.isBindDown(client.getWindow(), key);
+                // The key is the menu's: eat vanilla's queued clicks for it (a hotbar slot) at START_CLIENT_TICK, before
+                // handleKeybinds reads them; a click found here is a press too.
+                boolean clicked = osc && noScreen && consumeVanillaClicks(client, key);
+                // Under a screen the state is tracked but never acted on, so a key held as the screen closes is not a press.
+                if (((held && !down[i]) || clicked) && noScreen && stage == Stage.IDLE) {
+                    request(client, m, i);
+                }
+                down[i] = held;
             }
-            wasDown[i] = down;
+            // The Open key: just the command, from any no-screen moment.
+            int openKey = cfg.getOpenKey();
+            boolean openLive = live && openKey != KeyUtil.NONE;
+            Boolean forced = m == KeyMenu.LOADOUT ? openKeyHeldForTest : null;
+            boolean openDown = openLive && (forced != null ? forced : KeyUtil.isBindDown(client.getWindow(), openKey));
+            boolean openClicked = openLive && noScreen && consumeVanillaClicks(client, openKey);
+            if (((openDown && !openWasDown[m.ordinal()]) || openClicked) && noScreen && stage == Stage.IDLE) {
+                open(client, m);
+            }
+            openWasDown[m.ordinal()] = openDown;
         }
-        // The Open Loadouts key: just /loadouts, from any no-screen moment.
-        int openKey = cfg.getOpenKey();
-        boolean openLive = live && openKey != KeyUtil.NONE;
-        Boolean forced = openKeyHeldForTest;
-        boolean openDown = openLive && (forced != null ? forced : KeyUtil.isBindDown(client.getWindow(), openKey));
-        boolean openClicked = openLive && noScreen && consumeVanillaClicks(client, openKey);
-        if (((openDown && !openWasDown) || openClicked) && noScreen && stage == Stage.IDLE) {
-            openLoadouts(client);
-        }
-        openWasDown = openDown;
     }
 
-    /** Sends /loadouts for the Open Loadouts key. False, with nothing sent, while a menu is open or there is no player. */
-    static boolean openLoadouts(Minecraft client) {
+    /** Sends the menu's command for its Open key. False, with nothing sent, while a menu is open or there is no player. */
+    private static boolean open(Minecraft client, KeyMenu m) {
         LocalPlayer player = client.player;
         if (player == null || ActionGate.containerScreenOpen(client) || player.containerMenu != player.inventoryMenu) {
             return false;
         }
-        if (!ServerCommands.toServer("loadouts")) {
+        if (!ServerCommands.toServer(m.command)) {
             return false;
         }
         ActionGate.noteCommand(ActionGate.Actor.LOADOUT_SWAP_CMD);
-        LOGGER.info("[LoadoutKeybinds] Open Loadouts key: /loadouts sent.");
+        LOGGER.info("[{}] Open key: /{} sent.", m.feature, m.command);
         return true;
     }
 
@@ -181,8 +190,8 @@ public final class LoadoutSwapper {
         return any;
     }
 
-    /** Starts a swap to loadout {@code index + 1} (index 0-11 is page 1). False, with nothing sent, while one is running or a menu is open. */
-    static boolean request(Minecraft client, int index) {
+    /** Starts a swap to slot {@code index + 1} (under a page's worth is page 1). False, with nothing sent, while one is running or a menu is open. */
+    private static boolean request(Minecraft client, KeyMenu m, int index) {
         LocalPlayer player = client.player;
         if (stage != Stage.IDLE || player == null || index < 0 || index >= LoadoutKeybindsFeature.MAX_LOADOUT) {
             return false;
@@ -190,57 +199,95 @@ public final class LoadoutSwapper {
         if (ActionGate.containerScreenOpen(client) || player.containerMenu != player.inventoryMenu) {
             return false;
         }
-        if (!ServerCommands.toServer("loadouts")) {
+        if (!ServerCommands.toServer(m.command)) {
             return false;
         }
         ActionGate.noteCommand(ActionGate.Actor.LOADOUT_SWAP_CMD);
+        begin(m, index, Stage.AWAIT_MENU);
+        LOGGER.info("[{}] slot {}: /{} sent.", m.feature, index + 1, m.command);
+        return true;
+    }
+
+    /** Auto Close On Change, called just before an in-menu key clicks slot {@code index} of the page shown. */
+    static void awaitConfirm(KeyMenu m, int index) {
+        equipsBefore = LoadoutHighlight.equipVersion();
+        begin(m, index, Stage.CONFIRM);
+    }
+
+    private static void begin(KeyMenu m, int index, Stage first) {
+        menu = m;
         slotIndex = index;
         startedMs = System.currentTimeMillis();
         phaseStartedMs = startedMs;
         clickTick = -1L;
         turnedFrom = null;
-        stage = Stage.AWAIT_MENU;
-        LOGGER.info("[LoadoutKeybinds] slot {}: /loadouts sent.", index + 1);
-        return true;
+        stage = first;
     }
 
-    /** The loadout menu on screen with its items in, or null. Any other screen (another menu, chat) is never ours. */
-    private static AbstractContainerScreen<?> loadoutScreen(Minecraft client) {
+    /** Waits for the server to show the swap: the wardrobe dye reads equipped; a loadout's equip line or lore. */
+    private static void confirm(Minecraft client, long now) {
         Screen screen = McCompat.screen(client);
-        if (!LoadoutKeybindsFeature.isLoadoutScreen(screen)) {
+        if (!LoadoutKeybindsFeature.isMenu(screen, menu)) {
+            finish("menu already gone");
+            return;
+        }
+        if (now - phaseStartedMs > STEP_TIMEOUT_MS) {
+            finish("swap never confirmed, menu left open");
+            return;
+        }
+        ItemStack stack = ((AbstractContainerScreen<?>) screen).getMenu().getSlot(menu.slots[slotIndex]).getItem();
+        boolean done = menu == KeyMenu.WARDROBE ? KeyMenu.dye(stack) == KeyMenu.Dye.EQUIPPED
+                : LoadoutHighlight.equipVersion() != equipsBefore
+                || !stack.isEmpty() && LoadoutHighlight.selected(DungeonChestValuer.cleanLore(stack));
+        if (done) {
+            closeNext(now);
+        }
+    }
+
+    /** The close goes on a later tick than this one. */
+    private static void closeNext(long now) {
+        stage = Stage.CLOSE;
+        clickTick = ActionGate.currentTick();
+        phaseStartedMs = now;
+    }
+
+    /** The wanted menu on screen with its items in, or null. Any other screen (another menu, chat) is never ours. */
+    private static AbstractContainerScreen<?> menuScreen(Minecraft client) {
+        Screen screen = McCompat.screen(client);
+        if (!LoadoutKeybindsFeature.isMenu(screen, menu)) {
             return null;
         }
         AbstractContainerScreen<?> container = (AbstractContainerScreen<?>) screen;
         return hasItems(container.getMenu()) ? container : null;
     }
 
-    private static boolean hasItems(AbstractContainerMenu menu) {
-        int containerSlots = Math.max(0, menu.slots.size() - PLAYER_INVENTORY_SLOTS);
-        return menu.slots.stream().limit(containerSlots).anyMatch(slot -> !slot.getItem().isEmpty());
+    private static boolean hasItems(AbstractContainerMenu container) {
+        int containerSlots = Math.max(0, container.slots.size() - PLAYER_INVENTORY_SLOTS);
+        return container.slots.stream().limit(containerSlots).anyMatch(slot -> !slot.getItem().isEmpty());
     }
 
     private static void awaitMenu(Minecraft client, long now) {
-        if (loadoutScreen(client) != null) {
-            LOGGER.info("[LoadoutKeybinds] slot {}: menu open {}ms after /loadouts.", slotIndex + 1, now - startedMs);
+        if (menuScreen(client) != null) {
+            LOGGER.info("[{}] slot {}: menu open {}ms after /{}.", menu.feature, slotIndex + 1, now - startedMs, menu.command);
             stage = Stage.CLICK;
             phaseStartedMs = now;
             return;
         }
         if (now - phaseStartedMs > OPEN_TIMEOUT_MS) {
-            ModChat.send(CHAT, ModChat.bad("The Loadout menu didn't open, so slot " + (slotIndex + 1)
+            ModChat.send(menu.feature, ModChat.bad("The " + menu.menuName + " menu didn't open, so slot " + (slotIndex + 1)
                     + " wasn't swapped to (timed out)."));
             finish("menu never opened");
         }
     }
 
     private static void click(Minecraft client, LocalPlayer player, long now) {
-        AbstractContainerScreen<?> screen = loadoutScreen(client);
-        if (screen == null && turnedFrom != null && LoadoutKeybindsFeature.isLoadoutScreen(McCompat.screen(client))
+        AbstractContainerScreen<?> screen = menuScreen(client);
+        if (screen == null && turnedFrom != null && LoadoutKeybindsFeature.isMenu(McCompat.screen(client), menu)
                 && now - phaseStartedMs <= STEP_TIMEOUT_MS) {
             return; // the next page is up, its items not yet
         }
         if (screen == null) {
-            // Closed, or replaced by something that is not the loadout menu: nothing of ours left to click or close.
+            // Closed, or replaced by something that is not our menu: nothing of ours left to click or close.
             finish("menu went away before the click");
             return;
         }
@@ -251,41 +298,48 @@ public final class LoadoutSwapper {
         if (screen == turnedFrom) {
             return;
         }
-        java.util.regex.Matcher page = LoadoutKeybindsFeature.LOADOUT_TITLE.matcher(screen.getTitle().getString());
-        boolean found = page.find(); // isLoadoutScreen matched it, so this holds
-        int at = found ? Integer.parseInt(page.group(1)) : 1;
-        int of = found ? Integer.parseInt(page.group(2)) : 1;
-        int want = slotIndex / LoadoutKeybindsFeature.LOADOUT_SLOTS.length + 1;
-        if (want > of) {
-            ModChat.send(CHAT, ModChat.bad("Loadout " + (slotIndex + 1) + " isn't there: /loadouts has " + of + " page(s)."));
+        int[] page = menu.page(screen.getTitle().getString()); // isMenu matched it, so not null
+        int want = slotIndex / menu.slots.length + 1;
+        if (want > page[1]) {
+            ModChat.send(menu.feature, ModChat.bad(menu.noun + " " + (slotIndex + 1) + " isn't there: /" + menu.command
+                    + " has " + page[1] + " page(s)."));
             screen.onClose();
             finish("no page " + want);
             return;
         }
+        int at = page[0];
+        int slot = at == want ? menu.slots[slotIndex % menu.slots.length] : at < want ? menu.nextSlot : menu.previousSlot;
+        if (at == want && menu == KeyMenu.WARDROBE) {
+            KeyMenu.Dye dye = KeyMenu.dye(screen.getMenu().getSlot(slot).getItem());
+            if (dye != KeyMenu.Dye.READY) {
+                // Never clicked: clicking the set that is on would take it off. Just close what was opened.
+                if (dye == KeyMenu.Dye.UNUSABLE) {
+                    ModChat.send(menu.feature, ModChat.bad(menu.noun + " " + (slotIndex + 1) + " is empty or locked."));
+                }
+                closeNext(now);
+                return;
+            }
+        }
         if (!ActionGate.tryAct(ActionGate.Actor.LOADOUT_SWAP_MENU, screen)) {
             return;
         }
-        int slot = at == want ? LoadoutKeybindsFeature.LOADOUT_SLOTS[slotIndex % LoadoutKeybindsFeature.LOADOUT_SLOTS.length]
-                : at < want ? LoadoutKeybindsFeature.NEXT_PAGE_SLOT : LoadoutKeybindsFeature.PREVIOUS_PAGE_SLOT;
         // The page as it is now: after this click the clicked loadout sits on the cursor, which the cache does not take.
-        if (com.killer560.hub.modules.Modules.installed("invsort")) com.killer560.hub.invsort.InvSortLoadoutCache.tick(client);
+        if (menu == KeyMenu.LOADOUT && com.killer560.hub.modules.Modules.installed("invsort")) com.killer560.hub.invsort.InvSortLoadoutCache.tick(client);
         client.gameMode.handleContainerInput(screen.getMenu().containerId, slot, 0, ContainerInput.PICKUP, player);
         if (at != want) {
             turnedFrom = screen;
             phaseStartedMs = now;
-            LOGGER.info("[LoadoutKeybinds] slot {}: page {} -> {} (menu slot {}).", slotIndex + 1, at, want, slot);
+            LOGGER.info("[{}] slot {}: page {} -> {} (menu slot {}).", menu.feature, slotIndex + 1, at, want, slot);
             return;
         }
-        clickTick = ActionGate.currentTick();
-        stage = Stage.CLOSE;
-        phaseStartedMs = now;
-        LOGGER.info("[LoadoutKeybinds] slot {}: clicked menu slot {} {}ms after /loadouts.", slotIndex + 1, slot,
-                now - startedMs);
+        closeNext(now);
+        LOGGER.info("[{}] slot {}: clicked menu slot {} {}ms after /{}.", menu.feature, slotIndex + 1, slot,
+                now - startedMs, menu.command);
     }
 
     private static void close(Minecraft client, long now) {
         Screen screen = McCompat.screen(client);
-        if (!LoadoutKeybindsFeature.isLoadoutScreen(screen)) {
+        if (!LoadoutKeybindsFeature.isMenu(screen, menu)) {
             // Hypixel closed it, or he opened something else: that is not ours to close.
             lastSwapped = true; // the loadout was clicked; Hypixel (or he) closed the menu first, so the swap happened
             finish("menu already gone");
@@ -306,7 +360,7 @@ public final class LoadoutSwapper {
 
     private static void finish(String why) {
         if (stage != Stage.IDLE) {
-            LOGGER.info("[LoadoutKeybinds] slot {}: finished ({}) after {}ms.", slotIndex + 1, why,
+            LOGGER.info("[{}] slot {}: finished ({}) after {}ms.", menu.feature, slotIndex + 1, why,
                     System.currentTimeMillis() - startedMs);
         }
         stage = Stage.IDLE;

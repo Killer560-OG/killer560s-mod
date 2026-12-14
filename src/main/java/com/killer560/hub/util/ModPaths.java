@@ -237,6 +237,7 @@ public final class ModPaths {
         t.put("ability", "skyblock/abilities");
         t.put("slotbinds", "skyblock/slotbinds");
         t.put("loadoutkeybinds", "skyblock/loadoutkeybinds");
+        t.put("wardrobekeybinds", "skyblock/wardrobekeybinds");
         t.put("maskinvincibility", "skyblock/maskinvincibility");
         t.put("autodebuff", "skyblock/autodebuff");
         t.put("autoclosechest", "skyblock/autoclosechest");

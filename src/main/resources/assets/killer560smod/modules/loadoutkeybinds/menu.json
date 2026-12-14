@@ -1,9 +1,35 @@
 {
  "blurbs": {
-  "LoadoutKeybindsTab": "Loadout screen keys."
+  "LoadoutKeybindsTab": "Loadout screen keys.",
+  "WardrobeKeybindsTab": "Wardrobe screen keys."
  },
  "tooltips": {
   "loadout keybinds": "Lets keys click loadout slots and change pages on the Loadout screen.",
-  "loadout keybinds/highlight selected loadout": "A green background on the loadout you have on in the Loadout menu."
+  "loadout keybinds/highlight selected loadout": "A green background on the loadout you have on in the Loadout menu.",
+  "loadout keybinds/auto close on change": "Closes the Loadout menu once a slot key's swap has gone through.",
+  "wardrobe keybinds": "Lets keys equip Wardrobe slots and change pages on the Wardrobe screen.",
+  "wardrobe keybinds/auto close on change": "Closes the Wardrobe once a slot key's set is on.",
+  "wardrobe keybinds/open wardrobe": "Runs /wardrobe: opens Hypixel's Wardrobe. Works whether or not Wardrobe Keybinds is on.",
+  "wardrobe keybinds/open wardrobe key": "A key (or mouse button) that runs /wardrobe from anywhere with no menu open. Needs Wardrobe Keybinds on. Esc while binding clears it.",
+  "wardrobe keybinds/next page": "Key that goes to the next Wardrobe page.",
+  "wardrobe keybinds/previous page": "Key that goes to the previous Wardrobe page.",
+  "wardrobe keybinds/slot 1": "Key that equips Wardrobe slot 1 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 1 mode": "What slot 1's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 1 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 2": "Key that equips Wardrobe slot 2 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 2 mode": "What slot 2's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 2 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 3": "Key that equips Wardrobe slot 3 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 3 mode": "What slot 3's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 3 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 4": "Key that equips Wardrobe slot 4 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 4 mode": "What slot 4's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 4 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 5": "Key that equips Wardrobe slot 5 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 5 mode": "What slot 5's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 5 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 6": "Key that equips Wardrobe slot 6 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 6 mode": "What slot 6's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 6 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 7": "Key that equips Wardrobe slot 7 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 7 mode": "What slot 7's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 7 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 8": "Key that equips Wardrobe slot 8 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 8 mode": "What slot 8's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 8 of page 1, then closes the menu.",
+  "wardrobe keybinds/slot 9": "Key that equips Wardrobe slot 9 of the page shown. An empty, locked or already equipped slot is never clicked.",
+  "wardrobe keybinds/slot 9 mode": "What slot 9's key does. Only In Menu: only while the Wardrobe is open. Open, Swap, Close: pressed anywhere (not while typing), it runs /wardrobe, equips slot 9 of page 1, then closes the menu."
  }
 }

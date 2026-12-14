@@ -64,6 +64,10 @@ public final class LoadoutHighlight {
         });
     }
 
+    static int equipVersion() {
+        return equipVersion;
+    }
+
     private static void setEquipped(int number, String name) {
         lastEquipped = number;
         lastName = name;

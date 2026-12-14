@@ -11,7 +11,9 @@
       "loadoutkeybinds"
     ],
     "classes": [
-      "gui/tab/LoadoutKeybindsTab"
+      "gui/tab/KeyMenuTab",
+      "gui/tab/LoadoutKeybindsTab",
+      "gui/tab/WardrobeKeybindsTab"
     ]
   },
   "assets": [

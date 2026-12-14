@@ -1,38 +1,16 @@
 package com.killer560.hub.loadoutkeybinds;
 
-import com.killer560.hub.util.Keys;
-
-import com.killer560.hub.util.ModPaths;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
+import com.killer560.hub.util.ModPaths;
+import com.google.gson.JsonObject;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-
-/** Persisted Loadout Keybinds settings, off by default; see {@link LoadoutKeybindsFeature}. */
-public final class LoadoutKeybindsConfig {
-
-    private static final Path CONFIG_PATH =
-            ModPaths.config("killer560smod-loadoutkeybinds.json");
+/** Persisted Loadout Keybinds settings; see {@link LoadoutKeybindsFeature}. */
+public final class LoadoutKeybindsConfig extends KeyMenuConfig {
 
     private static LoadoutKeybindsConfig instance;
 
-    private boolean enabled = false;
-    private int nextPageKey = Keys.RIGHT;
-    private int previousPageKey = Keys.LEFT;
-    /** A key that sends /loadouts from anywhere. -1 = unbound. */
-    private int openKey = -1;
     /** Highlight Selected Loadout. */
     private boolean highlightSelected = true;
-    // Default keys: 1-9, 0, minus, equals, left to right for slots 1-12.
-    private final int[] slotKeys = {
-            Keys.NUM_1, Keys.NUM_2, Keys.NUM_3, Keys.NUM_4,
-            Keys.NUM_5, Keys.NUM_6, Keys.NUM_7, Keys.NUM_8,
-            Keys.NUM_9, Keys.NUM_0, Keys.MINUS, Keys.EQUAL
-    };
 
     /** What each slot's key does; default {@link Mode#ONLY_IN_MENU}. */
     public enum Mode {
@@ -50,10 +28,8 @@ public final class LoadoutKeybindsConfig {
         }
     }
 
-    private final Mode[] slotModes = new Mode[12];
-
     private LoadoutKeybindsConfig() {
-        java.util.Arrays.fill(slotModes, Mode.ONLY_IN_MENU);
+        super(ModPaths.config("killer560smod-loadoutkeybinds.json"), 12);
     }
 
     public static LoadoutKeybindsConfig getInstance() {
@@ -64,95 +40,19 @@ public final class LoadoutKeybindsConfig {
     }
 
     public static void load() {
-        if (!Files.exists(CONFIG_PATH)) {
-            instance = new LoadoutKeybindsConfig();
-            return;
-        }
-        try {
-            String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
-            JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
-            LoadoutKeybindsConfig cfg = new LoadoutKeybindsConfig();
-            cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-            cfg.nextPageKey = ConfigJson.getInt(obj, "nextPageKey", Keys.RIGHT);
-            cfg.previousPageKey = ConfigJson.getInt(obj, "previousPageKey", Keys.LEFT);
-            cfg.openKey = ConfigJson.getInt(obj, "openKey", -1);
-            cfg.highlightSelected = ConfigJson.getBool(obj, "highlightSelected", true);
-            JsonArray arr = ConfigJson.getArray(obj, "slotKeys");
-            if (arr != null) {
-                for (int i = 0; i < cfg.slotKeys.length && i < arr.size(); i++) {
-                    try {
-                        cfg.slotKeys[i] = arr.get(i).getAsInt();
-                    } catch (Exception ignored) {
-                        // Malformed element: keep that slot's default key.
-                    }
-                }
-            }
-            JsonArray modes = ConfigJson.getArray(obj, "slotModes");
-            if (modes != null) {
-                for (int i = 0; i < cfg.slotModes.length && i < modes.size(); i++) {
-                    try {
-                        cfg.slotModes[i] = Mode.valueOf(modes.get(i).getAsString());
-                    } catch (Exception ignored) {
-                        // Unknown or malformed: keep Only In Menu.
-                    }
-                }
-            }
-            instance = cfg;
-        } catch (Exception e) {
-            instance = new LoadoutKeybindsConfig();
-        }
+        LoadoutKeybindsConfig fresh = new LoadoutKeybindsConfig();
+        fresh.read();
+        instance = fresh;
     }
 
-    public void save() {
-        JsonObject obj = new JsonObject();
-        obj.addProperty("enabled", enabled);
-        obj.addProperty("nextPageKey", nextPageKey);
-        obj.addProperty("previousPageKey", previousPageKey);
-        obj.addProperty("openKey", openKey);
+    @Override
+    void readExtra(JsonObject obj) {
+        highlightSelected = ConfigJson.getBool(obj, "highlightSelected", true);
+    }
+
+    @Override
+    void writeExtra(JsonObject obj) {
         obj.addProperty("highlightSelected", highlightSelected);
-        JsonArray arr = new JsonArray();
-        for (int key : slotKeys) {
-            arr.add(key);
-        }
-        obj.add("slotKeys", arr);
-        JsonArray modes = new JsonArray();
-        for (Mode mode : slotModes) {
-            modes.add(mode.name());
-        }
-        obj.add("slotModes", modes);
-        ConfigJson.write(CONFIG_PATH, obj);
-    }
-
-    public boolean isEnabled() {
-        return enabled && com.killer560.hub.util.SkyblockGate.allows();
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public int getNextPageKey() {
-        return nextPageKey;
-    }
-
-    public void setNextPageKey(int nextPageKey) {
-        this.nextPageKey = nextPageKey;
-    }
-
-    public int getPreviousPageKey() {
-        return previousPageKey;
-    }
-
-    public void setPreviousPageKey(int previousPageKey) {
-        this.previousPageKey = previousPageKey;
-    }
-
-    public int getOpenKey() {
-        return openKey;
-    }
-
-    public void setOpenKey(int openKey) {
-        this.openKey = openKey;
     }
 
     public boolean isHighlightSelected() {
@@ -161,21 +61,5 @@ public final class LoadoutKeybindsConfig {
 
     public void setHighlightSelected(boolean v) {
         highlightSelected = v;
-    }
-
-    public int getSlotKey(int index) {
-        return slotKeys[index];
-    }
-
-    public void setSlotKey(int index, int key) {
-        slotKeys[index] = key;
-    }
-
-    public Mode getSlotMode(int index) {
-        return slotModes[index];
-    }
-
-    public void setSlotMode(int index, Mode mode) {
-        slotModes[index] = mode == null ? Mode.ONLY_IN_MENU : mode;
     }
 }
