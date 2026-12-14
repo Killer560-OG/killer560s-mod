@@ -43,8 +43,8 @@ import java.util.regex.Pattern;
  * <p>Bottle Full Alert: the chargeable bottles ({@code THUNDER_IN_A_BOTTLE}, {@code STORM_IN_A_BOTTLE},
  * {@code HURRICANE_IN_A_BOTTLE}, empty form {@code ..._EMPTY}, max 50,000 / 500,000 / 5,000,000 charges; ids and lore
  * from the NEU item repo) alert once per item when the id is the full one or its "Charge: N/M" lore line reaches M.
- * Runebook Rarity Alert: {@code RUNEBOOK} alerts when its lore rarity goes up (it gains a tier per digit of its
- * Runic kill counter). Each item is tracked by its custom-data uuid, so moving it or opening a menu never fires, and
+ * Runebook Rarity Alert: {@code RUNEBOOK} alerts only when its lore rarity goes up to Legendary (it gains a tier per
+ * digit of its Runic kill counter). Each item is tracked by its custom-data uuid, so moving it or opening a menu never fires, and
  * whatever is in the inventory at join (or when a switch is turned on) is taken as the baseline and never alerts.
  * Event driven: a container packet only sets a dirty flag, the next client tick scans the 41 slots once.
  */
@@ -278,7 +278,7 @@ public final class ItemAlertsFeature {
         String key = keyOf(tag, RUNEBOOK);
         PRESENT.add(key);
         ItemRarity before = RUNEBOOK_RARITY.put(key, r);
-        if (quiet || before == null || r.ordinal() <= before.ordinal()) {
+        if (quiet || before == null || r != ItemRarity.LEGENDARY || before.ordinal() >= r.ordinal()) {
             return;
         }
         fire(new Alert(true, key, "Runebook upgraded to ", r.loreName, 0xFF000000 | r.rgb, "!", System.currentTimeMillis()),
