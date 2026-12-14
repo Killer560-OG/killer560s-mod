@@ -279,7 +279,7 @@ public final class BlinkCharge {
     /** Test hook: null = the real hypixel.net; TRUE/FALSE forces the Hypixel rules above. */
     static Boolean hypixelForTest;
 
-    private static boolean onHypixel() {
+    static boolean onHypixel() {
         Boolean forced = hypixelForTest;
         return forced != null ? forced : com.killer560.hub.util.PerTickServerClock.onHypixel();
     }
@@ -832,12 +832,18 @@ public final class BlinkCharge {
                     rebackPosTicks++;
                 }
                 boolean route = routeRunning();
+                boolean fits = withholdFits();
                 boolean bank = !busy && banked < cap() && still && shotLeft == 0 && !settling && !stalled && posInTime && !route
-                        && (owner != null || !BlinkConfig.getInstance().isChargeNodesOnly()); // Charge Only On Charge Nodes
+                        && fits && (owner != null || !BlinkConfig.getInstance().isChargeNodesOnly()); // Charge Only On Charge Nodes
+                if (!fits && !busy && banked < cap() && still && System.currentTimeMillis() - gapSaidMs > 1000L) {
+                    gapSaidMs = System.currentTimeMillis();
+                    BlinkLog.event("charge: tick sent at bank %d - Hypixel re-syncs after about a second with no tick from "
+                            + "him (the last left %d ms ago)", banked, System.currentTimeMillis() - lastFlyingLeftMs);
+                }
                 // Ticks of a kept bank GrimAC no longer backs (the waiting answers went out early: a hold, a configuration
                 // phase) are backed again first, by withholding still ticks without counting them (campaign-blink-1027).
                 boolean reback = !busy && unbacked > 0 && still && shotLeft == 0 && !settling && !stalled && posInTime
-                        && !route;
+                        && !route && fits;
                 if (reback) {
                     dropStash();
                     busy = false;
@@ -936,6 +942,7 @@ public final class BlinkCharge {
      * withheld without being counted, one per unbacked tick, which puts him that far behind real time again.
      */
     private static int unbacked;
+    private static long gapSaidMs;
     private static int rebackRun;
     /** Still ticks of the current re-back sent anyway so a position went in time ({@link #rebackKeepsPositions}). */
     private static int rebackPosTicks;
@@ -1545,6 +1552,15 @@ public final class BlinkCharge {
         return unbacked <= 0 && !com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean();
     }
 
+    /** Of {@code count} banked ticks (negative: all), how many the lag allowance still covers (rebackFor keeps 2 spare). */
+    private static int coveredPart(int count) {
+        if (com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean()) {
+            return 0;
+        }
+        int all = count < 0 ? banked : Math.min(count, banked);
+        return Math.clamp(banked + shotLeft - unbacked, 0, all);
+    }
+
     /** GrimAC's lag allowance covers the bank now (AP3's release node finishes on it, so the shot fires next tick). */
     public static boolean shotCovered() {
         return covered();
@@ -1742,7 +1758,10 @@ public final class BlinkCharge {
             }
         }
         String dw = deferredWhy;
-        boolean prompt = dw != null && dw.startsWith("key") && onHypixel()
+        // On Hypixel an uncovered key shot fires only the ticks still covered (his log 12-13, shot #37: 10 fired with 5
+        // unbacked were set back); with none covered it waits on like any other.
+        int part = dw == null || covered() ? deferredCount : coveredPart(deferredCount);
+        boolean prompt = dw != null && dw.startsWith("key") && onHypixel() && part != 0
                 && System.currentTimeMillis() - deferredAtMs >= HYPIXEL_KEY_WAIT_MS && !clickGoesFirst(client, dw);
         if (dw != null && (prompt || (covered() && hypixelQuietLeftMs() == 0L && !clickGoesFirst(client, dw))
                 || System.currentTimeMillis() - deferredAtMs > SHOT_WAIT_MAX_MS)) {
@@ -1751,14 +1770,19 @@ public final class BlinkCharge {
             long waited = System.currentTimeMillis() - deferredAtMs;
             // At SHOT_WAIT_MAX_MS a covered shot still fires even inside Hypixel's quiet time (re-syncs that never stop
             // for 10 s would otherwise keep it forever); an uncovered one is not fired, its bank kept. On Hypixel his key
-            // release fires after HYPIXEL_KEY_WAIT_MS whatever the cover, a held teleport confirm sent first.
+            // release fires after HYPIXEL_KEY_WAIT_MS, a held teleport confirm sent first.
             boolean ok = covered() || prompt;
             deferredWhy = null;
             if (ok) {
                 if (!covered()) {
-                    String reason = waitReason();
-                    BlinkLog.event("charge: the shot (%s) waited %d ms on Hypixel - firing now without waiting for %s "
-                            + "(a release fires within %d ms there)", why, waited, reason, HYPIXEL_KEY_WAIT_MS);
+                    int all = c < 0 ? banked : Math.min(c, banked);
+                    BlinkLog.event("charge: the shot (%s) waited %d ms on Hypixel - firing now the %d covered tick(s) of %d, "
+                            + "not waiting for %s", why, waited, part, all, waitReason());
+                    if (part < all && BlinkConfig.getInstance().isChatMessages()) {
+                        ModChat.send("Blink", ModChat.text((all - part) + " tick(s) not covered yet - "
+                                + (offAfterShot ? "dropped" : "kept banked")));
+                    }
+                    c = part;
                 } else {
                     BlinkLog.event("charge: the shot (%s) waited %d ms for the bank to be covered, Hypixel's quiet time or "
                             + "his click - firing", why, waited);
@@ -2635,10 +2659,25 @@ public final class BlinkCharge {
     }
 
     /**
-     * The most a charge banks on hypixel.net. Hypixel re-syncs a client whose ticks sit a full second (20) behind, which
-     * sets the shot back; 19 banked plus the firing tick is a 20-move burst, the same as a 20-tick Hold.
+     * The most a charge banks on hypixel.net. Hypixel re-syncs him (and so sets the next shot back) when no move or tick
+     * packet of his has reached it for about a second: a full bank sits {@code (bank + 1) * 50} ms between two sent ticks.
+     * In his logs 1000 ms (19 banked, a 20-tick Hold) was re-synced 17 of 33 times, 1050 ms nearly always, 850-950 ms never.
      */
-    static final int HYPIXEL_MAX_TICKS = 19;
+    static final int HYPIXEL_MAX_TICKS = 17;
+    /** On Hypixel no tick is withheld once the last move or tick packet that left is older than this (also under lag). */
+    static final long HYPIXEL_GAP_MS = 875L;
+
+    /** When the last move or tick-end packet actually left (Hypixel re-syncs him after about a second without one). */
+    private static volatile long lastFlyingLeftMs;
+
+    static void noteFlyingLeft() {
+        lastFlyingLeftMs = System.currentTimeMillis();
+    }
+
+    /** One more tick may be withheld (banked, re-backed or held) without Hypixel's re-sync. */
+    static boolean withholdFits() {
+        return !onHypixel() || System.currentTimeMillis() - lastFlyingLeftMs <= HYPIXEL_GAP_MS;
+    }
 
     /** {@code ticks} cut to what this server lets a charge bank: every bank size goes through here. */
     public static int limit(int ticks) {

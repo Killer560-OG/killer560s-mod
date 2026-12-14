@@ -77,6 +77,12 @@ public final class BlinkFeature {
     private static boolean holdLatched;
     private static boolean keyWasDown;
 
+    /** Hold Ticks, cut on Hypixel to one more than Charge's bank there: both then leave the same 900 ms between ticks. */
+    static int holdLimit(BlinkConfig cfg) {
+        int t = cfg.getHoldTicks();
+        return BlinkCharge.onHypixel() ? Math.min(t, BlinkCharge.HYPIXEL_MAX_TICKS + 1) : t;
+    }
+
     /** Where the server last heard he was (the last move packet that actually left), for the box. */
     private static volatile Vec3 serverPos;
     /** Where the server had him when the current (or last) hold started: a teleport back here is the server refusing it. */
@@ -202,9 +208,13 @@ public final class BlinkFeature {
     /** A packet that really left: a move updates where the server thinks he is. */
     private static void noteSent(Connection connection, Packet<?> packet) {
         com.killer560.hub.invwalk.InventoryWalkFeature.noteLeft(packet);
+        if (packet instanceof ServerboundClientTickEndPacket) {
+            BlinkCharge.noteFlyingLeft();
+        }
         if (!(packet instanceof ServerboundMovePlayerPacket move) || connection.getSending() != PacketFlow.SERVERBOUND) {
             return;
         }
+        BlinkCharge.noteFlyingLeft();
         Vec3 was = serverPos;
         if (move.hasPosition()) {
             double bx = was == null ? 0 : was.x;
@@ -271,11 +281,12 @@ public final class BlinkFeature {
         readKey(client, cfg);
 
         if (holding) {
-            boolean overTicks = heldTicks >= cfg.getHoldTicks();
+            boolean overTicks = heldTicks >= holdLimit(cfg);
+            // On Hypixel a hold also goes before its gap reaches the re-sync (a slow tick or lag makes it sooner).
+            boolean overGap = heldTicks > 0 && !BlinkCharge.withholdFits();
             boolean overTime = System.currentTimeMillis() - holdStartMs > MAX_HOLD_MS;
-            if (overTicks || overTime) {
-                // Past 20 ticks Hypixel sets the blink back, so a full hold goes now.
-                release(overTicks ? "tick limit" : "time limit");
+            if (overTicks || overGap || overTime) {
+                release(overTicks ? "tick limit" : overGap ? "Hypixel's limit" : "time limit");
                 if ("key".equals(wantedBy)) {
                     wanted = false;
                     holdLatched = true;
@@ -723,7 +734,7 @@ public final class BlinkFeature {
             if (sb.length() > 0) {
                 sb.append("  ");
             }
-            sb.append("§cHold §f").append(heldTicks).append("§7/").append(cfg.getHoldTicks());
+            sb.append("§cHold §f").append(heldTicks).append("§7/").append(holdLimit(cfg));
         }
         return sb.length() == 0 ? null : Component.literal(sb.toString());
     }
