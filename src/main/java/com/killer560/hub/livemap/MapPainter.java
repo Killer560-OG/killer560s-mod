@@ -926,6 +926,41 @@ public final class MapPainter {
         return null;
     }
 
+    private static DungeonLayout entryDoorLayout;
+    private static int entryDoorRoom = -1;
+    private static int entryDoor = -1;
+
+    /** The door into room {@code fairy} on the way from the Entrance (Hypixel's self-opening Fairy door), else its only
+     *  door, else -1. Cached per layout snapshot: the map draws every frame. */
+    static int fairyEntryDoor(DungeonLayout layout, int fairy) {
+        if (layout != entryDoorLayout || fairy != entryDoorRoom) {
+            entryDoorLayout = layout;
+            entryDoorRoom = fairy;
+            entryDoor = findEntryDoor(layout, fairy);
+        }
+        return entryDoor;
+    }
+
+    private static int findEntryDoor(DungeonLayout layout, int fairy) {
+        if (fairy < 0) {
+            return -1;
+        }
+        int entrance = -1;
+        for (int r = 0; r < layout.roomCount() && entrance < 0; r++) {
+            RoomEntry e = layout.entry(r);
+            if ((e != null && "ENTRANCE".equalsIgnoreCase(e.type)) || "Entrance".equalsIgnoreCase(layout.name(r))) {
+                entrance = r;
+            }
+        }
+        List<com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.RoomStep> path =
+                com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.findPath(layout, entrance, fairy, true);
+        if (path != null && path.size() > 1) {
+            return path.get(path.size() - 2).door();
+        }
+        List<int[]> doors = com.killer560.hub.livemap.autoclear.DungeonMapPathfinder.neighbours(layout, fairy, true);
+        return doors.size() == 1 ? doors.get(0)[1] : -1;
+    }
+
     static void drawRoom(GuiGraphicsExtractor graphics, LiveMapFeature.RoomGroup group, int gid, int color,
                          float ox, float oy, float ppu) {
         com.killer560.hub.hud.GuiRects rects = com.killer560.hub.hud.GuiRects.begin(graphics);
@@ -1096,6 +1131,10 @@ public final class MapPainter {
             LiveMapFeature.RoomGroup fairy = theoreticalWither || type == DungeonLayout.DOOR_BLOOD
                     || type == DungeonLayout.DOOR_ENTRANCE || (type == DungeonLayout.DOOR_WITHER && locked && hideUnrevealed())
                     ? null : fairyBeside(idx);
+            if (fairy != null && type == DungeonLayout.DOOR_WITHER && locked
+                    && idx != fairyEntryDoor(layout, layout.roomOfCell(fairy.tiles[0]))) {
+                fairy = null; // a shut wither door further out of Fairy (on to Blood) is a real wither door
+            }
             boolean fairyDoor = fairy != null;
             if (fairyDoor) {
                 color = roomColor(fairy, cfg); // the Fairy room's own pink, as that room is drawn
