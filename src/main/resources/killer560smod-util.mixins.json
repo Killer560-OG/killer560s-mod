@@ -4,6 +4,8 @@
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.util.mixin",
 	"client": [
+		"MissingItemModelMixin",
+		"MissingTooltipStyleMixin",
 		"TitleWrapMixin",
 		"StillHoldMixin",
 		"MoveHoldMixin",
