@@ -44,7 +44,8 @@
      "RNG Meter Highlight Best only highlights inside a floor's or boss's drop list; the menus that list the meters no longer highlight one.",
      "Auto Chocolate Factory now clicks the chocolate, upgrades and stray rabbits with the drop-key click; the Time Tower is still right-clicked.",
      "Chat Keybinds now holds only your key binds. The typed commands like /f7 and your own shortcuts are a new Custom Commands card with its own switch, and Reparty moved into it with its own switch and toggle key. Your settings carry over.",
-     "Sim co-op: your room only accepts connections from players who joined through the room list or an invite, and nobody can use guest requests or party chat until they are let in."
+     "Sim co-op: your room only accepts connections from players who joined through the room list or an invite, and nobody can use guest requests or party chat until they are let in.",
+     "Auto Door Opener (Aura and Triggerbot) now opens a door whenever you reach it while your team holds its key, not only in the 3 seconds after the key was picked up, and clicks again if the server left the door shut."
     ]
    }
   ]

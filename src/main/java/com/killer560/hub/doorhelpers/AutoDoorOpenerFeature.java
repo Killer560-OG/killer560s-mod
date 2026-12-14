@@ -30,25 +30,24 @@ import com.killer560.hub.compat.McBlocks;
  * "another use-item packet just went out, queue this one" spacer is not ported (no packet hook here; Retry delay
  * is at least 100ms anyway).
  * <p>
- * killer560, 2026-09-27: "Remove look at doors as a setting from door helpers. can you make it so triggerbot and
- * aura only click the door the second the key is grabbed for door helpers. And rename it to auto door opener."
- * Before this it clicked ANY nearby/looked-at locked door continuously (every Retry delay), key or no key - so a
- * door you had no key for still got clicked forever. Now it does nothing at all until the matching key (read off
- * Hypixel's own chat lines, same three patterns Look At Door used to trust) is picked up, then gets one short
- * window ({@link #PENDING_WINDOW_TICKS}) to land a single click on a door of that key's type before it goes
- * quiet again - not a continuous scan.
+ * It clicks only a door of a type whose key the team holds (the pickup's chat lines, then the sidebar's Keys line),
+ * never a door with no key, and stops when that door opens.
  */
 public final class AutoDoorOpenerFeature {
 
-    /** How long after a key is picked up this will keep trying to land its one click - long enough to walk the
-     *  last couple of blocks up to the door and look at/approach it, not so long it starts to look like the old
-     *  continuous behavior. */
+    /** After a pickup line: covers the second before the sidebar's Keys line shows the key. */
     private static final int PENDING_WINDOW_TICKS = 60;
 
     private static long lastClick = 0L;
 
     private static int pendingTicks = 0;
     private static DoorScanner.DoorType pendingType = null;
+
+    /** The team's keys, read off the sidebar (or chat) every KEY_CHECK_TICKS rather than every tick. */
+    private static final int KEY_CHECK_TICKS = 10;
+    private static int keyCheckTicks;
+    private static boolean heldWither;
+    private static boolean heldBlood;
 
     private AutoDoorOpenerFeature() {
     }
@@ -74,6 +73,7 @@ public final class AutoDoorOpenerFeature {
         if (!com.killer560.hub.doorkeys.DungeonKeys.mayBeKeyOrDoorLine(msg)) {
             return; // none of the lines below (fps-idle-1015)
         }
+        keyCheckTicks = 0; // the team's key count may change with this line: read it again next tick
         // ANCHORED, because arming this makes the client SEND A CLICK.
         //
         // These were `contains`, so any player typing "has obtained Wither Key" in any channel armed a
@@ -95,6 +95,10 @@ public final class AutoDoorOpenerFeature {
     }
 
     private static void arm(DoorScanner.DoorType type) {
+        if (pendingTicks > 0 && pendingType == type) {
+            pendingTicks = PENDING_WINDOW_TICKS; // the pickup's second line ("RIGHT CLICK on ..."): no second log line
+            return;
+        }
         pendingType = type;
         pendingTicks = PENDING_WINDOW_TICKS;
         triggerAimDoor = null; // Triggerbot Delay counts from the first look inside this window, not an older one
@@ -135,6 +139,7 @@ public final class AutoDoorOpenerFeature {
     /** Called by {@link DoorHelpersFeature} whenever the clear phase is left - a stale armed window from the
      *  previous room/run should not carry over. */
     static void cancelPending(String why) {
+        keyCheckTicks = 0;
         if (pendingTicks > 0) {
             pendingTicks = 0;
             DoorHelpersFeature.LOGGER.info("[DoorHelpers] Auto Door Opener stood down ({})", why);
@@ -154,12 +159,22 @@ public final class AutoDoorOpenerFeature {
     }
 
     static void tick(Minecraft client, DoorHelpersConfig cfg) {
-        // killer560: "only click the door the second the key is grabbed" - nothing to do outside the pickup
-        // window; no continuous scan of every locked door regardless of key any more.
-        if (pendingTicks <= 0) {
+        // The pickup window covers the second before the sidebar's Keys line shows the key; after it, a key the team
+        // still holds keeps the opener on until its door opens (the window alone ran out before he reached the door).
+        if (--keyCheckTicks <= 0) {
+            keyCheckTicks = KEY_CHECK_TICKS;
+            heldWither = com.killer560.hub.doorkeys.DungeonKeys.witherKeys() > 0;
+            heldBlood = com.killer560.hub.doorkeys.DungeonKeys.bloodKey() == 1;
+        }
+        boolean window = pendingTicks > 0;
+        if (window) {
+            pendingTicks--;
+        }
+        boolean wither = heldWither || (window && pendingType == DoorScanner.DoorType.WITHER);
+        boolean blood = heldBlood || (window && pendingType == DoorScanner.DoorType.BLOOD);
+        if (!wither && !blood) {
             return;
         }
-        pendingTicks--;
         // Screen rules live in ActionGate now, not here: a world action is refused while a CONTAINER
         // screen is open (server-visible) and allowed while a purely client-side one is - this mod's
         // menu, chat, pause. That is what the old "In Menus" toggle was reaching for, so it is gone.
@@ -170,8 +185,8 @@ public final class AutoDoorOpenerFeature {
         if (now - lastClick < cfg.getAutoDoorRetryDelayMs()) {
             return;
         }
-        List<DoorScanner.Door> matchingDoors = DoorScanner.lockedDoors(client).stream()
-                .filter(d -> d.type() == pendingType).toList();
+        List<DoorScanner.Door> matchingDoors = DoorScanner.lockedDoors(client);
+        matchingDoors.removeIf(d -> d.type() == DoorScanner.DoorType.WITHER ? !wither : d.type() != DoorScanner.DoorType.BLOOD || !blood);
         BlockPos doorPos = switch (cfg.getAutoDoorMode()) {
             case AURA -> findClosestDoor(client.player, matchingDoors, cfg.getAutoDoorRange());
             case TRIGGERBOT -> findLookedAtDoor(client, matchingDoors);
@@ -201,7 +216,9 @@ public final class AutoDoorOpenerFeature {
         // sending it (util/ShadowAssassinLeap). It used to count as the window's one click anyway, so the door was never
         // clicked again. Hold the window (it does not run down) until the border lifts, up to HOLD_MAX_MS.
         if (holdForBorder(client, doorPos, now)) {
-            pendingTicks++;
+            if (window) {
+                pendingTicks++;
+            }
             return;
         }
         if (!com.killer560.hub.util.ActionGate.tryAct(com.killer560.hub.util.ActionGate.Actor.DOOR_OPENER)) {
@@ -219,11 +236,11 @@ public final class AutoDoorOpenerFeature {
             com.killer560.hub.compat.McCompat.swingUse(client.player);
         }
         lastClick = now;
-        DoorHelpersFeature.LOGGER.info("[DoorHelpers] {} door at {}: click {}", pendingType, doorPos.toShortString(),
-                sent ? "sent" : "not sent (refused client-side) - retried after Retry delay");
+        DoorHelpersFeature.LOGGER.info("[DoorHelpers] {} door at {}: click {}", wither && blood ? "key" : wither ? "WITHER" : "BLOOD",
+                doorPos.toShortString(), sent ? "sent" : "not sent (refused client-side) - retried after Retry delay");
         if (sent) {
-            // One click is the whole point now - stop trying for this pickup rather than keep retrying
-            // every Retry delay for the rest of the window.
+            // The pickup window is spent; a door the server left shut is clicked again after Retry delay while the
+            // team still holds its key.
             pendingTicks = 0;
         }
     }
