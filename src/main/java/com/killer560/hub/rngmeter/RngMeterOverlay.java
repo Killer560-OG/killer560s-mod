@@ -170,8 +170,7 @@ public final class RngMeterOverlay {
             rescanCommitted(screen, title);
             List<RngItem> scanned = committedScan;
             if (scanned.isEmpty()) {
-                // A category-picker screen: no rewards, no panel; only the meter holding the best is marked.
-                pickMeter(screen);
+                // A menu listing meters: no rewards, so no panel and no highlight.
                 return;
             }
             HudElement element = java.util.Objects.requireNonNull(HudElementRegistry.byId(ELEMENT_ID));
@@ -247,30 +246,6 @@ public final class RngMeterOverlay {
         return "Previous Page";
     }
 
-    private static long meterPickedAtMs;
-
-    /** On a list of meters (Catacombs floors, slayers): marks the one whose logged best pays most per point. */
-    private static void pickMeter(AbstractContainerScreen<?> screen) {
-        long now = System.currentTimeMillis();
-        if (screen == bestScreen && now - meterPickedAtMs < RESCAN_MS) return;
-        meterPickedAtMs = now;
-        int best = -1;
-        double bestCpp = 0;
-        if (RngMeterConfig.getInstance().isHighlightBest()) {
-            for (Map.Entry<String, Integer> e : visibleSlots.entrySet()) {
-                // The top row is the menu's own header icon.
-                if (e.getValue() < 9 || RngItemLog.get(e.getKey()).isEmpty()) continue;
-                RngMeterEngine.RankedItem top = top(RngMeterEngine.rankAll(itemsFromLog(e.getKey())));
-                if (top != null && top.coinsPerPity() > bestCpp) {
-                    bestCpp = top.coinsPerPity();
-                    best = e.getValue();
-                }
-            }
-        }
-        bestSlot = best;
-        bestScreen = screen;
-    }
-
     /** Pulse period of the best-slot highlight in ms. */
     private static final long PULSE_MS = 1000L;
     /** Test hook: when 0 or more, the pulse reads this time instead of the wall clock. */
@@ -314,7 +289,7 @@ public final class RngMeterOverlay {
     }
 
     private static long lastErrorLogMs = 0L;
-    /** Item name (rewards, page arrows, meter icons) to menu slot index, from the last scan of the open page. */
+    /** Item name (rewards, page arrows) to menu slot index, from the last scan of the open page. */
     private static volatile Map<String, Integer> visibleSlots = Map.of();
     private static volatile AbstractContainerScreen<?> bestScreen;
     private static volatile int bestSlot = -1;
