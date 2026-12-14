@@ -165,13 +165,17 @@ public final class ExperimentsFeature {
 
             @Override
             public int defaultX() {
-                // Defaults to Croesus's start button position; used only when this element has no saved position.
-                return com.killer560.hub.croesus.AutoCroesusFeature.sharedStartButtonPosition()[0];
+                return com.killer560.hub.hud.ContainerButtonSpot.spot(START_BUTTON_ELEMENT_ID, 0, 1)[0];
             }
 
             @Override
             public int defaultY() {
-                return com.killer560.hub.croesus.AutoCroesusFeature.sharedStartButtonPosition()[1];
+                return com.killer560.hub.hud.ContainerButtonSpot.spot(START_BUTTON_ELEMENT_ID, 0, 1)[1];
+            }
+
+            @Override
+            public float defaultScale() {
+                return com.killer560.hub.hud.ContainerButtonSpot.fitScale(1);
             }
 
             @Override

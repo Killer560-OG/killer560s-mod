@@ -39,7 +39,8 @@
      "Edit Positions boxes for Chest Value, Trade Total, Craft Cost, the Chocolate Factory info line, Accessory Advisor, Milestone, Insta Clear Warning, Blink and Kick Rejoin Timer now match what is drawn inside them, and element names are no longer cut off when there is room.",
      "The mod can now run alongside another client mod it used to refuse to start with, and stays out of the mod list that mod sends to servers. A version of that mod whose list cannot be checked still stops the game from starting.",
      "Denicker now checks every player as soon as they appear, in every lobby, instead of stopping after 60 players; players already checked are remembered, and a Mojang rate limit is waited out.",
-     "Song lyrics, titles and artist names no longer show codes like &apos; in place of apostrophes and other characters."
+     "Song lyrics, titles and artist names no longer show codes like &apos; in place of apostrophes and other characters.",
+     "The Reclaim, Start Croesus, Start ETable and Start Auto Anvil buttons now sit under or beside the open menu instead of over its slots. Buttons you moved yourself stay put."
     ]
    }
   ]

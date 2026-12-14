@@ -15,6 +15,13 @@ public interface AbstractContainerScreenAccessor {
 
     @Accessor("topPos")
     int killer560smod$getTopPos();
+
+    @Accessor("imageWidth")
+    int killer560smod$getImageWidth();
+
+    @Accessor("imageHeight")
+    int killer560smod$getImageHeight();
+
     @Accessor("hoveredSlot")
     Slot killer560smod$getHoveredSlot();
 

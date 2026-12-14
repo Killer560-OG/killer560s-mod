@@ -5,6 +5,7 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.containercover.ContainerCover;
 import com.killer560.hub.croesus.AutoCroesusFeature;
 import com.killer560.hub.experiments.ExperimentsFeature;
+import com.killer560.hub.hud.ContainerButtonSpot;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
@@ -20,7 +21,6 @@ public final class ReclaimButtons {
 
     private static final String[] IDS = {"reclaim_inventory_button", "reclaim_all_button"};
     private static final String[] LABELS = {"Reclaim Inventory", "Reclaim All"};
-    private static final int OFFSET = 58; // half a button plus a gap: the two sit either side of the shared start-button spot
 
     private ReclaimButtons() {
     }
@@ -32,8 +32,9 @@ public final class ReclaimButtons {
             HudElementRegistry.register(new HudElement() {
                 @Override public String id() { return IDS[n]; }
                 @Override public String displayName() { return LABELS[n] + " Button"; }
-                @Override public int defaultX() { return AutoCroesusFeature.sharedStartButtonPosition()[0] + (n == 0 ? -OFFSET : OFFSET); }
-                @Override public int defaultY() { return AutoCroesusFeature.sharedStartButtonPosition()[1]; }
+                @Override public int defaultX() { return ContainerButtonSpot.spot(IDS[n], n, 2)[0]; }
+                @Override public int defaultY() { return ContainerButtonSpot.spot(IDS[n], n, 2)[1]; }
+                @Override public float defaultScale() { return ContainerButtonSpot.fitScale(2); }
                 @Override public int width() { return AutoCroesusFeature.sharedStartButtonWidth(); }
                 @Override public int height() { return AutoCroesusFeature.sharedStartButtonHeight(); }
                 @Override public boolean isEnabledInSettings() { return wanted(); }

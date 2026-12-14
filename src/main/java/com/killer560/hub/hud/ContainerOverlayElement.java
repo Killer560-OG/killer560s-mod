@@ -39,6 +39,7 @@ public final class ContainerOverlayElement implements HudElement {
     private int drawnX;
     private int drawnY;
     private float drawnScale = 1f;
+    private boolean menuButton;
 
     private ContainerOverlayElement(String id, String name, int defaultW, int defaultH, int autoX, int autoY,
                                     BooleanSupplier enabled, Drawer preview) {
@@ -136,6 +137,17 @@ public final class ContainerOverlayElement implements HudElement {
     public int[] layoutPosition() {
         HudConfig cfg = startFrom == null ? null : HudConfig.getInstance();
         return cfg != null && !cfg.hasPosition(id) && cfg.hasPosition(startFrom.id) ? HudElementRegistry.ownPosition(startFrom) : null;
+    }
+
+    /** A button on a menu: shrinks by default on a window too small for it ({@link ContainerButtonSpot#fitScale}). */
+    public ContainerOverlayElement menuButton() {
+        this.menuButton = true;
+        return this;
+    }
+
+    @Override
+    public float defaultScale() {
+        return menuButton ? ContainerButtonSpot.fitScale(1) : 1f;
     }
 
     /** Keeps the whole box on screen when drawn (a saved spot from a bigger window cannot hang off an edge). */

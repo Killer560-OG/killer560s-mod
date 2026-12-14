@@ -102,7 +102,7 @@ public final class AutoAnvilFeature {
                 0, 0, // the real default spot is set at every draw; the window does not exist yet here
                 () -> AutoAnvilConfig.getInstance().isEnabledRaw()
                         && AutoAnvilConfig.getInstance().getStartMode() == AutoAnvilConfig.StartMode.START_BUTTON,
-                (g, x, y) -> AutoCroesusFeature.drawButtonBox(g, x, y, "Start Auto Anvil", false));
+                (g, x, y) -> AutoCroesusFeature.drawButtonBox(g, x, y, "Start Auto Anvil", false)).menuButton();
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof AbstractContainerScreen<?> cs) {
                 com.killer560.hub.gui.BelowTooltip.register(screen, (s, g, mx, my, pt) -> renderStartButton(cs, g));
@@ -128,7 +128,8 @@ public final class AutoAnvilFeature {
     private static void renderStartButton(AbstractContainerScreen<?> screen, GuiGraphicsExtractor g) {
         if (showsStartButton(screen)) {
             boolean busy = armed || containerId != -1;
-            startElement.draw(g, AutoCroesusFeature.sharedStartButtonPosition()[0], AutoCroesusFeature.sharedStartButtonPosition()[1],
+            int[] at = com.killer560.hub.hud.ContainerButtonSpot.spot(startElement.id(), 0, 1);
+            startElement.draw(g, at[0], at[1],
                     AutoCroesusFeature.sharedStartButtonWidth(), AutoCroesusFeature.sharedStartButtonHeight(),
                     (gg, x, y) -> AutoCroesusFeature.drawButtonBox(gg, x, y, busy ? "Stop Auto Anvil" : "Start Auto Anvil", busy));
         }

@@ -69,12 +69,11 @@ public final class AutoCroesusFeature {
 
     private static final String START_BUTTON_ELEMENT_ID = "croesus_start_button";
     /**
-     * House default for any mod-drawn "Start X" overlay button: 110x20, centered horizontally at
-     * {@code guiScaledHeight/2 + 90}. Start ETable reads its default size and position from here too
-     * ({@link #sharedStartButtonWidth}...); a position dragged by hand still wins over the default.
+     * House default for any mod-drawn "Start X" overlay button: 110x20, placed by
+     * {@link com.killer560.hub.hud.ContainerButtonSpot}; a position dragged by hand still wins over the default.
      */
-    private static final int START_BUTTON_WIDTH = 110;
-    private static final int START_BUTTON_HEIGHT = 20;
+    private static final int START_BUTTON_WIDTH = com.killer560.hub.hud.ContainerButtonSpot.WIDTH;
+    private static final int START_BUTTON_HEIGHT = com.killer560.hub.hud.ContainerButtonSpot.HEIGHT;
     private static final int START_BUTTON_BG = 0xFF1A1A1A;
     private static final int START_BUTTON_BORDER = 0xFFCC6600;
     private static final int START_BUTTON_BORDER_RUNNING = 0xFFFF5555;
@@ -281,12 +280,17 @@ public final class AutoCroesusFeature {
 
             @Override
             public int defaultX() {
-                return Minecraft.getInstance().getWindow().getGuiScaledWidth() / 2 - START_BUTTON_WIDTH / 2;
+                return com.killer560.hub.hud.ContainerButtonSpot.spot(START_BUTTON_ELEMENT_ID, 0, 1)[0];
             }
 
             @Override
             public int defaultY() {
-                return Minecraft.getInstance().getWindow().getGuiScaledHeight() / 2 + 90;
+                return com.killer560.hub.hud.ContainerButtonSpot.spot(START_BUTTON_ELEMENT_ID, 0, 1)[1];
+            }
+
+            @Override
+            public float defaultScale() {
+                return com.killer560.hub.hud.ContainerButtonSpot.fitScale(1);
             }
 
             @Override
