@@ -234,10 +234,15 @@ public final class InventoryThemeFeature {
      *  coordinates - extractContents has already translated by leftPos/topPos (docs/LESSONS-GUI.md). One render-state
      *  element per slot (PixelRects). */
     public static void drawSlotBackdrop(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
+        drawSlotAt(graphics, slot.x, slot.y);
+    }
+
+    /** A themed slot square around the 16-unit item at {@code (x, y)} in the caller's pose. */
+    public static void drawSlotAt(GuiGraphicsExtractor graphics, int x, int y) {
         InventoryPalette p = InventoryThemeConfig.getInstance().getPalette();
         PixelRects r = PixelRects.begin(graphics);
         try {
-            slotSquare(r, slot.x - 1, slot.y - 1, slot.x + SLOT_SIZE - 1, slot.y + SLOT_SIZE - 1, p.slotFill(), p);
+            slotSquare(r, x - 1, y - 1, x + SLOT_SIZE - 1, y + SLOT_SIZE - 1, p.slotFill(), p);
         } finally {
             r.submit();
         }
@@ -264,10 +269,15 @@ public final class InventoryThemeFeature {
         if (hoveredSlot == null || isOffhandSlot(hoveredSlot)) {
             return;
         }
+        drawHighlightAt(graphics, hoveredSlot.x, hoveredSlot.y);
+    }
+
+    /** The themed hover wash over the 16-unit item box at {@code (x, y)} in the caller's pose. */
+    public static void drawHighlightAt(GuiGraphicsExtractor graphics, int x, int y) {
         InventoryPalette p = InventoryThemeConfig.getInstance().getPalette();
         PixelRects r = PixelRects.begin(graphics);
         try {
-            box(r, hoveredSlot.x, hoveredSlot.y, hoveredSlot.x + 16, hoveredSlot.y + 16, withAlpha(p.accent(), 0x80));
+            box(r, x, y, x + 16, y + 16, withAlpha(p.accent(), 0x80));
         } finally {
             r.submit();
         }

@@ -3,6 +3,6 @@
   "InventoryEquipmentTab": "Worn equipment by the inventory."
  },
  "tooltips": {
-  "inventory equipment/inventory equipment": "Shows your four equipment pieces (necklace, cloak, belt, gloves or bracelet) in a column left of your inventory. Click it to run /stats. Open /equipment once to load them."
+  "inventory equipment/inventory equipment": "Shows your four equipment pieces (necklace, cloak, belt, gloves or bracelet) as slots between your player and the crafting grid in your inventory. Click it to run /stats. Open /equipment once to load them."
  }
 }

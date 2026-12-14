@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"compatibilityLevel": "JAVA_25",
+	"package": "com.killer560.hub.inventoryequipment.mixin",
+	"client": [
+		"InventoryEquipmentScreenMixin",
+		"InventoryEquipmentOffhandMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
