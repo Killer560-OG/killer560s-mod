@@ -23,6 +23,7 @@ sys.path.insert(0, HERE)
 import engine  # noqa: E402
 import art_accessories  # noqa: E402
 import art_items  # noqa: E402
+import art_update028  # noqa: E402
 
 ASSETS = os.path.join(HERE, '..', '..', 'src', 'main', 'resources', 'assets', 'killer560smod')
 TEX = os.path.join(ASSETS, 'textures', 'item', 'packdisabler')
@@ -32,6 +33,7 @@ DEFS = os.path.join(ASSETS, 'items', 'packdisabler')
 ITEMS = {}
 ITEMS.update(art_accessories.ITEMS)
 ITEMS.update(art_items.ITEMS)
+ITEMS.update(art_update028.ITEMS)
 
 # Items that turned out to have a real pre-pack look (an old vanilla item or head skin), which always wins over ours -
 # killer560 (2026-10-07) wants the original look for those. Their grids stay in art_items.py for reference but are not

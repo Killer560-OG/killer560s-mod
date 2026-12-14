@@ -182,15 +182,32 @@ FAMILY = {
     'FORAGING_WISDOM_BOOSTER_UNCOMMON': 'FORAGING_WISDOM_BOOSTER',
     'SWEEP_BOOSTER_UNCOMMON': 'SWEEP_BOOSTER',
 }
+# A fragged (STARRED_) item looks like the item it was made from.
+FAMILY.update({k: k[len('STARRED_'):] for k in rows if k.startswith('STARRED_')})
 for sbid, sibling in FAMILY.items():
     row, sib = rows.get(sbid), rows.get(sibling)
     if row is None or sib is None or any(k in row for k in ('s', 'i', 'l')):
         continue
-    for k in ('s', 'i', 'l', 'e'):
+    for k in ('s', 'i', 'l', 'e', 'k'):
         if k in sib:
             row[k] = sib[k]
     if sbid in missing and L.has_look(row):
         missing.remove(sbid)
+
+# New items whose plain vanilla item is the right look (an enchanted form keeps the glint).
+PLAIN_VANILLA = {
+    'ENCHANTED_COOKED_PUFFERFISH': ('pufferfish', 1), 'ENCHANTED_COOKED_TROPICAL_FISH': ('tropical_fish', 1),
+    'ENCHANTED_INK_PUDDLE': ('ink_sac', 1), 'POCKET_LIGHTNING_ROD': ('lightning_rod', 0),
+    'EXPOSED_POCKET_LIGHTNING_ROD': ('exposed_lightning_rod', 0),
+    'WEATHERED_POCKET_LIGHTNING_ROD': ('weathered_lightning_rod', 0),
+    'OXIDIZED_POCKET_LIGHTNING_ROD': ('oxidized_lightning_rod', 0),
+}
+for sbid, (vid, glint) in PLAIN_VANILLA.items():
+    row = rows.get(sbid)
+    if row is not None and not any(k in row for k in ('s', 'i', 'l', 'k')) and vid in vanilla:
+        row['i'] = vid
+        if glint:
+            row['e'] = 1
 
 # Every Goblin Egg is one spawn-egg texture recolored (killer560 2026-11-05); the plain egg was vanilla's blue_egg shape.
 if 'GOBLIN_EGG' in rows:
@@ -207,6 +224,12 @@ out = {
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import owner_looks  # noqa: E402
 owner_looks.apply(out)
+# A row on a model that already has a bundled head wears that head by id too, not our texture.
+for r in rows.values():
+    if r.get('m') in out['models'] and not any(k in r for k in ('s', 'i', 'l', 'k')):
+        r.pop('o', None)
+        r['k'] = out['models'][r['m']]
+missing = [m for m in missing if not (L.has_look(rows[m]) or rows[m].get("k"))]
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
 with open(MISSING_OUT, 'w', encoding='utf-8', newline='\n') as f:
