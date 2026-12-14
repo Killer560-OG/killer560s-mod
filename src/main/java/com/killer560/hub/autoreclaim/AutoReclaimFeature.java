@@ -40,7 +40,6 @@ public final class AutoReclaimFeature {
 
     public static final String CHAT = "Auto Reclaim";
     private static final int MAX_LINES = 25;
-    private static final int FILL_ALPHA = 0x80;
     private static final int BAG_SCAN_TICKS = 10;
 
     /** Accessory Bag page number -> how many of its items need reclaiming, for pages opened this session. */
@@ -107,7 +106,7 @@ public final class AutoReclaimFeature {
 
     /** The slot fill color: the menu theme's accent. */
     private static int fillColor() {
-        return (FILL_ALPHA << 24) | (ThemeAccent.accent(0xFFFFAA00) & 0xFFFFFF);
+        return com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | ThemeAccent.accent(0xFFFFAA00));
     }
 
     /** Fills a real container slot that holds a match (or, on the /storage overview, a page icon that holds one). */
@@ -137,7 +136,7 @@ public final class AutoReclaimFeature {
 
     /** The outline color for a grid page panel that holds a match. */
     public static int panelColor() {
-        return 0xFF000000 | ThemeAccent.accent(0xFFFFAA00);
+        return com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(0xFFFFAA00));
     }
 
     private static void scanOverview(Screen screen) {

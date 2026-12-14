@@ -440,10 +440,9 @@ public final class StorageSearchFeature {
             ContainerScreenPositionAccessor accessor = (ContainerScreenPositionAccessor) screen;
             int x = accessor.killer560smod$getLeftPos() + slot.x;
             int y = accessor.killer560smod$getTopPos() + slot.y;
-            int alpha = 0x40 + (int) (0x40 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0)));
-            graphics.fill(x, y, x + 16, y + 16, (alpha << 24) | (ThemeAccent.accent(HIGHLIGHT_COLOR) & 0xFFFFFF));
-            graphics.outline(x - 1, y - 1, 18, 18, ThemeAccent.accent(HIGHLIGHT_COLOR));
-            graphics.outline(x - 2, y - 2, 20, 20, ThemeAccent.accent(HIGHLIGHT_COLOR));
+            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
+            graphics.outline(x - 1, y - 1, 18, 18, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
+            graphics.outline(x - 2, y - 2, 20, 20, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
         } catch (Exception ignored) {
         }
     }

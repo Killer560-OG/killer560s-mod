@@ -444,7 +444,7 @@ public final class ItemBrowserFeature {
                 boolean hovered = localMouseX >= cellX && localMouseX < cellX + CELL_SIZE
                         && localMouseY >= cellY && localMouseY < cellY + CELL_SIZE;
                 if (hovered) {
-                    graphics.fill(cellX, cellY, cellX + CELL_SIZE, cellY + CELL_SIZE, menu == null ? ThemeAccent.accent(0x80CC6600) : com.killer560.hub.gui.OverlayPalette.alpha(menu.accent(), 0x80));
+                    graphics.fill(cellX, cellY, cellX + CELL_SIZE, cellY + CELL_SIZE, com.killer560.hub.util.HighlightPulse.fill(menu == null ? ThemeAccent.accent(0x80CC6600) : com.killer560.hub.gui.OverlayPalette.alpha(menu.accent(), 0x80)));
                 }
 
                 SkyblockItemEntry entry = filtered.get(itemIndex);

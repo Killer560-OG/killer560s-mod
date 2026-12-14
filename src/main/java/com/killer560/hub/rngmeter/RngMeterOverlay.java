@@ -246,8 +246,6 @@ public final class RngMeterOverlay {
         return "Previous Page";
     }
 
-    /** Pulse period of the best-slot highlight in ms. */
-    private static final long PULSE_MS = 1000L;
     /** Test hook: when 0 or more, the pulse reads this time instead of the wall clock. */
     public static volatile long pulseClockForTest = -1L;
 
@@ -257,7 +255,7 @@ public final class RngMeterOverlay {
 
     /** Strength 0..1 of the highlight at {@code ms}. */
     public static double pulse(long ms) {
-        return 0.5 + 0.5 * Math.sin(2 * Math.PI * (ms % PULSE_MS) / PULSE_MS);
+        return com.killer560.hub.util.HighlightPulse.level(ms);
     }
 
     /** Called from extractSlot (slot-local pose): a pulsing theme fill, a 2 px border pulsing toward white and an outer glow. */
@@ -268,7 +266,7 @@ public final class RngMeterOverlay {
         double f = pulse(now());
         int c = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
         int fill = ((int) (255 * (0.25 + 0.6 * f)) << 24) | (c & 0xFFFFFF);
-        int edge = 0xFF000000 | lerpToWhite(c, f);
+        int edge = 0xFF000000 | com.killer560.hub.util.HighlightPulse.towardWhite(c, f);
         int x = slot.x, y = slot.y;
         graphics.fill(x, y, x + 16, y + 16, fill);
         graphics.fill(x - 1, y - 1, x + 17, y + 1, edge);
@@ -280,13 +278,6 @@ public final class RngMeterOverlay {
         graphics.fill(x - 3, y + 17, x + 19, y + 19, glow);
         graphics.fill(x - 3, y - 1, x - 1, y + 17, glow);
         graphics.fill(x + 17, y - 1, x + 19, y + 17, glow);
-    }
-
-    private static int lerpToWhite(int c, double f) {
-        int r = (int) (((c >> 16) & 0xFF) + (255 - ((c >> 16) & 0xFF)) * f);
-        int g = (int) (((c >> 8) & 0xFF) + (255 - ((c >> 8) & 0xFF)) * f);
-        int b = (int) ((c & 0xFF) + (255 - (c & 0xFF)) * f);
-        return r << 16 | g << 8 | b;
     }
 
     private static long lastErrorLogMs = 0L;

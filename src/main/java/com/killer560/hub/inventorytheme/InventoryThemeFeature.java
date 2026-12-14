@@ -277,7 +277,7 @@ public final class InventoryThemeFeature {
         InventoryPalette p = InventoryThemeConfig.getInstance().getPalette();
         PixelRects r = PixelRects.begin(graphics);
         try {
-            box(r, x, y, x + 16, y + 16, withAlpha(p.accent(), 0x80));
+            box(r, x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.over(withAlpha(p.accent(), 0x80)));
         } finally {
             r.submit();
         }

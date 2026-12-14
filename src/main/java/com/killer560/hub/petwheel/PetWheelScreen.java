@@ -252,7 +252,7 @@ public class PetWheelScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.card(r, x0, y0, tile, tile, hovered);
         }
         if (hovered || pending) {
-            r.outline(x0, y0, tile, tile, pending ? MenuStyle.TXT : MenuStyle.OR);
+            r.outline(x0, y0, tile, tile, pending ? MenuStyle.TXT : com.killer560.hub.util.HighlightPulse.edge(MenuStyle.OR));
         }
         r.submit();
 

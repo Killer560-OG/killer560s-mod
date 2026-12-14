@@ -179,8 +179,8 @@ public final class BazaarOrderHelper {
             }
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, argb);
-            int edge = 0xFF000000 | argb;
+            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill(argb));
+            int edge = com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | argb);
             graphics.fill(x, y, x + 16, y + 1, edge);
             graphics.fill(x, y + 15, x + 16, y + 16, edge);
             graphics.fill(x, y + 1, x + 1, y + 15, edge);

@@ -2825,7 +2825,7 @@ public class ModScreen extends Screen {
         if (flashWidget != null && System.currentTimeMillis() < flashUntil
                 && contentPane.children().contains(flashWidget)) {
             GuiRects r = GuiRects.begin(g);
-            int a = (int) (0x90 * Math.min(1.0, (flashUntil - System.currentTimeMillis()) / 600.0));
+            int a = (int) ((com.killer560.hub.util.HighlightPulse.fill(0xFFFFFFFF) >>> 24) * Math.min(1.0, (flashUntil - System.currentTimeMillis()) / 600.0));
             g.enableScissor(contentPane.getX(), contentPane.getY(), contentPane.getX() + contentPane.getWidth(),
                     contentPane.getY() + contentPane.getHeight());
             int fy = flashWidget.getY() + contentPane.drawDy;

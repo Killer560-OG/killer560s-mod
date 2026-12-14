@@ -52,7 +52,7 @@ public final class DungeonItemHighlighter {
         }
         if (cheap(stack, cfg) && SlotHighlights.claim(SlotHighlights.Layer.SALVAGE, slot)) {
             marked++;
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, mode == Mode.SALVAGE ? SALVAGE_FILL : SELL_FILL);
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(mode == Mode.SALVAGE ? SALVAGE_FILL : SELL_FILL));
         }
     }
 

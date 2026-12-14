@@ -810,18 +810,19 @@ public final class ChestProfitFeature {
             // Both blue states are solid 2 px outlines with no fill (the fill keeps unclaimed and needs-a-key louder); teal = not looked at, gray-blue = opened.
             case RUN_UNKNOWN -> outline(graphics, x, y, 0xFF000000 | cfg.getRunUnknownColor());
             case RUN_OPENED -> outline(graphics, x, y, 0xFF000000 | cfg.getRunOpenedColor());
-            default -> graphics.fill(x, y, x + 16, y + 16, (RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor());
+            default -> graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill((RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor()));
         }
     }
 
     /** The slot filled at {@code fillAlpha} under a 2 px border at {@code borderAlpha}, both in {@code rgb}. */
     private static void filledOutline(GuiGraphicsExtractor graphics, int x, int y, int fillAlpha, int borderAlpha, int rgb) {
-        graphics.fill(x, y, x + 16, y + 16, (fillAlpha << 24) | rgb);
+        graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill((fillAlpha << 24) | rgb));
         outline(graphics, x, y, (borderAlpha << 24) | rgb);
     }
 
     /** A 2 px solid outline, no fill: the not-looked-at and opened runs. */
-    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int argb) {
+    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int color) {
+        int argb = com.killer560.hub.util.HighlightPulse.edge(color);
         insetBorder(graphics, x, y, argb);
         insetBorder(graphics, x + 1, y + 1, 14, argb);
     }

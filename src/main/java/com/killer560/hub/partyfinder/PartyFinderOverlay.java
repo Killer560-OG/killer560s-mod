@@ -188,7 +188,7 @@ public final class PartyFinderOverlay {
             blockers.remove(Status.DUPE_CLASS);
         }
         int color = blockers.isEmpty() ? cfg.getJoinableColor() : cfg.getBlockedColor();
-        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(color));
     }
 
     /** Member Count: called after the slot's item is drawn. */

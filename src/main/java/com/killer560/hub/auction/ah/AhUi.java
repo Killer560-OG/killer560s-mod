@@ -497,7 +497,7 @@ public final class AhUi {
         boolean hover = record && in(x, y, cw, ch);
         boolean whole = record && inClip(y, ch);
         g.fill(x, y, x + cw, y + ch, hover ? t.cardHover() : t.card());
-        g.outline(x, y, cw, ch, hover ? t.accent() : marked ? t.cardGreen() : t.border());
+        g.outline(x, y, cw, ch, hover ? com.killer560.hub.util.HighlightPulse.edge(t.accent()) : marked ? t.cardGreen() : t.border());
         g.fill(x + 1, y + 1, x + 3, y + ch - 1, edgeColor);
         g.item(icon, x + 6, y + (ch - 16) / 2);
         g.itemDecorations(font, icon, x + 6, y + (ch - 16) / 2);
@@ -562,7 +562,7 @@ public final class AhUi {
         boolean whole = inClip(y, ch);
         int base = tone != 0 ? AhTheme.mix(tone, t.card(), 0.78f) : t.card();
         g.fill(x, y, x + cw, y + ch, hover ? (tone != 0 ? AhTheme.mix(tone, t.card(), 0.6f) : t.cardHover()) : base);
-        g.outline(x, y, cw, ch, hover ? (tone != 0 ? tone : t.accent()) : tone != 0 ? AhTheme.mix(tone, t.card(), 0.4f)
+        g.outline(x, y, cw, ch, hover ? com.killer560.hub.util.HighlightPulse.edge(tone != 0 ? tone : t.accent()) : tone != 0 ? AhTheme.mix(tone, t.card(), 0.4f)
                 : t.border());
         if (whole) {
             region(region, x, y, cw, ch);

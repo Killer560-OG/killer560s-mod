@@ -205,7 +205,7 @@ public final class ScreenChrome {
         r.fill(x + 1, y + 1, x + size - 1, y + 2, MenuStyle.shadow(0x60));
         r.fill(x + 1, y + 2, x + 2, y + size - 1, MenuStyle.shadow(0x40));
         if (hover) {
-            r.fill(x + 1, y + 1, x + size - 1, y + size - 1, MenuStyle.alpha(MenuStyle.TXT, 0x30));
+            r.fill(x + 1, y + 1, x + size - 1, y + size - 1, com.killer560.hub.util.HighlightPulse.fill(MenuStyle.OR));
         }
         r.submit();
     }

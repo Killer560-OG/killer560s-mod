@@ -720,7 +720,7 @@ public final class BazaarView {
             }
             boolean hover = in(sx, sy, cell - 1, cell - 1);
             if (hover) {
-                g.outline(sx, sy, cell - 1, cell - 1, t.accent());
+                g.outline(sx, sy, cell - 1, cell - 1, com.killer560.hub.util.HighlightPulse.edge(t.accent()));
                 hoveredStack = stack;
             }
             String productId = id;
@@ -1460,7 +1460,7 @@ public final class BazaarView {
         ItemStack stack = cp.stackAt(it.slot());
         boolean hover = in(x, y, w, h);
         g.fill(x, y, x + w, y + h, hover ? t.rowHover() : t.rowAlt());
-        g.outline(x, y, w, h, hover ? t.accent() : t.border());
+        g.outline(x, y, w, h, hover ? com.killer560.hub.util.HighlightPulse.edge(t.accent()) : t.border());
         if (hover) {
             hoveredStack = stack;
         }

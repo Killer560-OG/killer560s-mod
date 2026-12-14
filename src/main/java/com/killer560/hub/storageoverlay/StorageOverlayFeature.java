@@ -900,7 +900,7 @@ public final class StorageOverlayFeature {
             for (int i = 0; active && i < contents.size(); i++) {
                 if (i != searchHit && com.killer560.hub.hud.RowHover.lit(realScreen, 9 + i)) {
                     int accent = com.killer560.hub.gui.ThemeAccent.accent(0xFFFFAA00) & 0xFFFFFF;
-                    com.killer560.hub.util.SlotBox.draw(graphics, panelX + (i % 9) * SLOT_SIZE + 3, gridY + (i / 9) * SLOT_SIZE + 1,
+                    com.killer560.hub.util.SlotBox.drawOver(graphics, panelX + (i % 9) * SLOT_SIZE + 3, gridY + (i / 9) * SLOT_SIZE + 1,
                             0x60000000 | accent, 0xFF000000 | accent);
                 }
             }
@@ -908,11 +908,10 @@ public final class StorageOverlayFeature {
             if (searchHit >= 0) {
                 int hx = panelX + (highlightIndex % 9) * SLOT_SIZE + 2;
                 int hy = gridY + (highlightIndex / 9) * SLOT_SIZE;
-                int alpha = 0x40 + (int) (0x40 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0)));
                 int hl = theme.highlightRgb();
-                graphics.fill(hx + 1, hy + 1, hx + 17, hy + 17, (alpha << 24) | hl);
-                graphics.outline(hx, hy, SLOT_SIZE, SLOT_SIZE, 0xFF000000 | hl);
-                graphics.outline(hx - 1, hy - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, 0xFF000000 | hl);
+                graphics.fill(hx + 1, hy + 1, hx + 17, hy + 17, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | hl));
+                graphics.outline(hx, hy, SLOT_SIZE, SLOT_SIZE, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
+                graphics.outline(hx - 1, hy - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
             }
         }
 

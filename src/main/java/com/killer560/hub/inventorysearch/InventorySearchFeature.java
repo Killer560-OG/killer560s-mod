@@ -223,9 +223,6 @@ public final class InventorySearchFeature {
         QUERY.delete(i, end);
     }
 
-    /** Fill alpha of a matching slot - the color setting's RGB at this alpha, behind the item. */
-    private static final int MATCH_FILL_ALPHA = 0xC0;
-
     /** Per-slot match cache for {@link #drawSlotHighlight}: the query it was built for and stack -> matched. Identity
      *  keyed, so a slot whose stack object is replaced is simply asked again. Cleared when the query changes. */
     private static String lastMatchQuery = null;
@@ -279,7 +276,7 @@ public final class InventorySearchFeature {
             return;
         }
         int color = InventorySearchConfig.getInstance().getHighlightColor();
-        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, (MATCH_FILL_ALPHA << 24) | (color & 0xFFFFFF));
+        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | color));
     }
 
     /** @return whether {@code stack} is highlighted by the live query right now. Public for the testkit. */

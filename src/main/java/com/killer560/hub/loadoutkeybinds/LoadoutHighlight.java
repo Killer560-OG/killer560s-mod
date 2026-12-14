@@ -173,11 +173,12 @@ public final class LoadoutHighlight {
         if (s >= 0 && slot.index == s && SlotHighlights.claim(SlotHighlights.Layer.LOADOUT, slot)) {
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, FILL);
-            graphics.fill(x - 1, y - 1, x + 17, y + 1, BORDER);
-            graphics.fill(x - 1, y + 15, x + 17, y + 17, BORDER);
-            graphics.fill(x - 1, y + 1, x + 1, y + 15, BORDER);
-            graphics.fill(x + 15, y + 1, x + 17, y + 15, BORDER);
+            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill(FILL));
+            int border = com.killer560.hub.util.HighlightPulse.edge(BORDER);
+            graphics.fill(x - 1, y - 1, x + 17, y + 1, border);
+            graphics.fill(x - 1, y + 15, x + 17, y + 17, border);
+            graphics.fill(x - 1, y + 1, x + 1, y + 15, border);
+            graphics.fill(x + 15, y + 1, x + 17, y + 15, border);
             highlightDraws++;
         }
     }

@@ -118,7 +118,8 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
             int cx = gridX + (i % COLUMNS) * (CELL + PAD);
             int cy = gridY + (i / COLUMNS) * (CELL + PAD);
             if (i == hovered) {
-                ScreenChrome.card(r, cx, cy, CELL, CELL, true, true);
+                ScreenChrome.card(r, cx, cy, CELL, CELL, true, false);
+                r.outline(cx - 1, cy - 1, CELL + 2, CELL + 2, com.killer560.hub.util.HighlightPulse.edge(MenuStyle.OR));
             } else {
                 MenuStyle.well(r, cx, cy, CELL, CELL, MenuStyle.WELL);
             }

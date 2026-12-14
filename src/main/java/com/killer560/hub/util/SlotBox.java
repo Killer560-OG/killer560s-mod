@@ -8,7 +8,17 @@ public final class SlotBox {
     private SlotBox() {
     }
 
+    /** Behind the item, pulsing. */
     public static void draw(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
+        box(graphics, x, y, HighlightPulse.fill(fill), HighlightPulse.edge(border));
+    }
+
+    /** The same on top of an item already drawn. */
+    public static void drawOver(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
+        box(graphics, x, y, HighlightPulse.over(fill), HighlightPulse.edge(border));
+    }
+
+    private static void box(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
         graphics.fill(x, y, x + 16, y + 16, fill);
         graphics.fill(x, y, x + 16, y + 1, border);
         graphics.fill(x, y + 15, x + 16, y + 16, border);

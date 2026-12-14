@@ -695,7 +695,7 @@ public final class AhReskin {
             int slot = containerSlots + i;
             ItemStack stack = stack(stacks, slot);
             boolean hover = ui.in(sx, sy, cell, cell);
-            ui.g.fill(sx, sy, sx + cell - 1, sy + cell - 1, hover ? ui.t.cardHover() : ui.t.card());
+            ui.g.fill(sx, sy, sx + cell - 1, sy + cell - 1, hover ? AhTheme.mix(ui.t.card(), ui.t.cardHover(), (float) com.killer560.hub.util.HighlightPulse.level()) : ui.t.card());
             if (!stack.isEmpty()) {
                 com.killer560.hub.gui.ItemCell.draw(ui.g, ui.font, stack, sx + 1, sy + 1, 16); // with its rarity box
                 ui.addHotspot(new AhUi.Hotspot(sx, sy, cell - 1, cell - 1, slot, stack.copy(), null,
