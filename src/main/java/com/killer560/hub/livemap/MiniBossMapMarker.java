@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Dungeon Map Mini Boss (br-minimap-1202; Blood Rush Helper's switch of that name): a small marker on the Dungeon Map and the
+ * Dungeon Map Mini Boss (br-minimap-1202; the Dungeon Map card's switch of that name): a small marker on the Dungeon Map and the
  * Interactive Map where the miniboss of a big room (2x1, 3x1, 4x1, L) will stand, in the room's real rotation. Only the mini,
  * never ordinary mobs. The spots are recorded first sightings ({@code br-minispots.json}, rebuilt by tools/bloodrush/build-mini-spots.py);
  * a room with no recording has none. A miniboss Auto Clear and Mob ESP ignore gets no marker and is

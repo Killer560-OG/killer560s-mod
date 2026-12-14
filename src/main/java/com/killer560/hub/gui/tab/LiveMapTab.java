@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.bloodrush.BloodRushConfig;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.SectionHeaders;
@@ -169,6 +170,19 @@ public class LiveMapTab extends BaseTab {
         widgets.add(slider("Extra Info Scale", mapping::getExtraInfoScale, v -> mapping.setExtraInfoScale((float) v),
                 MappingConfig.MIN_EXTRA_INFO_SCALE, MappingConfig.MAX_EXTRA_INFO_SCALE, "x", mapping::save, colB, y, colW));
         y += 24;
+        // Lives in BloodRushConfig (where it was first saved); works with the helper off.
+        if (com.killer560.hub.modules.Modules.installed("bloodrush")) {
+            BloodRushConfig mini = BloodRushConfig.getInstance();
+            widgets.add(onOffButton("Dungeon Map Mini Boss", mini::isMiniMapRaw, mini::setMiniMap, mini::save, null,
+                    contentX, y, colW, 18));
+            int themed = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
+            widgets.add(colour("Mini Boss Map Color",
+                    () -> mini.getMiniMapColor() != 0 ? mini.getMiniMapColor() : themed, v -> {
+                        mini.setMiniMapColor(v == themed ? 0 : v);
+                        mini.save();
+                    }, themed, cfg, colB, y, colW));
+            y += 24;
+        }
 
         // ---- cheat build: Funny Map, at the bottom
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {

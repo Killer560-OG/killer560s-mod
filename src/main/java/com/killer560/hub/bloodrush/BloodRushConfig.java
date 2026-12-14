@@ -223,9 +223,9 @@ public final class BloodRushConfig {
     }
 
     /** With Door Kills After Fairy: the highest numbered killer leaves the rush at fairy to clear. */
-    /** Dungeon Map Mini Boss: on with the helper's own switch. */
+    /** Dungeon Map Mini Boss (a Dungeon Map setting): independent of the helper's own switch. */
     public boolean isMiniMap() {
-        return miniMap && isEnabled();
+        return miniMap && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     public boolean isMiniMapRaw() {

@@ -91,18 +91,7 @@ public class BloodRushHelperTab extends BaseTab {
 
         w.add(onOffButton("Hide Secret Waypoints", cfg::isHideSecrets, cfg::setHideSecrets, cfg::save, null,
                 contentX, y, colW, 18));
-        w.add(onOffButton("Dungeon Map Mini Boss", cfg::isMiniMapRaw, cfg::setMiniMap, cfg::save, null,
-                colB, y, colW, 18));
-        y += 22;
-        int themed = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
-        w.add(color("Mini Boss Map Color", cfg.getMiniMapColor() != 0 ? cfg.getMiniMapColor() : themed, themed,
-                v -> {
-                    cfg.setMiniMapColor(v == themed ? 0 : v);
-                    cfg.save();
-                }, contentX, y, colW));
-        y += 22;
-
-        y += 4;
+        y += 26;
 
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             return w;

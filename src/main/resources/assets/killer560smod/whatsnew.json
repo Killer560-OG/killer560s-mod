@@ -23,7 +23,8 @@
      "How Lucky Are You: counts far more of your mob kills (starred, runic and player-model dungeon mobs, shortbow left clicks) and your claimed chest books, uses the SkyBlock 0.28 wiki odds with each mob's own Magic Find, gives each dungeon chest the odds of its run's score, and Overall Luck is now a real percentile. Hide Old Mob Kills (off) hides the old undercounted records.",
      "Thorn stun spot 3 moved one block, and a new Class Adaptive Spots switch (off by default) shows only your class's stun spots, renumbered.",
      "Clear Wither Doors has a new Hide Door Break Particles switch (off by default, works with the glass off too): no block particles when you dig or break wither, blood or green room doors.",
-     "Pack Disabler draws over 100 more items that came onto the resource pack with no older look (the new fishing bait, bait boxes, hooks and dolphin charms, wolf slayer drops, Golemforge engines, andesite chunks and blueprint scraps, and new talismans) with new original textures; pocket lightning rods are lightning rods by oxidation stage and starred slayer items look like the item they came from."
+     "Pack Disabler draws over 100 more items that came onto the resource pack with no older look (the new fishing bait, bait boxes, hooks and dolphin charms, wolf slayer drops, Golemforge engines, andesite chunks and blueprint scraps, and new talismans) with new original textures; pocket lightning rods are lightning rods by oxidation stage and starred slayer items look like the item they came from.",
+     "Dungeon Map Mini Boss is now a setting on the Dungeon Map card (it was on Blood Rush Helper) and works with the helper off."
     ]
    }
   ]
