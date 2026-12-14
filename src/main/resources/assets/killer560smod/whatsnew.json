@@ -58,7 +58,8 @@
      "Profile Viewer: the classic style has its Sacks page, and the dark, light and see-through styles now match the original layout: the same tabs, category tabs on the left, the name box under the panel, the ender chest and backpacks as a side-scrolling stack, and a Socials button.",
      "Item Compare has been removed.",
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
-     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge)."
+     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
+     "Etherwarp Waypoints has a new Number Waypoints switch (off by default) that numbers the Default waypoints in each room in the order to use them, and the Built-in count line is gone from its card."
     ]
    }
   ]

@@ -70,6 +70,7 @@ public final class EtherwarpFeature {
         Minecraft client = Minecraft.getInstance();
         // Highlight Blocks is this feature's own switch and ships ON, so with no waypoint saved anywhere skip the room lookup.
         drawn = List.of();
+        numberedCount = 0;
         boolean builtIn = cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT;
         if (client.player == null || !builtIn && EtherwarpWaypointsStore.all().isEmpty() || !DungeonState.isInDungeon()) {
             return;
@@ -101,7 +102,7 @@ public final class EtherwarpFeature {
         }
         drawn = entries;
         EtherwarpWaypointsRenderer.draw(context, entries);
-        if (!builtIn) {
+        if (!builtIn || cfg.isNumbered()) {
             drawNumbers(context, room, n);
         }
     }
@@ -111,6 +112,18 @@ public final class EtherwarpFeature {
     /** Test hook: the blocks boxed in the last frame. */
     public static List<BlockPos> drawnForTest() {
         return drawn.stream().map(EtherwarpWaypointsRenderer.Entry::pos).toList();
+    }
+
+    private static RoomCache numberedRoom;
+    private static int numberedCount;
+
+    /** Test hook: the numbers drawn in the last frame, in the order of {@link #drawnForTest}. */
+    public static List<String> numbersForTest() {
+        List<String> out = new ArrayList<>(numberedCount);
+        for (int j = 0; j < numberedCount; j++) {
+            out.add(numberedRoom.labels[numberedRoom.visible[j]]);
+        }
+        return out;
     }
 
     /** What {@link #onWorldRender} draws for one room, built by {@link #roomCache}. Render thread. */
@@ -168,7 +181,7 @@ public final class EtherwarpFeature {
                         look == null ? style : look.filled() ? EtherwarpWaypointsConfig.Style.FILLED
                                 : EtherwarpWaypointsConfig.Style.OUTLINE,
                         look == null ? throughWalls : !look.depth());
-                labels[i] = builtIn ? null : "#" + w.order;
+                labels[i] = "#" + w.order;
             }
         }
 
@@ -207,6 +220,8 @@ public final class EtherwarpFeature {
         Minecraft mc = Minecraft.getInstance();
         var cam = McRender.cameraPos(ctx);
         var font = mc.font;
+        numberedRoom = room;
+        numberedCount = count;
         for (int j = 0; j < count; j++) {
             int i = room.visible[j];
             AABB box = room.boxes[i];

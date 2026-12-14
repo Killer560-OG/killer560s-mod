@@ -591,6 +591,7 @@ final class SettingTooltipsData {
         d.put("wither door outline color", "Color of the outline round a locked wither door on the map. Amber by default.");
         d.put("wither door outline thickness", "How thick the wither door outline is, 1 to 4 px (2 by default).");
         d.put("etherwarp waypoints/import odin from clipboard", "Adds an Odin waypoint export to your own waypoints: copy the export, its JSON or the file's path first.");
+        d.put("etherwarp waypoints/number waypoints", "Shows each Default waypoint's number above its box, in the order to use them. Your own are always numbered.");
         d.put("etherwarp waypoints/set", "Default: the built-in etherwarp waypoints, read-only. Custom: your own waypoints.");
         d.put("etherwarp waypoints/etherwarp waypoints", "Use /ew waypoint add [name] to mark the block you stand on with a box.");
         d.put("clear all", "Removes every etherwarp waypoint added this run.");

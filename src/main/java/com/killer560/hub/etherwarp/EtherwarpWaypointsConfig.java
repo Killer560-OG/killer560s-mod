@@ -61,6 +61,8 @@ public final class EtherwarpWaypointsConfig {
     /** Draw through walls. Off by default: these boxes mark a spot you are already standing next to, so the depth-tested look is kept. */
     private boolean throughWalls = false;
     private boolean preciseOutline = false;
+    /** Numbers on the Default set; your own waypoints are always numbered. */
+    private boolean numbered = false;
     private double highlightDistance = 64.0;
     private float lineWidth = 2f;
     /** Null until first asked, when the file has none: see {@link #getSet}. */
@@ -120,6 +122,14 @@ public final class EtherwarpWaypointsConfig {
         this.preciseOutline = preciseOutline;
     }
 
+    public boolean isNumbered() {
+        return numbered;
+    }
+
+    public void setNumbered(boolean numbered) {
+        this.numbered = numbered;
+    }
+
     public boolean isThroughWalls() {
         return throughWalls;
     }
@@ -170,6 +180,7 @@ public final class EtherwarpWaypointsConfig {
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, cfg.style);
             cfg.throughWalls = ConfigJson.getBool(obj, "throughWalls", cfg.throughWalls);
             cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
+            cfg.numbered = ConfigJson.getBool(obj, "numbered", cfg.numbered);
             cfg.highlightDistance = Math.max(8.0, Math.min(128.0,
                     ConfigJson.getDouble(obj, "highlightDistance", cfg.highlightDistance)));
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2f));
@@ -204,6 +215,7 @@ public final class EtherwarpWaypointsConfig {
         obj.addProperty("throughWalls", throughWalls);
         obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("highlightDistance", highlightDistance);
+        obj.addProperty("numbered", numbered);
         obj.addProperty("lineWidth", lineWidth);
         obj.addProperty("set", getSet().name());
         ConfigJson.write(CONFIG_PATH, obj);

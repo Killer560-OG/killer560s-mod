@@ -3,7 +3,6 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.etherwarp.EtherwarpFeature;
 import com.killer560.hub.etherwarp.EtherwarpWaypoint;
 import com.killer560.hub.etherwarp.EtherwarpWaypointsConfig;
-import com.killer560.hub.etherwarp.OdinWaypoints;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -76,6 +75,12 @@ public class EtherwarpTab extends BaseTab {
                 null, contentX, y, contentWidth, 18));
         y += 22;
 
+        if (cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT || isSearchScan()) {
+            widgets.add(onOffButton("Number Waypoints", cfg::isNumbered, cfg::setNumbered, cfg::save,
+                    null, contentX, y, contentWidth, 18));
+            y += 22;
+        }
+
         widgets.add(colorButton(contentX, y, contentWidth, "Color", cfg.getColor(),
                 EtherwarpWaypointsConfig.DEFAULT_COLOR, cfg::setColor));
         y += 22;
@@ -93,10 +98,6 @@ public class EtherwarpTab extends BaseTab {
         y += 16;
 
         if (cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT) {
-            EtherwarpFeature.RoomContext ctx = isSearchScan() ? null : EtherwarpFeature.currentRoomContext();
-            String here = ctx == null ? "§7Built-in waypoints. Switch to Custom to add your own."
-                    : "§7Built-in: " + OdinWaypoints.defaults(ctx.room().name).size() + " waypoints in this room.";
-            widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(here), Minecraft.getInstance().font));
             return widgets;
         }
 
