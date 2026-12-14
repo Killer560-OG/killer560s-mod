@@ -349,7 +349,7 @@ public final class AutoSellFeature {
 
     /** The real container slots that are the player's OWN inventory - the last 36 real slots of whatever menu
      *  is open, real main storage (27) then real hotbar (9), the same real order every vanilla container
-     *  appends them in. Never the NPC's own custom slots ahead of them: on Hypixel's sell menus slot 49 is the
+     *  appends them in. Never the NPC's own custom slots ahead of them: on Hypixel's sell menus the bottom center is the
      *  hopper whose lore ends "Click to buyback" ({@code ItemProtect.lossScreenOf}), and a click there buys the last
      *  sold item back. Each slot must also really belong to the player's {@link Inventory} (main or hotbar), so a
      *  menu with fewer slots than expected can never hand an NPC slot to the clicker. */
@@ -397,7 +397,7 @@ public final class AutoSellFeature {
     /**
      * A screen Auto Sell sells in: its title matches the sell pattern ("Trades" and anything with "sell"/"trade"), or
      * - with Any NPC Sell Menu on (killer560, 2026-11-01: "it should sell in any npc menu that you can sell into not just
-     * the trades menu") - it is a Hypixel NPC shop, told by the hopper in slot 49 whose lore says "Click items in your
+     * the trades menu") - it is a Hypixel NPC shop, told by the hopper at the bottom center whose lore says "Click items in your
      * inventory to sell" or ends "Click to buyback" (Item Protection's sell-menu test, from the reference).
      */
     public static boolean isSellScreen(AbstractContainerScreen<?> screen, AutoSellConfig cfg) {

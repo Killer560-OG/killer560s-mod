@@ -230,11 +230,13 @@ public final class ItemProtect {
         if (title.startsWith("You") && title.trim().matches("You\\s+\\w+")) {
             return LossScreen.TRADE;
         }
-        // The sell-menu test: the hopper in slot 49 says what the menu does.
+        // The sell-menu test: the hopper in the middle of the shop's bottom row says what the menu does. Shops are
+        // 6 rows (slot 49) or 4 (slot 31, "Builder").
         try {
             List<ItemStack> items = screen.getMenu().getItems();
-            if (items.size() > 49) {
-                ItemLore lore = items.get(49).get(DataComponents.LORE);
+            int top = items.size() - 36;
+            if (top >= 9 && top % 9 == 0) {
+                ItemLore lore = items.get(top - 5).get(DataComponents.LORE);
                 if (lore != null && !lore.lines().isEmpty()) {
                     String first = ChatFormatting.stripFormatting(lore.lines().get(0).getString());
                     String last = ChatFormatting.stripFormatting(
