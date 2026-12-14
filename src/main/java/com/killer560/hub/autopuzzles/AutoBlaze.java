@@ -1498,13 +1498,14 @@ final class AutoBlaze {
 
     /**
      * A searched block he can warp onto from which one of {@link #farSpots} can be warped onto, or null (still
-     * searching, or none). {@value #HOPS_PER_TICK} candidates a tick, far spots in order.
+     * searching, or none). At least {@value #HOPS_PER_TICK} candidates a tick, more while the tick's search budget lasts.
      */
     private static BlockPos hopToFar(Minecraft client, LocalPlayer player) {
         int budget = HOPS_PER_TICK;
-        while (farIdx < farSpots.size() && budget > 0) {
+        long t0 = System.nanoTime();
+        while (farIdx < farSpots.size() && (budget > 0 || System.nanoTime() - t0 < SEARCH_BUDGET_NS)) {
             BlockPos far = farSpots.get(farIdx);
-            while (hopIdx < searchSpots.size() && budget-- > 0) {
+            while (hopIdx < searchSpots.size() && (budget-- > 0 || System.nanoTime() - t0 < SEARCH_BUDGET_NS)) {
                 BlockPos via = searchSpots.get(hopIdx++);
                 if (via.equals(far) || AutoPuzzleUtil.at(player, via)) {
                     continue;
