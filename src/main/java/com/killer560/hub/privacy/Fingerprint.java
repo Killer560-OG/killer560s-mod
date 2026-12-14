@@ -4,9 +4,11 @@ import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.islands.IslandConfig;
 import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.PingTracker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.locale.Language;
 import net.minecraft.network.Connection;
@@ -35,6 +37,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
  * Fingerprint Scramble: while on, what the client tells a server about itself reads as a fresh vanilla en_us client with
@@ -52,6 +55,8 @@ public final class Fingerprint {
     static final ClientInformation VANILLA_INFO = new ClientInformation("en_us", 12, ChatVisiblity.FULL, true, 0x7F,
             HumanoidArm.RIGHT, false, true, ParticleStatus.ALL);
     private static final String OWN_NAMESPACE = "killer560smod";
+    /** True for a friend's sim co-op host, which must hear this client's channel list to send to it (set by the sim). */
+    public static volatile Predicate<ClientPacketListener> modHost = l -> false;
 
     /** A packet re-sent by this class itself (a held pack status, a rewrite) passes {@link #rewrite} untouched. */
     private static final ThreadLocal<Boolean> PASS = new ThreadLocal<>();
@@ -87,7 +92,10 @@ public final class Fingerprint {
                 STATS[0]++;
                 return new ServerboundCustomPayloadPacket(new BrandPayload("vanilla"));
             }
-            if (OWN_NAMESPACE.equals(c.payload().type().id().getNamespace())) {
+            var id = c.payload().type().id();
+            if (OWN_NAMESPACE.equals(id.getNamespace()) || id.getNamespace().equals("minecraft")
+                    && id.getPath().endsWith("register")
+                    && conn.getPacketListener() instanceof ClientPacketListener l && modHost.test(l)) {
                 return p;
             }
             STATS[1]++;
@@ -107,7 +115,7 @@ public final class Fingerprint {
             chunkRate = Math.clamp(r, chunkBase * 0.7f, chunkBase * 1.3f);
             return new ServerboundChunkBatchReceivedPacket(chunkRate);
         }
-        if (p instanceof ServerboundDebugSubscriptionRequestPacket || p instanceof ServerboundPingRequestPacket) {
+        if (p instanceof ServerboundDebugSubscriptionRequestPacket || p instanceof ServerboundPingRequestPacket && !PingTracker.isOwn(p)) {
             STATS[4]++;
             return null;
         }

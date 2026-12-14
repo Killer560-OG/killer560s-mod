@@ -11,7 +11,8 @@
      "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
      "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away.",
      "Blink no longer gets pulled back on Hypixel: a Charge banks at most 17 ticks there and a Hold lets go by itself at 18 (sooner when the game lags), and a shot fired before its bank is covered again fires only the covered ticks.",
-     "Long titles and alert lines from the mod, such as a long Kit short list, now wrap onto centered lines within about 60% of the screen instead of running across it."
+     "Long titles and alert lines from the mod, such as a long Kit short list, now wrap onto centered lines within about 60% of the screen instead of running across it.",
+     "With Fingerprint Scramble on, ping reads correctly again (it showed 1 ms and automations timed themselves by it), and a friend's sim co-op host can reach you again."
     ]
    }
   ]

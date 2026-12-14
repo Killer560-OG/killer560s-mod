@@ -51,6 +51,7 @@ public final class SimGuest {
     }
 
     static void register() {
+        com.killer560.hub.privacy.Fingerprint.modHost = l -> eligible(Minecraft.getInstance(), l);
         ClientPlayConnectionEvents.INIT.register((handler, client) -> {
             if (!eligible(client, handler)) return;
             ClientPlayNetworking.registerReceiver(SimCoop.HELLO, (info, ctx) -> receive(info));

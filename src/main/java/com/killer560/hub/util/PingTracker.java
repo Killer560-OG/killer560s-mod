@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.ping.ServerboundPingRequestPacket;
 import net.minecraft.util.Util;
 
@@ -42,6 +43,7 @@ public final class PingTracker {
     private static volatile long lastSentTime = Long.MIN_VALUE;
     private static volatile int pongsReceived = 0;
     private static volatile int pingsSent = 0;
+    private static volatile Packet<?> own;
     private static int tickCounter = 0;
     private static boolean registered = false;
 
@@ -76,8 +78,13 @@ public final class PingTracker {
         lastSentLagMark = PerTickServerClock.mark();
         lastSentTime = now;
         pingsSent++;
-        connection.send(new ServerboundPingRequestPacket(now));
+        ServerboundPingRequestPacket ping = new ServerboundPingRequestPacket(now);
+        own = ping;
+        connection.send(ping);
     }
+
+    /** Whether {@code p} is this class's last request: Fingerprint Scramble lets it through. */
+    public static boolean isOwn(Packet<?> p) { return p == own; }
 
     /** From {@code PingPongMixin}, on the Netty thread. Vanilla's own F3 pongs are real round trips too. */
     public static void onPong(long sentTime) {
@@ -169,12 +176,12 @@ public final class PingTracker {
         return measured >= 0 ? measured : tabListMs();
     }
 
-    /** The local player's own tab-list latency, or -1 when unknown. */
+    /** The local player's own tab-list latency, or -1 when unknown (Hypixel's placeholder is 0 or 1). */
     public static int tabListMs() {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() == null || client.player == null) return -1;
         PlayerInfo info = client.getConnection().getPlayerInfo(client.player.getUUID());
-        return info == null ? -1 : info.getLatency();
+        return info == null || info.getLatency() <= 1 ? -1 : info.getLatency();
     }
 
     /** Read by the testkit. */
