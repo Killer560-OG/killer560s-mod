@@ -40,7 +40,8 @@
      "The mod can now run alongside another client mod it used to refuse to start with, and stays out of the mod list that mod sends to servers. A version of that mod whose list cannot be checked still stops the game from starting.",
      "Denicker now checks every player as soon as they appear, in every lobby, instead of stopping after 60 players; players already checked are remembered, and a Mojang rate limit is waited out.",
      "Song lyrics, titles and artist names no longer show codes like &apos; in place of apostrophes and other characters.",
-     "The Reclaim, Start Croesus, Start ETable and Start Auto Anvil buttons now sit under or beside the open menu instead of over its slots. Buttons you moved yourself stay put."
+     "The Reclaim, Start Croesus, Start ETable and Start Auto Anvil buttons now sit under or beside the open menu instead of over its slots. Buttons you moved yourself stay put.",
+     "AP3: your own Instant Transmission or etherwarp while AP3 moves you no longer sounds the server correction alarm, and a Use or Block node whose click lands on a block now waits a tick after your own right click in the air instead of drawing an anticheat flag."
     ]
    }
   ]

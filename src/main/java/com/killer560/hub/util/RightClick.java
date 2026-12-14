@@ -134,6 +134,34 @@ public final class RightClick {
 
     private static int itemUsesSent;
 
+    /** The last bare item use: its tick, the feet and eye the server traced it from and the two looks it may have used. */
+    private static long itemUseTick = Long.MIN_VALUE / 2;
+    private static Vec3 itemUseFeet;
+    private static Vec3 itemUseEye;
+    private static Vec3 itemUseLook;
+    private static Vec3 itemUseHeardLook;
+
+    /**
+     * True when a server position packet landing his feet at {@code feet} is the last item use's own teleport (Instant
+     * Transmission, an etherwarp, Wither Impact): it comes within two retry windows of the use and lands ahead of
+     * {@code now} along a look the server may have traced. One use excuses one packet; a setback behind him or off the look is still a correction.
+     */
+    public static boolean ownTeleport(Vec3 now, Vec3 feet) {
+        if (itemUseEye == null || ActionGate.currentTick() - itemUseTick > 2L * eatenRetryTicks()
+                || !alongLook(now, feet, itemUseLook) && !alongLook(now, feet, itemUseHeardLook)) {
+            return false;
+        }
+        itemUseEye = null;
+        return true;
+    }
+
+    /** Feet moved ahead along {@code look} and within 3 blocks of the eye's line (a landing is block-centered, feet below the eye). */
+    private static boolean alongLook(Vec3 now, Vec3 feet, Vec3 look) {
+        Vec3 d = feet.subtract(itemUseEye);
+        // He has walked on since the use: a setback is ahead of the use feet but behind him.
+        return feet.subtract(now).dot(look) > 0 && feet.subtract(itemUseFeet).dot(look) >= 0.5 && d.subtract(look.scale(d.dot(look))).lengthSqr() <= 9.0;
+    }
+
     /** A right click on a block is leaving. */
     public static void onUseOn(LocalPlayer player, ServerboundUseItemOnPacket p) {
         checkLevel(player);
@@ -156,6 +184,11 @@ public final class RightClick {
         checkLevel(player);
         usesSent++;
         itemUsesSent++;
+        itemUseTick = ActionGate.currentTick();
+        itemUseFeet = sentFeet(player);
+        itemUseEye = sentEye(player, null);
+        itemUseLook = Vec3.directionFromRotation(McPackets.useItemXRot(p), McPackets.useItemYRot(p));
+        itemUseHeardLook = Vec3.directionFromRotation(sentPitch, sentYaw);
         // A No Blink use carries its own look and Hypixel honors it: the ray is that look, not the last heard one.
         boolean ownLook = AutoHooks.blink.useCarriesLook();
         BlockHitResult ray = ownLook ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))

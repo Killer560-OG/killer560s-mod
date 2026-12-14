@@ -2475,8 +2475,11 @@ public final class Ap3Executor {
         // his use PacketOrderN), so the act waits for the next tick (START arms it again; SWAP_TIMEOUT bounds it).
         // His own dig went this tick too (handleKeybinds runs first): a second dig, or our click after it, in one server
         // tick is GrimAC MultiBreak / PacketOrder, so the act waits likewise - and holds his hand next tick.
-        if (com.killer560.hub.util.HandDigAim.digThisTick() || (actSlot >= 0 && self.getInventory().getSelectedSlot() != actSlot
-                && com.killer560.hub.util.HotbarSelect.swapWouldFlag())) {
+        // A block click after his bare use in one server tick is experimental PacketOrderN, with or without a swap.
+        boolean placeAfterHisUse = b != null && actNode.type != Ap3Node.Type.BOOM
+                && com.killer560.hub.util.HotbarSelect.usesInWireTick() > 0; // an interact on a mob trails his use_item
+        if (com.killer560.hub.util.HandDigAim.digThisTick() || placeAfterHisUse || (actSlot >= 0
+                && self.getInventory().getSelectedSlot() != actSlot && com.killer560.hub.util.HotbarSelect.swapWouldFlag())) {
             handWaited = true;
             return;
         }
@@ -4112,6 +4115,11 @@ public final class Ap3Executor {
                     String.format(Locale.US, "%.4f", dz));
         }
         if (!moving) {
+            return;
+        }
+        LocalPlayer self = Minecraft.getInstance().player;
+        if (self != null && com.killer560.hub.util.RightClick.ownTeleport(self.position(), self.position().add(dx, dy, dz))) {
+            LOGGER.info("[AP3] position packet landing along your last item use's look: its own teleport, no correction alarm");
             return;
         }
         String doing = activeNode != null ? "during " + activeNode.type.name().toLowerCase(Locale.ROOT).replace('_', ' ')
