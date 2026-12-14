@@ -89,7 +89,7 @@ public final class PartyCommandsConfig {
         CAT_FACT("Cat Fact", Kind.INFO, true, "catfact"),
         TPS("TPS", Kind.INFO, true, "tps"),
         LOCATION("Location", Kind.INFO, true, "location"),
-        DISCORD("Discord", Kind.INFO, true, "odin", "od", "killer", "killer560", "k560");
+        DISCORD("Discord", Kind.INFO, true, "discord", "dc", "killer", "k560");
 
         private final String label;
         private final Kind kind;

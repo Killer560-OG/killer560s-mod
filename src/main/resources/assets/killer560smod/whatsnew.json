@@ -66,7 +66,8 @@
      "Wardrobe Keybinds work again after Hypixel renamed the wardrobe menu to Armor Sets; Storage Search also reads the new wardrobe and pets titles.",
      "Every custom build includes Auto Update, and custom builds keep their features when they update: Auto Update downloads the signed full jar and keeps only your picks, and a new Change Features screen in the Auto Update card adds or removes features after a restart, with an optional prompt when an update brings new ones. Custom builds are also much smaller: they carry only the libraries, pictures and sounds their features use.",
      "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks right after you land; it now drops a click while your last warp is still on its way, so fast clicking under lag no longer gives Don't move diagonally.",
-     "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button."
+     "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button.",
+     "Party Commands: !discord, !dc, !killer and !k560 now reply with just the Discord invite link, even when Hypixel adds its link warning to your message."
     ]
    }
   ]

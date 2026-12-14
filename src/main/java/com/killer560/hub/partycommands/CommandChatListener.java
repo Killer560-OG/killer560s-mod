@@ -61,6 +61,10 @@ final class CommandChatListener {
             if (raw.indexOf('!') < 0) {
                 return;   // a command line has a "!" in it; skip the six channel patterns for every other line
             }
+            int newline = raw.indexOf('\n');
+            if (newline >= 0) {
+                raw = raw.substring(0, newline).trim();   // Hypixel appends a Discord link warning under the same message
+            }
             Matcher m;
             Channel channel;
             if ((m = PARTY_REGEX.matcher(raw)).matches()) {

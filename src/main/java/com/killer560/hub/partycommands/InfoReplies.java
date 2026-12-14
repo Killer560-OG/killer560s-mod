@@ -22,8 +22,8 @@ final class InfoReplies {
     /** Same tab-list "Area:"/"Dungeon:" line as {@code routes.SkyblockArea}. */
     private static final Pattern AREA_PATTERN = Pattern.compile("^(?:Area|Dungeon):\\s*(.{1,64})$");
 
-    /** This mod's own Discord invite CODE (no URL: Hypixel's chat filter turns a link into "****"), for "!odin"/"!od"/"!killer560"/"!k560" (same one README.md and HomeMainTab carry). */
-    private static final String DISCORD_INVITE_CODE = "hkQMF5fE84";
+    /** The whole "!discord" reply (and its aliases): this mod's invite link, nothing else. */
+    private static final String DISCORD_INVITE = "discord.gg/hkQMF5fE84";
 
     private static final String[] CAT_FACTS = {
             "A group of cats is called a clowder.",
@@ -128,7 +128,7 @@ final class InfoReplies {
             case CAT_FACT -> CAT_FACTS[(int) (Math.random() * CAT_FACTS.length)];
             case TPS -> tpsReply();
             case LOCATION -> locationReply(client);
-            case DISCORD -> "killer560's Mod Discord invite code: " + DISCORD_INVITE_CODE;
+            case DISCORD -> DISCORD_INVITE;
             default -> null;
         };
     }
