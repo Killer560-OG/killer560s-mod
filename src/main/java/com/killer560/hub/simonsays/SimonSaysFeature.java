@@ -666,8 +666,10 @@ public final class SimonSaysFeature {
         }
     }
 
-    /** The sim's practice Restart button: the solver forgets the attempt (rounds, clicks, reveal memory) like a real start press. */
+    /** The sim's fresh device or Restart button: the solver forgets the attempt (rounds, clicks, reveal memory) like a real
+     *  start press. */
     public static void resetForSimRestart() {
+        if (autoStartRunning) return; // Goldor's line, just before, already reset all this and began Auto Start
         resetSolveState();
         firstPhase = true;
         autoSolveArmed = false;
@@ -1199,7 +1201,7 @@ public final class SimonSaysFeature {
     private static void tickBreakDetection(Minecraft client, SimonSaysConfig cfg) {
         boolean anyLanternLit = false;
         for (BlockPos lantern : GRID_LANTERNS) {
-            if (!client.level.getBlockState(lantern).is(Blocks.OBSIDIAN)) {
+            if (client.level.getBlockState(lantern).is(Blocks.SEA_LANTERN)) { // an unloaded grid is not a lit one
                 anyLanternLit = true;
                 break;
             }

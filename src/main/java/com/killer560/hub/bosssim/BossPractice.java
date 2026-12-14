@@ -34,11 +34,11 @@ public final class BossPractice {
     private static final String[] NAME = {"", "Simon Says", "", "", "Fourth Device"};
 
     /**
-     * Simon Says: one Restart button on the +z (right, seen from the standing spot facing the device) face of each of the two
-     * stacked emerald blocks at x 111, z 96 (y 121 and 122), so the wall block at z 97 is replaced by the button.
+     * Simon Says: one Restart button on each of the two stacked emerald blocks at x 111, z 96 (y 121 and 122), on their
+     * west face like the start button.
      * Fourth device: a button beside the plate on the west face of a block, facing him (the block behind it at x 66).
      */
-    private static final BlockPos[] SS_BUTTONS = {new BlockPos(111, 121, 97), new BlockPos(111, 122, 97)};
+    private static final BlockPos[] SS_BUTTONS = {new BlockPos(110, 121, 96), new BlockPos(110, 122, 96)};
     private static final BlockPos[] I4_BUTTONS = {new BlockPos(65, 128, 35)};
     private static final BlockPos I4_BLOCK = new BlockPos(66, 128, 35);
 
@@ -78,12 +78,10 @@ public final class BossPractice {
         if (dev == I4) {
             BossBlocks.set(level, I4_BLOCK, BossBlocks.of("minecraft:stone_bricks"));
         }
-        String state = dev == SS ? "minecraft:stone_button[face=wall,facing=south,powered=false]"
-                : "minecraft:stone_button[face=wall,facing=west,powered=false]";
         for (BlockPos b : buttons) {
-            BossBlocks.set(level, b, BossBlocks.of(state));
+            BossBlocks.set(level, b, BossBlocks.of("minecraft:stone_button[face=wall,facing=west,powered=false]"));
         }
-        label = dev == SS ? BossFight.label(111.5, 120.9, 97.6, "§a§lRestart")
+        label = dev == SS ? BossFight.label(110.4, 120.9, 96.5, "§a§lRestart")
                 : BossFight.label(I4_BLOCK.getX() + 0.5, I4_BLOCK.getY() - 1.0, I4_BLOCK.getZ() + 0.5, "§a§lRestart"); // name half a block over it
         wasPressed = new boolean[buttons.length];
         resetAttempt();
