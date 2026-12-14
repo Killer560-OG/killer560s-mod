@@ -15,10 +15,12 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/gifplayer/**"
+    "assets/killer560smod/modules/gifplayer/**",
+    "assets/killer560smod/gifs/**"
   ],
   "entry": "com.killer560.hub.gifplayer.GifPlayerModule",
   "requires": [
-    "core"
+    "core",
+    "lib-mp3"
   ]
 }

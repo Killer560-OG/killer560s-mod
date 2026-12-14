@@ -2,15 +2,12 @@
   "id": "lib-social",
   "name": "Social Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
   "recommends": [],
   "owns": {
     "packages": [
-      "relay",
-      "players",
       "interop",
       "modchat",
       "profileviewer/api",
@@ -35,7 +32,8 @@
       "partyfinder/PartyFinderStatsApi",
       "lfg/LfgCategory",
       "lfg/LfgCommandGate",
-      "lfg/LfgListing"
+      "lfg/LfgListing",
+      "itembrowser/NeuItemData"
     ]
   },
   "assets": [
@@ -46,5 +44,8 @@
     "lib-dungeon",
     "lib-items"
   ],
-  "strict": true
+  "strict": true,
+  "assets": [
+    "assets/killer560smod/profileviewer/**"
+  ]
 }

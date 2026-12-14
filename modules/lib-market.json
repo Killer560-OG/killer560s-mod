@@ -2,7 +2,6 @@
   "id": "lib-market",
   "name": "Market Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",

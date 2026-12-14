@@ -16,7 +16,9 @@
     ]
   },
   "requires": [
-    "core"
+    "core",
+    "lib-jna",
+    "lib-dungeon"
   ],
   "entry": "com.killer560.hub.windowlayout.WindowLayoutModule"
 }

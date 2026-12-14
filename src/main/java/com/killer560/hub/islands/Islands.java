@@ -15,7 +15,7 @@ public final class Islands {
     }
 
     public static boolean inRift() {
-        return ScoreboardData.inIsland("The Rift");
+        return com.killer560.hub.modules.Modules.installed("lib-dungeon") && ScoreboardData.inIsland("The Rift");
     }
 
     /** Whether the player's box touches {@code area}. */

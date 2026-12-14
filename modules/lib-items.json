@@ -2,13 +2,14 @@
   "id": "lib-items",
   "name": "Item Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
   "recommends": [],
   "owns": {
-    "packages": [],
+    "packages": [
+      "containercover/mixin"
+    ],
     "classes": [
       "autoroutes/ItemIdentity",
       "pricetooltip/ItemKeys",
@@ -38,12 +39,26 @@
       "profileviewer/item/LegacyItems",
       "profileviewer/item/LegacyText",
       "enchantcolors/EnchantNames",
-      "enchantcolors/EnchantColorsDefaults"
+      "enchantcolors/EnchantColorsDefaults",
+      "auction/BazaarIcons",
+      "itemrarity/ItemRarityFeature",
+      "itemrarity/ItemRarityConfig"
     ]
   },
   "requires": [
     "core",
     "lib-dungeon"
   ],
-  "strict": true
+  "strict": true,
+  "assets": [
+    "assets/killer560smod/skyblock/item_looks.json",
+    "assets/killer560smod/items/packdisabler/**",
+    "assets/killer560smod/models/item/**",
+    "assets/killer560smod/textures/item/packdisabler/**",
+    "assets/killer560smod/textures/entity/packdisabler/**",
+    "assets/killer560smod/bazaar/**"
+  ],
+  "optional": [
+    "inventorytheme"
+  ]
 }

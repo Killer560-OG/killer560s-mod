@@ -15,7 +15,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/scoreboard/**"
+    "assets/killer560smod/modules/scoreboard/**",
+    "assets/killer560smod/shaders/core/scoreboard_blur.*"
   ],
   "entry": "com.killer560.hub.scoreboard.ScoreboardModule",
   "requires": [

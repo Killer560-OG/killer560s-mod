@@ -46,7 +46,7 @@ public final class MenuCategories {
         remember(profiles, profiles.name);
         // Core's own cards.
         Map<String, List<BaseTab>> legacy = new HashMap<>();
-        legacy.put("Dungeons", List.of(new InteropTab()));
+        legacy.put("Dungeons", com.killer560.hub.modules.Modules.installed("lib-social") ? List.of(new InteropTab()) : List.of());
         legacy.put("Misc", List.of(new FingerprintScrambleTab(), new ShareExtraDataTab()));
 
         List<BaseTab> top = new ArrayList<>();

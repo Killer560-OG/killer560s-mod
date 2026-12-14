@@ -17,14 +17,18 @@
   },
   "assets": [
     "assets/killer560smod/modules/sim/**",
-    "assets/killer560smod/sim-boss/**"
+    "assets/killer560smod/sim-boss/**",
+    "assets/killer560smod/textures/gui/simhelp/**",
+    "assets/killer560smod/textures/entity/sim_wither_essence.png"
   ],
   "requires": [
     "core",
     "lib-dungeon",
     "lib-items",
     "lib-social",
-    "lib-movement"
+    "lib-movement",
+    "lib-rooms",
+    "lib-webp"
   ],
   "entry": "com.killer560.hub.roomsim.SimModule",
   "strict": true

@@ -20,7 +20,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/livemap/**"
+    "assets/killer560smod/modules/livemap/**",
+    "assets/killer560smod/autopilot/door-table.json"
   ],
   "entry": "com.killer560.hub.livemap.LiveMapModule",
   "requires": [
@@ -28,6 +29,8 @@
     "lib-dungeon",
     "lib-social",
     "lib-movement",
-    "secretwaypoints"
+    "secretwaypoints",
+    "lib-rooms",
+    "lib-jna"
   ]
 }

@@ -2,7 +2,6 @@
   "id": "lib-dungeon",
   "name": "Dungeon Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
@@ -37,12 +36,6 @@
       "livemap/PartyMapIntel",
       "secrets/DummyLevers",
       "partydata/PartyRoomIntel",
-      "roomsim/RoomLibrary",
-      "roomsim/RoomCaptureRotation",
-      "roomsim/RoomLShape",
-      "roomsim/RoomDoors",
-      "roomsim/RoomBraziers",
-      "roomsim/RoomTileAudit",
       "autoroutes/RouteCoords",
       "runsummary/RunRecord",
       "runsummary/RunMapPainter",
@@ -61,11 +54,13 @@
       "puzzlesolvers/SolverData",
       "secrets/SecretSkulls",
       "dungeonalerts/SpringBootsTable",
-      "loadoutkeybinds/LoadoutSlots"
+      "loadoutkeybinds/LoadoutSlots",
+      "gui/tab/SolverEspRows"
     ]
   },
   "assets": [
-    "assets/killer560smod/puzzles/water-solutions.json"
+    "assets/killer560smod/puzzles/**",
+    "assets/killer560smod/bloodrush/**"
   ],
   "strict": true,
   "requires": [

@@ -16,7 +16,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/autoclear/**"
+    "assets/killer560smod/modules/autoclear/**",
+    "assets/killer560smod/autopilot/room-clear-cost.json"
   ],
   "requires": [
     "core",

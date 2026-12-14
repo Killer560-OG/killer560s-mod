@@ -1,0 +1,22 @@
+{
+  "id": "lib-mp3",
+  "name": "MP3 Decoder",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": []
+  },
+  "jars": [
+    "mp3spi",
+    "jlayer",
+    "tritonus-share"
+  ],
+  "requires": [
+    "core"
+  ],
+  "strict": true
+}

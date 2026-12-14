@@ -2,7 +2,6 @@
   "id": "lib-inventory",
   "name": "Inventory Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",

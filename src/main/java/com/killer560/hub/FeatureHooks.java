@@ -19,12 +19,13 @@ final class FeatureHooks {
     }
 
     static void install() {
-        FeatureDungeonHooks.install();
-        FeatureItemHooks.install();
-        FeatureInventoryHooks.install();
-        FeatureSocialHooks.install();
-        FeatureMovementHooks.install();
-        FeatureMarketHooks.install();
+        // Each library's hooks only when it is in the jar.
+        if (com.killer560.hub.modules.Modules.installed("lib-dungeon")) FeatureDungeonHooks.install();
+        if (com.killer560.hub.modules.Modules.installed("lib-items")) FeatureItemHooks.install();
+        if (com.killer560.hub.modules.Modules.installed("lib-inventory")) FeatureInventoryHooks.install();
+        if (com.killer560.hub.modules.Modules.installed("lib-social")) FeatureSocialHooks.install();
+        if (com.killer560.hub.modules.Modules.installed("lib-movement")) FeatureMovementHooks.install();
+        if (com.killer560.hub.modules.Modules.installed("lib-market")) FeatureMarketHooks.install();
         FeatureActivities.install();
         FeatureAutoHooks.install();
         if (com.killer560.hub.modules.Modules.installed("livemap")) UiHooks.glyphGeneration = () -> com.killer560.hub.livemap.MapDrawCache.fontGeneration();
@@ -33,9 +34,9 @@ final class FeatureHooks {
                 com.killer560.hub.itemrarity.ItemRarityFeature.drawBox(graphics, stack, x, y, size);
         if (com.killer560.hub.modules.Modules.installed("inventorysearch")) UiHooks.keepAbove = (screen, x, y, w, h) ->
                 com.killer560.hub.inventorysearch.InventorySearchFeature.keepAbove(screen, x, y, w, h);
-        UiHooks.coverRect = (owner, x0, y0, x1, y1) ->
+        if (com.killer560.hub.modules.Modules.installed("lib-items")) UiHooks.coverRect = (owner, x0, y0, x1, y1) ->
                 com.killer560.hub.containercover.ContainerCover.coverRectOnCurrentScreen(owner, x0, y0, x1, y1);
-        UiHooks.terminalTitle = title -> com.killer560.hub.terminals.TerminalType.match(title) != null;
+        if (com.killer560.hub.modules.Modules.installed("lib-dungeon")) UiHooks.terminalTitle = title -> com.killer560.hub.terminals.TerminalType.match(title) != null;
         UiHooks.updates = new UiHooks.Updates() {
             @Override
             public void checkNow() {
@@ -60,7 +61,7 @@ final class FeatureHooks {
                 com.killer560.hub.secretwaypoints.SecretWaypointsRenderer.drawForTest(ctx, box, throughWalls);
 
         if (com.killer560.hub.modules.Modules.installed("profittracker")) ProfitTracker.installer = () -> com.killer560.hub.gui.profit.ProfitSources.install();
-        ProfitScope.skyblockProfile = () -> com.killer560.hub.pathfinding.ProfileTracker.profileName();
+        if (com.killer560.hub.modules.Modules.installed("lib-market")) ProfitScope.skyblockProfile = () -> com.killer560.hub.pathfinding.ProfileTracker.profileName();
         ProfitScope.launcherAccounts = () -> {
             List<String[]> out = new ArrayList<>();
             for (var account : com.killer560.hub.accounts.core.LauncherAccounts.load()) {

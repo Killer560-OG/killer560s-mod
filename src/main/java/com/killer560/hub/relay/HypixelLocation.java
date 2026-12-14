@@ -54,6 +54,7 @@ public final class HypixelLocation {
         long now = System.currentTimeMillis();
         if (now - lastReadAtMs < READ_INTERVAL_MS) return;
         lastReadAtMs = now;
+        if (!com.killer560.hub.modules.Modules.installed("lib-dungeon")) return;
         for (String line : ScoreboardData.sidebarNow(client)) {
             Matcher m = DATE_ID.matcher(CODES.matcher(line).replaceAll("").trim());
             if (m.matches()) {

@@ -101,9 +101,11 @@ public final class ModBoot implements ClientModInitializer {
         // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post).
         com.killer560.hub.util.HotbarSelect.register();
         com.killer560.hub.util.BeforeMove.register();
-        // The room captures (dungeon library): reading them is slow, so it is done by the time the sim or the map's room
+        // The room captures (lib-rooms): reading them is slow, so it is done by the time the sim or the map's room
         // prediction asks. Runs once the title screen is up, not during the game's own loading (util/AfterStartup).
-        com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync);
+        if (Modules.installed("lib-rooms")) {
+            com.killer560.hub.util.AfterStartup.run(com.killer560.hub.roomsim.RoomLibrary::loadAsync);
+        }
         // The Dungeon Sim module (roomsim + bosssim), entered from the title screen's "Dungeon Sim" row, at its old place
         // in the boot so its event handlers keep their order against every feature registered after it.
         Modules.loadHere("sim");
@@ -128,7 +130,9 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("spotify");
         Modules.loadHere("rngmeter");
         Modules.loadHere("luck");
-        com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.startAutoRefresh();
+        if (Modules.installed("lib-items")) {
+            com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED.startAutoRefresh();
+        }
         com.killer560.hub.util.OutgoingChat.register();
         Modules.loadHere("gifplayer");
         Modules.loadHere("dvd");
@@ -139,13 +143,17 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.util.SackCommands.register();
         Modules.loadHere("experiments");
         // The page capture every storage reader needs, then the Storage Overlay module at its old place in the boot.
-        com.killer560.hub.storageoverlay.StoragePages.register();
+        if (Modules.installed("lib-inventory")) {
+            com.killer560.hub.storageoverlay.StoragePages.register();
+        }
         Modules.loadHere("storageoverlay");
         // Terminal Custom GUI hides the whole terminal: no hidden slot hovers or takes input (ContainerCover).
-        com.killer560.hub.containercover.ContainerCover.registerFull(
+        if (Modules.installed("lib-items")) com.killer560.hub.containercover.ContainerCover.registerFull(
                 s -> Modules.installed("terminals")
                         && com.killer560.hub.terminals.TerminalSolverFeature.isCustomGuiActive());
-        DungeonState.register();
+        if (Modules.installed("lib-dungeon")) {
+            DungeonState.register();
+        }
         Modules.loadHere("posmsg");
         Modules.loadHere("thorn");
         Modules.loadHere("f7spots");
@@ -205,12 +213,17 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.gui.profit.ProfitCommands.register();
         com.killer560.hub.hud.HudInGameRenderer.register();
         Modules.loadHere("maskinvincibility");
-        ModChatFeature.register();
-        com.killer560.hub.interop.InteropFeature.register();
-        com.killer560.hub.partydata.PartyDataFeature.register();
-        com.killer560.hub.bridge.BridgeFeature.register();
+        // Mod Chat, mod detection, party data and the bridge to other mods need the social library.
+        if (Modules.installed("lib-social")) {
+            ModChatFeature.register();
+            com.killer560.hub.interop.InteropFeature.register();
+            com.killer560.hub.partydata.PartyDataFeature.register();
+            com.killer560.hub.bridge.BridgeFeature.register();
+        }
         Modules.loadHere("melody");
-        com.killer560.hub.interop.SharingDefaults.applyOnce();
+        if (Modules.installed("lib-social")) {
+            com.killer560.hub.interop.SharingDefaults.applyOnce();
+        }
         Modules.loadHere("fastleap");
         Modules.loadHere("bloodcamp");
         Modules.loadHere("puzzlesolvers");
@@ -246,7 +259,9 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("doorhelpers");
         Modules.loadHere("playerstats");
         com.killer560.hub.util.SkyblockGate.register();
-        com.killer560.hub.leapmenu.PartyTracker.register();
+        if (Modules.installed("lib-dungeon")) {
+            com.killer560.hub.leapmenu.PartyTracker.register();
+        }
         Modules.loadHere("leapmenu");
         Modules.loadHere("etherwarpoverlay");
         Modules.loadHere("smoothtp");
@@ -263,7 +278,7 @@ public final class ModBoot implements ClientModInitializer {
         // Auto Accept Invites, after PartyTracker, whose party it reads.
         Modules.loadHere("autoacceptinvites");
         Modules.loadHere("doorkeys");
-        if (!Modules.installed("doorkeys")) {
+        if (!Modules.installed("doorkeys") && Modules.installed("lib-dungeon")) {
             com.killer560.hub.doorkeys.DungeonKeys.register();   // Door Keys registers it otherwise
         }
         Modules.loadHere("clicksound");
@@ -289,13 +304,17 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("terminals");
         Modules.loadHere("itembrowser");
         Modules.loadHere("i4sensors");
-        com.killer560.hub.livemap.LiveMapFeature.register();
+        if (Modules.installed("lib-dungeon")) {
+            com.killer560.hub.livemap.LiveMapFeature.register();
+        }
         Modules.loadHere("livemap");
         Modules.loadHere("runstats");
         Modules.loadHere("secretwaypoints");
         Modules.loadHere("etherwarp");
         Modules.loadHere("autosuperboom");
-        com.killer560.hub.interop.ModConflictWarnings.register();
+        if (Modules.installed("lib-social")) {
+            com.killer560.hub.interop.ModConflictWarnings.register();
+        }
         Modules.loadHere("bestfriends");
         Modules.loadHere("friendslist");
         Modules.loadHere("petwheel");
@@ -309,10 +328,10 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("imagepreview");
         Modules.loadHere("gfs");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            com.killer560.hub.zpew.ZeroPingEtherwarp.register();
+            if (Modules.installed("lib-movement")) com.killer560.hub.zpew.ZeroPingEtherwarp.register();
             Modules.loadHere("streamer");
             Modules.loadHere("blink");
-            com.killer560.hub.leftclickew.LeftClickEtherwarp.register();
+            if (Modules.installed("lib-movement")) com.killer560.hub.leftclickew.LeftClickEtherwarp.register();
         }
         Modules.loadHere("harp");
         Modules.loadHere("autoanvil");

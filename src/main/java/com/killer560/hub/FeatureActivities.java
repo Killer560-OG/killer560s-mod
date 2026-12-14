@@ -15,15 +15,16 @@ final class FeatureActivities {
 
     static void install() {
         boolean auto = com.killer560.hub.modules.Modules.installed("lib-auto");
-        quiet("autoroutes.rotation", () -> com.killer560.hub.autoroutes.RouteRotation.isActive());
+        boolean move = com.killer560.hub.modules.Modules.installed("lib-movement");
+        if (move) quiet("autoroutes.rotation", () -> com.killer560.hub.autoroutes.RouteRotation.isActive());
         if (auto) Activities.register("autoclear", () -> com.killer560.hub.autoclear.ClearHooks.clearBusy.getAsBoolean(),
                 why -> com.killer560.hub.autoclear.ClearHooks.clearCancel.run());
         if (auto) Activities.register("autosecret", () -> com.killer560.hub.autoclear.ClearHooks.secretRunning.getAsBoolean(),
                 why -> com.killer560.hub.autoclear.ClearHooks.secretStop.accept(why));
         if (auto) Activities.register("mapwarps", () -> com.killer560.hub.livemap.autoclear.ClearExecutor.isBusy(),
                 why -> com.killer560.hub.livemap.autoclear.ClearExecutor.cancel());
-        quiet("blinkcharge", () -> com.killer560.hub.blink.BlinkCharge.isActive());
-        Activities.register("shortwalk", () -> com.killer560.hub.pathfinding.ShortWalk.isActive(),
+        if (move) quiet("blinkcharge", () -> com.killer560.hub.blink.BlinkCharge.isActive());
+        if (move) Activities.register("shortwalk", () -> com.killer560.hub.pathfinding.ShortWalk.isActive(),
                 () -> com.killer560.hub.pathfinding.ShortWalk.isDriving(), () -> "Short Walk",
                 why -> com.killer560.hub.pathfinding.ShortWalk.stop(why));
         if (com.killer560.hub.modules.Modules.installed("trading")) quiet("bazaarflip", () -> com.killer560.hub.bazaarflip.BazaarFlipFeature.isRunning());

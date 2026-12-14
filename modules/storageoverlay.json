@@ -20,5 +20,8 @@
     "lib-inventory"
   ],
   "strict": true,
-  "entry": "com.killer560.hub.storageoverlay.StorageOverlayModule"
+  "entry": "com.killer560.hub.storageoverlay.StorageOverlayModule",
+  "assets": [
+    "assets/killer560smod/modules/storageoverlay/**"
+  ]
 }

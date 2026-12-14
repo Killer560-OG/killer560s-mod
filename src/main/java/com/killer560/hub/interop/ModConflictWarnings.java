@@ -53,7 +53,10 @@ public final class ModConflictWarnings {
             return;
         }
         countdown = -1;
-        if (client.player == null || !CheatUtils.isOnDungeonServer(client)) {
+        // CheatUtils lives in lib-movement, which a custom jar may leave out.
+        boolean onServer = com.killer560.hub.modules.Modules.installed("lib-movement")
+                ? CheatUtils.isOnDungeonServer(client) : com.killer560.hub.util.SkyblockGate.isOnSkyblock();
+        if (client.player == null || !onServer) {
             return;
         }
         checked = true;

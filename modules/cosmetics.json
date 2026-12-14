@@ -26,13 +26,12 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/cosmetics/**"
+    "assets/killer560smod/modules/cosmetics/**",
+    "assets/killer560smod/textures/cape/**"
   ],
   "entry": "com.killer560.hub.supporters.CosmeticsModule",
   "requires": [
     "core",
-    "helditem",
-    "lib-dungeon",
-    "lib-social"
+    "helditem"
   ]
 }

@@ -212,8 +212,10 @@ public final class OnlinePresence {
             limboLevel = System.currentTimeMillis() - limboAt < 3_000L ? mc.level : null;
         }
         if (limboLevel != null) return LIMBO;
-        String location = locationFor(SkyblockGate.isOnSkyblock() || DungeonState.isInDungeon(), readTabArea(mc),
-                DungeonState.getFloor());
+        boolean dungeons = com.killer560.hub.modules.Modules.installed("lib-dungeon");
+        String floor = dungeons ? DungeonState.getFloor() : null;
+        String location = locationFor(SkyblockGate.isOnSkyblock() || dungeons && DungeonState.isInDungeon(),
+                readTabArea(mc), floor);
         if (!NOT_SKYBLOCK.equals(location)) return location;
         Objective sidebar = ScoreboardData.sidebarObjective(mc);
         return sidebar == null ? location

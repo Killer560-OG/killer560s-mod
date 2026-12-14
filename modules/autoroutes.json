@@ -28,7 +28,8 @@
     "secretwaypoints",
     "livemap",
     "lib-auto",
-    "secrets"
+    "secrets",
+    "lib-rooms"
   ],
   "entry": "com.killer560.hub.autoroutes.AutoRoutesModule"
 }

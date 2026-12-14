@@ -15,7 +15,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/luck/**"
+    "assets/killer560smod/modules/luck/**",
+    "assets/killer560smod/rngtracker/**"
   ],
   "entry": "com.killer560.hub.luck.LuckModule",
   "requires": [

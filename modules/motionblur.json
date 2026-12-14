@@ -17,5 +17,9 @@
   "requires": [
     "core"
   ],
-  "entry": "com.killer560.hub.motionblur.MotionBlurModule"
+  "entry": "com.killer560.hub.motionblur.MotionBlurModule",
+  "assets": [
+    "assets/killer560smod/shaders/post/motion_blur.*",
+    "assets/killer560smod/motionblur/**"
+  ]
 }

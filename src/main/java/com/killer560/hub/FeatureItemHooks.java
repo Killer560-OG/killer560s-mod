@@ -9,6 +9,6 @@ final class FeatureItemHooks {
     }
 
     static void install() {
-        SkyblockItemStackFactory.packsOff(com.killer560.hub.interop.DetectedMods::isPackDisablerActive);
+        if (com.killer560.hub.modules.Modules.installed("lib-social")) SkyblockItemStackFactory.packsOff(com.killer560.hub.interop.DetectedMods::isPackDisablerActive);
     }
 }

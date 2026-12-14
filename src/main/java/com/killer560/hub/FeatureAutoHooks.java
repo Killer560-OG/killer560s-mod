@@ -22,6 +22,16 @@ final class FeatureAutoHooks {
 
     static void install() {
         if (com.killer560.hub.modules.Modules.installed("streamer")) AutoHooks.cheatsDisabled = () -> com.killer560.hub.streamer.StreamerMode.disablesCheats();
+        if (com.killer560.hub.modules.Modules.installed("lib-movement")) {
+            movementHooks();
+        }
+        ServerCommands.blocker(command -> com.killer560.hub.modules.Modules.installed("creationcooldown")
+                && com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command));
+        cheatKeys();
+        reportLines();
+    }
+
+    private static void movementHooks() {
         AutoHooks.blink = new AutoHooks.Blink() {
             @Override
             public boolean shotPaused() {
@@ -73,9 +83,6 @@ final class FeatureAutoHooks {
         };
         AutoHooks.bodyTurned = player -> com.killer560.hub.pathfinding.ShortWalk.rekey(player);
 
-        ServerCommands.blocker(command -> com.killer560.hub.modules.Modules.installed("creationcooldown")
-                && com.killer560.hub.creationcooldown.CreationCooldownFeature.blocks(command));
-
         ViewAim.engine = new ViewAim.Engine() {
             @Override
             public void beginApproach(float yaw, float pitch, boolean hasNext, float nextYaw, float nextPitch) {
@@ -117,7 +124,9 @@ final class FeatureAutoHooks {
                 com.killer560.hub.autoroutes.RouteRotation.frame();
             }
         };
+    }
 
+    private static void cheatKeys() {
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Each config is looked up on every press: a profile apply reloads it.
             if (com.killer560.hub.modules.Modules.installed("thorn")) {
@@ -135,18 +144,17 @@ final class FeatureAutoHooks {
             if (com.killer560.hub.modules.Modules.installed("lib-auto")) ModuleKeybinds.oldBind = () -> com.killer560.hub.autoclear.ClearHooks.takeOldBind == null
                     ? com.killer560.hub.util.KeyUtil.NONE : com.killer560.hub.autoclear.ClearHooks.takeOldBind.getAsInt();
         }
-
-        reportLines();
     }
 
     /** automation.txt of a bug report; core's own lines sit at 20 and 40. */
     private static void reportLines() {
-        ReportSnapshot.line(10, "In a dungeon", () -> com.killer560.hub.secrets.DungeonState.isInDungeon());
-        ReportSnapshot.line(10, "Dungeon floor", () -> com.killer560.hub.secrets.DungeonState.getFloor());
-        ReportSnapshot.line(10, "F7/M7 boss phase", () -> com.killer560.hub.secrets.DungeonState.isBossPhaseActive());
-        ReportSnapshot.line(10, "Dungeon run", () -> com.killer560.hub.secrets.DungeonRun.describe());
-        ReportSnapshot.line(50, "Sim active", () -> com.killer560.hub.dungeon.SimHooks.isActive());
-        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+        boolean dungeon = com.killer560.hub.modules.Modules.installed("lib-dungeon");
+        if (dungeon) ReportSnapshot.line(10, "In a dungeon", () -> com.killer560.hub.secrets.DungeonState.isInDungeon());
+        if (dungeon) ReportSnapshot.line(10, "Dungeon floor", () -> com.killer560.hub.secrets.DungeonState.getFloor());
+        if (dungeon) ReportSnapshot.line(10, "F7/M7 boss phase", () -> com.killer560.hub.secrets.DungeonState.isBossPhaseActive());
+        if (dungeon) ReportSnapshot.line(10, "Dungeon run", () -> com.killer560.hub.secrets.DungeonRun.describe());
+        if (dungeon) ReportSnapshot.line(50, "Sim active", () -> com.killer560.hub.dungeon.SimHooks.isActive());
+        if (BuildVariant.CHEAT_FEATURES_ENABLED && com.killer560.hub.modules.Modules.installed("lib-movement")) {
             if (com.killer560.hub.modules.Modules.installed("lib-auto")) ReportSnapshot.line(62, "Auto Clear", () -> com.killer560.hub.autoclear.ClearHooks.status.get());
             ReportSnapshot.line(62, "Blink holding", () -> com.killer560.hub.pathfinding.MoveHooks.blinkHolding.getAsBoolean());
             ReportSnapshot.line(62, "Blink Charge active", () -> com.killer560.hub.blink.BlinkCharge.isActive());

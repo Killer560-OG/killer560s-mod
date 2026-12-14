@@ -35,6 +35,8 @@ Every jar is now an assembled one. After the normal compile and the jar task's o
   `build/modcheck/<mc>-<variant>.txt`): descriptor problems, classes no module owns, owned classes and entry classes
   that do not exist, and every reference from a module to one it does not require (from the constant pools). Warn-only,
   one summary line per module pair, except for a module whose descriptor says `"strict": true`: that fails the build.
+  Every core reference into a module sits behind `Modules.installed`. A strict module may name an id it lists under
+  `optional` (it asks `Modules.installed` first).
   Core may name the `always` libraries; every other core reference into a module sits behind `Modules.installed`.
   It also fails the build when a mixin of a module with `omitFrom` calls a module that stays: a jar without the
   first loses that hook, so it goes in a mixin of the module it serves.
@@ -56,9 +58,12 @@ Core also claims one single class that sits in a feature package, `routes/AsyncF
 core, and a class claim costs no file move. (`ModCallbackTimes`, which FeatureGuard times every callback through, moved to `util`.)
 
 A module whose descriptor says `"always": true` is in every picked jar, asked for or not: Player Cosmetics
-(`modules/cosmetics.json`, with the Held Item Transform module and the libraries it requires) and the six base libraries
-(lib-dungeon, lib-items, lib-social, lib-movement, lib-inventory, lib-market), which core names directly. `lib-auto`
-(the automation engines) is optional, and core asks `Modules.installed("lib-auto")` before naming it. The catalog row keeps the
+(`modules/cosmetics.json`, with the Held Item Transform module). Since modsplit-slim-base every library (lib-dungeon,
+lib-items, lib-social, lib-movement, lib-inventory, lib-market, lib-auto, lib-rooms, lib-jna, lib-mp3, lib-webp) comes only
+when a picked module requires it; core asks `Modules.installed("<lib>")` before each call into one. Assets, nested jars and
+data files belong to the module whose code reads them (descriptor `assets` and `jars`), so a core-only jar is about 2.4 MB;
+core keeps only what every jar uses (icon, sounds.json and its oggs, whatsnew.json, the intro picture, the proxy's Netty).
+A missing picture or font falls back (no theme picture, the default font). The catalog row keeps the
 key, so a builder page can show it as required.
 
 Flags: `-Pmodules=core` (or `core,x`) builds a jar of those modules, the `always` ones and what they require, named

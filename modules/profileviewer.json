@@ -19,7 +19,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/profileviewer/**"
+    "assets/killer560smod/modules/profileviewer/**",
+    "assets/killer560smod/textures/gui/sprites/pv/**"
   ],
   "entry": "com.killer560.hub.profileviewer.ProfileViewerModule",
   "requires": [
@@ -31,6 +32,7 @@
     "lib-social",
     "lib-market",
     "lib-inventory",
-    "lib-auto"
+    "lib-auto",
+    "lib-webp"
   ]
 }

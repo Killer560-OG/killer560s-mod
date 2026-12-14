@@ -112,7 +112,9 @@ public class ModCheck {
         }
         for (Map.Entry<String, Map<String, Set<String>>> pair : undeclared.entrySet()) {
             String from = pair.getKey().substring(0, pair.getKey().indexOf(' '));
-            boolean strict = set.get(from).strict();
+            String target = pair.getKey().substring(pair.getKey().lastIndexOf(' ') + 1);
+            // A strict module may name an id it lists as optional; it asks Modules.installed first.
+            boolean strict = set.get(from).strict() && !set.get(from).optional().contains(target);
             fail |= strict;
             int names = pair.getValue().values().stream().mapToInt(Set::size).sum();
             String line = pair.getKey() + ": " + pair.getValue().size() + " classes name " + names

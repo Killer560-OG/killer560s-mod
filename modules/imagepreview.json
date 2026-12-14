@@ -20,6 +20,7 @@
   "entry": "com.killer560.hub.imagepreview.ImagePreviewModule",
   "requires": [
     "core",
-    "chattidy"
+    "chattidy",
+    "lib-webp"
   ]
 }

@@ -110,7 +110,7 @@ public final class EventLog {
                         Float.floatToRawIntBits(yaw), bits);
             }
         }
-        if (t % 10 == 0) {
+        if (t % 10 == 0 && com.killer560.hub.modules.Modules.installed("lib-dungeon")) {
             String floor = DungeonState.getFloor();
             if (floor == null ? lastFloor != null : !floor.equals(lastFloor)) {
                 EventRing.rec(EventRing.K_FLOOR, EventRing.str(floor == null ? "none" : floor), EventRing.str(lastFloor == null ? "none" : lastFloor), 0, 0, 0);

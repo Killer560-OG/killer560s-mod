@@ -130,7 +130,7 @@ public final class RebootFeature {
                     .withStyle(s -> s.withColor(ChatFormatting.GOLD).withUnderlined(true)
                             .withClickEvent(new ClickEvent.RunCommand("/reboot confirm"))
                             .withHoverEvent(new HoverEvent.ShowText(Component.literal("/reboot confirm"))));
-            String where = DungeonState.isInDungeon() ? "You are in a dungeon. " : "";
+            String where = com.killer560.hub.modules.Modules.installed("lib-dungeon") && DungeonState.isInDungeon() ? "You are in a dungeon. " : "";
             say(ModChat.text(where + "This closes the game and starts "), ModChat.value(d.instanceId()),
                     ModChat.text(" again. "), link, ModChat.dim(" or /reboot confirm within 10 s."));
             return;

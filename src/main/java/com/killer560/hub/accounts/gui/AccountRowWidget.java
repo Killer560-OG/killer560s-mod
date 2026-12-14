@@ -144,7 +144,7 @@ final class AccountRowWidget extends net.minecraft.client.gui.components.Abstrac
         int hy = y + (h - HEAD) / 2;
         r.fill(hx - 1, hy - 1, hx + HEAD + 1, hy + HEAD + 1, MenuStyle.alpha(MenuStyle.BLACK, 0xC0));
         r.submit();
-        if (MenuAnim.fade >= 0.5f) {
+        if (MenuAnim.fade >= 0.5f && com.killer560.hub.modules.Modules.installed("lib-social")) {
             PlayerHeadRenderer.draw(g, id, account.displayName(), hx, hy, HEAD);
         }
 

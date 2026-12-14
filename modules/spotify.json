@@ -23,6 +23,7 @@
     "core",
     "cosmetics",
     "lib-dungeon",
-    "lib-social"
+    "lib-social",
+    "lib-jna"
   ]
 }

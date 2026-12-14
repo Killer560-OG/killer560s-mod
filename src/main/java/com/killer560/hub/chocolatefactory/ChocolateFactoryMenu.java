@@ -1,6 +1,6 @@
 package com.killer560.hub.chocolatefactory;
 
-import com.killer560.hub.cheatutils.CheatUtils;
+import com.killer560.hub.util.ItemNbt;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -151,11 +151,11 @@ public final class ChocolateFactoryMenu {
     }
 
     static String name(List<ItemStack> slots, int i) {
-        return i < 0 || i >= slots.size() ? "" : CheatUtils.plainName(slots.get(i));
+        return i < 0 || i >= slots.size() ? "" : ItemNbt.plainName(slots.get(i));
     }
 
     static List<String> lore(List<ItemStack> slots, int i) {
-        return i < 0 || i >= slots.size() ? List.of() : CheatUtils.lore(slots.get(i));
+        return i < 0 || i >= slots.size() ? List.of() : ItemNbt.lore(slots.get(i));
     }
 
     /** The amount on the line after "Cost" ("123,456 Chocolate"). */

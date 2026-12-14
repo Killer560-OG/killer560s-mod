@@ -70,7 +70,7 @@ final class BoardTimes {
      *  everything Share To Website sends. */
     static boolean realRun() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
-        return (anyHostForTest || (server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net")
+        return com.killer560.hub.modules.Modules.installed("lib-dungeon") && (anyHostForTest || (server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("hypixel.net")
                 && SkyblockGate.isOnSkyblock()))
                 && !DungeonState.isRoomSim() && !DungeonState.isSimOverrideActive() && !DungeonState.isSimBoss();
     }

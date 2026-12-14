@@ -1,0 +1,22 @@
+{
+  "id": "lib-jna",
+  "name": "Native Windows Calls",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "util/Win32"
+    ]
+  },
+  "jars": [
+    "jna"
+  ],
+  "requires": [
+    "core"
+  ],
+  "strict": true
+}

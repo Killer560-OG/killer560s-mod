@@ -1,0 +1,28 @@
+{
+  "id": "lib-rooms",
+  "name": "Room Library",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "roomsim/RoomLibrary",
+      "roomsim/RoomCaptureRotation",
+      "roomsim/RoomLShape",
+      "roomsim/RoomDoors",
+      "roomsim/RoomBraziers",
+      "roomsim/RoomTileAudit"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/rooms/**"
+  ],
+  "requires": [
+    "core",
+    "lib-dungeon"
+  ],
+  "strict": true
+}

@@ -15,7 +15,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/missingenchants/**"
+    "assets/killer560smod/modules/missingenchants/**",
+    "assets/killer560smod/skyblock/missing-enchants.json"
   ],
   "entry": "com.killer560.hub.missingenchants.MissingEnchantsModule",
   "requires": [

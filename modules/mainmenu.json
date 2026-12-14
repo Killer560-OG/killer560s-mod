@@ -15,13 +15,23 @@
     "classes": []
   },
   "assets": [
-    "assets/killer560smod/modules/mainmenu/**"
+    "assets/killer560smod/modules/mainmenu/**",
+    "assets/killer560smod/fonts/**",
+    "assets/killer560smod/theme-assets.json",
+    "assets/killer560smod/textures/gui/amber_aurora.*",
+    "assets/killer560smod/textures/gui/green_boss_target.*",
+    "assets/killer560smod/textures/gui/milkyway*",
+    "assets/killer560smod/textures/gui/ocean_falls.*",
+    "assets/killer560smod/shaders/core/amber_aurora.*",
+    "assets/killer560smod/shaders/core/ocean_falls.*",
+    "assets/killer560smod/shaders/core/scene_*"
   ],
   "entry": "com.killer560.hub.mainmenu.MainMenuModule",
   "requires": [
     "core",
     "lib-dungeon",
     "modlist",
-    "clicksound"
+    "clicksound",
+    "lib-webp"
   ]
 }

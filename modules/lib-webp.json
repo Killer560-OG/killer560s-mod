@@ -1,0 +1,27 @@
+{
+  "id": "lib-webp",
+  "name": "WebP Decoder",
+  "kind": "library",
+  "cheat": false,
+  "category": "",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [],
+    "classes": [
+      "util/WebpDecode"
+    ]
+  },
+  "jars": [
+    "imageio-webp",
+    "imageio-core",
+    "imageio-metadata",
+    "common-image",
+    "common-io",
+    "common-lang"
+  ],
+  "requires": [
+    "core"
+  ],
+  "strict": true
+}

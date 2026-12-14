@@ -15,7 +15,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/reforge/**"
+    "assets/killer560smod/modules/reforge/**",
+    "assets/killer560smod/reforge/**"
   ],
   "entry": "com.killer560.hub.reforge.ReforgeModule",
   "requires": [

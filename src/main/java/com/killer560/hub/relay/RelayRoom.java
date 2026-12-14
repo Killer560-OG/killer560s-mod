@@ -44,7 +44,7 @@ public final class RelayRoom {
     private static String partyRoom() {
         Minecraft client = Minecraft.getInstance();
         String self = client == null || client.player == null ? null : client.player.getGameProfile().name();
-        List<String> teammates = PartyTracker.teammates();
+        List<String> teammates = com.killer560.hub.modules.Modules.installed("lib-dungeon") ? PartyTracker.teammates() : List.of();
         if (self == null || teammates.isEmpty()) return null;
         // Sorted, lower-cased and de-duplicated so every member hashes identical input.
         TreeSet<String> names = new TreeSet<>();
@@ -75,7 +75,7 @@ public final class RelayRoom {
     /** "Party (4)" / "Lobby", for the settings tab; the tab explains a null room itself. */
     public static String describe(String room) {
         if (room == null || room.isEmpty()) return "-";
-        if (room.startsWith("party:")) return "Party (" + (PartyTracker.teammates().size() + 1) + ")";
+        if (room.startsWith("party:")) return "Party (" + (com.killer560.hub.modules.Modules.installed("lib-dungeon") ? PartyTracker.teammates().size() + 1 : 1) + ")";
         return room.startsWith("lobby:") ? "Lobby" : room;
     }
 }

@@ -79,7 +79,7 @@ public final class MobSkinRender {
         } else {
             UUID uuid = player.getUUID();
             if (uuid == null || uuid.version() == 2 || !SupportersConfig.getInstance().isShowOthersMobs()
-                    || DungeonState.isInDungeon()) {
+                    || com.killer560.hub.modules.Modules.installed("lib-dungeon") && DungeonState.isInDungeon()) {
                 return null;
             }
             id = SupportersFeature.mobFor(uuid);

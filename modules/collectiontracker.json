@@ -15,7 +15,8 @@
     ]
   },
   "assets": [
-    "assets/killer560smod/modules/collectiontracker/**"
+    "assets/killer560smod/modules/collectiontracker/**",
+    "assets/killer560smod/collectiontracker/**"
   ],
   "entry": "com.killer560.hub.collectiontracker.CollectionTrackerModule",
   "requires": [

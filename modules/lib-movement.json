@@ -2,7 +2,6 @@
   "id": "lib-movement",
   "name": "Movement Library",
   "kind": "library",
-  "always": true,
   "cheat": false,
   "category": "",
   "section": "",
