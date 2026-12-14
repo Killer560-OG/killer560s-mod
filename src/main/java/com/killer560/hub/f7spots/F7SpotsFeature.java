@@ -7,7 +7,7 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 /**
- * F7 Spots: F7/M7 walk-to waypoints ({@link WalkWaypoint}, drawn by {@link F7SpotsRenderer}) and aim spots ({@link AimSpot}; only the arrow-stack points ship built in, see {@link AimSpots}). All default OFF with empty lists. Floor and phase come from {@code DungeonState}, {@link Floor7Tracker} and {@code witherdragons/P5State}; no detection of its own.
+ * F7 Spots: F7/M7 walk-to waypoints ({@link WalkWaypoint}, drawn by {@link F7SpotsRenderer}) and aim spots ({@link AimSpot}, the built-in {@link AimSpots} and {@link BossShot}). All default OFF with empty lists. Floor and phase come from {@code DungeonState}, {@link Floor7Tracker} and {@code witherdragons/P5State}; no detection of its own.
  */
 public final class F7SpotsFeature {
 
@@ -26,7 +26,7 @@ public final class F7SpotsFeature {
             }
             F7SpotsRenderer.render(context);
         }));
-        LOGGER.debug("[F7Spots] Registered (all features default OFF, waypoint/aim lists empty)");
+        LOGGER.debug("[F7Spots] Registered (all features default OFF)");
     }
 
     /** In the F7/M7 boss arena - {@link Floor7Tracker#inF7Boss()} (floor from DungeonState + arena bounds). */

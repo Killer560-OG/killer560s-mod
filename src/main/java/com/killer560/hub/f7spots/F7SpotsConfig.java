@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Persisted F7 Spots settings ({@code killer560smod-f7spots.json}); everything ships OFF and both lists EMPTY. Feature getters AND {@link SkyblockGate#allows()}; the tab reads the {@code *Raw} getters. Hand-edited lists ({@code walkWaypointList}, {@code aimSpotList}; walk-to x/y/z are block coordinates, aim x/y/z exact points, color 0xAARRGGBB with 0 = the tab's color) load on the next start or profile apply, and an entry without a usable x/y/z is skipped alone.
+ * Persisted F7 Spots settings ({@code killer560smod-f7spots.json}); everything ships OFF and both saved lists EMPTY (the built-in spots are {@link AimSpots}, {@link BossShot} and {@link WalkWaypoint#BUILT_IN}). Feature getters AND {@link SkyblockGate#allows()}; the tab reads the {@code *Raw} getters. Hand-edited lists ({@code walkWaypointList}, {@code aimSpotList}; walk-to x/y/z are block coordinates, aim x/y/z exact points, color 0xAARRGGBB with 0 = the tab's color) load on the next start or profile apply, and an entry without a usable x/y/z is skipped alone.
  */
 public final class F7SpotsConfig {
 
@@ -27,8 +27,6 @@ public final class F7SpotsConfig {
     public static final int DEFAULT_WALK_COLOR = 0xFFFFA040;
     public static final int DEFAULT_AIM_COLOR = 0xFF55FFFF;
 
-    public static final float MIN_BEAM_HEIGHT = 0f;
-    public static final float MAX_BEAM_HEIGHT = 40f;
     public static final float MIN_AIM_SIZE = 0.1f;
     public static final float MAX_AIM_SIZE = 2.0f;
 
@@ -39,7 +37,7 @@ public final class F7SpotsConfig {
     private boolean walkLabels = true;
     private boolean walkDistance = true;
     private boolean walkCurrentPhaseOnly = true;
-    private float walkBeamHeight = 8f;
+    private boolean walkFitShape = false;
     private int walkColor = DEFAULT_WALK_COLOR;
     private final List<WalkWaypoint> walkWaypointList = new ArrayList<>();
 
@@ -49,7 +47,8 @@ public final class F7SpotsConfig {
     private boolean aimAllClasses = false;
     private boolean aimAllSituations = false;
     private boolean aimArrowStack = false;
-    private boolean aimDevonianLb = false;
+    private boolean aimM7Only = false;
+    private boolean aimI4InF7 = false;
     // Storm Bow (cheat build): releases a held Last Breath at its charge tick. Default OFF.
     public static final float MIN_RELEASE_TICKS = 20f;
     public static final float MAX_RELEASE_TICKS = 40f;
@@ -90,7 +89,9 @@ public final class F7SpotsConfig {
             .add("aimAllClasses", false, c -> c.aimAllClasses, (c, v) -> c.aimAllClasses = v)
             .add("aimAllSituations", false, c -> c.aimAllSituations, (c, v) -> c.aimAllSituations = v)
             .add("aimArrowStack", false, c -> c.aimArrowStack, (c, v) -> c.aimArrowStack = v)
-            .add("aimDevonianLb", false, c -> c.aimDevonianLb, (c, v) -> c.aimDevonianLb = v)
+            .add("aimM7Only", false, c -> c.aimM7Only, (c, v) -> c.aimM7Only = v)
+            .add("aimI4InF7", false, c -> c.aimI4InF7, (c, v) -> c.aimI4InF7 = v)
+            .add("walkFitShape", false, c -> c.walkFitShape, (c, v) -> c.walkFitShape = v)
             .add("stormBow", false, c -> c.stormBow, (c, v) -> c.stormBow = v)
             .add("stormBowTerminator", false, c -> c.stormBowTerminator, (c, v) -> c.stormBowTerminator = v)
             .add("stormBowWalk", false, c -> c.stormBowWalk, (c, v) -> c.stormBowWalk = v);
@@ -110,7 +111,6 @@ public final class F7SpotsConfig {
             boolean legacyWholeOff = obj.has("f7SpotsEnabled") && !ConfigJson.getBool(obj, "f7SpotsEnabled", true);
             cfg.walkWaypoints = ConfigJson.getBool(obj, "walkWaypoints", false);
             BOOLS.load(cfg, obj);
-            cfg.setWalkBeamHeight(ConfigJson.getFloat(obj, "walkBeamHeight", 8f));
             cfg.setStormBowReleaseTicks(ConfigJson.getFloat(obj, "stormBowReleaseTicks", DEFAULT_RELEASE_TICKS));
             cfg.setStormBowWalkTicks(ConfigJson.getInt(obj, "stormBowWalkTicks", 10));
             cfg.walkColor = ConfigJson.getInt(obj, "walkColor", DEFAULT_WALK_COLOR);
@@ -166,13 +166,37 @@ public final class F7SpotsConfig {
             }
         }
         instance = cfg;
+        if (obj != null && ConfigJson.getInt(obj, "walkListVersion", 0) < WALK_LIST_VERSION) {
+            clearOldWalkList(cfg, obj);
+        }
+    }
+
+    /** The built-in walk-to spot replaced every saved one once: the old list goes to a backup file first, later adds stay. */
+    private static final int WALK_LIST_VERSION = 1;
+    static final Path WALK_BACKUP = ModPaths.config("killer560smod-f7spots-walk-backup.json");
+
+    private static void clearOldWalkList(F7SpotsConfig cfg, JsonObject obj) {
+        JsonArray old = ConfigJson.getArray(obj, "walkWaypointList");
+        if (old != null && !old.isEmpty()) {
+            JsonObject backup = ConfigJson.read(WALK_BACKUP);
+            JsonArray kept = backup == null ? null : ConfigJson.getArray(backup, "walkWaypointList");
+            if (kept == null) {
+                backup = new JsonObject();
+                kept = new JsonArray();
+            }
+            kept.addAll(old);
+            backup.add("walkWaypointList", kept);
+            ConfigJson.write(WALK_BACKUP, backup);
+        }
+        cfg.walkWaypointList.clear();
+        cfg.save();
     }
 
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("walkWaypoints", walkWaypoints);
         BOOLS.save(this, obj);
-        obj.addProperty("walkBeamHeight", walkBeamHeight);
+        obj.addProperty("walkListVersion", WALK_LIST_VERSION);
         obj.addProperty("stormBowReleaseTicks", stormBowReleaseTicks);
         obj.addProperty("stormBowWalkTicks", stormBowWalkTicks);
         obj.addProperty("walkColor", walkColor);
@@ -226,10 +250,9 @@ public final class F7SpotsConfig {
     public boolean isWalkCurrentPhaseOnly() { return walkCurrentPhaseOnly; }
     public void setWalkCurrentPhaseOnly(boolean v) { walkCurrentPhaseOnly = v; }
 
-    public float getWalkBeamHeight() { return walkBeamHeight; }
-    public void setWalkBeamHeight(float v) {
-        walkBeamHeight = Math.max(MIN_BEAM_HEIGHT, Math.min(MAX_BEAM_HEIGHT, Math.round(v * 2f) / 2f));
-    }
+    /** The waypoint box takes the outline of the block it sits in (a slab half high); air keeps the full box. */
+    public boolean isWalkFitShape() { return walkFitShape; }
+    public void setWalkFitShape(boolean v) { walkFitShape = v; }
 
     public int getWalkColor() { return walkColor; }
     public void setWalkColor(int v) { walkColor = v; }
@@ -271,9 +294,11 @@ public final class F7SpotsConfig {
     public boolean isAimArrowStack() { return aimArrowStack; }
     public void setAimArrowStack(boolean v) { aimArrowStack = v; }
 
-    /** The Last Breath waypoints for the five P5 dragons, see {@link AimSpots#DEVONIAN_LB}. */
-    public boolean isAimDevonianLb() { return aimDevonianLb; }
-    public void setAimDevonianLb(boolean v) { aimDevonianLb = v; }
+    /** Aim spots only in M7 (the i4 spot also in F7 while {@link #isAimI4InF7()}). */
+    public boolean isAimM7Only() { return aimM7Only; }
+    public void setAimM7Only(boolean v) { aimM7Only = v; }
+    public boolean isAimI4InF7() { return aimI4InF7; }
+    public void setAimI4InF7(boolean v) { aimI4InF7 = v; }
 
     // ---- Storm Bow (cheat build) ----
     public boolean isStormBow() { return stormBow && com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && SkyblockGate.allows(); }

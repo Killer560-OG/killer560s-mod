@@ -37,6 +37,8 @@ public final class ProfileManager {
 
     private static final Set<String> EXCLUDED_FILES = Set.of(
             "killer560smod-session-login.json",
+            // F7 Spots' old walk-to list, kept once when the built-in spot replaced it.
+            "killer560smod-f7spots-walk-backup.json",
             // Profile Viewer forge reminders (records, not settings).
             "killer560smod-profileviewer-reminders.json",
             // Reminders' pending notes: the player's own data, not a setting.

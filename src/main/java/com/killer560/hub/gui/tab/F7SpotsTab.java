@@ -80,19 +80,7 @@ public class F7SpotsTab extends BaseTab {
         widgets.add(toggle(col2X, y, colW, "Waypoint Distance", cfg::isWalkDistance, cfg::setWalkDistance));
         y += 22;
         widgets.add(toggle(contentX, y, colW, "Current Phase Only", cfg::isWalkCurrentPhaseOnly, cfg::setWalkCurrentPhaseOnly));
-        widgets.add(new ThemedSliderButton(col2X, y, colW, 18, beamText(cfg),
-                cfg.getWalkBeamHeight() / F7SpotsConfig.MAX_BEAM_HEIGHT) {
-            @Override
-            protected void updateMessage() {
-                setMessage(beamText(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                cfg.setWalkBeamHeight((float) (this.value * F7SpotsConfig.MAX_BEAM_HEIGHT));
-                saveOnRelease(() -> cfg.save());
-            }
-        });
+        widgets.add(toggle(col2X, y, colW, "Fit To Block Shape", cfg::isWalkFitShape, cfg::setWalkFitShape));
         y += 22;
         widgets.add(SettingsButtonWidget.cycling(Component.literal("New Waypoint Phase: §b" + PHASES[newPhaseIndex]), (btn, dir) -> {
                     newPhaseIndex = SettingsButtonWidget.step(newPhaseIndex, dir, PHASES.length);
@@ -129,8 +117,13 @@ public class F7SpotsTab extends BaseTab {
         widgets.add(toggle(col2X, y, colW, "Show All Situations", cfg::isAimAllSituations, cfg::setAimAllSituations));
         y += 22;
         widgets.add(toggle(contentX, y, colW, "Arrow Stack Spots", cfg::isAimArrowStack, cfg::setAimArrowStack));
-        widgets.add(toggle(col2X, y, colW, "Devonian LB Spots", cfg::isAimDevonianLb, cfg::setAimDevonianLb));
+        widgets.add(onOffButton("Only Show On M7", cfg::isAimM7Only, cfg::setAimM7Only, cfg::save, requestRebuild,
+                col2X, y, colW, 18));
         y += 22;
+        if (cfg.isAimM7Only() || isSearchScan()) {
+            widgets.add(toggle(col2X, y, colW, "Show i4 Spot In F7", cfg::isAimI4InF7, cfg::setAimI4InF7));
+            y += 22;
+        }
         widgets.add(new ThemedSliderButton(contentX, y, colW, 18, sizeText(cfg),
                 (cfg.getAimSize() - F7SpotsConfig.MIN_AIM_SIZE) / (F7SpotsConfig.MAX_AIM_SIZE - F7SpotsConfig.MIN_AIM_SIZE)) {
             @Override
@@ -294,12 +287,6 @@ public class F7SpotsTab extends BaseTab {
 
     private static double round(double v) {
         return Math.round(v * 100.0) / 100.0;
-    }
-
-    private static Component beamText(F7SpotsConfig cfg) {
-        float h = cfg.getWalkBeamHeight();
-        return Component.literal(h <= 0f ? "Waypoint Beam: §cOFF"
-                : String.format(Locale.US, "Waypoint Beam: %.1f", h));
     }
 
     private static Component sizeText(F7SpotsConfig cfg) {

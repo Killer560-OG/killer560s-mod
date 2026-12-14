@@ -5,7 +5,7 @@ import com.killer560.hub.fastleap.Floor7Tracker;
 import java.util.Locale;
 
 /**
- * One F7/M7 "walk to here" waypoint; ships with none (added via "Add Waypoint Here" or the JSON, see {@link F7SpotsConfig}).
+ * One F7/M7 "walk to here" waypoint: {@link #BUILT_IN}, plus any added via "Add Waypoint Here" or the JSON (see {@link F7SpotsConfig}).
  * @param x     block X (a box is drawn on the block at floor(x), floor(y), floor(z))
  * @param y     block Y
  * @param z     block Z
@@ -18,6 +18,9 @@ public record WalkWaypoint(double x, double y, double z, String label, int color
 
     public static final String ANY_PHASE = "ANY";
     public static final String BOTH_FLOORS = "BOTH";
+
+    /** The one built-in walk-to spot: the P2 stand on the nether brick slab by the purple pad. */
+    public static final WalkWaypoint BUILT_IN = new WalkWaypoint(93.5, 164.5, 94.5, "", 0, "P2", BOTH_FLOORS);
 
     /** @return the stored phase as a tracker phase, or null for "ANY" / anything unparseable. */
     public Floor7Tracker.Phase phaseEnum() {

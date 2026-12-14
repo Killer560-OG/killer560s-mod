@@ -1070,25 +1070,26 @@ final class SettingTooltipsData {
         d.put("reset colors", "Puts every terminal overlay color back to the default orange.");
 
         // F7 Spots (walk waypoints, crush timer, aim spots)
-        d.put("walk waypoints", "Draws your saved F7/M7 walk-to spots in the boss arena; press Add Waypoint Here to save one.");
+        d.put("walk waypoints", "Draws walk-to spots in the F7/M7 boss arena: the built-in P2 spot by the purple pad, plus any you add with Add Waypoint Here.");
         d.put("waypoint color", "Color of walk-to waypoints that have no color of their own.");
         d.put("waypoint labels", "Shows each waypoint's name above its box.");
         d.put("waypoint distance", "Shows the distance to each waypoint in its label.");
         d.put("current phase only", "Only shows waypoints for the boss phase you're in.");
-        d.put("waypoint beam", "Height of the light column above each waypoint, 0-40; 0 turns it off.");
+        d.put("fit to block shape", "Each waypoint and stand box takes the shape of its block, so a slab's box is half high; on air it stays a full block.");
         d.put("new waypoint phase", "Which phase the next added waypoint is tagged with; Auto uses your current phase.");
         d.put("new waypoint floor", "Which floor the next added waypoint is tagged with; Auto uses your current floor.");
         d.put("add waypoint here", "Saves the block you're standing on as a waypoint.");
         d.put("remove last waypoint", "Deletes the most recently added waypoint.");
-        d.put("aim spots", "Draws crosshair markers at your saved Last Breath aim spots; press Add Aim Spot Here to save one.");
+        d.put("aim spots", "Draws Last Breath aim markers for your class: Storm crush and Goldor shots (stand in the box, put the crosshair on the marker), the P5 dragon spots for Mage, Healer and Tank, and any you add.");
         d.put("aim spot color", "Color of the aim-spot crosshair markers.");
         d.put("aim spot labels", "Shows each aim spot's name next to its marker.");
         d.put("aim spot distance", "Shows the distance to each aim spot in its label.");
         d.put("aim spot size", "Size of the aim-spot crosshair marker, 0.1-2.0 blocks.");
         d.put("show all classes", "Shows every aim spot instead of only the ones for your class.");
         d.put("show all situations", "Shows every aim spot whatever phase or dragon it is for.");
-        d.put("arrow stack spots", "Adds the arrow-stack aim points for the five P5 dragons (needs Aim Spots on).");
-        d.put("devonian lb spots", "Adds five Last Breath spots for the P5 dragons (needs Aim Spots on).");
+        d.put("arrow stack spots", "Adds the arrow-stack aim points for the five P5 dragons, for Berserker and Archer (needs Aim Spots on).");
+        d.put("only show on m7", "Shows aim spots only in M7.");
+        d.put("show i4 spot in f7", "With Only Show On M7 on, still shows the Berserker i4 shot at Goldor in F7.");
         d.put("new aim situation", "Which dragon or phase the next added aim spot is tagged with; Auto uses where you are.");
         d.put("new aim class", "Which class the next added aim spot is tagged for; Auto uses your class.");
         d.put("add aim spot here", "Saves the point your crosshair is on as an aim spot.");

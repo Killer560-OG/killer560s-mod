@@ -10,14 +10,17 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import com.killer560.hub.compat.McRender;
 
 /**
- * World rendering for F7 Spots: walk-to boxes and beams, aim crosshairs. Depth-tested (informational markers, not an ESP).
+ * World rendering for F7 Spots: walk-to boxes, aim crosshairs and the built-in boss shots (stand box plus crosshair). Depth-tested (informational markers, not an ESP).
  */
 public final class F7SpotsRenderer {
 
@@ -39,55 +42,120 @@ public final class F7SpotsRenderer {
     }
 
     private static void renderWalkWaypoints(LevelRenderContext context, F7SpotsConfig cfg, Player player) {
-        List<WalkWaypoint> waypoints = cfg.getWalkWaypoints();
-        if (waypoints.isEmpty()) {
-            return;
-        }
         String floor = DungeonState.getFloor();
         Floor7Tracker.Phase phase = currentPhase();
-        float beam = cfg.getWalkBeamHeight();
-        for (WalkWaypoint w : waypoints) {
-            if (!w.appliesTo(floor, phase, cfg.isWalkCurrentPhaseOnly())) {
-                continue;
-            }
-            int argb = w.color() == 0 ? cfg.getWalkColor() : w.color();
-            float[] c = WorldRenderUtils.argbToFloats(argb);
-            double bx = Math.floor(w.x());
-            double by = Math.floor(w.y());
-            double bz = Math.floor(w.z());
-            AABB box = new AABB(bx, by, bz, bx + 1, by + 1, bz + 1);
-            WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.3f);
-            WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
-            if (beam > 0f) {
-                // A "beacon beam" without a new render type: a thin translucent column above the box.
-                AABB column = new AABB(bx + 0.35, by + 1, bz + 0.35, bx + 0.65, by + 1 + beam, bz + 0.65);
-                WorldRenderUtils.renderFilledBox(context, column, c[0], c[1], c[2], 0.25f);
-            }
-            String text = labelText(cfg.isWalkLabels() ? w.label() : null, cfg.isWalkDistance(),
-                    player.position().distanceTo(new Vec3(bx + 0.5, by + 0.5, bz + 0.5)));
-            if (text != null) {
-                renderLabel(context, bx + 0.5, by + 1.6, bz + 0.5, text, 0xFF000000 | argb);
-            }
+        drawWalk(context, cfg, player, WalkWaypoint.BUILT_IN, floor, phase);
+        for (WalkWaypoint w : cfg.getWalkWaypoints()) {
+            drawWalk(context, cfg, player, w, floor, phase);
         }
     }
 
-    private static void renderAimSpots(LevelRenderContext context, F7SpotsConfig cfg, Player player) {
-        List<AimSpot> spots = cfg.getAimSpots();
-        List<AimSpot> arrowStack = cfg.isAimArrowStack() ? AimSpots.ARROW_STACK : List.<AimSpot>of();
-        List<AimSpot> devonianLb = cfg.isAimDevonianLb() ? AimSpots.DEVONIAN_LB : List.<AimSpot>of();
-        if (spots.isEmpty() && arrowStack.isEmpty() && devonianLb.isEmpty()) {
+    private static void drawWalk(LevelRenderContext context, F7SpotsConfig cfg, Player player, WalkWaypoint w, String floor,
+                                 Floor7Tracker.Phase phase) {
+        if (!w.appliesTo(floor, phase, cfg.isWalkCurrentPhaseOnly())) {
             return;
         }
+        int argb = w.color() == 0 ? cfg.getWalkColor() : w.color();
+        AABB box = standBox(player, w.x(), w.y(), w.z(), cfg.isWalkFitShape());
+        String text = labelText(cfg.isWalkLabels() ? w.label() : null, cfg.isWalkDistance(),
+                player.position().distanceTo(box.getCenter()));
+        drawStandBox(context, box, argb, text);
+    }
+
+    private static void drawStandBox(LevelRenderContext context, AABB box, int argb, String text) {
+        float[] c = WorldRenderUtils.argbToFloats(argb);
+        WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.3f);
+        WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+        if (text != null) {
+            renderLabel(context, (box.minX + box.maxX) / 2, box.maxY + 0.6, (box.minZ + box.maxZ) / 2, text, 0xFF000000 | argb);
+        }
+    }
+
+    // Fit To Block Shape: the block's outline bounds, read again only when that block's state changes.
+    private static final java.util.Map<Long, Object[]> SHAPES = new java.util.HashMap<>();
+    private static Object shapesLevel;
+
+    /** The box of the block at (x, y, z): its outline's bounds when {@code fit} and it has one, else the full block. */
+    static AABB standBox(Player player, double x, double y, double z, boolean fit) {
+        BlockPos pos = BlockPos.containing(x, y, z);
+        AABB full = new AABB(pos);
+        if (!fit) {
+            return full;
+        }
+        net.minecraft.world.level.Level level = player.level();
+        if (shapesLevel != level || SHAPES.size() > 64) {
+            SHAPES.clear();
+            shapesLevel = level;
+        }
+        BlockState state = level.getBlockState(pos);
+        Object[] hit = SHAPES.get(pos.asLong());
+        if (hit == null || hit[0] != state) {
+            VoxelShape shape = state.getShape(level, pos);
+            hit = new Object[]{state, shape.isEmpty() ? full : shape.bounds().move(pos)};
+            SHAPES.put(pos.asLong(), hit);
+        }
+        return (AABB) hit[1];
+    }
+
+    private static void renderAimSpots(LevelRenderContext context, F7SpotsConfig cfg, Player player) {
+        String floor = DungeonState.getFloor();
         DungeonClass self = P5State.selfClass();
         Floor7Tracker.Phase phase = currentPhase();
-        for (AimSpot spot : arrowStack) {
+        drawnShots = drawnCrosshairs = 0;
+        for (BossShot shot : BossShot.BUILT_IN) {
+            if (shotShows(cfg, shot, floor, self, phase)) {
+                drawShot(context, cfg, player, shot);
+            }
+        }
+        if (!listsShow(cfg, floor)) {
+            return;
+        }
+        if (cfg.isAimArrowStack()) {
+            for (AimSpot spot : AimSpots.ARROW_STACK) {
+                drawAimSpot(context, cfg, player, spot, self, phase);
+            }
+        }
+        for (AimSpot spot : AimSpots.DRAGON_LB) {
             drawAimSpot(context, cfg, player, spot, self, phase);
         }
-        for (AimSpot spot : devonianLb) {
+        for (AimSpot spot : cfg.getAimSpots()) {
             drawAimSpot(context, cfg, player, spot, self, phase);
         }
-        for (AimSpot spot : spots) {
-            drawAimSpot(context, cfg, player, spot, self, phase);
+    }
+
+    /** Only Show On M7 hides every aim spot outside M7 (the floor unknown too). */
+    static boolean listsShow(F7SpotsConfig cfg, String floor) {
+        return !cfg.isAimM7Only() || "M7".equals(floor);
+    }
+
+    /** Whether a built-in shot is drawn: its floor, phase and class, Only Show On M7, and Show i4 Spot In F7 for the i4 one. */
+    public static boolean shotShows(F7SpotsConfig cfg, BossShot shot, String floor, DungeonClass self, Floor7Tracker.Phase phase) {
+        boolean floorOk = listsShow(cfg, floor) || shot.i4() && cfg.isAimI4InF7() && "F7".equals(floor);
+        return floorOk && shot.onFloor(floor) && (cfg.isAimAllSituations() || shot.situation().activeIn(phase))
+                && (cfg.isAimAllClasses() || self == null || shot.classes().contains(self));
+    }
+
+    /** Shots and their crosshairs drawn in the last frame (testkit evidence that the markers really drew). */
+    private static int drawnShots, drawnCrosshairs;
+
+    public static int[] drawnForTest() {
+        return new int[]{drawnShots, drawnCrosshairs};
+    }
+
+    /** Within this many blocks (flat) of a shot's stand spot its crosshair shows; farther it would point the wrong way. */
+    static final double SHOT_NEAR = 3.0;
+
+    private static void drawShot(LevelRenderContext context, F7SpotsConfig cfg, Player player, BossShot shot) {
+        int argb = cfg.getAimColor();
+        Vec3 feet = shot.feet();
+        AABB box = standBox(player, feet.x, feet.y, feet.z, cfg.isWalkFitShape());
+        drawStandBox(context, box, argb, labelText(cfg.isAimLabels() ? shot.label() : null, cfg.isAimDistance(),
+                player.position().distanceTo(feet)));
+        drawnShots++;
+        if (Math.hypot(player.getX() - feet.x, player.getZ() - feet.z) <= SHOT_NEAR) {
+            Vec3 m = shot.marker();
+            drawCrosshair(context, cfg, m.x, m.y, m.z, argb);
+            drawnCrosshairs++;
         }
     }
 
@@ -101,23 +169,7 @@ public final class F7SpotsRenderer {
             return;
         }
         int argb = spot.color() == 0 ? cfg.getAimColor() : spot.color();
-        float[] c = WorldRenderUtils.argbToFloats(argb);
-        double half = cfg.getAimSize() / 2.0;
-        double arm = cfg.getAimSize() * 1.5;
-        AABB box = new AABB(spot.x() - half, spot.y() - half, spot.z() - half,
-                spot.x() + half, spot.y() + half, spot.z() + half);
-        WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.25f);
-        WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
-        // 3D crosshair through the point so it reads as "aim at exactly here", not "stand in this box".
-        WorldRenderUtils.renderLineStrip(context, List.of(
-                new Vec3(spot.x() - arm, spot.y(), spot.z()), new Vec3(spot.x() + arm, spot.y(), spot.z())),
-                c[0], c[1], c[2], 1f, 2f);
-        WorldRenderUtils.renderLineStrip(context, List.of(
-                new Vec3(spot.x(), spot.y() - arm, spot.z()), new Vec3(spot.x(), spot.y() + arm, spot.z())),
-                c[0], c[1], c[2], 1f, 2f);
-        WorldRenderUtils.renderLineStrip(context, List.of(
-                new Vec3(spot.x(), spot.y(), spot.z() - arm), new Vec3(spot.x(), spot.y(), spot.z() + arm)),
-                c[0], c[1], c[2], 1f, 2f);
+        drawCrosshair(context, cfg, spot.x(), spot.y(), spot.z(), argb);
         String label = spot.label();
         if (cfg.isAimLabels() && (label == null || label.isBlank())) {
             label = situation.label;
@@ -125,8 +177,21 @@ public final class F7SpotsRenderer {
         String text = labelText(cfg.isAimLabels() ? label : null, cfg.isAimDistance(),
                 player.position().distanceTo(new Vec3(spot.x(), spot.y(), spot.z())));
         if (text != null) {
-            renderLabel(context, spot.x(), spot.y() + half + 0.6, spot.z(), text, 0xFF000000 | argb);
+            renderLabel(context, spot.x(), spot.y() + cfg.getAimSize() / 2.0 + 0.6, spot.z(), text, 0xFF000000 | argb);
         }
+    }
+
+    /** A small box with a 3D crosshair through the point, so it reads as "aim exactly here", not "stand in this box". */
+    private static void drawCrosshair(LevelRenderContext context, F7SpotsConfig cfg, double x, double y, double z, int argb) {
+        float[] c = WorldRenderUtils.argbToFloats(argb);
+        double half = cfg.getAimSize() / 2.0;
+        double arm = cfg.getAimSize() * 1.5;
+        AABB box = new AABB(x - half, y - half, z - half, x + half, y + half, z + half);
+        WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.25f);
+        WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x - arm, y, z), new Vec3(x + arm, y, z)), c[0], c[1], c[2], 1f, 2f);
+        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y - arm, z), new Vec3(x, y + arm, z)), c[0], c[1], c[2], 1f, 2f);
+        WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y, z - arm), new Vec3(x, y, z + arm)), c[0], c[1], c[2], 1f, 2f);
     }
 
     /** Chat-driven phase first ({@link Floor7Tracker#getPhase()}), falling back to the y-level phase. */
