@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -46,6 +47,8 @@ public final class IcedMobsFeature {
             }
         }));
         LevelRenderEvents.COLLECT_SUBMITS.register(IcedMobsFeature::render);
+        com.killer560.hub.util.HighlightSuppression.iced = e -> !ICED.isEmpty() && ICED.containsKey(e.getId())
+                && DungeonQolConfig.getInstance().isIcedBoxes();
     }
 
     static boolean ice(ItemStack stack) {
@@ -53,7 +56,9 @@ public final class IcedMobsFeature {
     }
 
     private static boolean mob(Entity e) {
-        return e instanceof LivingEntity && !(e instanceof Player) && !(e instanceof ArmorStand) && e.isAlive();
+        // Player-model mobs (Livid, minibosses) are not version 4 UUIDs; real players are.
+        return e instanceof LivingEntity && !(e instanceof LocalPlayer) && !(e instanceof Player p && p.getUUID().version() == 4)
+                && !(e instanceof ArmorStand) && e.isAlive();
     }
 
     /** The server set entity {@code e}'s equipment (after vanilla applied it). */

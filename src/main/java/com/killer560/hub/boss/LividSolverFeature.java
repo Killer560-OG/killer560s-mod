@@ -339,7 +339,9 @@ public final class LividSolverFeature {
         com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver solver = com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.LIVID;
         AABB box = lividEntity.getBoundingBox();
         // The solver's Waypoint Style: an outline, or a see-through full block (SolverEspRender does the drawing).
-        if (com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().getWaypointStyle(solver)
+        if (com.killer560.hub.util.HighlightSuppression.iced.test(lividEntity)) {
+            // The iced box is what shows; the line below stays.
+        } else if (com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().getWaypointStyle(solver)
                 == com.killer560.hub.puzzlesolvers.SolverEspConfig.WaypointStyle.FULL) {
             SolverEspRender.renderFilledBox(solver, context, box, hc[0], hc[1], hc[2], 0.45f);
         } else {

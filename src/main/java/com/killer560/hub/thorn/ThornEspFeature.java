@@ -44,12 +44,14 @@ public final class ThornEspFeature {
 
     public static boolean shouldGlow(Entity entity) {
         Map<Integer, Integer> targets = glowTargets; // per entity per frame: no boxed id when nothing glows
-        return entity != null && !targets.isEmpty() && targets.containsKey(entity.getId());
+        return entity != null && !targets.isEmpty() && targets.containsKey(entity.getId())
+                && !com.killer560.hub.util.HighlightSuppression.iced.test(entity);
     }
 
     public static Integer glowColor(Entity entity) {
         Map<Integer, Integer> targets = glowTargets;
-        return entity == null || targets.isEmpty() ? null : targets.get(entity.getId());
+        return entity == null || targets.isEmpty() || com.killer560.hub.util.HighlightSuppression.iced.test(entity)
+                ? null : targets.get(entity.getId());
     }
 
     static void reset() {
@@ -166,7 +168,7 @@ public final class ThornEspFeature {
         Set<Integer> forced = forcedIds;
         for (Map.Entry<Integer, Integer> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
-            if (entity == null || entity.isRemoved()) continue;
+            if (entity == null || entity.isRemoved() || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
             AABB box;
             if (bows.contains(entity.getId())) {
                 box = bowBox(client, entity);

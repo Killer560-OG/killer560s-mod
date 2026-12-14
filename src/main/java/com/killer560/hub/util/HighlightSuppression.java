@@ -48,4 +48,7 @@ public final class HighlightSuppression {
     static void keep(boolean on) {
         kept = on;
     }
+
+    /** Set by Iced Mob Boxes: this mob shows the iced box, so no other highlight boxes or glows it. */
+    public static volatile java.util.function.Predicate<net.minecraft.world.entity.Entity> iced = e -> false;
 }

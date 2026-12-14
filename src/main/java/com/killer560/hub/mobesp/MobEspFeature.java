@@ -110,13 +110,14 @@ public final class MobEspFeature {
     /** Glow mixin hook: whether this entity should get the vanilla glow outline. */
     public static boolean shouldGlow(Entity entity) {
         GlowSet set = glowSet; // per entity per frame: a binary search over ints, no boxed id
-        return entity != null && set.ids.length != 0 && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0;
+        return entity != null && set.ids.length != 0 && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0
+                && !com.killer560.hub.util.HighlightSuppression.iced.test(entity);
     }
 
     /** Glow mixin hook: the ARGB outline color for this entity, or null if Dungeon Mob Highlight isn't glowing it. */
     public static Integer glowColor(Entity entity) {
         GlowSet set = glowSet;
-        if (entity == null || set.ids.length == 0) return null;
+        if (entity == null || set.ids.length == 0 || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) return null;
         int i = java.util.Arrays.binarySearch(set.ids, entity.getId());
         return i >= 0 ? set.colors[i] : null;
     }
@@ -462,7 +463,7 @@ public final class MobEspFeature {
         LINE_WALLS.clear();
         for (Map.Entry<Integer, Box> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
-            if (!WorldRenderUtils.boxable(entity)) continue;
+            if (!WorldRenderUtils.boxable(entity) || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
             Box box = target.getValue();
             // entity.getBoundingBox().move(entity.getPosition(partialTick).subtract(entity.position())), without the
             // three allocations.
