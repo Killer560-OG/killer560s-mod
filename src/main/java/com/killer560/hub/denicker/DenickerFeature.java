@@ -40,13 +40,13 @@ import java.util.regex.Pattern;
  * <p>
  * Nicked: the player's own UUID has no Mojang account, or one with another name (a real player's profile always matches).
  * Only real-player entries are looked at (version-4 UUIDs; Hypixel's fake tab entries and NPCs are version 2), in a
- * dungeon only the teammates the tab list shows, and at most {@link #MAX_CHECKS} Mojang lookups a connection.
+ * dungeon only the teammates the tab list shows. Everyone is checked in the tick their tab entry appears, queued under
+ * Mojang's rate limit ({@link PlayerNames#checkAccountAsync}); findings are per lobby, verdicts kept ({@link DenickCache}).
  */
 public final class DenickerFeature {
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
-    private static final int MAX_CHECKS = 60;
-    private static final int MAX_SEEN = 256;
+    private static final int MAX_SEEN = 2048;
     private static final int MAX_LOOKUPS = 12;
 
     /** One player in the world: the nick or real name, the base64 textures value and the dungeon class the tab shows. */
@@ -70,7 +70,8 @@ public final class DenickerFeature {
         Boolean nicked;
         boolean checking;
         boolean announced;
-        int retry;
+        /** When /denick <nick> gives up and says it found nothing (0 = nobody asked). */
+        long retryUntil;
         Guess said;
 
         Seen(String name) {
@@ -81,7 +82,9 @@ public final class DenickerFeature {
     private static final Map<UUID, Seen> SEEN = new LinkedHashMap<>();
     /** Lowercase party name -> skin hash ("" when the lookup is pending or the account has no skin). */
     private static final Map<String, String> CANDIDATE_SKIN = new HashMap<>();
-    private static int checks;
+    /** Tab entries already noticed in this lobby; a new one is scanned in that tick. */
+    private static final Set<UUID> KNOWN = new HashSet<>();
+    private static Object world;
     private static boolean dirty;
     private static volatile Map<UUID, String> tags = Map.of();
 
@@ -106,8 +109,10 @@ public final class DenickerFeature {
 
     private static void reset() {
         SEEN.clear();
+        KNOWN.clear();
         CANDIDATE_SKIN.clear();
-        checks = 0;
+        PlayerNames.cancelChecks();
+        DenickCache.save();
         tags = Map.of();
     }
 
@@ -125,13 +130,23 @@ public final class DenickerFeature {
     }
 
     private static void tick(Minecraft client) {
-        if (++tickCounter % 40 != 0) return;
+        if (client.level != world) {
+            // A lobby or server switch keeps the connection: a new world is the only sign of it.
+            world = client.level;
+            reset();
+        }
         DenickerConfig cfg = DenickerConfig.getInstance();
         if (!cfg.isEnabled() || !SkyblockGate.allows() || client.player == null || client.getConnection() == null) {
             if (!tags.isEmpty()) tags = Map.of();
             return;
         }
+        boolean fresh = false;
+        for (PlayerInfo info : client.getConnection().getOnlinePlayers()) fresh |= KNOWN.add(info.getProfile().id());
         boolean dungeon = com.killer560.hub.secrets.DungeonState.isInDungeon();
+        // A dungeon teammate is only known once the tab names him, which can follow his entry: look more often there.
+        if (++tickCounter % (dungeon ? 10 : 40) != 0 && !fresh && !dirty) return;
+        DenickCache.load();
+        if (tickCounter % 1200 == 0) DenickCache.save();
         Set<String> teammates = new HashSet<>();
         if (dungeon) PartyTracker.teammates().forEach(n -> teammates.add(n.toLowerCase(Locale.ROOT)));
         List<Observed> seen = new ArrayList<>();
@@ -167,14 +182,20 @@ public final class DenickerFeature {
             Seen s = SEEN.computeIfAbsent(o.id(), id -> new Seen(o.name()));
             s.cls = o.cls();
             if (s.skin == null) s.skin = DenickLogic.skinHash(o.textures());
-            if (s.nicked == null && !s.checking && checks < MAX_CHECKS) {
-                s.checking = true;
-                checks++;
-                check.run(o.id(), o.name(), real -> {
-                    s.checking = false;
-                    s.nicked = !real;
+            if (s.nicked == null && !s.checking) {
+                Boolean cached = DenickCache.nicked(o.id(), o.name());
+                if (cached != null) {
+                    s.nicked = cached;
                     dirty = true;
-                });
+                } else {
+                    s.checking = true;
+                    check.run(o.id(), o.name(), real -> {
+                        s.checking = false;
+                        s.nicked = !real;
+                        DenickCache.put(o.id(), o.name(), !real);
+                        dirty = true;
+                    });
+                }
             }
             if (Boolean.TRUE.equals(s.nicked)) nicksNow.add(o);
         }
@@ -213,10 +234,11 @@ public final class DenickerFeature {
             Guess g = guesses.get(s.name);
             if (g != null && !g.equals(s.said)) {
                 s.said = g;
-                s.retry = 0;
+                s.retryUntil = 0;
                 sink.accept(s.name + (g.certain() ? " is very likely " : " is probably ") + g.ign() + " (" + g.signals() + ")");
                 dirty = true;
-            } else if (g == null && s.retry > 0 && --s.retry == 0) {
+            } else if (g == null && s.retryUntil != 0 && System.currentTimeMillis() > s.retryUntil) {
+                s.retryUntil = 0;
                 sink.accept(s.name + ": real name unknown (the party list and skins leave no single match)");
             }
         }
@@ -247,7 +269,7 @@ public final class DenickerFeature {
             any = true;
             if (nick != null) {
                 s.said = null;
-                s.retry = 3;
+                s.retryUntil = System.currentTimeMillis() + 6000;
                 CANDIDATE_SKIN.clear();
                 sink.accept("Looking again for " + s.name + "...");
             } else {
@@ -272,6 +294,7 @@ public final class DenickerFeature {
 
     public static void resetForTest() {
         reset();
+        DenickCache.clearForTest();
         dirty = false;
     }
 }

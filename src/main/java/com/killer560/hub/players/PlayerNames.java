@@ -18,6 +18,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -51,10 +54,13 @@ public final class PlayerNames {
     /** The local tab list is cheap to scan but still not rescanned on every single call. */
     private static final long LOCAL_SCAN_GAP_MS = 500L;
 
+    /** Mojang's limit on one batched name lookup. */
+    private static final int BULK_NAMES = 10;
+    private static final long SESSION_RETRY_MS = 5000L;
+
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     private static final String LOOKUP_NAME_PRIMARY = ModNet.url("minecraftservices", "https://api.minecraftservices.com/minecraft/profile/lookup/name/");
     private static final String LOOKUP_NAME_LEGACY = ModNet.url("mojang", "https://api.mojang.com/users/profiles/minecraft/");
-    private static final String SESSION_PROFILE = ModNet.url("mojang", "https://sessionserver.mojang.com/session/minecraft/profile/");
 
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "killer560smod-players");
@@ -269,14 +275,15 @@ public final class PlayerNames {
         try {
             if (!com.killer560.hub.util.MojangBudget.mayCallSessionServer()) return null;
             throttle();
-            HttpRequest req = HttpRequest.newBuilder(URI.create(SESSION_PROFILE + id.toString().replace("-", "")))
+            String url = ModNet.url("mojang", "https://sessionserver.mojang.com/session/minecraft/profile/");
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url + id.toString().replace("-", "")))
                     .timeout(REQUEST_TIMEOUT)
                     .header("User-Agent", "Killer560sMod-PlayerNames/1.0")
                     .GET().build();
             HttpResponse<String> resp = ModNet.send(HTTP, req, HttpResponse.BodyHandlers.ofString());
             int code = resp.statusCode();
             if (code == 429) {
-                com.killer560.hub.util.MojangBudget.note429(0);
+                note429(resp);
                 return null;
             }
             if (code == 204 || code == 404) return NO_ACCOUNT;
@@ -291,17 +298,138 @@ public final class PlayerNames {
         }
     }
 
+    private record Ask(UUID id, String name, Consumer<Boolean> done) {
+    }
+
+    /** Waiting for the batched name lookup, and the misses waiting for the session server. Both guarded by UNCHECKED. */
+    private static final ArrayDeque<Ask> UNCHECKED = new ArrayDeque<>();
+    private static final ArrayDeque<Ask> UNCONFIRMED = new ArrayDeque<>();
+    private static boolean draining;
+    private static int lobby;
+    private static long sessionRetryAt;
+
     /**
      * Whether {@code shown} is the name of the real Mojang account behind {@code id}: true when it is, false when no such
-     * account exists or it has another name. Never calls back when Mojang gave no usable answer. Background thread, then the client thread.
+     * account exists or it has another name. Queued: names are confirmed ten to a request, and only one that does not
+     * belong to {@code id} asks the session server about the UUID. A rate limit or a failure is retried, not dropped;
+     * only {@link #cancelChecks} forgets a question. Calls back on the client thread.
      */
     public static void checkAccountAsync(UUID id, String shown, Consumer<Boolean> done) {
-        EXECUTOR.execute(() -> {
-            JsonObject profile = fetchProfile(id);
-            if (profile == null) return;
-            boolean real = profile != NO_ACCOUNT && shown.equalsIgnoreCase(ConfigJson.getString(profile, "name", ""));
-            runOnClientThread(() -> done.accept(real));
-        });
+        synchronized (UNCHECKED) {
+            UNCHECKED.add(new Ask(id, shown, done));
+            if (draining) return;
+            draining = true;
+        }
+        EXECUTOR.execute(PlayerNames::drainChecks);
+    }
+
+    /** Forgets every queued account check (a new lobby: the players asked about are gone). */
+    public static void cancelChecks() {
+        synchronized (UNCHECKED) {
+            lobby++;
+            UNCHECKED.clear();
+            UNCONFIRMED.clear();
+        }
+    }
+
+    private static void drainChecks() {
+        List<Ask> batch = new ArrayList<>();
+        Ask one = null;
+        int asked;
+        synchronized (UNCHECKED) {
+            asked = lobby;
+            if (com.killer560.hub.util.MojangBudget.backoffMs() == 0) {
+                while (batch.size() < BULK_NAMES && !UNCHECKED.isEmpty()) batch.add(UNCHECKED.poll());
+            }
+            if (batch.isEmpty() && com.killer560.hub.util.MojangBudget.mayCallSessionServer()
+                    && System.currentTimeMillis() >= sessionRetryAt) {
+                one = UNCONFIRMED.poll();
+            }
+        }
+        try {
+            if (!batch.isEmpty()) {
+                java.util.Map<String, UUID> ids = fetchUuidsForNames(batch);
+                List<Ask> misses = new ArrayList<>();
+                for (Ask a : batch) {
+                    if (ids != null && a.id().equals(ids.get(a.name().toLowerCase(Locale.ROOT)))) deliver(a, true);
+                    else misses.add(a);
+                }
+                synchronized (UNCHECKED) {
+                    // Rate limited: ask again later. Any other failure: the session server can still answer each one.
+                    if (asked == lobby) (com.killer560.hub.util.MojangBudget.backoffMs() > 0 ? UNCHECKED : UNCONFIRMED).addAll(misses);
+                }
+            } else if (one != null) {
+                JsonObject profile = fetchProfile(one.id());
+                if (profile != null) {
+                    deliver(one, profile != NO_ACCOUNT && one.name().equalsIgnoreCase(ConfigJson.getString(profile, "name", "")));
+                } else {
+                    sessionRetryAt = System.currentTimeMillis() + SESSION_RETRY_MS;
+                    synchronized (UNCHECKED) {
+                        if (asked == lobby) UNCONFIRMED.add(one);
+                    }
+                }
+            }
+        } finally {
+            synchronized (UNCHECKED) {
+                draining = !UNCHECKED.isEmpty() || !UNCONFIRMED.isEmpty();
+                // Idle poll while waiting on a rate limit; the throttle spaces the real requests.
+                if (draining) EXECUTOR.schedule(PlayerNames::drainChecks, batch.isEmpty() && one == null ? 500 : 10, TimeUnit.MILLISECONDS);
+            }
+        }
+    }
+
+    private static void deliver(Ask a, boolean real) {
+        runOnClientThread(() -> a.done().accept(real));
+    }
+
+    /** Lowercase name to UUID for those of the batch that are accounts, or null when Mojang gave no usable answer. */
+    private static java.util.Map<String, UUID> fetchUuidsForNames(List<Ask> batch) {
+        try {
+            throttle();
+            JsonArray names = new JsonArray();
+            batch.forEach(a -> names.add(a.name()));
+            String url = ModNet.url("minecraftservices", "https://api.minecraftservices.com/minecraft/profile/lookup/bulk/byname");
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(REQUEST_TIMEOUT)
+                    .header("User-Agent", "Killer560sMod-PlayerNames/1.0")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(names.toString())).build();
+            HttpResponse<String> resp = ModNet.send(HTTP, req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() == 429) {
+                note429(resp);
+                return null;
+            }
+            if (resp.statusCode() / 100 != 2) {
+                LOGGER.info("[PlayerNames] bulk name lookup failed: HTTP {}", resp.statusCode());
+                return null;
+            }
+            java.util.Map<String, UUID> out = new java.util.HashMap<>();
+            for (var e : JsonParser.parseString(resp.body()).getAsJsonArray()) {
+                JsonObject o = e.getAsJsonObject();
+                UUID id = dashUuid(ConfigJson.getString(o, "id", ""));
+                if (id != null) out.put(ConfigJson.getString(o, "name", "").toLowerCase(Locale.ROOT), id);
+            }
+            return out;
+        } catch (Exception e) {
+            LOGGER.info("[PlayerNames] bulk name lookup error: {}", e.toString());
+            return null;
+        }
+    }
+
+    private static void note429(HttpResponse<?> resp) {
+        long seconds = resp.headers().firstValue("Retry-After").map(v -> {
+            try {
+                return Long.parseLong(v.trim());
+            } catch (NumberFormatException e) {
+                return 0L;
+            }
+        }).orElse(0L);
+        com.killer560.hub.util.MojangBudget.note429(seconds * 1000L);
+    }
+
+    /** Runs {@code task} on the lookup thread (file work of features that cache what they looked up). */
+    public static void background(Runnable task) {
+        EXECUTOR.execute(task);
     }
 
     /** The base64 "textures" property of {@code name}'s account (null when unknown), looked up through the UUID cache and Mojang. */

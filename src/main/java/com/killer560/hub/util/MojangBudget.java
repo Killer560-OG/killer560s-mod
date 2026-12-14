@@ -41,6 +41,11 @@ public final class MojangBudget {
         return Math.max(0L, Math.max(backoffUntilMs - now, connectAtMs + QUIET_MS - now));
     }
 
+    /** Milliseconds left of a 429 back-off alone (for hosts other than the session server). */
+    public static long backoffMs() {
+        return Math.max(0L, backoffUntilMs - System.currentTimeMillis());
+    }
+
     /** True when {@code e} (or a cause) is a 429 from Mojang; records the back-off. */
     public static boolean noteIf429(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {

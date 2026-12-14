@@ -54,6 +54,8 @@ public final class ProfileData {
             // The Party Finder's cache of other players' dungeon stats (re-fetched on view).
             "partyfinder-stats-cache.json",
             "loadout-cache.json",
+            // The Denicker's record of which players are nicked: looked-up data, not setup.
+            "denicker-cache.tsv",
             // Whether this install has seen the first-launch tour: about the install, not a setup to share.
             "intro.json",
             // Share Extra Data's install id (a secret), wish cache, sent-item hashes and waiting uploads.
