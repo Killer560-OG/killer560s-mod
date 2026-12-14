@@ -54,8 +54,9 @@ import java.util.Locale;
  * those lines in chat (a release jar logs no INFO).
  * <p>
  * Draws only: Highlight Boxes, Tracer Lines (crosshair to the nearest N nodes) and Path Line ({@link EnderNodePath}) in
- * both builds, Through Walls in the cheat build. The legit build shows a node only once it has been on screen (in the
- * camera frustum with a clear line to it, {@link #look}) and keeps it after that; the cheat build shows every node at once.
+ * both builds, Through Walls in the cheat build. With Through Walls off a node is shown (box, tracer, path, chat line)
+ * only while he has a clear line from his eye to it, and first only once it has been on screen ({@link #look}); with it
+ * on every node is shown at once. Hide Node Particles drops a found node's own particles after they are counted.
  * Sends nothing, moves nothing. Everything is off by default and only runs in The End.
  */
 public final class EnderNodes {
@@ -75,9 +76,10 @@ public final class EnderNodes {
     static final double SILENT_RANGE = 8;
     private static final int SWEEP = 20, AIM = 5, MAX_SAMPLES = 12;
     public static final int MAX_TRACERS = 8;
-    /** Legit: ticks between looks, the nodes on screen ray-tested per look, and the spots tried on each facing side. */
+    /** Through Walls off: ticks between looks, the hidden nodes tried per look, and the spots tried on each facing side. */
     private static final int LOOK = 4, LOOKS = 16;
-    private static final double[][] SPOTS = {{0.5, 0.5}, {0.1, 0.1}, {0.1, 0.9}, {0.9, 0.1}, {0.9, 0.9}};
+    private static final double[][] SPOTS = {{0.5, 0.5}, {0.1, 0.1}, {0.1, 0.9}, {0.9, 0.1}, {0.9, 0.9},
+            {0.5, 0.1}, {0.1, 0.5}, {0.5, 0.9}, {0.9, 0.5}};
 
     public static final IslandConfig CFG = IslandConfig.of("endernodes", "settings")
             .flag("boxes", false)
@@ -87,6 +89,7 @@ public final class EnderNodes {
             .num("pathColor", 0, Integer.MIN_VALUE, Integer.MAX_VALUE)
             .flag("debug", false)
             .flag("throughWalls", false)
+            .flag("hideParticles", false)
             .flag("tracers", false)
             .num("tracerCount", 3, 1, MAX_TRACERS)
             .flag("path", false);
@@ -99,7 +102,8 @@ public final class EnderNodes {
         final int[] portal = new int[6];
         final int[] witch = new int[6];
         long last;
-        boolean confirmed, seen;
+        /** Has been on screen; has a clear line from the eye now (both only kept while Through Walls is off). */
+        boolean confirmed, seen, clear;
 
         Node(long pos, long now, BlockState state) {
             this.pos = pos;
@@ -114,9 +118,9 @@ public final class EnderNodes {
     private static final AABB[] NO_BOXES = new AABB[0];
     private static final Vec3[] NO_TRACERS = new Vec3[0];
     private static final Node[] NO_NODES = new Node[0];
-    /** Legit: the nodes not yet on screen. */
-    private static Node[] unseen = NO_NODES;
-    private static int lookFrom;
+    /** Through Walls off: the found nodes shown and not shown. */
+    private static Node[] lit = NO_NODES, hidden = NO_NODES;
+    private static int lookFrom, hiddenParticles;
     private static long lookedAt;
     private static final float[] NO_RGBA = new float[0];
     /** What the render pass draws; each array is replaced, never changed, so a frame's late callback keeps its own. */
@@ -130,7 +134,7 @@ public final class EnderNodes {
     private static int fillFrames, outlineFrames;
     private static float[] lastBoxRgba = NO_RGBA, lastTracerRgba = NO_RGBA, lastPathRgba = NO_RGBA;
     /** Settings as read at the last tick (the render pass and the packet hook never read the config). */
-    private static boolean active, showBoxes, walls, debug;
+    private static boolean active, showBoxes, walls, debug, hideParticles;
     private static int argb;
     private static int version, aimedVersion = -1, pathVersion = -1;
     private static int samples;
@@ -159,7 +163,7 @@ public final class EnderNodes {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("EnderNodes.tick", bit, EnderNodes::tick));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> client.execute(EnderNodes::clear));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(FeatureGuard.afterFeatures(bit, context -> {
-            if (!BuildVariant.CHEAT_FEATURES_ENABLED && active && unseen.length > 0) {
+            if (active && !walls && lit.length + hidden.length > 0) {
                 look(context);
             }
             AABB[] b = boxes;
@@ -205,19 +209,19 @@ public final class EnderNodes {
         return Math.abs(fraction - want) < EPS;
     }
 
-    /** From the level-particles packet hook (main thread). */
-    public static void onParticlePacket(ClientboundLevelParticlesPacket packet) {
+    /** From the level-particles packet hook (main thread). True: a found node's particle that is not to be drawn. */
+    public static boolean onParticlePacket(ClientboundLevelParticlesPacket packet) {
         if (!active) {
-            return;
+            return false;
         }
         ParticleType<?> type = McPackets.particle(packet).getType();
         boolean portal = type == ParticleTypes.PORTAL;
         if (!portal && type != ParticleTypes.WITCH) {
-            return;
+            return false;
         }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
-            return;
+            return false;
         }
         double x = McPackets.particleX(packet), y = McPackets.particleY(packet), z = McPackets.particleZ(packet);
         int bx = (int) Math.floor(x), by = (int) Math.floor(y), bz = (int) Math.floor(z);
@@ -243,7 +247,7 @@ public final class EnderNodes {
             face = 2;
         } else {
             sample(portal, x, y, z, packet, "fits no face");
-            return;
+            return false;
         }
         long key = BlockPos.asLong(bx, by, bz);
         long now = mc.level.getGameTime();
@@ -252,10 +256,10 @@ public final class EnderNodes {
             BlockState state = mc.level.getBlockState(CURSOR.set(bx, by, bz));
             if (state.isAir()) {
                 sample(portal, x, y, z, packet, "no block behind it");
-                return;
+                return false;
             }
             if (NODES.size() >= MAX_NODES) {
-                return;
+                return false;
             }
             n = new Node(key, now, state);
             NODES.put(key, n);
@@ -264,16 +268,19 @@ public final class EnderNodes {
         (portal ? n.portal : n.witch)[face]++;
         if (!n.confirmed && n.portal[face] >= MIN_PORTAL && n.witch[face] >= MIN_WITCH) {
             n.confirmed = true;
-            if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            if (walls) {
                 found(mc, n);
             }
             rebuild();
         }
+        boolean hide = hideParticles && n.confirmed;
+        hiddenParticles += hide ? 1 : 0;
+        return hide;
     }
 
-    /** Whether a node is drawn: legit only once it has been on screen. */
+    /** Whether a node may be drawn or mentioned: with Through Walls off only while he can see it. */
     private static boolean shown(Node n) {
-        return n.confirmed && (BuildVariant.CHEAT_FEATURES_ENABLED || n.seen);
+        return n.confirmed && (walls || n.clear);
     }
 
     private static void found(Minecraft mc, Node n) {
@@ -286,7 +293,7 @@ public final class EnderNodes {
                 Arrays.toString(n.portal), Arrays.toString(n.witch), mc.level.getGameTime() - n.first, distance(mc, n.pos)));
     }
 
-    /** Legit: marks the unseen nodes that are on screen now, in the camera frustum and not behind a block. */
+    /** Through Walls off: drops the shown nodes now behind something and shows the hidden ones he can see. */
     private static void look(LevelRenderContext context) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || Math.abs(mc.level.getGameTime() - lookedAt) < LOOK) {
@@ -297,30 +304,46 @@ public final class EnderNodes {
         if (camera == null || camera.cullFrustum == null) {
             return;
         }
-        Vec3 eye = McRender.cameraPos(context);
-        Node[] list = unseen;
-        boolean any = false;
+        Vec3 eye = mc.player.getEyePosition();
+        boolean lost = false, gained = false;
+        for (Node n : lit) {
+            if (!visible(mc, null, eye, n.pos)) {
+                n.clear = false;
+                lost = true;
+            }
+        }
+        Node[] list = hidden;
         for (int k = 0, tried = 0; k < list.length && tried < LOOKS; k++) {
-            Node n = list[lookFrom++ % list.length];
+            lookFrom = (lookFrom + 1) % list.length;
+            Node n = list[lookFrom];
             int x = BlockPos.getX(n.pos), y = BlockPos.getY(n.pos), z = BlockPos.getZ(n.pos);
-            if (!camera.cullFrustum.isVisible(new AABB(x, y, z, x + 1, y + 1, z + 1))) {
+            if (!n.seen && !camera.cullFrustum.isVisible(new AABB(x, y, z, x + 1, y + 1, z + 1))) {
                 continue;
             }
             tried++;
-            if (visible(mc, camera.cullFrustum, eye, x, y, z)) {
-                n.seen = true;
-                any = true;
-                found(mc, n);
+            if (visible(mc, n.seen ? null : camera.cullFrustum, eye, n.pos)) {
+                n.clear = true;
+                gained = true;
+                if (!n.seen) {
+                    n.seen = true;
+                    found(mc, n);
+                }
             }
         }
-        lookFrom %= list.length;
-        if (any) {
+        if (lost) {
+            tracers = NO_TRACERS; // aimed again next tick: never a frame's line to a node out of sight
+        }
+        if (lost || gained) {
             rebuild();
         }
     }
 
-    /** True when a ray from the camera reaches one of the spots on a side of the block that faces it. */
-    private static boolean visible(Minecraft mc, Frustum frustum, Vec3 eye, int x, int y, int z) {
+    /** True when a ray from the eye reaches a spot on a facing side of the block (with a frustum: a spot on screen). */
+    private static boolean visible(Minecraft mc, Frustum frustum, Vec3 eye, long pos) {
+        int x = BlockPos.getX(pos), y = BlockPos.getY(pos), z = BlockPos.getZ(pos);
+        if (!ClientChunks.isLoadedAt(mc.level, x, z)) {
+            return false;
+        }
         for (Direction d : Direction.values()) {
             Direction.Axis axis = d.getAxis();
             boolean high = d.getAxisDirection() == Direction.AxisDirection.POSITIVE;
@@ -334,7 +357,7 @@ public final class EnderNodes {
                 double px = x + (axis == Direction.Axis.X ? in : s[0]);
                 double py = y + (axis == Direction.Axis.Y ? in : axis == Direction.Axis.X ? s[0] : s[1]);
                 double pz = z + (axis == Direction.Axis.Z ? in : s[1]);
-                if (!frustum.pointInFrustum(px, py, pz)) {
+                if (frustum != null && !frustum.pointInFrustum(px, py, pz)) {
                     continue;
                 }
                 BlockHitResult hit = mc.level.clip(new ClipContext(eye, new Vec3(px, py, pz), ClipContext.Block.VISUAL,
@@ -366,7 +389,7 @@ public final class EnderNodes {
             return;
         }
         if (!shown(n)) {
-            rebuild(); // never seen, so never mentioned
+            rebuild(); // not in sight, so not mentioned
             return;
         }
         say(String.format(Locale.ROOT, "node gone at %d %d %d: %s, last particle %d ticks ago, %.1f blocks away",
@@ -417,7 +440,15 @@ public final class EnderNodes {
         active = true;
         showBoxes = CFG.on("boxes");
         debug = CFG.on("debug");
-        walls = BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on("throughWalls");
+        hideParticles = CFG.on("hideParticles");
+        boolean through = BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on("throughWalls");
+        if (through != walls) {
+            walls = through;
+            NODES.values().forEach(n -> n.clear = false);
+            lookedAt = Long.MIN_VALUE / 2;
+            tracers = NO_TRACERS;
+            rebuild();
+        }
         int color = color("color");
         if (color != argb) {
             argb = color;
@@ -477,18 +508,21 @@ public final class EnderNodes {
 
     /** The boxes of the nodes and their colors, built again only when a node comes or goes or the color changes. */
     private static void rebuild() {
-        int count = 0, hidden = 0;
+        int count = 0, away = 0;
         for (Node n : NODES.values()) {
             count += shown(n) ? 1 : 0;
-            hidden += n.confirmed && !shown(n) ? 1 : 0;
+            away += n.confirmed && !shown(n) ? 1 : 0;
         }
-        unseen = hidden == 0 ? NO_NODES : new Node[hidden];
+        hidden = away == 0 ? NO_NODES : new Node[away];
+        lit = walls || count == 0 ? NO_NODES : new Node[count];
+        int shownAt = 0;
         for (Node n : NODES.values()) {
             if (n.confirmed && !shown(n)) {
-                unseen[--hidden] = n;
+                hidden[--away] = n;
+            } else if (!walls && shown(n)) {
+                lit[shownAt++] = n;
             }
         }
-        lookFrom = 0;
         AABB[] out = count == 0 ? NO_BOXES : new AABB[count];
         float[] colors = count == 0 ? NO_RGBA : new float[count * 4];
         float[] c = BoxVerts.rgba(argb, 1f);
@@ -558,7 +592,12 @@ public final class EnderNodes {
 
     // Read by the testkit (docs/TESTING-HOOKS.md).
 
-    /** Shown nodes (legit: confirmed and seen), as block positions ({@link BlockPos#asLong}). */
+    /** Particle packets Hide Node Particles has dropped. */
+    public static int hiddenParticles() {
+        return hiddenParticles;
+    }
+
+    /** Shown nodes, as block positions ({@link BlockPos#asLong}). */
     public static long[] nodePositions() {
         long[] out = new long[boxes.length];
         int i = 0;

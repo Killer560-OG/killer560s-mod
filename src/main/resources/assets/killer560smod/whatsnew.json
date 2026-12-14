@@ -10,6 +10,7 @@
      "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks after you land; it now drops a click while your last warp is still on its way instead, so fast clicking under lag no longer gives Don't move diagonally.",
      "Terminal Aura's Delay and Leap Delay Time are now sliders.",
      "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
+     "Ender Nodes: with Through Walls off, boxes, tracers, the path and chat lines now only mark nodes you can actually see. The Door Keys tracer and the Livid line do the same. New Ender Nodes switch: Hide Node Particles.",
      "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away.",
      "Blink no longer gets pulled back on Hypixel: a Charge banks at most 17 ticks there and a Hold lets go by itself at 18 (sooner when the game lags), and a shot fired before its bank is covered again fires only the covered ticks.",
      "Long titles and alert lines from the mod, such as a long Kit short list, now wrap onto centered lines within about 60% of the screen instead of running across it.",
@@ -70,7 +71,8 @@
      "Party Commands: !discord, !dc, !killer and !k560 now reply with just the Discord invite link, even when Hypixel adds its link warning to your message.",
      "Clear Wither Doors: door blocks you are mining no longer flash back to their real block, and their break particles are now glass. With Connected Textures on, the glass stays joined while a door falls.",
      "Storage Overlay now shows the armor in each wardrobe set, and Storage Search lists only the armor from wardrobe pages.",
-     "Left Click Etherwarp stays crouched through fast clicks instead of standing up and crouching again between warps."
+     "Left Click Etherwarp stays crouched through fast clicks instead of standing up and crouching again between warps.",
+     "Ender Nodes with Through Walls off now only mark and point to nodes you can actually see (boxes, tracers, path and chat lines); the Door Keys tracer and the Livid line follow the same rule. New Ender Nodes switch: Hide Node Particles."
     ]
    }
   ]

@@ -28,6 +28,13 @@ import com.killer560.hub.compat.McRender;
 public final class DoorKeysFeature {
 
     private static Entity currentKey = null;
+    private static final com.killer560.hub.util.Sight KEY_SIGHT = new com.killer560.hub.util.Sight();
+    private static int tracerFrames;
+
+    /** Frames the tracer line was drawn in (testkit). */
+    public static int tracerFrames() {
+        return tracerFrames;
+    }
     private static boolean currentBlood = false;
     /** The circle's center (the key's stand, at its height) and radius: {x, y, z, r}, or null. */
     private static volatile double[] ring = null;
@@ -223,13 +230,15 @@ public final class DoorKeysFeature {
             if (!sphere) {
                 WorldRenderUtils.renderLineStrip(context, points, circleRgba[0], circleRgba[1], circleRgba[2], circleRgba[3], circleWidth);
             }
-            if (cfg.isShowTracer()) {
+            if (cfg.isShowTracer() && KEY_SIGHT.to(client, currentKey)) {
+                tracerFrames++;
                 WorldRenderUtils.renderLineStrip(context, List.of(tracerStart, target),
                         tracerRgba[0], tracerRgba[1], tracerRgba[2], tracerRgba[3], thickness);
             }
             return;
         }
 
+        tracerFrames += cfg.isShowTracer() ? 1 : 0;
         McRender.inCameraSpace(context, ThroughWalls.LINES, (pose, buffer) -> {
             for (int i = 0; !sphere && i + 1 < points.length; i++) {
                 line(pose, buffer, points[i], points[i + 1], circleWidth, circleRgba);

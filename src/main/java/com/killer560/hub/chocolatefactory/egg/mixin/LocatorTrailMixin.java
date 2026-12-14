@@ -18,7 +18,7 @@ public abstract class LocatorTrailMixin {
 
     @Inject(method = "handleParticleEvent", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V",
-            shift = At.Shift.AFTER), require = 0)
+            shift = At.Shift.AFTER), cancellable = true, require = 0)
     private void killer560smod$locatorTrail(ClientboundLevelParticlesPacket packet, CallbackInfo ci) {
         long now = System.currentTimeMillis();
         try {
@@ -38,8 +38,10 @@ public abstract class LocatorTrailMixin {
             // Same.
         }
         try {
-            if (com.killer560.hub.modules.Modules.installed("endernodes")) {
-                com.killer560.hub.endernodes.EnderNodes.onParticlePacket(packet);
+            // Last: it may cancel the packet (Hide Node Particles), after every reader above has had it.
+            if (com.killer560.hub.modules.Modules.installed("endernodes")
+                    && com.killer560.hub.endernodes.EnderNodes.onParticlePacket(packet)) {
+                ci.cancel();
             }
         } catch (RuntimeException e) {
             // Same.

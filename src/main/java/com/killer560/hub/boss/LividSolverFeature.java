@@ -83,6 +83,13 @@ public final class LividSolverFeature {
 
     private static Livid currentLivid = null;
     private static Entity lividEntity = null;
+    private static final com.killer560.hub.util.Sight LIVID_SIGHT = new com.killer560.hub.util.Sight();
+    private static int lineFrames;
+
+    /** Frames the line to the Livid was drawn in (testkit). */
+    public static int lineFrames() {
+        return lineFrames;
+    }
     private static int invulnTicks = 0;
     private static final com.killer560.hub.util.PerTickServerClock.Step STEP = new com.killer560.hub.util.PerTickServerClock.Step();
     private static boolean wasOnFloor5 = false;
@@ -348,7 +355,10 @@ public final class LividSolverFeature {
             SolverEspRender.renderOutlineBox(solver, context, box, hc[0], hc[1], hc[2], 1f, 2f);
         }
         // killer560, 2026-09-20: "add an option to draw a line to the correct livid".
-        if (cfg.isShowLine() && client.player != null) {
+        if (cfg.isShowLine() && client.player != null
+                && (com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().isThroughWalls(solver)
+                || LIVID_SIGHT.to(client, lividEntity))) {
+            lineFrames++;
             Vec3 target = box.getCenter();
             // WorldRenderUtils.tracerOrigin(context), not client.player.getEyePosition() - see that method's doc for
             // the head-instead-of-crosshair bug killer560 reported on doorkeys/wither ESP's tracers (this one

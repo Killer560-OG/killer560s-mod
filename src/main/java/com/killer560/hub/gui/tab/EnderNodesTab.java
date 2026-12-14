@@ -21,6 +21,7 @@ public class EnderNodesTab extends IslandFeatureTab {
         r.slider("Tracer Count", "tracerCount", v -> v == 1 ? "1 node" : v + " nodes");
         r.toggle("Path Line", "path");
         r.autoColor("Path Color", "pathColor", () -> EnderNodes.color("pathColor"));
+        r.toggle("Hide Node Particles", "hideParticles");
         r.toggle("Debug Messages", "debug");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             r.header("Cheat", true);
