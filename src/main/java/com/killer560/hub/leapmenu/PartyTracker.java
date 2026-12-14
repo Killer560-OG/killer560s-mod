@@ -106,6 +106,9 @@ public final class PartyTracker {
     /** Whether a party is known to exist (any join, invite, party chat, list or tab widget says so; every leave, kick,
      *  disband and a new connection says no), and who leads it (null = unknown). */
     private static boolean inParty = false;
+    /** You left or were removed: the dungeon tab still lists the old members, which must not bring the party back. Ends
+     *  with any chat line that names a party again, a new connection, or the dungeon's end. */
+    private static boolean partyGone = false;
     private static String leader = null;
     /** When a chat line last changed the party, and the tab widget reading waiting to be seen twice. */
     private static long chatChangeMs = 0L;
@@ -241,7 +244,11 @@ public final class PartyTracker {
         } else if ((m = TRANSFER_LEAVE.matcher(plain)).matches()) {
             add(m.group(1));
             leader = m.group(1);
-            remove(m.group(2));
+            if (m.group(2).equalsIgnoreCase(selfName())) {
+                leftParty();
+            } else {
+                remove(m.group(2));
+            }
         } else if ((m = TRANSFER_BY.matcher(plain)).matches()) {
             add(m.group(1));
             leader = m.group(1);
@@ -320,6 +327,10 @@ public final class PartyTracker {
                 CLASSES.clear();
                 DEAD.clear();
                 LEFT_NAMES.clear();
+                if (partyGone) {
+                    partyGone = false;
+                    MEMBERS.clear();
+                }
             }
             if (++widgetTicks >= 2 && com.killer560.hub.util.SkyblockGate.isOnSkyblock()) {
                 widgetTicks = 0;
@@ -362,7 +373,7 @@ public final class PartyTracker {
             MEMBERS.clear();
             MEMBERS.addAll(fromTab);
         }
-        if (fromTab.size() > 1) {
+        if (fromTab.size() > 1 && !partyGone) {
             inParty = true;
         }
     }
@@ -424,6 +435,11 @@ public final class PartyTracker {
         }
     }
 
+    /** You left the party while still in its dungeon: {@link #teammates()} is then only the dungeon's roster. */
+    public static boolean partyGone() {
+        return partyGone;
+    }
+
     /** A party is known to exist (see {@link #inParty}). */
     public static boolean inParty() {
         return inParty;
@@ -451,6 +467,7 @@ public final class PartyTracker {
     private static void leftParty() {
         boolean was = inParty;
         clearAll();
+        partyGone = true;
         if (was) {
             ClassOverrides.store().resetForLeftParty();
         }
@@ -471,6 +488,7 @@ public final class PartyTracker {
         CLASSES.clear();
         DEAD.clear();
         readingList = false;
+        partyGone = false;
         wasInDungeon = false;
         lastWidget = null;
     }
@@ -481,6 +499,7 @@ public final class PartyTracker {
 
     private static void add(String name) {
         inParty = true;
+        partyGone = false;
         CHAT_NAMES.put(name.toLowerCase(Locale.US), name);
         LEFT_NAMES.remove(name.toLowerCase(Locale.US));
         if (MEMBERS.stream().noneMatch(existing -> existing.equalsIgnoreCase(name))) {

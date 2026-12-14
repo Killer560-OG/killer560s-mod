@@ -7,7 +7,9 @@ import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,6 +21,9 @@ import java.util.regex.Pattern;
  * <p>
  * The channel is read from the whole line with patterns anchored on Hypixel's line shapes, so forged lines inside chat
  * arrive as all chat. Your own lines never trigger it, and a 3 s cooldown follows each reply.
+ * <p>
+ * It never answers another Auto Meow: in Mod Chat its replies are flagged and skipped before they get here; elsewhere
+ * one of {@link AutoMeowLines} arriving right after a meow in the same channel is taken as an automatic reply.
  */
 public final class AutoMeowFeature {
 
@@ -31,6 +36,7 @@ public final class AutoMeowFeature {
 
     static final Pattern PARTY_LINE = Pattern.compile("^Party > " + RANK + NAME + "(?: [ቾ⚒])?" + BODY);
     static final Pattern GUILD_LINE = Pattern.compile("^Guild > " + RANK + NAME + "(?: \\[[^]]{1,20}])?" + BODY);
+    static final Pattern SENT_WHISPER_LINE = Pattern.compile("^To " + RANK + NAME + BODY);
     static final Pattern OFFICER_LINE = Pattern.compile("^Officer > " + RANK + NAME + "(?: \\[[^]]{1,20}])?" + BODY);
     static final Pattern COOP_LINE = Pattern.compile("^Co-op > " + RANK + NAME + "(?: [ቾ⚒])?" + BODY);
     /** "From Bob: meow" or, for a ranked sender, "From [MVP+] Bob: meow". */
@@ -50,6 +56,9 @@ public final class AutoMeowFeature {
             SoundEvents.CAT_AMBIENT_BABY, SoundEvents.CAT_PURR_BABY, SoundEvents.CAT_PURREOW_BABY);
 
     private static volatile long lastReplyAtMs = 0;
+    private static final long REPLY_WINDOW_MS = 5000;
+    /** Channel command word -> when a meow was last seen there (client thread; cleared when it grows). */
+    private static final Map<String, Long> lastMeowAtMs = new HashMap<>();
 
     /** Where a line came from: its channel command word (without the slash), sender and message body. */
     record Source(String commandWord, String sender, String body) {
@@ -83,11 +92,19 @@ public final class AutoMeowFeature {
             return;
         }
         // Cheap prefilter: the body is part of the line, so a line without a trigger word cannot trigger, and most
-        // chat lines have none - skip the six whole-line channel patterns for them (and while on cooldown).
-        if (System.currentTimeMillis() - lastReplyAtMs < COOLDOWN_MS || !TRIGGER.matcher(text).find()) {
+        // chat lines have none - skip the whole-line channel patterns for them.
+        if (!TRIGGER.matcher(text).find()) {
             return;
         }
-        reply(classify(text));
+        Matcher sent = SENT_WHISPER_LINE.matcher(text);
+        if (sent.matches()) { // your own private meow: their Auto Meow's answer comes next
+            autoReply("msg " + sent.group(1), sent.group(2));
+            return;
+        }
+        Source source = classify(text);
+        if (source != null && !autoReply(source.commandWord(), source.body())) {
+            reply(source);
+        }
     }
 
     /**
@@ -100,10 +117,25 @@ public final class AutoMeowFeature {
                     || !AutoMeowConfig.getInstance().isEnabled()) {
                 return;
             }
-            reply(new Source("kc", from, message));
+            if (TRIGGER.matcher(message).find() && !autoReply("kc", message)) {
+                reply(new Source("kc", from, message));
+            }
         } catch (RuntimeException e) {
             com.killer560.hub.util.ModLog.get("killer560smod-automeow").error("[AutoMeow] Failed to handle a Mod Chat line", e);
         }
+    }
+
+    /** Notes a meow in {@code channel}; true when it reads as another Auto Meow answering the one before it. */
+    private static boolean autoReply(String channel, String body) {
+        if (!TRIGGER.matcher(body).find()) {
+            return false;
+        }
+        long now = System.currentTimeMillis();
+        if (lastMeowAtMs.size() > 64) {
+            lastMeowAtMs.clear();
+        }
+        Long before = lastMeowAtMs.put(channel, now);
+        return before != null && now - before < REPLY_WINDOW_MS && AutoMeowLines.ALL.contains(body.strip());
     }
 
     private static void reply(Source source) {
@@ -118,6 +150,7 @@ public final class AutoMeowFeature {
 
         lastReplyAtMs = now;
         String response = AutoMeowLines.ALL.get(ThreadLocalRandom.current().nextInt(AutoMeowLines.ALL.size()));
+        com.killer560.hub.util.OutgoingChat.autoReplyLine = response;
         com.killer560.hub.util.OutgoingChat.generated.accept(response, source.commandWord());
 
         AutoMeowConfig cfg = AutoMeowConfig.getInstance();

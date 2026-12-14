@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.modchat.ModChatConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -28,17 +27,20 @@ public class ModChatTab extends BaseTab {
         }
         y += 26;
 
-        widgets.add(SettingsButtonWidget.cycling(
-                Component.literal("Room: " + cfg.getRoomMode().label), (btn, dir) -> {
-                    cfg.setRoomMode(dir > 0 ? cfg.getRoomMode().next() : cfg.getRoomMode().previous());
-                    cfg.save();
-                    btn.setMessage(Component.literal("Room: " + cfg.getRoomMode().label));
-                }).bounds(contentX, y, 220, 18).build());
-        y += 22;
-
         widgets.add(onOffButton("Log To Chat", cfg::isLogToChat, cfg::setLogToChat, cfg::save,
                 null, contentX, y, 220, 18));
+        y += 22;
+        widgets.add(onOffButton("When Muted Send To Mod Chat", cfg::isMutedToModChat, cfg::setMutedToModChat, cfg::save,
+                null, contentX, y, 220, 18));
         y += 26;
+        var font = net.minecraft.client.Minecraft.getInstance().font;
+        for (String line : new String[]{"/kc <message>: every mod user, anywhere",
+                "/kc msg <name> <message>: a private message",
+                "/kc r <message>: reply to the last one"}) {
+            widgets.add(new net.minecraft.client.gui.components.StringWidget(contentX, y, font.width(line), 10,
+                    Component.literal(line).withStyle(net.minecraft.ChatFormatting.GRAY), font));
+            y += 11;
+        }
 
 
         return widgets;

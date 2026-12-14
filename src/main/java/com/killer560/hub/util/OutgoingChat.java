@@ -43,6 +43,9 @@ public final class OutgoingChat {
     public static java.util.function.BiConsumer<String, String> generated = (message, commandWord) -> {
     };
 
+    /** The last line Auto Meow wrote: Mod Chat flags it as automatic when it goes out there. */
+    public static volatile String autoReplyLine;
+
     /**
      * What may go to a chat: no section signs or control characters (the server kicks for them), no leading slash,
      * and short enough that the prefix plus the line fits the 256-character limit.

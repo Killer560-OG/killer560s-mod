@@ -50,7 +50,6 @@ public final class RelayClient {
     private static final Logger LOGGER = ModLog.get("killer560smod-relay");
 
     /** The relay's own limit. */
-    private static final int MAX_CHAT_CHARS = 512;
     static final long KEEPALIVE_SECONDS = 30L;
     private static final long BACKOFF_BASE_MS = 2_000L;
     private static final long BACKOFF_CAP_MS = 120_000L;
@@ -162,16 +161,6 @@ public final class RelayClient {
         packet.addProperty("variant", variant);
         packet.addProperty("share", share);
         packet.addProperty("shareAs", shareAs);
-        return send(packet);
-    }
-
-    public static boolean sendChat(String message) {
-        if (message == null || message.isBlank() || state != State.CONNECTED || socket == null) return false;
-        JsonObject packet = new JsonObject();
-        packet.addProperty("type", "chat");
-        packet.addProperty("message", message.length() > MAX_CHAT_CHARS
-                ? message.substring(0, MAX_CHAT_CHARS)
-                : message);
         return send(packet);
     }
 
@@ -481,12 +470,6 @@ public final class RelayClient {
                 target.onConnected(activeRoom, names);
                 for (RelayListener extra : extraListeners) {
                     extra.onConnected(activeRoom, names);
-                }
-            }
-            case "chat" -> {
-                target.onChat(str(packet, "from"), str(packet, "message"));
-                for (RelayListener extra : extraListeners) {
-                    extra.onChat(str(packet, "from"), str(packet, "message"));
                 }
             }
             case "presence" -> {

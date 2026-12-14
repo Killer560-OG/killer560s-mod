@@ -4,7 +4,6 @@ import com.killer560.hub.chattabs.mixin.ChatTabsAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.ThemeAccent;
-import com.killer560.hub.modchat.ModChatChannel;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ServerCommands;
@@ -269,10 +268,6 @@ public final class ChatTabsFeature {
         selected = t;
         switches++;
         if (cfg.isSwitchChannel() && !already) {
-            if (ModChatChannel.isActive()) {
-                // Hypixel's /chat goes below Fabric's ALLOW_COMMAND, so Mod Chat never sees it.
-                ModChatChannel.setActive(false);
-            }
             if (t.channel != null) {
                 lastChannelCommand = "chat " + t.channel;
                 ServerCommands.toServer(lastChannelCommand);
@@ -288,7 +283,7 @@ public final class ChatTabsFeature {
     /** Fabric's ALLOW_CHAT: with Messages selected (and Switch Channel on), a plain line goes as /r instead. */
     static boolean allowChat(String message) {
         ChatTabsConfig cfg = ChatTabsConfig.getInstance();
-        if (selected != Tab.MESSAGES || !cfg.isEnabled() || !cfg.isSwitchChannel() || ModChatChannel.isActive()
+        if (selected != Tab.MESSAGES || !cfg.isEnabled() || !cfg.isSwitchChannel()
                 || message == null || message.isBlank()) {
             return true;
         }

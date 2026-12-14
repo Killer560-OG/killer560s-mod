@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.TreeSet;
 
 /**
- * The relay room for Mod Chat's {@link Mode#PARTY} or {@link Mode#LOBBY} choice, derived from client state so every
+ * The relay room for a party ({@link Mode#PARTY}) or a lobby ({@link Mode#LOBBY}), derived from client state so every
  * member computes the same hash and the relay only sees the hash. There is no global room and no fallback:
  * {@link #current} returns null when the room cannot be computed, and callers stay disconnected
  * ({@link RelayClient.State#NO_ROOM}). Hashes are cut to 32 hex characters to fit the relay's 64-character room limit.
@@ -22,20 +22,7 @@ public final class RelayRoom {
     private RelayRoom() {
     }
 
-    public enum Mode {
-        LOBBY("Lobby"),
-        PARTY("Party");
-
-        public final String label;
-
-        Mode(String label) {
-            this.label = label;
-        }
-
-        public Mode next() { return values()[(ordinal() + 1) % values().length]; }
-
-        public Mode previous() { return values()[(values().length + ordinal() - 1) % values().length]; }
-    }
+    public enum Mode { LOBBY, PARTY }
 
     /** The room for {@code mode}, or null if it cannot be computed now. Client thread. */
     public static String current(Mode mode) { return mode == Mode.PARTY ? partyRoom() : HypixelLocation.lobbyRoom(); }
@@ -45,7 +32,7 @@ public final class RelayRoom {
         Minecraft client = Minecraft.getInstance();
         String self = client == null || client.player == null ? null : client.player.getGameProfile().name();
         List<String> teammates = com.killer560.hub.modules.Modules.installed("lib-dungeon") ? PartyTracker.teammates() : List.of();
-        if (self == null || teammates.isEmpty()) return null;
+        if (self == null || teammates.isEmpty() || PartyTracker.partyGone()) return null;
         // Sorted, lower-cased and de-duplicated so every member hashes identical input.
         TreeSet<String> names = new TreeSet<>();
         names.add(self.toLowerCase(Locale.ROOT));

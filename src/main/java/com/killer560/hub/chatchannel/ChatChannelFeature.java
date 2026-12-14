@@ -71,6 +71,7 @@ public final class ChatChannelFeature {
 
     public static void register() {
         ChatChannelConfig.getInstance();
+        com.killer560.hub.modchat.ModChatFeature.inAllChannel = ChatChannelFeature::inAllChannel;
         ChatObserver.subscribe(m -> onLine(ChatObserver.strip(m)));
         ClientSendMessageEvents.ALLOW_COMMAND.register(ChatChannelFeature::onCommand);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
@@ -156,6 +157,12 @@ public final class ChatChannelFeature {
             }
         }
         return true;
+    }
+
+    /** Hypixel's chat channel is all chat, or not known yet (Hypixel starts every login there). */
+    public static boolean inAllChannel() {
+        Channel c = current();
+        return c == null || c == Channel.ALL;
     }
 
     /** What the line shows now: a fresh prediction over the confirmed channel. */

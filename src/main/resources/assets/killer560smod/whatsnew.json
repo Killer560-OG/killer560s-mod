@@ -46,7 +46,8 @@
      "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last.",
      "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
      "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture.",
-     "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character."
+     "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character.",
+     "Mod Chat is now one channel for everyone with the mod: /kc <message> reaches all of them wherever they are, and /kc msg <name> <message> reaches one player anywhere (/kc r replies). The Party/Lobby setting and /chat k are gone. Leaving a party inside a dungeon now drops the party at once. Party Commands sent over Mod Chat only run for your own party. Auto Meow no longer answers another Auto Meow. New When Muted Send To Mod Chat switch (off by default)."
     ]
    }
   ]

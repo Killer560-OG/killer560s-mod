@@ -1,29 +1,23 @@
 package com.killer560.hub.modchat;
 
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.relay.HypixelLocation;
 import com.killer560.hub.relay.RelayClient;
 import com.killer560.hub.relay.RelayEndpoint;
-import com.killer560.hub.relay.RelayListener;
 import com.killer560.hub.relay.RelayRoom;
 import com.killer560.hub.relay.RelayTap;
-import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 
-import java.util.List;
 
 /**
- * "Mod Chat": a custom chat only mod users in the same lobby can see. Messages go over the mod's own relay
- * ({@code killer560s-mod-relay}) and never touch Hypixel, which has no private client channel.
+ * "Mod Chat": one chat channel for every mod user, wherever they are, plus private messages. It goes over the mod's own
+ * relay (one socket, {@link ModChatDm}) and never touches Hypixel. {@code /kc} lives in {@link ModChatChannel}.
  * <p>
- * <b>There is deliberately no fallback to party chat.</b> If the relay is off, unset or unreachable, sending fails and
- * says so: falling back would leak the message to everyone in the party.
+ * <b>There is deliberately no fallback to Hypixel chat.</b> If the relay is unreachable, sending fails and says so.
  * <p>
- * {@code /kc <message>} sends one line and {@code /chat k} makes plain typed chat go here; both live in
- * {@link ModChatChannel}, which intercepts only those {@code /chat} arguments. Received lines print into chat by
- * default ({@link ModChatConfig#isLogToChat}).
+ * This class also keeps the relay's party / lobby ROOM socket up for the data features (party dungeon data, Team Melody,
+ * Song Tag, Mod Tag, Crystal Hollows sharing). No chat travels through the rooms.
  */
 public final class ModChatFeature {
 
@@ -40,14 +34,16 @@ public final class ModChatFeature {
     /** Mod Tag is on (see others or show yourself): it needs the LOBBY room, whatever Mod Chat's mode. */
     public static volatile java.util.function.BooleanSupplier modTag = () -> false;
     public static volatile java.util.function.BiConsumer<String, String> lineListeners = (from, message) -> { };
+    /** Hypixel's chat channel is all chat or not known, set by Chat Channel (chatchannel/). */
+    public static volatile java.util.function.BooleanSupplier inAllChannel = () -> true;
 
     private ModChatFeature() {
     }
 
     public static void register() {
-        RelayClient.setListener(new Listener());
         HypixelLocation.register();
         ModChatChannel.register();
+        ModChatDm.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ModChatFeature.onTick", ModChatFeature::onTick));
     }
 
@@ -72,97 +68,33 @@ public final class ModChatFeature {
         // Mod Tag tags players you can SEE, so it needs the lobby room (in a dungeon: the instance, the whole party);
         // a party room only matches when every member's PartyTracker lists the same names.
         boolean tagOn = modTag.getAsBoolean();
-        boolean lobbyWanted = songsOn || tagOn;
         boolean on = (chatOn || dataOn || songsOn || chNeedsLobby || tagOn)
                 && client.getConnection() != null && client.player != null;
-        // Party dungeon data only travels in a party room. In a dungeon the lobby IS the party, so while sharing is on a
-        // dungeon always uses the party room even if Mod Chat is set to Lobby; elsewhere Mod Chat keeps its chosen mode.
-        boolean dataNeedsParty = dataOn && com.killer560.hub.secrets.DungeonState.isInDungeon();
-        RelayRoom.Mode mode;
-        boolean held = false;
-        if (dataNeedsParty) {
-            mode = RelayRoom.Mode.PARTY;
-        } else if (chNeedsLobby) {
-            // Crystal Hollows sharing only means anything in the lobby room (nobody is in a dungeon and the Hollows).
-            mode = RelayRoom.Mode.LOBBY;
-        } else if (chatOn) {
-            mode = cfg.getRoomMode();
-            // With no party Mod Chat chose no room, so Song Tag takes the lobby room; Mod Chat neither sends nor shows a
-            // line there (chatHeld).
-            held = lobbyWanted && mode == RelayRoom.Mode.PARTY && RelayRoom.current(mode) == null;
-            if (held) {
-                mode = RelayRoom.Mode.LOBBY;
-            }
-        } else {
-            mode = lobbyWanted ? RelayRoom.Mode.LOBBY : RelayRoom.Mode.PARTY;
-        }
-        chatHeld = held;
-        lastMode = mode;
-        // Only reads the sidebar id when a lobby room could use it: Lobby mode, or Song Tag's
-        // lobby link below. Nothing is ever sent for it.
+        boolean inDungeon = com.killer560.hub.secrets.DungeonState.isInDungeon();
+        // The main socket sits in the party room while partied (party data), else in the lobby room. Crystal Hollows
+        // sharing needs the lobby (Hypixel lays the Hollows out per server); in a dungeon the party is the lobby.
+        RelayRoom.Mode mode = (dataOn || chatOn) && (!chNeedsLobby || inDungeon)
+                && RelayRoom.current(RelayRoom.Mode.PARTY) != null ? RelayRoom.Mode.PARTY
+                : songsOn || chNeedsLobby || tagOn ? RelayRoom.Mode.LOBBY : RelayRoom.Mode.PARTY;
+        boolean lobbyWanted = on && (tagOn || songsOn && !inDungeon);
+        // Only reads the sidebar id when a lobby room could use it. Nothing is ever sent for it.
         HypixelLocation.tick(client, on && (mode == RelayRoom.Mode.LOBBY || lobbyWanted));
-        // null (never a wider fallback room) when the chosen mode's room can't be computed yet - RelayClient
-        // goes NO_ROOM and stays disconnected instead of guessing. See RelayRoom's class doc.
+        // null (never a wider fallback room) when the room can't be computed yet: RelayClient goes NO_ROOM.
         String room = on ? RelayRoom.current(mode) : null;
-        // Cheap no-op unless one of these three actually changed - all the work happens on the relay's thread.
         RelayClient.update(on, cfg.getRelayUrl(), room);
-        // Song Tag reaches everyone in the LOBBY: while the main socket sits in a party room, a second one (RelayTap)
-        // carries only the songs in the lobby room. Not in a dungeon: its instance holds only the party.
-        String lobby = on && (tagOn || songsOn && !com.killer560.hub.secrets.DungeonState.isInDungeon())
-                ? RelayRoom.current(RelayRoom.Mode.LOBBY) : null;
+        // While the main socket is in the party room, a second one (RelayTap) carries Song Tag and Mod Tag in the lobby.
+        String lobby = lobbyWanted ? RelayRoom.current(RelayRoom.Mode.LOBBY) : null;
         RelayTap.update(cfg.getRelayUrl(), lobby != null && !lobby.equals(room) ? lobby : null);
+        ModChatDm.wanted = chatOn && client.getConnection() != null;
     }
-
-    /** Test hook: the room mode the last check chose. */
-    private static volatile RelayRoom.Mode lastMode;
-    /** The relay is in the lobby room only for Song Tag while Mod Chat is set to Party: no chat in or out. */
-    private static volatile boolean chatHeld;
 
     /** Song Tag needs the relay: you share your song, or you want to see other players'. */
     static boolean songTagWantsRelay() {
         return songs.getAsBoolean();
     }
 
-    /** For {@code /kc <message>} and plain chat while the channel is Mod Chat ({@link ModChatChannel}).
-     *  @return the line to show the player: a "[ModChat] ..." confirmation, or a red one when nothing was sent. */
-    public static String send(String message) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null) return "§c[ModChat] You need to be in a world to send this.";
-        ModChatConfig cfg = ModChatConfig.getInstance();
-        if (!cfg.isEnabled()) return "§c[ModChat] Mod Chat is off - turn it on in its settings tab.";
-        if (!RelayEndpoint.isUsable(cfg.getRelayUrl())) {
-            // Should never happen (the address is hardcoded in RelayEndpoint.DEFAULT_BASE_URL); defensive only.
-            return "§c[ModChat] Relay address invalid - nothing was sent. This is a bug, not a setting to fix.";
-        }
-        if (chatHeld) {
-            return "§c[ModChat] Mod Chat is set to Party and you are not in a party - nothing was sent.";
-        }
-        if (!RelayClient.sendChat(message)) {
-            // Never fall back to party chat: that would leak the line.
-            return "§c[ModChat] Not connected to the relay (" + RelayClient.statusText() + ") - nothing was sent.";
-        }
-        int others = Math.max(0, RelayClient.online().size() - 1);
-        return "[ModChat] Sent to " + others + " other mod user" + (others == 1 ? "" : "s") + ".";
-    }
-
-    /** Marks a whisper inside a Mod Chat line: a control character no typed chat contains, then the target, then the text. */
-    static final String WHISPER_PREFIX = "\u001EWHISPER\u001F";
-    private static final String WHISPER_SEP = "\u001F";
-    private static final java.util.regex.Pattern WHISPER_TARGET = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
-
-    /** {@code /kc msg <name> <text>}: a Mod Chat line only that player shows. Every mod user's relay gets it; only the named
-     *  player (and the sender) display it, so it is hidden in the game but not encrypted. */
-    public static String whisper(String target, String text) {
-        if (target == null || !WHISPER_TARGET.matcher(target).matches()) return "§c[ModChat] That is not a player name.";
-        if (text == null || text.isBlank()) return "§c[ModChat] Nothing to whisper.";
-        String line = WHISPER_PREFIX + target + WHISPER_SEP + text.trim();
-        return line.length() > 512 ? "§c[ModChat] Too long - 512 characters at most." : send(line);
-    }
-
-    /** The relay stamps the sender from a verified login, but a name is still checked before it is shown or acted on. */
-    private static final java.util.regex.Pattern SENDER = java.util.regex.Pattern.compile("[A-Za-z0-9_]{1,16}");
-    /** Longest received line kept; the sending side caps at 512 too (RelayClient.MAX_CHAT_CHARS). */
-    private static final int MAX_RECEIVED_CHARS = 512;
+    /** Longest line sent or shown; the relay cuts at the same length. */
+    static final int MAX_TEXT = 256;
 
     /** Received text made safe to print: capped, and without section signs or control characters (formatting injection,
      *  fake line breaks). */
@@ -179,75 +111,9 @@ public final class ModChatFeature {
         return out.toString();
     }
 
-    /** Shows a received whisper if it is to or from this player; any other whisper is dropped on the floor. */
-    private static void handleWhisper(String from, String message) {
-        String body = message.substring(WHISPER_PREFIX.length());
-        int sep = body.indexOf(WHISPER_SEP);
-        if (sep <= 0 || from == null) return;
-        String target = body.substring(0, sep);
-        String text = clean(body.substring(sep + 1), MAX_RECEIVED_CHARS);
-        if (!WHISPER_TARGET.matcher(target).matches() || text.isBlank()) return;
-        if (isSelf(from)) {
-            ModChat.send("ModChat", ModChat.dim("To " + target + ": "), ModChat.text(text));
-        } else if (isSelf(target)) {
-            ModChat.send("ModChat", ModChat.dim("Whisper from "), ModChat.value(from), ModChat.text(": " + text));
-            com.killer560.hub.notify.ModOverlayMessage.show("[ModChat] whisper from " + from + ": " + text, 4000);
-        }
-    }
-
-    /** @return who else is in your relay room right now, for the settings tab. Never null. */
-    public static List<String> online() { return RelayClient.online(); }
-
-    private static boolean isSelf(String name) {
+    static boolean isSelf(String name) {
         Minecraft client = Minecraft.getInstance();
         String self = client.player == null ? null : client.player.getGameProfile().name();
         return self != null && self.equalsIgnoreCase(name);
-    }
-
-    /**
-     * Relay callbacks. These arrive on the relay's own threads, so every one of them hops onto the client
-     * thread before it touches anything in the game.
-     */
-    private static final class Listener implements RelayListener {
-
-        @Override
-        public void onChat(String from, String rawMessage) {
-            if (rawMessage == null || rawMessage.isBlank() || from == null || !SENDER.matcher(from).matches()) return;
-            // Hostile input: bounded, and stripped of section signs / control characters so a sender cannot color or
-            // fake chat lines. The whisper marker (a control character) is tested on the raw text first.
-            boolean whisper = rawMessage.startsWith(WHISPER_PREFIX);
-            Minecraft.getInstance().execute(() -> {
-                ModChatConfig cfg = ModChatConfig.getInstance();
-                if (!cfg.isEnabled() || chatHeld) return;
-                if (whisper) {
-                    handleWhisper(from, rawMessage);
-                    return; // a whisper is never shown to anyone else, and never reaches the party or meow listeners
-                }
-                String message = clean(rawMessage, MAX_RECEIVED_CHARS);
-                if (message.isBlank()) return;
-                if (cfg.isLogToChat()) {
-                    // The relay echoes your own line back; in chat that echo IS the record of what you said, the
-                    // same way Hypixel shows your own party chat line.
-                    ModChat.send("ModChat", ModChat.value(from), ModChat.text(": " + message));
-                } else if (!isSelf(from)) {
-                    // Overlay only: showing your own echo there would wipe the "Sent to N" line you just got.
-                    ModOverlayMessage.show("[ModChat] " + from + ": " + message, 4000);
-                }
-                // The sender name was stamped by the relay from
-                // a Mojang-verified login, never taken from the message text.
-                // Party Commands (its "kc" channel) and Auto Meow read the line.
-                lineListeners.accept(from, message);
-            });
-        }
-
-        @Override
-        public void onDisconnected(String reason) {
-            Minecraft.getInstance().execute(() -> {
-                if (!ModChatConfig.getInstance().isEnabled()) return;
-                // Exactly one line per outage (RelayClient only calls this once), then silence while it retries.
-                ModChat.send("ModChat", ModChat.bad("Relay unavailable"),
-                        ModChat.dim(" (" + clean(reason, 120) + "). Messages will not send until it is back."));
-            });
-        }
     }
 }

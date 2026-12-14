@@ -136,6 +136,13 @@ public final class PartyCommandsFeature {
     public static void onModChat(String from, String message) {
         try {
             if (message == null || !message.startsWith("!") || !PartyCommandsConfig.getInstance().isEnabled()) return;
+            // Mod Chat is one channel for every mod user: only yourself and your current party may command you there.
+            Minecraft client = Minecraft.getInstance();
+            boolean self = client.player != null && client.player.getGameProfile().name().equalsIgnoreCase(from);
+            if (!self && !(PartyTracker.inParty() && PartyTracker.teammates().stream().anyMatch(from::equalsIgnoreCase))) {
+                LOGGER.info("[PartyCommands] Ignored a Mod Chat command from {} - not in your party", from);
+                return;
+            }
             handle(from, message.substring(1).trim(), Channel.MOD_CHAT);
         } catch (RuntimeException e) {
             LOGGER.error("[PartyCommands] Mod Chat line from {} failed", from, e);
@@ -533,9 +540,7 @@ public final class PartyCommandsFeature {
         switch (channel) {
             case PRIVATE -> chatLine("msg " + sender + " " + message);
             case MOD_CHAT -> {
-                if (!RelayClient.sendChat(message)) {
-                    LOGGER.info("[PartyCommands] Mod Chat reply not sent - relay {}", RelayClient.statusText());
-                }
+                com.killer560.hub.modchat.ModChatChannel.sendLine(message);
             }
             default -> chatLine(channel.prefix() + " " + message);
         }

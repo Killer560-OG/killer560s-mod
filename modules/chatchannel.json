@@ -21,6 +21,7 @@
   "requires": [
     "chattabs",
     "core",
-    "lib-dungeon"
+    "lib-dungeon",
+    "lib-social"
   ]
 }
