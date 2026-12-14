@@ -123,6 +123,27 @@ public final class TooltipScrollFeature {
     }
 
 
+    /** nanoTime a shown item's chat hover was last drawn, and the hover last looked at. */
+    private static long chatItemDrawn;
+    private static net.minecraft.network.chat.Component chatText;
+    private static boolean chatTextIsItem;
+
+    /** Every frame a chat text hover is drawn. A shown item takes the wheel like a slot's tooltip; other hovers only
+     *  when too tall for the screen. */
+    public static void onChatHover(net.minecraft.network.chat.Component text) {
+        if (text != chatText) {
+            chatText = text;
+            chatTextIsItem = text != null && com.killer560.hub.util.ChatItemText.isItem(text.getString());
+        }
+        if (chatTextIsItem) {
+            chatItemDrawn = System.nanoTime();
+        }
+    }
+
+    private static boolean chatItemShown() {
+        return System.nanoTime() - chatItemDrawn < LIVE_NANOS;
+    }
+
     /** @param nudgeAllowed false from the early MouseHandler hook: only an overflowing tooltip takes the wheel there
      *  (a fitting one is nudged by the late container hook, so Storage Overlay and the other wheel users keep it).
      *  @return true if the scroll was consumed, in which case the container screen must not also act on it. */
@@ -140,7 +161,7 @@ public final class TooltipScrollFeature {
         TooltipScrollConfig cfg = TooltipScrollConfig.getInstance();
         // Shift turns the wheel into a sideways move of the whole tooltip (wheel up = left) and never scrolls the lines.
         boolean live = System.nanoTime() - lastDrawn < LIVE_NANOS;
-        boolean container = nudgeAllowed && hovered.get() != null;
+        boolean container = nudgeAllowed && hovered.get() != null || chatItemShown();
         if (cfg.isEnabled() && live && (container || wide || scrollable) && scrollY != 0.0 && shiftHeld()) {
             int direction = scrollY > 0 ? -1 : 1;
             if (cfg.isInvert()) {
@@ -176,7 +197,7 @@ public final class TooltipScrollFeature {
     /** The sideways move for this frame (0 = none), used by the render mixin. */
     public static int horizontalOffset() {
         // Only while the feature is on and a container slot is hovered, or nudgeX would shift every later tooltip.
-        return nudgeX == 0 || (hovered.get() == null && !wide) || !TooltipScrollConfig.getInstance().isEnabled() ? 0 : nudgeX;
+        return nudgeX == 0 || (hovered.get() == null && !wide && !chatItemShown()) || !TooltipScrollConfig.getInstance().isEnabled() ? 0 : nudgeX;
     }
 
 

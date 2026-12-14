@@ -5,7 +5,8 @@
 	"package": "com.killer560.hub.pricetooltip.mixin",
 	"client": [
 		"PriceTooltipScreenMixin",
-		"PriceTooltipContainerMixin"
+		"PriceTooltipContainerMixin",
+		"PriceTooltipChatHoverMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

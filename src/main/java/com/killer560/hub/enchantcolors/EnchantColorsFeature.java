@@ -216,6 +216,13 @@ public final class EnchantColorsFeature {
         return out;
     }
 
+    /** The enchants and levels named in an item's chat text, empty when none. */
+    public static Map<String, Integer> textEnchants(Component text) {
+        Map<String, Integer> levels = new HashMap<>();
+        textLevels(hoverLines(text), levels, new HashMap<>());
+        return levels;
+    }
+
     /** Fills lore name -> printed level from the text's enchant lines (known names only). @return whether any was found. */
     public static boolean textLevels(List<Component> lines, Map<String, Integer> levels, Map<String, Boolean> isUltimate) {
         for (Component line : lines) {

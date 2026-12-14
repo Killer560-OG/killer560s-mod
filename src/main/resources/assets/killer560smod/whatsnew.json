@@ -60,7 +60,8 @@
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
      "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
      "Etherwarp Waypoints has a new Number Waypoints switch (off by default) that numbers the Default waypoints in each room in the order to use them, and the Built-in count line is gone from its card.",
-     "Spotify's Hide In Dungeons switch (was Hide Lyrics In Dungeons) now hides the whole Spotify HUD while you are in a dungeon."
+     "Spotify's Hide In Dungeons switch (was Hide Lyrics In Dungeons) now hides the whole Spotify HUD while you are in a dungeon.",
+     "Hovering an item someone shows in chat now has your Price Tooltip lines too, and with Scrollable Tooltips on the wheel moves that tooltip instead of scrolling chat."
     ]
    }
   ]
