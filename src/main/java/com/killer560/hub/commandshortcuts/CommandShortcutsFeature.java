@@ -32,14 +32,14 @@ import java.util.stream.Collectors;
  * <p>
  * Every alias is a generic word another mod could register too, so a switched-off alias is never added to the
  * dispatcher (see {@link #register()}), which frees the literal; a toggle flipped mid-session takes effect on the
- * next join. The settings live in Chat Keybinds ({@code CommandKeybindsConfig}).
+ * next join. The settings live in the shortcuts section of Chat Keybinds' file ({@code CommandKeybindsConfig}).
  */
 public final class CommandShortcutsFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-commandshortcuts");
 
     /** The chat prefix. */
-    public static final String FEATURE = "Chat Keybinds";
+    public static final String FEATURE = "Custom Commands";
 
     /**
      * Every shortcut this feature ships. {@code literal} is the bare chat command word ({@code id} doubles as
@@ -412,7 +412,7 @@ public final class CommandShortcutsFeature {
             if (!cfg.isEnabledRaw() || !cfg.isOn(s)) {
                 // Only reachable via "/kuudra <tier>" for a tier turned off after the dispatcher was built.
                 ModChat.send(FEATURE, ModChat.bad(s.label + " is turned off"),
-                        ModChat.text(" - turn it back on in the Chat Keybinds tab."));
+                        ModChat.text(" - turn it back on in the Custom Commands tab."));
                 return 0;
             }
             if (!SkyblockGate.allows()) {

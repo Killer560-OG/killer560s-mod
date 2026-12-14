@@ -1,5 +1,6 @@
 package com.killer560.hub.gui.tab;
 
+import com.killer560.hub.gui.ModuleKeybinds;
 import com.killer560.hub.reparty.RepartyConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -7,7 +8,8 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reparty (see {@link com.killer560.hub.reparty.RepartyFeature}): the switch for /rp, the invite delay and Auto Rejoin. */
+/** Reparty's section of {@link CustomCommandsTab} (see {@link com.killer560.hub.reparty.RepartyFeature}): the switch for /rp, the
+ *  invite delay, Auto Rejoin and its own toggle key. */
 public class RepartyTab extends BaseTab {
 
     public RepartyTab() {
@@ -19,6 +21,8 @@ public class RepartyTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         RepartyConfig cfg = RepartyConfig.getInstance();
         if (masterClosed(widgets, "Reparty", cfg::getEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild, contentX, contentY, contentWidth)) {
+            // The key that turns it on has to be bindable while it is off.
+            widgets.add(ModuleKeybinds.row(ModuleKeybinds.REPARTY_ID, contentX, contentY + 24, contentWidth));
             return widgets;
         }
         int colW = (contentWidth - 8) / 2;
@@ -36,6 +40,7 @@ public class RepartyTab extends BaseTab {
         y += 24;
         widgets.add(steppedSlider(contentX, y, contentWidth, 18, reinvLabel(cfg), RepartyConfig.MIN_REINV, RepartyConfig.MAX_REINV,
                 cfg.getReinvDelay(), 1, v -> cfg.setReinvDelay((int) v), () -> reinvLabel(cfg), cfg::save));
+        widgets.add(ModuleKeybinds.row(ModuleKeybinds.REPARTY_ID, contentX, y + 24, contentWidth));
         return widgets;
     }
 

@@ -42,7 +42,8 @@
      "Inventory Equipment: on SkyBlock the four slots now sit inside your inventory, between your player and the crafting grid, drawn like the armor slots in whatever look the inventory has (vanilla, a resource pack or the Inventory Theme)",
      "The Dungeon Map shows a wither door leading on out of the Fairy room black again; only the door into Fairy is drawn pink.",
      "RNG Meter Highlight Best only highlights inside a floor's or boss's drop list; the menus that list the meters no longer highlight one.",
-     "Auto Chocolate Factory now clicks the chocolate, upgrades and stray rabbits with the drop-key click; the Time Tower is still right-clicked."
+     "Auto Chocolate Factory now clicks the chocolate, upgrades and stray rabbits with the drop-key click; the Time Tower is still right-clicked.",
+     "Chat Keybinds now holds only your key binds. The typed commands like /f7 and your own shortcuts are a new Custom Commands card with its own switch, and Reparty moved into it with its own switch and toggle key. Your settings carry over."
     ]
    }
   ]

@@ -12,7 +12,9 @@
       "commandshortcuts"
     ],
     "classes": [
-      "gui/tab/CommandKeybindsTab"
+      "gui/tab/CommandKeybindsTab",
+      "gui/tab/CustomCommandsTab",
+      "gui/tab/KeyRowsTab"
     ]
   },
   "assets": [

@@ -113,7 +113,7 @@ public final class CommandKeybindsConfig {
         } else {
             shortcutsActive = kb != null;   // Command Shortcuts default; a fresh install (no file) is OFF
         }
-        cfg.enabled = merged && oldShortcuts == null ? keysActive : (keysActive || shortcutsActive);
+        cfg.enabled = keysActive;
 
         if (kb != null) {
             try {
@@ -140,18 +140,10 @@ public final class CommandKeybindsConfig {
             cfg.shortcuts = CommandShortcutsConfig.readFrom(kb.getAsJsonObject("shortcuts"));
         }
 
+        // A file from before the two switches were split has no shortcuts "enabled": the one switch then covered both.
+        JsonObject section = merged && oldShortcuts == null ? kb.getAsJsonObject("shortcuts") : null;
+        cfg.shortcuts.setEnabled(section != null ? ConfigJson.getBool(section, "enabled", shortcutsActive) : shortcutsActive);
         boolean migrating = oldShortcuts != null || (kb != null && !merged);
-        if (migrating && cfg.enabled) {
-            // One switch now covers both halves: keep the half that was off doing nothing.
-            if (!keysActive) {
-                for (Bind b : cfg.binds) {
-                    b.enabled = false;
-                }
-            }
-            if (!shortcutsActive) {
-                cfg.shortcuts.switchAllOff();
-            }
-        }
         instance = cfg;
         if (migrating) {
             if (cfg.write() && oldShortcuts != null) {
@@ -162,8 +154,8 @@ public final class CommandKeybindsConfig {
                     LOGGER.warn("[ChatKeybinds] could not rename the migrated {}", OLD_SHORTCUTS_PATH, e);
                 }
             }
-            LOGGER.info("[ChatKeybinds] merged Command Shortcuts into Chat Keybinds: {} bind(s), {} custom shortcut(s), "
-                    + "switch {}", cfg.binds.size(), cfg.shortcuts.customs().size(), cfg.enabled ? "on" : "off");
+            LOGGER.info("[ChatKeybinds] migrated the old files: {} bind(s), {} custom shortcut(s), binds {}, custom commands {}",
+                    cfg.binds.size(), cfg.shortcuts.customs().size(), cfg.enabled, cfg.shortcuts.isEnabledRaw());
         }
         // A profile load replaces the custom list: let the feature register any new ones in the live dispatcher.
         CommandShortcutsFeature.customsChanged();
@@ -228,7 +220,7 @@ public final class CommandKeybindsConfig {
         }
     }
 
-    /** Master switch, gated by {@code SkyblockGate} (what the key half checks before sending). */
+    /** The Chat Keybinds switch, gated by {@code SkyblockGate}. */
     public boolean isEnabled() {
         return enabled && com.killer560.hub.util.SkyblockGate.allows();
     }

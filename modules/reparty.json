@@ -3,7 +3,7 @@
   "name": "Reparty",
   "kind": "feature",
   "cheat": false,
-  "category": "Dungeons",
+  "category": "Chat",
   "section": "",
   "recommends": [],
   "owns": {
@@ -21,6 +21,7 @@
   "requires": [
     "core",
     "lib-dungeon",
-    "lib-social"
+    "lib-social",
+    "chatkeybinds"
   ]
 }

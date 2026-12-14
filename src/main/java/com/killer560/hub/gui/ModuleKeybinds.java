@@ -62,6 +62,10 @@ public final class ModuleKeybinds {
     public static final String STRUCTURE_SCANNER_ID = "StructureScannerTab";
     public static final String STRUCTURE_SCANNER_LABEL = "Scanner Toggle Keybind";
 
+    /** Reparty, folded into Custom Commands; its old card id keeps old binds. */
+    public static final String REPARTY_ID = "RepartyTab";
+    public static final String REPARTY_LABEL = "Reparty Toggle Keybind";
+
     /** A bind saved under a card id that no longer exists, taken over once by the Auto Clear card; NONE when there is none. */
     public static java.util.function.IntSupplier oldBind = () -> KeyUtil.NONE;
 

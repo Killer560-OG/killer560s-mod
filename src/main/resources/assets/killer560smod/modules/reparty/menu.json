@@ -1,8 +1,7 @@
 {
- "blurbs": {
-  "RepartyTab": "Re-invites your party."
- },
+ "blurbs": {},
  "tooltips": {
-  "reparty": "Type /rp or /reparty as party leader to disband the party and invite everyone back."
+  "reparty": "Type /rp or /reparty as party leader to disband the party and invite everyone back.",
+  "reparty toggle keybind": "A key that switches Reparty on or off in game; Backspace clears it."
  }
 }

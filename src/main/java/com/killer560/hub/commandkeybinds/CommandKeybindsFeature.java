@@ -41,7 +41,9 @@ public final class CommandKeybindsFeature {
         if (customWasDown.length != customs.size()) {
             customWasDown = new boolean[customs.size()];
         }
-        if (!cfg.isEnabled() || client.player == null) {
+        boolean keysOn = cfg.isEnabled();
+        boolean customOn = cfg.shortcuts().isEnabledRaw() && com.killer560.hub.util.SkyblockGate.allows();
+        if (!keysOn && !customOn || client.player == null) {
             java.util.Arrays.fill(wasDown, false);
             java.util.Arrays.fill(customWasDown, false);
             return;
@@ -52,7 +54,7 @@ public final class CommandKeybindsFeature {
 
         for (int i = 0; i < binds.size(); i++) {
             CommandKeybindsConfig.Bind bind = binds.get(i);
-            boolean isDown = bind.enabled && isBindDown(client, bind.key);
+            boolean isDown = keysOn && bind.enabled && isBindDown(client, bind.key);
             if (fire && isDown && !wasDown[i]) {
                 send(client, bind.text);
             }
@@ -62,7 +64,7 @@ public final class CommandKeybindsFeature {
         for (int i = 0; i < customs.size(); i++) {
             CommandShortcutsConfig.CustomShortcut c = customs.get(i);
             // The key is polled first: isKeyLive trims the command string, which is wasted work on every tick a key is up.
-            boolean isDown = c.key() != -1 && isBindDown(client, c.key()) && CommandShortcutsFeature.isKeyLive(c);
+            boolean isDown = customOn && c.key() != -1 && isBindDown(client, c.key()) && CommandShortcutsFeature.isKeyLive(c);
             if (fire && isDown && !customWasDown[i]) {
                 String cmd = CommandShortcutsFeature.commandOf(c);
                 if (ServerCommands.toServer(cmd)) {

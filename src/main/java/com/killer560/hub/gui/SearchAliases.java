@@ -145,7 +145,7 @@ public final class SearchAliases {
             Map.entry("chat in chest", "chat in menus"),
             Map.entry("inventory chat", "chat in menus"),
             Map.entry("chat command", "chat keybind"),
-            Map.entry("command shortcut", "chat keybind"),
+            Map.entry("command shortcut", "custom command"),
             Map.entry("command keybind", "chat keybind"),
             // killer560 (2026-10-18): "cf" should find the Chocolate Factory tab.
             Map.entry("cf", "chocolate factory"),

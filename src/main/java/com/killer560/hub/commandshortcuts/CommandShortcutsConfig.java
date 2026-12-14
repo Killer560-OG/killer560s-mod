@@ -17,7 +17,7 @@ import java.util.Locale;
  * shortcuts, all default ON (client-side aliases that re-send the real Hypixel command, see {@link CommandShortcutsFeature}).
  * <p>
  * It has no file of its own: it is the {@code "shortcuts"} section of {@code killer560smod-commandkeybinds.json},
- * owned by {@link CommandKeybindsConfig}, and its master switch is the Chat Keybinds switch. There is one toggle per
+ * owned by {@link CommandKeybindsConfig}; its {@code "enabled"} is the Custom Commands switch. There is one toggle per
  * {@link CommandShortcutsFeature.Group}; a group with no {@code "group.<name>"} key reads the old per-shortcut keys
  * and is on only if every one was.
  */
@@ -68,6 +68,7 @@ public final class CommandShortcutsConfig {
     private final EnumMap<CommandShortcutsFeature.Group, Boolean> groups =
             new EnumMap<>(CommandShortcutsFeature.Group.class);
     private final List<CustomShortcut> customs = new ArrayList<>();
+    private boolean enabled;
 
     private CommandShortcutsConfig() {
         for (CommandShortcutsFeature.Group g : CommandShortcutsFeature.Group.values()) {
@@ -97,7 +98,7 @@ public final class CommandShortcutsConfig {
 
     /**
      * Reads a shortcuts section: the merged file's {@code "shortcuts"} object, or a whole old
-     * {@code killer560smod-commandshortcuts.json} (same keys; its {@code "enabled"} is read by the caller).
+     * {@code killer560smod-commandshortcuts.json} (same keys). The caller reads {@code "enabled"}.
      */
     public static CommandShortcutsConfig readFrom(JsonObject obj) {
         CommandShortcutsConfig cfg = new CommandShortcutsConfig();
@@ -150,6 +151,7 @@ public final class CommandShortcutsConfig {
 
     /** Writes this section's keys into {@code obj}. */
     public void writeTo(JsonObject obj) {
+        obj.addProperty("enabled", enabled);
         for (CommandShortcutsFeature.Group g : CommandShortcutsFeature.Group.values()) {
             obj.addProperty(groupKey(g), groups.getOrDefault(g, true));
         }
@@ -165,16 +167,6 @@ public final class CommandShortcutsConfig {
         obj.add("custom", arr);
     }
 
-    /** Switches every built-in group and every custom row off (a migrated "Command Shortcuts: OFF"). */
-    public void switchAllOff() {
-        for (CommandShortcutsFeature.Group g : CommandShortcutsFeature.Group.values()) {
-            groups.put(g, false);
-        }
-        for (CustomShortcut c : customs) {
-            c.enabled = false;
-        }
-    }
-
     private static String groupKey(CommandShortcutsFeature.Group g) {
         return "group." + g.name().toLowerCase(Locale.US);
     }
@@ -184,13 +176,13 @@ public final class CommandShortcutsConfig {
         return "shortcut." + s.name().toLowerCase(Locale.US);
     }
 
-    /** The Chat Keybinds master switch, raw (not SkyblockGate-gated): registration only asks whether the aliases should exist. */
+    /** The Custom Commands switch, raw (not SkyblockGate-gated): registration only asks whether the aliases should exist. */
     public boolean isEnabledRaw() {
-        return CommandKeybindsConfig.getInstance().isEnabledRaw();
+        return enabled;
     }
 
     public void setEnabled(boolean enabled) {
-        CommandKeybindsConfig.getInstance().setEnabled(enabled);
+        this.enabled = enabled;
     }
 
     public boolean isGroupOn(CommandShortcutsFeature.Group g) {

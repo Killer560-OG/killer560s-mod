@@ -1593,8 +1593,6 @@ final class SettingTooltipsData {
         d.put("livid color", "Livid Solver: Match Livid draws the highlight and the tracer in the Livid's own wool color. Custom uses the Highlight Color and Tracer Color you set below.");
         d.put("tracer color", "Livid Solver, Custom color mode: the color of the line from you to Livid.");
         d.put("tracer thickness", "How thick the line from you to Livid is drawn, in units from 1 to 10.");
-        // Chat Keybinds holds Command Shortcuts too since 2026-10-08 (one tab, sub-tab "Chat Keybinds"): every entry for
-        // either feature is scoped "chat keybinds/..." - the old "command shortcuts/..." keys were orphaned by the move.
         d.put("party interop/party interop", "Shares and receives dungeon run info with your party; turn off to stop both.");
         d.put("party interop/work it out myself", "Works out dungeon run info on its own from what Hypixel already sends you.");
         d.put("party interop/read party chat", "Reads the announcements other dungeon mods make in party chat.");

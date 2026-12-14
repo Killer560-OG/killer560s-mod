@@ -42,8 +42,8 @@ public final class SearchCommands {
             Map.entry("invsort", "InventorySorterTab"),
             Map.entry("autosell", "AutoSellTab"),
             Map.entry("autokick", "AutoKickTab"),
-            Map.entry("rp", "RepartyTab"),
-            Map.entry("reparty", "RepartyTab"),
+            Map.entry("rp", "CustomCommandsTab"),
+            Map.entry("reparty", "CustomCommandsTab"),
             Map.entry("ar", "AutoRoutesTab"),
             Map.entry("autoroutes", "AutoRoutesTab"),
             Map.entry("route", "SecretRoutesTab"),
@@ -74,7 +74,7 @@ public final class SearchCommands {
 
     /** Class that declared a command's handler -> owner tab: command families named at run time. */
     static final Map<String, String> BY_CLASS = Map.ofEntries(
-            Map.entry("CommandShortcutsFeature", "CommandKeybindsTab"),
+            Map.entry("CommandShortcutsFeature", "CustomCommandsTab"),
             Map.entry("AutoRoutesCommands", "AutoRoutesTab"),
             Map.entry("LfgCommands", "CustomPartyFinderTab"),
             Map.entry("BreakerAuraCommands", "BreakerAuraTab"),
@@ -92,7 +92,7 @@ public final class SearchCommands {
             Map.entry("bazaar", "BazaarTab"),
             Map.entry("bazaaradvisor", "BazaarAdvisorTab"),
             Map.entry("bazaarflip", "BazaarFlipTab"),
-            Map.entry("commandshortcuts", "CommandKeybindsTab"),
+            Map.entry("commandshortcuts", "CustomCommandsTab"),
             Map.entry("croesus", "CroesusTab"),
             Map.entry("gfs", "LegitGfsTab"),
             Map.entry("luck", "LuckTab"),
