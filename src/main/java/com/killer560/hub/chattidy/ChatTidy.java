@@ -154,10 +154,11 @@ public final class ChatTidy {
         boolean sacks = cfg.isHideSackMessages();
         boolean looted = cfg.isHideAlreadyLooted();
         boolean unknown = cfg.isHideUnknownCommand();
+        boolean combo = cfg.isHideKillCombo();
         boolean uncovered = com.killer560.hub.util.MiningHooks.hideTreasureUncovered.getAsBoolean();
         boolean useless = cfg.isHideUselessMessages();
         boolean custom = cfg.hidesAnyCustom();
-        if (!damage && !dungeon && !mining && !sacks && !uncovered && !looted && !unknown && !useless && !custom) {
+        if (!damage && !dungeon && !mining && !sacks && !uncovered && !looted && !unknown && !combo && !useless && !custom) {
             return false;
         }
         String plain = ChatObserver.strip(message);
@@ -175,6 +176,10 @@ public final class ChatTidy {
             return true;
         }
         if (unknown && UNKNOWN_COMMAND.matcher(plain).matches()) {
+            hidden++;
+            return true;
+        }
+        if (combo && KILL_COMBO.matcher(plain).matches()) {
             hidden++;
             return true;
         }
@@ -210,6 +215,9 @@ public final class ChatTidy {
             "^\\[Sacks\\] (?:\\+[\\d,]{1,12} items?(?:, -[\\d,]{1,12} items?)?|-[\\d,]{1,12} items?)\\. \\(Last \\d{1,5}s\\.\\)$");
     /** Hypixel's reply to a mistyped command; it quotes what was typed, so it is never a chat line. */
     static final Pattern UNKNOWN_COMMAND = Pattern.compile("^Unknown command\\. Type \"/help\" for help\\. \\(.{1,260}\\)$");
+    /** Grandma Wolf: "+5 Kill Combo", with or without a bonus after it, and the line when the combo runs out. */
+    static final Pattern KILL_COMBO = Pattern.compile("^(?:\\+\\d{1,5} Kill Combo(?: \\+[^:]{1,40})?"
+            + "|Your Kill Combo has expired! You reached an? [\\d,]{1,9} Kill Combo!)$");
     static final Pattern LOOTED = Pattern.compile("^This chest has already been looted\\.$");
     static final Pattern UNCOVERED = Pattern.compile("^You uncovered a treasure chest!$");
 

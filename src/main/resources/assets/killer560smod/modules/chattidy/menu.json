@@ -17,6 +17,7 @@
   "chat hider/hide discord warnings": "Hides Hypixel's standing warning about Discord staff impersonators.",
   "chat hider/hide dungeon breaker spam": "In dungeons: hides the Dungeon Breaker's 'A mystical force prevents you...' and 'not enough charges' lines.",
   "chat hider/hide empty chat messages": "Hides chat lines that are blank.",
+  "chat hider/hide kill combo messages": "Hides every Grandma Wolf pet Kill Combo line: the '+5 Kill Combo ...' gains and 'Your Kill Combo has expired!'.",
   "chat hider/hide microsoft warnings": "Hides Hypixel's standing warning about Microsoft account phishing.",
   "chat hider/hide mining reminders": "Hides the Breaking Power reminder (\"You need a tool with a Breaking Power of N to mine ...\") the unspent Tokens of the Mountain reminder, the \"SERENDIPITOUS! ...\" Crystal Serendipity line and the \"COMPACT! You found ...\" line. Mining alerts still see them.",
   "chat hider/hide mort": "In dungeons: hides Mort's [NPC] lines at the start of a run.",

@@ -42,6 +42,7 @@ public final class ChatTidyConfig {
     private boolean hideSackMessages = true;
     private boolean hideAlreadyLooted = true;
     private boolean hideUnknownCommand = true;
+    private boolean hideKillCombo = false;
     // Dungeon pack: each hides one family of dungeon chat, only while in a dungeon (ChatTidy).
     private boolean hideBossDialogue = false;
     private boolean hideMort = false;
@@ -93,6 +94,7 @@ public final class ChatTidyConfig {
                 cfg.hideSackMessages = ConfigJson.getBool(obj, "hideSackMessages", true);
                 cfg.hideAlreadyLooted = ConfigJson.getBool(obj, "hideAlreadyLooted", true);
                 cfg.hideUnknownCommand = ConfigJson.getBool(obj, "hideUnknownCommand", true);
+                cfg.hideKillCombo = ConfigJson.getBool(obj, "hideKillCombo", false);
                 cfg.hideBossDialogue = ConfigJson.getBool(obj, "hideBossDialogue", false);
                 cfg.hideMort = ConfigJson.getBool(obj, "hideMort", false);
                 cfg.hideBlessings = ConfigJson.getBool(obj, "hideBlessings", false);
@@ -158,6 +160,7 @@ public final class ChatTidyConfig {
         obj.addProperty("hideSackMessages", hideSackMessages);
         obj.addProperty("hideAlreadyLooted", hideAlreadyLooted);
         obj.addProperty("hideUnknownCommand", hideUnknownCommand);
+        obj.addProperty("hideKillCombo", hideKillCombo);
         obj.addProperty("hideBossDialogue", hideBossDialogue);
         obj.addProperty("hideMort", hideMort);
         obj.addProperty("hideBlessings", hideBlessings);
@@ -271,6 +274,18 @@ public final class ChatTidyConfig {
 
     public void setHideUnknownCommand(boolean v) {
         hideUnknownCommand = v;
+    }
+
+    public boolean isHideKillCombo() {
+        return on(hideKillCombo);
+    }
+
+    public boolean getHideKillComboRaw() {
+        return hideKillCombo;
+    }
+
+    public void setHideKillCombo(boolean v) {
+        hideKillCombo = v;
     }
 
     public boolean isHideUselessMessages() {
