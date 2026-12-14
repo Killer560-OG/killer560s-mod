@@ -135,28 +135,48 @@ public final class F7SpotsRenderer {
                 && (cfg.isAimAllClasses() || self == null || shot.classes().contains(self));
     }
 
-    /** Shots and their crosshairs drawn in the last frame (testkit evidence that the markers really drew). */
+    /** Shots and their aim markers drawn in the last frame (testkit evidence that the markers really drew). */
     private static int drawnShots, drawnCrosshairs;
+    private static final BossShot[] DRAWN = new BossShot[BossShot.BUILT_IN.size()];
+    private static int drawnStandArgb, drawnAimArgb;
 
     public static int[] drawnForTest() {
         return new int[]{drawnShots, drawnCrosshairs};
     }
 
-    /** Within this many blocks (flat) of a shot's stand spot its crosshair shows; farther it would point the wrong way. */
-    static final double SHOT_NEAR = 3.0;
-
-    private static void drawShot(LevelRenderContext context, F7SpotsConfig cfg, Player player, BossShot shot) {
-        int argb = cfg.getAimColor();
-        Vec3 feet = shot.feet();
-        AABB box = standBox(player, feet.x, feet.y, feet.z, cfg.isWalkFitShape());
-        drawStandBox(context, box, argb, labelText(cfg.isAimLabels() ? shot.label() : null, cfg.isAimDistance(),
-                player.position().distanceTo(feet)));
-        drawnShots++;
-        if (Math.hypot(player.getX() - feet.x, player.getZ() - feet.z) <= SHOT_NEAR) {
-            Vec3 m = shot.marker();
-            drawCrosshair(context, cfg, m.x, m.y, m.z, argb);
-            drawnCrosshairs++;
+    /** Per marker drawn in the last frame, stand box then aim marker of each shot: {label, x, y, z, argb, size}. */
+    public static List<Object[]> drawnMarksForTest() {
+        List<Object[]> out = new java.util.ArrayList<>();
+        for (int i = 0; i < drawnShots; i++) {
+            BossShot s = DRAWN[i];
+            Vec3 f = s.feet(), m = s.marker();
+            out.add(new Object[]{s.standLabel(), f.x, f.y, f.z, drawnStandArgb, 1.0});
+            out.add(new Object[]{s.aimLabel(), m.x, m.y, m.z, drawnAimArgb, aimSize(F7SpotsConfig.getInstance(), s)});
         }
+        return out;
+    }
+
+    private static double aimSize(F7SpotsConfig cfg, BossShot shot) {
+        return Math.max(cfg.getAimSize(), shot.markerDistance() * 0.03);
+    }
+
+    /** A stand box in the Waypoint Color and, always, its aim marker in the Aim Spot Color, sized to read from the box. */
+    private static void drawShot(LevelRenderContext context, F7SpotsConfig cfg, Player player, BossShot shot) {
+        Vec3 feet = shot.feet(), m = shot.marker();
+        int standArgb = cfg.getWalkColor(), aimArgb = cfg.getAimColor();
+        AABB box = standBox(player, feet.x, feet.y, feet.z, cfg.isWalkFitShape());
+        drawStandBox(context, box, standArgb, labelText(cfg.isAimLabels() ? shot.standLabel() : null, cfg.isAimDistance(),
+                player.position().distanceTo(feet)));
+        double size = aimSize(cfg, shot);
+        drawCrosshair(context, size, m.x, m.y, m.z, aimArgb);
+        String text = labelText(cfg.isAimLabels() ? shot.aimLabel() : null, cfg.isAimDistance(), player.position().distanceTo(m));
+        if (text != null) {
+            renderLabel(context, m.x, m.y + size / 2.0 + 0.6, m.z, text, 0xFF000000 | aimArgb);
+        }
+        DRAWN[drawnShots++] = shot;
+        drawnStandArgb = standArgb;
+        drawnAimArgb = aimArgb;
+        drawnCrosshairs++;
     }
 
     private static void drawAimSpot(LevelRenderContext context, F7SpotsConfig cfg, Player player,
@@ -169,7 +189,7 @@ public final class F7SpotsRenderer {
             return;
         }
         int argb = spot.color() == 0 ? cfg.getAimColor() : spot.color();
-        drawCrosshair(context, cfg, spot.x(), spot.y(), spot.z(), argb);
+        drawCrosshair(context, cfg.getAimSize(), spot.x(), spot.y(), spot.z(), argb);
         String label = spot.label();
         if (cfg.isAimLabels() && (label == null || label.isBlank())) {
             label = situation.label;
@@ -182,10 +202,10 @@ public final class F7SpotsRenderer {
     }
 
     /** A small box with a 3D crosshair through the point, so it reads as "aim exactly here", not "stand in this box". */
-    private static void drawCrosshair(LevelRenderContext context, F7SpotsConfig cfg, double x, double y, double z, int argb) {
+    private static void drawCrosshair(LevelRenderContext context, double size, double x, double y, double z, int argb) {
         float[] c = WorldRenderUtils.argbToFloats(argb);
-        double half = cfg.getAimSize() / 2.0;
-        double arm = cfg.getAimSize() * 1.5;
+        double half = size / 2.0;
+        double arm = size * 1.5;
         AABB box = new AABB(x - half, y - half, z - half, x + half, y + half, z + half);
         WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.25f);
         WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);

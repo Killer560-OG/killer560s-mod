@@ -1083,7 +1083,7 @@ final class SettingTooltipsData {
         d.put("new waypoint floor", "Which floor the next added waypoint is tagged with; Auto uses your current floor.");
         d.put("add waypoint here", "Saves the block you're standing on as a waypoint.");
         d.put("remove last waypoint", "Deletes the most recently added waypoint.");
-        d.put("aim spots", "Draws Last Breath aim markers for your class: Storm crush and Goldor shots (stand in the box, put the crosshair on the marker), the P5 dragon spots for Mage, Healer and Tank, and any you add.");
+        d.put("aim spots", "Draws Last Breath aim markers for your class: Storm crush and Goldor shots (stand in the \"Stand:\" box, in the Waypoint Color, and put the crosshair on its \"Aim:\" marker), the P5 dragon spots for Mage, Healer and Tank, and any you add.");
         d.put("aim spot color", "Color of the aim-spot crosshair markers.");
         d.put("aim spot labels", "Shows each aim spot's name next to its marker.");
         d.put("aim spot distance", "Shows the distance to each aim spot in its label.");
