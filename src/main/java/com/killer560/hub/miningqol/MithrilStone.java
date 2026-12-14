@@ -2,7 +2,6 @@ package com.killer560.hub.miningqol;
 
 import com.killer560.hub.compat.McBlocks;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -105,12 +104,8 @@ public final class MithrilStone {
 
     /** Marks every section within render distance for a rebuild (on the client thread). */
     public static void remesh(Minecraft client) {
-        ClientLevel level = client.level;
-        if (level == null || client.player == null) return;
-        int r = client.options.getEffectiveRenderDistance() + 1;
-        int cx = client.player.blockPosition().getX() >> 4;
-        int cz = client.player.blockPosition().getZ() >> 4;
-        level.setSectionRangeDirty(cx - r, level.getMinSectionY(), cz - r, cx + r, level.getMaxSectionY(), cz + r);
+        if (client.level == null || client.player == null) return;
+        com.killer560.hub.util.ClientChunks.remeshView(client);
         remeshes++;
     }
 

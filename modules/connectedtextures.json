@@ -1,0 +1,16 @@
+{
+  "id": "connectedtextures",
+  "name": "Connected Textures",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Cosmetics",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": ["connectedtextures"],
+    "classes": ["gui/tab/ConnectedTexturesTab"]
+  },
+  "assets": ["assets/killer560smod/modules/connectedtextures/**"],
+  "entry": "com.killer560.hub.connectedtextures.ConnectedTexturesModule",
+  "requires": ["core"]
+}

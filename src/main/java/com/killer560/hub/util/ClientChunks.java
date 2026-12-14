@@ -48,4 +48,14 @@ public final class ClientChunks {
         }
         return true;
     }
+
+    /** Rebuilds the mesh of every section within render distance (client thread; a setting that changes how blocks are drawn). */
+    public static void remeshView(net.minecraft.client.Minecraft client) {
+        ClientLevel level = client.level;
+        if (level == null || client.player == null) return;
+        int r = client.options.getEffectiveRenderDistance() + 1;
+        int cx = client.player.blockPosition().getX() >> 4;
+        int cz = client.player.blockPosition().getZ() >> 4;
+        level.setSectionRangeDirty(cx - r, level.getMinSectionY(), cz - r, cx + r, level.getMaxSectionY(), cz + r);
+    }
 }

@@ -1,0 +1,8 @@
+{
+ "blurbs": {
+  "ConnectedTexturesTab": "Joins glass and bookshelves."
+ },
+ "tooltips": {
+  "connected textures": "Joins glass, stained and tinted glass, glass panes, bookshelves and sandstone that sit side by side: the frame your resource pack draws around each block is left out where it meets the same block, like OptiFine's connected textures. Works with any pack's own textures. Only the look changes; blocks redraw when you switch it."
+ }
+}
