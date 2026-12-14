@@ -1,5 +1,6 @@
 package com.killer560.hub.compactorpreview;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.SlotBox;
 import com.killer560.hub.util.SkyblockGate;
@@ -74,7 +75,7 @@ public final class CompactorMenuHighlight {
 
     public static void drawSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         int s = state(screen, slot);
-        if (s == 0) return;
+        if (s == 0 || !SlotHighlights.claim(SlotHighlights.Layer.COMPACTOR, slot)) return;
         if (s > 0) {
             SlotBox.draw(graphics, slot.x, slot.y, GREEN_FILL, GREEN_BORDER);
         } else {

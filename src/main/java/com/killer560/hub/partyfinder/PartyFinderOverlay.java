@@ -1,5 +1,6 @@
 package com.killer560.hub.partyfinder;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonObject;
 import com.killer560.hub.interop.DetectedMods;
@@ -174,7 +175,7 @@ public final class PartyFinderOverlay {
         PartyFinderOverlayConfig cfg = PartyFinderOverlayConfig.getInstance();
         if (!cfg.isEnabled() || !cfg.isHighlight()) return;
         Party party = partyAt(screen, slot);
-        if (party == null) return;
+        if (party == null || !SlotHighlights.claim(SlotHighlights.Layer.PARTY_FINDER, slot)) return;
         EnumSet<Status> blockers = EnumSet.noneOf(Status.class);
         blockers.addAll(party.blockers());
         if (cfg.isIgnoreCataRequirement()) {

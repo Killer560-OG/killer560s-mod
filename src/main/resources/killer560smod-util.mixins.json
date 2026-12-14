@@ -22,7 +22,8 @@
 		"AutoCorrectCommandMixin",
 		"AbstractContainerScreenAccessor",
 		"KeyMappingKeyAccessor",
-		"SignEditScreenAccessor"
+		"SignEditScreenAccessor",
+		"SlotHighlightsFrameMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor;
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
@@ -435,6 +436,9 @@ public final class StorageSearchFeature {
     }
 
     private static void drawSlotHighlight(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics, Slot slot) {
+        if (!SlotHighlights.claim(SlotHighlights.Layer.STORAGE_SEARCH, slot)) {
+            return;
+        }
         try {
             ContainerScreenPositionAccessor accessor = (ContainerScreenPositionAccessor) screen;
             int x = accessor.killer560smod$getLeftPos() + slot.x;

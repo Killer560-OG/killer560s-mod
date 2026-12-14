@@ -27,6 +27,11 @@ public final class AutoReclaimModule implements ModModule {
             }
 
             @Override
+            public boolean matches(ItemStack stack) {
+                return AutoReclaimFeature.gridMatch(stack);
+            }
+
+            @Override
             public int panelColor() {
                 return AutoReclaimFeature.panelColor();
             }

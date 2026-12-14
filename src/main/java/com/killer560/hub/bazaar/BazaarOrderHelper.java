@@ -1,5 +1,6 @@
 package com.killer560.hub.bazaar;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.auction.BazaarApi;
 import com.killer560.hub.auction.BazaarOrderParser;
 import com.killer560.hub.auction.BazaarOrders;
@@ -173,7 +174,7 @@ public final class BazaarOrderHelper {
             if (argb == 0) {
                 argb = auctionColor(screen, slot);
             }
-            if (argb == 0) {
+            if (argb == 0 || !SlotHighlights.claim(SlotHighlights.Layer.BAZAAR_ORDER, slot)) {
                 return;
             }
             int x = slot.x;

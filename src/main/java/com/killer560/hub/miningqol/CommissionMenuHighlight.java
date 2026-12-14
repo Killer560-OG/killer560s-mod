@@ -1,5 +1,6 @@
 package com.killer560.hub.miningqol;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
@@ -92,7 +93,7 @@ public final class CommissionMenuHighlight {
     }
 
     public static void drawSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
-        if (!highlighted(screen, slot)) return;
+        if (!highlighted(screen, slot) || !SlotHighlights.claim(SlotHighlights.Layer.COMMISSION, slot)) return;
         com.killer560.hub.util.SlotBox.draw(graphics, slot.x, slot.y, FILL, BORDER);
         drawn++;
     }

@@ -1,5 +1,6 @@
 package com.killer560.hub.autoreclaim;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.accadvisor.AccessoryAdvisor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.storageoverlay.StoragePageSlots;
@@ -114,16 +115,22 @@ public final class AutoReclaimFeature {
         if (!AutoReclaimConfig.getInstance().isEnabled()) {
             return;
         }
-        if (ReclaimRules.reason(slot.getItem()) != null || (screen == overviewScreen && OVERVIEW.get(slot.index))) {
+        if ((ReclaimRules.reason(slot.getItem()) != null || (screen == overviewScreen && OVERVIEW.get(slot.index)))
+                && SlotHighlights.claim(SlotHighlights.Layer.AUTO_RECLAIM, slot)) {
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, fillColor());
         }
     }
 
+    public static boolean gridMatch(ItemStack stack) {
+        return AutoReclaimConfig.getInstance().isEnabled() && ReclaimRules.reason(stack) != null;
+    }
+
     /** The same fill for a stack the Storage Overlay's grid draws at {@code x, y}; true when it was a match. */
     public static boolean drawGridHighlight(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
-        if (!AutoReclaimConfig.getInstance().isEnabled() || ReclaimRules.reason(stack) == null) {
+        if (!gridMatch(stack)) {
             return false;
         }
+
         graphics.fill(x, y, x + 16, y + 16, fillColor());
         return true;
     }

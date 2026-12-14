@@ -121,6 +121,11 @@ public final class StoragePages {
         /** Fills behind the stack at x, y when it is a match; true when it was. */
         boolean highlight(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y);
 
+        /** Whether {@code stack} is a mark, without drawing it (a higher highlight holds the cell). */
+        default boolean matches(ItemStack stack) {
+            return false;
+        }
+
         /** The outline color for a page panel that holds a match. */
         int panelColor();
     }

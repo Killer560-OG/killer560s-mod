@@ -1,5 +1,6 @@
 package com.killer560.hub.loadoutkeybinds;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModLog;
@@ -165,7 +166,7 @@ public final class LoadoutHighlight {
             return;
         }
         int s = selectedSlot(screen);
-        if (s >= 0 && slot.index == s) {
+        if (s >= 0 && slot.index == s && SlotHighlights.claim(SlotHighlights.Layer.LOADOUT, slot)) {
             int x = slot.x;
             int y = slot.y;
             graphics.fill(x, y, x + 16, y + 16, FILL);

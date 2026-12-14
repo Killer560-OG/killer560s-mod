@@ -1,5 +1,6 @@
 package com.killer560.hub.inventorysearch;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.itembrowser.ItemBrowserConfig;
 import com.killer560.hub.storageoverlay.StoragePages;
@@ -274,7 +275,7 @@ public final class InventorySearchFeature {
         if ((com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.bazaar.BazaarReskin.isHiding(screen)) || (com.killer560.hub.modules.Modules.installed("trading") && com.killer560.hub.auction.ah.AhReskin.isHiding(screen))) {
             return;
         }
-        if (!slotMatches(slot.getItem())) {
+        if (!slotMatches(slot.getItem()) || !SlotHighlights.claim(SlotHighlights.Layer.INVENTORY_SEARCH, slot)) {
             return;
         }
         int color = InventorySearchConfig.getInstance().getHighlightColor();

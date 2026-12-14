@@ -263,7 +263,8 @@ public final class RngMeterOverlay {
     /** Called from extractSlot (slot-local pose): a pulsing theme fill, a 2 px border pulsing toward white and an outer glow. */
     public static void drawBestSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (slot.index != bestSlot || screen != bestScreen || !RngMeterConfig.getInstance().isHighlightBest()
-                || !RngMeterConfig.getInstance().isEnabled()) return;
+                || !RngMeterConfig.getInstance().isEnabled()
+                || !com.killer560.hub.util.SlotHighlights.claim(com.killer560.hub.util.SlotHighlights.Layer.RNG_BEST, slot)) return;
         double f = pulse(now());
         int c = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
         int fill = ((int) (255 * (0.25 + 0.6 * f)) << 24) | (c & 0xFFFFFF);

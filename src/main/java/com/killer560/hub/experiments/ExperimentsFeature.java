@@ -1,5 +1,6 @@
 package com.killer560.hub.experiments;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.hud.HudElement;
@@ -540,14 +541,18 @@ public final class ExperimentsFeature {
 
     /** Draws the colored border and label only; the ghost icon comes from ExperimentsSlotItemMixin (drawing it here doubled it). */
     private static void highlightSlot(GuiGraphicsExtractor graphics, ChestMenu menu, int slotIndex, int left, int top, int color, String label) {
-        menu.slots.stream().filter(slot -> slot.index == slotIndex).findFirst().ifPresent(slot -> {
-            int x0 = left + slot.x;
-            int y0 = top + slot.y;
+        if (slotIndex < 0 || slotIndex >= menu.slots.size()) {
+            return;
+        }
+        Slot slot = menu.slots.get(slotIndex);
+        int x0 = left + slot.x;
+        int y0 = top + slot.y;
+        if (SlotHighlights.claim(SlotHighlights.Layer.EXPERIMENT, slotIndex)) {
             graphics.outline(x0 - 1, y0 - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, color);
-            if (label != null) {
-                drawSlotLabel(graphics, label, x0, y0);
-            }
-        });
+        }
+        if (label != null) {
+            drawSlotLabel(graphics, label, x0, y0);
+        }
     }
 
     /** The body turn for the table re-open when the reported look misses it (util/TurnFirst); camera never moves. */

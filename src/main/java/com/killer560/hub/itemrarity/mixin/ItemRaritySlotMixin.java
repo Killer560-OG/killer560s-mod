@@ -22,7 +22,8 @@ public abstract class ItemRaritySlotMixin {
     )
     private void killer560smod$drawRarityBackground(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY, CallbackInfo ci) {
         try {
-            if (!com.killer560.hub.itemhighlight.DungeonItemHighlighter.hidesBackground(
+            if (com.killer560.hub.util.SlotHighlights.claim(com.killer560.hub.util.SlotHighlights.Layer.RARITY, slot)
+                    && !com.killer560.hub.itemhighlight.DungeonItemHighlighter.hidesBackground(
                     (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) (Object) this, slot.getItem())) {
                 ItemRarityFeature.drawBackground(graphics, slot.getItem(), slot.x, slot.y, false);
             }

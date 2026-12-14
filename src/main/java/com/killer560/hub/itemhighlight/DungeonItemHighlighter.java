@@ -1,5 +1,6 @@
 package com.killer560.hub.itemhighlight;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.pricetooltip.PriceData;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -49,7 +50,7 @@ public final class DungeonItemHighlighter {
         if (stack.isEmpty()) {
             return;
         }
-        if (cheap(stack, cfg)) {
+        if (cheap(stack, cfg) && SlotHighlights.claim(SlotHighlights.Layer.SALVAGE, slot)) {
             marked++;
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, mode == Mode.SALVAGE ? SALVAGE_FILL : SELL_FILL);
         }

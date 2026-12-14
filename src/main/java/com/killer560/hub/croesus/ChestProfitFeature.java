@@ -1,5 +1,6 @@
 package com.killer560.hub.croesus;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestType;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestValue;
@@ -737,7 +738,8 @@ public final class ChestProfitFeature {
         }
         CroesusConfig cfg = CroesusConfig.getInstance();
         boolean free = marks[slot.index] == CHEST_FREE;
-        if (free ? !cfg.isHighlightFreeChest() : !cfg.isHighlightKeyChest()) {
+        if ((free ? !cfg.isHighlightFreeChest() : !cfg.isHighlightKeyChest())
+                || !SlotHighlights.claim(SlotHighlights.Layer.CROESUS_CHEST, slot)) {
             return;
         }
         int rgb = free ? cfg.getChestFreeColor() : cfg.getChestKeyColor();
@@ -791,9 +793,10 @@ public final class ChestProfitFeature {
             return;
         }
         int state = runState(screen, slot);
-        if (state == 0) {
+        if (state == 0 || !SlotHighlights.claim(SlotHighlights.Layer.CROESUS_RUN, slot)) {
             return;
         }
+
         int x = slot.x;
         int y = slot.y;
         switch (state) {

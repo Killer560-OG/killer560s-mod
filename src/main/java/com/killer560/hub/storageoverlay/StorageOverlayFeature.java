@@ -869,14 +869,21 @@ public final class StorageOverlayFeature {
             int gridY = panelY + font.lineHeight + 4;
             drawSlotCells(graphics, panelX + 2, gridY, rows, theme);
             boolean reclaimHit = false;
+            int searchHit = key.equals(highlightKey) && highlightIndex >= 0 && highlightIndex < contents.size()
+                    && System.currentTimeMillis() < highlightUntil ? highlightIndex : -1;
+            Object realScreen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
             for (int i = 0; i < contents.size(); i++) {
                 ItemStack stack = contents.get(i);
                 if (stack == null || stack.isEmpty()) continue;
                 // +1: the grid lines sit on each cell's boundary, so the 16x16 interior starts one pixel in.
                 int slotX = panelX + (i % 9) * SLOT_SIZE + 2 + 1;
                 int slotY = gridY + (i / 9) * SLOT_SIZE + 1;
-                reclaimHit |= StoragePages.gridMarks.highlight(graphics, stack, slotX, slotY);
-                com.killer560.hub.gui.ItemCell.draw(graphics, null, stack, slotX, slotY, 16); // with its rarity box
+                // One highlight per cell (util/SlotHighlights order): search hit, hovered row, reclaim, rarity.
+                boolean over = i == searchHit || (active && com.killer560.hub.hud.RowHover.lit(realScreen, 9 + i));
+                boolean reclaim = over ? StoragePages.gridMarks.matches(stack)
+                        : StoragePages.gridMarks.highlight(graphics, stack, slotX, slotY);
+                reclaimHit |= reclaim;
+                com.killer560.hub.gui.ItemCell.draw(graphics, null, stack, slotX, slotY, 16, !over && !reclaim);
                 graphics.itemDecorations(font, stack, slotX, slotY);
 
                 // Every panel (the active one too) needs this tooltip: the real slot's hover is at its old invisible position.
@@ -891,15 +898,14 @@ public final class StorageOverlayFeature {
             }
             // A hovered value-list row (Chest Value): contents index i is menu slot 9 + i.
             for (int i = 0; active && i < contents.size(); i++) {
-                if (com.killer560.hub.hud.RowHover.lit(com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()), 9 + i)) {
+                if (i != searchHit && com.killer560.hub.hud.RowHover.lit(realScreen, 9 + i)) {
                     int accent = com.killer560.hub.gui.ThemeAccent.accent(0xFFFFAA00) & 0xFFFFFF;
                     com.killer560.hub.util.SlotBox.draw(graphics, panelX + (i % 9) * SLOT_SIZE + 3, gridY + (i / 9) * SLOT_SIZE + 1,
                             0x60000000 | accent, 0xFF000000 | accent);
                 }
             }
             // The Storage Item Search hit; the real slot is hidden, so only the grid can outline it.
-            if (key.equals(highlightKey) && highlightIndex >= 0 && highlightIndex < contents.size()
-                    && System.currentTimeMillis() < highlightUntil) {
+            if (searchHit >= 0) {
                 int hx = panelX + (highlightIndex % 9) * SLOT_SIZE + 2;
                 int hy = gridY + (highlightIndex / 9) * SLOT_SIZE;
                 int alpha = 0x40 + (int) (0x40 * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 180.0)));

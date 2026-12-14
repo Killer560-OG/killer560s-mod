@@ -1,5 +1,6 @@
 package com.killer560.hub.chocolatefactory;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ModChat;
@@ -248,16 +249,16 @@ public final class ChocolateFactoryHelper {
             // Only the single best upgrade is outlined, and only once you can afford it.
             ChocolateFactoryMenu.Upgrade shown = shownBest(st);
             if (shown != null && st.chocolate() >= shown.cost()) {
-                outline(graphics, menu, shown.slot(), left, top, GREEN);
+                outline(graphics, menu, shown.slot(), left, top, GREEN, SlotHighlights.Layer.CHOCOLATE_BEST);
             }
         }
         if (cfg.isHighlightStrays()) {
             for (int slot : st.strays()) {
-                outline(graphics, menu, slot, left, top, GOLD);
+                outline(graphics, menu, slot, left, top, GOLD, SlotHighlights.Layer.CHOCOLATE_STRAY);
             }
         }
         if (cfg.isTimeTowerReminder() && st.timeTowerReady()) {
-            outline(graphics, menu, st.timeTowerSlot(), left, top, AQUA);
+            outline(graphics, menu, st.timeTowerSlot(), left, top, AQUA, SlotHighlights.Layer.CHOCOLATE_TIME_TOWER);
         }
         if (cfg.isInfoLine()) {
             // Two lines above the menu: chocolate per second, then the best upgrade on the line below it.
@@ -327,8 +328,8 @@ public final class ChocolateFactoryHelper {
     }
 
     private static void outline(GuiGraphicsExtractor graphics, AbstractContainerMenu menu, int index, int left, int top,
-                                int color) {
-        if (index < 0 || index >= menu.slots.size()) {
+                                int color, SlotHighlights.Layer layer) {
+        if (index < 0 || index >= menu.slots.size() || !SlotHighlights.claim(layer, index)) {
             return;
         }
         Slot slot = menu.getSlot(index);

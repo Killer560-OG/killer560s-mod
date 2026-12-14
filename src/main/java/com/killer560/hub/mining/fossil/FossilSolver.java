@@ -1,5 +1,6 @@
 package com.killer560.hub.mining.fossil;
 
+import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.compat.McItems;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.islands.IslandConfig;
@@ -206,7 +207,7 @@ public final class FossilSolver {
         int top = acc.killer560smod$getTopPos();
         graphics.nextStratum();
         for (int i = 0; i < tiles.length; i++) {
-            if (tiles[i] != UNKNOWN || r.chance()[i] <= 0) {
+            if (tiles[i] != UNKNOWN || r.chance()[i] <= 0 || !SlotHighlights.claim(SlotHighlights.Layer.FOSSIL, i)) {
                 continue;
             }
             Slot slot = menu.slots.get(i);
