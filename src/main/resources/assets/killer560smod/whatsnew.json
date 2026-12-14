@@ -76,7 +76,8 @@
      "Spotify lyrics no longer show words as starred when the lyric source censored them itself; your censor setting decides what is hidden.",
      "Denicker now finds nicked players: Hypixel lists a nick under a kind of player id no real account has, which the Denicker used to skip; such a player is now announced at once with no lookup.",
      "Denicker decides real players at once with no Mojang lookup when their signed skin data names their own account, so a full lobby is checked in one tick.",
-     "Secret Triggerbot and Left Click Opens Secrets: choose which secrets each one acts for (chests, Wither Essence, Redstone Key, levers in rooms, levers in boss). Triggerbot boss levers are off by default."
+     "Secret Triggerbot and Left Click Opens Secrets: choose which secrets each one acts for (chests, Wither Essence, Redstone Key, levers in rooms, levers in boss). Triggerbot boss levers are off by default.",
+     "A custom jar from the website builder now updates itself and its Change Features can add or remove features, even in an instance that once said deploy-managed; a feature change also installs with Auto Update switched off, and its errors say plainly what went wrong."
     ]
    }
   ]

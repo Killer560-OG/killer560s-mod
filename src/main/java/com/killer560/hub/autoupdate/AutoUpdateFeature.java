@@ -170,7 +170,11 @@ public final class AutoUpdateFeature {
 
     /** Why this game must not auto-update, or {@code null} when it may. Touches no network. */
     public static String launchGate() {
-        String reason = AutoUpdater.blockedReason(currentRequest());
+        return gate(currentRequest());
+    }
+
+    private static String gate(AutoUpdater.Request request) {
+        String reason = AutoUpdater.blockedReason(request);
         if (reason != null) {
             return reason;
         }
@@ -279,8 +283,9 @@ public final class AutoUpdateFeature {
     /** CLIENT_STOPPING: hands a verified staged jar to {@link SwapHelper}. Never throws. */
     static void installOnExit() {
         try {
-            String gate = launchGate();
-            if (gate != null) {
+            // a feature change the player applied installs with the Auto Update switch off too
+            boolean change = FeaturePicks.active() && FeaturePicks.changed();
+            if (gate(change ? request(AutoUpdateConfig.getInstance().getChannel()) : currentRequest()) != null) {
                 return;
             }
             Path staging = AutoUpdateConfig.stagingDir();

@@ -27,6 +27,10 @@ Rules it will not break:
     Auto Update off there for good (2026-10-11): these instances take killer560's own builds, and a release must
     never replace one. Written even into a running or skipped instance (it is not a jar; nothing loads it).
 
+  * An instance holding a jar built from a pick of modules (the website builder's custom jar; its
+    killer560smod/installed-modules.json says "full": false) is the player's own: it is skipped whole, no jar and no
+    marker, and a marker this script wrote there before is removed, so the jar's own Auto Update keeps it current.
+
   * His play instance "26.3" (until 2026-11-01 "26.1.2 (Dungeons)"), and only it, gets minecraft/config/killer560/killer560smod-session-recorder-disabled on
     every deploy (2026-10-19), which stops the mod's Session Recorder from ever starting there.
 
@@ -51,6 +55,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(REPO, "build", "libs")
 BUILD_VARIANT_CLASS = "com/killer560/hub/BuildVariant.class"
 TESTING_CLASS = "com/killer560/hub/testing/TestingBuild.class"
+INSTALLED_MODULES = "killer560smod/installed-modules.json"  # ModulePack.INSTALLED
 # AutoUpdater.MARKER_FILE in the mod: its presence in the game folder means "never auto-update this instance".
 NO_AUTO_UPDATE_MARKER = "killer560smod-no-auto-update"
 # SessionRecorder.DISABLED_MARKER in the mod: its presence in config/killer560/ means the Session Recorder refuses to
@@ -82,6 +87,17 @@ def mod_version():
 
 def jar_name(mod, mc, variant, testing=False):
     return "killer560smod-%s-%s-%s%s.jar" % (mod, mc, variant, "-testing" if testing else "")
+
+
+def is_picked(jar):
+    """A jar built from a pick of modules (installed-modules.json "full": false), or a "-custom" name if unreadable."""
+    try:
+        with zipfile.ZipFile(jar) as z:
+            return json.loads(z.read(INSTALLED_MODULES)).get("full") is False
+    except KeyError:
+        return False
+    except Exception:
+        return "-custom" in os.path.basename(jar)
 
 
 def is_testing(jar):
@@ -251,6 +267,16 @@ def main():
             lines.append(("%s [MC %s]" % (name, mc_version(folder)), "marker", "config/killer560/"
                           + SESSION_RECORDER_OFF_MARKER + " (Session Recorder off here)"))
         marker = os.path.join(folder, "minecraft", NO_AUTO_UPDATE_MARKER)
+        picked = [os.path.basename(j) for j in glob.glob(os.path.join(mods, "killer560smod*.jar")) if is_picked(j)]
+        if picked:
+            if os.path.exists(marker) and not dry:
+                with open(marker, encoding="utf-8", errors="replace") as fh:
+                    ours = "deploy-to-instances.py" in fh.read()
+                if ours:
+                    os.remove(marker)
+            lines.append(("%s [MC %s]" % (name, mc_version(folder)), "skipped",
+                          "custom module jar %s - left to its own Auto Update (no jar, no marker)" % ", ".join(picked)))
+            continue
         if name in args.auto_update_instance:
             if os.path.exists(marker) and not dry:
                 os.remove(marker)

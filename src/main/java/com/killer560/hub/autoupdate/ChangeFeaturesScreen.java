@@ -184,7 +184,7 @@ public class ChangeFeaturesScreen extends Screen implements MenuThemedScreen {
         status = switch (o.status()) {
             case STAGED, ALREADY_STAGED -> "Ready: restart the game to get your features.";
             case UP_TO_DATE -> "Nothing to change.";
-            default -> "Could not change features: " + o.status() + (o.detail() == null ? "" : " " + o.detail());
+            default -> "Could not change features: " + AutoUpdater.plain(o);
         };
     }
 

@@ -56,7 +56,8 @@ public final class AutoUpdater {
     static final String RELEASE_PUBLIC_KEY = "MCowBQYDK2VwAyEA4D5fu1i1A1xOK5ZkFGNP4GnRsIlncUa910EeYb5C1xQ=";
     /** Testkit only: another public key, honored only inside a client gametest. */
     static final String TEST_KEY_PROPERTY = "killer560.autoupdate.testPubKey";
-    /** Written by deploy-to-instances.py into each instance's game folder: that instance never auto-updates. */
+    /** Written by deploy-to-instances.py into each instance's game folder: that instance never auto-updates. A jar
+     *  built from a pick of modules ignores it: the deploy never installs one, so the player's own jar updates itself. */
     public static final String MARKER_FILE = "killer560smod-no-auto-update";
     public static final String STAGED_FILE = "staged.json";
     public static final String INSTALLED_FILE = "installed.json";
@@ -106,6 +107,19 @@ public final class AutoUpdater {
         }
     }
 
+    /** The outcome in words a player understands, for a failed check or feature change. */
+    public static String plain(Outcome o) {
+        return switch (o.status()) {
+            case UP_TO_DATE -> "already up to date";
+            case STAGED, ALREADY_STAGED -> "ready, installs when you close the game";
+            case BLOCKED -> o.detail();
+            case NO_RELEASE, NO_ASSET -> "no release to build from right now (" + o.detail() + ")";
+            case BAD_SIGNATURE -> "the newest release is not signed yet; try again in a few minutes";
+            case BAD_SOURCE, NO_CHECKSUM, CHECKSUM_MISMATCH -> "the download failed its safety check (" + o.detail() + ")";
+            case ERROR -> "could not reach GitHub or build the jar (" + o.detail() + ")";
+        };
+    }
+
     /** What a check found. {@code asset}, {@code remoteCommit}, {@code notes} and {@code jar} may be null.
      *  {@code newFeatures}: modules the release has that this picked jar's build did not (id to name);
      *  {@code dropped}: picked modules the release no longer has. */
@@ -134,7 +148,7 @@ public final class AutoUpdater {
         if (r.testingBuild()) {
             return "testing build";
         }
-        if (r.gameDir() != null && Files.exists(r.gameDir().resolve(MARKER_FILE))) {
+        if (r.picks() == null && r.gameDir() != null && Files.exists(r.gameDir().resolve(MARKER_FILE))) {
             return "instance managed by deploy-to-instances.py (" + MARKER_FILE + ")";
         }
         if (r.channel() == null || r.channel() == Channel.OFF) {
