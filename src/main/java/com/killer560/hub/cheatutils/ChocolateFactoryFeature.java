@@ -21,10 +21,12 @@ import com.killer560.hub.compat.McCompat;
  * <li>One action per random [min,max] delay, in priority order: activate the Time Tower (right-click) when it has a
  * charge and is inactive; claim a stray (top three rows, "CLICK ME!" / "Golden Rabbit"); click the chocolate.</li>
  * <li>Best upgrade on its own "Upgrade delay" timer: the cheapest chocolate per extra chocolate-per-second among the
- * seven employees, the Time Tower and the Coach, bought (middle-click, the) only when affordable.</li>
+ * seven employees, the Time Tower and the Coach, bought only when affordable.</li>
  * <li>Never clicks {@link ChocolateFactoryMenu#DESTRUCTIVE_SLOTS} or anything outside the factory's own slots.</li>
  * <li>A different screen replacing the factory halts it until every screen is closed.</li>
  * </ul>
+ * Clicks are the drop key over the slot (THROW, button 0), which never puts anything on the cursor; the Time Tower
+ * alone stays a right-click, which its lore asks for.
  * Every click claims the tick through {@code ActionGate}; clicks go through {@code MultiPlayerGameMode#handleContainerInput}.
  */
 public final class ChocolateFactoryFeature {
@@ -117,14 +119,14 @@ public final class ChocolateFactoryFeature {
                     CheatUtils.LOGGER.info("[ChocoFactory] Time Tower activated: slot={} tick={}", state.timeTowerSlot(), ticks);
                 }
             } else if (cfg.isCfClaimStrays() && !state.strays().isEmpty()) {
-                sent = click(client, screen, menu, state.strays().get(0), 0, ContainerInput.PICKUP);
+                sent = click(client, screen, menu, state.strays().get(0), 0, ContainerInput.THROW);
                 if (sent) {
                     strayClicks++;
                     CheatUtils.LOGGER.info("[ChocoFactory] stray claimed: slot={} straysLeft={} tick={}", state.strays().get(0),
                             state.strays().size() - 1, ticks);
                 }
             } else if (cfg.isCfClickCookie()) {
-                sent = click(client, screen, menu, ChocolateFactoryMenu.INFO_SLOT, 1, ContainerInput.PICKUP);
+                sent = click(client, screen, menu, ChocolateFactoryMenu.INFO_SLOT, 0, ContainerInput.THROW);
                 if (sent) {
                     cookieClicks++;
                     CheatUtils.LOGGER.debug("[ChocoFactory] cookie click #{} tick={}", cookieClicks, ticks);
@@ -144,7 +146,7 @@ public final class ChocolateFactoryFeature {
                 CheatUtils.LOGGER.info("[ChocoFactory] no upgrade: best={} cost={} chocolate={} tick={}",
                         best == null ? "none" : best.name(), best == null ? 0 : best.cost(), state.chocolate(), ticks);
                 nextUpgradeMs = now + cfg.getCfUpgradeDelayMs();
-            } else if (click(client, screen, menu, best.slot(), 2, ContainerInput.CLONE)) {
+            } else if (click(client, screen, menu, best.slot(), 0, ContainerInput.THROW)) {
                 upgradeClicks++;
                 CheatUtils.LOGGER.info("[CheatUtils] ChocolateFactory bought {} (slot {}) for {}", best.name(),
                         best.slot(), best.cost());
