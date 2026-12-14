@@ -28,7 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class ClearWitherDoors {
 
-    public static final IslandConfig CFG = IslandConfig.of("clearwitherdoors", "settings");
+    public static final String HIDE_PARTICLES = "hidebreakparticles";
+    public static final IslandConfig CFG = IslandConfig.of("clearwitherdoors", "settings").flag(HIDE_PARTICLES, false);
 
     private static final int EVERY = 4;
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
@@ -45,6 +46,25 @@ public final class ClearWitherDoors {
 
     public static boolean wanted() {
         return BuildVariant.CHEAT_FEATURES_ENABLED && CFG.isEnabledRaw();
+    }
+
+    /** Hide Door Break Particles: its own switch, on with or without the glass. */
+    public static boolean particlesWanted() {
+        return BuildVariant.CHEAT_FEATURES_ENABLED && CFG.on(HIDE_PARTICLES);
+    }
+
+    /** Whether break particles at {@code pos} are dropped: by position, since a dug block may read glass or coal. */
+    public static boolean hidesParticles(BlockPos pos) {
+        if (!particlesWanted()) {
+            return false;
+        }
+        boolean[] hit = {false};
+        DoorScanner.forEachDoor(d -> {
+            int dy = pos.getY() - d.basePos().getY();
+            hit[0] |= d.type() != DoorScanner.DoorType.NORMAL && Math.abs(pos.getX() - d.x()) <= 1
+                    && Math.abs(pos.getZ() - d.z()) <= 1 && dy >= 0 && dy < 4;
+        });
+        return hit[0];
     }
 
     /** The block's real state: the one under the glass where this feature swapped it, else what the level holds. */

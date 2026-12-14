@@ -1847,6 +1847,7 @@ final class SettingTooltipsData {
         // Auto Anvil (killer560, 2026-10-07). Scoped under its own tab name: Min/Max Delay and Close When Done are
         // generic labels other tabs use too.
         d.put("clear wither doors", "Cheat build only. Shows every wither door and the green room door as glass, so you see through them. Glass is a full block like the door's own blocks, so where you can walk and stand does not change, and only your client shows it: the server is told nothing. When a door opens, or when you turn this off or leave the dungeon, the real blocks come back. The blood door is left alone.");
+        d.put("hide door break particles", "Cheat build only. No block particles from wither, blood or green room doors: not while you dig them and not when they break. Other blocks keep theirs. Works with Clear Wither Doors off too.");
         d.put("fingerprint scramble", "Makes what your game tells a server about itself read as a plain vanilla game: the client name, mod channels, language and options, text sent back from signs and anvils, chunk loading speed, F3 chart requests, resource pack answer timing and telemetry. The cheat build also hides your mouse sensitivity. Login parts apply from your next join. It cannot hide what you do, your account or your IP address.");
     }
 
