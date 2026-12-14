@@ -46,9 +46,6 @@ public final class AutoDebuffConfig {
     /** Extra ticks applied on top, for hand-tuning when ping compensation is off or not quite right. */
     private int manualOffsetTicks = 0;
 
-    /** Walk to the split by itself. Off by default: manual cannot put you somewhere unintended during a boss. */
-    private boolean autoPathing = false;
-
     private AutoDebuffConfig() {
     }
 
@@ -77,7 +74,6 @@ public final class AutoDebuffConfig {
             c.jumpLeadTicks = ConfigJson.getInt(o, "jumpLeadTicks", 6);
             c.pingCompensation = ConfigJson.getBool(o, "pingCompensation", true);
             c.manualOffsetTicks = ConfigJson.getInt(o, "manualOffsetTicks", 0);
-            c.autoPathing = ConfigJson.getBool(o, "autoPathing", false);
             instance = c;
         } catch (Exception e) {
             instance = new AutoDebuffConfig();
@@ -95,7 +91,6 @@ public final class AutoDebuffConfig {
         o.addProperty("jumpLeadTicks", jumpLeadTicks);
         o.addProperty("pingCompensation", pingCompensation);
         o.addProperty("manualOffsetTicks", manualOffsetTicks);
-        o.addProperty("autoPathing", autoPathing);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -117,6 +112,4 @@ public final class AutoDebuffConfig {
     public void setPingCompensation(boolean v) { pingCompensation = v; }
     public int getManualOffsetTicks() { return manualOffsetTicks; }
     public void setManualOffsetTicks(int v) { manualOffsetTicks = Math.max(-20, Math.min(20, v)); }
-    public boolean isAutoPathing() { return autoPathing; }
-    public void setAutoPathing(boolean v) { autoPathing = v; }
 }

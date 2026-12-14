@@ -1,5 +1,7 @@
 package com.killer560.hub.witherdragons;
 
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.gui.tab.AutoDebuffTab;
 import com.killer560.hub.gui.tab.RelicHelpersTab;
 import com.killer560.hub.gui.tab.WitherDragonsTab;
 import com.killer560.hub.hud.HudElementRegistry;
@@ -14,6 +16,9 @@ public final class WitherDragonsModule implements ModModule {
         ctx.menuFile();
         ctx.card("Dungeons", WitherDragonsTab::new);
         ctx.card("Dungeons", RelicHelpersTab::new);
+        if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            ctx.card("Dungeons", AutoDebuffTab::new);
+        }
         ctx.config(RelicHelpersConfig::load);
         ctx.config(WitherDragonsConfig::load);
         com.killer560.hub.witherdragons.WitherDragonsFeature.register();

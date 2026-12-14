@@ -17,6 +17,7 @@
       "witherdragons/WitherDragonsFeature",
       "witherdragons/WitherDragonsModule",
       "gui/tab/WitherDragonsTab",
+      "gui/tab/AutoDebuffTab",
       "gui/tab/RelicHelpersTab"
     ]
   },

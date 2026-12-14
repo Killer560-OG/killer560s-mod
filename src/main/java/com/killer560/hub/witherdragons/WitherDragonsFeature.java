@@ -1,5 +1,7 @@
 package com.killer560.hub.witherdragons;
 
+import com.killer560.hub.BuildVariant;
+import com.killer560.hub.autodebuff.AutoDebuffConfig;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.util.PerTickServerClock;
@@ -93,10 +95,11 @@ public final class WitherDragonsFeature {
 
     private static final boolean SPLIT_TIMERS = com.killer560.hub.modules.Modules.installed("splittimers");
 
-    /** Detection runs if anything that consumes it is on: this feature, King Relics, or the P5 split lines. */
+    /** Detection runs if anything that consumes it is on: this feature, King Relics, Auto Debuff or the P5 split lines. */
     static boolean trackingActive() {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
-        return cfg.isEnabled() || cfg.isRelicsEnabled() || (SPLIT_TIMERS
+        return cfg.isEnabled() || cfg.isRelicsEnabled()
+                || (BuildVariant.CHEAT_FEATURES_ENABLED && AutoDebuffConfig.getInstance().isEnabled()) || (SPLIT_TIMERS
                 && SplitTimersConfig.getInstance().isEnabled() && SplitTimersConfig.getInstance().isP5DragonLines());
     }
 

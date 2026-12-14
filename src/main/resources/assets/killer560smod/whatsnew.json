@@ -43,7 +43,8 @@
      "The Reclaim, Start Croesus, Start ETable and Start Auto Anvil buttons now sit under or beside the open menu instead of over its slots. Buttons you moved yourself stay put.",
      "AP3: your own Instant Transmission or etherwarp while AP3 moves you no longer sounds the server correction alarm, and a Use or Block node whose click lands on a block now waits a tick after your own right click in the air instead of drawing an anticheat flag.",
      "New Hide Lyrics In Dungeons switch in Spotify Lyrics (off by default): no lyric lines while in a dungeon, the song cover, title and time stay.",
-     "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last."
+     "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last.",
+     "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone."
     ]
    }
   ]

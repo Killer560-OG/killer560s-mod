@@ -12,8 +12,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /** M7 Phase 5 dragons (see {@link com.killer560.hub.witherdragons.WitherDragonsFeature}); the relics have their own card,
- *  {@link RelicHelpersTab}. Ships OFF; every change saves immediately. Info/render only, except the cheat build's Auto
- *  Debuff, the red last section. */
+ *  {@link RelicHelpersTab}. Ships OFF; every change saves immediately. Info/render only. */
 public class WitherDragonsTab extends BaseTab {
 
     public WitherDragonsTab() {
@@ -96,38 +95,12 @@ public class WitherDragonsTab extends BaseTab {
 
         y[0] = hudTextRows(w, "wither_dragon_timers", "Dragon Timers ", true, contentX, contentWidth);
 
-        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isEnabled() || isSearchScan())) {
-            // Auto Debuff lives here because everything it needs (the split, spawn timers, priority dragon) is this
-            // feature's data. Cheat build only, so it is the LAST section under a red header. Shown while Wither Dragons is on.
-            var ad = com.killer560.hub.autodebuff.AutoDebuffConfig.getInstance();
-            cheatHeader(w, contentX, y, contentWidth, "Auto Debuff (M7)");
-            toggleAd(w, contentX, y[0], half, "Auto Debuff", ad::isEnabled, ad::setEnabled, ad);
-            toggleAd(w, colB, y[0], half, "Auto Pathing", ad::isAutoPathing, ad::setAutoPathing, ad);
-            y[0] += 22;
-            // Per class; Archer and Berserker are absent because they take no part in the debuff.
-            toggleAd(w, contentX, y[0], half, "On Mage", ad::isOnMage, ad::setOnMage, ad);
-            toggleAd(w, colB, y[0], half, "On Healer", ad::isOnHealer, ad::setOnHealer, ad);
-            y[0] += 22;
-            toggleAd(w, contentX, y[0], half, "On Tank", ad::isOnTank, ad::setOnTank, ad);
-            toggleAd(w, colB, y[0], half, "Mage Melee After", ad::isMeleeAfter, ad::setMeleeAfter, ad);
-            y[0] += 22;
-            toggleAd(w, contentX, y[0], half, "Ping Compensation",
-                    ad::isPingCompensation, ad::setPingCompensation, ad);
-            y[0] += 26;
-        }
-
         return w;
     }
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String title) {
         y[0] += 4;
         w.add(SectionHeaders.row(x, y[0], width, title, false));
-        y[0] += 14;
-    }
-
-    private static void cheatHeader(List<AbstractWidget> w, int x, int[] y, int width, String title) {
-        y[0] += 4;
-        w.add(SectionHeaders.row(x, y[0], width, title, true));
         y[0] += 14;
     }
 
@@ -139,18 +112,6 @@ public class WitherDragonsTab extends BaseTab {
 
     private static void toggle(List<AbstractWidget> w, int x, int y, int width, String label, Supplier<Boolean> get,
                                Consumer<Boolean> set, WitherDragonsConfig cfg) {
-        w.add(SettingsButtonWidget.builder(onOff(label, get.get()), btn -> {
-                    boolean now = !get.get();
-                    set.accept(now);
-                    cfg.save();
-                    btn.setMessage(onOff(label, now));
-                }).bounds(x, y, width, 18).build());
-    }
-
-    /** Same as {@link #toggle} but for Auto Debuff's own config, which has its own save(). */
-    private static void toggleAd(List<AbstractWidget> w, int x, int y, int width, String label,
-                                 Supplier<Boolean> get, Consumer<Boolean> set,
-                                 com.killer560.hub.autodebuff.AutoDebuffConfig cfg) {
         w.add(SettingsButtonWidget.builder(onOff(label, get.get()), btn -> {
                     boolean now = !get.get();
                     set.accept(now);

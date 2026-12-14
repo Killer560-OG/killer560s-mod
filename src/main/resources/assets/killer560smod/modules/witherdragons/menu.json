@@ -1,7 +1,8 @@
 {
  "blurbs": {
   "WitherDragonsTab": "Dragon timers and boxes.",
-  "RelicHelpersTab": "M7 relic timer, cauldrons and times."
+  "RelicHelpersTab": "M7 relic timer, cauldrons and times.",
+  "AutoDebuffTab": "Debuffs your M7 dragon."
  },
  "tooltips": {
   "relics/block wrong relic": "In P5, blocks your click on a relic cauldron that is not the color of the relic you carry; sneak to click anyway.",
@@ -13,12 +14,11 @@
   "relics/place relics": "Cheat build: places your relic when your crosshair is on its own cauldron.",
   "relics/swap to relic": "Cheat build: holds the relic one tick before placing it.",
   "wither dragons": "Tracks the five M7 Phase 5 dragons with spawn timers, health and which one to take (the first to spawn).",
-  "wither dragons/auto debuff": "Cheat build: in M7 prefires Last Breath, jumps, sprays Ice Spray on the dragon's spawn tick, then swaps to your damage weapon and hits it while it is in the killbox.",
-  "wither dragons/auto pathing": "Also walks you to the split by itself. Off, you walk there yourself.",
-  "wither dragons/mage melee after": "As Mage, keeps meleeing after the Ice Spray hit. Off, stops after the spray.",
-  "wither dragons/on healer": "Run Auto Debuff while you play Healer.",
-  "wither dragons/on mage": "Run Auto Debuff while you play Mage.",
-  "wither dragons/on tank": "Run Auto Debuff while you play Tank.",
-  "wither dragons/ping compensation": "Shifts the jump and spray by your real ping so they still land on the spawn tick."
+  "auto debuff": "Cheat build: in M7 prefires Last Breath, jumps, sprays Ice Spray on the dragon's spawn tick, then swaps to your damage weapon and hits it while it is in the killbox.",
+  "auto debuff/mage melee after": "As Mage, keeps meleeing after the Ice Spray hit. Off, stops after the spray.",
+  "auto debuff/on healer": "Run Auto Debuff while you play Healer.",
+  "auto debuff/on mage": "Run Auto Debuff while you play Mage.",
+  "auto debuff/on tank": "Run Auto Debuff while you play Tank.",
+  "auto debuff/ping compensation": "Shifts the jump and spray by your real ping so they still land on the spawn tick."
  }
 }
