@@ -46,6 +46,18 @@ public final class EtherwarpModule implements ModModule {
                                 .executes(context -> com.killer560.hub.etherwarp.EtherwarpFeature.undo() ? 1 : 0))
                         .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("redo")
                                 .executes(context -> com.killer560.hub.etherwarp.EtherwarpFeature.redo() ? 1 : 0))
+                        .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("import")
+                                .executes(context -> {
+                                    com.killer560.hub.etherwarp.EtherwarpFeature.importOdin(
+                                            net.minecraft.client.Minecraft.getInstance().keyboardHandler.getClipboard());
+                                    return 1;
+                                })
+                                .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.argument("file", com.mojang.brigadier.arguments.StringArgumentType.greedyString())
+                                        .executes(context -> {
+                                            com.killer560.hub.etherwarp.EtherwarpFeature.importOdin(
+                                                    com.mojang.brigadier.arguments.StringArgumentType.getString(context, "file"));
+                                            return 1;
+                                        })))
                         .then(ewDeleteBranch("delete"))
                         .then(ewDeleteBranch("remove"))));
     }

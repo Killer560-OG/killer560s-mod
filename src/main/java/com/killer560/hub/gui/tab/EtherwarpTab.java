@@ -3,6 +3,7 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.etherwarp.EtherwarpFeature;
 import com.killer560.hub.etherwarp.EtherwarpWaypoint;
 import com.killer560.hub.etherwarp.EtherwarpWaypointsConfig;
+import com.killer560.hub.etherwarp.OdinWaypoints;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -18,6 +19,9 @@ import com.killer560.hub.compat.McCompat;
 /** Etherwarp/secret-spot waypoint settings - see {@link EtherwarpFeature}. The list shows only the room you're standing in; add a spot
  *  with "/ew waypoint add [name]" while looking at it. */
 public class EtherwarpTab extends BaseTab {
+
+    /** The last import's result line, shown under the button. */
+    private String imported = "";
 
     public EtherwarpTab() {
         super("Etherwarp Waypoints");
@@ -37,6 +41,24 @@ public class EtherwarpTab extends BaseTab {
         y += 26;
         if (!cfg.isHighlightBlocks() && !isSearchScan()) {
             return widgets;
+        }
+
+        widgets.add(SettingsButtonWidget.cycling(setText(cfg), (btn, dir) -> {
+                    cfg.setSet(cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT
+                            ? EtherwarpWaypointsConfig.WaypointSet.CUSTOM : EtherwarpWaypointsConfig.WaypointSet.DEFAULT);
+                    cfg.save();
+                    requestRebuild.run();
+                }).bounds(contentX, y, contentWidth, 18).build());
+        y += 22;
+
+        widgets.add(SettingsButtonWidget.builder(Component.literal("Import Odin From Clipboard"), btn -> {
+                    imported = EtherwarpFeature.importOdin(Minecraft.getInstance().keyboardHandler.getClipboard());
+                    requestRebuild.run();
+                }).bounds(contentX, y, contentWidth, 18).build());
+        y += 22;
+        if (!imported.isEmpty()) {
+            widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(imported), Minecraft.getInstance().font));
+            y += 16;
         }
 
         widgets.add(SettingsButtonWidget.cycling(styleText(cfg), (btn, dir) -> {
@@ -67,8 +89,16 @@ public class EtherwarpTab extends BaseTab {
         y += 26;
 
         widgets.add(new StringWidget(contentX, y, contentWidth, 12,
-                Component.literal("§7/ew waypoint add [name] | /ew delete [n] | clear | undo | redo"), Minecraft.getInstance().font));
+                Component.literal("§7/ew waypoint add [name] | /ew delete [n] | clear | undo | redo | import [file]"), Minecraft.getInstance().font));
         y += 16;
+
+        if (cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT) {
+            EtherwarpFeature.RoomContext ctx = isSearchScan() ? null : EtherwarpFeature.currentRoomContext();
+            String here = ctx == null ? "§7Built-in waypoints. Switch to Custom to add your own."
+                    : "§7Built-in: " + OdinWaypoints.defaults(ctx.room().name).size() + " waypoints in this room.";
+            widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(here), Minecraft.getInstance().font));
+            return widgets;
+        }
 
         // This list and the clear button below it are scoped to the room you're standing in, never the whole saved set
         // (see EtherwarpFeature.waypointsHere()/clearCurrentRoom()).
@@ -109,6 +139,10 @@ public class EtherwarpTab extends BaseTab {
                 EtherwarpWaypointsConfig.getInstance().save();
             }));
         }).bounds(x, y, width, 18).build();
+    }
+
+    private static Component setText(EtherwarpWaypointsConfig cfg) {
+        return Component.literal("Set: §b" + cfg.getSet().label);
     }
 
     private static Component styleText(EtherwarpWaypointsConfig cfg) {

@@ -24,8 +24,10 @@ public final class EtherwarpWaypointsRenderer {
     private EtherwarpWaypointsRenderer() {
     }
 
-    /** One box to draw - built by {@link EtherwarpFeature} for the waypoints of the room you're in. */
-    public record Entry(net.minecraft.core.BlockPos pos, AABB box, float r, float g, float b, float a) {
+    /** One box to draw - built by {@link EtherwarpFeature} for the waypoints of the room you're in. {@code whole} is a
+     *  box around the whole block, which Precise Outline may replace with the block's shape. */
+    public record Entry(net.minecraft.core.BlockPos pos, AABB box, boolean whole, float r, float g, float b, float a,
+                        EtherwarpWaypointsConfig.Style style, boolean throughWalls) {
     }
 
     /** Called from {@link EtherwarpFeature#register()} so the pipelines exist before the renderer's first draw. */
@@ -40,38 +42,35 @@ public final class EtherwarpWaypointsRenderer {
         static final RenderType FILLED = com.killer560.hub.util.EspTypes.FILLED_THRU;
     }
 
-    public static void draw(LevelRenderContext context, List<Entry> entries, EtherwarpWaypointsConfig.Style style,
-                     boolean throughWalls) {
-        if (entries.isEmpty()) {
-            return;
-        }
-        boolean fill = style != EtherwarpWaypointsConfig.Style.OUTLINE;
-        boolean outline = style != EtherwarpWaypointsConfig.Style.FILLED;
+    public static void draw(LevelRenderContext context, List<Entry> entries) {
         final float lineWidth = EtherwarpWaypointsConfig.getInstance().getLineWidth();
-        float fillAlphaScale = style == EtherwarpWaypointsConfig.Style.FILL_AND_OUTLINE ? 0.5f : 1.0f;
         final boolean precise = EtherwarpWaypointsConfig.getInstance().isPreciseOutline();
-
         try {
-            // Two flat passes, never interleaved - see this class's doc for why. Two separate inCameraSpace
-            // calls keep that: one render type each, one uninterrupted pass each.
-            if (fill) {
-                McRender.inCameraSpace(context,
-                        throughWalls ? ThroughWalls.FILLED : com.killer560.hub.util.EspTypes.FILLED,
-                        (pose, fillBuffer) -> {
-                            for (Entry e : entries) {
-                                com.killer560.hub.util.BlockOutline.fill(pose.pose(), fillBuffer, precise ? e.pos() : null, e.box(), e.r(), e.g(), e.b(),
-                                        e.a() * fillAlphaScale);
-                            }
-                        });
-            }
-            if (outline) {
-                McRender.inCameraSpace(context,
-                        throughWalls ? ThroughWalls.LINES : com.killer560.hub.util.EspTypes.LINES,
-                        (pose, lineBuffer) -> {
-                            for (Entry e : entries) {
-                                com.killer560.hub.util.BlockOutline.lines(pose, lineBuffer, precise ? e.pos() : null, e.box(), e.r(), e.g(), e.b(), 1f, lineWidth);
-                            }
-                        });
+            // Flat passes, never interleaved - see this class's doc. One render type per inCameraSpace call.
+            for (boolean thru : new boolean[] {false, true}) {
+                if (entries.stream().anyMatch(e -> e.throughWalls() == thru && e.style() != EtherwarpWaypointsConfig.Style.OUTLINE)) {
+                    McRender.inCameraSpace(context, thru ? ThroughWalls.FILLED : com.killer560.hub.util.EspTypes.FILLED,
+                            (pose, fillBuffer) -> {
+                                for (Entry e : entries) {
+                                    if (e.throughWalls() == thru && e.style() != EtherwarpWaypointsConfig.Style.OUTLINE) {
+                                        com.killer560.hub.util.BlockOutline.fill(pose.pose(), fillBuffer,
+                                                precise && e.whole() ? e.pos() : null, e.box(), e.r(), e.g(), e.b(),
+                                                e.style() == EtherwarpWaypointsConfig.Style.FILL_AND_OUTLINE ? e.a() * 0.5f : e.a());
+                                    }
+                                }
+                            });
+                }
+                if (entries.stream().anyMatch(e -> e.throughWalls() == thru && e.style() != EtherwarpWaypointsConfig.Style.FILLED)) {
+                    McRender.inCameraSpace(context, thru ? ThroughWalls.LINES : com.killer560.hub.util.EspTypes.LINES,
+                            (pose, lineBuffer) -> {
+                                for (Entry e : entries) {
+                                    if (e.throughWalls() == thru && e.style() != EtherwarpWaypointsConfig.Style.FILLED) {
+                                        com.killer560.hub.util.BlockOutline.lines(pose, lineBuffer,
+                                                precise && e.whole() ? e.pos() : null, e.box(), e.r(), e.g(), e.b(), 1f, lineWidth);
+                                    }
+                                }
+                            });
+                }
             }
         } catch (Throwable t) {
             if (!renderFailureLogged) {

@@ -78,7 +78,7 @@ public final class EtherwarpWaypointsStore {
     /** How many changes {@code /ew undo} can walk back. */
     static final int HISTORY_MAX = 50;
 
-    public enum Kind { ADD, DELETE, CLEAR }
+    public enum Kind { ADD, DELETE, CLEAR, IMPORT }
 
     /** One change: applying it forward removes {@code removed} and puts {@code added} back; undo does the opposite. The
      *  waypoint objects are kept, so an undone delete returns with its id, name and number intact. */
@@ -147,6 +147,31 @@ public final class EtherwarpWaypointsStore {
         record(new Change(Kind.ADD, waypoint.roomName, List.of(waypoint), List.of()));
     }
 
+    /** Adds the waypoints not already saved at their room and block, renumbered after that room's own, as one undoable
+     *  change. @return the ones added. Caller saves. */
+    static List<EtherwarpWaypoint> addAll(java.util.Map<String, List<EtherwarpWaypoint>> rooms) {
+        List<EtherwarpWaypoint> added = new ArrayList<>();
+        rooms.forEach((room, list) -> {
+            java.util.Set<net.minecraft.core.BlockPos> have = new java.util.HashSet<>();
+            int order = 0;
+            for (EtherwarpWaypoint w : forRoom(room)) {
+                have.add(new net.minecraft.core.BlockPos(w.relX, w.relY, w.relZ));
+                order = Math.max(order, w.order);
+            }
+            for (EtherwarpWaypoint w : list) {
+                if (have.add(new net.minecraft.core.BlockPos(w.relX, w.relY, w.relZ))) {
+                    added.add(new EtherwarpWaypoint(null, w.name, room, w.relX, w.relY, w.relZ, ++order, w.look));
+                }
+            }
+        });
+        if (!added.isEmpty()) {
+            all().addAll(added);
+            version++;
+            record(new Change(Kind.IMPORT, null, List.copyOf(added), List.of()));
+        }
+        return added;
+    }
+
     public static void remove(String id) {
         EtherwarpWaypoint found = all().stream().filter(w -> w.id.equals(id)).findFirst().orElse(null);
         all().removeIf(w -> w.id.equals(id));
@@ -193,7 +218,8 @@ public final class EtherwarpWaypointsStore {
                         obj.get("relX").getAsInt(),
                         obj.get("relY").getAsInt(),
                         obj.get("relZ").getAsInt(),
-                        obj.has("order") ? obj.get("order").getAsInt() : 1));
+                        obj.has("order") ? obj.get("order").getAsInt() : 1,
+                        look(obj)));
             }
         } catch (Exception e) {
             // Every later mutation calls save(), which would overwrite an unreadable file with only what parsed: back it up first.
@@ -221,6 +247,14 @@ public final class EtherwarpWaypointsStore {
                 obj.addProperty("relY", w.relY);
                 obj.addProperty("relZ", w.relZ);
                 obj.addProperty("order", w.order);
+                if (w.look != null) {
+                    obj.addProperty("color", w.look.argb());
+                    obj.addProperty("filled", w.look.filled());
+                    obj.addProperty("depth", w.look.depth());
+                    if (w.look.box() != null) {
+                        obj.add("box", GSON.toJsonTree(w.look.box()));
+                    }
+                }
                 arr.add(obj);
             }
             JsonObject root = new JsonObject();
@@ -229,6 +263,12 @@ public final class EtherwarpWaypointsStore {
         } catch (Exception e) {
             LOGGER.warn("[Etherwarp] Failed to save waypoints file", e);
         }
+    }
+
+    private static EtherwarpWaypoint.Look look(JsonObject obj) {
+        return !obj.has("color") ? null : new EtherwarpWaypoint.Look(obj.get("color").getAsInt(),
+                obj.get("filled").getAsBoolean(), obj.get("depth").getAsBoolean(),
+                obj.has("box") ? GSON.fromJson(obj.get("box"), float[].class) : null);
     }
 
     private static String str(JsonObject obj, String key, String def) {

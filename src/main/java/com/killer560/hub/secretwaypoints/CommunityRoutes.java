@@ -57,7 +57,7 @@ public final class CommunityRoutes {
 
     /** Steps for one of our room names (e.g. "Dino Site"), or null. Starts the one-time load on first use. */
     public static List<Step> forRoom(String roomName) {
-        if (!started) ensureLoading();
+        if (!started || byRoom.isEmpty()) ensureLoading(); // a failed load is retried after RETRY_MS
         return roomName == null ? null : byRoom.get(key(roomName));
     }
 
