@@ -24,8 +24,8 @@ import java.util.Set;
  * units square; everything works in those units, placed by an (origin, units-per-pixel) pair.
  * <p>
  * Room types come from Hypixel's {@code MapColor} ids (63/85 normal, 30 entrance, 66 puzzle, 62 trap, 74 miniboss, 82
- * fairy, 18 blood, 119 wither door). The default colors are the real map's ({@link MapThemes#REAL}, Blood excepted); a
- * Custom scheme recolors any. A plain door takes the color of its most interesting neighboring room ({@code doorColor}).
+ * fairy, 18 blood, 119 wither door). The colors come from the map theme ({@link MapThemes}). Unless the theme has a
+ * normal door color, a plain door takes the color of its most interesting neighboring room ({@code connectorColor}).
  */
 public final class MapPainter {
 
@@ -894,7 +894,9 @@ public final class MapPainter {
             int prio = typePriority(roomType(group));
             if (prio < best) {
                 best = prio;
-                color = roomColor(group, cfg);
+                int door = cfg.palette()[MapThemes.NORMAL_DOOR];
+                color = door == MapThemes.FOLLOW || prio != typePriority("NORMAL") ? roomColor(group, cfg)
+                        : unexplored(group) ? unexploredFill(door, cfg) : door;
             }
         }
         return color;
@@ -1123,7 +1125,7 @@ public final class MapPainter {
             int gz = idx / LiveMapFeature.GRID;
             int color = theoreticalWither ? cfg.getColorWitherDoor() : switch (type) {
                 case DungeonLayout.DOOR_WITHER -> locked ? cfg.getColorWitherDoor() : connectorColor(idx, cfg);
-                case DungeonLayout.DOOR_BLOOD -> locked ? cfg.getColorBlood() : connectorColor(idx, cfg);
+                case DungeonLayout.DOOR_BLOOD -> locked ? cfg.color(MapThemes.BLOOD_DOOR) : connectorColor(idx, cfg);
                 case DungeonLayout.DOOR_ENTRANCE -> cfg.getColorEntrance();
                 default -> connectorColor(idx, cfg);
             };
@@ -1137,12 +1139,14 @@ public final class MapPainter {
             }
             boolean fairyDoor = fairy != null;
             if (fairyDoor) {
-                color = roomColor(fairy, cfg); // the Fairy room's own pink, as that room is drawn
+                int own = cfg.palette()[MapThemes.FAIRY_DOOR];
+                color = own == MapThemes.FOLLOW ? roomColor(fairy, cfg) // the Fairy room's own pink, as that room is drawn
+                        : unexplored(fairy) ? unexploredFill(own, cfg) : own;
             }
             int mapByte = hideUnrevealed() ? DungeonMapScanner.doorColorAt(idx) : 0;
             if (!fairyDoor && mapByte == 85) {
                 // The map item's own gray ("Unopened Door"): a door into a room nobody has opened, not the opened room's color.
-                color = unopenedFill(cfg);
+                color = multiply(cfg.color(MapThemes.UNOPENED_DOOR), 1f - cfg.getDarkenUnopened());
             } else if (!fairyDoor && DungeonMapScanner.isCalibrated()
                     && DungeonMapScanner.stateAt(idx) >= DungeonMapScanner.STATE_UNOPENED && !cfg.isFunnyMap()) {
                 // Not on Funny Map: there a door's color is already the room color as drawn (roomColor darkens an unexplored room itself).
@@ -1200,9 +1204,9 @@ public final class MapPainter {
             int gz = idx / LiveMapFeature.GRID;
             int color = switch (type) {
                 case DungeonLayout.DOOR_WITHER -> cfg.getColorWitherDoor();
-                case DungeonLayout.DOOR_BLOOD -> cfg.getColorBlood();
+                case DungeonLayout.DOOR_BLOOD -> cfg.color(MapThemes.BLOOD_DOOR);
                 case DungeonLayout.DOOR_ENTRANCE -> cfg.getColorEntrance();
-                default -> cfg.getColorNormal();
+                default -> cfg.color(MapThemes.NORMAL_DOOR);
             };
             if (mark) {
                 color = multiply(color, REPORTED_DIM);
@@ -1261,14 +1265,14 @@ public final class MapPainter {
             "...##...",
     };
 
-    /** Label (and mark) color by room state ({@code MapRenderer.renderText}): green 85,255,85, cleared white, failed pure red 255,0,0, anything else 170 gray. */
+    /** Label (and mark) color by room state, from the map theme. */
     static int stateColor(int state) {
-        return switch (state) {
-            case DungeonMapScanner.STATE_GREEN -> 0xFF55FF55;
-            case DungeonMapScanner.STATE_CLEARED -> 0xFFFFFFFF;
-            case DungeonMapScanner.STATE_FAILED -> 0xFFFF0000;
-            default -> 0xFFAAAAAA;
-        };
+        return LiveMapConfig.getInstance().color(switch (state) {
+            case DungeonMapScanner.STATE_GREEN -> MapThemes.GREEN_TEXT;
+            case DungeonMapScanner.STATE_CLEARED -> MapThemes.CLEARED_TEXT;
+            case DungeonMapScanner.STATE_FAILED -> MapThemes.FAILED_TEXT;
+            default -> MapThemes.OTHER_TEXT;
+        });
     }
 
     /** Name color of a scanned room he has never entered (Funny Map / Interactive Map); entered-not-cleared is 0xFFAAAAAA. */
@@ -1677,7 +1681,7 @@ public final class MapPainter {
             graphics.pose().pushMatrix();
             graphics.pose().translate(x, y + size / 2f + 2);
             graphics.pose().scale(nameScale, nameScale);
-            int nameColor = classColours && cls != null ? cls.color() : 0xFFFFFFFF;
+            int nameColor = classColours && cls != null ? cls.color() : cfg.color(MapThemes.PLAYER_NAME);
             graphics.text(font, mp.name(), -font.width(mp.name()) / 2, 0, nameColor, true);
             graphics.pose().popMatrix();
         }

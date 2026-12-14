@@ -502,7 +502,8 @@ public class InteractiveMapScreen extends Screen implements com.killer560.hub.gu
         ty = swatchPair(g, x, ty, cfg.getColorRare(), "Rare", cfg.getColorFairy(), "Fairy");
         ty = swatchPair(g, x, ty, cfg.getColorBlood(), "Blood", cfg.getColorEntrance(), "Entrance");
         ty = legendHeader(g, "Doors", null, x, ty + SECTION_GAP);
-        ty = swatchPair(g, x, ty, cfg.getColorWitherDoor(), "Wither", cfg.getColorBlood(), "Blood");
+        ty = swatchPair(g, x, ty, cfg.getColorWitherDoor(), "Wither",
+                cfg.color(MapThemes.BLOOD_DOOR), "Blood");
         ty = legendHeader(g, "Player", null, x, ty + SECTION_GAP);
         ty = youRow(g, x, ty);
 

@@ -192,16 +192,21 @@ public final class MapMarks {
         return new Sprite(out);
     }
 
-    /** {@link #modSprite} by state: they never change. */
+    /** {@link #modSprite} by state, with the map theme color each was built in. */
     private static final Sprite[] MOD_SPRITES = new Sprite[5];
+    private static final int[] MOD_COLORS = new int[5];
 
     /** The mod's own sprite for a state, in the state's color, or null for a state with no mark. */
     static Sprite modSprite(int state) {
         if (state < 0 || state >= MOD_SPRITES.length) {
             return buildModSprite(state);
         }
-        Sprite s = MOD_SPRITES[state];
-        return s != null ? s : (MOD_SPRITES[state] = buildModSprite(state));
+        int color = MapPainter.stateColor(state);
+        if (MOD_SPRITES[state] == null || MOD_COLORS[state] != color) {
+            MOD_SPRITES[state] = buildModSprite(state);
+            MOD_COLORS[state] = color;
+        }
+        return MOD_SPRITES[state];
     }
 
     private static Sprite buildModSprite(int state) {

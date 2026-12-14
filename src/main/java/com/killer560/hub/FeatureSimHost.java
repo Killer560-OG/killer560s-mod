@@ -106,7 +106,8 @@ final class FeatureSimHost {
         @Override
         public int[] doorColors() {
             LiveMapConfig cfg = LiveMapConfig.getInstance();
-            return new int[]{cfg.getColorWitherDoor(), cfg.getColorBlood(), cfg.getColorEntrance()};
+            return new int[]{cfg.getColorWitherDoor(), cfg.color(com.killer560.hub.livemap.MapThemes.BLOOD_DOOR),
+                    cfg.getColorEntrance()};
         }
 
         @Override

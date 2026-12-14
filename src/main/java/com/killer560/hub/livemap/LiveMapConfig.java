@@ -70,7 +70,7 @@ public final class LiveMapConfig {
     /** Blended over the mimic room's own color at this color's alpha; 0x33 = the 20% red. */
     private int mimicColor = 0x33FF0000;
 
-    // ---- map themes (see MapThemes): Real Map, each menu preset, Match Menu Theme, Custom. Room colors are the active
+    // ---- map themes (see MapThemes): Real Map, NoammAddons, Odin, Devonian, Custom. Map colors are the active
     // theme's palette; only Custom's are his, as named schemes edited in MapSchemeEditorScreen. ----
     private MapThemes.Theme mapTheme = MapThemes.Theme.REAL;
     private final java.util.List<MapThemes.Scheme> schemes = new java.util.ArrayList<>();
@@ -471,6 +471,11 @@ public final class LiveMapConfig {
         return palette()[MapThemes.WITHER_DOOR];
     }
 
+    /** One {@link MapThemes} slot of the active palette, with what it follows filled in. */
+    public int color(int slot) {
+        return MapThemes.effective(palette(), slot);
+    }
+
     public float getDarkenUnopened() {
         return darkenUnopened;
     }
@@ -479,16 +484,20 @@ public final class LiveMapConfig {
         this.darkenUnopened = clamp(v, 0f, 0.9f);
     }
 
+    /** The background as drawn: his own color, else the map theme's. */
     public int getMapBackground() {
-        return mapBackground;
+        return mapBackground == DEFAULT_MAP_BACKGROUND ? color(MapThemes.BACKGROUND) : mapBackground;
     }
 
     public void setMapBackground(int v) {
         this.mapBackground = v;
     }
 
-    /** The border as drawn: the untouched default (white; also the old orange) follows the menu theme's accent, a picked color stays. Amber keeps the default. */
+    /** The border as drawn: a picked color, else the map theme's, else the menu theme's accent (the Amber menu keeps white). */
     public int drawnBorderColor() {
+        if (mapBorderColor == DEFAULT_MAP_BORDER && palette()[MapThemes.BORDER] != MapThemes.FOLLOW) {
+            return palette()[MapThemes.BORDER];
+        }
         return mapBorderColor == DEFAULT_MAP_BORDER && com.killer560.hub.gui.ThemeAccent.themed() != null
                 ? com.killer560.hub.gui.ThemeAccent.accent(0xFFCC6600) : mapBorderColor;
     }
@@ -499,8 +508,10 @@ public final class LiveMapConfig {
                 ? com.killer560.hub.gui.ThemeAccent.light(DEFAULT_WITHER_DOOR_OUTLINE_COLOR) : witherDoorOutlineColor;
     }
 
+    /** The Border Color swatch: his own color, else the map theme's. */
     public int getMapBorderColor() {
-        return mapBorderColor;
+        int theme = palette()[MapThemes.BORDER];
+        return mapBorderColor == DEFAULT_MAP_BORDER && theme != MapThemes.FOLLOW ? theme : mapBorderColor;
     }
 
     public void setMapBorderColor(int v) {
@@ -645,7 +656,9 @@ public final class LiveMapConfig {
 
     public void setSchemeColor(int i, int slot, int argb) {
         if (i >= 0 && i < schemes.size() && slot >= 0 && slot < MapThemes.COUNT) {
-            schemes.get(i).colors[slot] = argb | 0xFF000000;
+            // Background and border keep their alpha.
+            schemes.get(i).colors[slot] = slot == MapThemes.BACKGROUND || slot == MapThemes.BORDER
+                    ? argb : argb | 0xFF000000;
         }
     }
 
@@ -674,7 +687,7 @@ public final class LiveMapConfig {
     }
 
     /**
-     * Reads the theme and the saved schemes. An old config ({@code mapTheme} 0 Real, 1 Amber or 2 Custom, live colors as
+     * Reads the theme and the saved schemes. An old config ({@code mapTheme} 0 Real, 1 removed or 2 Custom, live colors as
      * {@code colorNormal}..., old slot as {@code customColorNormal}...) whose theme was Custom or whose live colors were
      * hand-edited keeps them as "Scheme 1" (a different Custom slot as "Saved Custom").
      */
@@ -716,13 +729,13 @@ public final class LiveMapConfig {
             anyCustom = !java.util.Arrays.equals(custom, MapThemes.REAL)
                     && !java.util.Arrays.equals(custom, MapThemes.HYPIXEL_ITEM);
             boolean liveIsStock = java.util.Arrays.equals(live, MapThemes.REAL)
-                    || java.util.Arrays.equals(live, MapThemes.HYPIXEL_ITEM)
-                    || java.util.Arrays.equals(live, MapThemes.AMBER);
-            if (old == 2 || !liveIsStock) {
+                    || java.util.Arrays.equals(live, MapThemes.HYPIXEL_ITEM);
+            // 1 was the removed Amber theme: Real Map.
+            if (old == 2 || old != 1 && !liveIsStock) {
                 cfg.schemes.add(new MapThemes.Scheme("Scheme 1", live));
                 cfg.mapTheme = MapThemes.Theme.CUSTOM;
             } else {
-                cfg.mapTheme = old == 1 ? MapThemes.Theme.AMBER : MapThemes.Theme.REAL;
+                cfg.mapTheme = MapThemes.Theme.REAL;
             }
             if (anyCustom && !java.util.Arrays.equals(custom, live)) {
                 cfg.schemes.add(new MapThemes.Scheme("Saved Custom", custom));
