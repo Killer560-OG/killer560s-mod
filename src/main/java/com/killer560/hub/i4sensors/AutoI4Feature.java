@@ -17,6 +17,7 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -97,6 +98,12 @@ public final class AutoI4Feature {
     private static long lastShotAtActiveMs = 0L;
     private static boolean completed = false;
     private static boolean wasRunning = false;
+    // A prefired arrow can strike a target before it lights, so the client never sees that hit; once nothing has been lit
+    // this long after the device started, the device is taken as done (undone if a target it never saw hit lights).
+    private static final int QUIET_DONE_TICKS = 20;
+    private static final int TARGETS = 9;
+    private static int quietTicks = 0;
+    private static boolean completedByQuiet = false;
 
     // Shot queue: the current shot (aiming in progress in Rotate mode) plus at most one queued prediction.
     private static final List<BlockPos> shotQueue = new ArrayList<>();
@@ -164,7 +171,7 @@ public final class AutoI4Feature {
     }
 
     static boolean isDeviceCompleted() {
-        return completed;
+        return completed && !completedByQuiet;
     }
 
     /** The Machine Gun Shortbow's Rapid Fire is (estimated) still going - nothing should swap away. */
@@ -227,6 +234,10 @@ public final class AutoI4Feature {
 
         trackWall(client);
         checkActiveStand(client);
+        if (!completed && deviceStarted && (doneTargets.size() >= TARGETS || ++quietTicks >= QUIET_DONE_TICKS)) {
+            completedByQuiet = doneTargets.size() < TARGETS;
+            markCompleted(completedByQuiet ? "no target lit for " + QUIET_DONE_TICKS + " ticks" : "all " + TARGETS + " targets hit");
+        }
         if (completed) {
             return;
         }
@@ -300,6 +311,9 @@ public final class AutoI4Feature {
         for (BlockPos pos : I4SensorsFeature.DEV_BLOCKS) {
             BlockState state = client.level.getBlockState(pos);
             BlockState old = lastWall.put(pos, state);
+            if (state.is(Blocks.EMERALD_BLOCK) || old != null && old != state) {
+                quietTicks = 0;
+            }
             if (old == null || old == state) {
                 continue;
             }
@@ -321,7 +335,10 @@ public final class AutoI4Feature {
             }
         }
         for (BlockPos pos : lit) {
-            if (completed || doneTargets.contains(pos)) {
+            if (completed && completedByQuiet && !doneTargets.contains(pos)) {
+                completed = false;
+                LOGGER.info("[AutoI4] target #{} lit after the quiet stop - carrying on", indexOf(pos));
+            } else if (completed || doneTargets.contains(pos)) {
                 // A finished device lighting up again (p3sim restart without leaving the device).
                 resetDevice("target #" + indexOf(pos) + " lit again after "
                         + (completed ? "completion" : "being hit") + " - new attempt");
@@ -436,6 +453,7 @@ public final class AutoI4Feature {
         completed = true;
         currentShot = null;
         shotQueue.clear();
+        LOGGER.info("[AutoI4] device done: {}", why);
     }
 
     /** The sim's practice Restart button: Auto i4 starts the attempt clean. */
@@ -455,6 +473,8 @@ public final class AutoI4Feature {
         activeTarget = null;
         lastShotAtActiveMs = 0L;
         completed = false;
+        completedByQuiet = false;
+        quietTicks = 0;
         shotQueue.clear();
         currentShot = null;
         abilityPending = false;
