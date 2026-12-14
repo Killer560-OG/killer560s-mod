@@ -15,6 +15,8 @@
   "item pickup log/scale": "Size of the Storage Overlay (50-200%) or the DVD box.",
   "item pickup log/set": "Saves the value typed in the box to its left. Enter in the box does the same.",
   "item pickup log/show for": "How long a line stays after its item last changed.",
+  "item pickup log/show item icon": "Draws the item's picture on each line, beside its name.",
+  "item pickup log/hide item name": "Each line shows only the picture and the count, without the item's name.",
   "item pickup log/show removed items": "Also lists items that left your inventory, in red. Off, only what you gained.",
   "item pickup log/volume": "Loudness of the GIF Player audio, 0-100%.",
   "item pickup log/width": "Width of the GIF box in pixels; type it, then press Set Width."

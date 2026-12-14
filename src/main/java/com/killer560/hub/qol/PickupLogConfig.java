@@ -23,6 +23,8 @@ public final class PickupLogConfig {
     private boolean enabled = false;
     private boolean showRemoved = false;
     private boolean countMenuMoves = false;
+    private boolean showIcon = false;
+    private boolean hideName = false;
     private int showForSec = 8;
     private int maxLines = 8;
     private int textColor = DEFAULT_TEXT_COLOR;
@@ -44,6 +46,8 @@ public final class PickupLogConfig {
             c.enabled = ConfigJson.getBool(o, "enabled", false);
             c.showRemoved = ConfigJson.getBool(o, "showRemoved", false);
             c.countMenuMoves = ConfigJson.getBool(o, "countMenuMoves", false);
+            c.showIcon = ConfigJson.getBool(o, "showIcon", false);
+            c.hideName = ConfigJson.getBool(o, "hideName", false);
             c.showForSec = clamp(ConfigJson.getInt(o, "showForSec", 8), MIN_SHOW, MAX_SHOW);
             c.maxLines = clamp(ConfigJson.getInt(o, "maxLines", 8), MIN_LINES, MAX_LINES);
             c.textColor = ConfigJson.getInt(o, "textColor", DEFAULT_TEXT_COLOR);
@@ -61,6 +65,8 @@ public final class PickupLogConfig {
         o.addProperty("enabled", enabled);
         o.addProperty("showRemoved", showRemoved);
         o.addProperty("countMenuMoves", countMenuMoves);
+        o.addProperty("showIcon", showIcon);
+        o.addProperty("hideName", hideName);
         o.addProperty("showForSec", showForSec);
         o.addProperty("maxLines", maxLines);
         o.addProperty("textColor", textColor);
@@ -95,6 +101,23 @@ public final class PickupLogConfig {
 
     public void setCountMenuMoves(boolean v) {
         countMenuMoves = v;
+    }
+
+    public boolean isShowIcon() {
+        return showIcon;
+    }
+
+    public void setShowIcon(boolean v) {
+        showIcon = v;
+    }
+
+    /** The sub-switch as saved; it only acts while Show Item Icon is on. */
+    public boolean isHideName() {
+        return hideName;
+    }
+
+    public void setHideName(boolean v) {
+        hideName = v;
     }
 
     public int getShowForSec() {

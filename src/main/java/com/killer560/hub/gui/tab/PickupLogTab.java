@@ -32,6 +32,13 @@ public class PickupLogTab extends BaseTab {
         w.add(onOffButton("Count Menu Moves", cfg::isCountMenuMoves, cfg::setCountMenuMoves, cfg::save, null,
                 colB, y, half, 18));
         y += 22;
+        w.add(onOffButton("Show Item Icon", cfg::isShowIcon, cfg::setShowIcon, cfg::save, requestRebuild,
+                contentX, y, half, 18));
+        if (cfg.isShowIcon() || isSearchScan()) {
+            w.add(onOffButton("Hide Item Name", cfg::isHideName, cfg::setHideName, cfg::save, null,
+                    colB, y, half, 18));
+        }
+        y += 22;
         w.add(steppedSlider(contentX, y, half, 18, Component.literal("Show For: " + cfg.getShowForSec() + " s"),
                 PickupLogConfig.MIN_SHOW, PickupLogConfig.MAX_SHOW, cfg.getShowForSec(), 1,
                 v -> cfg.setShowForSec((int) v), () -> Component.literal("Show For: " + cfg.getShowForSec() + " s"),

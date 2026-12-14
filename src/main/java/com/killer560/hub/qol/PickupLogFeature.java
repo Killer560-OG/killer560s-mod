@@ -19,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,13 +40,17 @@ import java.util.Map;
 public final class PickupLogFeature {
 
     /** One line of the log: the item, how many, and when it last changed. */
-    record Entry(String name, int count, long atMs) {
+    record Entry(String key, String name, int count, long atMs) {
     }
 
     private static Map<String, int[]> baseline;
     private static final Map<String, String> NAMES = new HashMap<>();
     private static final LinkedHashMap<String, Entry> LOG = new LinkedHashMap<>();
     private static volatile List<String> lines = List.of();
+    /** One stack of each item key, copied once when first seen with Show Item Icon on. */
+    private static final Map<String, ItemStack> ICONS = new HashMap<>();
+    /** The picture of each of {@link #lines}, in the same order; empty while Show Item Icon is off. */
+    private static List<ItemStack> icons = List.of();
     private static int changesLogged;
 
     private PickupLogFeature() {
@@ -66,7 +71,7 @@ public final class PickupLogFeature {
             lines = List.of();
             return;
         }
-        Map<String, int[]> now = snapshot(client);
+        Map<String, int[]> now = snapshot(client, cfg.isShowIcon());
         boolean menu = McCompat.screen(client) instanceof AbstractContainerScreen<?>;
         long t = System.currentTimeMillis();
         if (baseline != null && (!menu || cfg.isCountMenuMoves())) {
@@ -78,7 +83,7 @@ public final class PickupLogFeature {
     }
 
     /** Item key -> {count}, and the display name of each key remembered in {@link #NAMES}. */
-    private static Map<String, int[]> snapshot(Minecraft client) {
+    private static Map<String, int[]> snapshot(Minecraft client, boolean withIcons) {
         Map<String, int[]> out = new HashMap<>();
         var inv = client.player.getInventory();
         for (int i = 0; i < 36; i++) {
@@ -90,6 +95,9 @@ public final class PickupLogFeature {
             out.computeIfAbsent(key, k -> new int[1])[0] += stack.getCount();
             if (!NAMES.containsKey(key)) {
                 NAMES.put(key, ScoreboardData.formatted(stack.getHoverName(), true));
+            }
+            if (withIcons && !ICONS.containsKey(key)) {
+                ICONS.put(key, stack.copyWithCount(1));
             }
         }
         return out;
@@ -125,7 +133,7 @@ public final class PickupLogFeature {
         Entry old = LOG.remove(k);
         int count = Math.abs(delta) + (old == null ? 0 : old.count());
         String name = NAMES.getOrDefault(key, key);
-        LOG.put(k, new Entry(name, count, now)); // re-inserted last: the newest line goes to the top
+        LOG.put(k, new Entry(key, name, count, now)); // re-inserted last: the newest line goes to the top
         changesLogged++;
     }
 
@@ -138,14 +146,18 @@ public final class PickupLogFeature {
         }
         if (NAMES.size() > 512) {
             NAMES.clear();
+            ICONS.clear();
         }
     }
 
     private static List<String> build(PickupLogConfig cfg) {
         if (LOG.isEmpty()) {
+            icons = List.of();
             return List.of();
         }
         List<String> out = new ArrayList<>();
+        List<ItemStack> pictures = cfg.isShowIcon() ? new ArrayList<>() : null;
+        boolean named = pictures == null || !cfg.isHideName();
         List<Map.Entry<String, Entry>> all = new ArrayList<>(LOG.entrySet());
         for (int i = all.size() - 1; i >= 0 && out.size() < cfg.getMaxLines(); i--) {
             Map.Entry<String, Entry> e = all.get(i);
@@ -153,8 +165,13 @@ public final class PickupLogFeature {
             if (!gained && !cfg.isShowRemoved()) {
                 continue;
             }
-            out.add((gained ? "§a+" : "§c-") + String.format(java.util.Locale.US, "%,d", e.getValue().count()) + " §r" + e.getValue().name());
+            out.add((gained ? "§a+" : "§c-") + String.format(java.util.Locale.US, "%,d", e.getValue().count())
+                    + (named ? " §r" + e.getValue().name() : ""));
+            if (pictures != null) {
+                pictures.add(ICONS.getOrDefault(e.getValue().key(), ItemStack.EMPTY));
+            }
         }
+        icons = pictures == null ? List.of() : pictures;
         return out;
     }
 
@@ -177,26 +194,37 @@ public final class PickupLogFeature {
     /** The HUD: the lines above, one per row, in the chosen text color; the HUD editor sizes it by a sample when empty. */
     public static final HudElement HUD = new BasicHud("qol_pickup_log", "Item Pickup Log", 10, 170) {
         private static final List<String> SAMPLE = List.of("§a+64 §r§aEnchanted Coal", "§c-1 §r§9Aspect of the End");
+        private static final List<String> SAMPLE_COUNTS = List.of("§a+64", "§c-1");
+        private static final int ICON = 16;
+        private static final int ICON_ROW = ICON + 1;
+        private List<ItemStack> sampleIcons;
         private List<String> sizedFor;
+        private boolean sizedIcons;
         private int sizedWidth;
 
         private List<String> shown() {
-            return lines.isEmpty() ? SAMPLE : lines;
+            if (!lines.isEmpty()) {
+                return lines;
+            }
+            PickupLogConfig cfg = PickupLogConfig.getInstance();
+            return cfg.isShowIcon() && cfg.isHideName() ? SAMPLE_COUNTS : SAMPLE;
         }
 
         @Override
         public int width() {
             List<String> l = shown();
-            if (l != sizedFor) {
+            boolean withIcons = PickupLogConfig.getInstance().isShowIcon();
+            if (l != sizedFor || withIcons != sizedIcons) {
                 sizedFor = l;
-                sizedWidth = Math.max(20, HudText.width(l));
+                sizedIcons = withIcons;
+                sizedWidth = Math.max(20, HudText.width(l) + (withIcons ? ICON + 2 : 0));
             }
             return sizedWidth;
         }
 
         @Override
         public int height() {
-            return shown().size() * (HudText.ROW + 1);
+            return shown().size() * (PickupLogConfig.getInstance().isShowIcon() ? ICON_ROW : HudText.ROW + 1);
         }
 
         @Override
@@ -204,25 +232,53 @@ public final class PickupLogFeature {
             return PickupLogConfig.getInstance().isEnabled();
         }
 
+        /** The editor's two sample pictures, made on first draw (item components are not bound at boot). */
+        private List<ItemStack> sample() {
+            if (sampleIcons == null) {
+                sampleIcons = List.of(new ItemStack(Items.COAL), new ItemStack(Items.DIAMOND_SWORD));
+            }
+            return sampleIcons;
+        }
+
         @Override
         public void render(GuiGraphicsExtractor graphics, int x, int y) {
-            List<String> l = lines;
-            if (!isEnabledInSettings() || HudVisibility.hidesHud() || l.isEmpty()) {
+            boolean editor = HudVisibility.editorOpen();
+            List<String> l = editor ? shown() : lines;
+            if (!editor && (!isEnabledInSettings() || HudVisibility.hidesHud() || l.isEmpty())) {
                 drawn = List.of();
+                drawnIcons = List.of();
                 return;
             }
-            HudSeen.markDrawn(id());
-            drawn = l;
+            PickupLogConfig cfg = PickupLogConfig.getInstance();
+            List<ItemStack> pictures = !cfg.isShowIcon() ? List.of() : lines.isEmpty() ? sample() : icons;
+            if (!editor) {
+                HudSeen.markDrawn(id());
+                drawn = l;
+                drawnIcons = pictures;
+            }
             Minecraft mc = Minecraft.getInstance();
-            int color = PickupLogConfig.getInstance().getTextColor();
+            int color = cfg.getTextColor();
             boolean shadow = HudTextStyle.shadow(id(), false);
+            boolean withIcons = cfg.isShowIcon();
+            int pitch = withIcons ? ICON_ROW : HudText.ROW + 1;
+            int textX = withIcons ? x + ICON + 2 : x;
+            int textY = withIcons ? y + (ICON - 8) / 2 : y;
             for (int i = 0; i < l.size(); i++) {
-                graphics.text(mc.font, l.get(i), x, y + i * (HudText.ROW + 1), color, shadow);
+                if (i < pictures.size()) {
+                    graphics.item(pictures.get(i), x, y + i * pitch);
+                }
+                graphics.text(mc.font, l.get(i), textX, textY + i * pitch, color, shadow);
             }
         }
     };
 
     private static volatile List<String> drawn = List.of();
+    private static volatile List<ItemStack> drawnIcons = List.of();
+
+    /** Testkit: the pictures the last frame drew. */
+    public static List<ItemStack> drawnIcons() {
+        return drawnIcons;
+    }
 
     /** Testkit: the lines the last frame drew (empty when it drew nothing). */
     public static List<String> drawn() {

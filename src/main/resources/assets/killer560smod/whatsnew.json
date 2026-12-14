@@ -35,7 +35,8 @@
      "Auto SS no longer presses a lantern left over from the old Simon Says show after a wrong press.",
      "Enchant Colors and Missing Enchants now work when you hover an item someone showed in chat with /show; its enchants no longer stay plain blue.",
      "Highlight Selected Loadout works again: it reads which loadout is on the way the Loadouts menu shows it now, follows each switch at once, and draws in every jar.",
-     "Custom mod jars now carry only what the picked features need: shared libraries, pictures and data files ride with the features that use them, so a small pick is a fraction of the full size. The full jar is unchanged."
+     "Custom mod jars now carry only what the picked features need: shared libraries, pictures and data files ride with the features that use them, so a small pick is a fraction of the full size. The full jar is unchanged.",
+     "Item Pickup Log has a new Show Item Icon switch that draws each item's picture on its line, with Hide Item Name to show only the picture and the count."
     ]
    }
   ]
