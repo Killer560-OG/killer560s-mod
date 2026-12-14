@@ -1,5 +1,10 @@
 package com.killer560.hub.gifplayer;
 
+import java.util.Iterator;
+import java.awt.RenderingHints;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayInputStream;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.metadata.IIOMetadataNode;
@@ -33,11 +38,67 @@ public final class GifDecoder {
 
     public static GifImage decode(Path file) throws IOException {
         if (!file.getFileName().toString().toLowerCase(Locale.US).endsWith(".gif")) {
-            return com.killer560.hub.imagepreview.ImageDecoding.stillImage(file);
+            return still(file);
         }
         try (ImageInputStream stream = ImageIO.createImageInputStream(file.toFile())) {
             return decode(stream, String.valueOf(file));
         }
+    }
+
+    /** Refused above either, and a still picture is kept at no more than {@code STILL_SIDE} on its longest side. */
+    private static final int MAX_SIDE = 8192;
+    private static final long MAX_PIXELS = 40_000_000L;
+    private static final int STILL_SIDE = 1024;
+
+    private static GifImage still(Path file) throws IOException {
+        if (Files.size(file) > 64L * 1024 * 1024) {
+            throw new IOException("Picture file too large: " + file);
+        }
+        byte[] b = Files.readAllBytes(file);
+        // ImageIO has no WebP reader of its own; the bundled one is made directly.
+        boolean webp = b.length > 12 && new String(b, 8, 4, StandardCharsets.ISO_8859_1).equals("WEBP");
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(b))) {
+            Iterator<ImageReader> readers = webp ? null : ImageIO.getImageReaders(in);
+            if (!webp && !readers.hasNext()) {
+                throw new IOException("Not a picture: " + file);
+            }
+            ImageReader reader = webp
+                    ? new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi().createReaderInstance(null)
+                    : readers.next();
+            try {
+                reader.setInput(in, false, true);
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                if (w <= 0 || h <= 0 || w > MAX_SIDE || h > MAX_SIDE || (long) w * h > MAX_PIXELS) {
+                    throw new IOException("Too many pixels (" + w + "x" + h + "): " + file);
+                }
+                BufferedImage img = reader.read(0);
+                double s = Math.min(1.0, STILL_SIDE / (double) Math.max(w, h));
+                int tw = Math.max(1, (int) Math.round(w * s));
+                int th = Math.max(1, (int) Math.round(h * s));
+                // Halved until close, then one last bilinear step; always into an ARGB image.
+                int cw = w;
+                int ch = h;
+                while (cw / 2 >= tw && ch / 2 >= th) {
+                    cw /= 2;
+                    ch /= 2;
+                    img = scaled(img, cw, ch);
+                }
+                img = scaled(img, tw, th);
+                return new GifImage(tw, th, List.of(new Frame(img.getRGB(0, 0, tw, th, null, 0, tw), 1000)));
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    private static BufferedImage scaled(BufferedImage src, int w, int h) {
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(src, 0, 0, w, h, null);
+        g.dispose();
+        return out;
     }
 
     /** Decodes a GIF read from a stream - the built-in GIF bundled in the jar has no file on disk. */

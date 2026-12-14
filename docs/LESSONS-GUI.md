@@ -255,7 +255,7 @@ mod menu (rows, sliders, tooltips, themes, animation) and the painted main menu 
   (400-menu-partyfinder-stats serves real trimmed answers through a loopback fake).
 - **Vanilla's chat hover only finds links the server made clickable.** `ActiveTextCollector.ClickableStyleFinder` (what
   `ChatScreen.mouseClicked` uses, javap 26.1.2 and 26.2) returns a style only when it carries a click event, and players'
-  links on Hypixel arrive as plain text. Image Preview (2026-10-27) tries the finder first, then records each placed row
+  links on Hypixel arrive as plain text. To read a plain link, try the finder first, then records each placed row
   (pose, x, text) through the same `captureClickableText`, sums per-code-point widths (`FormattedCharSequence.codepoint`) to
   get the character under the cursor, and searches the WHOLE message (`GuiMessage.Line.parent()`, rows located in
   `parent.content()` in order), so a long URL wrapped over two rows is found from either row (testkit 1072). A URL regex

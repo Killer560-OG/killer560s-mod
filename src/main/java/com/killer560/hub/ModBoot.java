@@ -325,7 +325,6 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("autosell");
         Modules.loadHere("autocorrect");
         Modules.at("terminals", "extras");
-        Modules.loadHere("imagepreview");
         Modules.loadHere("gfs");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             if (Modules.installed("lib-movement")) com.killer560.hub.zpew.ZeroPingEtherwarp.register();

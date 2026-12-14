@@ -64,8 +64,6 @@ public final class ProfileData {
             "sim-map-history.json",
             // The Price Tooltip's downloaded prices and item facts (re-fetched every few minutes).
             "pricetooltip-cache",
-            // Image Preview's downloaded pictures (fetched again on hover, size-capped).
-            "imagepreview-cache",
             // The Session Recorder's "never record here" marker belongs to one instance.
             "session-recorder-disabled",
             // The Performance HUD's stutter log and its rolled copy: diagnostics of one PC.

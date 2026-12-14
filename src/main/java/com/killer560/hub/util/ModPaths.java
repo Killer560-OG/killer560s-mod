@@ -79,6 +79,7 @@ public final class ModPaths {
             "killer560smod-termlog.json", "killer560smod-termlog-attempts.jsonl", // Terminal Open Logger, removed 7a43a11d
             "killer560smod-termlog-attempts.1.jsonl",
             "killer560smod-chat-log.txt",                                      // no code in history writes it
+            "killer560smod-imagepreview.json", "killer560smod-imagepreview-cache", // Image Preview, removed 2026-12-13
             "killer560smod-abilitytimers.json",                                // Ability Timers, removed 805ca633
             "killer560smod-autoleap.json",                                     // Auto Leap Out, replaced by Fast Leap
             "killer560smod-betterpartyfinder.json",                            // Better Party Finder
