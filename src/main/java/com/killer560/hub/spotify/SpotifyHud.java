@@ -74,7 +74,12 @@ public final class SpotifyHud implements HudElement {
 
     /** The panel alone, without the control row. */
     static int panelHeight() {
-        return SpotifyHudConfig.getInstance().isShowLyrics() ? LYRIC_Y + LYRIC_ROWS * ROW_H + PAD - 2 : BAR_Y + 4 + PAD;
+        return lyricRows() ? LYRIC_Y + LYRIC_ROWS * ROW_H + PAD - 2 : BAR_Y + 4 + PAD;
+    }
+
+    private static boolean lyricRows() {
+        SpotifyHudConfig cfg = SpotifyHudConfig.getInstance();
+        return cfg.isShowLyrics() && !cfg.lyricsHiddenNow();
     }
 
     @Override
@@ -115,6 +120,7 @@ public final class SpotifyHud implements HudElement {
         OverlayPalette p = OverlayThemes.menu();
         Minecraft client = Minecraft.getInstance();
         Font font = client.font;
+        boolean lyrics = lyricRows();
         int h = panelHeight();
         boolean ad = snap.kind() == NowPlaying.Kind.AD;
 
@@ -161,7 +167,7 @@ public final class SpotifyHud implements HudElement {
             }
         }
 
-        LyricPlan plan = cfg.isShowLyrics() && !ad
+        LyricPlan plan = lyrics && !ad
                 ? planLyrics(font, snap, elapsed, cfg.isWordHighlight() && !paused, x + PAD, y + LYRIC_Y, W - 2 * PAD)
                 : null;
         int scroll = plan == null ? 0 : Math.round(scrollOffset(plan, snap, cfg.isSmoothScroll() && snap != DEMO));
@@ -202,12 +208,12 @@ public final class SpotifyHud implements HudElement {
         if (paused) {
             String label = "Paused";
             graphics.text(font, label, x + W - PAD - font.width(label), y + 28, p.faint(), true);
-        } else if (snap.versionMismatch() && !snap.lines().isEmpty()) {
+        } else if (lyrics && snap.versionMismatch() && !snap.lines().isEmpty()) {
             String label = "other version";
             graphics.text(font, label, x + W - PAD - font.width(label), y + 28, p.faint(), true);
         }
 
-        if (cfg.isShowLyrics() && !ad) {
+        if (lyrics && !ad) {
             int lx = x + PAD;
             int ly = y + LYRIC_Y;
             int lw = W - 2 * PAD;

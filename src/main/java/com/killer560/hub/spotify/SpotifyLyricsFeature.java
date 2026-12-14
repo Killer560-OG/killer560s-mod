@@ -168,7 +168,7 @@ public final class SpotifyLyricsFeature {
         lastSentLyric = lyric;
 
         boolean isTrackChange = ENGINE.isCurrentLyricTransition();
-        if (!isTrackChange && !fullLyrics) return;
+        if (!isTrackChange && (!fullLyrics || SpotifyHudConfig.getInstance().lyricsHiddenNow())) return;
         if (!inSim && chatDestination == ChatDestination.PARTY && !com.killer560.hub.leapmenu.PartyTracker.inParty()) return;
 
         sendToChat(applyProfanityFilter(lyric), inSim);

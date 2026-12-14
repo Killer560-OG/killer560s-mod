@@ -26,6 +26,8 @@ public final class SpotifyHudConfig {
     private boolean showLyrics = false;
     private boolean wordHighlight = true;
     private boolean hideWhenPaused = false;
+    /** Volatile: the poll thread reads it. */
+    private volatile boolean hideLyricsInDungeons = false;
     /** Smooth Lyric Scroll: the lyric rows slide up when a line ends instead of jumping. */
     private boolean smoothScroll = true;
     /** Word-Timed Lyrics: ask Kugou for a time per word. Volatile: the lyrics thread reads it. */
@@ -78,6 +80,7 @@ public final class SpotifyHudConfig {
                 cfg.showLyrics = ConfigJson.getBool(obj, "showLyrics", cfg.showLyrics);
                 cfg.wordHighlight = ConfigJson.getBool(obj, "wordHighlight", cfg.wordHighlight);
                 cfg.hideWhenPaused = ConfigJson.getBool(obj, "hideWhenPaused", cfg.hideWhenPaused);
+                cfg.hideLyricsInDungeons = ConfigJson.getBool(obj, "hideLyricsInDungeons", cfg.hideLyricsInDungeons);
                 cfg.smoothScroll = ConfigJson.getBool(obj, "smoothScroll", cfg.smoothScroll);
                 cfg.wordTimedLyrics = ConfigJson.getBool(obj, "wordTimedLyrics", cfg.wordTimedLyrics);
                 cfg.alwaysShowControls = ConfigJson.getBool(obj, "alwaysShowControls", cfg.alwaysShowControls);
@@ -99,6 +102,7 @@ public final class SpotifyHudConfig {
             obj.addProperty("wordHighlight", wordHighlight);
             obj.addProperty("hideWhenPaused", hideWhenPaused);
             obj.addProperty("smoothScroll", smoothScroll);
+            obj.addProperty("hideLyricsInDungeons", hideLyricsInDungeons);
             obj.addProperty("wordTimedLyrics", wordTimedLyrics);
             obj.addProperty("alwaysShowControls", alwaysShowControls);
             obj.addProperty("displayCensor", displayCensor.name());
@@ -124,6 +128,13 @@ public final class SpotifyHudConfig {
     public boolean isHideWhenPaused() { return hideWhenPaused; }
 
     public void setHideWhenPaused(boolean hideWhenPaused) { this.hideWhenPaused = hideWhenPaused; }
+
+    public boolean isHideLyricsInDungeons() { return hideLyricsInDungeons; }
+
+    public void setHideLyricsInDungeons(boolean hide) { this.hideLyricsInDungeons = hide; }
+
+    /** Whether no lyric line may show right now: the switch is on and this is a dungeon, boss included. */
+    public boolean lyricsHiddenNow() { return hideLyricsInDungeons && com.killer560.hub.secrets.DungeonState.isInDungeon(); }
 
     public boolean isSmoothScroll() { return smoothScroll; }
 

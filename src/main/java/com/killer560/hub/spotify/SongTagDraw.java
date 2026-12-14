@@ -77,6 +77,7 @@ public final class SongTagDraw {
     public static Component lyricFor(Entity entity) {
         Minecraft mc = Minecraft.getInstance();
         if (entity != mc.player) return null;
+        if (SpotifyHudConfig.getInstance().lyricsHiddenNow()) return null;
         if (!SongShareConfig.getInstance().isLyricsOverHead()) {
             whyNoLyric("not drawn, My Lyrics In F5 is off");
             return null;

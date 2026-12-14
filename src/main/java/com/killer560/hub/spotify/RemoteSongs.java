@@ -221,7 +221,7 @@ public final class RemoteSongs {
      */
     public static Component lyricFor(String name, UUID entityId) {
         Entry e = live(name, entityId);
-        if (e == null || e.words.isEmpty()) return null;
+        if (e == null || e.words.isEmpty() || SpotifyHudConfig.getInstance().lyricsHiddenNow()) return null;
         long t = e.intoMs + (System.currentTimeMillis() - e.atMs);
         int lastStart = e.wordMs == null ? 0 : e.wordMs[e.wordMs.length - 1];
         if (t > lastStart + LINE_LINGER_MS) return null;
