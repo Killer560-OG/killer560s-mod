@@ -434,53 +434,68 @@ java {
 // and rewrites the whole jar at deflate level 9. 32-bit x86 (win32-x86, linux-x86) goes too: JDK 25 removed the x86
 // port (JEP 503) and the mod requires Java 25. Windows, macOS and Linux x86-64/aarch64 stay, plus linux-arm (JDK 25
 // still has a 32-bit ARM port). This was release-only until 2026-11-04 and cut ~1.25 MB from every jar.
-if (!(findProperty('noJarTrim') ?: 'false').toBoolean()) {
-	def keepNativeDirs = ['win32-x86-64', 'win32-aarch64', 'darwin-x86-64', 'darwin-aarch64',
-			'linux-x86-64', 'linux-arm', 'linux-aarch64'] as Set
-	tasks.named('jar') {
-		doLast {
-			def outFile = archiveFile.get().asFile
-			def tmp = new File(outFile.parentFile, outFile.name + ".trim")
-			def dropped = 0
-			new java.util.zip.ZipFile(outFile).withCloseable { zin ->
-				new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
-					zout.setLevel(9)
-					zin.entries().each { e ->
-						byte[] data = zin.getInputStream(e).bytes
-						if (!e.isDirectory() && e.name ==~ /META-INF\/jars\/jna-[^\/]+\.jar/) {
-							def bos = new ByteArrayOutputStream()
-							new java.util.zip.ZipInputStream(new ByteArrayInputStream(data)).withCloseable { jin ->
-								new java.util.zip.ZipOutputStream(bos).withCloseable { jout ->
-									jout.setLevel(9)
-									def je
-									while ((je = jin.nextEntry) != null) {
-										// com/sun/jna/<platform>/ directories have a dash; the Java packages do not
-										def m = je.name =~ /^com\/sun\/jna\/([^\/]*-[^\/]*)\/.*$/
-										if (m.matches() && !keepNativeDirs.contains(m.group(1))) {
-											dropped++
-											continue
-										}
-										def ne = new java.util.zip.ZipEntry(je.name)
-										ne.time = je.time
-										jout.putNextEntry(ne)
-										jin.transferTo(jout)
-										jout.closeEntry()
+// The same pass stamps "firmament:hide_from_modlist" into every nested jar's fabric.mod.json (privacy/FirmamentGuard
+// refuses to start beside Firmament without it); -PnoJarTrim keeps the natives and the default compression.
+def jarTrim = !(findProperty('noJarTrim') ?: 'false').toBoolean()
+def keepNativeDirs = ['win32-x86-64', 'win32-aarch64', 'darwin-x86-64', 'darwin-aarch64',
+		'linux-x86-64', 'linux-arm', 'linux-aarch64'] as Set
+tasks.named('jar') {
+	doLast {
+		def outFile = archiveFile.get().asFile
+		def tmp = new File(outFile.parentFile, outFile.name + ".trim")
+		def dropped = 0
+		def tagged = 0
+		new java.util.zip.ZipFile(outFile).withCloseable { zin ->
+			new java.util.zip.ZipOutputStream(new FileOutputStream(tmp)).withCloseable { zout ->
+				zout.setLevel(jarTrim ? 9 : java.util.zip.Deflater.DEFAULT_COMPRESSION)
+				zin.entries().each { e ->
+					byte[] data = zin.getInputStream(e).bytes
+					if (!e.isDirectory() && e.name ==~ /META-INF\/jars\/[^\/]+\.jar/) {
+						def jna = jarTrim && e.name ==~ /META-INF\/jars\/jna-[^\/]+\.jar/
+						def hasMeta = false
+						def bos = new ByteArrayOutputStream()
+						new java.util.zip.ZipInputStream(new ByteArrayInputStream(data)).withCloseable { jin ->
+							new java.util.zip.ZipOutputStream(bos).withCloseable { jout ->
+								jout.setLevel(jarTrim ? 9 : java.util.zip.Deflater.DEFAULT_COMPRESSION)
+								def je
+								while ((je = jin.nextEntry) != null) {
+									// com/sun/jna/<platform>/ directories have a dash; the Java packages do not
+									def m = je.name =~ /^com\/sun\/jna\/([^\/]*-[^\/]*)\/.*$/
+									if (jna && m.matches() && !keepNativeDirs.contains(m.group(1))) {
+										dropped++
+										continue
 									}
+									def ne = new java.util.zip.ZipEntry(je.name)
+									ne.time = je.time
+									jout.putNextEntry(ne)
+									if (je.name == 'fabric.mod.json') {
+										def meta = new groovy.json.JsonSlurper().parse(jin.readAllBytes())
+										meta.custom = (meta.custom ?: [:]) + ['firmament:hide_from_modlist': true]
+										jout.write(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(meta)).getBytes('UTF-8'))
+										hasMeta = true
+									} else {
+										jin.transferTo(jout)
+									}
+									jout.closeEntry()
 								}
 							}
-							data = bos.toByteArray()
 						}
-						def ne = new java.util.zip.ZipEntry(e.name)
-						ne.time = e.time
-						zout.putNextEntry(ne)
-						zout.write(data)
-						zout.closeEntry()
+						if (!hasMeta) {
+							throw new GradleException("${e.name} has no fabric.mod.json to tag")
+						}
+						tagged++
+						data = bos.toByteArray()
 					}
+					def ne = new java.util.zip.ZipEntry(e.name)
+					ne.time = e.time
+					zout.putNextEntry(ne)
+					zout.write(data)
+					zout.closeEntry()
 				}
 			}
-			java.nio.file.Files.move(tmp.toPath(), outFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-			logger.lifecycle("Jar size trim: dropped ${dropped} JNA entries, jar rewritten at deflate level 9")
 		}
+		java.nio.file.Files.move(tmp.toPath(), outFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+		logger.lifecycle("Jar rewrite: dropped ${dropped} JNA entries, tagged ${tagged} nested jars")
 	}
 }
 

@@ -1,7 +1,6 @@
 package com.killer560.hub;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.compat.ModCompatibility;
 import com.killer560.hub.modules.Modules;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModLog;
@@ -37,7 +36,7 @@ public final class ModBoot implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         com.killer560.hub.util.BootTimer.begin();
-        ModCompatibility.refuseIfFirmamentPresent();
+        com.killer560.hub.privacy.FirmamentGuard.check();
         // Some Java builds abort the game when they hand idle memory back to the system.
         if (com.killer560.hub.crashreport.HeapShrinkGuard.apply()) {
             LOGGER.info("This Java can crash while shrinking its memory; that shrinking is now off");

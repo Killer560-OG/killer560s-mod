@@ -36,7 +36,8 @@
      "Resetting the Fairy Soul log now restarts the guide, so Auto Fairy Souls no longer says Done while souls are left.",
      "Dungeon Map themes are now four map color sets plus Custom, covering rooms, doors, text, background and border. Custom schemes can change each of those.",
      "Auto Routes always plans saved path warps for your own etherwarp range; the Replan For My Range setting is gone.",
-     "Edit Positions boxes for Chest Value, Trade Total, Craft Cost, the Chocolate Factory info line, Accessory Advisor, Milestone, Insta Clear Warning, Blink and Kick Rejoin Timer now match what is drawn inside them, and element names are no longer cut off when there is room."
+     "Edit Positions boxes for Chest Value, Trade Total, Craft Cost, the Chocolate Factory info line, Accessory Advisor, Milestone, Insta Clear Warning, Blink and Kick Rejoin Timer now match what is drawn inside them, and element names are no longer cut off when there is room.",
+     "The mod can now run alongside another client mod it used to refuse to start with, and stays out of the mod list that mod sends to servers. A version of that mod whose list cannot be checked still stops the game from starting."
     ]
    }
   ]

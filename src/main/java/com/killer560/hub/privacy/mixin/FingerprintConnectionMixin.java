@@ -1,6 +1,7 @@
 package com.killer560.hub.privacy.mixin;
 
 import com.killer560.hub.privacy.Fingerprint;
+import com.killer560.hub.privacy.FirmamentGuard;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
@@ -16,6 +17,15 @@ public abstract class FingerprintConnectionMixin {
 
     @Shadow
     private void sendPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush) {
+    }
+
+    /** FirmamentGuard's backstop; FirmamentGuard.check finds it by name. */
+    @Inject(method = "sendPacket", at = @At("HEAD"), cancellable = true)
+    private void killer560smod$hideFromFirmament(Packet<?> packet, ChannelFutureListener listener, boolean flush,
+                                                 CallbackInfo ci) {
+        if (FirmamentGuard.drop(packet)) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "sendPacket", at = @At("HEAD"), cancellable = true)
