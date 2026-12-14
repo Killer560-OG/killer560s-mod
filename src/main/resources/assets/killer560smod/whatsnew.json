@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-14",
+  "summary": "Terminal Aura's Delay and Leap Delay Time are now sliders.",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Terminal Aura's Delay and Leap Delay Time are now sliders."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-13",
   "summary": "Text fixes: the docs name Minecraft 26.3 and 26.2, five hove",
   "sections": [

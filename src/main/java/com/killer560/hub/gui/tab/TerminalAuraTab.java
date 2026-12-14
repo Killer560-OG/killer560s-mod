@@ -45,11 +45,8 @@ public class TerminalAuraTab extends BaseTab {
         // Range is a slider, 0.5 to 4.5. The label turns red past TerminalAuraConfig.SAFE_RANGE: 3.0 is the largest range
         // the GrimAC harness measured without a Reach violation, because a terminal is an armor stand (tighter limit than a block's 4.5).
         widgets.add(rangeSlider(contentX, y, halfW, cfg));
-        widgets.add(SettingsButtonWidget.cycling(delayText(cfg), (btn, dir) -> {
-                    cfg.setDelayMs((int) SettingsButtonWidget.step(cfg.getDelayMs(), 50, 0, TerminalAuraConfig.MAX_DELAY_MS, dir));
-                    cfg.save();
-                    btn.setMessage(delayText(cfg));
-                }).bounds(contentX + halfW + GAP, y, Math.max(1, contentWidth - halfW - GAP), ROW).build());
+        widgets.add(valueSlider(contentX + halfW + GAP, y, Math.max(1, contentWidth - halfW - GAP), "Delay", " ms",
+                0, TerminalAuraConfig.MAX_DELAY_MS, 50, 0, cfg::getDelayMs, v -> cfg.setDelayMs((int) Math.round(v)), cfg::save));
         y += ROW + GAP;
 
         widgets.add(onOffButton("Ground Only", cfg::isGroundOnly, cfg::setGroundOnly, cfg::save,
@@ -73,11 +70,8 @@ public class TerminalAuraTab extends BaseTab {
         y += ROW + GAP;
 
         if (cfg.isLeapDelayEnabled()) {
-            widgets.add(SettingsButtonWidget.cycling(leapDelayText(cfg), (btn, dir) -> {
-                        cfg.setLeapDelaySeconds(SettingsButtonWidget.step(cfg.getLeapDelaySeconds(), 0.1, 0.1, 5.0, dir));
-                        cfg.save();
-                        btn.setMessage(leapDelayText(cfg));
-                    }).bounds(contentX, y, halfW, ROW).build());
+            widgets.add(valueSlider(contentX, y, halfW, "Leap Delay Time", " s", 0.1, 5.0, 0.1, 1,
+                    cfg::getLeapDelaySeconds, v -> cfg.setLeapDelaySeconds(Math.round(v * 10) / 10.0), cfg::save));
             y += ROW + GAP;
         }
 
@@ -150,13 +144,5 @@ public class TerminalAuraTab extends BaseTab {
     private static Component rangeLabel(double range) {
         String colour = range > TerminalAuraConfig.SAFE_RANGE ? "§c" : "";
         return Component.literal(String.format(Locale.US, "Range: %s%.2f", colour, range));
-    }
-
-    private static Component delayText(TerminalAuraConfig cfg) {
-        return Component.literal("Delay: " + cfg.getDelayMs() + " ms");
-    }
-
-    private static Component leapDelayText(TerminalAuraConfig cfg) {
-        return Component.literal(String.format(Locale.US, "Leap Delay Time: %.1f s", cfg.getLeapDelaySeconds()));
     }
 }
