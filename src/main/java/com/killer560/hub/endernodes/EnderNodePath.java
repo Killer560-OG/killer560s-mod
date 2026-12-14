@@ -17,7 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Ender Nodes' Path Line (cheat build, endernode-path-1128): a walkable way from the player to the nearest found node,
+ * Ender Nodes' Path Line (endernode-path-1128): a walkable way from the player to the nearest found node,
  * drawn on the ground. Drawing only: nothing here moves the player.
  * <p>
  * A search starts on the client thread with a snapshot of the blocks in the box around the player and the node (one byte

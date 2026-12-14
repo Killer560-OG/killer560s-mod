@@ -17,14 +17,14 @@ public class EnderNodesTab extends IslandFeatureTab {
         r.cycle("Box Style", "style", STYLES.length, i -> STYLES[i]);
         r.slider("Fill Opacity", "fillOpacity", "%");
         r.autoColor("Box Color", "color", () -> EnderNodes.color("color"));
+        r.toggle("Tracer Lines", "tracers");
+        r.slider("Tracer Count", "tracerCount", v -> v == 1 ? "1 node" : v + " nodes");
+        r.toggle("Path Line", "path");
+        r.autoColor("Path Color", "pathColor", () -> EnderNodes.color("pathColor"));
         r.toggle("Debug Messages", "debug");
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             r.header("Cheat", true);
             r.toggle("Through Walls", "throughWalls");
-            r.toggle("Tracer Lines", "tracers");
-            r.slider("Tracer Count", "tracerCount", v -> v == 1 ? "1 node" : v + " nodes");
-            r.toggle("Path Line", "path");
-            r.autoColor("Path Color", "pathColor", () -> EnderNodes.color("pathColor"));
         }
     }
 }

@@ -8,7 +8,8 @@
     "blurb": "Changes in this update.",
     "items": [
      "Terminal Aura's Delay and Leap Delay Time are now sliders.",
-     "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam."
+     "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
+     "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away."
     ]
    }
   ]
