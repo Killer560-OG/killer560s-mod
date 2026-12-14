@@ -133,6 +133,9 @@ public final class AutoI4Feature {
         final float targetPitch;
         final long startedAtMs;
         final long durationMs;
+        /** Aim Shake: how far past the turn the camera swings (yaw) and how much it arcs (pitch), gone again by its end. */
+        float swingYaw;
+        float swingPitch;
         /** Aimed clicks sent for this shot so far; while above zero the shot waits for its arrow (see {@link #fire}). */
         int aimedClicks;
         /** Arrow entity ids the client had when the first aimed click went out: an arrow not in here is a new one. */
@@ -153,6 +156,29 @@ public final class AutoI4Feature {
     }
 
     private AutoI4Feature() {
+    }
+
+    // Aim Shake: a slow two-wave sway (degrees at 100%) on top of every look, random phases per attempt; small enough that
+    // the aim point (also moved up to these blocks inside its target) keeps the arrows on their targets.
+    private static final double SWAY_DEG = 0.15, SHAKE_X = 0.1, SHAKE_Y = 0.12;
+    private static final double[] swayPhase = new double[4];
+    private static float lastSwayYaw = 0f, lastSwayPitch = 0f;
+
+    private static double shake() {
+        return I4SensorsConfig.getInstance().getAimShakePercent() / 100.0;
+    }
+
+    private static void rollSway() {
+        for (int k = 0; k < swayPhase.length; k++) {
+            swayPhase[k] = Math.random() * Math.PI * 2;
+        }
+    }
+
+    /** {yaw, pitch} sway at {@code now}. */
+    private static float sway(long now, boolean pitch) {
+        double t = now / 1000.0, a = SWAY_DEG * shake();
+        int k = pitch ? 2 : 0;
+        return (float) (a * (0.6 * Math.sin(t * 4.4 + swayPhase[k]) + 0.4 * Math.sin(t * 11.9 + swayPhase[k + 1])));
     }
 
     public static void register() {
@@ -475,6 +501,7 @@ public final class AutoI4Feature {
         completed = false;
         completedByQuiet = false;
         quietTicks = 0;
+        rollSway();
         shotQueue.clear();
         currentShot = null;
         abilityPending = false;
@@ -621,6 +648,10 @@ public final class AutoI4Feature {
             double offset = (0.9 + Math.random() * 0.2) * (Math.random() < 0.5 ? -1.0 : 1.0);
             aim = aim.add(0.0, offset, 0.0);
         }
+        double shake = shake();
+        if (shake > 0) {
+            aim = aim.add((Math.random() * 2 - 1) * SHAKE_X * shake, (Math.random() * 2 - 1) * SHAKE_Y * shake, 0.0);
+        }
         Vec3 eye = player.getEyePosition();
         Vec3 diff = aim.subtract(eye);
         double horizontal = Math.sqrt(diff.x * diff.x + diff.z * diff.z);
@@ -634,21 +665,40 @@ public final class AutoI4Feature {
         boolean alreadyAimed = Math.abs(targetYaw - currentYaw) <= ALREADY_AIMED_TOLERANCE_DEG
                 && Math.abs(targetPitch - currentPitch) <= ALREADY_AIMED_TOLERANCE_DEG;
         long duration = cfg.isAutoI4Rotate() && !alreadyAimed ? cfg.getAutoI4RotationTimeMs() : 0L;
+        duration = Math.round(duration * (1 + (Math.random() * 2 - 1) * 0.3 * shake));
         currentShot = new Shot(target, prediction, aim, currentYaw, currentPitch, targetYaw, targetPitch, duration);
+        currentShot.swingYaw = (float) ((targetYaw - currentYaw) * 0.08 * shake * (0.4 + Math.random() * 0.6));
+        currentShot.swingPitch = (float) ((Math.random() * 2 - 1) * 0.8 * shake);
     }
 
     /** Rotate mode's camera turn - every render frame so it is as smooth as real mouse look. Sends nothing. */
     private static void frame() {
         Minecraft client = Minecraft.getInstance();
         Shot shot = currentShot;
-        if (!wasRunning || completed || client.player == null || shot == null
-                || !I4SensorsConfig.getInstance().isAutoI4Rotate()) {
+        if (!wasRunning || completed || client.player == null || !I4SensorsConfig.getInstance().isAutoI4Rotate()) {
             return;
         }
-        double progress = progress(shot, System.currentTimeMillis());
+        long now = System.currentTimeMillis();
+        float sy = sway(now, false), sp = sway(now, true);
+        if (shot == null) {
+            // Between shots the look is his: only the sway's change is added, so it never freezes and never fights his mouse.
+            if (shake() > 0 && !com.killer560.hub.util.ModScreens.blocksAutomation(client)
+                    && client.player.getMainHandItem().is(Items.BOW)) {
+                client.player.setYRot(client.player.getYRot() + sy - lastSwayYaw);
+                client.player.setXRot(Mth.clamp(client.player.getXRot() + sp - lastSwayPitch, -90f, 90f));
+            }
+            lastSwayYaw = sy;
+            lastSwayPitch = sp;
+            return;
+        }
+        double progress = progress(shot, now);
         float eased = (float) easeInOutCubic(progress);
-        client.player.setYRot(shot.startYaw + (shot.targetYaw - shot.startYaw) * eased);
-        client.player.setXRot(shot.startPitch + (shot.targetPitch - shot.startPitch) * eased);
+        float swing = (float) Math.sin(Math.PI * progress * progress);
+        client.player.setYRot(shot.startYaw + (shot.targetYaw - shot.startYaw) * eased + shot.swingYaw * swing + sy * eased);
+        client.player.setXRot(Mth.clamp(shot.startPitch + (shot.targetPitch - shot.startPitch) * eased + shot.swingPitch * swing
+                + sp * eased, -90f, 90f));
+        lastSwayYaw = sy;
+        lastSwayPitch = sp;
     }
 
     private static double progress(Shot shot, long now) {
@@ -704,8 +754,8 @@ public final class AutoI4Feature {
         nextClickAtMs = Math.max(nextClickAtMs, now - 50L) + Math.round(1000.0 / cps);
         if (shot != null && settled) {
             if (cfg.isAutoI4Rotate()) {
-                player.setYRot(shot.targetYaw);
-                player.setXRot(shot.targetPitch);
+                player.setYRot(shot.targetYaw + sway(now, false));
+                player.setXRot(Mth.clamp(shot.targetPitch + sway(now, true), -90f, 90f));
                 // A block click unpaired on the server gets vanilla's block half first (util/RightClick).
                 com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
                 markAimed(client, shot);

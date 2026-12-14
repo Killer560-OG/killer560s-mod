@@ -105,6 +105,8 @@ public final class I4SensorsConfig {
     private int maskOrderIndex = 0;
     // Shot accuracy percent: the chance a shot is aimed a little too low or high and misses. 100 = exact.
     private int shotAccuracyPercent = 100;
+    // Hand-like aim motion, 0-100: 0 is the exact, still aim.
+    private int aimShakePercent = 40;
     // Shot delay range in ms picked per i4 start; the Terminator's cooldown swallows shots closer than ~180 ms.
     // Old cpsMin/cpsMax keys convert on load.
     public static final int MIN_DELAY = 67;
@@ -160,6 +162,7 @@ public final class I4SensorsConfig {
         cfg.autoMask = ConfigJson.getBool(obj, "autoMask", false);
         cfg.setMaskOrderIndex(readMaskOrderIndex(obj));
         cfg.setShotAccuracyPercent(ConfigJson.getInt(obj, "shotAccuracyPercent", 100));
+        cfg.setAimShakePercent(ConfigJson.getInt(obj, "aimShakePercent", 40));
         cfg.setDelayRange(RateMs.read(obj, "delayMin", "cpsMax", 167), RateMs.read(obj, "delayMax", "cpsMin", 250));
         instance = cfg;
     }
@@ -196,6 +199,7 @@ public final class I4SensorsConfig {
         obj.addProperty("maskOrderIndex", maskOrderIndex);
         obj.addProperty("maskOrderVersion", MASK_ORDER_VERSION);
         obj.addProperty("shotAccuracyPercent", shotAccuracyPercent);
+        obj.addProperty("aimShakePercent", aimShakePercent);
         obj.addProperty("delayMin", delayMin);
         obj.addProperty("delayMax", delayMax);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -223,6 +227,14 @@ public final class I4SensorsConfig {
 
     public void setShotAccuracyPercent(int percent) {
         this.shotAccuracyPercent = Math.max(0, Math.min(100, percent));
+    }
+
+    public int getAimShakePercent() {
+        return aimShakePercent;
+    }
+
+    public void setAimShakePercent(int percent) {
+        this.aimShakePercent = Math.max(0, Math.min(100, percent));
     }
 
     public boolean isSolverEnabled() {

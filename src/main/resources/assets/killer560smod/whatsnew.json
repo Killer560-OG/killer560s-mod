@@ -31,7 +31,8 @@
      "The Livid color is now only used once your blindness is over and the Livids are moving, so the party message, highlight and Auto Livid no longer act on the early ceiling color.",
      "Auto Livid now walks to mid even when the arena is still loading at the start, attacks Livid from range as Mage with the beam, and has a new Kill Only As Mage switch.",
      "An iced mob now shows its iced box instead of the other highlight boxes or glow on it, and iced Livid and minibosses are boxed too.",
-     "The Image Preview feature (hovering a picture link in chat) has been removed. The GIF Player still shows still pictures."
+     "The Image Preview feature (hovering a picture link in chat) has been removed. The GIF Player still shows still pictures.",
+     "Auto i4: new Aim Shake slider (40% by default) gives the aim hand-like motion, a varied spot inside each target, turns that swing past and settle, and a gentle sway between shots; every shot still lands, 0% is the old exact aim"
     ]
    }
   ]

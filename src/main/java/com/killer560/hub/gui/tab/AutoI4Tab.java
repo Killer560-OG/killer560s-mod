@@ -11,7 +11,7 @@ import java.util.List;
 
 /** Auto i4 - the cheat half of Sharp Shooter (i4), split out of {@link I4SensorsTab} on 2026-12-02 (killer560:
  *  "split the I4 solver and the auto I4 cheat related things into two different tabs"): Auto i4 (Mode, Weapon,
- *  Rotation Time, Predictions, Prefire Lead, Auto Swap To Bow, Terror Aim, Delay, Shot Accuracy, Auto Mask + Order)
+ *  Rotation Time, Predictions, Prefire Lead, Auto Swap To Bow, Terror Aim, Delay, Shot Accuracy, Aim Shake, Auto Mask + Order)
  *  and I4 Leap. Cheat build only; same config files and keys as before the split. See
  *  {@link com.killer560.hub.i4sensors.AutoI4Feature}. */
 public class AutoI4Tab extends BaseTab {
@@ -136,6 +136,21 @@ public class AutoI4Tab extends BaseTab {
             });
             y += 22;
 
+            widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18,
+                    Component.literal(shakeLabel(cfg)), cfg.getAimShakePercent() / 100.0) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(Component.literal(shakeLabel(cfg)));
+                }
+
+                @Override
+                protected void applyValue() {
+                    cfg.setAimShakePercent((int) Math.round(this.value * 100));
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+            y += 22;
+
             widgets.add(onOffButton("Auto Mask", cfg::isAutoMask, cfg::setAutoMask, cfg::save, requestRebuild,
                     cfg.isAutoMask() ? col2aX : contentX, y, cfg.isAutoMask() ? col2W : contentWidth, 18));
             if (cfg.isAutoMask()) {
@@ -157,6 +172,10 @@ public class AutoI4Tab extends BaseTab {
 
     private static String accuracyLabel(I4SensorsConfig cfg) {
         return "Shot Accuracy: " + cfg.getShotAccuracyPercent() + "%";
+    }
+
+    private static String shakeLabel(I4SensorsConfig cfg) {
+        return "Aim Shake: " + cfg.getAimShakePercent() + "%";
     }
 
     private static String prefireLeadLabel(I4SensorsConfig cfg) {
