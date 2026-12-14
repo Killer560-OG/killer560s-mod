@@ -1,5 +1,6 @@
 package com.killer560.hub.secrettrigger;
 
+import com.killer560.hub.secrets.SecretTypes;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
 import com.killer560.hub.util.ConfigJson;
@@ -23,6 +24,8 @@ public final class SecretTriggerbotConfig {
     private boolean swapEnabled = false;
     private int swapSlot = 1;
     private boolean swapBack = false;
+    /** Boss levers are off by default: it stood down in boss before the choice existed. */
+    public final SecretTypes types = new SecretTypes(false);
 
     private SecretTriggerbotConfig() {
     }
@@ -44,6 +47,7 @@ public final class SecretTriggerbotConfig {
             cfg.swapEnabled = ConfigJson.getBool(obj, "swapEnabled", cfg.swapEnabled);
             cfg.setSwapSlot(ConfigJson.getInt(obj, "swapSlot", cfg.swapSlot));
             cfg.swapBack = ConfigJson.getBool(obj, "swapBack", cfg.swapBack);
+            cfg.types.load(obj);
         }
         instance = cfg;
     }
@@ -56,6 +60,7 @@ public final class SecretTriggerbotConfig {
         obj.addProperty("swapEnabled", swapEnabled);
         obj.addProperty("swapSlot", swapSlot);
         obj.addProperty("swapBack", swapBack);
+        types.save(obj);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 

@@ -4,6 +4,7 @@ import com.killer560.hub.cheatutils.CheatUtilsConfig;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.leveraura.LeverAuraConfig;
+import com.killer560.hub.secrets.SecretTypes;
 import com.killer560.hub.secrettrigger.SecretTriggerbotConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 
@@ -123,6 +124,7 @@ public class SecretAuraTab extends BaseTab {
         if (!t.isEnabled() && !isSearchScan()) {
             return;
         }
+        typeRows(w, x, y, "Trigger ", t.types, t::save);
         slider(w, x, y[0], half, () -> "Delay: " + t.getDelayMs() + " ms",
                 norm(t.getDelayMs(), 0, SecretTriggerbotConfig.MAX_DELAY_MS),
                 v -> t.setDelayMs(denorm50(v, SecretTriggerbotConfig.MAX_DELAY_MS)), t::save);
@@ -139,6 +141,15 @@ public class SecretAuraTab extends BaseTab {
         }
         w.add(com.killer560.hub.gui.ModuleKeybinds.row(com.killer560.hub.gui.ModuleKeybinds.SECRET_TRIGGERBOT_ID, x, y[0], width));
         y[0] += 24;
+    }
+
+    /** One switch per secret type, levers split into rooms and boss. */
+    static void typeRows(List<AbstractWidget> w, int x, int[] y, String prefix, SecretTypes t, Runnable save) {
+        toggle(w, x, y, prefix + "Chests", () -> t.chests, v -> t.chests = v, null, save);
+        toggle(w, x, y, prefix + "Wither Essence", () -> t.essence, v -> t.essence = v, null, save);
+        toggle(w, x, y, prefix + "Redstone Key", () -> t.redstoneKey, v -> t.redstoneKey = v, null, save);
+        toggle(w, x, y, prefix + "Levers In Rooms", () -> t.leversInRooms, v -> t.leversInRooms = v, null, save);
+        toggle(w, x, y, prefix + "Levers In Boss", () -> t.leversInBoss, v -> t.leversInBoss = v, null, save);
     }
 
     private static double norm(int value, int min, int max) {

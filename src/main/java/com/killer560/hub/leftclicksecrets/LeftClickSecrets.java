@@ -1,5 +1,6 @@
 package com.killer560.hub.leftclicksecrets;
 
+import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.dungeonbreaker.BreakerGuard;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ModLog;
@@ -13,7 +14,7 @@ import org.slf4j.Logger;
 
 /**
  * Left Click Opens Secrets (cheat build only, off by default). In a dungeon, the player's own left click on a secret block
- * ({@link BreakerGuard#isSecretBlock}) is one vanilla right click on that block instead, whatever is in his hand: vanilla's
+ * ({@link BreakerGuard#isSecretBlock}, of a type switched on in {@link com.killer560.hub.secrets.SecretTypes}) is one vanilla right click on that block instead, whatever is in his hand: vanilla's
  * attack never runs, and {@code MultiPlayerGameMode.useItemOn} sends the block use the way a right click does
  * ({@code startPrediction}, his own look, no turn, no hotbar change). One use per press: the held button
  * ({@code continueAttack}) neither digs nor clicks again while the crosshair stays on the secret. Only the attack key's
@@ -37,7 +38,8 @@ public final class LeftClickSecrets {
                 || hit.getType() != HitResult.Type.BLOCK) {
             return null;
         }
-        return BreakerGuard.isSecretBlock(mc.level, hit.getBlockPos()) ? hit : null;
+        return BreakerGuard.isSecretBlock(mc.level, hit.getBlockPos()) && LeftClickSecretsConfig.getInstance().types
+                .allows(mc.level, hit.getBlockPos(), DungeonModel.isInBoss()) ? hit : null;
     }
 
     /** HEAD of {@code Minecraft.startAttack}. True: the click was turned into a use and vanilla's attack must not run. */

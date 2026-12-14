@@ -25,6 +25,9 @@ public class LeftClickSecretsTab extends BaseTab {
         LeftClickSecretsConfig cfg = LeftClickSecretsConfig.getInstance();
         w.add(onOffButton("Left Click Opens Secrets", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, contentY, contentWidth, 20));
+        if (cfg.isEnabled() || isSearchScan()) {
+            SecretAuraTab.typeRows(w, contentX, new int[]{contentY + 24}, "", cfg.types, cfg::save);
+        }
         return w;
     }
 }

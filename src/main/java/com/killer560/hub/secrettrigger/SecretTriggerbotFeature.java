@@ -7,20 +7,17 @@ import com.killer560.hub.cheatutils.SecretAuraFeature;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
-import com.killer560.hub.secrets.SecretsFeature;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
-import net.minecraft.world.level.block.entity.SkullBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -29,7 +26,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import com.killer560.hub.compat.McCompat;
 
 /**
@@ -37,7 +33,8 @@ import com.killer560.hub.compat.McCompat;
  * delay, optionally swap to a hotbar slot, click that exact hit once, optionally swap back.
  * <ul>
  * <li>Secret = chest / trapped chest / lever / Wither Essence or Redstone Key skull.
- * <li>Never while a screen is open or in boss; Water Board skipped entirely, Three Weirdos and Tic Tac Toe levers too
+ * <li>Each type has its own switch. Never while a screen is open; in boss only the P3 levers, and only with Levers In
+ * Boss on. Water Board skipped entirely, Three Weirdos and Tic Tac Toe levers too
  * ({@link SecretAuraFeature}'s room rules).
  * <li>Each position is clicked at most once per world; secrets {@link SecretAuraFeature} marked done are never
  * clicked, and a confirmed loot (by anyone) is shared back to it.
@@ -46,8 +43,6 @@ import com.killer560.hub.compat.McCompat;
  */
 public final class SecretTriggerbotFeature {
 
-    /** Same skin id as {@code dungeonalerts.SecretSound}. */
-    private static final UUID REDSTONE_KEY_ID = UUID.fromString("fed95410-aba1-39df-9b95-1d4f361eb66e");
     private static final Set<String> SKIP_ROOMS = Set.of("Water Board", "Three Weirdos");
     private static final Set<String> NO_LEVER_ROOMS = Set.of("Tic Tac Toe");
     private static final long CHEST_GUI_CONFIRM_MS = 2000;
@@ -110,16 +105,17 @@ public final class SecretTriggerbotFeature {
         updateDone(client, now);
 
         String gate = null;
+        boolean inBoss = DungeonModel.isInBoss();
         if (!CheatUtils.isOnDungeonServer(client)) {
             gate = "not on hypixel/p3sim";
         } else if (!DungeonState.isInDungeon()) {
             gate = "not in dungeon";
         } else if (com.killer560.hub.util.ActionGate.containerScreenOpen(client)) {
             gate = "a container screen is open";
-        } else if (DungeonModel.isInBoss()) {
+        } else if (inBoss && !cfg.types.leversInBoss) {
             gate = "in boss";
         }
-        RoomEntry room = gate == null ? DungeonModel.currentRoomEntry() : null;
+        RoomEntry room = gate == null && !inBoss ? DungeonModel.currentRoomEntry() : null;
         String roomName = room == null ? null : room.name;
         if (gate == null && roomName != null && SKIP_ROOMS.contains(roomName)) {
             gate = "skipped room " + roomName;
@@ -144,14 +140,15 @@ public final class SecretTriggerbotFeature {
             BlockHitResult hit = crosshairBlock(client);
             if (hit == null) return;
             BlockPos pos = hit.getBlockPos();
-            if (isDone(pos) || !isSecret(client, pos, client.level.getBlockState(pos), roomName)) return;
+            if (isDone(pos) || !isSecret(client, pos, roomName, inBoss)) return;
             pendingPos = pos.immutable();
             triggerAtMs = now + cfg.getDelayMs();
         }
         if (now < triggerAtMs) return;
 
         BlockHitResult hit = crosshairBlock(client);
-        if (hit == null || !hit.getBlockPos().equals(pendingPos) || isDone(pendingPos)) {
+        if (hit == null || !hit.getBlockPos().equals(pendingPos) || isDone(pendingPos)
+                || !isSecret(client, pendingPos, roomName, inBoss)) {
             dropPending(cfg);
             return;
         }
@@ -206,28 +203,20 @@ public final class SecretTriggerbotFeature {
         }
     }
 
-    /** A chest, lever or essence/key skull, minus the room lever rules. */
-    private static boolean isSecret(Minecraft client, BlockPos pos, BlockState state, String roomName) {
-        Block block = state.getBlock();
-        if (isChest(block)) return true;
-        if (block == Blocks.LEVER) {
+    /** A secret of a type switched on, minus the room lever rules; in boss only a P3 lever still to be flicked. */
+    private static boolean isSecret(Minecraft client, BlockPos pos, String roomName, boolean inBoss) {
+        if (!SecretTriggerbotConfig.getInstance().types.allows(client.level, pos, inBoss)) return false;
+        BlockState state = client.level.getBlockState(pos);
+        boolean lever = state.getBlock() == Blocks.LEVER;
+        if (inBoss) return lever && SecretAuraFeature.isBossLeverClickable(client, pos, state);
+        if (lever) {
             // The S2 Lights levers belong to the Lights Device's own Triggerbot.
             if (DungeonState.isF7OrM7() && com.killer560.hub.dungeon.LightsLevers.has(pos)) return false;
             // Dummy levers are no secret.
             if (com.killer560.hub.secrets.DummyLevers.isDummy(pos)) return false;
             return roomName == null || !NO_LEVER_ROOMS.contains(roomName);
         }
-        if (block instanceof AbstractSkullBlock) {
-            return SecretsFeature.isWitherEssence(client.level, pos) || isRedstoneKey(client, pos);
-        }
-        return false;
-    }
-
-    private static boolean isRedstoneKey(Minecraft client, BlockPos pos) {
-        BlockEntity be = client.level.getBlockEntity(pos);
-        return be instanceof SkullBlockEntity skull && skull.getOwnerProfile() != null
-                && skull.getOwnerProfile().partialProfile() != null
-                && REDSTONE_KEY_ID.equals(skull.getOwnerProfile().partialProfile().id());
+        return true;
     }
 
     private static boolean isChest(Block block) { return block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST; }

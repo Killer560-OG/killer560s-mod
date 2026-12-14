@@ -1519,6 +1519,16 @@ final class SettingTooltipsData {
         d.put("secret aura/cooldown", "Cheat build: minimum time (0-2000 ms) between Secret Triggerbot clicks.");
         d.put("secret aura/swap to slot", "Cheat build: switches to the hotbar slot below before clicking a secret.");
         d.put("secret aura/swap slot", "Cheat build: hotbar slot (1-9) to switch to before clicking a secret.");
+        d.put("secret aura/trigger chests", "Cheat build: lets Secret Triggerbot click chests and trapped chests.");
+        d.put("left click opens secrets/chests", "Cheat build: a left click opens chests and trapped chests.");
+        d.put("secret aura/trigger wither essence", "Cheat build: lets Secret Triggerbot click Wither Essence skulls.");
+        d.put("left click opens secrets/wither essence", "Cheat build: a left click opens Wither Essence skulls.");
+        d.put("secret aura/trigger redstone key", "Cheat build: lets Secret Triggerbot click Redstone Key skulls.");
+        d.put("left click opens secrets/redstone key", "Cheat build: a left click opens Redstone Key skulls.");
+        d.put("secret aura/trigger levers in rooms", "Cheat build: lets Secret Triggerbot click levers in dungeon rooms.");
+        d.put("left click opens secrets/levers in rooms", "Cheat build: a left click opens levers in dungeon rooms.");
+        d.put("secret aura/trigger levers in boss", "Cheat build: lets Secret Triggerbot flip the F7/M7 P3 levers in the boss. Off: it does nothing in boss.");
+        d.put("left click opens secrets/levers in boss", "Cheat build: a left click on a lever in the boss flips it. Off: it mines as usual.");
         d.put("secret aura/swap back", "Cheat build: switches back to your previous hotbar slot after the click.");
         d.put("secret waypoints/style", "FILL is a solid box, OUTLINE is just the wireframe, FILL_OUTLINE is both.");
         d.put("full block/levers", "Cheat build: makes levers easier to click by enlarging their hitbox.");

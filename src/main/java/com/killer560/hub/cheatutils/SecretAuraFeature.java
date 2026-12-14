@@ -797,7 +797,7 @@ public final class SecretAuraFeature {
     }
 
     /** A boss block: P3 lever with a "Not Activated" stand above (the Lights levers never reach here). */
-    private static boolean isBossLeverClickable(Minecraft client, BlockPos pos, BlockState state) {
+    public static boolean isBossLeverClickable(Minecraft client, BlockPos pos, BlockState state) {
         // In Boss's own lever clicking owns every P3 lever while its P3 Levers option is on: never double-click them.
         if (com.killer560.hub.leveraura.LeverAuraFeature.owns(pos) || !com.killer560.hub.leveraura.LeverAuraFeature.isP3Lever(pos)) {
             return false;
