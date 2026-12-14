@@ -42,6 +42,9 @@ public final class SimBlazePuzzle {
     /** Most blocks between one blaze and the next one up. */
     private static final int MAX_SPACING = 5;
 
+    /** The layout's dice; the testkit seeds it. */
+    private static final java.util.Random RNG = new java.util.Random();
+
     /**
      * Where each blaze goes, indexed like {@link #HEALTHS}: a random clear side of the middle bar, else on it.
      * HP is shuffled against height so the kill order cannot be read off the column.
@@ -49,17 +52,16 @@ public final class SimBlazePuzzle {
     private static BlockPos[] layoutAround(ServerLevel level, BlockPos floorTop, int headroom) {
         int n = HEALTHS.length;
         int spacing = Math.max(1, Math.min(MAX_SPACING, (headroom - 3) / Math.max(1, n - 1)));
-        java.util.Random rng = new java.util.Random();
         List<Integer> heights = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             heights.add(1 + i * spacing);
         }
-        java.util.Collections.shuffle(heights, rng);
+        java.util.Collections.shuffle(heights, RNG);
         BlockPos[] out = new BlockPos[n];
         for (int i = 0; i < n; i++) {
             BlockPos column = floorTop.above(heights.get(i));
             List<BlockPos> sides = new ArrayList<>(java.util.Arrays.asList(SIDES));
-            java.util.Collections.shuffle(sides, rng);
+            java.util.Collections.shuffle(sides, RNG);
             BlockPos chosen = column;
             for (BlockPos side : sides) {
                 BlockPos at = column.offset(side);
