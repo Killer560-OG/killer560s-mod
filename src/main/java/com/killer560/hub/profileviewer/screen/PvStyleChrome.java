@@ -50,7 +50,8 @@ final class PvStyleChrome {
 
     /** The page overlays (pv_basic, pv_dung), drawn over pv_bg at the panel's corner. */
     static final Identifier NEU_BASIC = id("neu/pv_basic");
-    static final Identifier NEU_DUNG = id("neu/pv_dung");
+    static final Identifier NEU_DUNG = id("neu/pv_dung"), NEU_EXTRA = id("neu/pv_extra"),
+            NEU_SACKS = id("neu/pv_sacks");
     /** pv_invs.png and pv_elements' 20 x 20 selector cell (the selected one is the same cell turned over). */
     static final Identifier NEU_INVS = id("neu/pv_invs"), NEU_INV_TAB = id("neu/inv_tab"), NEU_INV_TAB_ON = id("neu/inv_tab_on"),
             NEU_PET_SEL = id("neu/pet_sel"), NEU_PETS = id("neu/pv_pets"),
@@ -60,8 +61,20 @@ final class PvStyleChrome {
             NEU_SIDE = id("neu/side"), NEU_SIDE_TOP_ON = id("neu/side_top_on"), NEU_SIDE_ON = id("neu/side_on");
     /** The boxes, {x, y, w, h} from the panel corner, measured off the two textures' painted areas. */
     static final int[] NEU_BASIC_MODEL = {23, 44, 81, 108};
-    static final int[] NEU_DUNG_LEVEL = {16, 16, 124, 55}, NEU_DUNG_STATS = {16, 76, 124, 57}, NEU_DUNG_CLASS = {16, 138, 124, 48},
-            NEU_DUNG_FLOORS = {154, 16, 124, 170}, NEU_DUNG_CLASSES = {292, 16, 124, 170};
+
+    /** SkyBlockPV's category tabs hang off the panel's left edge; the item sits 5 in. */
+    static final int SIDE_DX = -22, SIDE_ICON_DX = 5;
+
+    private static final Identifier[] TEXTBOX = {id("sbpv/textbox"), id("sbpv/textbox"), id("sbpv/clear/textbox")};
+    private static final Identifier[] TEXTBOX_HOVER = {id("sbpv/textbox_hovered"), id("sbpv/textbox_hovered"),
+            id("sbpv/clear/textbox_hovered")};
+
+    static Identifier textBox(Style s, boolean hover) {
+        return (hover ? TEXTBOX_HOVER : TEXTBOX)[s == Style.SBPV_DARK ? 1 : s == Style.SBPV_CLEAR ? 2 : 0];
+    }
+
+    static final Identifier ICON_EDIT = id("sbpv/icon_edit"), ICON_THEME = id("sbpv/icon_eye_dropper"),
+            ICON_REFRESH = id("sbpv/icon_refresh");
 
     /** SkyBlockPV's category tab on the window's right edge (tabs/right, 31 x 20; darkmode has no selected one and
      *  keeps the default's, as its top tabs do). */
@@ -241,15 +254,32 @@ final class PvStyleChrome {
     /** NEU's soft text outline (Utils.renderAlignedString / renderShadowedString): the text in black at the twelve
      *  half-pixel offsets around it (alpha 200 one step out, 100 two steps out), then the text itself, no shadow. */
     static void neuOutlined(GuiGraphicsExtractor g, String text, float x, float y, int color) {
-        for (int i = 0; i < OUTLINE.length; i += 3) {
-            g.pose().pushMatrix();
-            g.pose().translate(x + OUTLINE[i], y + OUTLINE[i + 1]);
-            g.text(MenuStyle.font(), text, 0, 0, (int) OUTLINE[i + 2] << 24, false);
-            g.pose().popMatrix();
-        }
+        neuOutline(g, text, x, y);
         g.pose().pushMatrix();
         g.pose().translate(x, y);
         g.text(MenuStyle.font(), text, 0, 0, color, false);
+        g.pose().popMatrix();
+    }
+
+    /** The black halo alone; color codes are stripped (NEU's cleanColourNotModifiers), or they would tint it. */
+    private static void neuOutline(GuiGraphicsExtractor g, String text, float x, float y) {
+        String plain = text.indexOf('§') < 0 ? text : net.minecraft.ChatFormatting.stripFormatting(text);
+        for (int i = 0; i < OUTLINE.length; i += 3) {
+            g.pose().pushMatrix();
+            g.pose().translate(x + OUTLINE[i], y + OUTLINE[i + 1]);
+            g.text(MenuStyle.font(), plain, 0, 0, (int) OUTLINE[i + 2] << 24, false);
+            g.pose().popMatrix();
+        }
+    }
+
+    /** NEU's renderShadowedString: outlined, centered on cx, shrunk to maxLen when wider (vertically about y + 4). */
+    static void neuShadowed(GuiGraphicsExtractor g, String text, int color, float cx, float y, int maxLen) {
+        int w = MenuStyle.font().width(text);
+        float k = maxLen < 0 || w <= maxLen ? 1f : maxLen / (float) w;
+        g.pose().pushMatrix();
+        g.pose().translate(cx - w * k / 2f, y + 4 - 4 * k);
+        g.pose().scale(k, k);
+        neuOutlined(g, text, 0, 0, color);
         g.pose().popMatrix();
     }
 
@@ -260,13 +290,20 @@ final class PvStyleChrome {
             -1f, -0.5f, 100, -1f, 0.5f, 100, 1f, -0.5f, 100, 1f, 0.5f, 100,
             -0.5f, -1f, 100, 0.5f, -1f, 100, -0.5f, 1f, 100, 0.5f, 1f, 100};
 
-    /** NEU's renderAlignedString: name at x and value right-aligned to x + len, or both joined and centered when they
-     *  do not fit. */
-    static void neuAligned(GuiGraphicsExtractor g, String name, int nameColor, String value, int valueColor, int x, int y, int len) {
+    /** NEU's renderAlignedString: name at x and value right-aligned to x + len, or both joined, centered and shrunk to
+     *  len when they do not fit (so they never run past the bar). */
+    static void neuAligned(GuiGraphicsExtractor g, String name, int nameColor, String value, int valueColor, float x, float y, int len) {
         var f = MenuStyle.font();
-        if (f.width(name) + f.width(" ") + f.width(value) >= len) {
-            String both = name + " " + value;
-            neuOutlined(g, both, x + len / 2f - f.width(both) / 2f, y, nameColor);
+        int nw = f.width(name) + f.width(" ");
+        if (nw + f.width(value) >= len) {
+            int w = nw + f.width(value);
+            float k = Math.min(1f, len / (float) w);
+            g.pose().pushMatrix();
+            g.pose().translate(x + len / 2f - w * k / 2f, y + 4 - 4 * k);
+            g.pose().scale(k, k);
+            neuOutlined(g, name, 0, 0, nameColor);
+            neuOutlined(g, value, nw, 0, valueColor);
+            g.pose().popMatrix();
             return;
         }
         neuOutlined(g, name, x, y, nameColor);

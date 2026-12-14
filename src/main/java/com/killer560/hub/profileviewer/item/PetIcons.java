@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class PetIcons {
 
-    private static final String NEU_ITEMS = ModNet.url("github-raw", "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/items/");
+    private static final String NEU_ITEMS = "https://raw.githubusercontent.com/NotEnoughUpdates/NotEnoughUpdates-REPO/master/items/";
     private static final Pattern TEXTURE = Pattern.compile("Value:\"([A-Za-z0-9+/=]{20,})\"");
     private static final Map<String, CompletableFuture<String>> TEXTURES = new ConcurrentHashMap<>();
 
@@ -61,7 +61,8 @@ public final class PetIcons {
             if (tex != null || key.startsWith("PET_SKIN_")) return CompletableFuture.completedFuture(tex);
             // Some pets only exist at a few rarities in the repo - the head is the same at every rarity.
             CompletableFuture<String> chain = CompletableFuture.completedFuture(null);
-            for (int r = 5; r >= 0; r--) {
+            // The repo numbers past Mythic too (Phoenix is only 7 and 8, Gold Golem only 7).
+            for (int r = 8; r >= 0; r--) {
                 String alt = type.toUpperCase(Locale.ROOT) + ";" + r;
                 if (alt.equals(key)) continue;
                 chain = chain.thenCompose(found -> found != null ? CompletableFuture.completedFuture(found) : fetchOne(alt));
@@ -73,7 +74,7 @@ public final class PetIcons {
     private static CompletableFuture<String> fetchOne(String key) {
         // Keys come from API strings: percent-encode everything (";" included) so an odd pet/skin id can't
         // produce an invalid URI or a path traversal.
-        String url = NEU_ITEMS + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20") + ".json";
+        String url = ModNet.url("github-raw", NEU_ITEMS) + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20") + ".json";
         return ProfileViewerApi.getKeylessJson(url).thenApply(PetIcons::extract);
     }
 

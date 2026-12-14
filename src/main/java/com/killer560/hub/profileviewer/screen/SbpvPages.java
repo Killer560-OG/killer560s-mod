@@ -611,7 +611,7 @@ final class SbpvPages {
             tr.x[i] = colList.indexOf(r.get(2).getAsInt()) * 20;
             tr.y[i] = rowList.indexOf(9 - r.get(3).getAsInt()) * 20;
             tr.icons[i] = new ItemStack(item);
-            tr.counts[i] = level > 1 ? String.valueOf(level) : "";
+            tr.counts[i] = level > 0 ? String.valueOf(level) : "";
             boolean picked = id.equals(selected);
             tr.tips[i] = SbpvTreeTips.tip(id, name, type, level, max, type.equals("ABILITY") ? !picked : disabled, picked, treeLevel);
         }
@@ -2147,10 +2147,10 @@ final class SbpvPages {
                     new ItemStack(Items.PAPER), new ItemStack(Items.PAPER)};
         }
         for (int i = 0; i < farmingIcons.length; i++) {
-            int tx = s.panelX + s.panelW - 9, ty = s.panelY + 20 + 22 * i;
+            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * i;
             final int idx = i;
             PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
-            g.item(i == 3 ? f.mutationTab : i == 4 ? f.composterTab : farmingIcons[i], tx + 10, ty + 2);
+            g.item(i == 3 ? f.mutationTab : i == 4 ? f.composterTab : farmingIcons[i], tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
             s.hotspots.add(new ProfileViewerScreen.Hotspot(tx, ty, 31, 20, () -> s.subView = idx));
             if (hover(mx, my, tx, ty, 31, 20)) s.pendingTooltip = (List<Component>) FARMING_TIPS[i];
         }
@@ -2334,10 +2334,10 @@ final class SbpvPages {
         int slot = 0;
         for (int i = 0; i < 4; i++) {
             if (i == 2 && m.stranded || i == 3 && (m.stranded || !m.glacite)) continue;
-            int tx = s.panelX + s.panelW - 9, ty = s.panelY + 20 + 22 * slot++;
+            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * slot++;
             final int idx = i;
             PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
-            g.item(miningIcons[i], tx + 10, ty + 2);
+            g.item(miningIcons[i], tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
             s.hotspots.add(new ProfileViewerScreen.Hotspot(tx, ty, 31, 20, () -> s.subView = idx));
             if (hover(mx, my, tx, ty, 31, 20)) s.pendingTooltip = (List<Component>) MINING_TIPS[i];
         }
@@ -2573,10 +2573,10 @@ final class SbpvPages {
     private void drawForaging(GuiGraphicsExtractor g, Model m, int mx, int my) {
         s.subView = Math.max(0, Math.min(1, s.subView));
         for (int i = 0; i < 2; i++) {
-            int tx = s.panelX + s.panelW - 9, ty = s.panelY + 20 + 22 * i;
+            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * i;
             final int idx = i;
             PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
-            g.item(FORAGING_ICONS[i], tx + 10, ty + 2);
+            g.item(FORAGING_ICONS[i], tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
             s.hotspots.add(new ProfileViewerScreen.Hotspot(tx, ty, 31, 20, () -> s.subView = idx));
             if (hover(mx, my, tx, ty, 31, 20)) s.pendingTooltip = (List<Component>) FORAGING_TIPS[i];
         }

@@ -51,6 +51,23 @@ public class ThemedEditBox extends CommitEditBox {
         return this;
     }
 
+    /** NEU's text field instead of the theme's well: a 1 px border (green while focused, else {@code border}) around black,
+     *  white text with shadow. Used by the Profile Viewer's NEU Classic style. */
+    public ThemedEditBox neuLook(int border) {
+        this.neuBorder = border;
+        return this;
+    }
+
+    private int neuBorder;
+
+    /** A nine-sliced sprite as the box, picked by hovered or focused (the Profile Viewer's SkyBlockPV styles). */
+    public ThemedEditBox spriteLook(java.util.function.Function<Boolean, net.minecraft.resources.Identifier> sprite) {
+        this.sprite = sprite;
+        return this;
+    }
+
+    private java.util.function.Function<Boolean, net.minecraft.resources.Identifier> sprite;
+
     /** {x, y, w, h} of the box as drawn. */
     public int[] outer() {
         return new int[]{ox, oy, ow, oh};
@@ -91,6 +108,25 @@ public class ThemedEditBox extends CommitEditBox {
     @Override
     public void extractWidgetRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
         if (!isVisible()) {
+            return;
+        }
+        if (neuBorder != 0) {
+            setTextColor(0xFFFFFFFF);
+            setTextShadow(true);
+            g.fill(ox - 1, oy - 1, ox + ow + 1, oy + oh + 1, isFocused() ? 0xFF00FF00 : neuBorder);
+            g.fill(ox, oy, ox + ow, oy + oh, 0xFF000000);
+            super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
+            return;
+        }
+        if (sprite != null) {
+            setTextColor(0xFFFFFFFF);
+            setTextShadow(true);
+            g.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED,
+                    sprite.apply(isFocused() || isMouseOver(mouseX, mouseY)), ox, oy, ow, oh);
+            if (getValue().isEmpty() && !isFocused() && !themedHint.isEmpty()) {
+                MenuStyle.flat(g, MenuStyle.ellipsize(themedHint, ow - 10), getX(), getY(), 0xFFA0A0A0);
+            }
+            super.extractWidgetRenderState(g, mouseX, mouseY, partialTick);
             return;
         }
         MenuStyle.use();

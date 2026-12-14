@@ -287,6 +287,13 @@ public final class LevelTables {
     }
 
 
+    /** Total Catacombs XP for {@code level} (capped at the table's last level), 0 for level 0. */
+    public static long catacombsXpTo(int level) {
+        ensureLoaded();
+        int i = Math.min(level, catacombsXp.length) - 1;
+        return i < 0 ? 0 : catacombsXp[i];
+    }
+
     public static List<Slayer> slayers() {
         ensureLoaded();
         return new ArrayList<>(slayers.values());

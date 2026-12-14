@@ -189,17 +189,17 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private SbProfile.Pet pinnedPet;
     boolean dropdownOpen = false;
     /** Show Status: fetched only on the click, answered into these fields off the render thread. */
-    boolean statusOpen = false;
-    private final int[] statusButton = {-1, -1, 0, 0};
-    private volatile boolean statusPending;
+    private volatile ProfileViewerApi.StatusResult playerStatus;
     private volatile String statusFail;
     private UUID statusFor;
+    /** {x, y, w, h} of the status lines as last drawn (the testkit reads it). */
+    private final int[] statusBox = new int[4];
 
-    /** The lines the Status popup shows now (the testkit reads them). */
+    /** The status lines of the viewed player (the testkit reads them). */
     List<String> statusLines() {
-        ProfileViewerApi.StatusResult r = uuid == null ? null : ProfileViewerApi.getCachedStatus(uuid);
+        ProfileViewerApi.StatusResult r = playerStatus;
         if (r == null) {
-            return List.of(statusPending ? "Checking" + dots() : statusFail != null ? statusFail : "Checking" + dots());
+            return List.of(statusFail != null ? statusFail : "Checking" + dots());
         }
         return switch (r.state()) {
             case ONLINE -> List.of("Online - " + r.where());
@@ -212,77 +212,46 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         };
     }
 
-    /** The Basic page of a loaded profile carries the Status control itself (under the Joined row, the NEU player
-     *  box, or in SkyBlockPV's box under the player); every other page keeps it in the header. */
-    boolean statusInPage() {
-        return state == State.READY && page == PAGE_BASIC && profile() != null;
-    }
-
-    /** A Status button at {@code x, y, w} on the Basic page, remembered for the popup and the testkit. */
-    private void statusButtonAt(GuiGraphicsExtractor g, int x, int y, int w, int mx, int my) {
-        statusButton[0] = x;
-        statusButton[1] = y;
-        statusButton[2] = w;
-        statusButton[3] = 16;
-        button(g, x, y, w, 16, "Status ▾", mx, my, statusOpen, this::toggleStatus);
-    }
-
-    private void toggleStatus() {
-        statusOpen = !statusOpen;
-        if (!statusOpen || uuid == null || ProfileViewerApi.getCachedStatus(uuid) != null || statusPending) return;
-        statusPending = true;
+    /** One status call per viewed player, sent with the profile (the API keeps its own 30 s cache). */
+    private void askStatus() {
+        if (uuid == null || uuid.equals(statusFor)) return;
+        UUID id = statusFor = uuid;
+        playerStatus = null;
         statusFail = null;
-        statusFor = uuid;
-        ProfileViewerApi.fetchStatus(uuid).whenComplete((r, t) -> {
-            statusPending = false;
+        ProfileViewerApi.fetchStatus(id).whenComplete((r, t) -> {
+            if (!id.equals(statusFor)) return;
             if (t != null) {
-                String m = String.valueOf(t.getMessage());
-                statusFail = m.contains("404") ? "Status unavailable" : "Couldn't check status";
+                statusFail = String.valueOf(t.getMessage()).contains("404") ? "Status unavailable" : "Couldn't check status";
+            } else {
+                playerStatus = r;
             }
         });
     }
 
-    /** pv_basic's skills box starts at x 232 (its 2 x 8 grid from 237). */
-    private static final int NEU_SKILLS_BOX_X = 232;
-
-    private void drawStatus(GuiGraphicsExtractor g) {
-        if (sbpvStyle()) return; // SkyBlockPV shows the text inside its own box
-        List<String> lines = statusLines();
-        boolean inPage = statusInPage();
-        // NEU: the free strip under the model box and the stats box (up to the skills box), else the button's own width
-        int w = inPage ? (pvStyle == ProfileViewerConfig.Style.NEU
-                ? NEU_SKILLS_BOX_X - PvStyleChrome.NEU_BASIC_MODEL[0] - 4 : statusButton[2]) : 60;
-        if (inPage) { // wrapped at spaces to that width, never wider
-            List<String> wrapped = new ArrayList<>();
-            for (String s : lines) {
-                while (!s.isEmpty()) {
-                    String part = this.font.plainSubstrByWidth(s, w - 8);
-                    if (part.length() < s.length()) {
-                        int sp = part.lastIndexOf(' ');
-                        if (sp > 0) part = part.substring(0, sp);
-                    }
-                    if (part.isEmpty()) part = s.substring(0, 1);
-                    wrapped.add(part);
-                    s = s.substring(part.length()).stripLeading();
+    /** The status in place, wrapped to {@code w}; the state line in the value color, the rest dim. */
+    private void drawStatus(GuiGraphicsExtractor g, int x, int y, int w) {
+        List<String> lines = new ArrayList<>();
+        int head = 0;
+        for (String s : statusLines()) {
+            if (this.font.width(s) > w) s = s.replace(" - ", "\n").replace(": ", ":\n");
+            for (String part : s.split("\n")) {
+                while (!part.isEmpty()) {
+                    String fit = this.font.plainSubstrByWidth(part, w);
+                    if (fit.length() < part.length() && fit.lastIndexOf(' ') > 0) fit = fit.substring(0, fit.lastIndexOf(' '));
+                    if (fit.isEmpty()) fit = part.substring(0, 1);
+                    lines.add(fit);
+                    part = part.substring(fit.length()).stripLeading();
                 }
             }
-            lines = wrapped;
-        } else {
-            for (String s : lines) w = Math.max(w, this.font.width(s) + 12);
+            if (head == 0) head = lines.size();
         }
-        int h = lines.size() * 12 + 6;
-        int x = inPage ? statusButton[0] : Math.max(4, Math.min(statusButton[0], this.width - 4 - w));
-        int y = statusButton[1] + statusButton[3] + 1;
-        if (inPage && pvStyle == ProfileViewerConfig.Style.DEFAULT) {
-            // beside the button in the free corner of the right panel, never over the left list (killer560, 2026-12-02)
-            x = statusButton[0] + statusButton[2] + 10;
-            y = statusButton[1] + statusButton[3] - h;
-        }
-        if (y + h > (inPage ? panelY + panelH : this.height)) y = Math.max(0, statusButton[1] - 1 - h);
-        popup(g, x, y, w, h);
         for (int i = 0; i < lines.size(); i++) {
-            tx(g, lines.get(i), x + 6, y + 4 + i * 12, i == 0 ? VALUE : DIM);
+            tx(g, lines.get(i), x, y + i * 10, i < head ? VALUE : DIM);
         }
+        statusBox[0] = x;
+        statusBox[1] = y;
+        statusBox[2] = w;
+        statusBox[3] = lines.size() * 10 - 1;
     }
 
     private int profileButtonX = -1;
@@ -296,6 +265,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private ProfileViewerConfig.Style pvStyle = ProfileViewerConfig.Style.DEFAULT;
     /** {x, y, w, h} of the Style button as last drawn (a right click there steps back). */
     private final int[] styleButton = new int[4];
+    /** SkyBlockPV's "Socials" dropdown is open. */
+    private boolean socialsOpen;
     int contentX, contentY, contentW, contentH;
     /** Scroll offset / sub-view / pager index for the extra pages; reset on page or profile change. */
     int pageScroll = 0;
@@ -307,6 +278,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private final NeuTrophyPage neuTrophy = new NeuTrophyPage(this);
     /** NEU Classic's second Basic page (subView 1 of PAGE_BASIC). */
     private final NeuLevelPage neuLevel = new NeuLevelPage(this);
+    private final NeuDungeonPage neuDungeon = new NeuDungeonPage(this);
+    private final NeuInvPage neuInv = new NeuInvPage(this);
+    private final NeuSacksPage neuSacks = new NeuSacksPage(this);
+    private final NeuExtraPage neuExtra = new NeuExtraPage(this);
     private final NeuBingoPage neuBingo = new NeuBingoPage(this);
     private final List<int[]> tabRects = new ArrayList<>();
     /** The networth the Basic Info line last showed (null while calculating); read by the testkit. */
@@ -320,7 +295,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private String switchBoxText = "";
     /** The Inventories tab's search across every container (one matcher, the Storage Search's), its box and text. */
     private final PvSearch invFind = new PvSearch();
-    private EditBox invSearch;
+    private ThemedEditBox invSearch;
     private String invSearchText = "";
     /** Tab-completion for the name box: names from the tab list, the recent views and every name looked up
      *  this session that start with what is typed. Tab cycles them, a click picks one. */
@@ -486,7 +461,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             boolean neu = pvStyle == ProfileViewerConfig.Style.NEU;
             int[] m = PvStyleChrome.NEU_BASIC_MODEL;
             // NEU draws the player at scale 36 standing on (63, 135) under the name at y 54.
-            int skinH = neu ? 78 : Math.min(120, contentH - 90);
+            int skinH = neu ? 78 : Math.min(120, contentH - 90); // Default sizes its own below
             UUID skinId = uuid;
             java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> lookup = skinProfile != null
                     ? this.minecraft.getSkinManager().createLookup(skinProfile, false)
@@ -508,10 +483,15 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 // BasicPage: drawEntityOnScreen(guiLeft + 63, guiTop + 135, 36) with the armor on (off while right click is held
                 // over the box); the box centers the feet at 135.
                 addRenderableWidget(neuModel);
-            } else if (skinH >= 50) {
+            } else if (pvStyle == ProfileViewerConfig.Style.DEFAULT ? basicColumn(shown).modelH >= 32 : skinH >= 50) {
+                int skinY = panelY + 138 - skinH;
+                if (pvStyle == ProfileViewerConfig.Style.DEFAULT) { // fills what the rows leave, centered in it
+                    BasicColumn col = basicColumn(shown);
+                    skinH = col.modelH;
+                    skinY = contentY + 4 + (col.rowsTop - contentY - 8 - skinH) / 2;
+                }
                 PlayerSkinWidget skin = new PlayerSkinWidget(skinH / 2 + 10, skinH, this.minecraft.getEntityModels(), lookup);
-                skin.setPosition(neu ? panelX + 63 - (skinH / 2 + 10) / 2 : contentX + (118 - (skinH / 2 + 10)) / 2,
-                        neu ? panelY + 138 - skinH : contentY + 4);
+                skin.setPosition(neu ? panelX + 63 - (skinH / 2 + 10) / 2 : contentX + (118 - (skinH / 2 + 10)) / 2, skinY);
                 addRenderableWidget(skin);
             }
         }
@@ -519,13 +499,18 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         // Recent-views sidebar: only when it fits in the panel's own centering margin, so it never
         // squeezes the main content or overlaps the edge of the window on a small screen.
         int margin = (this.width - panelW) / 2;
-        int gap = SIDEBAR_GAP + (pvStyle == ProfileViewerConfig.Style.DEFAULT || pvStyle == ProfileViewerConfig.Style.NEU ? 0 : 24); // SkyBlockPV's right tabs
-        // NEU Classic has no sidebar: recent players are tabs on the panel's right edge and the name box sits under the
-        // panel's right corner, 100 wide.
+        // Only the Default style has the sidebar: the others keep their original's name box under the panel's right corner,
+        // 100 wide (NEU Classic's recent players are tabs on the panel's right edge).
         boolean neuChrome = pvStyle == ProfileViewerConfig.Style.NEU;
-        sidebarVisible = !neuChrome && margin >= gap + SIDEBAR_W;
+        boolean sbChrome = !neuChrome && pvStyle != ProfileViewerConfig.Style.DEFAULT;
+        sidebarVisible = !neuChrome && !sbChrome && margin >= SIDEBAR_GAP + SIDEBAR_W;
         switchBox = null;
-        invSearch = new ThemedEditBox(this.font, 0, 0, 90, 14, Component.literal("Search items")).hint("Search items...");
+        invSearch = new ThemedEditBox(this.font, 0, 0, 90, neuChrome ? 20 : 14, Component.literal("Search items"));
+        if (neuChrome) {
+            invSearch.neuLook(0xFFFFFFFF); // InventoriesPage's 88 x 20 search field, no hint
+        } else {
+            invSearch.hint("Search items...");
+        }
         invSearch.setMaxLength(40);
         invSearch.setValue(invSearchText);
         invSearch.setResponder(text -> {
@@ -534,17 +519,25 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         });
         invSearch.visible = false;
         addRenderableWidget(invSearch);
-        if (sidebarVisible || neuChrome) {
-            sidebarX = panelX + panelW + gap;
+        if (sidebarVisible || neuChrome || sbChrome) {
+            sidebarX = panelX + panelW + SIDEBAR_GAP;
             sidebarY = panelY;
-            sidebarW = Math.min(SIDEBAR_W_WANTED, margin - gap - 2);
+            sidebarW = Math.min(SIDEBAR_W_WANTED, margin - SIDEBAR_GAP - 2);
             sidebarH = panelH;
             switchBox = neuChrome
                     ? new ThemedEditBox(this.font, panelX + panelW - 100, panelY + panelH + 5, 100, 20, Component.literal("Player name"))
+                    : sbChrome ? new ThemedEditBox(this.font, panelX + panelW - 100, panelY + panelH, 100, 20, Component.literal("Player name"))
                     : new ThemedEditBox(this.font, sidebarX + 4, sidebarY + 16, sidebarW - 8, 14, Component.literal("Player name"));
-            ((ThemedEditBox) switchBox).hint("Name...");
+            if (neuChrome) {
+                ((ThemedEditBox) switchBox).neuLook(0xFFFFFFFF);
+            } else if (sbChrome) {
+                ((ThemedEditBox) switchBox).spriteLook(hover -> PvStyleChrome.textBox(pvStyle, hover)).hint("Username...");
+            } else {
+                ((ThemedEditBox) switchBox).hint("Name...");
+            }
             switchBox.setMaxLength(16);
-            switchBox.setValue(switchBoxText);
+            // SkyBlockPV's box shows whose profile is open.
+            switchBox.setValue(sbChrome && switchBoxText.isEmpty() && displayName != null ? displayName : switchBoxText);
             switchBox.setResponder(text -> {
                 switchBoxText = text;
                 if (!applyingSuggestion) {
@@ -553,6 +546,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             });
             addRenderableWidget(switchBox);
             updateSuggestions();
+        }
+        if (neuChrome && page == PAGE_DUNGEONS && profile() != null) {
+            addRenderableWidget(neuDungeon.field(panelX, panelY));
+        }
+        if (neuChrome && page == PAGE_MISC && profile() != null) {
+            addRenderableWidget(neuExtra.field(panelX, panelY));
         }
     }
 
@@ -676,6 +675,21 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
+    /** The socials entries, upward from the button; a link asks before it opens (vanilla's confirm screen). */
+    private void drawSocials(GuiGraphicsExtractor g, int mx, int my) {
+        String[][] links = {{"SkyCrypt", "https://sky.shiiyu.moe/stats/"}, {"EliteSkyBlock", "https://eliteskyblock.com/@"}};
+        int x = profileButtonX + Math.max(100, this.font.width(sbpvProfileLabel(profile())) + 10) + 5;
+        for (int i = 0; i < links.length; i++) {
+            int y = profileButtonY - (links.length - i) * profileButtonH;
+            String url = links[i][1] + displayName + "/" + profile().cuteName;
+            PvStyleChrome.button(g, pvStyle, x, y, 100, profileButtonH, links[i][0], inside(mx, my, x, y, 100, profileButtonH), false);
+            overlayHotspots.add(new Hotspot(x, y, 100, profileButtonH, () -> {
+                socialsOpen = false;
+                net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url));
+            }));
+        }
+    }
+
     private void setPage(int newPage) {
         if (newPage == page) return;
         page = newPage;
@@ -713,13 +727,6 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 dropdownOpen = false;
                 return true;
             }
-            if (statusOpen && !sbpvStyle()) { // a click outside the Status button closes the popup (the button itself toggles it)
-                boolean onButton = inside(event.x(), event.y(), statusButton[0], statusButton[1], statusButton[2], statusButton[3]);
-                if (!onButton) {
-                    statusOpen = false;
-                    return true;
-                }
-            }
             for (int i = hotspots.size() - 1; i >= 0; i--) {
                 Hotspot h = hotspots.get(i);
                 if (h.contains(event.x(), event.y())) {
@@ -750,6 +757,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             petScroll = Math.max(0, petScroll - (int) Math.signum(scrollY));
             return true;
         }
+        if (page == PAGE_INVENTORIES && state == State.READY && neuPage() && subView == 0) {
+            neuInv.scroll(scrollY < 0 ? 1 : -1);
+            return true;
+        }
         if (page == PAGE_INVENTORIES && state == State.READY) {
             // Ender Chest / Backpacks are tiled (multiple panels visible at once) and scroll vertically
             // through the rest; every other sub-view still pages one item at a time.
@@ -760,6 +771,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             } else {
                 invPage += scrollY < 0 ? 1 : -1;
             }
+            return true;
+        }
+        if (page == PAGE_MISC && state == State.READY && neuPage()) {
+            neuExtra.scroll(mouseX, mouseY, scrollY < 0 ? 1 : -1);
             return true;
         }
         if (page == PAGE_KILLS && state == State.READY) {
@@ -775,14 +790,18 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (page == PAGE_INVENTORIES && state == State.READY && invSearch.visible) {
+        if (page == PAGE_INVENTORIES && state == State.READY && (invSearch.visible || sbpvStyle())) {
             if (event.key() == InputConstants.KEY_F && event.hasControlDown()) {
+                invSearch.visible = true;
                 setFocused(invSearch);
                 invSearch.setFocused(true);
                 return true;
             }
             if (invSearch.isFocused()) { // typed digits and arrows belong to the box, not the page keys
                 return super.keyPressed(event);
+            }
+            if (neuPage() && (subView == 0 ? neuInv.key(event.key()) : neuSacks.key(event.key()))) {
+                return true;
             }
         }
         if (switchBox != null && switchBox.isFocused()) {
@@ -910,6 +929,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             Identifier over = !neuPage() ? null : switch (page) { // The Mining page has none: plain pv_bg
                 case PAGE_BASIC -> subView == 1 ? PvStyleChrome.NEU_LEVELS : PvStyleChrome.NEU_BASIC;
                 case PAGE_DUNGEONS -> PvStyleChrome.NEU_DUNG;
+                case PAGE_MISC -> PvStyleChrome.NEU_EXTRA;
                 case PAGE_INVENTORIES -> PvStyleChrome.NEU_INVS;
                 case PAGE_PETS -> PvStyleChrome.NEU_PETS;
                 case PAGE_COLLECTIONS -> PvStyleChrome.NEU_COLS;
@@ -944,7 +964,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             case READY -> {
                 SbProfile p = profile();
                 switch (page) {
-                    case PAGE_BASIC -> drawBasic(g, p, mouseX, mouseY);
+                    case PAGE_BASIC -> {
+                        askStatus();
+                        drawBasic(g, p, mouseX, mouseY);
+                    }
                     case PAGE_DUNGEONS -> drawDungeons(g, p, mouseX, mouseY);
                     case PAGE_INVENTORIES -> drawInventories(g, p, mouseX, mouseY);
                     case PAGE_PETS -> drawPets(g, p, mouseX, mouseY);
@@ -954,6 +977,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                                 neuTrophy.draw(g, p, mouseX, mouseY);
                             } else if (page == PAGE_BINGO) {
                                 neuBingo.draw(g, p, mouseX, mouseY);
+                            } else if (page == PAGE_MISC && neuPage()) {
+                                neuExtra.draw(g, p);
                             } else if (page >= PAGE_LOADOUT || (page == PAGE_MINING || page == PAGE_FARMING) && sbpvStyle()) {
                                 if (!sbpvPages.draw(g, page, p, mouseX, mouseY)) {
                                     centered(g, sbpvPages.failed() ? "Couldn't read this profile's data." : "Loading" + dots(), contentY + contentH / 2 - 4,
@@ -975,17 +1000,19 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
 
         // The data's age is on the Refresh button's hover.
 
+        if (neuModel != null) neuModel.visible = page == PAGE_BASIC && subView == 0; // NEU's Level page has no player
         super.extractRenderState(g, mouseX, mouseY, partialTick);
 
         if (switchBox != null) {
             drawSuggestions(g, mouseX, mouseY);
         }
 
+        if (socialsOpen && sbpvStyle() && profileButtonX >= 0) {
+            drawSocials(g, mouseX, mouseY);
+        }
+
         if (dropdownOpen) {
             drawDropdown(g, mouseX, mouseY);
-        }
-        if (statusOpen && statusButton[0] >= 0) {
-            drawStatus(g);
         }
 
         if (!pendingItemTooltip.isEmpty()) {
@@ -1014,7 +1041,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             tx(g, "·", nameX - 4, panelY + 8, DIM);
         }
         boolean neuChrome = pvStyle == ProfileViewerConfig.Style.NEU;
-        if (!neuChrome || state != State.READY) { // NEU Classic draws the name over the player on its Basic page only
+        boolean sbChrome = !neuChrome && pvStyle != ProfileViewerConfig.Style.DEFAULT;
+        if (!sbChrome && (!neuChrome || state != State.READY)) { // the originals draw no name over the panel
             tx(g, displayName == null ? "" : displayName, nameX + 4, panelY + 8, VALUE);
         }
 
@@ -1027,9 +1055,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         if (modeIcon != null) {
             g.blitSprite(RenderPipelines.GUI_TEXTURED, modeIcon, panelX - 21, panelY + panelH + 5, 16, 16);
         }
-        int bh, rx, ry, rw, px, py, pw, sx, sy, sw, stx, sty;
-        String statusLabel = "Status ▾";
-        int stw = this.font.width(statusLabel) + 10;
+        int bh, rx, ry, rw, px, py, pw, sx, sy, sw;
         // The profile button is as wide as its longest label ("Profile: Pomegranate ▾"), never a fixed 100.
         int profW = Math.max(100, profileLabel == null ? 0 : this.font.width(profileLabel) + 10);
         if (pvStyle == ProfileViewerConfig.Style.NEU) {
@@ -1038,15 +1064,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             px = panelX; py = panelY + panelH + 3; pw = 100;
             sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10; // the Style button is top left in every style
             rx = px + pw + 6; ry = py; rw = 100;
-            stx = rx + rw + 6; sty = py;
         } else if (iconTabs) {
             // SkyBlockPV: the profile dropdown under the panel's left corner, its icon buttons at the screen's
             // top left, 20 tall.
             bh = 20;
             px = panelX; py = panelY + panelH; pw = profW;
-            sx = 5; sy = 5; sw = this.font.width(styleLabel) + 10;
-            rx = sx + sw + 2; ry = 5; rw = this.font.width(refresh) + 10;
-            stx = rx + rw + 2; sty = 5;
+            sx = 30; sy = 5; sw = 20;
+            rx = 55; ry = 5; rw = 20;
         } else {
             bh = 16;
             int right = panelX + panelW - 6;
@@ -1058,16 +1082,17 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             px = right; py = ry;
             sw = this.font.width(styleLabel) + 10;
             sx = 5; sy = 5;
-            stx = px - stw - 4; sty = ry;
         }
-        if (!statusInPage()) {
-            statusButton[0] = stx;
-            statusButton[1] = sty;
-            statusButton[2] = stw;
-            statusButton[3] = bh;
-            button(g, stx, sty, stw, bh, statusLabel, mx, my, statusOpen, this::toggleStatus);
+        if (sbChrome) {
+            iconButton(g, PvStyleChrome.ICON_EDIT, 5, 5, () -> McCompat.setScreen(this.minecraft,
+                    com.killer560.hub.gui.ModScreen.atTab(this, "Profile Viewer")));
+            if (inside(mx, my, 5, 5, 20, 20) && !dropdownOpen) {
+                pendingTooltip = List.of(Component.literal("Open Settings").withStyle(style(VALUE)));
+            }
+            iconButton(g, PvStyleChrome.ICON_REFRESH, rx, ry, () -> load(true));
+        } else {
+            button(g, rx, ry, rw, bh, refresh, mx, my, false, () -> load(true));
         }
-        button(g, rx, ry, rw, bh, refresh, mx, my, false, () -> load(true));
         if (result != null && state == State.READY && inside(mx, my, rx, ry, rw, bh) && !dropdownOpen) {
             long age = (System.currentTimeMillis() - result.fetchedAt()) / 1000;
             pendingTooltip = List.of(Component.literal("Updated " + (age < 60 ? age + "s ago" : (age / 60) + "m ago"))
@@ -1085,12 +1110,20 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 }
             });
         }
+        if (sbChrome && profileLabel != null) {
+            int socialsW = Math.max(0, Math.min(100, panelW - 100 - pw - 10));
+            button(g, px + pw + 5, py, socialsW, bh, "Socials", mx, my, socialsOpen, () -> socialsOpen = !socialsOpen);
+        }
         // Style: left click the next one, right click the one before; saved at once (the settings tab's Style row).
         styleButton[0] = sx;
         styleButton[1] = sy;
         styleButton[2] = sw;
         styleButton[3] = bh;
-        button(g, sx, sy, sw, bh, styleLabel, mx, my, false, () -> stepStyle(1));
+        if (sbChrome) {
+            iconButton(g, PvStyleChrome.ICON_THEME, sx, sy, () -> stepStyle(1));
+        } else {
+            button(g, sx, sy, sw, bh, styleLabel, mx, my, false, () -> stepStyle(1));
+        }
         if (inside(mx, my, sx, sy, sw, bh) && !dropdownOpen) {
             pendingTooltip = List.of(Component.literal("Style: " + pvStyle.label).withStyle(style(VALUE)),
                     Component.literal("Left click: next style. Right click: the one before.").withStyle(style(DIM)));
@@ -1168,11 +1201,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
         }
         if (combat) {
-            // SkyBlockPV's Combat tab (BaseCombatScreen): Dungeons, Bestiary and Crimson Isle as category tabs down the right edge.
+            // SkyBlockPV's Combat tab (BaseCombatScreen): Dungeons, Bestiary and Crimson Isle as category tabs down the left edge.
             for (int k = 0; k < SBPV_COMBAT_PAGES.length; k++) {
-                int tx = panelX + panelW - 9, cy = panelY + 20 + 22 * k, target = SBPV_COMBAT_PAGES[k];
+                int tx = panelX + PvStyleChrome.SIDE_DX, cy = panelY + 20 + 22 * k, target = SBPV_COMBAT_PAGES[k];
                 PvStyleChrome.sideTab(g, pvStyle, tx, cy, target == page);
-                g.item(SBPV_COMBAT_ICONS[k], tx + 10, cy + 2);
+                g.item(SBPV_COMBAT_ICONS[k], tx + PvStyleChrome.SIDE_ICON_DX, cy + 2);
                 hotspots.add(new Hotspot(tx, cy, 31, 20, () -> setPage(target)));
                 if (inside(mx, my, tx, cy, 31, 20) && !dropdownOpen) {
                     @SuppressWarnings("unchecked") List<Component> t = (List<Component>) SBPV_COMBAT_TIPS[k];
@@ -1224,7 +1257,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
      *  right-edge categories), Inventory, Loadout, Collections, Mining, Fishing, Foraging, Pets, Farming, Museum, Chocolate Factory,
      *  Rift; our Networth, Misc and Weight after them. */
     static final int[] SBPV_TAB_ORDER = {PAGE_BASIC, PAGE_DUNGEONS, PAGE_INVENTORIES, PAGE_LOADOUT, PAGE_COLLECTIONS, PAGE_MINING,
-            PAGE_FISHING, PAGE_FORAGING, PAGE_PETS, PAGE_FARMING, PAGE_MUSEUM, PAGE_CF, PAGE_RIFT, PAGE_NETWORTH, PAGE_MISC, PAGE_WEIGHT};
+            PAGE_FISHING, PAGE_FORAGING, PAGE_PETS, PAGE_FARMING, PAGE_MUSEUM, PAGE_CF, PAGE_RIFT};
     private static final int[] SBPV_COMBAT_PAGES = {PAGE_DUNGEONS, PAGE_BESTIARY, PAGE_CRIMSON, PAGE_KILLS};
     private static final ItemStack SBPV_COMBAT_ICON = new ItemStack(Items.DIAMOND_SWORD);
     private static final ItemStack[] SBPV_COMBAT_ICONS = {new ItemStack(Items.WITHER_SKELETON_SKULL), new ItemStack(Items.WRITABLE_BOOK),
@@ -1389,22 +1422,25 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private static final int NEU_RECENT_MAX = 7;
     private static final ItemStack NEU_HOME_ICON = new ItemStack(Items.PAPER);
 
-    /** NEU Classic's two Basic page buttons on the panel's left edge (Home with paper, Level with the level skull, 28 apart);
-     *  the open one is the wider pressed cell, the hover is its gray name. */
-    private void drawNeuSideButtons(GuiGraphicsExtractor g, int mx, int my) {
+    /** NEU Classic's two side buttons on the panel's left edge (Basic: Home and Level; Dungeons: Normal and Master Mode),
+     *  28 apart; the open one is the wider pressed cell, the hover is its gray name. */
+    private void drawNeuSideButtons(GuiGraphicsExtractor g, int mx, int my, ItemStack[] icons, String[] tips) {
         for (int i = 0; i < 2; i++) {
             boolean on = subView == i;
             int x = panelX - 28, y = panelY + i * 28;
             g.blitSprite(RenderPipelines.GUI_TEXTURED, on ? (i == 0 ? PvStyleChrome.NEU_SIDE_TOP_ON : PvStyleChrome.NEU_SIDE_ON) : PvStyleChrome.NEU_SIDE,
                     x, y, on ? 32 : 28, 28);
-            g.item(i == 0 ? NEU_HOME_ICON : NeuLevelPage.skull(), x + 8, y + 7);
+            g.item(icons[i] != null ? icons[i] : NeuLevelPage.skull(), x + 8, y + 7);
             final int view = i;
             hotspots.add(new Hotspot(x - 1, y, 29, 28, () -> subView = view));
             if (inside(mx, my, x, y, 28, 28) && !dropdownOpen) {
-                pendingTooltip = List.of(Component.literal(i == 0 ? "§7Home" : "§7Level"));
+                pendingTooltip = List.of(Component.literal(tips[i]));
             }
         }
     }
+
+    private static final String[] NEU_BASIC_TIPS = {"§7Home", "§7Level"};
+    private static final ItemStack[] NEU_BASIC_SIDE = {NEU_HOME_ICON, null};
 
     private void neuRecentRow(GuiGraphicsExtractor g, int x, int y, boolean top, UUID id, String storedName,
                               int mx, int my, boolean front, ProfileViewerConfig.RecentView v) {
@@ -1683,18 +1719,22 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.text(this.font, sbpvTag, tagX, tagY, 0xFFFFFFFF, false);
         }
         PvStyleChrome.playerFrame(g, pvStyle, sx, sy, middle, 20);
-        // The empty box under the player holds the status: "Status" until clicked, then the fetched text (full text on hover).
-        String full = statusOpen ? String.join(", ", statusLines()) : "Status";
-        String shown = this.font.plainSubstrByWidth(full, middle - 8);
-        g.text(this.font, shown, sx + (middle - this.font.width(shown)) / 2, sy + 6, text, false);
-        statusButton[0] = sx;
-        statusButton[1] = sy;
-        statusButton[2] = middle;
-        statusButton[3] = 20;
-        hotspots.add(new Hotspot(sx, sy, middle, 20, this::toggleStatus));
+        // The box under the player holds the status, a line or two, each scaled to the box.
+        List<String> st = statusLines();
+        for (int i = 0; i < st.size(); i++) {
+            float sc = Math.min(1f, (middle - 6f) / this.font.width(st.get(i)));
+            g.pose().pushMatrix();
+            g.pose().translate(sx + (middle - this.font.width(st.get(i)) * sc) / 2f, sy + (st.size() > 1 ? 2 + i * 9 : 6));
+            g.pose().scale(sc, sc);
+            g.text(this.font, st.get(i), 0, 0, text, false);
+            g.pose().popMatrix();
+        }
+        statusBox[0] = sx;
+        statusBox[1] = sy;
+        statusBox[2] = middle;
+        statusBox[3] = 20;
         if (inside(mx, my, sx, sy, middle, 20) && !dropdownOpen) {
-            pendingTooltip = List.of(Component.literal(full).withStyle(style(VALUE)),
-                    Component.literal(statusOpen ? "Click to hide" : "Click to check status").withStyle(style(DIM)));
+            pendingTooltip = List.of(Component.literal(String.join(", ", st)).withStyle(style(VALUE)));
         }
         // Info: the gray lines centered in the column, 10 below the top (MainScreen's spacer); all text built once.
         int maxW = 0;
@@ -2101,7 +2141,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             return;
         }
         if (neuPage()) {
-            drawNeuSideButtons(g, mx, my);
+            drawNeuSideButtons(g, mx, my, NEU_BASIC_SIDE, NEU_BASIC_TIPS);
             if (subView == 1) {
                 neuLevel.draw(g, p, mx, my);
             } else {
@@ -2112,11 +2152,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         minRowScale = 1f;
         int leftW = 118;
         box(g, contentX, contentY, leftW, contentH);
-        int skinBottom = contentY + 4 + (skinProfile != null
-                ? Math.min(120, contentH - 90) + 4 : 0);
-        int y = Math.max(skinBottom, contentY + 6);
+        BasicColumn col = basicColumn(p);
+        int y = col.rowsTop;
         int lx = contentX + 6;
         int sw = 106;
+        rowStep = col.step;
         y = stat2(g, lx, y, sw, "SB Level", p.sbLevel + (p.sbLevelProgress > 0 ? "." + String.format(Locale.ROOT, "%02d", p.sbLevelProgress) : ""));
         // Order: SkyBlock level, networth, purse, bank, joined. Same estimate as the Networth page; a click opens it.
         ExtraPages.NetworthState nw = extraPages.networthState(p);
@@ -2144,16 +2184,28 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         if (p.memberCount > 1) {
             y = stat2(g, lx, y, sw, "Co-op", p.memberCount + " members");
         }
-        // directly under the last stat row (Joined), the panel's width
-        statusButtonAt(g, lx, Math.min(y + 3, contentY + contentH - 18), sw, mx, my);
+        y += 4;
+        dividerPending = true;
+        if (col.more) {
+            y = stat2(g, lx, y, sw, "Catacombs", String.valueOf(LevelTables.catacombsLevel(p.dungeons.catacombsXp(), true).level()));
+            y = stat2(g, lx, y, sw, "Magical Power", commas((int) p.memberNum("accessory_bag_storage.highest_magical_power")));
+        }
+        basicFairy = new int[]{lx, y, sw, 10};
+        stat2(g, lx, y, sw, "Fairy Souls", String.valueOf(p.fairySouls));
+        rowStep = 11;
+        g.fill(lx, contentY + contentH - 34, lx + sw, contentY + contentH - 33, (ACCENT & 0xFFFFFF) | 0x66000000);
+        drawStatus(g, lx, contentY + contentH - 31, sw);
 
         int rx = contentX + leftW + 6;
         int rw = contentW - leftW - 6;
         int rh = contentH;
         box(g, rx, contentY, rw, contentH);
 
-        // Skills: 6 rows, then Slayers: 2 rows; rows close up (21 -> 17) to fit the 202 px panel.
-        int rowH = Math.max(17, Math.min(21, (rh - 47) / 8));
+        // Skills and Slayers share the card's height; a short card takes the skills three to a row.
+        int skillCols = rh < 36 + 8 * 17 ? 3 : 2;
+        int rows = (LevelTables.SKILL_ORDER.size() + skillCols - 1) / skillCols + 2;
+        int rowH = Math.max(17, Math.min(24, (rh - 40) / rows));
+        int gap = Math.max(4, Math.min(20, rh - 34 - rows * rowH));
         int sy = contentY + 5;
         if (p.skillXp == null) {
             tx(g, "Skills", rx + 6, sy, ACCENT);
@@ -2163,7 +2215,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             double sum = 0;
             int count = 0;
             List<String> skills = LevelTables.SKILL_ORDER;
-            int colW = (rw - 18) / 2;
+            int colW = (rw - 6 - 6 * skillCols) / skillCols;
             int i = 0;
             for (String id : skills) {
                 long xp = p.skillXp.getOrDefault(id, 0L);
@@ -2172,8 +2224,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                     sum += lvl.level();
                     count++;
                 }
-                int cx = rx + 6 + (i % 2) * (colW + 6);
-                int cy = sy + 12 + (i / 2) * rowH;
+                int cx = rx + 6 + (i % skillCols) * (colW + 6);
+                int cy = sy + 12 + (i / skillCols) * rowH;
                 LevelTables.Skill def = LevelTables.skill(id);
                 String name = def != null ? def.name() : SbProfile.titleCase(id);
                 // A capped skill (Farming/Taming/Foraging) keeps banking XP past the cap; the uncapped level (cap=-1) shows what that XP is worth.
@@ -2191,7 +2243,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             String avg = count == 0 ? "" : String.format(Locale.ROOT, "Skill Avg %.2f", sum / count);
             tx(g, "Skills", rx + 6, sy, ACCENT);
             tx(g, avg, rx + rw - 6 - this.font.width(avg), sy, VALUE);
-            sy += 12 + ((skills.size() + 1) / 2) * rowH + 8;
+            sy += 12 + (rows - 2) * rowH + gap;
         }
 
         tx(g, "Slayers", rx + 6, sy, ACCENT);
@@ -2217,18 +2269,34 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
         String total = "Total XP " + commas(totalXp);
         tx(g, total, rx + rw - 6 - this.font.width(total), sy, VALUE);
-        // fairy souls left the left list (killer560, 2026-12-02): a line under the slayers, when the panel has the room
-        int fy = sy + 12 + 2 * rowH + 4;
-        if (fy + 10 <= contentY + contentH - 3) {
-            tx(g, "Fairy Souls", rx + 6, fy, ACCENT);
-            String fs = String.valueOf(p.fairySouls);
-            tx(g, fs, rx + rw - 6 - this.font.width(fs), fy, VALUE);
-        }
+        basicRightBottom = sy + 12 + rowH + 17;
+    }
+
+    /** Where the Default Basic page's Fairy Souls row and last slayer bar ended up (the testkit reads them). */
+    private int[] basicFairy = new int[4];
+    private int basicRightBottom;
+
+    private record BasicColumn(boolean more, int step, int modelH, int rowsTop) {
+    }
+
+    /** The Default Basic page's left card: stat rows above the Status button, the player model in all that is left.
+     *  Catacombs and Magical Power join only where the model stays a good size. */
+    private BasicColumn basicColumn(SbProfile p) {
+        int n = 5 + (p.firstJoin > 0 ? 1 : 0) + (p.memberCount > 1 ? 1 : 0);
+        int room = contentH - 46; // margins, the group gap and three status lines
+        boolean more = room - (n + 2) * 11 >= 80;
+        if (more) n += 2;
+        int step = room - n * 11 >= 56 ? 11 : 10;
+        if (room - n * step > 160) step = Math.min(14, step + (room - n * step - 160) / n);
+        return new BasicColumn(more, step, Math.max(0, Math.min(160, room - n * step)), contentY + contentH - 38 - n * step);
     }
 
     /** NEU Classic's Basic Info (BasicPage): the name on a dark strip over the model, the two weights and the net
      *  worth above it, the SkyBlock level block, Social, and the 2 x 8 skill and slayer grid, all at its own panel
      *  positions. Everything drawn is built once per profile and net worth value ({@link NeuBasic}). */
+    /** pv_basic's skills box starts at x 232 (its 2 x 8 grid from 237). */
+    private static final int NEU_SKILLS_BOX_X = 232;
+
     private void drawNeuBasic(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ExtraPages.NetworthState nw = extraPages.networthState(p);
         long worth = nw.result() != null ? nw.result().total(ProfileViewerConfig.getInstance().getNetworthView()) : nw.failed() ? -2 : -1;
@@ -2242,7 +2310,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int gx = panelX, gy = panelY;
         boolean hov = !dropdownOpen;
         // BasicPage: the panorama of the island the loaded status shows ("unknown" before), behind the player
-        ProfileViewerApi.StatusResult st = uuid == null ? null : ProfileViewerApi.getCachedStatus(uuid);
+        ProfileViewerApi.StatusResult cached = uuid == null ? null : ProfileViewerApi.getCachedStatus(uuid);
+        ProfileViewerApi.StatusResult st = cached != null ? cached : playerStatus;
         int[] box = PvStyleChrome.NEU_BASIC_MODEL;
         neuPanorama.draw(g, gx + box[0], gy + box[1], box[2], box[3], st == null ? "" : st.mode(), mx, my);
         if (!nb.name.isEmpty()) {
@@ -2272,8 +2341,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.item(nb.pet, 0, 0);
             g.pose().popMatrix();
         }
-        statusButtonAt(g, gx + PvStyleChrome.NEU_BASIC_MODEL[0], gy + PvStyleChrome.NEU_BASIC_MODEL[1]
-                + PvStyleChrome.NEU_BASIC_MODEL[3] + 3, PvStyleChrome.NEU_BASIC_MODEL[2], mx, my);
+        drawStatus(g, gx + PvStyleChrome.NEU_BASIC_MODEL[0], gy + PvStyleChrome.NEU_BASIC_MODEL[1]
+                + PvStyleChrome.NEU_BASIC_MODEL[3] + 4, PvStyleChrome.NEU_BASIC_MODEL[2]);
 
         // SkyBlock level: the skull at 1.5x, its number above it at 1.5x, "NN/100" at 0.9x and the bar
         g.pose().pushMatrix();
@@ -2583,7 +2652,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private void drawDungeons(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         SbProfile.DungeonStats d = p.dungeons;
         if (neuPage()) {
-            drawNeuDungeons(g, d, mx, my);
+            drawNeuSideButtons(g, mx, my, NeuDungeonPage.sideIcons(), NeuDungeonPage.SIDE_TIPS);
+            neuDungeon.draw(g, p, mx, my);
             return;
         }
         if (sbpvStyle()) {
@@ -2651,59 +2721,6 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     }
 
     /** NEU Classic's Dungeons page: our numbers in pv_dung's five boxes (level, stats, selected class, floors, classes). */
-    private void drawNeuDungeons(GuiGraphicsExtractor g, SbProfile.DungeonStats d, int mx, int my) {
-        int[] lv = PvStyleChrome.NEU_DUNG_LEVEL, st = PvStyleChrome.NEU_DUNG_STATS, cl = PvStyleChrome.NEU_DUNG_CLASS,
-                fl = PvStyleChrome.NEU_DUNG_FLOORS, cs = PvStyleChrome.NEU_DUNG_CLASSES;
-        int x = panelX + lv[0] + 5, w = lv[2] - 10, y = panelY + lv[1] + 5;
-        tx(g, "Catacombs", x, y, ACCENT);
-        LevelTables.Level cata = LevelTables.catacombsLevel(d.catacombsXp(), true);
-        bar(g, x, y + 12, w, new ItemStack(Items.WITHER_SKELETON_SKULL), "Catacombs", cata, mx, my, d.catacombsXp());
-        double classSum = 0;
-        int cx = panelX + cs[0] + 5, cy = panelY + cs[1] + 5;
-        tx(g, "Classes", cx, cy, ACCENT);
-        cy += 12;
-        for (Map.Entry<String, Long> e : d.classXp().entrySet()) {
-            LevelTables.Level lvl = LevelTables.catacombsLevel(e.getValue(), true);
-            classSum += Math.min(50, lvl.level());
-            String name = SbProfile.titleCase(e.getKey());
-            if (e.getKey().equals(d.selectedClass())) {
-                selBand(g, cx - 2, cy - 1, w + 4, 18);
-                int sy = panelY + cl[1] + 5;
-                tx(g, "Selected Class", x, sy, ACCENT);
-                bar(g, x, sy + 12, w, classIcon(e.getKey()), name, lvl, mx, my, e.getValue());
-            }
-            bar(g, cx, cy, w, classIcon(e.getKey()), name, lvl, mx, my, e.getValue());
-            cy += 22;
-        }
-        if (d.selectedClass().isEmpty()) {
-            stat2(g, x, panelY + cl[1] + 5, w, "Selected Class", "None");
-        }
-        stat2(g, x, y + 32, w, "Class Average", String.format(Locale.ROOT, "%.2f", d.classXp().isEmpty() ? 0 : classSum / d.classXp().size()));
-        int sy = panelY + st[1] + 5;
-        sy = stat2(g, x, sy, w, "Secrets", commas(d.secrets()));
-        sy = stat2(g, x, sy, w, "Total Runs", commas(d.totalRuns()));
-        if (d.totalRuns() > 0) {
-            stat2(g, x, sy, w, "Secrets / Run", String.format(Locale.ROOT, "%.2f", (double) d.secrets() / d.totalRuns()));
-        }
-        int fx = panelX + fl[0];
-        int[] cols = {fx + 5, fx + 20, fx + 44, fx + 70, fx + 97};
-        int ty = panelY + fl[1] + 4;
-        tx(g, "Runs", cols[1], ty, ACCENT);
-        tx(g, "Best", cols[2], ty, ACCENT);
-        tx(g, "S+", cols[3], ty, ACCENT);
-        tx(g, "S", cols[4], ty, ACCENT);
-        ty += 11;
-        for (int floor = 0; floor <= 7; floor++) {
-            ty = floorRow(g, cols, fx + fl[2] - 2, ty, 10, floor == 0 ? "E" : "F" + floor, d.normal().get(floor), floor % 2 == 0);
-        }
-        ty += 1;
-        g.fill(cols[0] - 3, ty, fx + fl[2] - 2, ty + 1, ACCENT);
-        ty += 2;
-        for (int floor = 1; floor <= 7; floor++) {
-            ty = floorRow(g, cols, fx + fl[2] - 2, ty, 10, "M" + floor, d.master().get(floor), floor % 2 == 1);
-        }
-    }
-
     private int floorRow(GuiGraphicsExtractor g, int[] cols, int y, int rowH, String label, SbProfile.Floor f, boolean shade) {
         return floorRow(g, cols, contentX + contentW - 6, y, rowH, label, f, shade);
     }
@@ -2725,6 +2742,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
      *  shade. Theme colors only. */
     private boolean dividerPending;
     private int rowAlt;
+
+    /** A header's underline where the rows start well below it (stat2 draws it just above the first row otherwise). */
+    void underline(GuiGraphicsExtractor g, int x, int y, int w) {
+        dividerPending = false;
+        g.fill(x, y, x + w, y + 1, (ACCENT & 0xFFFFFF) | 0x66000000);
+    }
 
     void heading(GuiGraphicsExtractor g, String text, int x, int y) {
         tx(g, text, x, y, ACCENT);
@@ -2805,9 +2828,46 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     }
 
 
+    boolean invSearchActive() { return invFind.active(); }
+
+    boolean invMatches(ItemStack st) { return invFind.matches(st); }
+
+    private static final ItemStack[] NEU_INV_SIDE = {new ItemStack(net.minecraft.world.item.Items.PAINTING), null};
+    private static final String[] NEU_INV_TIPS = {"§7Inventories", "§7Sacks"};
+
+    /** NEU Classic's Storage page: its InventoriesPage (NeuInvPage), Sacks on the second side button. */
+    private boolean drawNeuInventories(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
+        if (NEU_INV_SIDE[1] == null) NEU_INV_SIDE[1] = com.killer560.hub.profileviewer.item.ItemIcons.catalogIcon("LARGE_ENCHANTED_MINING_SACK");
+        drawNeuSideButtons(g, mx, my, NEU_INV_SIDE, NEU_INV_TIPS);
+        if (subView == 1) {
+            invView = PvSearch.SACKS;
+            invSearch.visible = false;
+            CompletableFuture<ProfileExtras> ef = p.extras();
+            neuSacks.draw(g, p, ef.isDone() && !ef.isCompletedExceptionally() ? ef.getNow(null) : null, mx, my);
+            return true;
+        }
+        CompletableFuture<SbProfile.Inventories> future = p.inventories();
+        SbProfile.Inventories inv = future.isDone() && !future.isCompletedExceptionally() ? future.getNow(null) : null;
+        invFind.index(inv, null);
+        invSearch.visible = true;
+        invSearch.setX(panelX + 19);
+        invSearch.setY(panelY + PvStyleChrome.NEU_H - 46);
+        invSearch.setDrawnWidth(88);
+        if (inv == null) {
+            String msg = !p.inventoryApi ? "§cInventory API not enabled!" : future.isDone() ? "§cCouldn't decode this profile's items." : "§7Loading...";
+            g.text(this.font, msg, panelX + 317 - this.font.width(msg) / 2, panelY + 97, 0xFFFFFFFF, true);
+            return true;
+        }
+        neuInv.draw(g, p, inv, mx, my);
+        return true;
+    }
+
     private void drawInventories(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
+        if (neuPage() && drawNeuInventories(g, p, mx, my)) {
+            return;
+        }
         int navW = 84, n = INV_VIEWS.length;
-        boolean neu = neuPage(), sbpv = pvStyle != ProfileViewerConfig.Style.DEFAULT && !neu;
+        boolean neu = neuPage() && subView == 0, sbpv = pvStyle != ProfileViewerConfig.Style.DEFAULT && !neuPage();
         if (!sbpv) {
             box(g, contentX, contentY, navW, contentH);
         }
@@ -2846,13 +2906,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 if (inside(mx, my, ix - 2, iy - 2, 20, 20)) {
                     pendingTooltip = tip;
                 }
-            } else if (sbpv) { // SkyBlockPV's categories: tabs/right on the window's right edge, 22 apart from y + 20
+            } else if (sbpv) { // SkyBlockPV's categories: tabs/left on the window's left edge, 22 apart from y + 20
                 int tstep = Math.min(22, (panelH - 24) / n);
-                int tx = panelX + panelW - 9, ty = panelY + 20 + tstep * i;
+                int tx = panelX + PvStyleChrome.SIDE_DX, ty = panelY + 20 + tstep * i;
                 PvStyleChrome.sideTab(g, pvStyle, tx, ty, i == invView);
-                g.item(INV_ICONS[i], tx + 10, ty + 2);
+                g.item(INV_ICONS[i], tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
                 if (hits > 0) {
-                    tx(g, hitText, tx + 28 - this.font.width(hitText), ty + 11, ACCENT);
+                    tx(g, hitText, tx + 23 - this.font.width(hitText), ty + 11, ACCENT);
                 }
                 hotspots.add(new Hotspot(tx, ty, 31, Math.min(20, tstep), pick));
                 if (inside(mx, my, tx, ty, 31, Math.min(20, tstep))) {
@@ -2870,10 +2930,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int rx = neu ? panelX + 222 : sbpv ? contentX : contentX + navW + 6;
         int rw = neu ? PvStyleChrome.NEU_W - 226 : sbpv ? contentW : contentW - navW - 6;
         if (neu || sbpv) {
-            invSearch.visible = true;
-            invSearch.setX(neu ? panelX + 17 : contentX + 4);
-            invSearch.setY(neu ? panelY + 26 + 34 * 4 + 2 : contentY + contentH - 16);
-            invSearch.setWidth(neu ? 100 : Math.min(160, contentW / 2));
+            invSearch.visible = neu || invSearch.isFocused() || !invSearchText.isEmpty();
+            invSearch.setX(neu ? panelX + 19 : contentX + 4);
+            invSearch.setY(neu ? panelY + PvStyleChrome.NEU_H - 46 : contentY + contentH - 16);
+            invSearch.setDrawnWidth(neu ? 88 : Math.min(160, contentW / 2));
         } else {
             // Default (killer560, 2026-12-02): only the views that hold many items search, and the box sits in the top
             // row of that page, beside its Sort button / left of its page arrows, not at the bottom of the nav
@@ -2881,7 +2941,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             invSearch.visible = v == PvSearch.INVENTORY || v == PvSearch.ENDER || v == PvSearch.BACKPACKS
                     || v == PvSearch.WARDROBE || v == PvSearch.ACCESSORIES || v == PvSearch.VAULT;
             int left = rx + 6 + (v == PvSearch.ACCESSORIES ? 116 : 0);
-            int right = rx + rw - 6 - (v == PvSearch.WARDROBE || v == PvSearch.ACCESSORIES ? 84 : 0);
+            int right = rx + rw - 6 - (v == PvSearch.WARDROBE || v == PvSearch.ACCESSORIES ? 94 : 0);
             invSearch.setX(left);
             invSearch.setY(contentY + 3);
             invSearch.setWidth(Math.max(50, Math.min(150, right - left)));
@@ -2925,29 +2985,25 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 invTitle(g, "Inventory", PvSearch.INVENTORY, rx);
                 // Armor (helmet first) + equipment beside the main grid, the hotbar under it: 208 x 78 laid out once,
                 // then sized to the panel like every other grid.
-                scaled(g, rx, rw, top, bottom, 208, 78, mx, my, (lx, ly) -> {
-                    List<ItemStack> armor = inv.armor();
-                    for (int i = 0; i < 4; i++) {
-                        ItemStack s = armor.size() == 4 ? armor.get(3 - i) : ItemStack.EMPTY;
-                        slot(g, 0, i * 18, s, lx, ly, false);
-                        slot(g, 20, i * 18, get(inv.equipment(), i), lx, ly, false);
-                    }
-                    List<ItemStack> items = inv.inventory();
-                    for (int i = 9; i < 36; i++) {
-                        slot(g, 46 + ((i - 9) % 9) * 18, ((i - 9) / 9) * 18, get(items, i), lx, ly, false);
-                    }
-                    for (int i = 0; i < 9; i++) {
-                        slot(g, 46 + i * 18, 3 * 18 + 6, get(items, i), lx, ly, false);
-                    }
-                });
+                scaled(g, rx, rw, top, bottom, 208, 78, mx, my,
+                        (lx, ly) -> inventoryBlock(g, inv.armor(), inv.equipment(), inv.inventory(), lx, ly));
             }
             // Tile every page/backpack in a scrollable grid of panels (like the storage overlay) instead of one page with "< 1/5 >" arrows.
             case PvSearch.ENDER -> {
+                if (sbpv) {
+                    if (inv.enderChest().isEmpty()) centeredIn(g, "No ender chest pages.", rx, rw, contentY + contentH / 2 - 4, DIM);
+                    carousel(g, inv.enderChest(), java.util.Collections.nCopies(inv.enderChest().size(), new ItemStack(Items.ENDER_CHEST)), mx, my);
+                    return;
+                }
                 invTitle(g, "Ender Chest", PvSearch.ENDER, rx);
                 multiPanelGrid(g, rx, rw, top, bottom, marked(PvSearch.ENDER, numbered("Page", inv.enderChest().size())), inv.enderChest(), mx, my);
             }
             case PvSearch.BACKPACKS -> {
                 List<SbProfile.Backpack> bps = inv.backpacks();
+                if (sbpv && !bps.isEmpty()) {
+                    carousel(g, bps.stream().map(SbProfile.Backpack::items).toList(), bps.stream().map(SbProfile.Backpack::icon).toList(), mx, my);
+                    return;
+                }
                 invTitle(g, "Backpacks", PvSearch.BACKPACKS, rx);
                 if (bps.isEmpty()) {
                     centeredIn(g, "No backpacks.", rx, rw, contentY + contentH / 2 - 4, DIM);
@@ -2975,6 +3031,21 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             case PvSearch.FISHING -> drawBag(g, "Fishing Bag", PvSearch.FISHING, inv.fishingBag(), "Empty.", rx, rw, top, bottom, mx, my);
             case PvSearch.POTION -> drawBag(g, "Potion Bag", PvSearch.POTION, inv.potionBag(), "Empty.", rx, rw, top, bottom, mx, my);
             default -> extraPages.drawSacks(g, p, rx, rw, mx, my, invFind);
+        }
+    }
+
+    /** Armor (helmet first) and equipment beside the main grid, the hotbar under it: 208 x 78. */
+    void inventoryBlock(GuiGraphicsExtractor g, List<ItemStack> armor, List<ItemStack> equipment, List<ItemStack> items,
+                        int mx, int my) {
+        for (int i = 0; i < 4; i++) {
+            slot(g, 0, i * 18, armor.size() == 4 ? armor.get(3 - i) : ItemStack.EMPTY, mx, my, false);
+            slot(g, 20, i * 18, get(equipment, i), mx, my, false);
+        }
+        for (int i = 9; i < 36; i++) {
+            slot(g, 46 + ((i - 9) % 9) * 18, ((i - 9) / 9) * 18, get(items, i), mx, my, false);
+        }
+        for (int i = 0; i < 9; i++) {
+            slot(g, 46 + i * 18, 3 * 18 + 6, get(items, i), mx, my, false);
         }
     }
 
@@ -3022,12 +3093,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     }
 
     @FunctionalInterface
-    private interface GridDraw { void draw(int mx, int my); }
+    interface GridDraw { void draw(int mx, int my); }
 
     /** THE sizing rule for every single grid: the layout is drawn once at 1x from (0, 0) and scaled by the largest
      *  quarter step (1 to 3) that fits both the width and the height of the area, centered in it. The mouse is mapped
      *  into the layout so hovers, tooltips and counts stay aligned. Returns the screen y of the block's bottom. */
-    private int scaled(GuiGraphicsExtractor g, int rx, int rw, int top, int bottom, int gw, int gh, int mx, int my, GridDraw d) {
+    int scaled(GuiGraphicsExtractor g, int rx, int rw, int top, int bottom, int gw, int gh, int mx, int my, GridDraw d) {
         float sc = Math.min((rw - 12f) / gw, (bottom - top) / (float) gh);
         sc = Math.max(1f, Math.min(3f, (float) Math.floor(sc * 4f) / 4f));
         int ox = rx + Math.round((rw - gw * sc) / 2f);
@@ -3142,11 +3213,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int pages = Math.max(1, (slots.size() + AccessoryBagView.PAGE - 1) / AccessoryBagView.PAGE);
         invPage = Math.floorMod(invPage, pages);
         if (pages > 1) {
-            String label = (invPage + 1) + " / " + pages;
-            int right = rx + rw - 6;
-            button(g, right - 16, by, 16, 14, ">", mx, my, false, () -> invPage++);
-            tx(g, label, right - 22 - this.font.width(label), by + 4, VALUE);
-            button(g, right - 42 - this.font.width(label), by, 16, 14, "<", mx, my, false, () -> invPage--);
+            pageArrows(g, rx + rw - 6, by, invPage, pages, mx, my, () -> invPage--, () -> invPage++);
         }
         if (!accRift && invFind.active()) {
             String f = found(PvSearch.ACCESSORIES);
@@ -3207,6 +3274,9 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         return out;
     }
 
+    /** {columns, scale, rows} of the last Ender Chest / Backpacks draw (the testkit reads it). */
+    private float[] tiles = new float[3];
+
     /** Tiles every page/backpack as its own panel (drawn like the Storage Overlay's) and scrolls vertically through the rest. The block is sized by the largest
      *  scale (up to 3x) at which one panel fits the area; a panel row that does not fit is clipped. */
     private void multiPanelGrid(GuiGraphicsExtractor g, int rx, int rw, int top, int bottom, List<String> labels,
@@ -3222,16 +3292,13 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         for (List<ItemStack> pg : pages) {
             maxRows = Math.max(maxRows, rowsOf(pg));
         }
-        float f = 1f;
-        for (float c : new float[]{3f, 2.5f, 2f, 1.75f, 1.5f, 1.25f}) {
-            if (panelW * c <= rw - 8 && overlayPanelHeight(maxRows) * c <= visibleH) {
-                f = c;
-                break;
-            }
-        }
+        // Two panels side by side (1 2 / 3 4), as big as the width allows; a short page scrolls before it shrinks under 1x.
+        float wide = (rw - 10f) / (2 * panelW + gap);
+        float f = Math.min(3f, Math.min(wide, Math.max(visibleH / (float) overlayPanelHeight(maxRows), Math.min(1f, wide))));
+        f = f >= 1f ? (float) Math.floor(f * 4f) / 4f : Math.max(0.5f, f);
         float lw = rw / f;
         int lh = (int) (visibleH / f);
-        int cols = Math.max(1, (int) ((lw - 8 + gap) / (panelW + gap)));
+        int cols = 2;
         int startX = Math.max(0, (int) ((lw - (cols * (panelW + gap) - gap)) / 2));
 
         int panelRows = (pages.size() + cols - 1) / cols;
@@ -3257,6 +3324,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             maxScrollRow = r;
         }
         invScroll = Math.max(0, Math.min(invScroll, maxScrollRow));
+        tiles = new float[]{cols, f, panelRows};
 
         int lmx = (int) Math.floor((mx - rx) / f), lmy = (int) Math.floor((my - top) / f);
         g.enableScissor(rx + 1, top, rx + rw - 1, bottom); // set before the pose, in screen coordinates
@@ -3326,14 +3394,80 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
+    /** A page arrow: the button with its arrow drawn half again as big. */
+    void arrow(GuiGraphicsExtractor g, int x, int y, int w, int h, String arrow, int mx, int my, Runnable action) {
+        button(g, x, y, w, h, "", mx, my, false, action);
+        g.pose().pushMatrix();
+        g.pose().translate(x + w / 2f, y + h / 2f);
+        g.pose().scale(1.5f, 1.5f);
+        tx(g, arrow, -this.font.width(arrow) / 2, -4, TEXT);
+        g.pose().popMatrix();
+    }
+
+    /** "< n / count >" ending at {@code right}, the arrows 20 x 18 and centered on the 14 px row at {@code y}. */
+    void pageArrows(GuiGraphicsExtractor g, int right, int y, int index, int count, int mx, int my, Runnable prev, Runnable next) {
+        String label = (index + 1) + " / " + count;
+        int lw = this.font.width(label);
+        arrow(g, right - 20, y - 2, 20, 18, ">", mx, my, next);
+        tx(g, label, right - 26 - lw, y + 4, VALUE);
+        arrow(g, right - 52 - lw, y - 2, 20, 18, "<", mx, my, prev);
+    }
+
     private void pager(GuiGraphicsExtractor g, String title, int rx, int rw, int index, int count, int mx, int my) {
         tx(g, title, pvStyle == ProfileViewerConfig.Style.DEFAULT ? invSearch.getX() + invSearch.getWidth() + 6 : rx + 24, contentY + 7, ACCENT);
         if (count <= 1) return;
-        String label = (index + 1) + " / " + count;
-        int right = rx + rw - 6;
-        button(g, right - 16, contentY + 3, 16, 14, ">", mx, my, false, () -> invPage++);
-        tx(g, label, right - 22 - this.font.width(label), contentY + 7, VALUE);
-        button(g, right - 42 - this.font.width(label), contentY + 3, 16, 14, "<", mx, my, false, () -> invPage--);
+        pageArrows(g, rx + rw - 6, contentY + 3, index, count, mx, my, () -> invPage--, () -> invPage++);
+    }
+
+    /** SkyBlockPV's CarouselWidget: numbered page icons, the open container centered in 246 px, its neighbors dimmed and
+     *  cut off at the sides, 10 lower; a click on a side steps there. */
+    private void carousel(GuiGraphicsExtractor g, List<List<ItemStack>> pages, List<ItemStack> icons, int mx, int my) {
+        int n = pages.size();
+        if (n == 0) return;
+        invPage = Math.floorMod(invPage, n);
+        int iconRows = (n + 8) / 9, maxRows = 1;
+        for (List<ItemStack> items : pages) maxRows = Math.max(maxRows, (items.size() + 8) / 9);
+        int iconsH = iconRows * 21 - 1, h = maxRows * 20 + 14;
+        int y = panelY + (panelH - iconsH - 10 - h) / 2, x = panelX + (panelW - 246) / 2;
+        for (int i = 0; i < n; i++) {
+            int inRow = Math.min(9, n - i / 9 * 9), idx = i;
+            int ix = panelX + (panelW - (inRow * 21 - 1)) / 2 + i % 9 * 21, iy = y + i / 9 * 21;
+            PvStyleChrome.slot(g, pvStyle, ix, iy, 20, i == invPage ? 0xFF55FF55 : -1);
+            ItemStack icon = icons.get(i).isEmpty() ? new ItemStack(Items.CHEST) : icons.get(i);
+            g.item(icon, ix + 2, iy + 2);
+            g.itemDecorations(this.font, icon, ix + 2, iy + 2, String.valueOf(i + 1));
+            hotspots.add(new Hotspot(ix, iy, 20, 20, () -> invPage = idx));
+        }
+        int cy = y + iconsH + 10, left = x + 31, right = left + 184;
+        for (int dir = -1; dir <= 1; dir += 2) {
+            int to = Math.floorMod(invPage + dir, n), sx = dir < 0 ? x : right, sw = dir < 0 ? left - x : x + 246 - right;
+            int sideH = Math.max(1, (pages.get(to).size() + 8) / 9) * 20 + 4;
+            g.enableScissor(sx, cy + 10, sx + sw, cy + 10 + sideH);
+            carouselPage(g, pages.get(to), dir < 0 ? x : x + 246 - 184, cy + 10, -1000, -1000);
+            g.fill(sx, cy + 10, sx + sw, cy + 10 + sideH, 0x7F000000);
+            if (inside(mx, my, sx, cy, sw, sideH + 10)) {
+                String arrow = dir < 0 ? "<" : ">";
+                g.pose().pushMatrix();
+                g.pose().translate(sx + sw / 2f, cy + 10 + sideH / 2f - 7.5f);
+                g.pose().scale(2f, 2f);
+                g.text(this.font, arrow, -this.font.width(arrow) / 2, 0, 0xFFFFFFFF, false);
+                g.pose().popMatrix();
+            }
+            g.disableScissor();
+            hotspots.add(new Hotspot(sx, cy, sw, sideH + 10, () -> invPage = to));
+        }
+        carouselPage(g, pages.get(invPage), left, cy, mx, my);
+    }
+
+    /** One 9-wide container of the carousel: 20 px cells, 2 px around them. */
+    private void carouselPage(GuiGraphicsExtractor g, List<ItemStack> items, int x, int y, int mx, int my) {
+        int rows = Math.max(1, (items.size() + 8) / 9);
+        PvStyleChrome.title(g, pvStyle, x, y, 184, rows * 20 + 4);
+        for (int i = 0; i < rows * 9; i++) {
+            int cx = x + 2 + i % 9 * 20, cy = y + 2 + i / 9 * 20;
+            PvStyleChrome.slot(g, pvStyle, cx, cy, 20);
+            slotItem(g, cx + 1, cy + 1, get(items, i), mx, my);
+        }
     }
 
     void grid(GuiGraphicsExtractor g, List<ItemStack> items, int x, int y, int mx, int my, int highlightCol) {
@@ -3354,10 +3488,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         slotBox(g, x, y, cell, 0);
         if (stack.isEmpty()) return;
         float sc = (cell - 4) / 16f;
-        rarity(g, stack, x + 2, y + 2);
         g.pose().pushMatrix();
         g.pose().translate(x + 2, y + 2);
         g.pose().scale(sc, sc);
+        rarity(g, stack, 0, 0);
         g.item(stack, 0, 0);
         g.itemDecorations(this.font, stack, 0, 0);
         g.pose().popMatrix();
@@ -3639,7 +3773,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     /** The pages NEU Classic draws in NEU's own layout, as bits of the page number. */
     private static final int NEU_PAGES = 1 << PAGE_BASIC | 1 << PAGE_DUNGEONS | 1 << PAGE_INVENTORIES | 1 << PAGE_PETS
             | 1 << PAGE_COLLECTIONS | 1 << PAGE_MINING | 1 << PAGE_CRIMSON | 1 << PAGE_MUSEUM | 1 << PAGE_BESTIARY | 1 << PAGE_RIFT | 1 << PAGE_FARMING
-            | 1 << PAGE_TROPHY | 1 << PAGE_BINGO;
+            | 1 << PAGE_TROPHY | 1 << PAGE_BINGO | 1 << PAGE_MISC;
 
     /** NEU Classic's pages in NEU's own layout (its page textures pv_basic, pv_dung, pv_invs, pv_pets, pv_cols,
      *  pv_crimson_isle_page, pv_museum, pv_bestiary_tab, pv_rift, garden/background paint the boxes; Mining is plain pv_bg). */
@@ -3707,6 +3841,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             PvStyleChrome.button(g, pvStyle, x, y, w, h, label, hover, selected);
         }
         hotspots.add(new Hotspot(x, y, w, h, action));
+    }
+
+    /** SkyBlockPV's untextured 20 x 20 button: a white 12 px icon. */
+    private void iconButton(GuiGraphicsExtractor g, Identifier icon, int x, int y, Runnable action) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x + 4, y + 4, 12, 12);
+        hotspots.add(new Hotspot(x, y, 20, 20, action));
     }
 
     void centered(GuiGraphicsExtractor g, String text, int y, int color) { centeredIn(g, text, contentX, contentW, y, color); }

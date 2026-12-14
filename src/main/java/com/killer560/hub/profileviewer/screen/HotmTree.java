@@ -138,7 +138,7 @@ final class HotmTree {
             g.pose().popMatrix();
             if (!have) {
                 g.fill(px + 1, py + 1, px + box - 1, py + box - 1, open ? 0x90000000 : 0xC8000000);
-            } else if (pk.max() > 1) {
+            } else {
                 String t = String.valueOf(lv);
                 tx(g, t, px + box - s.font().width(t) - 1, py + box - 8, maxed ? GOOD : VALUE);
             }

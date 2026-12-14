@@ -73,7 +73,7 @@ were read from their sources.
   `inv_tab.png`, `inv_tab_on.png`, `pet_sel.png` (one `pv_elements.png` cell: as drawn, turned, and tinted as NEU tints it),
   `recent_top.png`, `recent_top_on.png`, `recent.png`, `recent_on.png` (`pv_elements.png` cells), `pv_ironman.png`, `pv_bingo.png`, `pv_trophy.png` (`pv_trophy_fish_tab.png`), `pv_bingo_tab.png`,
   `pv_levels.png`, `side.png`, `side_top_on.png`, `side_on.png` (`pv_elements.png` side-button cells), `dropdown_list.png` (right half of `pv_dropdown.png`),
-  `pv_stranded.png`, `pv_unknown.png`), Copyright NotEnoughUpdates contributors, licensed under the
+  `pv_stranded.png`, `pv_unknown.png`, `pv_extra.png`, `pv_sacks.png`), Copyright NotEnoughUpdates contributors, licensed under the
   GNU Lesser General Public License v3.0 (https://www.gnu.org/licenses/lgpl-3.0.html).
 - `theme-assets/pv-panorama/pvpano_*.webp` (not in the jar; downloaded on demand from the `pv-panorama-1` release): the 144
   profile viewer panoramas of [NotEnoughUpdates](https://github.com/NotEnoughUpdates/NotEnoughUpdates) (commit 9b1fcfe,
@@ -88,13 +88,13 @@ were read from their sources.
   Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 - `pv/sbpv/light`, `pv/sbpv/dark`, `pv/sbpv/clear`: from [SkyBlockPv](https://github.com/meowdding/skyblock-pv)
   (its default, darkmode and neu theme sprites; `slot.png` is one cell of each theme's `inventory/mono.png`, `side_tab.png` and
-  `side_tab_on.png` are its `tabs/right` sprites, `title.png` its `box/title`, `chip.png` its `box/rounded_box_thin`, `player_bg.png` its `buttons/disabled`, and `bar_*.png` its `progressbar` sprites), and in `pv/sbpv` itself
+  `side_tab_on.png` are its `tabs/left` sprites, `clear/textbox*.png` its `neu/textbox`, `title.png` its `box/title`, `chip.png` its `box/rounded_box_thin`, `player_bg.png` its `buttons/disabled`, and `bar_*.png` its `progressbar` sprites), and in `pv/sbpv` itself
   `icon_clipboard.png` and `icon_sword.png` (its `icon/item/clipboard` and `icon/item/sword` title icons) and `slot_bone.png` and
   `slot_bait.png` (its `icon/slot/bone` and `icon/slot/bait` empty-slot icons; `slot_necklace`, `slot_cloak`, `slot_belt`,
   `slot_glove`, `slot_rod`, `slot_pickaxe`, `slot_axe`, `slot_hoe`, `slot_watering_can`, `slot_armorstand` and `slot_minecart` are its other `icon/slot` icons). SkyBlockPv License v1.1: non-code assets are licensed under
   Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Portions of these
   assets are from the SkyBlockPv mod.
-- `pv/sbpv/button*.png`: from [Olympus](https://github.com/terrarium-earth/Olympus) (`buttons/dark/*`), used under
+- `pv/sbpv/button*.png`, `textbox*.png`, `icon_edit.png`, `icon_eye_dropper.png`, `icon_refresh.png`: from [Olympus](https://github.com/terrarium-earth/Olympus) (`buttons/dark/*`, `textbox/*`, `icons/*`), used under
   the MIT License: Copyright (c) 2025 terrarium-earth. Permission is hereby granted, free of charge, to any person
   obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software
   without restriction, subject to the condition that the above copyright notice and this permission notice shall

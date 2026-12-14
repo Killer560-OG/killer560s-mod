@@ -191,6 +191,8 @@ final class ExtraPages {
     private int navBottom;
     /** Bottom edge of the bestiary category list as last drawn; the testkit checks it stays inside the box. */
     volatile int lastBestiaryNavBottom;
+    /** Room for a name on one of that list's buttons (the testkit checks no name is cut). */
+    volatile int lastBestiaryNavWidth;
 
     /** {@link #nav} packed into {@code h} pixels: rows shrink from 19 toward 12, in {@code cols} columns, labels
      *  clipped to the button. Sets {@link #navBottom}. Returns the selected index. */
@@ -226,15 +228,11 @@ final class ExtraPages {
         }
         title(g, f().plainSubstrByWidth(label, w - 90), x + 6, y + 5);
         if (count > 1) {
-            String n = (s.subPage + 1) + " / " + count;
-            int right = x + w - 4;
-            s.button(g, right - 16, y + 1, 16, 14, ">", mx, my, false, () -> {
-                s.subPage++;
-                s.pageScroll = 0;
-            });
-            tx(g, n, right - 22 - f().width(n), y + 5, VALUE);
-            s.button(g, right - 42 - f().width(n), y + 1, 16, 14, "<", mx, my, false, () -> {
+            s.pageArrows(g, x + w - 4, y + 1, s.subPage, count, mx, my, () -> {
                 s.subPage--;
+                s.pageScroll = 0;
+            }, () -> {
+                s.subPage++;
                 s.pageScroll = 0;
             });
         }
@@ -393,9 +391,9 @@ final class ExtraPages {
         for (int i = 0; i < cats.size(); i++) {
             final int idx = i;
             ExtraTables.CollectionCategory c = cats.get(i);
-            int tx = s.panelX + s.panelW - 9, ty = s.panelY + 20 + 22 * i, k = SBPV_COL_IDS.indexOf(c.id());
+            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * i, k = SBPV_COL_IDS.indexOf(c.id());
             PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
-            g.item(k >= 0 ? SBPV_COL_ICONS[k] : c.items().isEmpty() ? ItemStack.EMPTY : ItemIcons.collectionIcon(c.items().get(0).id()), tx + 10, ty + 2);
+            g.item(k >= 0 ? SBPV_COL_ICONS[k] : c.items().isEmpty() ? ItemStack.EMPTY : ItemIcons.collectionIcon(c.items().get(0).id()), tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
             if (hover(mx, my, tx, ty, 31, 20)) {
                 tip(List.of(line(c.name(), VALUE)));
             }
@@ -871,24 +869,6 @@ final class ExtraPages {
     }
 
 
-    /** Grid rows of a bestiary category: the mobs {@code cols} to a row, plus a name row at the start of each sub category. */
-    private static int bestiaryRows(ExtraTables.BestiaryCategory cat, int cols) {
-        int rows = 0, col = 0;
-        String group = null;
-        for (ExtraTables.BestiaryFamily f : cat.families()) {
-            if (f.group() != null && !f.group().equals(group)) {
-                group = f.group();
-                rows += (col > 0 ? 1 : 0) + 1;
-                col = 0;
-            }
-            if (++col == cols) {
-                col = 0;
-                rows++;
-            }
-        }
-        return rows + (col > 0 ? 1 : 0);
-    }
-
     private void drawBestiary(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ProfileExtras ex = extras(g, p);
         if (ex == null) return;
@@ -909,83 +889,203 @@ final class ExtraPages {
             drawNeuBestiary(g, ex, cats, mx, my);
             return;
         }
-        int totalTiers = bestiaryTotalTiers;
-        int maxed = bestiaryMaxed;
-        int families = bestiaryFamilies;
-        long kills = bestiaryKillsTotal;
-        // The category list (one 19-pixel button per category) packs its rows into the box (two columns if 12-pixel rows will not fit), with the stats on a line under the category title; same click-a-category nav as Collections/Mining/Crimson.
+        // Overview first, then one button per category; the list is as wide as its longest name.
         String[] catNames = bestiaryCatNames;
         int navH = s.contentH - 8;
         boolean twoCols = catNames.length * NAV_MIN_ROW > navH;
-        int lw = twoCols ? 170 : 100;
+        int longest = 0;
+        for (String n : catNames) {
+            longest = Math.max(longest, f().width(n));
+        }
+        int lw = Math.min(twoCols ? 2 * (longest + 8) + 11 : longest + 16, s.contentW * 9 / 20);
         s.box(g, s.contentX, s.contentY, lw, s.contentH);
         int idx = navFit(g, catNames, s.contentX + 4, s.contentY + 4, lw - 8, navH, twoCols ? 2 : 1, mx, my);
         lastBestiaryNavBottom = navBottom;
+        lastBestiaryNavWidth = twoCols ? (lw - 11) / 2 - 4 : lw - 12;
 
-        ExtraTables.BestiaryCategory cat = cats.get(idx);
         int rx = s.contentX + lw + 6;
         int rw = s.contentW - lw - 6;
         s.box(g, rx, s.contentY, rw, s.contentH);
-        title(g, f().plainSubstrByWidth(cat.name(), rw - 12), rx + 6, s.contentY + 5);
-        String summary = "Milestone " + (totalTiers / 10) + " · Tiers " + commas(totalTiers) + " · Maxed " + maxed + " / "
-                + families + " · Kills " + shorten(kills);
-        tx(g, f().plainSubstrByWidth(summary, rw - 12), rx + 6, s.contentY + 16, DIM);
-        if (hover(mx, my, rx + 6, s.contentY + 15, rw - 12, 10)) {
-            tip(List.of(line("Milestone: " + (totalTiers / 10), VALUE), line("Family Tiers: " + commas(totalTiers), TEXT),
-                    line("Maxed: " + maxed + " / " + families, TEXT), line("Total Kills: " + commas(kills), TEXT)));
+        if (idx == 0) {
+            drawBestiaryOverview(g, cats, rx, rw, mx, my);
+            return;
         }
-        int cell = 20;
-        int cols = Math.max(1, (rw - 16) / cell);
-        int top = s.contentY + 29;
-        int visible = Math.max(1, (s.contentH - 33) / cell);
-        int rows = bestiaryRows(cat, cols);
-        int scroll = clampScroll(rows, visible);
-        int startX = rx + (rw - cols * cell) / 2;
-        // Fishing and Critter Safari split into their sub categories (Water, Lava, Winter...): a name row, then that group's mobs
-        int row = 0, col = 0;
+        ExtraTables.BestiaryCategory cat = cats.get(idx - 1);
+        String own = "Maxed " + bestiaryCatMaxed[idx - 1] + "/" + cat.families().size() + " · Kills " + shorten(bestiaryCatKills[idx - 1]);
+        title(g, f().plainSubstrByWidth(cat.name(), rw - 18 - f().width(own)), rx + 6, s.contentY + 5);
+        rightText(g, own, rx + rw - 6, s.contentY + 5, VALUE);
+        drawBestiaryTiles(g, ex, cat, rx + 5, s.contentY + 18, rw - 12, s.contentH - 22, mx, my);
+    }
+
+    /** The whole bestiary's totals, then every category's maxed count with a bar (a click opens it). */
+    private void drawBestiaryOverview(GuiGraphicsExtractor g, List<ExtraTables.BestiaryCategory> cats, int rx, int rw, int mx, int my) {
+        title(g, "Overview", rx + 6, s.contentY + 5);
+        String[][] totals = {{"Milestone", String.valueOf(bestiaryTotalTiers / 10)}, {"Family Tiers", commas(bestiaryTotalTiers)},
+                {"Maxed", bestiaryMaxed + "/" + bestiaryFamilies}, {"Kills", shorten(bestiaryKillsTotal)}};
+        int quarter = (rw - 8) / 4;
+        for (int i = 0; i < 4; i++) {
+            int cx = rx + 4 + quarter * i + quarter / 2;
+            fitCentered(g, totals[i][0], cx, s.contentY + 18, quarter - 2, DIM);
+            fitCentered(g, totals[i][1], cx, s.contentY + 28, quarter - 2, VALUE);
+        }
+        int top = s.contentY + 42, avail = s.contentH - 46, n = cats.size();
+        int cols = avail / ((n + 1) / 2) >= 15 ? 2 : 3;
+        int rows = (n + cols - 1) / cols;
+        int rowH = Math.min(34, avail / rows);
+        int colW = (rw - 12 - (cols - 1) * 8) / cols;
+        for (int i = 0; i < n; i++) {
+            ExtraTables.BestiaryCategory c = cats.get(i);
+            int x = rx + 6 + (i % cols) * (colW + 8), y = top + (i / cols) * rowH;
+            int size = c.families().size(), done = bestiaryCatMaxed[i];
+            boolean all = done == size;
+            String count = done + "/" + size;
+            tx(g, f().plainSubstrByWidth(c.name(), colW - f().width(count) - 4), x, y, TEXT);
+            rightText(g, count, x + colW, y, all ? MAXED : VALUE);
+            progressBar(g, x, y + 10, colW, size == 0 ? 0 : done / (double) size, all);
+            if (hover(mx, my, x, y, colW, 14)) {
+                tip(List.of(line(c.name(), VALUE), line("Maxed: " + count, TEXT),
+                        line("Kills: " + commas(bestiaryCatKills[i]), DIM)));
+            }
+            int to = i + 1;
+            s.hotspots.add(new ProfileViewerScreen.Hotspot(x, y, colW, 14, () -> {
+                s.subView = to;
+                s.pageScroll = 0;
+            }));
+        }
+    }
+
+    /** Text centered on {@code cx}, scaled down to {@code w} when it is wider. */
+    private void fitCentered(GuiGraphicsExtractor g, String str, int cx, int y, int w, int color) {
+        float sc = Math.min(1f, w / (float) Math.max(1, f().width(str)));
+        g.pose().pushMatrix();
+        g.pose().translate(cx - f().width(str) * sc / 2f, y);
+        g.pose().scale(sc, sc);
+        tx(g, str, 0, 0, color);
+        g.pose().popMatrix();
+    }
+
+    /** One line of the tile grid: a sub category's name, or {@code count} families from {@code from}. */
+    private record TileLine(String group, int from, int count) {
+    }
+
+    private ExtraTables.BestiaryCategory tilesFor;
+    private int tilesW, tilesH;
+    private List<TileLine> tileLines = List.of();
+    /** {width, height, columns} of a tile as last drawn (the testkit reads it). */
+    private final int[] bestiaryTile = new int[3];
+
+    private static List<TileLine> tileLines(ExtraTables.BestiaryCategory cat, int cols) {
+        List<TileLine> out = new ArrayList<>();
         String group = null;
-        for (int i = 0; i < cat.families().size(); i++) {
-            ExtraTables.BestiaryFamily fam = cat.families().get(i);
-            if (fam.group() != null && !fam.group().equals(group)) {
+        int from = 0, i = 0;
+        for (ExtraTables.BestiaryFamily fam : cat.families()) {
+            boolean header = fam.group() != null && !fam.group().equals(group);
+            if (i > from && (header || i - from == cols)) {
+                out.add(new TileLine(null, from, i - from));
+                from = i;
+            }
+            if (header) {
                 group = fam.group();
-                row += col > 0 ? 1 : 0;
-                col = 0;
-                if (row >= scroll && row - scroll < visible) {
-                    tx(g, group, startX + 2, top + (row - scroll) * cell + 6, ACCENT);
-                }
-                row++;
+                out.add(new TileLine(group, i, 0));
             }
-            int ix = startX + col * cell;
-            int iy = top + (row - scroll) * cell;
-            int shown = row - scroll;
-            if (++col == cols) {
-                col = 0;
-                row++;
-            }
-            if (shown < 0) continue;
-            if (shown >= visible) break;
-            long k = familyKills(ex, fam);
-            int[] tiers = fam.tiers();
-            int tier = countAtOrBelow(tiers, k);
-            boolean isMaxed = tiers.length > 0 && tier >= tiers.length;
-            ItemStack icon = k == 0 ? new ItemStack(McItems.GRAY_DYE) : familyIcon(fam);
-            s.slotBox(g, ix + 1, iy + 1, cell - 2, isMaxed ? MAXED : 0);
-            g.item(icon, ix + 2, iy + 2);
-            g.itemDecorations(f(), icon, ix + 2, iy + 2, (isMaxed ? "§6" : "§f") + tier);
-            if (hover(mx, my, ix, iy, cell, cell)) {
-                List<Component> t = new ArrayList<>();
-                t.add(line(fam.name(), VALUE));
-                t.add(line("Tier: " + tier + " / " + tiers.length, TEXT));
-                if (isMaxed || tiers.length == 0) {
-                    t.add(line("Kills: " + commas(k) + (isMaxed ? "  MAXED" : ""), isMaxed ? MAXED : TEXT));
-                } else {
-                    t.add(line("Kills: " + commas(k) + " / " + commas(tiers[tiers.length - 1]), TEXT));
-                    t.add(line("Next tier: " + commas(k) + " / " + commas(tiers[tier]), DIM));
-                }
-                tip(t);
-            }
+            i++;
         }
-        scrollbar(g, rx + rw - 5, top, visible * cell, rows, visible);
+        if (i > from) out.add(new TileLine(null, from, i - from));
+        return out;
+    }
+
+    /** The largest tiles that show the whole category in the box; only a category too big for 22 px tiles scrolls.
+     *  Fishing and Critter Safari split into their sub categories: a short name line, then that group's mobs. */
+    private void layoutTiles(ExtraTables.BestiaryCategory cat, int w, int h) {
+        int size = 72;
+        List<TileLine> lines;
+        long headers;
+        int cols, mobRows;
+        while (true) {
+            cols = Math.max(1, w / size);
+            lines = tileLines(cat, cols);
+            headers = lines.stream().filter(l -> l.group() != null).count();
+            mobRows = (int) (lines.size() - headers);
+            if (size <= 22 || headers * 11 + (long) mobRows * size <= h) break;
+            size -= 2;
+        }
+        bestiaryTile[0] = Math.min(w / cols, size * 3 / 2);
+        bestiaryTile[1] = Math.max(size, Math.min((int) (h - headers * 11) / Math.max(1, mobRows), bestiaryTile[0] + 10));
+        bestiaryTile[2] = cols;
+        tileLines = lines;
+        tilesFor = cat;
+        tilesW = w;
+        tilesH = h;
+    }
+
+    private void drawBestiaryTiles(GuiGraphicsExtractor g, ProfileExtras ex, ExtraTables.BestiaryCategory cat, int x, int y, int w,
+                                   int h, int mx, int my) {
+        if (tilesFor != cat || tilesW != w || tilesH != h) layoutTiles(cat, w, h);
+        int cw = bestiaryTile[0], ch = bestiaryTile[1], n = tileLines.size();
+        int fromEnd = 0, used = 0;
+        while (fromEnd < n) {
+            used += tileLines.get(n - 1 - fromEnd).group() != null ? 11 : ch;
+            if (used > h) break;
+            fromEnd++;
+        }
+        int visible = Math.max(1, fromEnd);
+        int scroll = clampScroll(n, visible);
+        int startX = x + (w - bestiaryTile[2] * cw) / 2;
+        int iy = y + (fromEnd == n ? (h - used) / 2 : 0);
+        for (int l = scroll; l < n; l++) {
+            TileLine line = tileLines.get(l);
+            int height = line.group() != null ? 11 : ch;
+            if (iy + height > y + h) break;
+            if (line.group() != null) tx(g, line.group(), startX + 2, iy + 2, ACCENT);
+            for (int i = 0; i < line.count(); i++) {
+                bestiaryTileAt(g, ex, cat.families().get(line.from() + i), startX + i * cw, iy, cw, ch, mx, my);
+            }
+            iy += height;
+        }
+        scrollbar(g, x + w - 2, y, h, n, visible);
+    }
+
+    private void bestiaryTileAt(GuiGraphicsExtractor g, ProfileExtras ex, ExtraTables.BestiaryFamily fam, int x, int y, int w,
+                                int h, int mx, int my) {
+        long k = familyKills(ex, fam);
+        int[] tiers = fam.tiers();
+        int tier = countAtOrBelow(tiers, k);
+        boolean isMaxed = tiers.length > 0 && tier >= tiers.length;
+        ItemStack icon = k == 0 ? new ItemStack(McItems.GRAY_DYE) : familyIcon(fam);
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0x30000000);
+        g.outline(x + 1, y + 1, w - 2, h - 2, isMaxed ? MAXED : (ACCENT & 0xFFFFFF) | 0x50000000);
+        boolean named = h >= 40 && f().width(fam.name()) * 0.6f <= w - 6;
+        boolean info = h >= 31 && w >= 28;
+        int text = (named ? 9 : 0) + (info ? 9 : 0);
+        float sc = Math.max(1f, Math.min(3f, (float) Math.floor(Math.min(w - 6, h - text - 6) / 8f) / 2f));
+        int side = Math.round(16 * sc);
+        g.pose().pushMatrix();
+        g.pose().translate(x + (w - side) / 2, y + 2 + Math.max(0, (h - text - 4 - side) / 2));
+        g.pose().scale(sc, sc);
+        g.item(icon, 0, 0);
+        if (!info) g.itemDecorations(f(), icon, 0, 0, (isMaxed ? "§6" : "§f") + tier);
+        g.pose().popMatrix();
+        int ty = y + h - text - 2;
+        if (named) {
+            fitCentered(g, fam.name(), x + w / 2, ty, w - 6, TEXT);
+            ty += 9;
+        }
+        if (info) {
+            String full = "T" + tier + " · " + shorten(k);
+            fitCentered(g, f().width(full) * 0.7f <= w - 6 ? full : "T" + tier, x + w / 2, ty, w - 6, isMaxed ? MAXED : VALUE);
+        }
+        if (hover(mx, my, x, y, w, h)) {
+            List<Component> t = new ArrayList<>();
+            t.add(line(fam.name(), VALUE));
+            t.add(line("Tier: " + tier + " / " + tiers.length, TEXT));
+            if (isMaxed || tiers.length == 0) {
+                t.add(line("Kills: " + commas(k) + (isMaxed ? "  MAXED" : ""), isMaxed ? MAXED : TEXT));
+            } else {
+                t.add(line("Kills: " + commas(k) + " / " + commas(tiers[tiers.length - 1]), TEXT));
+                t.add(line("Next tier: " + commas(k) + " / " + commas(tiers[tier]), DIM));
+            }
+            tip(t);
+        }
     }
 
     private final Map<ExtraTables.BestiaryCategory, ItemStack> categoryIcons = new IdentityHashMap<>();
@@ -1061,6 +1161,8 @@ final class ExtraPages {
     private int bestiaryMaxed;
     private int bestiaryFamilies;
     private long bestiaryKillsTotal;
+    private int[] bestiaryCatMaxed = new int[0];
+    private long[] bestiaryCatKills = new long[0];
 
     private void computeBestiaryStats(ProfileExtras ex, List<ExtraTables.BestiaryCategory> cats) {
         int totalTiers = 0;
@@ -1070,17 +1172,22 @@ final class ExtraPages {
         for (long k : ex.bestiaryKills.values()) {
             kills += k;
         }
-        String[] names = new String[cats.size()];
-        for (int i = 0; i < names.length; i++) {
+        String[] names = new String[cats.size() + 1];
+        names[0] = "Overview";
+        bestiaryCatMaxed = new int[cats.size()];
+        bestiaryCatKills = new long[cats.size()];
+        for (int i = 0; i < cats.size(); i++) {
             ExtraTables.BestiaryCategory c = cats.get(i);
-            names[i] = c.name();
+            names[i + 1] = c.name();
             for (ExtraTables.BestiaryFamily fam : c.families()) {
                 families++;
                 int tier = countAtOrBelow(fam.tiers(), familyKills(ex, fam));
                 totalTiers += tier;
                 if (fam.tiers().length > 0 && tier >= fam.tiers().length) {
                     maxed++;
+                    bestiaryCatMaxed[i]++;
                 }
+                bestiaryCatKills[i] += familyKills(ex, fam);
             }
         }
         bestiaryCatNames = names;
@@ -1395,7 +1502,7 @@ final class ExtraPages {
             String label = museumCatLabels[i];
             final int idx = i;
             if (y + 16 > s.contentY + s.contentH) break;
-            s.button(g, x - 2, y, w + 4, 15, label, mx, my, i == s.subView, () -> {
+            s.button(g, x, y, w, 15, label, mx, my, i == s.subView, () -> {
                 s.subView = idx;
                 s.pageScroll = 0;
             });
@@ -1432,8 +1539,8 @@ final class ExtraPages {
         }
         int cell = 26;
         int cols = Math.max(1, (rw - 16) / cell);
-        int top = s.contentY + 18;
-        int visible = Math.max(1, (s.contentH - 22) / cell);
+        int visible = Math.max(1, (s.contentH - 24) / cell);
+        int top = s.contentY + 18 + Math.max(0, (s.contentH - 24 - visible * cell) / 2);
         int rows = (stacks.size() + cols - 1) / cols;
         int scroll = clampScroll(rows, visible);
         int startX = rx + (rw - cols * cell) / 2;
@@ -1692,6 +1799,23 @@ final class ExtraPages {
         }
     }
 
+    private final Map<String, ItemStack> timecharms = new java.util.HashMap<>();
+
+    /** The item Hypixel uses for each charm (NEU repo items/RIFT_TROPHY_*). */
+    ItemStack timecharm(String id) {
+        return timecharms.computeIfAbsent(id, k -> ItemIcons.forItem(switch (k) {
+            case "wyldly_supreme" -> "minecraft:spruce_leaves";
+            case "chicken_n_egg" -> "minecraft:soul_sand";
+            case "mirrored" -> "minecraft:glass";
+            case "citizen" -> "minecraft:jukebox";
+            case "lazy_living" -> "minecraft:lapis_ore";
+            case "slime" -> "minecraft:slime_block";
+            case "vampiric" -> "minecraft:redstone_block";
+            case "mountain" -> "minecraft:lapis_block";
+            default -> "minecraft:clock";
+        }));
+    }
+
     private void drawRift(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ProfileExtras ex = extras(g, p);
         if (ex == null) return;
@@ -1717,7 +1841,9 @@ final class ExtraPages {
             int step = 16; // "most of the stuff is just a little bit small" (2026-12-02): rows spread over the box
             int y = s.contentY + 7;
             title(g, "Information", x, y);
-            y += step + 2;
+            s.underline(g, x, y + 12, w);
+            step = Math.min(step, (s.contentH - 34) / 9);
+            y += 24; // level with the first timecharm's name
             y = s.stat2(g, x, y, w, "Motes", commas(r.motes()), step);
             y = s.stat2(g, x, y, w, "Lifetime Motes", commas(r.lifetimeMotes()), step);
             y = s.stat2(g, x, y, w, "Visits", commas(r.visits()), step);
@@ -1737,7 +1863,10 @@ final class ExtraPages {
             com.google.gson.JsonArray trophies = tables.has("trophies") ? tables.getAsJsonArray("trophies") : new com.google.gson.JsonArray();
             title(g, "Timecharms", tx, ty);
             rightText(g, r.trophies().size() + " / " + trophies.size(), tx + tw, ty, VALUE);
+            s.underline(g, tx, ty + 12, tw);
             ty += 18;
+            int charmStep = Math.max(14, Math.min(23, (s.contentH - 28) / Math.max(1, trophies.size())));
+            float charmScale = Math.min(1.25f, (charmStep - 2) / 16f);
             for (JsonElement el : trophies) {
                 JsonObject t = el.getAsJsonObject();
                 String id = t.get("id").getAsString();
@@ -1750,15 +1879,16 @@ final class ExtraPages {
                 }
                 g.pose().pushMatrix();
                 g.pose().translate(tx, ty);
-                g.pose().scale(1.25f, 1.25f);
-                g.item(new ItemStack(got != null ? Items.CLOCK : McItems.GRAY_DYE), 0, 0);
+                g.pose().scale(charmScale, charmScale);
+                g.item(timecharm(id), 0, 0);
+                if (got == null) g.fill(0, 0, 16, 16, 0xB0505050);
                 g.pose().popMatrix();
-                tx(g, f().plainSubstrByWidth(name, tw - 26), tx + 25, ty + 6, got != null ? TEXT : DIM);
-                if (hover(mx, my, tx, ty, tw, 21)) {
+                tx(g, f().plainSubstrByWidth(name, tw - 26), tx + 25, ty + (int) (8 * charmScale) - 4, got != null ? TEXT : DIM);
+                if (hover(mx, my, tx, ty, tw, charmStep - 2)) {
                     tip(got == null ? List.of(line(name, DIM), line("Not found", BAD))
                             : List.of(line(name, VALUE), line("Found after " + got.visits() + " visits", TEXT), line(dateTime(got.timestamp()), DIM)));
                 }
-                ty += 23;
+                ty += charmStep;
             }
             return;
         }
@@ -1776,28 +1906,19 @@ final class ExtraPages {
             center(g, inf.isDone() ? "Couldn't decode the Rift items." : "Decoding items" + s.dots(), rx, rw, inf.isDone() ? BAD : VALUE);
             return;
         }
-        int gridX = rx + (rw - 9 * 18) / 2;
-        int top = s.contentY + 22;
+        int top = s.contentY + 22, bottom = s.contentY + s.contentH - 4;
         if (view == 1) {
-            int sideX = rx + 8;
-            for (int i = 0; i < 4; i++) {
-                s.slot(g, sideX, top + i * 18, inv.armor().size() == 4 ? inv.armor().get(3 - i) : ItemStack.EMPTY, mx, my, false);
-                s.slot(g, sideX + 20, top + i * 18, ProfileViewerScreen.get(inv.equipment(), i), mx, my, false);
-            }
-            int mainX = Math.max(sideX + 46, gridX);
-            for (int i = 9; i < 36; i++) {
-                s.slot(g, mainX + ((i - 9) % 9) * 18, top + ((i - 9) / 9) * 18, ProfileViewerScreen.get(inv.inventory(), i), mx, my, false);
-            }
-            for (int i = 0; i < 9; i++) {
-                s.slot(g, mainX + i * 18, top + 3 * 18 + 6, ProfileViewerScreen.get(inv.inventory(), i), mx, my, false);
-            }
+            s.scaled(g, rx, rw, top, bottom, 208, 78, mx, my,
+                    (lx, ly) -> s.inventoryBlock(g, inv.armor(), inv.equipment(), inv.inventory(), lx, ly));
         } else {
             if (inv.enderChest().isEmpty()) {
                 center(g, "Empty.", rx, rw, DIM);
                 return;
             }
             int idx = pager(g, "", rx, s.contentY + 1, rw, inv.enderChest().size(), mx, my);
-            s.grid(g, inv.enderChest().get(idx), gridX, top, mx, my, -1);
+            List<ItemStack> page = inv.enderChest().get(idx);
+            s.scaled(g, rx, rw, top, bottom, 9 * 18, Math.max(1, (page.size() + 8) / 9) * 18, mx, my,
+                    (lx, ly) -> s.grid(g, page, 0, 0, lx, ly, -1));
         }
     }
 
