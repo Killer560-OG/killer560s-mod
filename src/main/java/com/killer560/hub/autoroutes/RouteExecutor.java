@@ -4239,7 +4239,7 @@ public final class RouteExecutor {
         Vec3 eyeAt = feet(player);
         if (warpTarget != null && !RoutePathPlanner.reaches(eyeAt.x, eyeAt.y + TeleportUtils.eyeHeight(true), eyeAt.z,
                 warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 0.5)) {
-            // Beyond his item's reach: that is Replan For My Range's call (off by default), not a block in the way.
+            // Beyond his item's reach (or 56 with none held): not a block in the way.
             return false;
         }
         replansThisPair++;

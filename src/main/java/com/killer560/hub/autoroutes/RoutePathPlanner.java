@@ -51,12 +51,9 @@ public final class RoutePathPlanner {
 
     /**
      * Every saved warp is within THIS player's etherwarp range (a shared routes file may hold hops a friend's item
-     * cannot reach). With Replan For My Range on, a longer hop makes the pair stale. Distances use the route's own frame.
+     * cannot reach); a longer hop makes the pair stale. Distances use the route's own frame.
      */
     static boolean withinReach(RouteNode src) {
-        if (!AutoRoutesConfig.getInstance().isReplanForRange()) {
-            return true;
-        }
         if (com.killer560.hub.livemap.autoclear.TeleportUtils.etherRange() <= 0) {
             // No etherwarp item in the hotbar: range unknown, so only a known shorter range makes a pair stale.
             return true;

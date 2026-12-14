@@ -110,8 +110,6 @@ public final class AutoRoutesConfig {
     /** Do not start a route halfway through; forced on in legit mode. */
     private boolean startFromStartNodeOnly = true;
     /** ON: the Interactive Map's SCREEN counts as no screen (nodes fire, a route keeps running); its own warps still stop routes. */
-    /** Replan For My Range: saved path warps longer than this player's etherwarp reaches are planned again for his range. */
-    private boolean replanForRange = false;
     /** Start On Predicted Landing: a start-node trip's last warp, still in flight, already starts the route. Off by default. */
     private boolean startOnLanding = false;
     /** Master Mode: One Try - each crypt / Mimic / Prince kill step makes one use and moves on; Skip Kills (no effect while One Try is off) skips them. */
@@ -229,7 +227,6 @@ public final class AutoRoutesConfig {
                     zpc = ConfigJson.getBool(o, "zeroPingChain", false);
                     charged = zpc && ConfigJson.getBool(o, "chargedChain", false);
                 }
-                cfg.replanForRange = ConfigJson.getBool(o, "replanForRange", cfg.replanForRange);
                 cfg.startOnLanding = ConfigJson.getBool(o, "startOnLanding", cfg.startOnLanding);
                 cfg.startFromStartNodeOnly = ConfigJson.getBool(o, "startFromStartNodeOnly", cfg.startFromStartNodeOnly);
                 cfg.killMimic = ConfigJson.getEnum(o, "killMimic", KillMimic.class, cfg.killMimic);
@@ -289,7 +286,6 @@ public final class AutoRoutesConfig {
         JsonObject o = new JsonObject();
         o.addProperty("enabled", enabled);
         o.addProperty("legitMode", legitMode);
-        o.addProperty("replanForRange", replanForRange);
         o.addProperty("startOnLanding", startOnLanding);
         o.addProperty("startFromStartNodeOnly", startFromStartNodeOnly);
         o.addProperty("killMimic", killMimic.name());
@@ -355,14 +351,6 @@ public final class AutoRoutesConfig {
     public boolean isChargedChain() {
         return !isLegitMode() && com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance()
                 .multiWarpsFor(com.killer560.hub.zpew.ZpewSource.AUTO_ROUTES);
-    }
-
-    public boolean isReplanForRange() {
-        return replanForRange;
-    }
-
-    public void setReplanForRange(boolean v) {
-        replanForRange = v;
     }
 
     public boolean isStartOnLanding() {

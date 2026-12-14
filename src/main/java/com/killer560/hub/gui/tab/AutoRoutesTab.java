@@ -126,11 +126,8 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         w.add(SettingsButtonWidget.cycleEnum(() -> killMimicText(cfg), cfg::getKillMimic, cfg::setKillMimic, cfg::save).bounds(contentX + half + GAP, y[0], right, 20).build());
         y[0] += 24;
         // Zero Ping Chain, Blink The Chain and Charged Chain come from the Etherwarp tab's Works For / Multi Warps For Auto Routes.
-        // Paths are planned with Transmission Tuners; off by default, on for a player without them.
-        toggleCell(w, contentX, y[0], half, "Replan For My Range", cfg::isReplanForRange,
-                cfg::setReplanForRange, null);
         // How long the Spirit Sceptre keeps at the mimic.
-        slider(w, contentX + half + GAP, y[0], right,
+        slider(w, contentX, y[0], contentWidth,
                 () -> String.format(Locale.US, "Mimic Timeout: %.1f s", cfg.getMimicTimeoutTicks() / 20.0),
                 (cfg.getMimicTimeoutTicks() - AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS)
                         / (double) (AutoRoutesConfig.MAX_MIMIC_TIMEOUT_TICKS - AutoRoutesConfig.MIN_MIMIC_TIMEOUT_TICKS),
