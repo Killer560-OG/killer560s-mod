@@ -9,6 +9,11 @@ package com.killer560.hub.spotify;
  * @param positionMs always null here (the window title has no clock); the position comes from {@link SpotifyMediaSession}
  */
 public record NowPlaying(Kind kind, String artist, String title, Long positionMs) {
+    public NowPlaying {
+        artist = com.killer560.hub.util.HtmlEntities.decode(artist);
+        title = com.killer560.hub.util.HtmlEntities.decode(title);
+    }
+
 
     public enum Kind {
         TRACK,

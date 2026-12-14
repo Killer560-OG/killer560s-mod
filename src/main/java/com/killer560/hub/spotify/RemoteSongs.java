@@ -1,5 +1,6 @@
 package com.killer560.hub.spotify;
 
+import com.killer560.hub.util.HtmlEntities;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.relay.RelayClient;
@@ -281,6 +282,7 @@ public final class RemoteSongs {
      */
     static String clean(String s, int max) {
         if (s == null || s.isEmpty()) return "";
+        s = HtmlEntities.decode(s);   // before the cleaning and the slur filter
         StringBuilder b = new StringBuilder(Math.min(s.length(), max * 2));
         int n = 0;
         int marks = 0;

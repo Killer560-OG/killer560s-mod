@@ -1,5 +1,6 @@
 package com.killer560.hub.spotify;
 
+import com.killer560.hub.util.HtmlEntities;
 import com.killer560.hub.util.ModNet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -1076,7 +1077,7 @@ public final class LyricsEngine {
 
     private static String text(JsonObject obj, String key) {
         try {
-            return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : "";
+            return obj.has(key) && !obj.get(key).isJsonNull() ? HtmlEntities.decode(obj.get(key).getAsString()) : "";
         } catch (RuntimeException e) {
             return "";
         }
@@ -1118,7 +1119,7 @@ public final class LyricsEngine {
             return true;
         }
         if (!obj.has(key) || obj.get(key).isJsonNull()) return false;
-        return obj.get(key).getAsString().trim().equalsIgnoreCase(want.trim());
+        return text(obj, key).trim().equalsIgnoreCase(want.trim());
     }
 
     private List<LyricLine> parseLrc(String lrc) {

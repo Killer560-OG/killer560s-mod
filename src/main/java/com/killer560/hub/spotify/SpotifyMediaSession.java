@@ -1,5 +1,6 @@
 package com.killer560.hub.spotify;
 
+import com.killer560.hub.util.HtmlEntities;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -78,7 +79,8 @@ public final class SpotifyMediaSession {
         String[] f = line.split("\t", -1);
         if (f.length < 8) return null;
         try {
-            return new Timeline(f[1].trim(), f[2].trim(), Integer.parseInt(f[3].trim()), Long.parseLong(f[4].trim()),
+            return new Timeline(HtmlEntities.decode(f[1].trim()), HtmlEntities.decode(f[2].trim()),
+                    Integer.parseInt(f[3].trim()), Long.parseLong(f[4].trim()),
                     Long.parseLong(f[5].trim()), Long.parseLong(f[6].trim()), receivedMs, Integer.parseInt(f[7].trim()));
         } catch (NumberFormatException e) {
             return null;
@@ -220,7 +222,7 @@ public final class SpotifyMediaSession {
             } catch (NumberFormatException ignored) {
                 // keep the last volume
             }
-            album = f.length >= 11 ? f[10].trim() : "";
+            album = f.length >= 11 ? HtmlEntities.decode(f[10].trim()) : "";
             sourceApp = f.length >= 12 ? f[11].trim() : "";
             String flags = f[9].trim();
             if (flags.length() == 4) {

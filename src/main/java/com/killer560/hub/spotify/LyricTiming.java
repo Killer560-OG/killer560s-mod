@@ -1,5 +1,6 @@
 package com.killer560.hub.spotify;
 
+import com.killer560.hub.util.HtmlEntities;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -28,8 +29,13 @@ public final class LyricTiming {
 
     /** One parsed line; {@code wordStarts} is null when the line had no word tags. */
     public record Parsed(String text, List<String> words, double[] wordStarts, double[] weights) {
+        /** Every lyrics source builds its lines here; entities are decoded per word, so word times stay aligned. */
         public Parsed(String text, List<String> words, double[] wordStarts) {
-            this(text, words, wordStarts, LyricTiming.weights(words));
+            this(HtmlEntities.decode(text), words.stream().map(HtmlEntities::decode).toList(), wordStarts, null);
+        }
+
+        public Parsed {
+            if (weights == null) weights = LyricTiming.weights(words);
         }
 
         public boolean timed() { return wordStarts != null; }

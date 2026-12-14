@@ -1,5 +1,6 @@
 package com.killer560.hub.spotify;
 
+import com.killer560.hub.util.HtmlEntities;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -226,7 +227,8 @@ public final class KugouLyrics {
             for (int i = 0; i < st.length; i++) {
                 st[i] = starts.get(i);
             }
-            out.add(new LyricsEngine.LyricLine(lineStart, text, new LyricTiming.Parsed(text, List.copyOf(words), st)));
+            LyricTiming.Parsed parsed = new LyricTiming.Parsed(text, words, st);
+            out.add(new LyricsEngine.LyricLine(lineStart, parsed.text(), parsed));
         }
         return out;
     }
@@ -243,7 +245,7 @@ public final class KugouLyrics {
 
     private static String str(JsonObject o, String k) {
         try {
-            return o.has(k) && !o.get(k).isJsonNull() ? o.get(k).getAsString() : "";
+            return o.has(k) && !o.get(k).isJsonNull() ? HtmlEntities.decode(o.get(k).getAsString()) : "";
         } catch (RuntimeException e) {
             return "";
         }
