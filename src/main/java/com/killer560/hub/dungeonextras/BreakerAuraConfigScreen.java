@@ -1,5 +1,6 @@
 package com.killer560.hub.dungeonextras;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -91,7 +92,7 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
                         rebuildWidgets();
                     }).bounds(x, y, selW, ROW).build();
             row.active = !isActive;
-            this.addRenderableWidget(row);
+            this.addRenderableWidget(ScreenTip.tip(row, isActive ? "The Breaker Aura config in use now." : "Click to use this Breaker Aura config instead of the one in use."));
 
             SettingsButtonWidget del = SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {
                         String error = BreakerAuraStore.delete(name);
@@ -101,7 +102,7 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
                     }).bounds(x + selW + GAP, y, DEL_W, ROW).build();
             // Refused on the active config and on the only one left, the same rules BreakerAuraStore.delete enforces.
             del.active = !isActive && names.size() > 1;
-            this.addRenderableWidget(del);
+            this.addRenderableWidget(ScreenTip.tip(del, "Deletes this config file. The one in use and the last one left cannot be deleted."));
             y += ROW + GAP;
         }
         statusY = y;
@@ -113,13 +114,13 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
         nameBox.setValue(newName);
         nameBox.setResponder(text -> newName = text == null ? "" : text);
         nameBox.onEnter(this::create);
-        this.addRenderableWidget(nameBox);
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("New Config"), btn -> create())
-                .bounds(x + w - NEW_W, y, NEW_W, ROW).build());
+        this.addRenderableWidget(ScreenTip.tip(nameBox, "Name for a new, empty Breaker Aura config. Press Enter or New Config to make it."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("New Config"), btn -> create())
+                .bounds(x + w - NEW_W, y, NEW_W, ROW).build(), "Makes an empty Breaker Aura config with the name in the box and switches to it."));
         y += ROW + GAP + 6;
 
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(x, y, w, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(x, y, w, 20).build(), "Closes this list and goes back to the menu."));
     }
 
     /** New Config: an EMPTY file with the typed name, selected at once; a refused name says why and keeps the text. */

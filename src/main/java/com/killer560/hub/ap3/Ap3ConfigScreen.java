@@ -1,5 +1,6 @@
 package com.killer560.hub.ap3;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -91,7 +92,7 @@ public class Ap3ConfigScreen extends Screen implements MenuThemedScreen {
                         rebuildWidgets();
                     }).bounds(x, y, w, ROW).build();
             row.active = !isActive;
-            this.addRenderableWidget(row);
+            this.addRenderableWidget(ScreenTip.tip(row, isActive ? "The AP3 route config in use now." : "Click to use this AP3 route config instead of the one in use."));
             y += ROW + GAP;
         }
         statusY = y;
@@ -103,13 +104,13 @@ public class Ap3ConfigScreen extends Screen implements MenuThemedScreen {
         nameBox.setValue(newName);
         nameBox.setResponder(text -> newName = text == null ? "" : text);
         nameBox.onEnter(this::create);
-        this.addRenderableWidget(nameBox);
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("New Config"), btn -> create())
-                .bounds(x + w - NEW_W, y, NEW_W, ROW).build());
+        this.addRenderableWidget(ScreenTip.tip(nameBox, "Name for a new, empty AP3 route config. Press Enter or New Config to make it."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("New Config"), btn -> create())
+                .bounds(x + w - NEW_W, y, NEW_W, ROW).build(), "Makes an empty AP3 route config with the name in the box and switches to it."));
         y += ROW + GAP + 6;
 
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(x, y, w, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(x, y, w, 20).build(), "Closes this list and goes back to the menu."));
     }
 
     /** New Config: an EMPTY file with the typed name, selected at once; a refused name says why and keeps the text. */

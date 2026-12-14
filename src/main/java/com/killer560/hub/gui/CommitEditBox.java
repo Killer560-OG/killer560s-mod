@@ -163,11 +163,20 @@ public class CommitEditBox extends EditBox {
      * yet gets {@link #enterRunsResponder()}. Returns the button, already added to {@code widgets}.
      */
     public static SettingsButtonWidget withSet(List<? super AbstractWidget> widgets, CommitEditBox box) {
-        return withSet((Consumer<SettingsButtonWidget>) widgets::add, box);
+        SettingsButtonWidget set = setButton(box);
+        widgets.add(set);
+        return set;
     }
 
     /** {@link #withSet(List, CommitEditBox)} for a screen: {@code add} is its {@code addRenderableWidget}. */
     public static SettingsButtonWidget withSet(Consumer<SettingsButtonWidget> add, CommitEditBox box) {
+        // the menu draws its own hover box; a screen of the mod's own gets the description as a tooltip
+        SettingsButtonWidget set = ScreenTip.tip(setButton(box), "Saves what is typed in the box to its left. Enter in the box does the same.");
+        add.accept(set);
+        return set;
+    }
+
+    private static SettingsButtonWidget setButton(CommitEditBox box) {
         if (!box.commits()) {
             box.enterRunsResponder();
         }
@@ -176,7 +185,6 @@ public class CommitEditBox extends EditBox {
         box.setDrawnWidth(boxW);
         SettingsButtonWidget set = SettingsButtonWidget.builder(Component.literal("Set"), btn -> box.commit())
                 .bounds(b[0] + boxW + SET_GAP, b[1], b[0] + b[2] - (b[0] + boxW + SET_GAP), b[3]).build();
-        add.accept(set);
         return set;
     }
 }

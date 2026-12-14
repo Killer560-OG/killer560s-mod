@@ -7,9 +7,11 @@
   "etherwarp overlay": "Highlights the block you would land on while holding an etherwarp item.",
   "etherwarp overlay/show through blocks": "Draws the whole landing block even where other blocks in front of it cover part of it, instead of only the parts you can see.",
   "etherwarp overlay/style": "How the landing box is drawn: Outline, Filled, or Filled+Outline.",
+  "explain missed landing": "When the etherwarp would fail, says why in chat (no block in range, or no room to stand or for your head above the target), once per reason or every 3 seconds.",
   "failed color": "Color of the landing box when the etherwarp would fail.",
   "precise outline": "ON traces the block's exact shape, such as a cauldron's legs; OFF draws a plain box.",
   "safe color": "Color of the landing box when the etherwarp would work.",
-  "show when failed": "Also highlights the target when the etherwarp would fail."
+  "show when failed": "Also highlights the target when the etherwarp would fail.",
+  "steady landing check": "Also casts from the slightly higher eye Hypixel can use for a tick after a landing or jump, and shows the box as failed unless both casts land on the same block."
  }
 }

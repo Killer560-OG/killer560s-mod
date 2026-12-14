@@ -1,5 +1,6 @@
 package com.killer560.hub.social;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.DropdownWidget;
@@ -98,11 +99,11 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
             scroll = 0;
             refresh();
         });
-        addRenderableWidget(addBox);
+        addRenderableWidget(ScreenTip.tip(addBox, "Filters your friends by name as you type. Add (or Enter) sends a friend request to the name typed."));
         addBox.onEnter(this::addByName);
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add"), btn -> addByName())
-                .bounds(panelX + 6 + addBoxW + 4, panelY + 34, addBtnW, 18).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Refresh"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add"), btn -> addByName())
+                .bounds(panelX + 6 + addBoxW + 4, panelY + 34, addBtnW, 18).build(), "Sends a friend request (/f add) to the name typed in the box."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Refresh"), btn -> {
                     if (FriendsListSync.isSyncing()) {
                         // The live "Syncing... page X/Y" line already says it; a fixed message would hide it.
                         statusMessage = "";
@@ -112,7 +113,8 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                     } else {
                         statusMessage = "";
                     }
-                }).bounds(panelX + panelW - 6 - refreshBtnW, panelY + 34, refreshBtnW, 18).build());
+                }).bounds(panelX + panelW - 6 - refreshBtnW, panelY + 34, refreshBtnW, 18).build(),
+                "Reads your friends list from the server again, page by page, to update who is online and where."));
 
         refresh();
 
@@ -128,17 +130,17 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                 opts.add(DropdownWidget.Option.of(a, a));
             }
             int labelW = this.font.width("Filter by") + 6;
-            addRenderableWidget(DropdownWidget.of(panelX + 6 + labelW, panelY + 58, Math.min(panelW - 12 - labelW, 200), 18,
+            addRenderableWidget(ScreenTip.tip(DropdownWidget.of(panelX + 6 + labelW, panelY + 58, Math.min(panelW - 12 - labelW, 200), 18,
                     opts, areaFilter, a -> {
                         areaFilter = a;
                         scroll = 0;
                         refresh();
-                    }).within(this.width, this.height));
+                    }).within(this.width, this.height), "Shows only friends who are in the area you pick, or everyone."));
         }
 
         if (selected != null) {
             int barY = panelY + panelH - 40;
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Remove"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Remove"), btn -> {
                 if (!FriendsListSync.requestRemove(selected.name)) {
                     // Rate-limited: nothing was sent, so keep the friend selected instead of looking removed.
                     statusMessage = "Please wait a moment before sending another request.";
@@ -148,9 +150,9 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                 selected = null;
                 scroll = 0;
                 rebuildWidgets();
-            }).bounds(panelX + 6, barY, 70, 18).build());
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Invite"), btn -> invite(selected))
-                    .bounds(panelX + 6 + 74, barY, 56, 18).build());
+            }).bounds(panelX + 6, barY, 70, 18).build(), "Removes this player from your friends list (/f remove)."));
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Invite"), btn -> invite(selected))
+                    .bounds(panelX + 6 + 74, barY, 56, 18).build(), "Invites this player to your party."));
             int noteW = panelW - 12 - 70 - 56 - 8;
             noteBox = new ThemedEditBox(this.font, panelX + 6 + 74 + 60, barY, noteW, 18, Component.literal("Note"))
                     .hint("Note...");
@@ -160,14 +162,14 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                 FriendsListConfig.getInstance().setNote(selected.name, text);
                 selected.note = text;
             });
-            addRenderableWidget(noteBox);
+            addRenderableWidget(ScreenTip.tip(noteBox, "Your own note about this player, kept on this PC and shown only to you."));
             CommitEditBox.withSet(this::addRenderableWidget, noteBox);
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
                 FriendsListConfig.getInstance().save();
                 selected = null;
                 scroll = 0;
                 rebuildWidgets();
-            }).bounds(panelX + panelW - 10 - 56, panelY + 6, 56, 18).build());
+            }).bounds(panelX + panelW - 10 - 56, panelY + 6, 56, 18).build(), "Saves the note and goes back to the full list."));
         }
     }
 

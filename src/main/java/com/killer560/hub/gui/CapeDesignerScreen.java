@@ -61,39 +61,40 @@ public class CapeDesignerScreen extends Screen {
 
         int btnY = paletteY + SWATCH + 10;
         int half = (panelW - 30) / 2;
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Clear Design"), btn -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Clear Design"), btn -> {
                     cfg.clearPixels();
                     cfg.save();
-                }).bounds(panelX + 10, btnY, half, 20).build());
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(panelX + 20 + half, btnY, half, 20).build());
+                }).bounds(panelX + 10, btnY, half, 20).build(), "Erases every painted pixel, so the whole cape shows the pattern."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(panelX + 20 + half, btnY, half, 20).build(), "Closes the designer and goes back. Your design is already saved."));
         int copyY = btnY + 28;
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Copy"), btn -> copyDesign())
-                .bounds(panelX + 10, copyY, half, 20).build());
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Paste"), btn -> pasteDesign())
-                .bounds(panelX + 20 + half, copyY, half, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Copy"), btn -> copyDesign())
+                .bounds(panelX + 10, copyY, half, 20).build(), "Copies the painted design to your clipboard as text, to share or keep."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Paste"), btn -> pasteDesign())
+                .bounds(panelX + 20 + half, copyY, half, 20).build(), "Replaces the design with one copied as text to your clipboard."));
         // The pattern fills every pixel nobody has painted (Make Your Own's layout).
-        this.addRenderableWidget(SettingsButtonWidget.cycling(patternText(), (btn, dir) -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(patternText(), (btn, dir) -> {
                     CapeConfig.Pattern[] all = CapeConfig.Pattern.values();
                     cfg.setCustomPattern(all[SettingsButtonWidget.step(cfg.getCustomPattern().ordinal(), dir, all.length)]);
                     cfg.save();
                     btn.setMessage(patternText());
-                }).bounds(panelX + 10, copyY + 28, panelW - 20, 20).build());
+                }).bounds(panelX + 10, copyY + 28, panelW - 20, 20).build(),
+                "The pattern drawn on every pixel you did not paint, in Pattern Colors A and B. Left click forward, right click back."));
         // The two colors the pattern is drawn in.
-        this.addRenderableWidget(patternColor("Pattern Color A", cfg::getCustomColourA, cfg::setCustomColourA, 0x2D6CDF,
-                panelX + 10, copyY + 56, half));
-        this.addRenderableWidget(patternColor("Pattern Color B", cfg::getCustomColourB, cfg::setCustomColourB, 0xF2B134,
-                panelX + 20 + half, copyY + 56, half));
+        this.addRenderableWidget(ScreenTip.tip(patternColor("Pattern Color A", cfg::getCustomColourA, cfg::setCustomColourA, 0x2D6CDF,
+                panelX + 10, copyY + 56, half), "The first color of the pattern. Click to open the color picker."));
+        this.addRenderableWidget(ScreenTip.tip(patternColor("Pattern Color B", cfg::getCustomColourB, cfg::setCustomColourB, 0xF2B134,
+                panelX + 20 + half, copyY + 56, half), "The second color of the pattern. Click to open the color picker."));
 
         // Name it and save it; Load steps through the saved designs.
         nameBox = new CommitEditBox(this.font, panelX + 10, copyY + 84, panelW - 20 - 60, 20, Component.literal("Design name"));
         nameBox.setMaxLength(24);
         nameBox.setHint(Component.literal("Name this design"));
         nameBox.onEnter(this::saveNamed);
-        this.addRenderableWidget(nameBox);
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Save"), btn -> saveNamed())
-                .bounds(panelX + panelW - 10 - 56, copyY + 84, 56, 20).build());
-        this.addRenderableWidget(SettingsButtonWidget.cycling(loadText(), (btn, dir) -> {
+        this.addRenderableWidget(ScreenTip.tip(nameBox, "A name for this design. Enter or Save keeps it in your saved designs."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Save"), btn -> saveNamed())
+                .bounds(panelX + panelW - 10 - 56, copyY + 84, 56, 20).build(), "Saves the design under the name in the box, so Load can bring it back."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(loadText(), (btn, dir) -> {
                     int n = cfg.getSaved().size();
                     if (n > 0) {
                         loadIndex = Math.floorMod(loadIndex + dir, n);
@@ -101,7 +102,8 @@ public class CapeDesignerScreen extends Screen {
                         cfg.save();
                     }
                     btn.setMessage(loadText());
-                }).bounds(panelX + 10, copyY + 112, panelW - 20, 20).build());
+                }).bounds(panelX + 10, copyY + 112, panelW - 20, 20).build(),
+                "Steps through your saved designs and loads each one. Left click forward, right click back."));
     }
 
     private SettingsButtonWidget patternColor(String label, java.util.function.IntSupplier get, java.util.function.IntConsumer set,

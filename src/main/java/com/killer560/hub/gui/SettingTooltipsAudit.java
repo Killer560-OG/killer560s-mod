@@ -39,7 +39,14 @@ final class SettingTooltipsAudit {
             d.put("ability cooldowns/" + (a.label() + " (" + a.cooldownSeconds() + "s)").toLowerCase(java.util.Locale.ROOT),
                     "Times " + a.label() + " on the cooldown list; the number is its cooldown in seconds. Off hides just this ability.");
         }
+        if (com.killer560.hub.BuildVariant.TESTING) {
+            d.put("mark tested", "Testing build only: counts this feature as tested, so it leaves the Untested category.");
+            d.put("mark untested", "Testing build only: puts this feature back in the Untested category.");
+            d.put("mark bugged", "Testing build only: moves this feature to the Bugged category, so it is fixed and tested again.");
+            d.put("unmark bugged", "Testing build only: takes this feature out of Bugged and back to Untested.");
+        }
         String[][] rows = {
+            {"turn on", "Turns this feature on, the same as its switch at the top. The settings below keep their values."},
             {"bazaar advisor/change the answers with /bzflip", "Run /bzflip to redo the setup questions; this line only shows your current answers."},
             {"bazaar flipper//bzscan - price the market now, no clicks", "Run /bzscan to price the whole Bazaar right now from the live prices, without opening any menu or clicking."},
             {"bazaar flipper/needs a booster cookie (remote /bz, selling from /trades).", "Remote Bazaar (/bz from anywhere) and selling from /trades only work while a booster cookie is active."},

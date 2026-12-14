@@ -126,6 +126,7 @@ final class SettingTooltipsData {
     private static void colourPicker(Map<String, String> d) {
         // Every color setting's picker (gui/ColorPickerScreen), 2026-10-13: Copy / Paste / Recent between menus.
         d.put("color picker/copy", "Copies this color to the clipboard as #RRGGBB (#AARRGGBB when it is see-through), and adds it to Recent. Ctrl+C does the same.");
+        d.put("color picker/hex", "The color as hex. Type #RRGGBB or #AARRGGBB to set it; Enter applies it and closes the picker.");
         d.put("color picker/paste", "Uses the color on the clipboard: #RRGGBB, RRGGBB, #RGB, 0xRRGGBB or #AARRGGBB. Ctrl+V does the same; anything else is refused.");
         d.put("color picker/set default", "Puts this setting's own default color back.");
         d.put("color picker/done", "Closes the picker. The color is already saved as you change it.");

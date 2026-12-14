@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -80,7 +81,7 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen,
         searchBox.setMaxLength(100);
         searchBox.setValue(current);
         searchBox.setResponder(text -> refilter());
-        addRenderableWidget(searchBox);
+        addRenderableWidget(ScreenTip.tip(searchBox, "Finds items in your saved storage, chests and inventory whose name (and lore, with Lore ON) contains what you type."));
 
         sortButton = SettingsButtonWidget.cycling(sortText(cfg), (btn, dir) -> {
             cfg.setSortMode(dir > 0 ? cfg.getSortMode().next() : cfg.getSortMode().previous());
@@ -94,8 +95,8 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen,
             btn.setMessage(sourceText(cfg));
             refilter();
         }).bounds(panelX + 6 + boxW + 8 + sortW, panelY + 36, sourceW, 18).build();
-        addRenderableWidget(sortButton);
-        addRenderableWidget(sourceButton);
+        addRenderableWidget(ScreenTip.tip(sortButton, "Orders the results: storage order, name, stack size, newest seen, or nearest chest. Left click forward, right click back."));
+        addRenderableWidget(ScreenTip.tip(sourceButton, "Searches everywhere, or only storage, chests, your inventory, or wardrobe and pets. Left click forward, right click back."));
 
         int bw = 62;
         invButton = SettingsButtonWidget.builder(onOff("Inv", cfg.isIncludeInventory()), btn -> {
@@ -111,13 +112,14 @@ public class StorageSearchScreen extends Screen implements MenuThemedScreen,
             searchBox.hint(hint());
             refilter();
         }).bounds(panelX + panelW - bw * 2 - 10, panelY + 6, bw, 18).build();
-        addRenderableWidget(loreButton);
-        addRenderableWidget(invButton);
+        addRenderableWidget(ScreenTip.tip(loreButton, "ON: the search also matches words in an item's lore, not only its name."));
+        addRenderableWidget(ScreenTip.tip(invButton, "ON: the items you carry are searched too."));
         int scanW = this.font.width("Scan All") + 16;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Scan All"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Scan All"), btn -> {
             onClose();
             StorageScanAll.start();
-        }).bounds(panelX + panelW - bw * 2 - 14 - scanW, panelY + 6, scanW, 18).build());
+        }).bounds(panelX + panelW - bw * 2 - 14 - scanW, panelY + 6, scanW, 18).build(),
+                "Opens every Ender Chest page, backpack, wardrobe and pets page in turn so the search knows what is in them. Opening another menu stops it."));
 
         setInitialFocus(searchBox);
         refilter();

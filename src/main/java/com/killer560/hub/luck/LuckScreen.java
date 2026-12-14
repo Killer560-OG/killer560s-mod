@@ -1,5 +1,6 @@
 package com.killer560.hub.luck;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
@@ -143,32 +144,33 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         int x = panelX + 6;
         int y = panelY + 30;
         int w4 = (panelW - 12 - 3 * 4) / 4;
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
             scope = SettingsButtonWidget.step(scope, dir);
             scroll = 0;
             selected = null;
             selectedOther = -1;
             rebuildWidgets();
-        }).bounds(x, y, w4, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
+        }).bounds(x, y, w4, 16).build(), "Whose drops to judge: this SkyBlock profile, all your profiles, or other mod users. Left click forward, right click back."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
             group = SettingsButtonWidget.step(group, dir);
             scroll = 0;
             rebuildWidgets();
-        }).bounds(x + (w4 + 4), y, w4, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
+        }).bounds(x + (w4 + 4), y, w4, 16).build(), "Which kind of drops to list, such as dungeon chests or slayers. Left click forward, right click back."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
             sort = SettingsButtonWidget.step(sort, dir);
             rebuildWidgets();
-        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal("Chests: "
+        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build(), "The order of the list: rarest, most expected, luckiest, unluckiest or by name."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal("Chests: "
                 + LuckConfig.getInstance().getChestOdds().label), (btn, dir) -> {
             LuckConfig cfg = LuckConfig.getInstance();
             cfg.setChestOdds(SettingsButtonWidget.step(cfg.getChestOdds(), dir));
             cfg.save();
             rebuildWidgets();
-        }).bounds(x + 3 * (w4 + 4), y, w4, 16).build());
+        }).bounds(x + 3 * (w4 + 4), y, w4, 16).build(),
+                "The dungeon chest odds the luck is measured against: with no bonuses, or with S+ score and every bonus at its best."));
         if (parent != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build());
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
+                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build(), "Closes this screen and goes back."));
         }
 
         cardsY = y + 20;
@@ -221,33 +223,33 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         }
         int by = detailY + detailH - 44;
         int half = (detailW - 16 - 4) / 2;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d",
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d",
                 calcAttempts)), btn -> {
             calcAttempts = Math.min(100_000_000L, calcAttempts + STEPS[stepIndex]);
             rebuildWidgets();
         }).secondaryPress(btn -> {
             calcAttempts = Math.max(1, calcAttempts - STEPS[stepIndex]);
             rebuildWidgets();
-        }).bounds(detailX + 8, by, half, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d",
+        }).bounds(detailX + 8, by, half, 16).build(), "How many tries the odds below are worked out for. Left click adds a Step, right click takes one away."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d",
                 STEPS[stepIndex])), (btn, dir) -> {
             stepIndex = SettingsButtonWidget.step(stepIndex, dir, STEPS.length);
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by, half, 16).build());
+        }).bounds(detailX + 8 + half + 4, by, half, 16).build(), "How much one click on Attempts changes it. Left click forward, right click back."));
         if (LuckMath.magicFindApplies(r.drop())) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
                 calcMf = Math.min(LuckConfig.MAX_MAGIC_FIND, calcMf + 10);
                 rebuildWidgets();
             }).secondaryPress(btn -> {
                 calcMf = Math.max(0, calcMf - 10);
                 rebuildWidgets();
-            }).bounds(detailX + 8, by + 20, half, 16).build());
+            }).bounds(detailX + 8, by + 20, half, 16).build(), "The Magic Find the odds use for this drop. Left click adds 10, right click takes 10 away."));
         }
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Use My Stats"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Use My Stats"), btn -> {
             calcAttempts = Math.max(1, r.attempts());
             calcMf = LuckDetector.magicFind();
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by + 20, half, 16).build());
+        }).bounds(detailX + 8 + half + 4, by + 20, half, 16).build(), "Fills in your own attempts at this drop and your current Magic Find."));
     }
 
     @Override

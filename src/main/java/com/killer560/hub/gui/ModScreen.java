@@ -2940,6 +2940,56 @@ public class ModScreen extends Screen {
     /** Hover description box for the setting under the mouse (see {@link SettingTooltips}), or a card's full
      *  description, after a short delay. */
     private void drawSettingTooltip(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        String text = hoverTextAt(mouseX, mouseY);
+        Object key = hoverKey;
+        long now = System.currentTimeMillis();
+        if (key != tooltipKey) {
+            tooltipKey = key;
+            tooltipHoverSinceMs = now;
+            tooltipShownAt = Long.MIN_VALUE;
+        }
+        if (key == null || now - tooltipHoverSinceMs < 350L || text == null || text.isBlank()) {
+            return;
+        }
+        // After its delay the box fades in and rises a few units into place.
+        if (tooltipShownAt == Long.MIN_VALUE) {
+            tooltipShownAt = MenuAnim.now();
+        }
+        float prevFade = MenuAnim.pushFade(MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, false));
+        try {
+            drawTooltipBox(graphics, mouseX, mouseY, text,
+                    Math.round((1f - MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, true)) * 3f));
+        } finally {
+            MenuAnim.popFade(prevFade);
+        }
+    }
+
+    private static final String[] DRAWER_HEADER_TIPS = {
+            "Close this feature's settings and go back to the cards.",
+            "Star this feature to pin it in Favorites; click again to unstar it.",
+            "Puts every setting of this feature back to its default. Click once to arm it, then again to reset."};
+
+    /** What {@link #hoverTextAt} is over: compared by identity to restart the hover delay. */
+    private Object hoverKey;
+
+    /** The text the menu's hover box shows at the mouse once its delay passes, or null. Public for the testkit's
+     *  hover case, which hovers every control this way. */
+    public String hoverTextAt(int mouseX, int mouseY) {
+        hoverKey = null;
+        if (openFeature != null && inside(mouseX, mouseY, drawerX, drawerY, drawerW, 26)) {
+            if (drawerMaster != null && inside(mouseX, mouseY, drawerSwitchBounds(), 2)) {
+                List<SettingsButtonWidget> parts = drawerMaster.parts();
+                String tip = parts.size() == 1 ? SettingTooltips.describe(MenuCategories.legacyCategory(openFeature),
+                        parts.get(0), parts.get(0).getMessage().getString()) : null;
+                hoverKey = drawerMaster;
+                return tip != null ? tip : "Turns " + openFeature.name + " on or off: every part of it at once.";
+            }
+            int[] rs = drawerResetBounds();
+            int i = inside(mouseX, mouseY, drawerCloseBounds(), 2) ? 0 : inside(mouseX, mouseY, drawerStarBounds()) ? 1
+                    : rs != null && inside(mouseX, mouseY, rs) ? 2 : -1;
+            hoverKey = i < 0 ? null : DRAWER_HEADER_TIPS[i];
+            return i < 0 ? null : DRAWER_HEADER_TIPS[i];
+        }
         AbstractWidget hovered = contentPane == null ? null : contentPane.hoveredChild(mouseX, mouseY);
         String text = null;
         Object key = hovered;
@@ -2968,26 +3018,8 @@ public class ModScreen extends Screen {
                 }
             }
         }
-        long now = System.currentTimeMillis();
-        if (key != tooltipKey) {
-            tooltipKey = key;
-            tooltipHoverSinceMs = now;
-            tooltipShownAt = Long.MIN_VALUE;
-        }
-        if (key == null || now - tooltipHoverSinceMs < 350L || text == null || text.isBlank()) {
-            return;
-        }
-        // After its delay the box fades in and rises a few units into place.
-        if (tooltipShownAt == Long.MIN_VALUE) {
-            tooltipShownAt = MenuAnim.now();
-        }
-        float prevFade = MenuAnim.pushFade(MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, false));
-        try {
-            drawTooltipBox(graphics, mouseX, mouseY, text,
-                    Math.round((1f - MenuAnim.progress(tooltipShownAt, MenuAnim.TOOLTIP_MS, true)) * 3f));
-        } finally {
-            MenuAnim.popFade(prevFade);
-        }
+        hoverKey = key;
+        return text;
     }
 
     private String tooltipLinesFor;

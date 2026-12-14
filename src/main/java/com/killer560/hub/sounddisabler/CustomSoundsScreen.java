@@ -1,5 +1,6 @@
 package com.killer560.hub.sounddisabler;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -93,19 +94,19 @@ public final class CustomSoundsScreen extends Screen implements MenuThemedScreen
                 .hint("search sounds, e.g. note block or villager");
         search.setValue(old);
         search.setResponder(text -> refilter());
-        addRenderableWidget(search);
+        addRenderableWidget(ScreenTip.tip(search, "Filters the sound list to names that contain what you type."));
         int half = (inner - GAP) / 2;
         changedButton = SettingsButtonWidget.builder(Component.literal(changedLabel()), b -> {
             changedOnly = !changedOnly;
             b.setMessage(Component.literal(changedLabel()));
             refilter();
         }).bounds(panelX + PAD, panelY + 46, half, 18).build();
-        addRenderableWidget(changedButton);
+        addRenderableWidget(ScreenTip.tip(changedButton, "ON: lists only the sounds you have muted or changed. OFF: lists every sound."));
         resetButton = SettingsButtonWidget.builder(Component.literal("Reset all"), b -> resetAll())
                 .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build();
-        addRenderableWidget(resetButton);
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build());
+        addRenderableWidget(ScreenTip.tip(resetButton, "Puts every sound back to normal. Click once, then again within a few seconds to confirm."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
+                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build(), "Closes the sound list and goes back. Changes are already saved."));
         setFocused(search);
         search.setFocused(true);
         refilter();

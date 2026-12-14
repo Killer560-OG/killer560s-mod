@@ -1,5 +1,6 @@
 package com.killer560.hub.livemap;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ColorPickerScreen;
@@ -41,6 +42,8 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
         this.scheme = scheme;
     }
 
+    private static final String DONE_TIP = "Closes the scheme editor and goes back to the menu. Changes are already saved.";
+
     /** The scheme being edited, or null when it no longer exists. */
     private MapThemes.Scheme current() {
         LiveMapConfig cfg = LiveMapConfig.getInstance();
@@ -71,15 +74,15 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
         int rw = panelX + panelW - 10 - rx;
         MapThemes.Scheme s = current();
         if (s == null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                    .bounds(panelX + panelW - 70, panelY + panelH - 26, 60, 18).build());
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                    .bounds(panelX + panelW - 70, panelY + panelH - 26, 60, 18).build(), DONE_TIP));
             return;
         }
         ThemedEditBox name = new ThemedEditBox(this.font, rx, top, rw, 18, Component.literal("Scheme name"));
         name.setMaxLength(MapThemes.MAX_SCHEME_NAME);
         name.setValue(s.name);
         name.setResponder(text -> change(cfg -> cfg.renameScheme(scheme, text)));
-        addRenderableWidget(name);
+        addRenderableWidget(ScreenTip.tip(name, "The name this color scheme shows under in Live Map's scheme list."));
         CommitEditBox.withSet(this::addRenderableWidget, name);
         int y = top + 24;
         int colW = (rw - 6) / 2;
@@ -87,20 +90,21 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
             int slot = i;
             int x = i % 2 == 0 ? rx : rx + colW + 6;
             int argb = s.colors[i];
-            addRenderableWidget(SettingsButtonWidget.builder(ColorSwatch.label(MapThemes.SLOT_NAMES[i], argb), btn ->
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(ColorSwatch.label(MapThemes.SLOT_NAMES[i], argb), btn ->
                     McCompat.setScreen(this.minecraft, new ColorPickerScreen(this, MapThemes.SLOT_NAMES[slot], argb,
-                            MapThemes.REAL[slot], picked -> change(cfg -> cfg.setSchemeColor(scheme, slot, picked))))).bounds(x, y, colW, 18).build());
+                            MapThemes.REAL[slot], picked -> change(cfg -> cfg.setSchemeColor(scheme, slot, picked))))).bounds(x, y, colW, 18).build(),
+                    "Color " + MapThemes.SLOT_NAMES[i] + " rooms (or doors) are drawn in on the map with this scheme. Click to pick it."));
             if (i % 2 == 1) {
                 y += 20;
             }
         }
         y += 4;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset to Real Map"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Reset to Real Map"), btn -> {
                     change(cfg -> cfg.resetScheme(scheme));
                     rebuildWidgets();
-                }).bounds(rx, y, colW, 18).build());
+                }).bounds(rx, y, colW, 18).build(), "Sets every color of this scheme back to Hypixel's own map colors."));
         boolean armed = System.currentTimeMillis() - deleteArmedAt <= ARM_MS;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm Delete" : "Delete Scheme"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm Delete" : "Delete Scheme"), btn -> {
                     if (System.currentTimeMillis() - deleteArmedAt > ARM_MS) {
                         deleteArmedAt = System.currentTimeMillis();
                         rebuildWidgets();
@@ -108,9 +112,10 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
                     }
                     change(cfg -> cfg.deleteScheme(scheme));
                     onClose();
-                }).bounds(rx + colW + 6, y, colW, 18).danger(armed).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(panelX + panelW - 70, panelY + panelH - 26, 60, 18).primary().build());
+                }).bounds(rx + colW + 6, y, colW, 18).danger(armed).build(),
+                "Deletes this color scheme. Click once, then Confirm Delete within a few seconds."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(panelX + panelW - 70, panelY + panelH - 26, 60, 18).primary().build(), DONE_TIP));
     }
 
     @Override

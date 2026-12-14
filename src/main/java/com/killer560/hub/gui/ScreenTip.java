@@ -14,6 +14,12 @@ public final class ScreenTip {
     private ScreenTip() {
     }
 
+    /** Gives a control on one of the mod's own screens {@code text} as its hover description; returns it. */
+    public static <T extends net.minecraft.client.gui.components.AbstractWidget> T tip(T widget, String text) {
+        widget.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(text)));
+        return widget;
+    }
+
     /** Draws {@code text} wrapped to 200 px next to the mouse, kept on screen; call after the widgets so it is on top. */
     public static void draw(GuiGraphicsExtractor graphics, Font font, String text, int mouseX, int mouseY, int screenW, int screenH) {
         List<FormattedCharSequence> lines = font.split(Component.literal(text), 200);

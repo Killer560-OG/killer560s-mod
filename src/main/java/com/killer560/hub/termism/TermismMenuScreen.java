@@ -1,5 +1,6 @@
 package com.killer560.hub.termism;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.terminals.TerminalType;
@@ -49,23 +50,23 @@ public class TermismMenuScreen extends Screen implements com.killer560.hub.gui.M
         int x = this.width / 2 - width / 2;
         int y = this.height / 2 - 124;
 
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§6Random"), btn ->
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§6Random"), btn ->
                         open(PRACTICE_TYPES.get(random.nextInt(PRACTICE_TYPES.size()))))
-                .bounds(x, y, width, 20).build());
+                .bounds(x, y, width, 20).build(), "Opens a practice terminal of a random type."));
         y += 34;
 
         for (TerminalType type : PRACTICE_TYPES) {
-            this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal(type.displayName()), btn -> open(type))
-                    .bounds(x, y, width, 20).build());
+            this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(type.displayName()), btn -> open(type))
+                    .bounds(x, y, width, 20).build(), "Opens a practice " + type.displayName() + " terminal."));
             y += 24;
         }
         // Outside PRACTICE_TYPES on purpose: never reachable via Random or New Puzzle.
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal(TerminalType.MELODY.displayName()), btn -> open(TerminalType.MELODY))
-                .bounds(x, y, width, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(TerminalType.MELODY.displayName()), btn -> open(TerminalType.MELODY))
+                .bounds(x, y, width, 20).build(), "Opens a practice Melody terminal. Random never picks this one."));
         y += 38;
 
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(x, y, width, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(x, y, width, 20).build(), "Closes the terminal practice menu."));
     }
 
     private void open(TerminalType type) { McCompat.setScreen(Minecraft.getInstance(), new TermismPracticeScreen(this, type)); }

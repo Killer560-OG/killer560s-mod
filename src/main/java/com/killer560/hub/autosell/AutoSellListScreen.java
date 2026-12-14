@@ -1,5 +1,6 @@
 package com.killer560.hub.autosell;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
@@ -66,17 +67,18 @@ public final class AutoSellListScreen extends Screen implements MenuThemedScreen
                 Component.literal("Identity")).hint("item id, e.g. ENCHANTED_REDSTONE_BLOCK");
         input.setMaxLength(64);
         input.onEnter(this::addTyped);
-        addRenderableWidget(input);
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add"), b -> addTyped())
-                .bounds(panelX + panelW - PAD - addW, panelY + 24, addW, 18).build());
+        addRenderableWidget(ScreenTip.tip(input, "A SkyBlock item id to sell, such as ENCHANTED_REDSTONE_BLOCK. Enter or Add puts it on the list."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add"), b -> addTyped())
+                .bounds(panelX + panelW - PAD - addW, panelY + 24, addW, 18).build(), "Adds the item id typed in the box to the sell list."));
 
         int half = (inner - GAP) / 2;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add Held"), b -> addHeld())
-                .bounds(panelX + PAD, panelY + 46, half, 18).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Add Defaults"), b -> addDefaults())
-                .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build());
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add Held"), b -> addHeld())
+                .bounds(panelX + PAD, panelY + 46, half, 18).build(), "Adds the item in your main hand to the sell list."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Add Defaults"), b -> addDefaults())
+                .bounds(panelX + PAD + half + GAP, panelY + 46, inner - half - GAP, 18).build(),
+                "Adds the built-in list of common junk items; items already on your list are kept once."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
+                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build(), "Closes the sell list and goes back. The list is already saved."));
         setFocused(input);
         input.setFocused(true);
     }

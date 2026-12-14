@@ -1,5 +1,6 @@
 package com.killer560.hub.lfg;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
@@ -90,10 +91,10 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         boolean listed = LfgFeature.isListed();
         if (listed) {
             creating = false; // Create comes back only once the listing is taken down
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§cUnlist"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§cUnlist"), btn -> {
                 LfgFeature.unlist("unlisted");
                 rebuildWidgets();
-            }).bounds(rightX - 64, topY, 64, 18).build());
+            }).bounds(rightX - 64, topY, 64, 18).build(), "Takes your party listing down, so nobody else sees it or can ask to join."));
         }
         boolean inbox = listed && !creating;
         int bottom = panelY + panelH - 18;
@@ -109,25 +110,26 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             return;
         }
 
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
             tab = null;
             creating = false;
             page = 0;
             query = "";
             message = "";
             rebuildWidgets();
-        }).bounds(panelX + 6, topY, 54, 18).build());
+        }).bounds(panelX + 6, topY, 54, 18).build(), "Goes back to the list of categories."));
         if (!listed) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal(creating ? "< Listings" : "Create"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(creating ? "< Listings" : "Create"), btn -> {
                 creating = !creating;
                 message = creating ? "New " + tab.label + " listing - it starts from what you used last." : "";
                 rebuildWidgets();
-            }).bounds(rightX - 64, topY, 64, 18).build());
+            }).bounds(rightX - 64, topY, 64, 18).build(), creating ? "Goes back to the parties listed in this category."
+                    : "Opens the form to list your own party in this category."));
         }
         if (!creating) {
             // Between Back and the right-hand button, so it overlaps neither.
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Refresh"), btn -> LfgFeature.refreshNow())
-                    .bounds(panelX + 64, topY, 58, 18).build());
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Refresh"), btn -> LfgFeature.refreshNow())
+                    .bounds(panelX + 64, topY, 58, 18).build(), "Loads the newest party listings now instead of waiting for the next update."));
         }
 
         if (creating) {
@@ -158,8 +160,8 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             LfgCategory c = cats[i];
             int bx = x0 + (i % cols) * (bw + 8);
             int by = y0 + (i / cols) * (bh + 8);
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal(c.label), btn -> openTab(c))
-                    .bounds(bx, by, bw, bh).build());
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(c.label), btn -> openTab(c))
+                    .bounds(bx, by, bw, bh).build(), "Shows the parties other mod users listed for " + c.label + ", and lets you list your own."));
         }
     }
 
@@ -187,7 +189,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             page = 0;
             refreshList();
         });
-        addRenderableWidget(searchBox);
+        addRenderableWidget(ScreenTip.tip(searchBox, "Filters the listings to those whose leader, activity or note contains what you type."));
         boolean floors = tab.activities.size() > 1;
         int n = floors ? 3 : 2;
         int x = listX + searchW + 4;
@@ -199,29 +201,29 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             for (String a : tab.activities) {
                 options.add(new DropdownWidget.Option<>(a, a, "Floor: " + a));
             }
-            addRenderableWidget(DropdownWidget.of(x, y, w, 18, options, cfg.getActivityFilter(tab), next -> {
+            addRenderableWidget(ScreenTip.tip(DropdownWidget.of(x, y, w, 18, options, cfg.getActivityFilter(tab), next -> {
                 cfg.setActivityFilter(tab, next);
                 cfg.save();
                 filtersChanged();
-            }).within(this.width, this.height));
+            }).within(this.width, this.height), "Shows only parties for the floor you pick, or every floor."));
             x += w + 4;
         }
-        addRenderableWidget(DropdownWidget.of(x, y, w, 18, List.of(
+        addRenderableWidget(ScreenTip.tip(DropdownWidget.of(x, y, w, 18, List.of(
                 new DropdownWidget.Option<>(false, "Show: all parties", "All parties"),
                 new DropdownWidget.Option<>(true, "Show: only parties that meet my requirements", "Reqs I meet")),
                 cfg.isMeetsOnly(), next -> {
                     cfg.setMeetsOnly(next);
                     cfg.save();
                     filtersChanged();
-                }).within(this.width, this.height));
+                }).within(this.width, this.height), "Shows every party, or only parties whose requirements your stats meet."));
         x += w + 4;
         List<DropdownWidget.Option<LfgFilter.Sort>> sorts = java.util.Arrays.stream(LfgFilter.Sort.values())
                 .map(s -> new DropdownWidget.Option<>(s, "Sort: " + s.label, "Sort: " + s.label)).toList();
-        addRenderableWidget(DropdownWidget.of(x, y, listX + listW - x, 18, sorts, cfg.getSort(), next -> {
+        addRenderableWidget(ScreenTip.tip(DropdownWidget.of(x, y, listX + listW - x, 18, sorts, cfg.getSort(), next -> {
             cfg.setSort(next);
             cfg.save();
             filtersChanged();
-        }).within(this.width, this.height));
+        }).within(this.width, this.height), "The order the listings are shown in."));
     }
 
     private void filtersChanged() {
@@ -278,27 +280,28 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
                 active = true;
             }
             boolean clickable = active;
-            addRow(SettingsButtonWidget.builder(Component.literal(label), btn -> {
+            addRow(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(label), btn -> {
                 if (!clickable) {
                     return;
                 }
                 String refused = LfgFeature.requestJoin(l);
                 message = refused == null ? "Asked " + l.leader() + " to join." : refused;
                 rebuildWidgets();
-            }).bounds(listX + listW - 66, rowY + 3, 60, 18).build());
+            }).bounds(listX + listW - 66, rowY + 3, 60, 18).build(), clickable ? "Asks this party's leader to invite you."
+                    : "Your request to this party: Asked is waiting, Accepted or Declined is the leader's answer."));
         }
         int barY = listY + listH + 2;
         if (page > 0) {
-            addRow(SettingsButtonWidget.builder(Component.literal("< Prev"), btn -> {
+            addRow(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Prev"), btn -> {
                 page--;
                 refreshList();
-            }).bounds(listX, barY, 54, 16).build());
+            }).bounds(listX, barY, 54, 16).build(), "Shows the previous page of listings."));
         }
         if (page < pages - 1) {
-            addRow(SettingsButtonWidget.builder(Component.literal("Next >"), btn -> {
+            addRow(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Next >"), btn -> {
                 page++;
                 refreshList();
-            }).bounds(listX + listW - 54, barY, 54, 16).build());
+            }).bounds(listX + listW - 54, barY, 54, 16).build(), "Shows the next page of listings."));
         }
     }
 
@@ -313,16 +316,16 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
                 continue; // already turned away: nothing to click
             }
             if (row.verdict() == LfgFeature.Verdict.OK) {
-                addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§aAccept"), btn -> {
+                addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§aAccept"), btn -> {
                     String refused = LfgFeature.accept(r.id());
                     message = refused == null ? "Invited " + r.joiner() + "." : refused;
                     rebuildWidgets();
-                }).bounds(listX + listW - 124, rowY + 1, 58, 18).build());
+                }).bounds(listX + listW - 124, rowY + 1, 58, 18).build(), "Invites this player to your party."));
             }
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§cDecline"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§cDecline"), btn -> {
                 LfgFeature.decline(r.id());
                 rebuildWidgets();
-            }).bounds(listX + listW - 62, rowY + 1, 58, 18).build());
+            }).bounds(listX + listW - 62, rowY + 1, 58, 18).build(), "Turns down this player's request to join."));
         }
     }
 
@@ -343,21 +346,21 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             activityBox.setMaxLength(24);
             activityBox.setValue(d.activity);
             activityBox.onEnter(this::saveDraft);
-            addRenderableWidget(activityBox);
+            addRenderableWidget(ScreenTip.tip(activityBox, "What your party is doing, shown on your listing. Up to 24 characters."));
         } else {
             List<DropdownWidget.Option<String>> acts = tab.activities.stream().map(a -> new DropdownWidget.Option<>(a, a, "Activity: " + a)).toList();
-            addRenderableWidget(DropdownWidget.of(listX, y, colW, 18, acts, d.activity, next -> {
+            addRenderableWidget(ScreenTip.tip(DropdownWidget.of(listX, y, colW, 18, acts, d.activity, next -> {
                 d.activity = next;
                 cfg.save();
                 refillPb();
-            }).within(this.width, this.height));
+            }).within(this.width, this.height), "The floor or activity your party is for."));
         }
         List<DropdownWidget.Option<Integer>> sizes = java.util.stream.IntStream.rangeClosed(2, tab.maxParty)
                 .mapToObj(n -> new DropdownWidget.Option<>(n, n + " players", "Party Size: " + n)).toList();
-        addRenderableWidget(DropdownWidget.of(listX + colW + 8, y, colW, 18, sizes, d.max, next -> {
+        addRenderableWidget(ScreenTip.tip(DropdownWidget.of(listX + colW + 8, y, colW, 18, sizes, d.max, next -> {
             d.max = next;
             cfg.save();
-        }).within(this.width, this.height));
+        }).within(this.width, this.height), "How many players the party holds, you included."));
         y += 30;
         reqBoxes.clear();
         int i = 0;
@@ -370,7 +373,8 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             box.setMaxLength(7);
             Integer v = LfgRequirements.ownValue(f.key(), ownStats, d.activity, f.max());
             box.setValue(v == null || v <= 0 ? "" : pb ? LfgRequirements.mmSs(v) : String.valueOf(v));
-            addRenderableWidget(box);
+            addRenderableWidget(ScreenTip.tip(box, pb ? "The slowest personal best a joiner may have on this floor, as m:ss. Blank asks for none."
+                    : "The lowest " + f.label() + " a joiner needs. 0 asks for none."));
             box.onEnter(this::saveDraft);
             reqBoxes.put(f.key(), box);
             i++;
@@ -381,10 +385,10 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         noteBox.setMaxLength(80);
         noteBox.setValue(d.note);
         noteBox.onEnter(this::saveDraft);
-        addRenderableWidget(noteBox);
+        addRenderableWidget(ScreenTip.tip(noteBox, "A short note shown on your listing, such as requirements in words. Up to 80 characters."));
         y += 30;
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("§aList Party"), btn -> listParty())
-                .bounds(listX, y, colW, 20).build());
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§aList Party"), btn -> listParty())
+                .bounds(listX, y, colW, 20).build(), "Lists your party with these settings so other mod users can ask to join."));
     }
 
     /** The PB box follows the floor he picks: his S+ PB on that floor, or blank when he has none. */

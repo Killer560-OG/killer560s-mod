@@ -1,5 +1,6 @@
 package com.killer560.hub.inventorytheme;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
@@ -39,48 +40,48 @@ public final class InventoryCustomizeScreen extends Screen implements MenuThemed
         int x = this.width / 2 - width / 2;
         int y = this.height / 2 - 70;
 
-        this.addRenderableWidget(SettingsButtonWidget.cycling(baseText(cfg), (btn, dir) -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(baseText(cfg), (btn, dir) -> {
                     cfg.setTheme(SettingsButtonWidget.step(cfg.getTheme(), dir));
                     cfg.save();
                     this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build());
+                }).bounds(x, y, width, 20).build(), "The color theme your inventory and chest screens are drawn in. Left click forward, right click back."));
         y += 26;
 
-        this.addRenderableWidget(SettingsButtonWidget.cycling(slotModeText(cfg), (btn, dir) -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(slotModeText(cfg), (btn, dir) -> {
                     cfg.setUseCustomSlotColor(!cfg.isUseCustomSlotColor());
                     cfg.save();
                     this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build());
+                }).bounds(x, y, width, 20).build(), "Base: item slots take the theme's color. Custom: they take the Slot Color you pick below."));
         y += 24;
         if (cfg.isUseCustomSlotColor()) {
-            this.addRenderableWidget(SettingsButtonWidget.builder(ColorSwatch.label("Slot Color", cfg.getSlotColor()), btn ->
+            this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(ColorSwatch.label("Slot Color", cfg.getSlotColor()), btn ->
                             McCompat.setScreen(Minecraft.getInstance(), new ColorPickerScreen(this, "Slot Color",
                                     cfg.getSlotColor(), cfg.getTheme().invSlotBg, argb -> {
                                 cfg.setCustomSlotColor(argb);
                                 cfg.save();
-                            }))).bounds(x, y, width, 20).build());
+                            }))).bounds(x, y, width, 20).build(), "Color of the item slots. Click to open the color picker."));
             y += 24;
         }
 
-        this.addRenderableWidget(SettingsButtonWidget.cycling(accentModeText(cfg), (btn, dir) -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(accentModeText(cfg), (btn, dir) -> {
                     cfg.setUseCustomAccent(!cfg.isUseCustomAccent());
                     cfg.save();
                     this.rebuildWidgets();
-                }).bounds(x, y, width, 20).build());
+                }).bounds(x, y, width, 20).build(), "Base: borders and highlights take the theme's accent. Custom: they take the Accent Color you pick below."));
         y += 24;
         if (cfg.isUseCustomAccent()) {
-            this.addRenderableWidget(SettingsButtonWidget.builder(ColorSwatch.label("Accent Color", cfg.getAccentColor()), btn ->
+            this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(ColorSwatch.label("Accent Color", cfg.getAccentColor()), btn ->
                             McCompat.setScreen(Minecraft.getInstance(), new ColorPickerScreen(this, "Accent Color",
                                     cfg.getAccentColor(), cfg.getTheme().invAccent, argb -> {
                                 cfg.setCustomAccentColor(argb);
                                 cfg.save();
-                            }))).bounds(x, y, width, 20).build());
+                            }))).bounds(x, y, width, 20).build(), "Color of the screen's borders and highlights. Click to open the color picker."));
             y += 24;
         }
 
         y += 8;
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(x, y, width, 20).build());
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(x, y, width, 20).build(), "Closes this screen and goes back to the menu. Changes are already saved."));
     }
 
     @Override

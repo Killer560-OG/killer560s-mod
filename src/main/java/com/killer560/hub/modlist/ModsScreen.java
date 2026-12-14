@@ -1,5 +1,6 @@
 package com.killer560.hub.modlist;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.GuiImages;
@@ -117,20 +118,21 @@ public final class ModsScreen extends Screen implements MenuThemedScreen {
             scroll = 0;
             rebuildRows();
         });
-        addRenderableWidget(search);
+        addRenderableWidget(ScreenTip.tip(search, "Filters the list to mods whose name, id or description contains what you type."));
 
         int by = panelY + panelH - PAD - 18;
         int third = (detailW - 2 * GAP) / 3;
-        configure = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Configure"), b -> configureSelected())
-                .bounds(detailX, by - 22, detailW, 18).build());
-        website = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Website"), b -> link(selected.homepage))
-                .bounds(detailX, by, third, 18).build());
-        source = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Source"), b -> link(selected.sources))
-                .bounds(detailX + third + GAP, by, third, 18).build());
-        issues = addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Issues"), b -> link(selected.issues))
-                .bounds(detailX + 2 * (third + GAP), by, detailW - 2 * (third + GAP), 18).build());
-        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
-                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build());
+        configure = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Configure"), b -> configureSelected())
+                .bounds(detailX, by - 22, detailW, 18).build(), "Opens the selected mod's own settings screen, when it has one."));
+        website = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Website"), b -> link(selected.homepage))
+                .bounds(detailX, by, third, 18).build(), "Opens the selected mod's website in your browser."));
+        source = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Source"), b -> link(selected.sources))
+                .bounds(detailX + third + GAP, by, third, 18).build(), "Opens the selected mod's source code page in your browser."));
+        issues = addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Issues"), b -> link(selected.issues))
+                .bounds(detailX + 2 * (third + GAP), by, detailW - 2 * (third + GAP), 18).build(),
+                "Opens the selected mod's bug report page in your browser."));
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
+                .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build(), "Closes the mod list and goes back."));
 
         int n = ModList.count();
         String count = n + (n == 1 ? " mod" : " mods");

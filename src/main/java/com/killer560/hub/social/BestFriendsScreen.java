@@ -1,5 +1,6 @@
 package com.killer560.hub.social;
 
+import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
@@ -96,28 +97,30 @@ public class BestFriendsScreen extends Screen implements MenuThemedScreen {
         searchBox.setMaxLength(32);
         searchBox.setValue(current);
         searchBox.setResponder(text -> refilter());
-        addRenderableWidget(searchBox);
+        addRenderableWidget(ScreenTip.tip(searchBox, "Filters the list to players whose name contains what you type."));
 
-        addRenderableWidget(SettingsButtonWidget.cycling(fit(sortText(cfg), sortBoxW), (btn, dir) -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(fit(sortText(cfg), sortBoxW), (btn, dir) -> {
             cfg.setSortMode(dir > 0 ? cfg.getSortMode().next() : cfg.getSortMode().previous());
             cfg.save();
             btn.setMessage(fit(sortText(cfg), sortBoxW));
             refilter();
-        }).bounds(buttonsX, buttonsY, sortBoxW, 18).build());
+        }).bounds(buttonsX, buttonsY, sortBoxW, 18).build(),
+                "Orders the list by time spent in parties together, dungeon runs together, or name. Left click forward, right click back."));
 
-        addRenderableWidget(SettingsButtonWidget.builder(fit(filterText(cfg.isDungeonOnlyFilter()), filterBoxW), btn -> {
+        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(fit(filterText(cfg.isDungeonOnlyFilter()), filterBoxW), btn -> {
             cfg.setDungeonOnlyFilter(!cfg.isDungeonOnlyFilter());
             cfg.save();
             btn.setMessage(fit(filterText(cfg.isDungeonOnlyFilter()), filterBoxW));
             refilter();
-        }).bounds(buttonsX + sortBoxW + 4, buttonsY, filterBoxW, 18).build());
+        }).bounds(buttonsX + sortBoxW + 4, buttonsY, filterBoxW, 18).build(),
+                "Dungeon Only: counts only time together in dungeon runs. Any Party Time: counts all time in a party together."));
 
         if (selected != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
+            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
                 selected = null;
                 scroll = 0;
                 rebuildWidgets();
-            }).bounds(panelX + panelW - 70, panelY + 6, 64, 18).build());
+            }).bounds(panelX + panelW - 70, panelY + 6, 64, 18).build(), "Goes back from this player's page to the full list."));
         }
 
         refilter();
