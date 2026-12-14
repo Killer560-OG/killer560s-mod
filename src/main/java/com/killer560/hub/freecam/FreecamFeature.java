@@ -1,7 +1,6 @@
 package com.killer560.hub.freecam;
 
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.notify.ModOverlayMessage;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.compat.McCompat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -20,6 +19,8 @@ import net.minecraft.world.phys.AABB;
 public final class FreecamFeature {
 
     private static final double HALF = 0.3;
+    /** Vanilla's per-tick horizontal flight drag, so starting and stopping glide as they do in spectator. */
+    private static final double DRAG = 0.91;
 
     /** Test hook: stands in for the held movement keys. Null in play. */
     public static volatile Input inputForTest;
@@ -27,6 +28,7 @@ public final class FreecamFeature {
     private static boolean active;
     private static boolean placed;
     private static double x, y, z, px, py, pz;
+    private static double vx, vy, vz;
     private static float yaw, pitch;
     /** Ticks until a wheel-changed speed is written, so a spin of the wheel is one save. */
     private static int saveIn;
@@ -81,6 +83,7 @@ public final class FreecamFeature {
         px = x;
         py = y;
         pz = z;
+        vx = vy = vz = 0;
         active = true;
     }
 
@@ -90,16 +93,14 @@ public final class FreecamFeature {
 
     /**
      * The mouse wheel: with Scroll Changes Speed on, the camera flying and no screen open, one notch changes the speed by
-     * about a fifth. @return true when the wheel was used here, so the hotbar does not move.
+     * a tenth. @return true when the wheel was used here, so the hotbar does not move.
      */
     public static boolean onScroll(double yOffset) {
         FreecamConfig cfg = FreecamConfig.getInstance();
         if (!isActive() || !cfg.isScrollSpeed() || yOffset == 0.0 || McCompat.screen(Minecraft.getInstance()) != null) {
             return false;
         }
-        int now = Math.round(cfg.getSpeed());
-        cfg.setSpeed(yOffset > 0 ? Math.max(now + 1, Math.round(now * 1.2f)) : Math.min(now - 1, Math.round(now / 1.2f)));
-        ModOverlayMessage.show("Freecam speed: " + (int) cfg.getSpeed() + " blocks/s", 1500);
+        cfg.setSpeed(yOffset > 0 ? cfg.getSpeed() * 1.1f : cfg.getSpeed() / 1.1f);
         saveIn = 20;
         return true;
     }
@@ -110,44 +111,49 @@ public final class FreecamFeature {
         pitch = Mth.clamp(pitch + (float) dPitch * 0.15f, -90f, 90f);
     }
 
-    /** One player tick of camera flight from the keys the player would have pressed. */
+    /**
+     * One player tick of camera flight from the keys the player would have pressed, moving like spectator flight: keys
+     * go level with the yaw, jump and sneak go straight up and down at the same speed, sprint doubles it. The camera is
+     * drawn between ticks, so the speed does not depend on the frame rate.
+     */
     public static void move(Minecraft mc, Input keys) {
         Input in = inputForTest != null ? inputForTest : keys;
+        if (mc.level == null) {
+            return;
+        }
         double f = (in.forward() ? 1 : 0) - (in.backward() ? 1 : 0);
         double r = (in.right() ? 1 : 0) - (in.left() ? 1 : 0);
         double u = (in.jump() ? 1 : 0) - (in.shift() ? 1 : 0);
-        if (f == 0 && r == 0 && u == 0 || mc.level == null) {
-            return;
-        }
+        FreecamConfig cfg = FreecamConfig.getInstance();
+        double accel = cfg.getSpeed() / 20.0 * (in.sprint() ? 2 : 1) * (1 - DRAG);
         double yr = Math.toRadians(yaw);
-        double pr = Math.toRadians(pitch);
-        double cp = Math.cos(pr);
-        double dx = f * -Math.sin(yr) * cp + r * -Math.cos(yr);
-        double dy = f * -Math.sin(pr) + u;
-        double dz = f * Math.cos(yr) * cp + r * -Math.sin(yr);
-        double len = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (len < 1.0E-6) {
+        double flat = f != 0 && r != 0 ? accel * Math.sqrt(0.5) : accel;
+        vx += (f * -Math.sin(yr) + r * -Math.cos(yr)) * flat;
+        vy += u * accel;
+        vz += (f * Math.cos(yr) + r * -Math.sin(yr)) * flat;
+        if (Math.abs(vx) + Math.abs(vy) + Math.abs(vz) < 0.001) {
+            vx = vy = vz = 0;
             return;
         }
-        double step = FreecamConfig.getInstance().getSpeed() / 20.0 / len;
-        dx *= step;
-        dy *= step;
-        dz *= step;
-        if (FreecamConfig.getInstance().isPassThroughBlocks()) {
-            x += dx;
-            y += dy;
-            z += dz;
-            return;
+        boolean pass = cfg.isPassThroughBlocks();
+        if (pass || free(mc, x + vx, y, z)) {
+            x += vx;
+        } else {
+            vx = 0;
         }
-        if (free(mc, x + dx, y, z)) {
-            x += dx;
+        if (pass || free(mc, x, y + vy, z)) {
+            y += vy;
+        } else {
+            vy = 0;
         }
-        if (free(mc, x, y + dy, z)) {
-            y += dy;
+        if (pass || free(mc, x, y, z + vz)) {
+            z += vz;
+        } else {
+            vz = 0;
         }
-        if (free(mc, x, y, z + dz)) {
-            z += dz;
-        }
+        vx *= DRAG;
+        vy *= DRAG;
+        vz *= DRAG;
     }
 
     private static boolean free(Minecraft mc, double cx, double cy, double cz) {

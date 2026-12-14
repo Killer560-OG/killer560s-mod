@@ -29,9 +29,9 @@ public class FreecamTab extends BaseTab {
             return widgets;
         }
         y += 26;
-        widgets.add(steppedSlider(contentX, y, contentWidth, 20, Component.literal("Speed: " + (int) cfg.getSpeed() + " blocks/s"),
-                FreecamConfig.MIN_SPEED, FreecamConfig.MAX_SPEED, cfg.getSpeed(), 1, v -> cfg.setSpeed((float) v),
-                () -> Component.literal("Speed: " + (int) cfg.getSpeed() + " blocks/s"), cfg::save));
+        widgets.add(steppedSlider(contentX, y, contentWidth, 20, Component.literal("Speed: " + cfg.getSpeed() + " blocks/s"),
+                FreecamConfig.MIN_SPEED, FreecamConfig.MAX_SPEED, cfg.getSpeed(), 0.1, v -> cfg.setSpeed((float) v),
+                () -> Component.literal("Speed: " + cfg.getSpeed() + " blocks/s"), cfg::save));
         y += 26;
         widgets.add(onOffButton("Pass Through Blocks", cfg::isPassThroughBlocks, cfg::setPassThroughBlocks, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));

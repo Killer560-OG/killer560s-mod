@@ -15,7 +15,8 @@
      "With Fingerprint Scramble on, ping reads correctly again (it showed 1 ms and automations timed themselves by it), and a friend's sim co-op host can reach you again.",
      "Auto Sell now works in 4-row NPC shops such as the Builder.",
      "Hide Players: Only In Chosen Phases now has a Clear choice (off by default) that hides players during the dungeon clear, before you enter the boss room.",
-     "Chat In Menus now shows the real chat over an open menu, in its usual place and size, with scrolling, clickable links, hover text, history and tab completion."
+     "Chat In Menus now shows the real chat over an open menu, in its usual place and size, with scrolling, clickable links, hover text, history and tab completion.",
+     "Freecam now flies like spectator mode (10.9 blocks per second by default, Sprint doubles it, up as fast as forward, gentle glide) and the mouse wheel no longer shows a speed message."
     ]
    }
   ]
