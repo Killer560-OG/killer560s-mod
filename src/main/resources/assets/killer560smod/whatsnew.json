@@ -32,7 +32,8 @@
      "Auto Livid now walks to mid even when the arena is still loading at the start, attacks Livid from range as Mage with the beam, and has a new Kill Only As Mage switch.",
      "An iced mob now shows its iced box instead of the other highlight boxes or glow on it, and iced Livid and minibosses are boxed too.",
      "The Image Preview feature (hovering a picture link in chat) has been removed. The GIF Player still shows still pictures.",
-     "Auto i4: new Aim Shake slider (40% by default) gives the aim hand-like motion, a varied spot inside each target, turns that swing past and settle, and a gentle sway between shots; every shot still lands, 0% is the old exact aim"
+     "Auto i4: new Aim Shake slider (40% by default) gives the aim hand-like motion, a varied spot inside each target, turns that swing past and settle, and a gentle sway between shots; every shot still lands, 0% is the old exact aim",
+     "Resetting the Fairy Soul log now restarts the guide, so Auto Fairy Souls no longer says Done while souls are left."
     ]
    }
   ]

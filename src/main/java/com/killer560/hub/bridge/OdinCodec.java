@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 public final class OdinCodec {
 
     /** The full URL is this plus the lobby id, with no separator. */
-    public static final String WS_BASE = ModNet.url("odin-ws", "wss://ws.odtheking.com/");
+    private static final String WS_BASE = "wss://ws.odtheking.com/";
 
     /** Odin connects on this line. */
     public static final Pattern P3_START = Pattern.compile("^\\[BOSS] Goldor: Who dares trespass into my domain\\?$");
@@ -43,7 +43,7 @@ public final class OdinCodec {
 
     /** Null for a lobby id that is not a plain server code (never put arbitrary text in a URL path). */
     public static URI socketUri(String lobbyId) {
-        return lobbyId == null || !LOBBY.matcher(lobbyId).matches() ? null : URI.create(WS_BASE + lobbyId);
+        return lobbyId == null || !LOBBY.matcher(lobbyId).matches() ? null : URI.create(ModNet.url("odin-ws", WS_BASE) + lobbyId);
     }
 
     /** {@code {"user", "type", "slot"}} in that field order; null if invalid. */

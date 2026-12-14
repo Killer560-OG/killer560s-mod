@@ -323,16 +323,22 @@ public final class FairySoulsFeature {
             return;
         }
         FairySoulStore.resetIsland(ProfileTracker.key(), island);
-        queue.clear();
+        restartGuide();
         ModChat.send(CHAT, ModChat.text("Cleared the found-soul log for "), ModChat.value(IslandDetector.islandName()),
                 ModChat.dim(" (profile " + ProfileTracker.displayName() + ")"));
     }
 
     public static void resetProfile() {
         FairySoulStore.resetProfile(ProfileTracker.key());
-        queue.clear();
+        restartGuide();
         ModChat.send(CHAT, ModChat.text("Cleared the found-soul log for profile "),
                 ModChat.value(ProfileTracker.displayName()));
+    }
+
+    /** The soul list just changed under the guide: drop it, and the next tick starts it again from the new list. */
+    private static void restartGuide() {
+        stopGuide(false);
+        autoStartedIsland = null;
     }
 
     /** Marks every soul of the current island as found (for "I already did this island by hand"). */
