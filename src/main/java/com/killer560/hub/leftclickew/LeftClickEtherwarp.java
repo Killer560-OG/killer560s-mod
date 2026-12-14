@@ -1,7 +1,6 @@
 package com.killer560.hub.leftclickew;
 
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.leftclickew.mixin.LeftClickUseInvoker;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ModLog;
@@ -9,6 +8,13 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.AbstractSkullBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import org.slf4j.Logger;
 
 import java.util.Locale;
@@ -27,7 +33,9 @@ import java.util.Locale;
  *       goes at the head of the next tick's {@code handleKeybinds}, before that tick's input packet lets the sneak up:
  *       one tick, the shortest a sneak-then-click can be. Auto Routes' etherwarp makes the same check.</li>
  * </ul>
- * Sneak is let up after the use unless he holds it himself. Nothing writes position, velocity or rotation. Stands down
+ * Sneak stays down for {@link #CHAIN_TICKS} after the use, so a fast chain of clicks stays crouched and each warps on its
+ * own tick; a screen, another item or a secret under the crosshair lets it up at once. His own sneak key is never touched.
+ * Nothing writes position, velocity or rotation. Stands down
  * (vanilla's left click) while Auto Routes or the Interactive Map is moving him, since those own the sneak and the use.
  */
 public final class LeftClickEtherwarp {
@@ -37,6 +45,11 @@ public final class LeftClickEtherwarp {
     /** A sneak that has not reached the server after this many ticks is given up on (nothing is sent). */
     static final int SNEAK_TIMEOUT_TICKS = 5;
 
+    /** A click this many ticks after a warp (300 ms) still finds him crouched. */
+    static final int CHAIN_TICKS = 5;
+
+    /** Last tick whose input keeps our sneak down after a warp; -1 when none. */
+    private static long holdUntil = -1;
     /** Ticks since the sneak was asked for; -1 when no click waits. */
     private static int pendingTicks = -1;
     private static long clientTick;
@@ -90,6 +103,10 @@ public final class LeftClickEtherwarp {
         LocalPlayer player = mc.player;
         if (player.getLastSentInput().shift()) {
             sameTick++;
+            // Our own sneak (not his key): this click continues the chain, the release tick included.
+            if (holdUntil >= 0 && clientTick <= holdUntil + 1) {
+                holdUntil = clientTick + CHAIN_TICKS;
+            }
             fire(mc, 0, "the server already has the sneak");
             return true;
         }
@@ -132,6 +149,7 @@ public final class LeftClickEtherwarp {
             nextTick++;
             int waited = pendingTicks;
             pendingTicks = -1;
+            holdUntil = clientTick + CHAIN_TICKS;
             fire(mc, waited, "the sneak reached the server in the last input packet");
             return;
         }
@@ -140,9 +158,30 @@ public final class LeftClickEtherwarp {
         }
     }
 
-    /** {@code mixin/LeftClickEtherwarpInputMixin}: sneak held in this tick's input while a click waits for it. */
+    /** {@code mixin/LeftClickEtherwarpInputMixin}: sneak held in this tick's input while a click waits for it or chains. */
     public static boolean forceSneak() {
-        return pendingTicks >= 0 && on();
+        if (pendingTicks >= 0) {
+            return on();
+        }
+        if (clientTick > holdUntil) {
+            return false;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        // A sneaking right click would use the item instead of the secret under the crosshair.
+        if (com.killer560.hub.util.ModScreens.blocksAutomation(mc) || !applies(mc) || aimsAtSecret(mc)) {
+            holdUntil = -1;
+            return false;
+        }
+        return true;
+    }
+
+    private static boolean aimsAtSecret(Minecraft mc) {
+        if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) {
+            return false;
+        }
+        Block block = mc.level.getBlockState(hit.getBlockPos()).getBlock();
+        return block instanceof ChestBlock || block instanceof LeverBlock || block instanceof ButtonBlock
+                || block instanceof AbstractSkullBlock;
     }
 
     private static void fire(Minecraft mc, int waited, String why) {

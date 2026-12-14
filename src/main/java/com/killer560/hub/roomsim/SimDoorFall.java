@@ -3,6 +3,8 @@ package com.killer560.hub.roomsim;
 import com.killer560.hub.compat.McEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -45,6 +47,8 @@ final class SimDoorFall {
             bat.setNoGravity(true);
             bat.setSilent(true);
             bat.setInvisible(true);
+            // The flag alone is reset by the living entity's effect tick.
+            bat.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, TICKS * 2, 0, false, false));
             level.addFreshEntity(bat);
             FallingBlockEntity block = FallingBlockEntity.fall(level, p, state);
             block.setNoGravity(true);

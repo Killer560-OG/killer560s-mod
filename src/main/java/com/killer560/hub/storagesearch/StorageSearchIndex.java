@@ -141,6 +141,9 @@ public final class StorageSearchIndex {
             for (int i = 0; i < contents.size(); i++) {
                 ItemStack stack = contents.get(i);
                 if (stack == null || stack.isEmpty() || isMenuChrome(stack)) continue;
+                // Of a wardrobe page only the armor is an item of his: the rest is set dyes and placeholder panes.
+                if (type == SourceType.WARDROBE
+                        && (i >= StoragePages.WARDROBE_ARMOR_SLOTS || !StoragePages.isWardrobeArmor(stack))) continue;
                 index.entries.add(makeEntry(stack, type, key, pageNumber(local), i, -1,
                         label + " · slot " + (i + 1), updated, false, null));
             }

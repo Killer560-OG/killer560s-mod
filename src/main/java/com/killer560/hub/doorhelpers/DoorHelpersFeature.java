@@ -40,6 +40,10 @@ public final class DoorHelpersFeature {
                 AutoDoorOpenerFeature.onChat(com.killer560.hub.util.ChatObserver.strip(message));
             }
         });
+        if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD.register(
+                    (level, chunk) -> ClearWitherDoors.chunkSent(level, chunk.getPos().x(), chunk.getPos().z()));
+        }
         LOGGER.debug("[DoorHelpers] Registered (cheatBuild={})", com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);
     }
 

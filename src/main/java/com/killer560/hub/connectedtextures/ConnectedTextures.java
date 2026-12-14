@@ -104,12 +104,15 @@ public final class ConnectedTextures {
         w.level = level;
         w.pos = pos;
         w.block = state.getBlock();
+        // The moving-block renderer culls nothing, so a falling sheet drops its own inner faces.
+        w.sheet = level instanceof FallingSheet.Masked m && m.killer560smod$mask() != 0 ? state : null;
         w.rule = model.rule;
         try {
             model.emitPlain(w.capture, level, pos, state, random, cullTest);
         } finally {
             w.out = null;
             w.level = null;
+            w.sheet = null;
         }
     }
 
@@ -124,9 +127,14 @@ public final class ConnectedTextures {
         BlockPos pos;
         Block block;
         Rule rule;
+        BlockState sheet;
 
         @Override
         public void accept(MutableQuadView q) {
+            Direction side = sheet == null ? null : q.cullFace();
+            if (side != null && !Block.shouldRenderFace(sheet, level.getBlockState(probe.setWithOffset(pos, side)), side)) {
+                return;
+            }
             boolean done;
             try {
                 done = split(this, q);

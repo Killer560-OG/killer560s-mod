@@ -20,9 +20,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * are untouched; the server never hears of it.
  *
  * <p>Doors come from {@link DoorScanner} (ticked by {@link DoorHelpersFeature}, no second detector). Each pass (every
- * {@link #EVERY} ticks) swaps any block of a door's 3x4x3 volume that still reads as the door's own block and keeps the real
- * state in {@link #SAVED}. When the door opens the server's update replaces the glass (barrier, then air): a position that
- * no longer reads glass is forgotten, never put back. {@link #restore} (switch off, leaving the dungeon or the boss) puts the
+ * {@link #EVERY} ticks, and at once when a door's chunk is sent again) swaps any block of a door's 3x4x3 volume that still
+ * reads as the door's own block and keeps the real state in {@link #SAVED}. Anything the server or a rolled back dig sets
+ * there as the door's own block is turned to glass in the same call. When the door opens the server's update replaces the
+ * glass (barrier, then air), which is never put back. {@link #restore} (switch off, leaving the dungeon or the boss) puts the
  * real blocks back where the glass still stands. Blood doors are never touched. Other readers of a door's block ask
  * {@link #real} so classification, the map and the openers still see coal and bricks.
  */
@@ -59,12 +60,44 @@ public final class ClearWitherDoors {
             return false;
         }
         boolean[] hit = {false};
-        DoorScanner.forEachDoor(d -> {
-            int dy = pos.getY() - d.basePos().getY();
-            hit[0] |= d.type() != DoorScanner.DoorType.NORMAL && Math.abs(pos.getX() - d.x()) <= 1
-                    && Math.abs(pos.getZ() - d.z()) <= 1 && dy >= 0 && dy < 4;
-        });
+        DoorScanner.forEachDoor(d -> hit[0] |= d.type() != DoorScanner.DoorType.NORMAL && inDoor(d, pos, 0));
         return hit[0];
+    }
+
+    /** Whether {@code pos} is in the 3 wide, 3 deep column of {@code d}, from {@code minDy} to 3 above its base. */
+    private static boolean inDoor(DoorScanner.Door d, BlockPos pos, int minDy) {
+        int dy = pos.getY() - d.basePos().getY();
+        return Math.abs(pos.getX() - d.x()) <= 1 && Math.abs(pos.getZ() - d.z()) <= 1 && dy >= minDy && dy < 4;
+    }
+
+    /** Whether {@code state} is a glassed door's own block and {@code pos} is in that kind of door (never a blood door). */
+    private static boolean ownDoorBlock(BlockPos pos, BlockState state, int minDy) {
+        DoorScanner.DoorType type = state.is(Blocks.COAL_BLOCK) ? DoorScanner.DoorType.WITHER
+                : state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS) ? DoorScanner.DoorType.ENTRANCE : null;
+        if (type == null) {
+            return false;
+        }
+        boolean[] hit = {false};
+        DoorScanner.forEachDoor(d -> hit[0] |= d.type() == type && inDoor(d, pos, minDy));
+        return hit[0];
+    }
+
+    /** Break and dig particles of a glassed door are glass ones, also just below it, where its blocks sink to. */
+    public static BlockState particleState(BlockPos pos, BlockState state) {
+        return wanted() && ownDoorBlock(pos, state, -4) ? Blocks.GLASS.defaultBlockState() : state;
+    }
+
+    /** A door's chunk came again with its real blocks: glass them now, not at the next pass. */
+    static void chunkSent(Level level, int chunkX, int chunkZ) {
+        if (level != savedLevel || SAVED.isEmpty() || !wanted()) {
+            return;
+        }
+        passLevel = level;
+        DoorScanner.forEachDoor(d -> {
+            if (Math.abs(d.x() - (chunkX << 4) - 8) <= 9 && Math.abs(d.z() - (chunkZ << 4) - 8) <= 9) {
+                door(d);
+            }
+        });
     }
 
     /** The block's real state: the one under the glass where this feature swapped it, else what the level holds. */
@@ -113,7 +146,8 @@ public final class ClearWitherDoors {
                     p.set(base.getX() + (alongZ ? t : w), base.getY() + dy, base.getZ() + (alongZ ? w : t));
                     BlockState cur = passLevel.getBlockState(p);
                     if (SAVED.containsKey(p)) {
-                        if (cur.is(Blocks.GLASS)) {
+                        // Air is kept too: it can be a dig's prediction, whose rollback must still read as this door.
+                        if (cur.is(Blocks.GLASS) || cur.isAir()) {
                             continue;
                         }
                         SAVED.remove(p); // the server changed it (door opening, chunk resent)
@@ -158,13 +192,14 @@ public final class ClearWitherDoors {
     }
 
     /**
-     * A block the server sets (update packet, or a dig's ack) at a door block we show as glass or the player just dug stays
-     * glass, its real state kept: otherwise the real block shows until the next pass.
+     * A block the server sets on a glassed door (update, the dig's ack, or a predicted dig rolled back) stays glass, its
+     * real state kept, however long ago the dig was: otherwise the real block shows until the next pass.
      */
     public static BlockState glassFor(BlockPos pos, BlockState state) {
         Level level = Minecraft.getInstance().level;
-        if (level == null || level != savedLevel || !(SAVED.containsKey(pos) || pos.equals(digPos))
-                || !(state.is(Blocks.COAL_BLOCK) || state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS))) {
+        if (level == null || level != savedLevel
+                || !(state.is(Blocks.COAL_BLOCK) || state.is(Blocks.INFESTED_CHISELED_STONE_BRICKS))
+                || !(SAVED.containsKey(pos) || ownDoorBlock(pos, state, 0))) {
             return state;
         }
         SAVED.put(pos.immutable(), state);

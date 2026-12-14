@@ -1,6 +1,7 @@
 package com.killer560.hub.storageoverlay;
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -33,9 +34,8 @@ public final class StoragePages {
     private static final Pattern ENDER_CHEST_TITLE = Pattern.compile("^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$");
     private static final Pattern BACKPACK_TITLE = Pattern.compile("^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$");
 
-    /** Slots 36-44 of a Wardrobe page's 45-slot container: its 9 quick-swap armor-set icons. */
-    private static final int WARDROBE_SET_SLOT_START = 36;
-    private static final int WARDROBE_SET_SLOT_COUNT = 9;
+    /** A wardrobe page's armor: slots 0-35, a set per column (helmet to boots). The row under it is only status dyes. */
+    public static final int WARDROBE_ARMOR_SLOTS = 36;
 
     /** The overview menu's title: slots 9-17 hold one icon per Ender Chest page and 27-44 one per Backpack. */
     public static final String OVERVIEW_TITLE = "Storage";
@@ -224,32 +224,36 @@ public final class StoragePages {
         return page != null ? storageKey("wardrobe_" + page[0]) : null;
     }
 
+    /** Whether a slot of the armor rows holds a piece: an empty or locked set shows a stained glass pane there. */
+    public static boolean isWardrobeArmor(ItemStack stack) {
+        return !stack.isEmpty()
+                && !BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("stained_glass_pane");
+    }
+
+    private static ItemStack wardrobeSlot(ChestMenu menu, int i) {
+        ItemStack stack = menu.slots.get(i).getItem();
+        return isWardrobeArmor(stack) ? stack : ItemStack.EMPTY;
+    }
+
     /**
-     * Records a Wardrobe page's 9 set icons into the grid's cache. The Wardrobe screen itself stays vanilla: it has
+     * Records a Wardrobe page's armor into the grid's cache. The Wardrobe screen itself stays vanilla: it has
      * functional slots (equip, navigation) this overlay has no model for, so hiding and redrawing it would blank them.
      */
     private static void captureWardrobeIfChanged(ChestMenu menu, String key) {
-        if (menu.slots.size() < WARDROBE_SET_SLOT_START + WARDROBE_SET_SLOT_COUNT) {
-            return; // not the 45-slot layout: never guess at another
-        }
-        boolean synced = false;
-        for (int i = 0; i < WARDROBE_SET_SLOT_COUNT; i++) {
-            ItemStack stack = menu.slots.get(WARDROBE_SET_SLOT_START + i).getItem();
-            if (stack != null && !stack.isEmpty()) {
-                synced = true;
-                break;
-            }
-        }
-        if (!synced) {
-            return; // not synced yet
+        // The dye row under the armor is never empty once the contents have arrived.
+        if (menu.slots.size() <= WARDROBE_ARMOR_SLOTS || menu.slots.get(WARDROBE_ARMOR_SLOTS).getItem().isEmpty()) {
+            return;
         }
         StorageOverlayCache cache = StorageOverlayCache.getInstance();
         List<ItemStack> cached = cache.peek(key);
-        if (cached != null && matchesSlots(cached, menu, WARDROBE_SET_SLOT_START, WARDROBE_SET_SLOT_COUNT)) return;
-        List<ItemStack> contents = new ArrayList<>(WARDROBE_SET_SLOT_COUNT);
-        for (int i = 0; i < WARDROBE_SET_SLOT_COUNT; i++) {
-            ItemStack stack = menu.slots.get(WARDROBE_SET_SLOT_START + i).getItem();
-            contents.add(stack == null ? ItemStack.EMPTY : stack.copy());
+        boolean same = cached != null && cached.size() == WARDROBE_ARMOR_SLOTS;
+        for (int i = 0; same && i < WARDROBE_ARMOR_SLOTS; i++) {
+            same = sameStack(cached.get(i), wardrobeSlot(menu, i));
+        }
+        if (same) return;
+        List<ItemStack> contents = new ArrayList<>(WARDROBE_ARMOR_SLOTS);
+        for (int i = 0; i < WARDROBE_ARMOR_SLOTS; i++) {
+            contents.add(wardrobeSlot(menu, i).copy());
         }
         cache.put(key, contents);
     }

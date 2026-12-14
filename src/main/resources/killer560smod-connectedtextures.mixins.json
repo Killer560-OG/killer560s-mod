@@ -4,7 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"package": "com.killer560.hub.connectedtextures.mixin",
 	"client": [
-		"SpriteImageAccessor"
+		"SpriteImageAccessor",
+		"FallingBlockSheetMixin",
+		"FallingBlockRendererSheetMixin",
+		"MovingBlockSheetMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
