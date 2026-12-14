@@ -92,6 +92,12 @@ public final class SimonSaysFeature {
     private static final BlockState[] buttonSeen = new BlockState[16];
     private static boolean wasActive = false;
     private static boolean wasGridReset = false;
+    /** Lanterns lit (bit = buttonIndex) and those lit 3+ ticks before the last grid reset: a stale one going dark in the new
+     *  show is the cut-off old show (the stray round 1 after a wrong press), not a step. The age spares a show's first
+     *  lantern whose packet a frame split from the grid's. */
+    private static int litMask, staleLit, gridTick;
+    private static final int[] litTick = new int[16];
+    private static int staleDarkSkipped = 0;
 
     // Whole-device timer: first click of round 1 to the last click, whoever clicks. Reset only at firstPhase's two trigger points, not per round.
     private static long deviceStartedAtMs = 0L;
@@ -581,6 +587,7 @@ public final class SimonSaysFeature {
             gridEventsWanted = false;
             gridEvents.clear();
             java.util.Arrays.fill(buttonSeen, null);
+            litMask = staleLit = 0;
             wasActive = false;
             return;
         }
@@ -741,6 +748,7 @@ public final class SimonSaysFeature {
     private static void detectGridChanges(Minecraft client, SimonSaysConfig cfg) {
         // The server's own changes first, in the order they came: a backlog applied in one frame loses nothing.
         gridEventsWanted = true;
+        gridTick++;
         for (GridEvent e; (e = gridEvents.pollFirst()) != null; ) {
             lastGridStates.put(e.pos(), e.now());
             if (e.pos().getX() == LANTERN_X) {
@@ -817,6 +825,20 @@ public final class SimonSaysFeature {
     }
 
     private static void lanternChanged(BlockPos pos, BlockState old, BlockState now, SimonSaysConfig cfg) {
+        int bit = 1 << buttonIndex(pos);
+        if (now.is(Blocks.SEA_LANTERN) && old.is(Blocks.OBSIDIAN)) {
+            litMask |= bit;
+            litTick[buttonIndex(pos)] = gridTick;
+            staleLit &= ~bit;
+        } else if (now.is(Blocks.OBSIDIAN) && old.is(Blocks.SEA_LANTERN)) {
+            litMask &= ~bit;
+            if ((staleLit & bit) != 0) {
+                staleLit &= ~bit;
+                staleDarkSkipped++;
+                LOGGER.info("[SimonSays] {} went dark after the grid reset but lit before it - the old show's, not a step", pos);
+                return;
+            }
+        }
         {
             if (now.is(Blocks.SEA_LANTERN) && old.is(Blocks.OBSIDIAN) && clickInOrder.contains(pos) && firstPhase
                     && clickNeeded == 0 && autoStartClickedThisPhase && !skipDropped && clickInOrder.size() >= 2) {
@@ -830,9 +852,14 @@ public final class SimonSaysFeature {
                 LOGGER.info("[SimonSays] Skip: {} lit again before any click after a skip attempt - the skip landed;"
                         + " dropped the first light {}, next is {}", pos, dropped, clickInOrder.get(0));
             }
-            // The dropped first light goes dark again in the replay: it is the satisfied round, not a new step.
-            if (now.is(Blocks.OBSIDIAN) && old.is(Blocks.SEA_LANTERN) && !clickInOrder.contains(pos)
-                    && !(skipDropped && pos.equals(skipDroppedLantern))) {
+            // A light already recorded showing after the dropped one lit again proves a replay from the top: the dropped
+            // light, recorded again as its relight ended, is then not a step. With no such light it is one (a new pattern
+            // can hold the old first light further on).
+            if (now.is(Blocks.SEA_LANTERN) && old.is(Blocks.OBSIDIAN) && firstPhase && clickNeeded == 0 && skipDropped
+                    && !pos.equals(skipDroppedLantern) && clickInOrder.contains(pos)) {
+                clickInOrder.remove(skipDroppedLantern);
+            }
+            if (now.is(Blocks.OBSIDIAN) && old.is(Blocks.SEA_LANTERN) && !clickInOrder.contains(pos)) {
                 clickInOrder.add(pos.immutable());
                 lastLanternChangeTick = 0;
                 if (clickInOrder.size() >= TerminalLayouts.OLD_SIMON_ROUNDS) {
@@ -895,6 +922,12 @@ public final class SimonSaysFeature {
                 LOGGER.info("[SimonSays] Grid reset detected ({} air blocks).", airCount);
             }
             resetSolveState();
+            staleLit = 0;
+            for (int i = 0; i < 16; i++) {
+                if ((litMask & 1 << i) != 0 && gridTick - litTick[i] >= 3) {
+                    staleLit |= 1 << i;
+                }
+            }
             // totalClicksThisAttempt is 0 only when no click of this attempt ever landed: a fresh-attempt boundary (first
             // encounter, after a completion, or an abandoned retry), not a between-round reset. Whole-device completion
             // alone does not re-arm firstPhase for an abandoned retry.
@@ -1004,8 +1037,9 @@ public final class SimonSaysFeature {
             if (wholeDeviceCompleted && client.player != null) {
                 announceWholeDeviceCompleted(System.currentTimeMillis());
             }
-            // Stim: the round just seen, captured before resetSolveState clears it; not after the last round.
-            if (!wholeDeviceCompleted && rotateActive(cfg) && cfg.isAutoSolveStim()) {
+            // Stim: the round just seen, captured before resetSolveState clears it; not after the last round, nor after a
+            // round 4 that is probably the last.
+            if (!wholeDeviceCompleted && !(awaitRoundVerdict && !expectFive) && rotateActive(cfg) && cfg.isAutoSolveStim()) {
                 armStim(cfg);
             } else {
                 stimQueue.clear();
@@ -1712,7 +1746,9 @@ public final class SimonSaysFeature {
                 state = logState ? "PRE_DRIFT target=" + preDriftTarget : "";
                 applyPreDriftFrame(client, preDriftTarget, dtTicks);
             } else if (!autoStartRunning && !idleSuppressedAfterCompletion && goldorLineSeenThisPhase && nearAnchor
-                    && !solveStepsPending) {
+                    && !solveStepsPending
+                    // The device's "done" line is a round trip behind the 4th click: the camera stays put until it.
+                    && !(roundVerdictPending && TerminalLayouts.simonRounds() == TerminalLayouts.NEW_SIMON_ROUNDS)) {
                 state = logState ? "IDLE target=" + (rememberedFirstButton != null ? rememberedFirstButton : START_BUTTON) : "";
                 applyIdleSwayFrame(client, dtTicks);
                 if (rememberedFirstButton != null) {
