@@ -414,7 +414,13 @@ public final class InstaClearWarningFeature {
 
         @Override
         public int width() {
-            return 2 + Minecraft.getInstance().font.width(TITLE);
+            var font = Minecraft.getInstance().font;
+            boolean example = McCompat.screen(Minecraft.getInstance()) instanceof HudEditorScreen;
+            return 2 + Math.max(font.width("§c§l" + TITLE), font.width(detail(example ? "Example Room" : popupRoom)));
+        }
+
+        private static String detail(String room) {
+            return "§7" + room + " - its key is gone, restart the run";
         }
 
         @Override
@@ -441,7 +447,7 @@ public final class InstaClearWarningFeature {
             }
             var font = Minecraft.getInstance().font;
             graphics.text(font, "§c§l" + TITLE, x + 1, y + 1, 0xFFFF5555, true);
-            graphics.text(font, "§7" + room + " - its key is gone, restart the run", x + 1, y + 1
+            graphics.text(font, detail(room), x + 1, y + 1
                     + com.killer560.hub.hud.HudText.ROW, 0xFFAAAAAA, true);
         }
     };

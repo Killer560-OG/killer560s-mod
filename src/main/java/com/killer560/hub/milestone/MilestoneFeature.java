@@ -176,7 +176,7 @@ public final class MilestoneFeature {
 
         @Override
         public int width() {
-            return 90;
+            return Minecraft.getInstance().font.width("Milestone: 2");
         }
 
         @Override

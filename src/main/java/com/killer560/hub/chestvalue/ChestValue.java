@@ -78,11 +78,19 @@ public final class ChestValue {
     public static void register() {
         element = ContainerOverlayElement.register(ELEMENT_ID, "Chest Value (Chests)", 150, 40, 10, 30,
                 () -> ChestValueConfig.getInstance().isEnabled(), ChestValue::drawPanel)
-                .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 150, panelHeight()}).clampOnScreen();
+                .previewSize(() -> new int[]{shownWidth(), panelHeight()}).clampOnScreen();
         storageElement = ContainerOverlayElement.register(STORAGE_ELEMENT_ID, "Chest Value (Storage)", 150, 40, 10, 30,
                 () -> ChestValueConfig.getInstance().isEnabled(), ChestValue::drawPanel)
-                .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 150, panelHeight()}).clampOnScreen().startFrom(element);
+                .previewSize(() -> new int[]{shownWidth(), panelHeight()}).clampOnScreen().startFrom(element);
         ScreenEvents.AFTER_INIT.register(ChestValue::onScreenInit);
+    }
+
+    /** The width drawn now: the live list's, or the sample's once the menu has closed. */
+    private static int shownWidth() {
+        if (panelWidth > 0 && !lines.isEmpty()) {
+            return panelWidth;
+        }
+        return com.killer560.hub.hud.HudText.width(SAMPLE) + PAD * 2;
     }
 
     private static int panelHeight() {
@@ -317,7 +325,7 @@ public final class ChestValue {
     private static void drawPanel(GuiGraphicsExtractor g, int x, int y) {
         Font font = Minecraft.getInstance().font;
         List<String> ls = lines.isEmpty() ? SAMPLE : lines;
-        int w = panelWidth > 0 && !lines.isEmpty() ? panelWidth : 150;
+        int w = shownWidth();
         g.fill(x, y, x + w, y + ls.size() * LINE + PAD * 2, 0xC0101010);
         g.outline(x, y, w, ls.size() * LINE + PAD * 2, ThemeAccent.accent(0xFFCC6600));
         int title = ThemeAccent.onDark(ThemeAccent.light(0xFFFFAA00));

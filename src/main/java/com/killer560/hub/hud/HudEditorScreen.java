@@ -203,6 +203,19 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
     }
 
+    /** How far a name starting at (x, labelY) may run before it reaches another box or that box's name. */
+    private int roomToNextBox(HudElement element, int x, int labelY) {
+        int room = Integer.MAX_VALUE;
+        for (HudElement other : shown) {
+            int[] at = other == element ? null : livePositions.get(other.id());
+            if (at != null && at[0] > x && labelY + 9 > at[1] - 10 - BOX_PAD
+                    && labelY < at[1] + scaledHeight(other, drawScale(other.id())) + BOX_PAD) {
+                room = Math.min(room, at[0] - BOX_PAD - 2 - x);
+            }
+        }
+        return room;
+    }
+
     /** Draws one element's live preview at its box, scaled. */
     private static void drawPreview(GuiGraphicsExtractor graphics, HudElement element, int x, int y, float scale) {
         graphics.pose().pushMatrix();
@@ -394,11 +407,16 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                 continue;
             }
             String label = element.displayName() + (anchored ? String.format(java.util.Locale.ROOT, " (%.1fx)", own) : sizeNote(element, own));
-            int labelRoom = Math.max(scaledW + 2 * BOX_PAD, 24);
-            if (!dragging && element != hover && this.font.width(label) > labelRoom) {
-                label = this.font.plainSubstrByWidth(label, labelRoom - this.font.width("...")) + "...";
+            int labelY = y - 10 - BOX_PAD < 0 ? y + scaledH + BOX_PAD + 1 : y - 10 - BOX_PAD;
+            int ownRoom = Math.max(scaledW + 2 * BOX_PAD, 24);
+            if (!dragging && element != hover && this.font.width(label) > ownRoom) {
+                int labelRoom = Math.max(ownRoom, roomToNextBox(element, x, labelY));
+                if (this.font.width(label) > labelRoom) {
+                    label = this.font.plainSubstrByWidth(label, labelRoom - this.font.width("...")) + "...";
+                }
             }
-            graphics.text(this.font, label, x, y - 10 - BOX_PAD, 0xFFFFFFFF);
+            graphics.text(this.font, label, Math.max(0, Math.min(x, this.width - this.font.width(label))), labelY,
+                    0xFFFFFFFF);
 
             drawPreview(graphics, element, x, y, scale);
             if (dragging || element == hover) {

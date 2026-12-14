@@ -70,12 +70,20 @@ public final class TradeTotal {
     public static void register() {
         element = ContainerOverlayElement.register(ELEMENT_ID, "Trade Total", 150, 40, 10, 30,
                 () -> TradeTotalConfig.getInstance().isEnabled(), TradeTotal::drawPanel)
-                .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 150, panelHeight()}).clampOnScreen();
+                .previewSize(() -> new int[]{shownWidth(), panelHeight()}).clampOnScreen();
         ScreenEvents.AFTER_INIT.register(TradeTotal::onScreenInit);
     }
 
     public static boolean isTradeTitle(String title) {
         return title != null && TITLE.matcher(ChatFormatting.stripFormatting(title).trim()).matches();
+    }
+
+    /** The width drawn now: the live list's, or the sample's once the menu has closed. */
+    private static int shownWidth() {
+        if (panelWidth > 0 && !lines.isEmpty()) {
+            return panelWidth;
+        }
+        return com.killer560.hub.hud.HudText.width(SAMPLE) + PAD * 2;
     }
 
     private static int panelHeight() {
@@ -227,7 +235,7 @@ public final class TradeTotal {
     private static void drawPanel(GuiGraphicsExtractor g, int x, int y) {
         Font font = Minecraft.getInstance().font;
         List<String> ls = lines.isEmpty() ? SAMPLE : lines;
-        int w = panelWidth > 0 && !lines.isEmpty() ? panelWidth : 150;
+        int w = shownWidth();
         g.fill(x, y, x + w, y + ls.size() * LINE + PAD * 2, 0xC0101010);
         g.outline(x, y, w, ls.size() * LINE + PAD * 2, ThemeAccent.accent(0xFFCC6600));
         int title = ThemeAccent.onDark(ThemeAccent.light(0xFFFFAA00));

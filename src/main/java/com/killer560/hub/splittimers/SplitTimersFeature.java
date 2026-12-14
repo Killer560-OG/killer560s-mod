@@ -811,7 +811,7 @@ public final class SplitTimersFeature {
 
         @Override
         public void render(GuiGraphicsExtractor graphics, int x, int y) {
-            if (!isEnabledInSettings() || HudVisibility.hidesHud() || DungeonRun.holding()) return;
+            if (!isEnabledInSettings() || HudVisibility.hidesHud() || DungeonRun.holding() && !inEditor()) return;
             List<Line> lines = layout();
             boolean shadow = com.killer560.hub.hud.HudTextStyle.shadow(id(), false);
             for (Line line : lines) {

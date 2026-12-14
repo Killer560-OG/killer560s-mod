@@ -35,7 +35,8 @@
      "Auto i4: new Aim Shake slider (40% by default) gives the aim hand-like motion, a varied spot inside each target, turns that swing past and settle, and a gentle sway between shots; every shot still lands, 0% is the old exact aim",
      "Resetting the Fairy Soul log now restarts the guide, so Auto Fairy Souls no longer says Done while souls are left.",
      "Dungeon Map themes are now four map color sets plus Custom, covering rooms, doors, text, background and border. Custom schemes can change each of those.",
-     "Auto Routes always plans saved path warps for your own etherwarp range; the Replan For My Range setting is gone."
+     "Auto Routes always plans saved path warps for your own etherwarp range; the Replan For My Range setting is gone.",
+     "Edit Positions boxes for Chest Value, Trade Total, Craft Cost, the Chocolate Factory info line, Accessory Advisor, Milestone, Insta Clear Warning, Blink and Kick Rejoin Timer now match what is drawn inside them, and element names are no longer cut off when there is room."
     ]
    }
   ]

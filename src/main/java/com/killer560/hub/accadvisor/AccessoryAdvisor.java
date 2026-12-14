@@ -5,6 +5,7 @@ import com.killer560.hub.compat.McInput;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.hud.ContainerOverlayElement;
 import com.killer560.hub.hud.HudConfig;
+import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.ChatFormatting;
@@ -153,7 +154,7 @@ public final class AccessoryAdvisor {
         // Movable like every container panel: its place is a HUD element (Edit HUD), and the header drags it in the bag too.
         element = ContainerOverlayElement.register(ELEMENT_ID, "Accessory Advisor", 190, 60, 10, 30,
                 () -> AccessoryAdvisorConfig.getInstance().isEnabled(), CONTENT)
-                .previewSize(() -> new int[]{panelWidth > 0 ? panelWidth : 190, panelHeight()}).clampOnScreen();
+                .previewSize(() -> new int[]{shownWidth(), panelHeight()}).clampOnScreen();
         ScreenEvents.AFTER_INIT.register(AccessoryAdvisor::onScreenInit);
     }
 
@@ -171,6 +172,11 @@ public final class AccessoryAdvisor {
         HudConfig.getInstance().save();
     }
 
+    /** The width drawn now: the built list's, else wide enough for the sample. */
+    private static int shownWidth() {
+        return panelWidth > 0 && !lines.isEmpty() ? panelWidth : Math.max(190, HudText.width(SAMPLE) + PAD * 2);
+    }
+
     private static int panelHeight() {
         return (lines.isEmpty() ? SAMPLE : lines).size() * LINE + PAD * 2;
     }
@@ -183,7 +189,7 @@ public final class AccessoryAdvisor {
         float s = element.drawnScale();
         double lx = (mx - element.drawnX()) / s;
         double ly = (my - element.drawnY()) / s;
-        if (lx < 0 || ly < 0 || lx >= (panelWidth > 0 ? panelWidth : 190) || ly >= panelHeight()) {
+        if (lx < 0 || ly < 0 || lx >= shownWidth() || ly >= panelHeight()) {
             return OUT;
         }
         if (ly < PAD + LINE * 2 + 1) {
@@ -220,7 +226,7 @@ public final class AccessoryAdvisor {
     private static void drawPanel(GuiGraphicsExtractor g, int x, int y) {
         Font font = Minecraft.getInstance().font;
         List<String> ls = lines.isEmpty() ? SAMPLE : lines;
-        int w = panelWidth > 0 ? panelWidth : 190;
+        int w = shownWidth();
         int h = ls.size() * LINE + PAD * 2;
         g.fill(x, y, x + w, y + h, 0xC0101010);
         int border = ThemeAccent.accent(0xFFCC6600);

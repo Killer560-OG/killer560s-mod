@@ -360,7 +360,8 @@ public final class KickRejoinFeature {
 
         @Override
         public int width() {
-            return 1 + Minecraft.getInstance().font.width("Kicked from SkyBlock 4m 59s ago - rejoin in 4m 59s");
+            String text = hudText(System.currentTimeMillis());
+            return 1 + Minecraft.getInstance().font.width(text == null ? EXAMPLE : text);
         }
 
         @Override

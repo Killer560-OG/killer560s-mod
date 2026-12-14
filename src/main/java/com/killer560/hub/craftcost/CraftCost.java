@@ -107,7 +107,7 @@ public final class CraftCost {
     public static void register() {
         element = ContainerOverlayElement.register("craft_cost_panel", "Craft Cost", 150, 40, 10, 30,
                 () -> CraftCostConfig.getInstance().isEnabled(), CraftCost::drawPanel)
-                .previewSize(() -> new int[]{layout.width() > 0 ? layout.width() : 150, panelHeight()}).clampOnScreen();
+                .previewSize(() -> new int[]{Math.round(shownWidth() * fit), Math.round(panelHeight() * fit)}).clampOnScreen();
         ScreenEvents.AFTER_INIT.register(CraftCost::onScreenInit);
         ClientPlayConnectionEvents.DISCONNECT.register((h, c) -> {
             LAST_N.clear();
@@ -115,6 +115,10 @@ public final class CraftCost {
             amountKey = "";
             amount = 1;
         });
+    }
+
+    private static int shownWidth() {
+        return layout.rows().isEmpty() ? com.killer560.hub.hud.HudText.width(SAMPLE) + PAD * 2 : layout.width();
     }
 
     private static int panelHeight() {
@@ -164,6 +168,7 @@ public final class CraftCost {
         });
         ScreenEvents.remove(screen).register(s -> {
             layout = Layout.EMPTY;
+            fit = 1f;
             hoverRow = -1;
             builtKey = "";
         });
@@ -452,7 +457,7 @@ public final class CraftCost {
     private static void drawPanel(GuiGraphicsExtractor g, int x, int y) {
         Font font = Minecraft.getInstance().font;
         List<Row> rows = layout.rows();
-        int w = rows.isEmpty() ? 150 : layout.width(), h = panelHeight();
+        int w = shownWidth(), h = panelHeight();
         g.pose().pushMatrix();
         g.pose().scale(fit, fit);
         g.fill(x, y, x + w, y + h, 0xC0101010);

@@ -27,9 +27,10 @@ public final class ContainerOverlayElement implements HudElement {
     private final Drawer preview;
     private volatile int autoX;
     private volatile int autoY;
+    /** The size last drawn live, which clicks and the clamp use. */
     private volatile int width;
     private volatile int height;
-    /** The preview's size {w, h} until the content has drawn once (fonts are not loaded when features register). */
+    /** The size {w, h} of what the preview draws now: the box Edit HUD shows. */
     private volatile java.util.function.Supplier<int[]> previewSize;
     private volatile boolean drawn;
     private boolean clamp;
@@ -45,6 +46,7 @@ public final class ContainerOverlayElement implements HudElement {
         this.name = name;
         this.width = defaultW;
         this.height = defaultH;
+        this.previewSize = () -> new int[]{defaultW, defaultH};
         this.autoX = autoX;
         this.autoY = autoY;
         this.enabled = enabled;
@@ -161,34 +163,28 @@ public final class ContainerOverlayElement implements HudElement {
                 && my >= drawnY && my < drawnY + Math.round(height * drawnScale);
     }
 
-    /** Sets how big the preview is until the live content has drawn. */
+    /** Sets how big the preview is, when that is not always the registered default. It must match what the preview draws. */
     public ContainerOverlayElement previewSize(java.util.function.Supplier<int[]> size) {
         this.previewSize = size;
         return this;
     }
 
     private int[] previewNow() {
-        java.util.function.Supplier<int[]> s = previewSize;
-        if (drawn || s == null) {
-            return null;
-        }
         try {
-            return s.get();
+            return previewSize.get();
         } catch (RuntimeException e) {
-            return null;
+            return new int[]{width, height};
         }
     }
 
     @Override
     public int width() {
-        int[] p = previewNow();
-        return p != null ? p[0] : width;
+        return previewNow()[0];
     }
 
     @Override
     public int height() {
-        int[] p = previewNow();
-        return p != null ? p[1] : height;
+        return previewNow()[1];
     }
 
     @Override

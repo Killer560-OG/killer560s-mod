@@ -30,9 +30,9 @@ final class BlinkHud extends BasicHud {
     private static final int ROW = 10;
     private static final int BAR_H = 5;
     private static final int BAR_ONLY_W = 80;
-    private static final int BOTH_W = 122;
+    private static final int BOTH_W = 128;
     private static final int LABEL_W = 36;
-    private static final int COUNT_W = 28;
+    private static final int COUNT_W = 34;
 
     private static final int HOLD_TOP = 0xFFFF7A7A;
     private static final int HOLD_BOTTOM = 0xFFC62828;

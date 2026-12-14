@@ -7,6 +7,7 @@ import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -69,18 +70,16 @@ public final class ChocolateFactoryHelper {
     private static com.killer560.hub.hud.ContainerOverlayElement infoLineElement;
     private static ChocolateFactoryMenu.State lineState;
     private static ChocolateFactoryMenu.Upgrade lineBest;
-    private static String lineCps = "";
-    private static String lineBestText = "";
-    private static int lineWidth;
-    private static volatile String lastInfoLine = "§6123.4/s §7| Best: §aRabbit Sis §7- §61.25M §7(affordable now)";
+    private static String lineCps = "§6123.4/s §7| §fChocolate §61.2B";
+    private static String lineBestText = "§7Best: §aRabbit Sis §7- §61.25M §7(affordable now)";
 
     public static void register() {
         ChocolateFactoryConfig.getInstance();
         infoLineElement = com.killer560.hub.hud.ContainerOverlayElement.register(INFO_LINE_ELEMENT_ID,
-                "Chocolate Factory Info Line", 230, 9, 10, 20, // no font yet at registration: a guess until drawn
+                "Chocolate Factory Info Line", 236, 22, 10, 20, // no font yet at registration: a guess until drawn
                 () -> ChocolateFactoryConfig.getInstance().isEnabled() && ChocolateFactoryConfig.getInstance().isInfoLine(),
-                (g, x, y) -> g.text(Minecraft.getInstance().font, lastInfoLine, x, y, 0xFFFFFFFF, true))
-                .previewSize(() -> new int[]{Minecraft.getInstance().font.width(lastInfoLine), 9});
+                ChocolateFactoryHelper::drawInfo)
+                .previewSize(() -> new int[]{infoWidth(), 22});
         ClientTickEvents.END_CLIENT_TICK.register(ChocolateFactoryHelper::tick);
         ScreenEvents.AFTER_INIT.register(ChocolateFactoryHelper::onScreenInit);
         // Hoppity's Hunt egg timers and duplicate values (legit), and the cheat-only Egg ESP it registers itself.
@@ -269,21 +268,23 @@ public final class ChocolateFactoryHelper {
                 lineBest = shownNow;
                 lineCps = cpsLine(st);
                 lineBestText = bestLine(st);
-                lineWidth = Math.max(client.font.width(lineCps), client.font.width(lineBestText));
-                lastInfoLine = lineBestText.isEmpty() ? lineCps : lineCps + "\n" + lineBestText;
             }
-            String cps = lineCps;
-            String best = lineBestText;
-            int w = lineWidth;
-            infoLineElement.draw(graphics, left, top - 21, w, 19,
-                    (g, x, y) -> {
-                        // A dark backing behind both lines, so the info reads on any part of the menu.
-                        g.fill(x - 3, y - 3, x + w + 3, y + 19, 0xB0000000);
-                        g.text(client.font, cps, x, y, 0xFFFFFFFF, true);
-                        if (!best.isEmpty()) {
-                            g.text(client.font, best, x, y + 10, 0xFFFFFFFF, true);
-                        }
-                    });
+            infoLineElement.draw(graphics, left - 3, top - 24, infoWidth(), 22, ChocolateFactoryHelper::drawInfo);
+        }
+    }
+
+    private static int infoWidth() {
+        Font font = Minecraft.getInstance().font;
+        return Math.max(font.width(lineCps), font.width(lineBestText)) + 6;
+    }
+
+    /** Both lines on a dark backing, so they read on any part of the menu; the backing is the element's box. */
+    private static void drawInfo(GuiGraphicsExtractor g, int x, int y) {
+        Font font = Minecraft.getInstance().font;
+        g.fill(x, y, x + infoWidth(), y + 22, 0xB0000000);
+        g.text(font, lineCps, x + 3, y + 3, 0xFFFFFFFF, true);
+        if (!lineBestText.isEmpty()) {
+            g.text(font, lineBestText, x + 3, y + 13, 0xFFFFFFFF, true);
         }
     }
 
