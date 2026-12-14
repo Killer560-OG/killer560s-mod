@@ -1481,6 +1481,15 @@ public final class BossFight {
         BossChat.chat(server, "§4[BOSS] Goldor§r§c: Who dares trespass into my domain?");
         BossDevices.start(level, section);
         BossPractice.begin(level, device);
+        resetDeviceSolvers();
+    }
+
+    /** The devices are fresh: what a solver drew or remembered of the last attempt goes (after the blocks reach the client). */
+    private static void resetDeviceSolvers() {
+        later(4, "device solver reset", () -> net.minecraft.client.Minecraft.getInstance().execute(() -> {
+            com.killer560.hub.dungeon.SimHost.deviceRestart.accept(true);
+            com.killer560.hub.dungeon.SimHost.deviceRestart.accept(false);
+        }));
     }
 
     private static void startP3(int fromSection) {
@@ -1516,6 +1525,7 @@ public final class BossFight {
         }
         BossStations.spawn(level, section);
         BossDevices.start(level, section);
+        resetDeviceSolvers();
         for (int done = 1; done < section && done <= 3; done++) {
             gateDown[done] = true;
             BossGates.gone(level, done);

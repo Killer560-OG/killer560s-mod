@@ -36,10 +36,11 @@ public final class BossPractice {
     /**
      * Simon Says: one Restart button on the +z (right, seen from the standing spot facing the device) face of each of the two
      * stacked emerald blocks at x 111, z 96 (y 121 and 122), so the wall block at z 97 is replaced by the button.
-     * Fourth device: a button on the side of a block, facing the plate (facing north, the block behind it at z 36).
+     * Fourth device: a button beside the plate on the west face of a block, facing him (the block behind it at x 66).
      */
     private static final BlockPos[] SS_BUTTONS = {new BlockPos(111, 121, 97), new BlockPos(111, 122, 97)};
     private static final BlockPos[] I4_BUTTONS = {new BlockPos(65, 128, 35)};
+    private static final BlockPos I4_BLOCK = new BlockPos(66, 128, 35);
 
     private static int device;
     private static BlockPos[] buttons = new BlockPos[0];
@@ -75,15 +76,15 @@ public final class BossPractice {
         device = dev;
         buttons = dev == SS ? SS_BUTTONS : I4_BUTTONS;
         if (dev == I4) {
-            BossBlocks.set(level, buttons[0].south(), BossBlocks.of("minecraft:stone_bricks"));
+            BossBlocks.set(level, I4_BLOCK, BossBlocks.of("minecraft:stone_bricks"));
         }
         String state = dev == SS ? "minecraft:stone_button[face=wall,facing=south,powered=false]"
-                : "minecraft:stone_button[face=wall,facing=north,powered=false]";
+                : "minecraft:stone_button[face=wall,facing=west,powered=false]";
         for (BlockPos b : buttons) {
             BossBlocks.set(level, b, BossBlocks.of(state));
         }
         label = dev == SS ? BossFight.label(111.5, 120.9, 97.6, "§a§lRestart")
-                : BossFight.label(buttons[0].getX() + 0.5, buttons[0].getY() + 0.05, buttons[0].getZ() + 0.5, "§a§lRestart");
+                : BossFight.label(I4_BLOCK.getX() + 0.5, I4_BLOCK.getY() - 1.0, I4_BLOCK.getZ() + 0.5, "§a§lRestart"); // name half a block over it
         wasPressed = new boolean[buttons.length];
         resetAttempt();
         java.util.Arrays.fill(sessionBest, 0);

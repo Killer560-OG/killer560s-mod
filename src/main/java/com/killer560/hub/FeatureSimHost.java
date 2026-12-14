@@ -29,6 +29,9 @@ final class FeatureSimHost {
         SimHost.onDeviceRestart(ss -> {
             if (!ss && com.killer560.hub.modules.Modules.installed("i4sensors")) com.killer560.hub.i4sensors.AutoI4Feature.resetAttempt();
         });
+        SimHost.onDeviceRestart(ss -> {
+            if (!ss && com.killer560.hub.modules.Modules.installed("arrowalign")) com.killer560.hub.arrowalign.ArrowAlignFeature.resetForSimRestart();
+        });
         if (com.killer560.hub.modules.Modules.installed("secretwaypoints")) SimHost.essenceTaken = pos -> com.killer560.hub.secretwaypoints.SecretWaypointsFeature.markSimEssenceCollected(pos);
         if (com.killer560.hub.modules.Modules.installed("puzzlesolvers")) SimHost.solvers = new Solvers();
         if (com.killer560.hub.modules.Modules.installed("lib-auto")) SimHost.roomSpot = room -> com.killer560.hub.livemap.autoclear.AutoClearUtils.roomOverride(room);

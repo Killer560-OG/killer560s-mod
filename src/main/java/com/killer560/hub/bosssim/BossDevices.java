@@ -390,6 +390,9 @@ public final class BossDevices {
 
     private static void done(ServerLevel level, int section) {
         if (BossPractice.active()) {
+            // Hypixel's own completion line first (the I4 Solved Popup and the solvers wait for it); no station is marked.
+            BossStations.announce(level, BossStations.device(section), level.getServer().getPlayerList().getPlayers().stream()
+                    .findFirst().orElse(null), Math.min(BossStations.count(section) + 1, BossStations.total(section)));
             BossPractice.finished(level, section);
             return;
         }

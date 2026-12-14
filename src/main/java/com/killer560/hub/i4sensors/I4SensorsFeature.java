@@ -86,22 +86,27 @@ public final class I4SensorsFeature {
         }
     }
 
-    /** "I4 Solved Popup": a "name completed a device!" line from a player standing on the i4 pad is the i4 device (the other devices are elsewhere). */
+    /**
+     * A "name completed a device!" line from a player standing on the i4 pad is the i4 device (the other devices are
+     * elsewhere): the Solver stops marking it and the "I4 Solved Popup" shows.
+     */
     public static void onDeviceLine(Minecraft client, String plain) {
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
-        if (!cfg.isSolvedPopup() || client.level == null || !plain.endsWith(")") || !plain.contains(" completed a device! (")) {
+        if (client.level == null || !plain.endsWith(")") || !plain.contains(" completed a device! (")) {
             return;
         }
         Matcher m = DEVICE_DONE.matcher(plain);
         if (!m.matches()) {
             return;
         }
-        if (cfg.isSolvedPopupBersOnly() && com.killer560.hub.leapmenu.PartyTracker.selfClass() != com.killer560.hub.dungeonclass.DungeonClass.BERSERKER) {
-            return;
-        }
         for (net.minecraft.world.entity.player.Player p : client.level.players()) {
             if (p.getGameProfile().name().equals(m.group(1))) {
-                if (isOnDevice(p.position())) {
+                if (!isOnDevice(p.position())) {
+                    return;
+                }
+                I4SolverFeature.completed();
+                if (cfg.isSolvedPopup() && (!cfg.isSolvedPopupBersOnly()
+                        || com.killer560.hub.leapmenu.PartyTracker.selfClass() == com.killer560.hub.dungeonclass.DungeonClass.BERSERKER)) {
                     solvedPopups++;
                     com.killer560.hub.util.Alerts.showTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
                 }

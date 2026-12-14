@@ -234,12 +234,18 @@ public final class BossStations {
         if (s.kind() == Kind.LEVER) {
             BossBlocks.set(level, s.lever(), BossBlocks.of("minecraft:lever[face=floor,facing=north,powered=true]"));
         }
+        announce(level, s, by, count(s.section()));
+        BossFight.onStationDone(level, s);
+        return true;
+    }
+
+    /** Hypixel's completion line and subtitle for {@code s} as its section's {@code n}th. */
+    static void announce(ServerLevel level, Station s, ServerPlayer by, int n) {
         String verb = switch (s.kind()) {
             case TERMINAL -> "activated a terminal!";
             case LEVER -> "activated a lever!";
             case DEVICE -> "completed a device!";
         };
-        int n = count(s.section());
         int total = total(s.section());
         String name = by == null ? "Someone" : by.getGameProfile().name();
         String line = "§b" + name + "§r§a " + verb + " (§c" + n + "§r§a/" + total + ")";
@@ -247,8 +253,6 @@ public final class BossStations {
         // Hypixel shows each completion as a subtitle too: an empty title, the line without its resets, 0/40/0.
         BossChat.title(level.getServer(), "", line.replace("§r", ""), 0, 40, 0);
         LOGGER.info("[BossSim] S{} {} {} by {} ({}/{})", s.section(), s.kind(), s.label(), name, n, total);
-        BossFight.onStationDone(level, s);
-        return true;
     }
 
     /** Debug and testkit: every station's id and whether it is done, "S1 T1=false, ...". */

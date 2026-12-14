@@ -275,6 +275,11 @@ public final class ArrowAlignFeature {
         }
     }
 
+    /** The sim rebuilt the device: its frames, solution and click counts are gone. */
+    public static void resetForSimRestart() {
+        reset();
+    }
+
     private static void reset() {
         if (active || solution != null) {
             LOGGER.info("[ArrowAlign] reset: solution={} clicksThisSolve={} solved={}", solution == null ? "none"

@@ -52,10 +52,19 @@ public final class I4SolverFeature {
     private static final Set<BlockPos> hits = new HashSet<>();
     private static final Map<BlockPos, BlockState> lastWall = new HashMap<>();
 
-    /** The sim's practice Restart button: the hits drawn so far are gone. */
+    /** The device is completed: nothing is left to mark until a target lights again. */
+    private static boolean done = false;
+
+    /** A sim restart or a new world: the hits drawn so far are gone. */
     public static void resetAttempt() {
         hits.clear();
         lastWall.clear();
+        done = false;
+    }
+
+    static void completed() {
+        hits.clear();
+        done = true;
     }
     private static boolean wasActive = false;
     private static boolean wasOnPad = false;
@@ -84,6 +93,7 @@ public final class I4SolverFeature {
         boolean active = gate.isEmpty();
         if (client.level != maskedInLevel) {
             maskedOriginals.clear(); // a different world - nothing of ours is left to restore
+            resetAttempt();
             maskedInLevel = client.level;
         }
         if (active) {
@@ -93,8 +103,7 @@ public final class I4SolverFeature {
         }
         if (!active) {
             if (wasActive) {
-                hits.clear();
-                lastWall.clear();
+                resetAttempt();
             }
             wasActive = false;
             return;
@@ -116,7 +125,10 @@ public final class I4SolverFeature {
             }
             String from = I4SensorsFeature.blockId(old);
             String to = I4SensorsFeature.blockId(now);
-            if (from.equals("emerald_block") && to.equals("blue_terracotta")) {
+            if (to.equals("emerald_block")) {
+                done = false;
+            }
+            if (from.equals("emerald_block") && to.equals("blue_terracotta") && !done) {
                 hits.add(pos);
             } else if (to.equals("emerald_block") && hits.contains(pos)) {
                 hits.clear();
@@ -184,7 +196,7 @@ public final class I4SolverFeature {
     }
 
     private static void render(LevelRenderContext context) {
-        if (!wasActive) {
+        if (!wasActive || done) {
             return; // the tick keeps this current; re-running the whole gate every frame only rebuilt strings
         }
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
