@@ -51,7 +51,8 @@
      "New Wardrobe Keybinds (Items, off by default): number keys equip Wardrobe sets and arrows turn pages, with Only In Menu or Open, Swap, Close per key. Wardrobe and Loadout Keybinds both have a new Auto Close On Change switch.",
      "Auto Dialogue now answers Susan and other dialogues that send their choice as a clickable response.",
      "Dungeon Map has a new Only My Head setting (off by default): only your own marker is a head and teammates are arrows, on the map and the leap menu map.",
-     "New Connected Textures card in Cosmetics (off by default): glass, stained and tinted glass, glass panes, bookshelves and sandstone join with the same block next to them, using your resource pack's own textures."
+     "New Connected Textures card in Cosmetics (off by default): glass, stained and tinted glass, glass panes, bookshelves and sandstone join with the same block next to them, using your resource pack's own textures.",
+     "Inventory Walk now works only in your own inventory, and routes and nodes keep running while it is open."
     ]
    }
   ]

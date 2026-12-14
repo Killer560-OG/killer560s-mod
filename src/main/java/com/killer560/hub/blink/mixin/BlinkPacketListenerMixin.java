@@ -40,7 +40,6 @@ public abstract class BlinkPacketListenerMixin {
             PositionMoveRotation target = PositionMoveRotation.calculateAbsolute(
                     PositionMoveRotation.of(player), packet.change(), packet.relatives());
             BlinkFeature.onServerPosition(player.position(), target.position());
-            com.killer560.hub.invwalk.InventoryWalkFeature.onServerPosition(player.position(), target.position());
         } catch (Throwable t) {
             killer560smod$blink$threw(t);
         }

@@ -552,7 +552,7 @@ public final class AutoSoulRunner {
         boolean moved = player.level() != warpFromLevel
                 || com.killer560.hub.util.ServerCorrections.packetCount() != warpFromPackets;
         boolean ready = moved && warpIsland.equals(IslandDetector.graphIsland())
-                && GraphRepository.get(warpIsland) != null && com.killer560.hub.util.ModScreens.automationMayRun(client)
+                && GraphRepository.get(warpIsland) != null && !com.killer560.hub.util.ModScreens.blocksRoute(client)
                 && (player.onGround() || player.isInWater());
         if (ready) {
             ModChat.log(CHAT, ModChat.text("Warped - walking back to the soul."));

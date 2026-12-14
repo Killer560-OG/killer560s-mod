@@ -1087,7 +1087,7 @@ final class Ap3RouteRunner {
     }
 
     private static boolean tickTermWait(Minecraft client, LocalPlayer player) {
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(client)) {
             sawTermScreen = true;
             waitingForTermTicks = 0;
             return true;

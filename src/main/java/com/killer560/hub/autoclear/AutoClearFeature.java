@@ -964,11 +964,11 @@ public final class AutoClearFeature {
         } catch (RuntimeException e) {
             LOGGER.warn("[AutoClear] watching the room's mobs failed", e);
         }
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client) || Activities.isRunning("autoroutes")) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(client) || Activities.isRunning("autoroutes")) {
             // A screen (chat, a chest) or an Auto Routes route: wait, holding nothing.
             releaseUse(client);
-            abandonWalk(com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "a screen opened" : "Auto Routes started");
-            action = com.killer560.hub.util.ModScreens.blocksAutomation(client) ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
+            abandonWalk(com.killer560.hub.util.ModScreens.blocksRoute(client) ? "a screen opened" : "Auto Routes started");
+            action = com.killer560.hub.util.ModScreens.blocksRoute(client) ? "waiting (a screen is open)" : "waiting (Auto Routes is running)";
             RoomClock.tick("waiting", false);
             if (Activities.isRunning("autoroutes")) {
                 // The route's own warps are its business (it judges their landings itself), not corrections of ours.
@@ -8162,7 +8162,7 @@ public final class AutoClearFeature {
     private static String userInput(Minecraft client) {
         KeyMapping[] keys = watchedKeys(client);
         String pressed = null;
-        boolean screen = McCompat.screen(client) != null;
+        boolean screen = com.killer560.hub.util.ModScreens.takesKeys(client);
         for (int i = 0; i < keys.length; i++) {
             boolean down = keys[i].isDown();
             if (down && !wasDown[i] && !screen && pressed == null) {

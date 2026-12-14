@@ -492,7 +492,7 @@ final class PocketBreakOut {
             end(p, "no player");
             return DONE_FAILED;
         }
-        if (ModScreens.blocksAutomation(mc)) {
+        if (ModScreens.blocksRoute(mc)) {
             end(p, "a screen opened");
             return DONE_FAILED;
         }

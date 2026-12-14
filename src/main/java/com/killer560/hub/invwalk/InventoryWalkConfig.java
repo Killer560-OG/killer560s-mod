@@ -9,25 +9,11 @@ import java.nio.file.Path;
 /** Persisted Inventory Walk settings - see {@link InventoryWalkFeature}. Off by default, like every new feature. */
 public final class InventoryWalkConfig {
 
-    /** Which open screens keep the movement keys live. */
-    public enum Screens {
-        /** Inventories, chests and every other container (Skyblock menus, terminals). */
-        CONTAINERS("Containers"),
-        /** Any screen except chat and other text input. */
-        ALL("All Screens");
-
-        public final String label;
-
-        Screens(String label) {
-            this.label = label;
-        }
-    }
-
     /** How the Look Key works. */
     public enum LookMode {
         /** Look while the key is held. */
         HOLD("Hold"),
-        /** One press starts looking, the next stops; closing the menu stops it too. */
+        /** One press starts looking, the next stops; closing the inventory stops it too. */
         TOGGLE("Toggle");
 
         public final String label;
@@ -46,21 +32,16 @@ public final class InventoryWalkConfig {
     private static InventoryWalkConfig instance;
 
     private boolean enabled = false;
-    private Screens screens = Screens.CONTAINERS;
     private boolean jump = true;
     private boolean sprint = true;
     /** Ticks the movement keys are let go after a slot click (0 = never). */
     private int pauseAfterClickTicks = 0;
     /** Hold a click made while walking until a tick with no movement keys and no sprint has reached the server. */
     private boolean stopToClick = true;
-    /** While held with a menu open, the mouse turns his view instead of moving the cursor (KeyUtil code, NONE = off). */
+    /** While held with the inventory open, the mouse turns his view instead of moving the cursor (KeyUtil code, NONE = off). */
     private int lookKeyCode = com.killer560.hub.util.KeyUtil.NONE;
-    /** With Stop To Click: a storage menu's pick-up stays unsent while he walks carrying it. */
-    private boolean carryInChests = false;
     private LookMode lookMode = LookMode.HOLD;
-    /** Menu Walk: in a Hypixel menu that closes on movement the server keeps the keys he walked in with. */
-    private boolean menuWalk = false;
-    /** Arrow Keys Turn: with a menu open the arrow keys turn his view, at this many degrees a second. */
+    /** Arrow Keys Turn: with the inventory open the arrow keys turn his view, at this many degrees a second. */
     private boolean arrowTurn = false;
     private int arrowTurnSpeed = 180;
 
@@ -79,15 +60,12 @@ public final class InventoryWalkConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
-            cfg.screens = ConfigJson.getEnum(obj, "screens", Screens.class, cfg.screens);
             cfg.jump = ConfigJson.getBool(obj, "jump", cfg.jump);
             cfg.sprint = ConfigJson.getBool(obj, "sprint", cfg.sprint);
             cfg.setPauseAfterClickTicks(ConfigJson.getInt(obj, "pauseAfterClickTicks", cfg.pauseAfterClickTicks));
             cfg.stopToClick = ConfigJson.getBool(obj, "stopToClick", cfg.stopToClick);
             cfg.lookKeyCode = com.killer560.hub.util.KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "lookKeyCode", cfg.lookKeyCode));
-            cfg.carryInChests = ConfigJson.getBool(obj, "carryInChests", cfg.carryInChests);
             cfg.lookMode = ConfigJson.getEnum(obj, "lookMode", LookMode.class, cfg.lookMode);
-            cfg.menuWalk = ConfigJson.getBool(obj, "menuWalk", cfg.menuWalk);
             cfg.arrowTurn = ConfigJson.getBool(obj, "arrowTurn", cfg.arrowTurn);
             cfg.setArrowTurnSpeed(ConfigJson.getInt(obj, "arrowTurnSpeed", cfg.arrowTurnSpeed));
         }
@@ -97,26 +75,15 @@ public final class InventoryWalkConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
-        obj.addProperty("screens", screens.name());
         obj.addProperty("jump", jump);
         obj.addProperty("sprint", sprint);
         obj.addProperty("pauseAfterClickTicks", pauseAfterClickTicks);
         obj.addProperty("stopToClick", stopToClick);
         obj.addProperty("lookKeyCode", lookKeyCode);
-        obj.addProperty("carryInChests", carryInChests);
         obj.addProperty("lookMode", lookMode.name());
-        obj.addProperty("menuWalk", menuWalk);
         obj.addProperty("arrowTurn", arrowTurn);
         obj.addProperty("arrowTurnSpeed", arrowTurnSpeed);
         ConfigJson.write(CONFIG_PATH, obj);
-    }
-
-    public boolean isMenuWalk() {
-        return menuWalk;
-    }
-
-    public void setMenuWalk(boolean on) {
-        this.menuWalk = on;
     }
 
     public boolean isArrowTurn() {
@@ -141,14 +108,6 @@ public final class InventoryWalkConfig {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-    }
-
-    public Screens getScreens() {
-        return screens;
-    }
-
-    public void setScreens(Screens screens) {
-        this.screens = screens == null ? Screens.CONTAINERS : screens;
     }
 
     public boolean isJump() {
@@ -191,14 +150,6 @@ public final class InventoryWalkConfig {
         this.lookKeyCode = code;
     }
 
-    public boolean isCarryInChests() {
-        return carryInChests;
-    }
-
-    public void setCarryInChests(boolean on) {
-        this.carryInChests = on;
-    }
-
     public LookMode getLookMode() {
         return lookMode;
     }
@@ -206,5 +157,4 @@ public final class InventoryWalkConfig {
     public void setLookMode(LookMode mode) {
         this.lookMode = mode == null ? LookMode.HOLD : mode;
     }
-
 }

@@ -21,7 +21,7 @@ public final class BlinkModule implements ModModule {
         AutoHooks.serverStill = InventoryWalkFeature::serverHasStillInput;
         MoveHooks.blinkHolding = BlinkFeature::isHolding;
         MoveHooks.invWalkHeld = InventoryWalkFeature::heldNow;
-        MoveHooks.invWalkResync = InventoryWalkFeature::isResync;
+        com.killer560.hub.util.ModScreens.walkInventory = InventoryWalkFeature::keepsRoutes;
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
             ctx.card("Dungeons", BlinkTab::new);
             ctx.card("Misc", InventoryWalkTab::new);

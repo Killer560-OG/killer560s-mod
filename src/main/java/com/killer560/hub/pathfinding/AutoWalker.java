@@ -437,13 +437,13 @@ public final class AutoWalker {
                 respawnTeleportSeen = true;
             }
             boolean newPlayer = player != playerAtDeath;
-            if (!player.isDeadOrDying() && player.getHealth() > 0f && com.killer560.hub.util.ModScreens.automationMayRun(client)
+            if (!player.isDeadOrDying() && player.getHealth() > 0f && !com.killer560.hub.util.ModScreens.blocksRoute(client)
                     && (newPlayer || respawnTeleportSeen || System.currentTimeMillis() - diedAtMs > RESPAWN_FALLBACK_MS)) {
                 resumeAfterRespawn(player, newPlayer ? "new player" : respawnTeleportSeen ? "respawn teleport" : "timeout");
             }
             return;
         }
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(client)) {
             stop("a screen opened");
             return;
         }

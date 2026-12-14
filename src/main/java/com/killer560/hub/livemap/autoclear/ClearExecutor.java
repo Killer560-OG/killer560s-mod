@@ -1596,7 +1596,7 @@ public final class ClearExecutor {
      * without {@code inHand} (the gate hold) the sneak only.
      */
     private static void primeFirstWarp(Minecraft client, List<ClearNode> current, boolean inHand) {
-        boolean screen = com.killer560.hub.util.ModScreens.blocksAutomation(client);
+        boolean screen = com.killer560.hub.util.ModScreens.blocksRoute(client);
         // Never under a container, and hands off while Kill Mimic fights the mimic of a chest just opened: the hold swapped
         // the AOTV back and turned the body to the first warp, so every sceptre use went out as an AOTV use at the warp's
         // pitch and the mimic never died (fullclear-1016 run 010, Cage).
@@ -2191,7 +2191,7 @@ public final class ClearExecutor {
      * @return false under his open screen or the tick after it (nothing primed)
      */
     public static boolean primeSneak() {
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(Minecraft.getInstance()) || screenTick >= clientTicks - 1) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(Minecraft.getInstance()) || screenTick >= clientTicks - 1) {
             return false;   // never under his open container, nor the tick after (primeFirstWarp's rule: a swap or sneak beside his click there)
         }
         castPrimedTick = clientTicks;
@@ -2205,9 +2205,9 @@ public final class ClearExecutor {
         // Not under a screen, nor in the tick it closed (his last click there may have gone this tick): a click while the
         // server hears the sneak is GrimAC MultiActionsC (testkit 1122-hx-doorprime-same-click).
         net.minecraft.client.gui.screens.Screen screen = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
-        if (screen != null) {
+        if (screen != null && !com.killer560.hub.util.ModScreens.walkInventory.test(screen)) {
             screenTick = clientTicks;
-            if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) {
+            if (screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> && !com.killer560.hub.util.ModScreens.walkInventory.test(screen)) {
                 // His menu is up: the warp waits unsneaked (ClearNode goes only once the sneak is heard), so none of his
                 // clicks, closes or buttons there meets the sneak (MultiActionsC/D, 62-argrim-1122-same-plan-openclick).
                 return false;
@@ -2215,7 +2215,7 @@ public final class ClearExecutor {
         } else if ((primedTick >= clientTicks - 1 || castPrimedTick == clientTicks) && screenTick < clientTicks - 1) {
             return true;
         }
-        if (pathPending && searchSneak && screen == null) {
+        if (pathPending && searchSneak && (screen == null || com.killer560.hub.util.ModScreens.walkInventory.test(screen))) {
             // tl1127-trip-firstuse: an etherwarp trip is being searched; its first warp waits for the server to hear the
             // sneak, so the sneak goes down while the planner works rather than on the tick the plan comes in.
             return true;
@@ -3459,7 +3459,9 @@ public final class ClearExecutor {
     }
 
     private static boolean canNext() {
-        if (com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) {
+        net.minecraft.client.gui.screens.Screen open = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
+        if (open instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
+                && (!com.killer560.hub.util.ModScreens.walkInventory.test(open) || com.killer560.hub.pathfinding.MoveHooks.invWalkHeld.getAsInt() > 0)) {
             // His own inventory is open: a click in it on a tick that carries a hop (the mod's sneak, his click) is GrimAC
             // MultiActionsC (testkit 62-argrim-1110-mapchain-same-click); the path waits for him to close it.
             waitReason = "his inventory is open";

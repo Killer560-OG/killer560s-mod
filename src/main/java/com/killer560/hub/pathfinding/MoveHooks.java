@@ -40,9 +40,8 @@ public final class MoveHooks {
     public static BooleanSupplier blinkHolding = () -> false;
     /** Millis of the last leap. */
     public static LongSupplier lastLeapMs = () -> 0L;
-    /** Inventory Walk: clicks it holds back this tick, and whether a server position is its expected resync (from, to). */
+    /** Inventory Walk: clicks it holds back this tick. */
     public static IntSupplier invWalkHeld = () -> 0;
-    public static BiPredicate<Vec3, Vec3> invWalkResync = (from, to) -> false;
     /** Secret Aura's click has this tick: his own right click waits. */
     public static BooleanSupplier auraHoldsUse = () -> false;
     /** Left Click Secrets takes this left click / holds the attack while its key is down (leftDown). */

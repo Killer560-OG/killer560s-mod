@@ -74,8 +74,6 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         }
         w.add(SectionHeaders.row(contentX, y, contentWidth, "Inventory Walk", true));
         y += 16;
-        w.add(SettingsButtonWidget.cycleEnum(() -> screensText(cfg), cfg::getScreens, cfg::setScreens, cfg::save).bounds(contentX, y, contentWidth, ROW).build());
-        y += ROW + 4;
         w.add(onOffButton("Jump", cfg::isJump, cfg::setJump, cfg::save, null, contentX, y, contentWidth, ROW));
         y += ROW + 4;
         w.add(onOffButton("Sprint", cfg::isSprint, cfg::setSprint, cfg::save, null, contentX, y, contentWidth, ROW));
@@ -122,19 +120,7 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
-        y += ROW + 4;
-        w.add(onOffButton("Carry In Chests", cfg::isCarryInChests, cfg::setCarryInChests, cfg::save, null, contentX, y, contentWidth, ROW));
-        y += ROW + 6;
-        w.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat", true));
-        y += 16;
-        w.add(onOffButton(MENU_WALK, cfg::isMenuWalk, cfg::setMenuWalk, cfg::save, null, contentX, y, contentWidth, ROW));
         return w;
-    }
-
-    static final String MENU_WALK = "Menu Walk";
-
-    private static Component screensText(InventoryWalkConfig cfg) {
-        return Component.literal("Screens: " + cfg.getScreens().label);
     }
 
     private static Component turnSpeedText(InventoryWalkConfig cfg) {

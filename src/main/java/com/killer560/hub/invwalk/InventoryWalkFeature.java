@@ -10,11 +10,8 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
-import net.minecraft.client.gui.screens.inventory.BookEditScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
@@ -39,12 +36,13 @@ import java.util.Set;
 
 /**
  * Inventory Walk (cheat build only). Vanilla lets go of every key when a screen opens and sends keyboard events to the
- * screen only, so he stops dead in every menu. With this on, each tick at START_CLIENT_TICK, while an eligible screen is
- * open, the movement mappings (forward, back, left, right, optionally jump and sprint) are set to what the keyboard really
- * has held. Whole key presses only: nothing fractional, no position or velocity written, no rotation. Sneak is never set.
+ * screen only, so he stops dead. With this on, each tick at START_CLIENT_TICK, while his OWN inventory screen is open (the
+ * survival one; creative's is another screen), the movement mappings (forward, back, left, right, optionally jump and
+ * sprint) are set to what the keyboard really has held. Whole key presses only: nothing fractional, no position or
+ * velocity written. Sneak is never set. No menu the server opens is walked in, and no menu is opened or closed for him.
  *
- * <p>Eligible: a container screen (Containers) or any screen (All Screens), never with a text box focused nor in a chat,
- * sign or book screen. Every activation, key change, click and deactivation is logged (killer560smod-invwalk).
+ * <p>Never with a text box focused (the recipe book search). Every activation, key change, click and deactivation is
+ * logged (killer560smod-invwalk).
  */
 public final class InventoryWalkFeature {
 
@@ -71,15 +69,6 @@ public final class InventoryWalkFeature {
     /** His menu packets waiting out a short walk's keyless tick ({@link #holdForWalk}). */
     private static final ArrayDeque<Packet<?>> walkHeld = new ArrayDeque<>();
     private static int walkHeldTicks;
-    /**
-     * The open screen and, for the "[InvWalk] server closed" line, its ticks open, the tick his keys first went down in it,
-     * the tick of his last click there (-1 = none) and where it opened.
-     */
-    private static Screen menuScreen;
-    private static int menuTicks;
-    private static int menuKeysTick;
-    private static int menuClickTick;
-    private static Vec3 menuStart;
     /** Look Key Mode Toggle: the screen looking was switched on in (null = off); the key's state last frame. */
     private static Screen lookToggledIn;
     private static boolean lookKeyWasDown;
@@ -90,7 +79,7 @@ public final class InventoryWalkFeature {
      * Own inventory (container 0), the vanilla shape: Hypixel limbos "Bad client inventory move." when he moves while the
      * server has his inventory open, worst with an item on the server's cursor. So a pick-up waits HERE, unsent, while he
      * walks carrying it; the click that empties the cursor completes the run, which goes to {@link #heldClicks}: one keyless
-     * tick, the clicks, a close of container 0, his keys back. Carry In Chests: a storage menu's pick-up waits here too.
+     * tick, the clicks, a close of container 0, his keys back.
      */
     private static final ArrayDeque<Packet<?>> carrying = new ArrayDeque<>();
     private static long inventoryCloses;
@@ -111,36 +100,6 @@ public final class InventoryWalkFeature {
      * Blink hold running the server has not seen it yet.
      */
     private static volatile Input serverInput;
-    /**
-     * Menu Walk is holding the server's input: in a Hypixel menu that closes on movement no player_input or sprint change
-     * reaches the server, so it keeps the keys he walked in with and simulates him walking (Hypixel resyncs him about a
-     * block back every 2-3 ticks). A movement key it hears in a menu closes it 1-4 ticks later; keyless input never does.
-     */
-    private static boolean masking;
-    /** Ticks since Menu Walk last ended (a setback in this window is still Menu Walk's). */
-    private static int unmaskedTicks = Integer.MAX_VALUE;
-    /**
-     * The input Menu Walk owes the server, sent just before this tick's movement packet (or its client_tick_end when none
-     * goes) unless vanilla sent one first: two input packets in one client tick are GrimAC's experimental BadPacketsZ, and
-     * any packet between a movement packet and client_tick_end is PacketOrderO.
-     */
-    private static Input owedInput;
-    /** The sprint state the server must hear with the owed input (null: it has it). */
-    private static Boolean owedSprint;
-    /** Menu Walk is on in this menu; its pullbacks and summary are counted while it is. */
-    private static boolean menuWalking;
-    private static int menuPullbacks;
-    private static int menuKeyTicks;
-    /**
-     * An action that may open a server menu went out (a use, an interact, a click on the SkyBlock Menu star): input changes
-     * wait until then, so none reaches the server after it opened the menu and closes it. The current input goes when the
-     * window ends with no menu.
-     */
-    private static long inputHoldUntilMs;
-    private static boolean inputHeldOutside;
-    static final long OPEN_RACE_MS = 400;
-    private static long pullbacks;
-    private static long hiddenInputs;
     private static volatile Boolean serverSprinting;
 
     /** Totals, for the testkit and the log. */
@@ -160,18 +119,8 @@ public final class InventoryWalkFeature {
         InventoryWalkConfig cfg = InventoryWalkConfig.getInstance();
         LocalPlayer player = client.player;
         Screen screen = McCompat.screen(client);
-        if (inputHeldOutside && !masking && System.currentTimeMillis() >= inputHoldUntilMs && player != null) {
-            inputHeldOutside = false;
-            owedInput = player.getLastSentInput();
-            owedSprint = serverSprinting != null && serverSprinting != player.isSprinting() ? player.isSprinting() : null;
-        }
         if (player != null) {
             sendWalkHeld(client);
-        }
-        if (menuWalking) {
-            unmaskedTicks = 0;
-        } else if (unmaskedTicks < Integer.MAX_VALUE) {
-            unmaskedTicks++;
         }
         if (player != null && !carrying.isEmpty() && player.containerMenu.getCarried().isEmpty()) {
             // The server reset his cursor while the pick-up was still unsent: it never had these clicks, so they are
@@ -182,9 +131,6 @@ public final class InventoryWalkFeature {
         if (player == null || client.getConnection() == null) {
             serverInput = null;
             serverSprinting = null;
-            masking = false;
-            owedInput = null;
-            owedSprint = null;
             if (!heldClicks.isEmpty()) {
                 LOGGER.info("[InvWalk] {} held packet(s) dropped: no connection", heldClicks.size());
                 heldClicks.clear();
@@ -207,10 +153,10 @@ public final class InventoryWalkFeature {
                 flushClicks(client, "one keyless tick left (own inventory, then its close)");
                 pauseLeft = 0;
             } else if (!inv && (serverMenu ? keylessTickLeft(player) : readyToSend(player))) {
-                // A server menu needs only the keyless tick (MultiActionsC); waiting out the slide lost clicks to main's age close.
+                // A server menu (an Auto Route's sneak held the click) needs only the keyless tick (MultiActionsC).
                 flushClicks(client, serverMenu ? "the keyless tick left" : "he is standing still");
                 if (active) {
-                    // Not when the menu has gone: a pause left over would stop him in the next menu, unheard by the server.
+                    // Not when the screen has gone: a pause left over would stop him the next time he opens it.
                     pauseLeft = Math.max(pauseLeft, AFTER_CLICK_STILL_TICKS);
                 }
             } else if (heldClickTicks > GIVE_UP_TICKS) {
@@ -224,7 +170,7 @@ public final class InventoryWalkFeature {
             }
         }
         boolean eligible = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isEnabled() && player != null
-                && screen != null && client.getWindow() != null && eligible(screen, cfg) && SkyblockGate.allows();
+                && client.getWindow() != null && eligible(screen, player) && SkyblockGate.allows();
         if (!eligible) {
             if (active) {
                 deactivate(client, screen == null ? "screen closed" : !cfg.isEnabled() ? "switched off"
@@ -243,50 +189,17 @@ public final class InventoryWalkFeature {
             LOGGER.info("[InvWalk] on in {} (title \"{}\") at {}", activeScreen, screen.getTitle().getString(), fmt(activeStart));
         }
         activeTicks++;
-        if (screen != menuScreen) {
-            menuSummary(player);
-            menuScreen = screen;
-            menuTicks = 0;
-            menuKeysTick = -1;
-            menuClickTick = -1;
-            menuStart = player.position();
-            menuPullbacks = 0;
-            menuKeyTicks = 0;
-        }
-        menuTicks++;
-        menuWalking = com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && cfg.isMenuWalk()
-                && screen instanceof AbstractContainerScreen<?> cs && cs.getMenu().containerId != 0;
-        setMasking(client, menuWalking);
-
         List<String> held = new ArrayList<>();
         boolean paused = pauseLeft > 0 || !heldClicks.isEmpty();
         if (pauseLeft > 0) {
             pauseLeft--;
         }
-        if (menuWalking) {
-            // Hypixel moves him in its menus only by the input it held when the menu opened: any input change closes the
-            // menu, and moving apart from it is pulled back. So the keys play the server's held input until the menu goes.
-            Input in = serverInput != null ? serverInput : Input.EMPTY;
-            if (!heldClicks.isEmpty() && owedInput == null && moving(serverInput)) {
-                // A held click's still tick: his local input may already read keyless (vanilla then sends nothing), so the
-                // server is told the stop itself.
-                owedInput = Input.EMPTY;
-                owedSprint = Boolean.TRUE.equals(serverSprinting) ? Boolean.FALSE : owedSprint;
-            }
-            set(client.options.keyUp, !paused && in.forward(), held);
-            set(client.options.keyDown, !paused && in.backward(), held);
-            set(client.options.keyLeft, !paused && in.left(), held);
-            set(client.options.keyRight, !paused && in.right(), held);
-            set(client.options.keyJump, !paused && in.jump(), held);
-            set(client.options.keySprint, !paused && in.sprint(), held);
-        } else {
-            apply(client, client.options.keyUp, !paused, held);
-            apply(client, client.options.keyDown, !paused, held);
-            apply(client, client.options.keyLeft, !paused, held);
-            apply(client, client.options.keyRight, !paused, held);
-            apply(client, client.options.keyJump, !paused && cfg.isJump(), held);
-            apply(client, client.options.keySprint, !paused && cfg.isSprint(), held);
-        }
+        apply(client, client.options.keyUp, !paused, held);
+        apply(client, client.options.keyDown, !paused, held);
+        apply(client, client.options.keyLeft, !paused, held);
+        apply(client, client.options.keyRight, !paused, held);
+        apply(client, client.options.keyJump, !paused && cfg.isJump(), held);
+        apply(client, client.options.keySprint, !paused && cfg.isSprint(), held);
 
         String keys = String.join(",", held) + (paused ? " (paused)" : "");
         if (!keys.equals(lastKeys)) {
@@ -296,10 +209,6 @@ public final class InventoryWalkFeature {
         boolean moving = !held.isEmpty() && !paused;
         if (moving) {
             walkingTicks++;
-            menuKeyTicks++;
-            if (menuKeysTick < 0) {
-                menuKeysTick = menuTicks;
-            }
         }
         if (activeTicks % 20 == 0) {
             Vec3 now = player.position();
@@ -340,14 +249,18 @@ public final class InventoryWalkFeature {
         return com.killer560.hub.compat.McInput.isNativeKeyDown(client.getWindow(), key.getValue());
     }
 
-    static boolean eligible(Screen screen, InventoryWalkConfig cfg) {
-        if (screen instanceof ChatScreen || screen instanceof AbstractSignEditScreen || screen instanceof BookEditScreen) {
-            return false;
-        }
-        if (screen.getFocused() instanceof EditBox) {
-            return false;
-        }
-        return cfg.getScreens() == InventoryWalkConfig.Screens.ALL || screen instanceof AbstractContainerScreen<?>;
+    /** His own inventory with this on: route runners keep going under it ({@code ModScreens.blocksRoute}). */
+    public static boolean keepsRoutes(Screen screen) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && InventoryWalkConfig.getInstance().isEnabled()
+                && player != null && screen instanceof InventoryScreen && player.containerMenu == player.inventoryMenu
+                && SkyblockGate.allows();
+    }
+
+    /** His own inventory screen over his own inventory menu, with no text box focused. */
+    static boolean eligible(Screen screen, LocalPlayer player) {
+        return screen instanceof InventoryScreen && player.containerMenu == player.inventoryMenu
+                && !(screen.getFocused() instanceof EditBox);
     }
 
     private static void deactivate(Minecraft client, String why) {
@@ -361,12 +274,8 @@ public final class InventoryWalkFeature {
             flushClicks(client, "Inventory Walk off: " + why);
         }
         // Otherwise a click or close still held keeps waiting for its still tick (the tick handles it with no screen).
-        menuSummary(client.player);
-        menuWalking = false;
-        setMasking(client, false);
         active = false;
         pauseLeft = 0;
-        menuScreen = null;
         LocalPlayer player = client.player;
         Vec3 end = player == null ? null : player.position();
         double moved = end == null || activeStart == null ? 0 : Math.hypot(end.x - activeStart.x, end.z - activeStart.z);
@@ -389,47 +298,22 @@ public final class InventoryWalkFeature {
      * a sneak.
      */
     public static boolean onPacketSent(Packet<?> packet) {
-        if (packet instanceof ServerboundPlayerInputPacket) {
-            owedInput = null;
-        } else if ((owedInput != null || owedSprint != null)
-                && (packet instanceof ServerboundClientTickEndPacket || packet instanceof ServerboundMovePlayerPacket)) {
-            Input owed = owedInput;
-            owedInput = null;
-            if (owed != null) {
-                sendRaw(new ServerboundPlayerInputPacket(owed));
-            }
-            LocalPlayer p = Minecraft.getInstance().player;
-            // Not when vanilla's own sprint command already told the server (a repeat of its state would be sent twice).
-            if (owedSprint != null && p != null && !owedSprint.equals(serverSprinting)) {
-                // Keep Input held his sprint changes back: the server hears where it stands now, before the movement packet.
-                sendRaw(new ServerboundPlayerCommandPacket(p, owedSprint ? ServerboundPlayerCommandPacket.Action.START_SPRINTING
-                        : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
-            }
-            owedSprint = null;
-        }
-        if (!masking && mayOpenMenu(packet)) {
-            // Not from inside a menu: the hold is already on there, and one left running past its close stops him unheard.
-            inputHoldUntilMs = System.currentTimeMillis() + OPEN_RACE_MS;
-        }
         if (sendingHeld) {
             return false;
         }
-        boolean race = !masking && System.currentTimeMillis() < inputHoldUntilMs;
-        if ((masking || race) && packet instanceof ServerboundPlayerCommandPacket sc
-                && (sc.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING) == Boolean.TRUE.equals(serverSprinting)
-                && (sc.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING
-                || sc.getAction() == ServerboundPlayerCommandPacket.Action.STOP_SPRINTING)) {
-            // A sprint change held back left vanilla's sprint state apart from the server's: one that repeats the server's
-            // state (a click's still tick stopping a sprint the server never heard start) is GrimAC's BadPacketsF.
-            return true;
-        }
-        if ((masking || race) && heldClicks.isEmpty() && (packet instanceof ServerboundPlayerInputPacket
-                || packet instanceof ServerboundPlayerCommandPacket cmd && (cmd.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING
-                || cmd.getAction() == ServerboundPlayerCommandPacket.Action.STOP_SPRINTING))) {
-            // The server keeps the keys and sprint it had when the menu opened (a click's still tick goes).
-            hiddenInputs++;
-            inputHeldOutside |= race;
-            return true;
+        if (!heldClicks.isEmpty() && (packet instanceof ServerboundUseItemOnPacket || packet instanceof ServerboundUseItemPacket
+                || packet instanceof ServerboundInteractPacket)) {
+            // A use can open a new menu: a close still held must not reach the server after it (it would close that one).
+            // While he still moves the held clicks cannot go (MultiActionsC), so the use waits behind them.
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.isSameThread() && mc.player != null && !readyToSend(mc.player)) {
+                heldClicks.addLast(packet);
+                return true;
+            }
+            if (mc.isSameThread()) {
+                flushClicks(mc, "a use is going out");
+            }
+            return false;
         }
         boolean isClick = packet instanceof ServerboundContainerClickPacket;
         boolean isClose = packet instanceof ServerboundContainerClosePacket;
@@ -453,13 +337,12 @@ public final class InventoryWalkFeature {
         }
         if (isClick) {
             clicksTotal++;
-            menuClickTick = menuTicks;
         }
         Minecraft mc0 = Minecraft.getInstance();
         boolean holds = holdsMenuPackets(mc0);
         ServerboundContainerClickPacket asClick = isClick ? (ServerboundContainerClickPacket) packet : null;
         boolean ownInventoryClick = holds && isClick && ownInventory(mc0.player, asClick);
-        boolean carryable = (ownInventoryClick || holds && isClick && storageClick(mc0, asClick))
+        boolean carryable = ownInventoryClick
                 && (carrying.isEmpty() || ((ServerboundContainerClickPacket) carrying.peekFirst()).containerId() == asClick.containerId());
         if (carryable && (!carrying.isEmpty() || !mc0.player.containerMenu.getCarried().isEmpty())) {
             // A pick-up (or a click while one is carried): it waits, and he keeps walking, until the put-down.
@@ -480,7 +363,7 @@ public final class InventoryWalkFeature {
             return true;
         }
         if (!carrying.isEmpty()) {
-            // Anything else while an item is carried (a close, a button, a put-down into the craft grid or a page's top row):
+            // Anything else while an item is carried (a close, a button, a put-down into the craft grid):
             // the waiting clicks go first, in order, then this packet.
             if (heldClicks.isEmpty()) {
                 heldClickTicks = 0;
@@ -612,7 +495,7 @@ public final class InventoryWalkFeature {
             return true;
         }
         Screen screen = McCompat.screen(mc);
-        return screen != null && eligible(screen, cfg) && SkyblockGate.allows();
+        return eligible(screen, mc.player) && SkyblockGate.allows();
     }
 
     /**
@@ -653,35 +536,6 @@ public final class InventoryWalkFeature {
         return !isMenuStar(player.inventoryMenu.getCarried())
                 && !(slot >= 0 && slot < slots.size() && isMenuStar(slots.get(slot).getItem()));
     }
-
-    /**
-     * Carry In Chests: a click in a server storage menu that may wait, unsent, while he walks with the item on his cursor
-     * (a chest, large chest, ender chest, barrel, or an Ender Chest page / backpack, not its top row of buttons). Every
-     * other server menu is buttons: a held click there would never press them.
-     */
-    private static boolean storageClick(Minecraft mc, ServerboundContainerClickPacket click) {
-        LocalPlayer player = mc.player;
-        if (!InventoryWalkConfig.getInstance().isCarryInChests() || player.containerMenu == player.inventoryMenu
-                || click.containerId() != player.containerMenu.containerId
-                || !(player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu)
-                || !(McCompat.screen(mc) instanceof AbstractContainerScreen<?> screen)) {
-            return false;
-        }
-        String title = screen.getTitle().getString();
-        boolean hypixelPage = com.killer560.hub.storageoverlay.StoragePages.isStoragePageTitle(title);
-        if (!hypixelPage && !VANILLA_STORAGE.contains(title)) {
-            return false;
-        }
-        var slots = player.containerMenu.slots;
-        int slot = click.slotNum();
-        if (slot == -999) {
-            return true;
-        }
-        return slot >= (hypixelPage ? 9 : 0) && slot < slots.size() && !isMenuStar(player.containerMenu.getCarried())
-                && !isMenuStar(slots.get(slot).getItem());
-    }
-
-    private static final Set<String> VANILLA_STORAGE = Set.of("Chest", "Large Chest", "Ender Chest", "Barrel");
 
     private static boolean isMenuStar(net.minecraft.world.item.ItemStack stack) {
         return !stack.isEmpty() && "SKYBLOCK_MENU".equals(com.killer560.hub.autoroutes.ItemIdentity.skyblockId(stack));
@@ -939,73 +793,6 @@ public final class InventoryWalkFeature {
         return arrowTurns;
     }
 
-    /**
-     * {@code mixin/InventoryWalkCloseMixin}: the server closed a menu Inventory Walk was on in. One INFO line with what led
-     * up to it.
-     */
-    public static void onServerClose() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (!active || player == null || menuScreen == null || menuStart == null) {
-            return;
-        }
-        Vec3 now = player.position();
-        LOGGER.info(String.format(Locale.ROOT, "[InvWalk] server closed \"%s\" after %d tick(s): keys first down at tick %s, "
-                        + "last click at tick %s, keys [%s], sprinting=%s, moved %.2f blocks (%.2f up), onGround=%s",
-                menuScreen.getTitle().getString(), menuTicks, menuKeysTick < 0 ? "never" : String.valueOf(menuKeysTick),
-                menuClickTick < 0 ? "never" : String.valueOf(menuClickTick), lastKeys, player.isSprinting(),
-                Math.hypot(now.x - menuStart.x, now.z - menuStart.z), now.y - menuStart.y, player.onGround())
-                + (menuWalking ? ", Menu Walk on, " + menuKeyTicks + " key tick(s), " + menuPullbacks + " pullback(s)" : ""));
-    }
-
-    /** Menu Walk is on and this packet may make the server open a menu (see {@link #inputHoldUntilMs}). */
-    private static boolean mayOpenMenu(Packet<?> p) {
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || !InventoryWalkConfig.getInstance().isEnabled()
-                || !InventoryWalkConfig.getInstance().isMenuWalk()) {
-            return false;
-        }
-        if (p instanceof ServerboundUseItemPacket || p instanceof ServerboundUseItemOnPacket || p instanceof ServerboundInteractPacket) {
-            return true;
-        }
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (!(p instanceof ServerboundContainerClickPacket c) || c.containerId() != 0 || player == null) {
-            return false;
-        }
-        var slots = player.inventoryMenu.slots;
-        return c.slotNum() >= 0 && c.slotNum() < slots.size() && isMenuStar(slots.get(c.slotNum()).getItem());
-    }
-
-    /** Menu Walk's line for the menu that is ending: how far he got, on how many key ticks, against how many pullbacks. */
-    private static void menuSummary(LocalPlayer player) {
-        if (!menuWalking || player == null || menuScreen == null || menuStart == null) {
-            return;
-        }
-        Vec3 now = player.position();
-        LOGGER.info(String.format(Locale.ROOT, "[InvWalk] Menu Walk in \"%s\": %d tick(s), %d key tick(s), moved %.2f blocks, "
-                        + "%d pullback(s)", menuScreen.getTitle().getString(), menuTicks, menuKeyTicks,
-                Math.hypot(now.x - menuStart.x, now.z - menuStart.z), menuPullbacks));
-    }
-
-    /**
-     * Turns the hidden keys on or off. On: the server gets a keyless input this tick (vanilla sends one only when his keys
-     * change). Off: his real input goes, so the server is never left without keys he is holding. Either is owed.
-     */
-    private static void setMasking(Minecraft client, boolean on) {
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || masking == on) {
-            return;
-        }
-        masking = on;
-        unmaskedTicks = 0;
-        LocalPlayer player = client.player;
-        if (player != null && client.getConnection() != null) {
-            Input real = player.getLastSentInput();
-            owedInput = on ? null : real;
-            inputHeldOutside = false;
-            owedSprint = !on && serverSprinting != null && serverSprinting != player.isSprinting() ? player.isSprinting() : null;
-            LOGGER.info("[InvWalk] Menu Walk: the server's input {}, his input {}", on ? "held" : "released to his",
-                    inputText(real));
-        }
-    }
-
     private static void sendRaw(Packet<?> p) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getConnection() == null) {
@@ -1017,49 +804,6 @@ public final class InventoryWalkFeature {
         } finally {
             sendingHeld = false;
         }
-    }
-
-    /**
-     * {@code blink/mixin/BlinkPacketListenerMixin}: every server position. A setback while (or just after) keys were hidden
-     * is Menu Walk's pullback: reported, honored (vanilla applies it), and walking carries on from there.
-     */
-    public static void onServerPosition(Vec3 from, Vec3 to) {
-        if (from == null || to == null || !(menuWalking || unmaskedTicks <= 20)) {
-            return;
-        }
-        double d = from.distanceTo(to);
-        if (d <= 0.01 || d > 10 || menuKeysTick < 0) {
-            // Nothing moved, or a teleport he asked for (a Spirit Leap click), not a pullback of his walk.
-            return;
-        }
-        pullbacks++;
-        menuPullbacks++;
-        LOGGER.info(String.format(Locale.ROOT, "[InvWalk] Menu Walk pullback #%d in this menu: %.2f blocks at menu tick %d"
-                + " (keys %s)", menuPullbacks, d, menuTicks, lastKeys));
-        if (menuPullbacks == 1) {
-            // Once a menu: Keep Input's resyncs come every 2-3 ticks by design; the rest are in the log line above.
-            com.killer560.hub.util.ServerCorrections.report("Inventory Walk",
-                    "the server pulled you back while you walked in a menu - carrying on", d);
-        }
-    }
-
-    /** A server position that is Menu Walk's resync (Smooth Teleport eases the camera over it; nothing else changes). */
-    public static boolean isResync(Vec3 from, Vec3 to) {
-        double d = from.distanceTo(to);
-        return masking && d > 0.01 && d < 3;
-    }
-
-    /** Menu Walk is holding the server's input now, and its counters (testkit). */
-    public static boolean isMasking() {
-        return masking;
-    }
-
-    public static long pullbacks() {
-        return pullbacks;
-    }
-
-    public static long hiddenInputs() {
-        return hiddenInputs;
     }
 
     public static void noteLook() {

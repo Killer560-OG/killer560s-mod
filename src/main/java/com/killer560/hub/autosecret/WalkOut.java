@@ -104,7 +104,7 @@ final class WalkOut {
             end(p, "no player");
             return DONE_FAILED;
         }
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(mc)) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(mc)) {
             end(p, "a screen opened");
             return DONE_FAILED;
         }

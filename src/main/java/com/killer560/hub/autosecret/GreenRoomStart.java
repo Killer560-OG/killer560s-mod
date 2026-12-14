@@ -187,7 +187,7 @@ public final class GreenRoomStart {
             tickWarp(client, p);
             return;
         }
-        if (com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
+        if (com.killer560.hub.util.ModScreens.blocksRoute(client)) {
             if (walking) {
                 Activities.stop("shortwalk", "a screen opened");
                 walking = false;

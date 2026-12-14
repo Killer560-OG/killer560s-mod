@@ -663,6 +663,13 @@ public final class ActionGate {
                 || actor == Actor.LOADOUT_SWAP_MENU || actor == Actor.LOADOUT_SWAP_CMD;
     }
 
+    /** A running route's actions carry on under his own inventory (Inventory Walk on), except while his click waits to go. */
+    private static boolean routeUnderInventory(Screen screen) {
+        return ModScreens.walkInventory.test(screen) && com.killer560.hub.pathfinding.MoveHooks.invWalkHeld.getAsInt() == 0
+                && (Activities.isRunning("ap3") || Activities.isRunning("autoroutes") || Activities.isRunning("autoclear")
+                || Activities.isRunning("autosecret") || Activities.isRunning("mapwarps") || Activities.isRunning("shortwalk"));
+    }
+
     private static boolean tryActInternal(Actor actor, Screen ownScreen, AbstractContainerMenu headlessMenu) {
         // Streamer mode, Disable cheats option (killer560, 2026-10-19): no automated action goes out at all.
         if (AutoHooks.cheatsDisabled.getAsBoolean()) return false;
@@ -688,7 +695,7 @@ public final class ActionGate {
                 // id 0, so that state is server-visible as well. A purely client-side screen - this mod's
                 // menu, the HUD editor, chat, the pause menu, Termism - is invisible to the server, so acting
                 // with one open looks exactly like ordinary play on the wire and blocking it bought nothing.
-                if (screen instanceof AbstractContainerScreen<?>) return deny(actor, "a container screen is open");
+                if (screen instanceof AbstractContainerScreen<?> && !routeUnderInventory(screen)) return deny(actor, "a container screen is open");
                 // A headless container (Fast Leap's hidden leap menu, Pet Wheel's hidden /pets) is open on the
                 // server just the same, with no screen to show it - so it blocks world actions too.
                 if (client.player.containerMenu != client.player.inventoryMenu) {
@@ -730,7 +737,7 @@ public final class ActionGate {
                 }
             }
             case HOTBAR -> {
-                if (screen instanceof AbstractContainerScreen<?>) return deny(actor, "a container screen is open");
+                if (screen instanceof AbstractContainerScreen<?> && !routeUnderInventory(screen)) return deny(actor, "a container screen is open");
                 if (client.player.containerMenu != client.player.inventoryMenu) {
                     return deny(actor, "a headless container is open");
                 }

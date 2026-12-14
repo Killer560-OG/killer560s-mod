@@ -1336,7 +1336,7 @@ public final class AutoRoutesFeature {
 
     /** Whether the open screen holds Auto Routes back: every screen but the mod's own ({@code util/ModScreens}), and its own node editor (a half-edited node must not fire). */
     public static boolean screenBlocks(Minecraft client) {
-        return com.killer560.hub.util.ModScreens.blocksAutomation(client)
+        return com.killer560.hub.util.ModScreens.blocksRoute(client)
                 || McCompat.screen(client) instanceof AutoRoutesEditScreen;
     }
 

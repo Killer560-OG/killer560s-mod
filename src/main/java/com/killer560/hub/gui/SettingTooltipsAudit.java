@@ -27,7 +27,7 @@ final class SettingTooltipsAudit {
         d.put("dungeons autopilot/party inner loop", "Shares what the pilot is doing with party members who have this on and plans around theirs: a door or room another member owns is left to them.");
         d.put("dungeons autopilot/predict doors", "When nothing is left to clear and 300 is not reached, goes to a door the rooms seen so far prove exists but whose chunk never loaded. Once per door per run; a wrong guess costs one trip.");
         d.put("hide armor/hide armor", "Stops drawing the armor pieces you pick on the players you pick. Only changes what you see; nothing is sent.");
-        d.put("inventory walk/inventory walk", "Cheat build only. Keeps your movement keys working while a menu is open, so you keep walking in your inventory or a chest. Whole key presses only; sneak is never held.");
+        d.put("inventory walk/inventory walk", "Cheat build only. Keeps your movement keys working while your own inventory is open, so you keep walking. Chests and server menus are not walked in. Whole key presses only; sneak is never held.");
         d.put("mod & hud/what's new", "Opens the list of what changed in the latest versions of the mod.");
         d.put("player cosmetics/ribbon trail", "Opens or closes the Ribbon Trail settings: a ribbon that streams behind you.");
         d.put("player cosmetics/spotify in f5", "Opens or closes the settings for showing your Spotify lyrics and song in third person view.");
@@ -85,8 +85,8 @@ final class SettingTooltipsAudit {
             {"ice path solver/solver hitbox color", "Color of the silverfish outline. Left click opens the picker."},
             {"insta clear warning/party message text", "The party chat line sent when the warning fires. Press Enter to save; empty sends nothing."},
             {"inventory sorter/sell/drop listed items before sorting", "Before a sort starts, sells or drops the items on your Auto Sell and Quick Drop lists so they do not take layout slots."},
-            {"inventory walk/jump", "Holds the jump key for you while a menu is open and Inventory Walk is moving you."},
-            {"inventory walk/sprint", "Holds sprint for you while a menu is open and Inventory Walk is moving you."},
+            {"inventory walk/jump", "Holds the jump key for you while your inventory is open and Inventory Walk is moving you."},
+            {"inventory walk/sprint", "Holds sprint for you while your inventory is open and Inventory Walk is moving you."},
             {"invisibug highlight/box color", "Color of the box drawn around the Invisibug. Left click opens the picker."},
             {"mining events/raffle", "Alerts you when a Raffle event starts in your mining area."},
             {"party commands/officer (oc)", "Lets officer chat messages trigger your enabled party commands, as well as party chat."},
