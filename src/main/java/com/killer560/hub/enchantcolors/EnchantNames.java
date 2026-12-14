@@ -46,6 +46,16 @@ public final class EnchantNames {
         return lore != null ? lore : id.startsWith("turbo_") ? "turbo-" + id.substring(6) : normalize(id.replace('_', ' '));
     }
 
+    /** The enchant id for a printed lore name ("drain" -> "syphon", "turbo-wheat" -> "turbo_wheat"); {@link #loreName} reversed. */
+    public static String idOf(String loreName) {
+        for (Map.Entry<String, String> e : ID_TO_LORE_NAME.entrySet()) {
+            if (e.getValue().equals(loreName) && !e.getKey().equals("looting_new")) {
+                return e.getKey();
+            }
+        }
+        return loreName.replace(' ', '_').replace('-', '_').replace("'", "");
+    }
+
     private static Map<String, String> buildIdAliases() {
         Map<String, String> m = new HashMap<>();
         m.put("counter_strike", "counter-strike");

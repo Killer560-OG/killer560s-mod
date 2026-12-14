@@ -306,10 +306,11 @@ public final class ItemRarityFeature {
      *  SWORD a"} for "a LEGENDARY DUNGEON SWORD a" (the words are "" when there are none), or null. Not cached. */
     public static String[] loreRarityLine(ItemStack stack) {
         ItemLore lore = stack == null ? null : stack.get(DataComponents.LORE);
-        if (lore == null) {
-            return null;
-        }
-        List<Component> lines = lore.lines();
+        return lore == null ? null : loreRarityLine(lore.lines());
+    }
+
+    /** {@link #loreRarityLine(ItemStack)} for tooltip text lines (a chat /show hover has no item). */
+    public static String[] loreRarityLine(List<Component> lines) {
         for (int i = lines.size() - 1; i >= 0; i--) {
             String s = net.minecraft.ChatFormatting.stripFormatting(lines.get(i).getString());
             Matcher m = LORE_RARITY.matcher(s == null ? "" : s.replace(' ', ' ').trim());

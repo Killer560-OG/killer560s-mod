@@ -7,6 +7,7 @@ import com.killer560.hub.enchantcolors.EnchantColorsDefaults;
 import com.killer560.hub.enchantcolors.EnchantColorsFeature;
 import com.killer560.hub.enchantcolors.EnchantNames;
 import com.killer560.hub.gui.ThemeAccent;
+import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.reforge.ReforgeMenu;
 import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.Keys;
@@ -15,6 +16,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -211,13 +213,7 @@ public final class MissingEnchantsFeature {
         if (!cfg.isEnabled() || stack == null || stack.isEmpty() || lines == null || lines.isEmpty() || !showKeyDown(cfg.getKeyCode())) {
             return lines;
         }
-        if (data == null) {
-            if (!loading) {
-                loading = true;
-                Thread t = new Thread(MissingEnchantsFeature::loadNow, "killer560smod-missingenchants-load");
-                t.setDaemon(true);
-                t.start();
-            }
+        if (!dataReady()) {
             return lines;
         }
         CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
@@ -246,6 +242,64 @@ public final class MissingEnchantsFeature {
         section(out, "Missing Enchants", r.missing, accent, PER_LINE);
         section(out, "Below Max Level", r.below, accent, 2);
         return out;
+    }
+
+    private static Component hoverIn;
+    private static Component hoverOut;
+
+    /**
+     * A chat hover's text (Hypixel's /show item: name and lore as text, no item data): while the Show Key is held, the
+     * sections for the type on its rarity line and the enchants printed in it. The last answer is kept for the next frame.
+     */
+    public static Component appendHover(Component text) {
+        MissingEnchantsConfig cfg = MissingEnchantsConfig.getInstance();
+        if (text == null || !cfg.isEnabled() || !showKeyDown(cfg.getKeyCode()) || !dataReady()) {
+            return text;
+        }
+        if (clearRequested) {
+            clearRequested = false;
+            CACHE.clear();
+            hoverIn = null;
+        }
+        if (text == hoverIn) {
+            return hoverOut;
+        }
+        hoverIn = text;
+        hoverOut = text;
+        List<Component> lines = EnchantColorsFeature.hoverLines(text);
+        String[] rt = lines.size() > 1 ? ReforgeMenu.rarityAndType(ItemRarityFeature.loreRarityLine(lines)) : null;
+        Map<String, Integer> levels = new HashMap<>();
+        Map<String, Boolean> ultimate = new HashMap<>();
+        if (rt != null && !rt[1].isEmpty() && EnchantColorsFeature.textLevels(lines, levels, ultimate)) {
+            Map<String, Integer> have = new HashMap<>();
+            levels.forEach((name, lvl) -> {
+                if (!ultimate.containsKey(name)) {
+                    have.put(EnchantNames.idOf(name), lvl);
+                }
+            });
+            Result r = compute(rt[1], have, cfg.isBelowMax());
+            List<Component> added = new ArrayList<>();
+            int accent = ThemeAccent.light(0xFFFFAA00) & 0xFFFFFF;
+            section(added, "Missing Enchants", r.missing, accent, PER_LINE);
+            section(added, "Below Max Level", r.below, accent, 2);
+            if (!added.isEmpty()) {
+                MutableComponent out = text.copy();
+                added.forEach(line -> out.append("\n").append(line));
+                hoverOut = out;
+            }
+        }
+        return hoverOut;
+    }
+
+    /** Starts the data load on a worker thread the first time; false until it is in. */
+    private static boolean dataReady() {
+        if (data == null && !loading) {
+            loading = true;
+            Thread t = new Thread(MissingEnchantsFeature::loadNow, "killer560smod-missingenchants-load");
+            t.setDaemon(true);
+            t.start();
+        }
+        return data != null;
     }
 
     private static void section(List<Component> out, String title, List<String> items, int accent, int perLine) {

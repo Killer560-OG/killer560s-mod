@@ -1,5 +1,6 @@
 package com.killer560.hub.enchantcolors;
 
+import com.killer560.hub.slottext.SlotTextFeature;
 import com.killer560.hub.util.ChromaWave;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.core.component.DataComponents;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -102,6 +104,7 @@ public final class EnchantColorsFeature {
         if (clearRequested) {
             clearRequested = false;
             CACHE.clear();
+            lastHoverIn = null;
         }
         ItemLore lore = stack.get(DataComponents.LORE);
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
@@ -132,9 +135,110 @@ public final class EnchantColorsFeature {
         return PERFECT_CHROMA;
     }
 
+    /**
+     * A chat hover's text. Hypixel's /show sends the item as show_text (name and lore joined by newlines, no item data), so
+     * the enchants and levels are read from the text: only names in the tier or ultimate tables count.
+     * @return {@code text} itself when nothing changed; the last answer is kept, since the same component is hovered every frame.
+     */
+    public static Component recolorHover(Component text) {
+        EnchantColorsConfig cfg = EnchantColorsConfig.getInstance();
+        if (text == null || !(cfg.isEnabled() || cfg.isHideDescriptions())) {
+            return text;
+        }
+        if (clearRequested) {
+            clearRequested = false;
+            CACHE.clear();
+            lastHoverIn = null;
+        }
+        if (text == lastHoverIn) {
+            return lastHoverOut;
+        }
+        Component out = text;
+        try {
+            List<Component> lines = hoverLines(text);
+            Map<String, Integer> levels = new HashMap<>();
+            Map<String, Boolean> isUltimate = new HashMap<>();
+            if (lines.size() > 1 && textLevels(lines, levels, isUltimate)) {
+                if (cfg.isEnabled()) {
+                    PERFECT_CHROMA.speed(cfg.getChromaSpeed()).size(cfg.getChromaSize());
+                }
+                boolean book = "Enchanted Book".equals(lines.get(0).getString().trim());
+                List<Component> result = colorLines(cfg, lines, levels, isUltimate, book);
+                if (result != null) {
+                    out = joinLines(result);
+                }
+            }
+        } catch (Exception ignored) {
+            // visual only
+        }
+        lastHoverIn = text;
+        lastHoverOut = out;
+        return out;
+    }
+
+    private static Component lastHoverIn;
+    private static Component lastHoverOut;
+
+    /** {@code text} split at its newlines into one flat styled component per line ("§" codes carried onto the next line). */
+    public static List<Component> hoverLines(Component text) {
+        List<Component> out = new ArrayList<>();
+        MutableComponent[] cur = {Component.empty()};
+        text.visit((Style style, String s) -> {
+            int from = 0;
+            for (int nl; (nl = s.indexOf('\n', from)) >= 0; from = nl + 1) {
+                addPiece(cur[0], s, from, nl, style);
+                out.add(cur[0]);
+                cur[0] = Component.empty();
+            }
+            addPiece(cur[0], s, from, s.length(), style);
+            return Optional.empty();
+        }, Style.EMPTY);
+        out.add(cur[0]);
+        return out;
+    }
+
+    private static void addPiece(MutableComponent into, String s, int from, int to, Style style) {
+        if (from < to) {
+            String piece = s.substring(from, to);
+            into.append(Component.literal(from > 0 && s.indexOf('§') >= 0 && !piece.startsWith("§")
+                    ? LegacyText.activeCodesAt(s, from) + piece : piece).withStyle(style));
+        }
+    }
+
+    private static Component joinLines(List<Component> lines) {
+        MutableComponent out = Component.empty();
+        for (int i = 0; i < lines.size(); i++) {
+            if (i > 0) {
+                out.append("\n");
+            }
+            out.append(lines.get(i));
+        }
+        return out;
+    }
+
+    /** Fills lore name -> printed level from the text's enchant lines (known names only). @return whether any was found. */
+    public static boolean textLevels(List<Component> lines, Map<String, Integer> levels, Map<String, Boolean> isUltimate) {
+        for (Component line : lines) {
+            String legacy = LegacyText.toLegacy(line);
+            if (legacy.isEmpty() || !ENCHANT_LINE.matcher(legacy).matches()) {
+                continue;
+            }
+            Matcher m = ENCHANT.matcher(legacy);
+            while (m.find()) {
+                String name = EnchantNames.normalize(m.group("enchant"));
+                String lv = m.group("level");
+                int level = Character.isDigit(lv.charAt(0)) ? (lv.length() > 4 ? 0 : Integer.parseInt(lv)) : SlotTextFeature.roman(lv);
+                boolean ultimate = EnchantColorsDefaults.ULTIMATES.contains(name.startsWith("ultimate ") ? name.substring(9) : name);
+                if (level > 0 && (ultimate || EnchantColorsDefaults.TIERS.containsKey(name))) {
+                    putName(levels, isUltimate, name, level, ultimate);
+                }
+            }
+        }
+        return !levels.isEmpty();
+    }
+
     /** @return the recolored lines, or null when nothing on this item needed recoloring. */
     private static List<Component> apply(EnchantColorsConfig cfg, CustomData data, List<Component> lines) {
-        final List<Component> origLines = lines;
         CompoundTag tag = data.copyTag();
         // Hypixel's ExtraAttributes arrives as the item's custom-data root. No enchantments compound means the item has no
         // enchants: bail there rather than guess from text.
@@ -171,8 +275,14 @@ public final class EnchantColorsFeature {
             }
         }
 
+        return colorLines(cfg, lines, levels, isUltimate, "ENCHANTED_BOOK".equals(tag.getStringOr("id", "")));
+    }
+
+    private static List<Component> colorLines(EnchantColorsConfig cfg, List<Component> lines, Map<String, Integer> levels,
+                                              Map<String, Boolean> isUltimate, boolean book) {
+        final List<Component> origLines = lines;
         // Hide Enchant Descriptions first; an Enchanted Book keeps its description unless "Also On Enchanted Books".
-        boolean hide = cfg.isHideDescriptions() && (cfg.isHideOnBooks() || !"ENCHANTED_BOOK".equals(tag.getStringOr("id", "")));
+        boolean hide = cfg.isHideDescriptions() && (cfg.isHideOnBooks() || !book);
         List<Component> base = hide ? stripDescriptions(lines, levels) : lines;
         if (!cfg.isEnabled()) {
             return base == lines ? null : base;

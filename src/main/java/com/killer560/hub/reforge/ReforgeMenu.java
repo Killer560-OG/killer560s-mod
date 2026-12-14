@@ -58,7 +58,11 @@ public final class ReforgeMenu {
 
     /** {rarity, item type} from the rarity line ("LEGENDARY DUNGEON SWORD" -> {"LEGENDARY", "SWORD"}); null without one. */
     public static String[] rarityAndType(ItemStack stack) {
-        String[] line = ItemRarityFeature.loreRarityLine(stack);
+        return rarityAndType(ItemRarityFeature.loreRarityLine(stack));
+    }
+
+    /** The same for a rarity line from {@link ItemRarityFeature#loreRarityLine}. */
+    public static String[] rarityAndType(String[] line) {
         if (line == null) {
             return null;
         }
