@@ -76,7 +76,6 @@ public final class BazaarFlipFeature {
     /** How long an instant buy may take to land in the inventory before the session gives up. */
     private static final long BUY_CONFIRM_TIMEOUT_MS = 5_000L;
     /** How long a sold stack may take to leave the inventory. */
-    private static final long SELL_CONFIRM_TIMEOUT_MS = 4_000L;
     /** "Buy only one!" is only for a tail smaller than a stack, and only this many times a cycle. */
     private static final int MAX_SINGLE_BUYS = 8;
     /** The Trades menu; the exact title is not documented, so anything naming Trades. */
@@ -173,9 +172,7 @@ public final class BazaarFlipFeature {
     private static int pendingBuyCount = 0;
     private static long pendingBuyAtMs = 0L;
     private static volatile boolean cannotAfford = false;
-    private static int sellPendingSlot = -1;
-    private static int sellPendingCount = 0;
-    private static long sellPendingAtMs = 0L;
+    private static NpcSale sale;
     // Custom Amount.
     private static Custom custom = Custom.NONE;
     private static int customAmount = 0;
@@ -547,7 +544,7 @@ public final class BazaarFlipFeature {
         singleBuys = 0;
         pendingBuy = false;
         cannotAfford = false;
-        sellPendingSlot = -1;
+        sale = null;
         clickedContainerId = Integer.MIN_VALUE;
         seenContainerId = Integer.MIN_VALUE;
         custom = Custom.NONE;
@@ -1164,40 +1161,27 @@ public final class BazaarFlipFeature {
             }
             return;
         }
-        var menu = screen.getMenu();
-        if (sellPendingSlot >= 0) {
-            ItemStack still = sellPendingSlot < menu.slots.size() ? menu.slots.get(sellPendingSlot).getItem() : ItemStack.EMPTY;
-            if (!BazaarFlipMenus.isProduct(still, target.productId(), target.displayName())) {
-                cycleSold += sellPendingCount;
-                sellPendingSlot = -1;
-            } else if (now - sellPendingAtMs > SELL_CONFIRM_TIMEOUT_MS) {
-                if (BazaarFlipNpcLimit.remaining() < sellPendingCount * target.npcSellPrice()) {
-                    BazaarFlipNpcLimit.markReached();
-                    endCycleEarly(client, "the NPC didn't take the " + target.displayName() + " - " + npcLimitText());
-                } else {
-                    endCycleEarly(client, "the NPC didn't take the " + target.displayName()
-                            + " (selling from /trades needs an active Booster Cookie, and the NPCs pay at most "
-                            + String.format(Locale.US, "%,.0f", BazaarFlipNpcLimit.DAILY_LIMIT) + " coins a day)");
-                }
-                return;
-            } else {
-                return;
-            }
+        if (sale == null) {
+            sale = new NpcSale(target.productId(), target.displayName(), Long.MAX_VALUE);
         }
-        if (now < nextActionAtMs || !settledTrades(screen)) {
+        NpcSale.Result r = sale.tick(client, screen, (sale.started() || now >= nextActionAtMs) && settledTrades(screen), now);
+        cycleSold = (int) sale.sold();
+        if (r == NpcSale.Result.MENU_CHANGED) {
+            endCycleEarly(client, "the Trades menu changed while selling");
             return;
         }
-        Slot slot = BazaarFlipMenus.firstProductSlot(menu, target.productId(), target.displayName());
-        if (slot != null) {
-            int count = slot.getItem().getCount();
-            // A shift-click on his own stack sells it, the way any Hypixel shop takes items.
-            if (click(client, screen, slot.index, ContainerInput.QUICK_MOVE, cfg, false)) {
-                sellPendingSlot = slot.index;
-                sellPendingCount = count;
-                sellPendingAtMs = now;
-                // Selling runs on its own pace: the sell slider, not the menu one.
-                nextActionAtMs = now + randomSellDelay(cfg);
+        if (r == NpcSale.Result.REFUSED) {
+            if (BazaarFlipNpcLimit.remaining() < 64 * target.npcSellPrice()) {
+                BazaarFlipNpcLimit.markReached();
+                endCycleEarly(client, "the NPC didn't take the " + target.displayName() + " - " + npcLimitText());
+            } else {
+                endCycleEarly(client, "the NPC didn't take the " + target.displayName()
+                        + " (selling from /trades needs an active Booster Cookie, and the NPCs pay at most "
+                        + String.format(Locale.US, "%,.0f", BazaarFlipNpcLimit.DAILY_LIMIT) + " coins a day)");
             }
+            return;
+        }
+        if (r != NpcSale.Result.DONE) {
             return;
         }
         LOGGER.info("[BazaarFlip] Sold every {}", target.productId());
@@ -1254,7 +1238,7 @@ public final class BazaarFlipFeature {
     /** Hypixel said the daily NPC sell limit is reached: no more buying; whatever was bought stays unsold. */
     private static void onNpcLimit(Minecraft client) {
         if (state == State.SELL) {
-            sellPendingSlot = -1;
+            sale = null;
         }
         if (state == State.BAZAAR || state == State.OPEN_TRADES || state == State.WAIT_TRADES_MENU || state == State.SELL) {
             if (cycleBought <= 0 && target != null && carriedAtStart >= 0) {
@@ -1346,9 +1330,18 @@ public final class BazaarFlipFeature {
         return jitter(cfg.getActionDelayMinMs(), cfg.getActionDelayMaxMs());
     }
 
-    /** Pacing between two consecutive sell shift-clicks - the sell speed slider's only job. */
-    static long randomSellDelay(BazaarFlipConfig cfg) {
-        return jitter(cfg.getSellDelayMinMs(), cfg.getSellDelayMaxMs());
+    /** A sell shift-click into /trades: through the gate like {@link #click}, paced by {@link NpcSale} (Auto Sell's
+     *  slider), so it leaves the menu pacing alone. */
+    static boolean sellClick(Minecraft client, AbstractContainerScreen<?> screen, int slotIndex) {
+        if (client.gameMode == null || client.player == null || !ActionGate.tryAct(ActionGate.Actor.BAZAAR_FLIP_MENU, screen)) {
+            return false;
+        }
+        LOGGER.info("[BazaarFlip] Click QUICK_MOVE slot {} ({}) on \"{}\"", slotIndex,
+                BazaarFlipMenus.nameOf(screen.getMenu().slots.get(slotIndex).getItem()), BazaarFlipMenus.titleOf(screen));
+        client.gameMode.handleContainerInput(screen.getMenu().containerId, slotIndex, 0, ContainerInput.QUICK_MOVE, client.player);
+        clicks++;
+        stateSinceMs = System.currentTimeMillis();
+        return true;
     }
 
     private static long jitter(int lo, int maxMs) {
@@ -1439,6 +1432,7 @@ public final class BazaarFlipFeature {
 
     private static void reset() {
         if (state == State.AUTOPILOT) {
+            BazaarFlipAutopilot.reportUnsold();
             BazaarFlipAutopilot.reset();
         }
         state = State.IDLE;

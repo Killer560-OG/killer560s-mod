@@ -149,18 +149,20 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         });
         y += 22;
 
-        // Max New Orders Per Session: a toggle; when on, the cap is the number beneath it.
-        widgets.add(onOffButton("Max New Orders Per Session", cfg::isAutopilotMaxOrdersOn, cfg::setAutopilotMaxOrdersOn,
-                cfg::save, requestRebuild, contentX, y, contentWidth, 18));
+        // Max New Orders Per Session: 1 to 10, Infinite at the far right.
+        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, orderCapText(cfg), cfg.orderCapSliderValue()) {
+            @Override
+            protected void updateMessage() {
+                setMessage(orderCapText(cfg));
+            }
+
+            @Override
+            protected void applyValue() {
+                cfg.setOrderCapFromSlider(this.value);
+                saveOnRelease(() -> cfg.save());
+            }
+        });
         y += 22;
-        if (cfg.isAutopilotMaxOrdersOn()) {
-            widgets.add(SettingsButtonWidget.cycling(orderCapText(cfg), (btn, dir) -> {
-                cfg.stepAutopilotMaxOrders(dir);
-                cfg.save();
-                btn.setMessage(orderCapText(cfg));
-            }).bounds(contentX, y, contentWidth, 18).build());
-            y += 22;
-        }
         widgets.add(onOffButton("Stop At Max Orders", cfg::isStopAtMaxOrders, cfg::setStopAtMaxOrders,
                 cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         y += 22;
@@ -218,23 +220,6 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
         });
         y += 22;
 
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, sellSpeedText(cfg),
-                (cfg.getSellSpeed() - BazaarFlipConfig.MIN_SPEED)
-                        / (double) (BazaarFlipConfig.MAX_SPEED - BazaarFlipConfig.MIN_SPEED)) {
-            @Override
-            protected void updateMessage() {
-                setMessage(sellSpeedText(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                cfg.setSellSpeed((int) Math.round(BazaarFlipConfig.MIN_SPEED
-                        + this.value * (BazaarFlipConfig.MAX_SPEED - BazaarFlipConfig.MIN_SPEED)));
-                saveOnRelease(() -> cfg.save());
-            }
-        });
-        y += 22;
-
         widgets.add(inertLabel(contentX, y, contentWidth, "/bzscan - price the market now, no clicks"));
         // /bazaarflip scan prints its result in chat, and /profit bazaarflip has every finished cycle.
 
@@ -258,17 +243,13 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
     }
 
     private static Component orderCapText(BazaarFlipConfig cfg) {
-        return Component.literal("Max New Orders Per Session: §6" + cfg.getAutopilotMaxOrders());
+        return Component.literal("Max New Orders Per Session: §6"
+                + (cfg.isAutopilotMaxOrdersOn() ? String.valueOf(cfg.getAutopilotMaxOrders()) : "Infinite"));
     }
 
     private static Component speedText(BazaarFlipConfig cfg) {
         return Component.literal(String.format(Locale.US, "Menu Speed: §6%d §7(%d-%d ms between actions)",
                 cfg.getSpeed(), cfg.getActionDelayMinMs(), cfg.getActionDelayMaxMs()));
-    }
-
-    private static Component sellSpeedText(BazaarFlipConfig cfg) {
-        return Component.literal(String.format(Locale.US, "Sell Speed: §6%d §7(%d-%d ms between sells)",
-                cfg.getSellSpeed(), cfg.getSellDelayMinMs(), cfg.getSellDelayMaxMs()));
     }
 
     private static AbstractWidget inertLabel(int x, int y, int width, String text) {

@@ -481,6 +481,11 @@ public final class AutoSellFeature {
         return p;
     }
 
+    /** Auto Sell's pace for any NPC sale (the Bazaar Flipper's too): ticks to wait after one sell click. */
+    public static int sellGapTicks() {
+        return randomTicks(AutoSellConfig.getInstance());
+    }
+
     /** Client ticks to wait before the next sell click: uniform from the configured min to max, both 1..10 (never 0). */
     private static int randomTicks(AutoSellConfig cfg) {
         int lo = cfg.getMinTicks();

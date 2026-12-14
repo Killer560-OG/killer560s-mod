@@ -78,7 +78,8 @@
      "Denicker decides real players at once with no Mojang lookup when their signed skin data names their own account, so a full lobby is checked in one tick.",
      "Secret Triggerbot and Left Click Opens Secrets: choose which secrets each one acts for (chests, Wither Essence, Redstone Key, levers in rooms, levers in boss). Triggerbot boss levers are off by default.",
      "A custom jar from the website builder now updates itself and its Change Features can add or remove features, even in an instance that once said deploy-managed; a feature change also installs with Auto Update switched off, and its errors say plainly what went wrong.",
-     "Highlights and search matches in menus now pulse like the RNG Meter best item does, including the item or slot you hover."
+     "Highlights and search matches in menus now pulse like the RNG Meter best item does, including the item or slot you hover.",
+     "Bazaar Flipper: everything it buys is sold - Confirm Instant Buy is clicked once per buy even when Hypixel shows it again, units are counted from the Bought line, and a stop or finish sells the stock first (what cannot be sold is named once; the next start sells what is left). NPC sales go at Auto Sell's tick pace without waiting on each sale line. Max New Orders Per Session is a slider: 1 to 10, Infinite at the far right."
     ]
    }
   ]

@@ -44,20 +44,18 @@ public final class BazaarFlipConfig {
     private RankingMode rankingMode = RankingMode.TOTAL_PROFIT_PER_RUN;
     /** Stop once the purse reaches this. 0 means no target ({@link #parseCoins}). */
     private long targetPurse = 0L;
-    /** Menu speed (the key stays "speed" in the file, from before the sell slider existed). */
+    /** Menu speed, 1 to 10. */
     private int speed = 5;
-    /** Sell speed, same 1-10 scale as the menu speed but much faster at every step. */
-    private int sellSpeed = 5;
     /** Run the autopilot (buy orders, sell offers, relists, collecting) instead of the Insta Buy to /trades cycle. */
     private boolean autopilot = false;
     /** Share of the purse the autopilot never spends below, 0 to 100. */
     private int autopilotReservePercent = 10;
     /** New orders and Insta Buys one autopilot session may place (relists do not count). */
-    private int autopilotMaxOrders = 20;
+    private int autopilotMaxOrders = 10;
     /** Whether that cap applies at all. Off = no cap. */
     private boolean autopilotMaxOrdersOn = true;
-    /** The order caps the tab steps through. */
-    public static final int[] AUTOPILOT_ORDER_CAPS = {5, 10, 20, 50, 100};
+    /** The highest number the order-cap slider offers; past it is Infinite (no cap). */
+    public static final int MAX_ORDER_CAP = 10;
     /**
      * Whether reaching a max-orders limit ends the session. Off: the cap is per round (a new round starts when its
      * orders are done) and Hypixel's max-orders line pauses it until a slot frees up.
@@ -98,7 +96,6 @@ public final class BazaarFlipConfig {
             cfg.rankingMode = ConfigJson.getEnum(obj, "rankingMode", RankingMode.class, cfg.rankingMode);
             cfg.targetPurse = clampPurse(ConfigJson.getLong(obj, "targetPurse", cfg.targetPurse));
             cfg.speed = clampSpeed(ConfigJson.getInt(obj, "speed", cfg.speed));
-            cfg.sellSpeed = clampSpeed(ConfigJson.getInt(obj, "sellSpeed", cfg.sellSpeed));
             cfg.autopilot = ConfigJson.getBool(obj, "autopilot", cfg.autopilot);
             cfg.autopilotReservePercent = clampPercent(ConfigJson.getInt(obj, "autopilotReservePercent", cfg.autopilotReservePercent));
             cfg.autopilotMaxOrders = clampOrderCap(ConfigJson.getInt(obj, "autopilotMaxOrders", cfg.autopilotMaxOrders));
@@ -118,7 +115,6 @@ public final class BazaarFlipConfig {
         obj.addProperty("rankingMode", rankingMode.name());
         obj.addProperty("targetPurse", targetPurse);
         obj.addProperty("speed", speed);
-        obj.addProperty("sellSpeed", sellSpeed);
         obj.addProperty("autopilot", autopilot);
         obj.addProperty("autopilotReservePercent", autopilotReservePercent);
         obj.addProperty("autopilotMaxOrders", autopilotMaxOrders);
@@ -242,25 +238,6 @@ public final class BazaarFlipConfig {
         return 1300 - 110 * (clampSpeed(speed) - 1);
     }
 
-    public int getSellSpeed() {
-        return sellSpeed;
-    }
-
-    public void setSellSpeed(int sellSpeed) {
-        this.sellSpeed = clampSpeed(sellSpeed);
-    }
-
-    /** Shortest wait between two sell shift-clicks: 150 ms at sell speed 1 down to 51 ms at 10 (about one client tick, the
-     *  ActionGate floor, at the top). The menu speed never touches it. */
-    public int getSellDelayMinMs() {
-        return 150 - 11 * (clampSpeed(sellSpeed) - 1);
-    }
-
-    /** Longest wait between two sell shift-clicks: 220 ms at sell speed 1 down to 58 ms at 10. */
-    public int getSellDelayMaxMs() {
-        return 220 - 18 * (clampSpeed(sellSpeed) - 1);
-    }
-
     /** Whether the start key runs the autopilot rather than the Insta Buy to /trades cycle. */
     public boolean isAutopilot() {
         // Always on in the cheat build; the old saved flag is no longer read.
@@ -300,15 +277,17 @@ public final class BazaarFlipConfig {
         this.autopilotMaxOrders = clampOrderCap(n);
     }
 
-    /** Steps the order cap through {@link #AUTOPILOT_ORDER_CAPS}, wrapping (left click forward, right click back). */
-    public void stepAutopilotMaxOrders(int dir) {
-        int at = 0;
-        for (int i = 0; i < AUTOPILOT_ORDER_CAPS.length; i++) {
-            if (AUTOPILOT_ORDER_CAPS[i] == autopilotMaxOrders) {
-                at = i;
-            }
+    /** The order-cap slider's position, 0 to 1: 1..{@link #MAX_ORDER_CAP}, then Infinite at the far right. */
+    public double orderCapSliderValue() {
+        return (autopilotMaxOrdersOn ? autopilotMaxOrders - 1 : MAX_ORDER_CAP) / (double) MAX_ORDER_CAP;
+    }
+
+    public void setOrderCapFromSlider(double value) {
+        int step = (int) Math.round(Math.max(0, Math.min(1, value)) * MAX_ORDER_CAP);
+        autopilotMaxOrdersOn = step < MAX_ORDER_CAP;
+        if (autopilotMaxOrdersOn) {
+            autopilotMaxOrders = step + 1;
         }
-        autopilotMaxOrders = AUTOPILOT_ORDER_CAPS[Math.floorMod(at + dir, AUTOPILOT_ORDER_CAPS.length)];
     }
 
     public boolean isStopAtMaxOrders() {
@@ -349,6 +328,6 @@ public final class BazaarFlipConfig {
     }
 
     private static int clampOrderCap(int v) {
-        return Math.max(1, Math.min(1000, v));
+        return Math.max(1, Math.min(MAX_ORDER_CAP, v));
     }
 }

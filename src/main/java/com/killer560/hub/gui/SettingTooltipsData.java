@@ -1876,7 +1876,6 @@ final class SettingTooltipsData {
 
     private static void bazaarFlip(Map<String, String> d) {
         d.put("menu speed", "How fast the flipper clicks through Bazaar and Instant Buy menus, 1 (cautious) to 10 (fastest).");
-        d.put("sell speed", "How fast the flipper shift-clicks items into the /trades NPC, 1 to 10. Same scale as Menu Speed, but much faster at every step.");
         d.put("hide mouse cursor", "With Stream Safe off: while auto terminal clicks are landing, the real mouse pointer is hidden and no pointer is drawn, so a screen share shows nothing moving. It comes back as soon as the clicks stop.");
         d.put("stream safe", "On: auto terminal clicks come from a drawn mouse pointer that moves like a hand (curves, misses, overshoots, a varied order) and clicks only once it is on the slot, so a stream looks like you playing. Off: the Min and Max delays, and no pointer is drawn.");
         d.put("cursor speed", "How fast the Stream Safe pointer moves, in percent of a typical hand, 50-300%. Clicks wait for it, so slower is slower.");
@@ -1974,7 +1973,7 @@ final class SettingTooltipsData {
         d.put("open bazaar", "Opens the Bazaar browser now. Without an active Booster Cookie it says why it cannot.");
         d.put("reserve", "The share of your purse the autopilot keeps back, from 0 to 100%. 10% by default.");
         d.put("configure /bzflip", "Opens the same setup screen as /bzflip: the advisor's four answers.");
-        d.put("max new orders per session", "Caps the new orders and Insta Buys the autopilot places. Off means no limit; the number beneath sets the cap. Stop At Max Orders says what happens when it is reached.");
+        d.put("max new orders per session", "Caps the new orders and Insta Buys the autopilot places in a session: 1 to 10, or Infinite at the far right for no cap. Stock it already bought is always sold first. Stop At Max Orders says what happens when the cap is reached.");
         d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");

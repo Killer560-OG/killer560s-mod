@@ -128,6 +128,8 @@ final class BazaarFlipAutopilot {
     private static long carriedChangedAtMs;
     /** How long the carried count must stay put before a partial delivery is taken as the whole buy. */
     static final long CARRIED_SETTLE_MS = 750L;
+    /** Bought, and none in the inventory yet: how long before they count as gone to sacks. */
+    static final long NONE_ARRIVED_MS = 3_000L;
     private static int orderClicks;
     /** Set when Cancel Order was clicked (the next Order options page is not a reason to click again). */
     private static boolean cancelClicked;
@@ -135,11 +137,21 @@ final class BazaarFlipAutopilot {
     private static FlipAction followUp;
     private static int followUpRelists = -1;
     private static int currentRelists = -1;
-    // NPC selling.
-    private static int sellPendingSlot = -1;
-    private static int sellPendingCount;
-    private static long sellPendingAtMs;
-    private static long npcSoldUnits;
+    private static NpcSale sale;
+    /** The Insta Buy's confirm was clicked: Hypixel may show that page again, and a second click buys again. */
+    private static boolean confirmClicked;
+    /** When the last Bought line of the Insta Buy under way came in. */
+    private static long boughtAtMs;
+    /** Why the session is ending, while it sells the stock it holds first (null: not ending). */
+    private static String endingWhy;
+    private static boolean endingIsStop;
+    /** Product ids the session bought, by lower-case name, so a late Bought line is still counted. */
+    private static final Map<String, String> boughtIds = new HashMap<>();
+
+    /** The Insta Buy under way has bought (or its confirm went out): no click may buy again. */
+    private static boolean bought() {
+        return confirmClicked || boughtUnits > 0;
+    }
 
     private static final Map<String, Long> holdings = new HashMap<>();
     private static final Map<String, Double> costBasis = new HashMap<>();
@@ -206,6 +218,7 @@ final class BazaarFlipAutopilot {
                 ModChat.dim(String.format(Locale.US, ". Reserve %,.0f, %s%s.%s", reserve, capNote, minNote, npcNote)));
         LOGGER.info("[BazaarFlip] Autopilot start: purse {}, reserve {}, cap {}, answers {}, {} carried item type(s) left alone",
                 Math.round(purse), Math.round(reserve), cfg.getAutopilotMaxOrders(), adv.summary(), avoid.size());
+        loadHeld(client);
         return null;
     }
 
@@ -216,9 +229,11 @@ final class BazaarFlipAutopilot {
         followUpRelists = -1;
         currentRelists = -1;
         expect = Expect.NONE;
-        sellPendingSlot = -1;
+        sale = null;
+        endingWhy = null;
         holdings.clear();
         costBasis.clear();
+        boughtIds.clear();
         avoid.clear();
         foreignKeys.clear();
         mine.clear();
@@ -371,10 +386,17 @@ final class BazaarFlipAutopilot {
             if (action instanceof FlipAction.InstaBuy ib && b.name().equalsIgnoreCase(ib.name())) {
                 boughtCoins += b.coins();
                 boughtUnits += b.units();
+                boughtAtMs = System.currentTimeMillis();
                 continue;
             }
             EstimatedBuy e = estimatedBuy;
             if (e == null || !b.name().equalsIgnoreCase(e.name())) {
+                String id = boughtIds.get(b.name().toLowerCase(Locale.ROOT));
+                if (id != null) {
+                    // A purchase after its step ended: still the session's stock, sold like the rest.
+                    addHolding(id, b.units(), b.coins() / b.units());
+                    LOGGER.info("[BazaarFlip] Autopilot: a later Bought line - {}x {} counted as held", b.units(), b.name());
+                }
                 continue;
             }
             estimatedBuy = null;
@@ -418,7 +440,7 @@ final class BazaarFlipAutopilot {
             onSlotsFull(client, full, now);
             return;
         }
-        if (expect == Expect.NONE) {
+        if (expect == Expect.NONE && endingWhy == null) {
             // Between steps only: mid-purchase Hypixel holds the quote and refunds the rest a moment later.
             Double purse = BazaarFlipFeature.readPurse();
             if (purse != null && purse < reserve) {
@@ -442,12 +464,16 @@ final class BazaarFlipAutopilot {
             decideNext(client, now);
             return;
         }
-        if (!BazaarFlipFeature.paced()) {
-            return;
-        }
         if (now - actionSinceMs > ACTION_TIMEOUT_MS) {
             fail("the " + jobName() + " never finished" + (open instanceof AbstractContainerScreen<?> c
                     ? " - stuck on " + BazaarFlipMenus.describe(c) : ""));
+            return;
+        }
+        if (action instanceof FlipAction.SellToNpc s && sale != null) {
+            tickNpcSell(client, open, s, cfg, now); // every tick: Auto Sell's pace, not the menu speed
+            return;
+        }
+        if (!BazaarFlipFeature.paced()) {
             return;
         }
         if (action instanceof FlipAction.SellToNpc s) {
@@ -483,7 +509,9 @@ final class BazaarFlipAutopilot {
         commandSentAtMs = 0L;
         if (BazaarFlipFeature.CONFIRM_INSTANT_BUY.equals(BazaarFlipMenus.titleOf(screen))
                 && action instanceof FlipAction.InstaBuy b) {
-            confirmInstantBuy(client, screen, b, cfg);
+            if (!bought()) {
+                confirmInstantBuy(client, screen, b, cfg);
+            }
             return;
         }
         BazaarPages.Page page = BazaarFlipMenus.page(screen);
@@ -605,9 +633,12 @@ final class BazaarFlipAutopilot {
             return;
         }
         BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
-        if (cfg.getTargetPurse() > 0 && purse >= cfg.getTargetPurse()) {
-            BazaarFlipFeature.finishFromAutopilot(String.format(Locale.US, "target purse reached (%,.0f of %,d)", purse,
-                    cfg.getTargetPurse()));
+        if (endingWhy == null && cfg.getTargetPurse() > 0 && purse >= cfg.getTargetPurse()) {
+            end(String.format(Locale.US, "target purse reached (%,.0f of %,d)", purse, cfg.getTargetPurse()), false);
+            return;
+        }
+        if (endingWhy != null && !holdsStock()) {
+            end(endingWhy, endingIsStop);
             return;
         }
         FlipPricing.Answers answers = BazaarAdvisorFeature.answers(BazaarAdvisorConfig.getInstance());
@@ -628,6 +659,10 @@ final class BazaarFlipAutopilot {
         }
         FlipAction next = FlipAutopilot.decide(new FlipAutopilot.Situation(products, purse, holdings, costBasis, orders,
                 answers, look, limits, placed, avoid));
+        if (endingWhy != null && !isSale(next)) {
+            end(endingWhy, endingIsStop); // nothing more it can sell: what is left is named
+            return;
+        }
         if (next instanceof FlipAction.Wait w) {
             if (!w.why().equals(lastWaitWhy)) {
                 lastWaitWhy = w.why();
@@ -645,12 +680,17 @@ final class BazaarFlipAutopilot {
             }
             String why = s.why();
             if (why.startsWith(FlipAutopilot.STOP_NOTHING_PROFITABLE) && cfg.getMinProfitPerCycle() > 0) {
-                why += String.format(Locale.US, " (at least %,d profit a cycle)", cfg.getMinProfitPerCycle());
+                FlipAction any = FlipAutopilot.decide(new FlipAutopilot.Situation(products, purse, holdings, costBasis,
+                        orders, answers, look, limits.withMinCycleProfit(0), placed, avoid));
+                why = any instanceof FlipAction.InstaBuy || any instanceof FlipAction.PlaceBuyOrder
+                        ? String.format(Locale.US, "no flip makes the minimum profit per cycle (%,d) with the %,.0f coins"
+                        + " above the reserve (the best: %s)", cfg.getMinProfitPerCycle(), purse - reserve, describe(any))
+                        : why + String.format(Locale.US, " (at least %,d profit a cycle)", cfg.getMinProfitPerCycle());
             }
             if (why.startsWith(FlipAutopilot.STOP_NPC_LIMIT)) {
                 why += String.format(Locale.US, " (it resets at 00:00 UTC, in %s)", BazaarFlipNpcLimit.resetsIn());
             }
-            BazaarFlipFeature.finishFromAutopilot(why);
+            end(why, false);
             return;
         }
         lastWaitWhy = "";
@@ -660,7 +700,7 @@ final class BazaarFlipAutopilot {
             long held = holdings.getOrDefault(id, 0L);
             if (carriesProtected(client, id)) {
                 avoid.add(id);
-                holdings.remove(id);
+                forget(id);
                 ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "),
                         ModChat.text("Item Protect protects one you carry."));
                 return;
@@ -668,7 +708,7 @@ final class BazaarFlipAutopilot {
             if (have > held) {
                 // Sell Instantly, a Sell Offer and the NPC take every unit: never his own. Leave the stock with him.
                 avoid.add(id);
-                holdings.remove(id);
+                forget(id);
                 ModChat.send(CHAT, ModChat.bad("Not selling " + next.name() + ": "), ModChat.text("you carry " + have
                         + ", more than the " + held + " the autopilot bought. It is yours to sell now."));
                 return;
@@ -803,6 +843,9 @@ final class BazaarFlipAutopilot {
     }
 
     private static void begin(FlipAction next, long now) {
+        if (next instanceof FlipAction.InstaBuy) {
+            boughtIds.put(next.name().toLowerCase(Locale.ROOT), next.productId());
+        }
         action = next;
         refresh = false;
         startJob(now);
@@ -828,11 +871,23 @@ final class BazaarFlipAutopilot {
         cancelClicked = false;
         boughtCoins = 0;
         boughtUnits = 0;
-        sellPendingSlot = -1;
-        npcSoldUnits = 0;
+        boughtAtMs = 0L;
+        confirmClicked = false;
+        sale = null;
+    }
+
+    /** Units a Bought line reported for the Insta Buy under way that are not counted yet: held now, whatever ends it. */
+    private static void settleBought() {
+        if (action instanceof FlipAction.InstaBuy b && boughtUnits > 0) {
+            LOGGER.info("[BazaarFlip] Autopilot: {} {} bought - held", boughtUnits, b.name());
+            addHolding(b.productId(), boughtUnits, boughtCoins / boughtUnits);
+            boughtUnits = 0;
+            placed++;
+        }
     }
 
     private static void done(String what) {
+        settleBought();
         LOGGER.info("[BazaarFlip] Autopilot done: {}", what);
         action = null;
         refresh = false;
@@ -887,7 +942,58 @@ final class BazaarFlipAutopilot {
 
     private static void fail(String why) {
         LOGGER.info("[BazaarFlip] Autopilot stopping: {} (job {})", why, jobName());
+        settleBought();
+        if (action instanceof FlipAction.SellToNpc s && sale != null && sale.sold() > 0) {
+            logSale(s.productId(), s.name(), sale.sold(), s.npcEach());
+            takeHolding(s.productId(), sale.sold());
+            sale = null;
+        }
+        if (endingWhy == null && holdsStock()) {
+            // Stock bought this session is sold before it stops (a sale cut short starts again); a second failure stops.
+            endingWhy = why;
+            endingIsStop = true;
+            ModChat.log(CHAT, ModChat.text("Stopping (" + why + ") - "), ModChat.dim("selling the stock it holds first."));
+            closeMenu(Minecraft.getInstance());
+            done("stopping after the sale");
+            return;
+        }
         BazaarFlipFeature.stopFromAutopilot(why);
+    }
+
+    /** Ends the session ({@code stop}: as a stop, else as a finish), once the stock it holds is sold. */
+    private static void end(String why, boolean stop) {
+        if (!stop && endingWhy == null && holdsStock()) {
+            endingWhy = why;
+            endingIsStop = false;
+            return; // the next decisions sell it, then end here again
+        }
+        endingWhy = null;
+        if (stop) {
+            BazaarFlipFeature.stopFromAutopilot(why);
+        } else {
+            BazaarFlipFeature.finishFromAutopilot(why);
+        }
+    }
+
+    private static boolean holdsStock() {
+        return holdings.values().stream().anyMatch(v -> v != null && v > 0);
+    }
+
+    /** Called as a session ends: every unit it bought and did not sell, named once (kept for the next start to sell). */
+    static void reportUnsold() {
+        settleBought();
+        if (!holdsStock()) {
+            return;
+        }
+        StringBuilder sb = new StringBuilder();
+        holdings.forEach((id, n) -> {
+            if (n != null && n > 0) {
+                sb.append(sb.isEmpty() ? "" : ", ").append(String.format(Locale.US, "%,d %s", n, nameOrId(id)));
+            }
+        });
+        LOGGER.info("[BazaarFlip] Autopilot ended holding {}", sb);
+        ModChat.send(CHAT, ModChat.bad("Not sold: "), ModChat.text(sb.toString()),
+                ModChat.dim(" - the next start sells them first, or sell them yourself."));
     }
 
     private static void closeMenu(Minecraft client) {
@@ -930,23 +1036,32 @@ final class BazaarFlipAutopilot {
                     carriedLast = have;
                     carriedChangedAtMs = now;
                 }
+                if (action instanceof FlipAction.InstaBuy && boughtUnits > 0) {
+                    // The Bought line is the purchase: wait for its units (or for the count to stand still, the rest
+                    // went to sacks), whatever page is still up, then count what the line said.
+                    boolean whole = have - expectBaseline >= boughtUnits;
+                    boolean still = now - Math.max(carriedChangedAtMs, boughtAtMs)
+                            >= (have > expectBaseline ? CARRIED_SETTLE_MS : NONE_ARRIVED_MS);
+                    if (whole || still) {
+                        expect = Expect.NONE;
+                        onCarriedUp(client, Math.max(0, have - expectBaseline));
+                    }
+                    return false;
+                }
                 if (have > expectBaseline) {
-                    // An Insta Buy's units can arrive over several ticks: wait until all the Bought line said are here, or
-                    // the count has stood still (the rest went to sacks), so a partial delivery is not taken as the buy.
-                    boolean whole = action instanceof FlipAction.InstaBuy && boughtUnits > 0
-                            && have - expectBaseline >= boughtUnits;
+                    // Units with no Bought line yet: wait for the count to stand still, so a partial delivery is not
+                    // taken as the buy.
                     boolean still = !(action instanceof FlipAction.InstaBuy) || now - carriedChangedAtMs >= CARRIED_SETTLE_MS;
-                    if (!whole && !still) {
+                    if (!still) {
                         return false;
                     }
                     expect = Expect.NONE;
                     onCarriedUp(client, have - expectBaseline);
                     return false;
                 }
-                // Hypixel asked to confirm: the dispatch handles that page, but not the confirm page this step already
-                // clicked (its container id is the expectation's): it stays open until the server answers, and taking it
-                // for a new question bought from the reopened Instant Buy page a second time.
-                if (action instanceof FlipAction.InstaBuy && open instanceof AbstractContainerScreen<?> c
+                // Hypixel asked to confirm: the dispatch handles that page once. After a confirm click, the page shown
+                // again is never a new question (a second click buys again).
+                if (action instanceof FlipAction.InstaBuy && !confirmClicked && open instanceof AbstractContainerScreen<?> c
                         && c.getMenu().containerId != expectContainerId
                         && BazaarFlipFeature.CONFIRM_INSTANT_BUY.equals(BazaarFlipMenus.titleOf(c))) {
                     expect = Expect.NONE;
@@ -1012,14 +1127,15 @@ final class BazaarFlipAutopilot {
             // The true cost is Hypixel's Bought line. When the units come first, the Instant Buy page's quote (rounded to
             // whole coins, and the book plus Hypixel's margin) stands in until the line arrives (takeBoughtLines).
             boolean known = boughtCoins > 0;
-            // Per unit of what the Bought line says was bought: units that went to sacks cost the same.
-            double each = known ? boughtCoins / Math.max(delta, boughtUnits)
-                    : quoteEach / (1 + FlipAutopilot.INSTANT_BUY_QUOTE_MARGIN);
-            if (boughtUnits > delta) {
+            // The Bought line's count is what was bought; the inventory only says how many arrived.
+            long units = known ? boughtUnits : delta;
+            double each = known ? boughtCoins / units : quoteEach / (1 + FlipAutopilot.INSTANT_BUY_QUOTE_MARGIN);
+            if (units > delta) {
                 LOGGER.info("[BazaarFlip] Autopilot: {} of the {} {} bought reached the inventory (the rest went to sacks)",
-                        delta, boughtUnits, b.name());
+                        delta, units, b.name());
             }
-            addHolding(b.productId(), delta, each);
+            addHolding(b.productId(), units, each);
+            boughtUnits = 0;
             if (known) {
                 estimatedBuy = null;
             } else {
@@ -1028,7 +1144,7 @@ final class BazaarFlipAutopilot {
             }
             placed++;
             closeMenu(client);
-            done("bought " + delta + " " + b.name());
+            done("bought " + units + " " + b.name());
         } else if (cancelling(action)) {
             onCancelled(client, delta);
         }
@@ -1114,6 +1230,9 @@ final class BazaarFlipAutopilot {
 
     private static void tickProductPages(Minecraft client, AbstractContainerScreen<?> screen, BazaarPages.Page page,
                                          BazaarFlipConfig cfg, long now) {
+        if (action instanceof FlipAction.InstaBuy && bought()) {
+            return; // its purchase is counted from the Bought line; a click here could buy again
+        }
         String name = action.name();
         String id = action.productId();
         switch (page.kind()) {
@@ -1414,6 +1533,7 @@ final class BazaarFlipAutopilot {
             return;
         }
         if (click(client, screen, match.index, ContainerInput.PICKUP, cfg, true)) {
+            confirmClicked = true;
             expect(Expect.CARRIED_UP, unitsBefore, screen);
         }
     }
@@ -1612,45 +1732,42 @@ final class BazaarFlipAutopilot {
             }
             return;
         }
-        var menu = screen.getMenu();
-        if (sellPendingSlot >= 0) {
-            ItemStack still = sellPendingSlot < menu.slots.size() ? menu.slots.get(sellPendingSlot).getItem() : ItemStack.EMPTY;
-            if (!BazaarFlipMenus.isProduct(still, s.productId(), s.name())) {
-                npcSoldUnits += sellPendingCount;
-                sellPendingSlot = -1;
-            } else if (now - sellPendingAtMs > 4_000L) {
-                // The NPC stopped taking it (its daily limit, or no Booster Cookie): keep what is left.
-                finishNpcSell(client, s, "the NPC stopped taking " + s.name());
-                return;
-            } else {
-                return;
+        if (sale == null) {
+            sale = new NpcSale(s.productId(), s.name(), s.amount());
+            saleCarriedAtStart = carried(client, s.productId());
+        }
+        boolean limit = BazaarFlipNpcLimit.remaining() <= 0;
+        NpcSale.Result r = sale.tick(client, screen, !limit && (sale.started() || BazaarFlipFeature.paced()), now);
+        switch (r) {
+            case MENU_CHANGED -> fail("the Trades menu changed while selling " + s.name());
+            // The NPC stopped taking it (its daily limit, or no Booster Cookie): keep what is left.
+            case REFUSED -> finishNpcSell(client, s, "the NPC stopped taking " + s.name());
+            case DONE -> finishNpcSell(client, s, "sold " + sale.sold());
+            default -> {
+                if (limit && !sale.pending()) {
+                    finishNpcSell(client, s, "the daily NPC sell limit is reached");
+                }
             }
         }
-        if (npcSoldUnits >= s.amount() || BazaarFlipNpcLimit.remaining() <= 0) {
-            finishNpcSell(client, s, "sold " + npcSoldUnits);
-            return;
-        }
-        Slot slot = BazaarFlipMenus.firstProductSlot(menu, s.productId(), s.name());
-        if (slot != null) {
-            int count = slot.getItem().getCount();
-            if (click(client, screen, slot.index, ContainerInput.QUICK_MOVE, cfg, false)) {
-                sellPendingSlot = slot.index;
-                sellPendingCount = count;
-                sellPendingAtMs = now;
-                BazaarFlipFeature.delayNext(BazaarFlipFeature.randomSellDelay(cfg));
-            }
-            return;
-        }
-        finishNpcSell(client, s, "sold every unit");
     }
 
+    /** What the player carried of the product when its NPC sale began. */
+    private static int saleCarriedAtStart;
+
     private static void finishNpcSell(Minecraft client, FlipAction.SellToNpc s, String why) {
-        if (npcSoldUnits > 0) {
-            logSale(s.productId(), s.name(), npcSoldUnits, s.npcEach());
-            takeHolding(s.productId(), npcSoldUnits);
+        long sold = sale == null ? 0 : Math.max(sale.sold(), saleCarriedAtStart - carried(client, s.productId()));
+        if (sold > 0) {
+            logSale(s.productId(), s.name(), sold, s.npcEach());
+            takeHolding(s.productId(), sold);
         }
+        sale = null;
         closeMenu(client);
         done("NPC sale of " + s.name() + ": " + why);
+        long left = holdings.getOrDefault(s.productId(), 0L);
+        if (left > 0 && carried(client, s.productId()) == 0) {
+            // Bought, but not in the inventory (sacks): nothing here can sell it.
+            dropHolding(s.productId(), s.name(), left, "not in your inventory (your sacks may have taken them)");
+        }
     }
 
     /** Every click of this class: {@link BazaarFlipFeature#click} (gate, pacing, cap), remembering that the job has
@@ -1675,16 +1792,89 @@ final class BazaarFlipAutopilot {
         double old = costBasis.getOrDefault(id, each);
         holdings.put(id, had + n);
         costBasis.put(id, (had * old + n * each) / (had + n));
+        saveHeld();
     }
 
     private static void takeHolding(String id, long n) {
         long left = holdings.getOrDefault(id, 0L) - n;
         if (left > 0) {
             holdings.put(id, left);
+            saveHeld();
         } else {
-            holdings.remove(id);
-            estimatedCost.remove(id);
+            forget(id);
         }
+    }
+
+    private static void forget(String id) {
+        holdings.remove(id);
+        estimatedCost.remove(id);
+        saveHeld();
+    }
+
+    /** Stock it can no longer sell: named once in chat and no longer counted. */
+    private static void dropHolding(String id, String name, long n, String why) {
+        forget(id);
+        LOGGER.info("[BazaarFlip] Autopilot: {} {} not sold - {}", n, name, why);
+        ModChat.send(CHAT, ModChat.bad(String.format(Locale.US, "Not sold: %,d %s", n, name)), ModChat.text(" - " + why + "."));
+    }
+
+    private static String nameOrId(String id) {
+        String n = nameOf(id);
+        return n == null ? id : n;
+    }
+
+    private static final java.nio.file.Path HELD_FILE = com.killer560.hub.util.ModPaths.config("killer560smod-bazaarflip-held.json");
+
+    /** The stock held, for this account, so the next start sells what this session could not (written off-thread). */
+    private static void saveHeld() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        com.google.gson.JsonObject held = new com.google.gson.JsonObject();
+        holdings.forEach((id, n) -> {
+            if (n != null && n > 0) {
+                com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+                a.add(n);
+                a.add(costBasis.getOrDefault(id, 0.0));
+                held.add(id, a);
+            }
+        });
+        com.google.gson.JsonObject root = new com.google.gson.JsonObject();
+        root.addProperty("uuid", mc.player.getUUID().toString());
+        root.add("held", held);
+        com.killer560.hub.shared.SharedWriter.writeFile(HELD_FILE, root.toString());
+    }
+
+    /** At start: the last session's unsold stock that is still carried becomes this session's, to be sold first. */
+    private static void loadHeld(Minecraft client) {
+        if (client.player == null || !java.nio.file.Files.isRegularFile(HELD_FILE)) {
+            return;
+        }
+        try {
+            com.google.gson.JsonObject root = com.killer560.hub.util.ConfigJson.read(HELD_FILE);
+            if (root == null || !client.player.getUUID().toString().equals(com.killer560.hub.util.ConfigJson.getString(root, "uuid", ""))) {
+                return;
+            }
+            com.google.gson.JsonObject held = com.killer560.hub.util.ConfigJson.getObject(root, "held");
+            if (held == null) {
+                return;
+            }
+            for (Map.Entry<String, com.google.gson.JsonElement> e : held.entrySet()) {
+                com.google.gson.JsonArray a = e.getValue().getAsJsonArray();
+                long units = Math.min(a.get(0).getAsLong(), carried(client, e.getKey()));
+                if (units > 0) {
+                    holdings.put(e.getKey(), units);
+                    costBasis.put(e.getKey(), a.get(1).getAsDouble());
+                    avoid.remove(e.getKey());
+                    ModChat.log(CHAT, ModChat.text(String.format(Locale.US, "Selling %,d %s left from the last session first.",
+                            units, nameOrId(e.getKey()))));
+                }
+            }
+        } catch (Exception e) {
+            LOGGER.warn("[BazaarFlip] Couldn't read {}: {}", HELD_FILE.getFileName(), e.toString());
+        }
+        saveHeld();
     }
 
     /** One sale to the profit tracker: the units at their cost basis against what they brought (estimated from the

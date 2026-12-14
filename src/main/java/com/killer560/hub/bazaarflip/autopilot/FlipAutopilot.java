@@ -539,8 +539,9 @@ public final class FlipAutopilot {
         if (ans.instaBuy()) {
             // Only the units the offers hold below the sale price, and only what the purse above the reserve covers at the
             // walked price plus Hypixel's 4% quote (the most that fits, not the first halving that does).
-            units = Math.min(units, profitableDepth(p, pick.sell()));
-            units = affordableUnits(p, units, spendable);
+            long sized = units;
+            long depth = profitableDepth(p, pick.sell());
+            units = affordableUnits(p, Math.min(units, depth), spendable);
             if (units < 1) {
                 return null;
             }
@@ -548,8 +549,11 @@ public final class FlipAutopilot {
                 tooSmall.add(pick.productId());
                 return TOO_SMALL;
             }
+            String cap = units < Math.min(sized, depth) ? "the purse"
+                    : depth < sized ? "the sell offers seen under the sale price"
+                    : sized == lim.maxOrderUnits() ? "one order's limit" : pick.capNote().replace("capped by ", "");
             return new FlipAction.InstaBuy(pick.productId(), pick.name(), units, pick.buy(), String.format(Locale.US,
-                    "best flip: +%.1f each (%.2f%%)", pick.profitEach(), pick.profitPercent()));
+                    "best flip: +%.1f each (%.2f%%), %,d capped by %s", pick.profitEach(), pick.profitPercent(), units, cap));
         }
         double fills = expectedBuyFillsPerDay(p);
         long fillable = (long) Math.floor(fills * lim.maxHoldDays());

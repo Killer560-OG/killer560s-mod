@@ -37,6 +37,8 @@ public final class ProfileManager {
 
     private static final Set<String> EXCLUDED_FILES = Set.of(
             "killer560smod-session-login.json",
+            // Bazaar Flipper stock bought and not yet sold (data, sold by the next start).
+            "killer560smod-bazaarflip-held.json",
             // F7 Spots' old walk-to list, kept once when the built-in spot replaced it.
             "killer560smod-f7spots-walk-backup.json",
             // Profile Viewer forge reminders (records, not settings).
