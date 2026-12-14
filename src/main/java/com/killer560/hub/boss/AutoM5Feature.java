@@ -4,6 +4,8 @@ import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoroutes.ItemIdentity;
 import com.killer560.hub.bloodcamp.BloodCampAim;
 import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.loadoutkeybinds.LoadoutSwapper;
 import com.killer560.hub.macrostop.MacroStop;
 import com.killer560.hub.modules.Activities;
@@ -25,7 +27,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -52,6 +57,10 @@ public final class AutoM5Feature {
     private static final int STEP_BUDGET_TICKS = 40;
     /** Ticks without a real Livid before the run ends: the server replaces its entities, and the solver finds the new one within 10. */
     private static final int GONE_TICKS = 60;
+    private static final int PLAN_EVERY_TICKS = 20;
+    private static final int PLAN_TRIES = 5;
+    /** How far the line to Livid is followed for the Mage beam (no melee reach). */
+    private static final double BEAM_LOOK = 64.0;
     private static final String ICE_SPRAY = "ICE_SPRAY_WAND";
     /** The wand's 5 s cooldown. */
     private static final int ICE_COOLDOWN_TICKS = 100;
@@ -75,6 +84,8 @@ public final class AutoM5Feature {
     private static int goneFor;
     private static BlockPos midGoal;
     private static int walkRetries;
+    /** No way to mid yet: the welcome line can arrive before the arena's chunks do, so the plan is tried again. */
+    private static boolean planning;
     private static boolean reachWarned;
     /** Testkit readouts. */
     private static int runs;
@@ -83,6 +94,7 @@ public final class AutoM5Feature {
     private static int walks;
     private static int loadouts;
     private static int sprays;
+    private static int beams;
 
     private AutoM5Feature() {
     }
@@ -142,7 +154,7 @@ public final class AutoM5Feature {
         if (welcome && (phase == Phase.IDLE || phase == Phase.DONE)) {
             begin(client, player, cfg);
         }
-        BODY.tick(player, phase == Phase.WALK);
+        BODY.tick(player, phase == Phase.WALK && !planning);
         switch (phase) {
             case WALK -> walk(client, player);
             case LOADOUT -> loadout(client, cfg);
@@ -161,6 +173,7 @@ public final class AutoM5Feature {
         sawLivid = false;
         goneFor = 0;
         walkRetries = 0;
+        planning = false;
         reachWarned = false;
         ragSlot = backSlot = wandSlot = -1;
         ModChat.log("[Auto Livid] started");
@@ -169,10 +182,12 @@ public final class AutoM5Feature {
             return;
         }
         midGoal = cfg.isM5Mid() ? cfg.getM5MidSpot() : null;
-        if (!startWalk(client, player)) {
-            ModChat.log(midGoal == null ? "[Auto Livid] no mid spot to walk to, fighting from here"
-                    : "[Auto Livid] no way on foot to mid, fighting from here");
+        if (midGoal == null) {
+            ModChat.log("[Auto Livid] no mid spot to walk to, fighting from here");
             phase = Phase.LOADOUT;
+        } else if (!startWalk(client, player)) {
+            planning = true;
+            phase = Phase.WALK;
         }
     }
 
@@ -195,6 +210,19 @@ public final class AutoM5Feature {
     }
 
     private static void walk(Minecraft client, LocalPlayer player) {
+        if (planning) {
+            if (++stepTicks % PLAN_EVERY_TICKS != 0) {
+                return;
+            }
+            if (player.onGround() && startWalk(client, player)) {
+                planning = false;
+            } else if (stepTicks >= PLAN_EVERY_TICKS * PLAN_TRIES) {
+                planning = false;
+                ModChat.log("[Auto Livid] no way on foot to mid, fighting from here");
+                next(Phase.LOADOUT);
+            }
+            return;
+        }
         float pitch = Mth.clamp(player.getXRot(), -90f, 90f);
         ShortWalk.Status status = ShortWalk.tick(client.level, player, yaw -> BODY.turn(player, yaw, pitch));
         if (status == ShortWalk.Status.WALKING) {
@@ -304,8 +332,9 @@ public final class AutoM5Feature {
         }
         sawLivid = true;
         goneFor = 0;
+        boolean mage = PartyTracker.selfClass() == DungeonClass.MAGE;
         double reachTo = debuff ? ICE_RANGE : com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
-        if (!reachWarned && BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > reachTo * reachTo) {
+        if (!reachWarned && (debuff || !mage) && BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > reachTo * reachTo) {
             reachWarned = true;
             ModChat.log("[Auto Livid] Livid is out of reach from here");
         }
@@ -318,20 +347,45 @@ public final class AutoM5Feature {
             iceSpray(client, player, livid, invuln);
             return;
         }
-        if (!cfg.isM5Kill() || invuln > 0 || player.isSprinting() || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
-                || !(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid) {
+        if (!cfg.isM5Kill() || cfg.isM5MageOnly() && !mage || invuln > 0 || player.isSprinting() || ticks < nextHitTick
+                || com.killer560.hub.util.ModScreens.blocksAutomation(client)) {
             return;
         }
         double reach = com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_ENTITY_REACH;
-        if (BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > reach * reach
+        boolean melee = client.hitResult instanceof EntityHitResult hit && hit.getEntity() == livid
+                && BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) <= reach * reach;
+        // Out of melee reach a Mage's left click is the beam: the swing alone, down a clear line to him.
+        if (!melee && !(mage && beamOn(client, player, livid))
                 || ActionGate.hisUseGoesThisTick(client) || ActionGate.hisAttackOrSwapQueued(client)
                 || !ActionGate.tryAct(ActionGate.Actor.M5_WORLD)) {
             return;
         }
-        client.gameMode.attack(player, livid);
+        if (melee) {
+            client.gameMode.attack(player, livid);
+            hits++;
+        } else {
+            beams++;
+        }
         McCompat.swingAttack(player);
-        hits++;
         nextHitTick = ticks + AttackCooldown.intervalTicks(client);
+    }
+
+    /** The look runs through Livid's hitbox with no block and no other Livid in front of him. */
+    private static boolean beamOn(Minecraft client, LocalPlayer player, Entity livid) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getViewVector(1f).scale(BEAM_LOOK));
+        Vec3 at = livid.getBoundingBox().clip(eye, end).orElse(null);
+        if (at == null || client.level.clip(new ClipContext(eye, at, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+                .getType() != HitResult.Type.MISS) {
+            return false;
+        }
+        for (Player other : client.level.players()) {
+            if (other != livid && other != player && other.getName().getString().endsWith(" Livid")
+                    && other.getBoundingBox().clip(eye, at).isPresent()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Debuff Only: hold the Ice Spray Wand, and cast it when the crosshair is on the real Livid within its reach. */
@@ -412,4 +466,5 @@ public final class AutoM5Feature {
     public static int walks() { return walks; }
     public static int loadouts() { return loadouts; }
     public static int sprays() { return sprays; }
+    public static int beams() { return beams; }
 }

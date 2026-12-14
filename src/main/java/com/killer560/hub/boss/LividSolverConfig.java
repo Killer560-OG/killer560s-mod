@@ -83,6 +83,7 @@ public final class LividSolverConfig {
     private boolean m5Aim = true;
     private boolean m5AimHead = true;
     private boolean m5Kill = true;
+    private boolean m5MageOnly = false;
     private int m5Smoothing = 3;
     private M5Mode m5Mode = M5Mode.FULL_AUTO;
 
@@ -95,7 +96,8 @@ public final class LividSolverConfig {
                     .add("m5Buff", true, c -> c.m5Buff, (c, v) -> c.m5Buff = v)
                     .add("m5Aim", true, c -> c.m5Aim, (c, v) -> c.m5Aim = v)
                     .add("m5AimHead", true, c -> c.m5AimHead, (c, v) -> c.m5AimHead = v)
-                    .add("m5Kill", true, c -> c.m5Kill, (c, v) -> c.m5Kill = v);
+                    .add("m5Kill", true, c -> c.m5Kill, (c, v) -> c.m5Kill = v)
+                    .add("m5MageOnly", false, c -> c.m5MageOnly, (c, v) -> c.m5MageOnly = v);
 
     private LividSolverConfig() {
     }
@@ -294,6 +296,8 @@ public final class LividSolverConfig {
     public void setM5AimHead(boolean v) { m5AimHead = v; }
     public boolean isM5Kill() { return m5Kill; }
     public void setM5Kill(boolean v) { m5Kill = v; }
+    public boolean isM5MageOnly() { return m5MageOnly; }
+    public void setM5MageOnly(boolean v) { m5MageOnly = v; }
     public int getM5Smoothing() { return m5Smoothing; }
     public M5Mode getM5Mode() { return m5Mode; }
     public void setM5Mode(M5Mode v) { m5Mode = v == null ? M5Mode.FULL_AUTO : v; }

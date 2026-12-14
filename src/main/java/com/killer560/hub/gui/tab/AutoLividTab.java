@@ -61,7 +61,11 @@ public class AutoLividTab extends BaseTab {
             y += 24;
         }
         if (full) {
-            widgets.add(onOffButton("Auto Kill", cfg::isM5Kill, cfg::setM5Kill, cfg::save, null, x, y, w, 18));
+            widgets.add(onOffButton("Auto Kill", cfg::isM5Kill, cfg::setM5Kill, cfg::save, rebuild, x, y, w, 18));
+            if (cfg.isM5Kill() || isSearchScan()) {
+                y += 24;
+                widgets.add(onOffButton("Kill Only As Mage", cfg::isM5MageOnly, cfg::setM5MageOnly, cfg::save, null, x, y, w, 18));
+            }
         }
         return widgets;
     }
