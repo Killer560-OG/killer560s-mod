@@ -141,7 +141,7 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Word-Timed Lyrics", () -> hud().isWordTimedLyrics(), v -> hud().setWordTimedLyrics(v), () -> hud().save(), null, contentX, y, half, 20));
         widgets.add(onOffButton("Always Show Controls", () -> hud().isAlwaysShowControls(), v -> hud().setAlwaysShowControls(v), () -> hud().save(), null, contentX + half + 8, y, half, 20));
         y += 24;
-        widgets.add(onOffButton("Hide Lyrics In Dungeons", () -> hud().isHideLyricsInDungeons(), v -> hud().setHideLyricsInDungeons(v), () -> hud().save(), null, contentX, y, half, 20));
+        widgets.add(onOffButton("Hide In Dungeons", () -> hud().isHideLyricsInDungeons(), v -> hud().setHideLyricsInDungeons(v), () -> hud().save(), null, contentX, y, half, 20));
         y += 26;
 
         // Lyrics In F5: every F5 row, the same rows (same values) as Player Cosmetics' Spotify In F5.

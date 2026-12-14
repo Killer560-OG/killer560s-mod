@@ -79,7 +79,7 @@ public final class SpotifyHud implements HudElement {
 
     private static boolean lyricRows() {
         SpotifyHudConfig cfg = SpotifyHudConfig.getInstance();
-        return cfg.isShowLyrics() && !cfg.lyricsHiddenNow();
+        return cfg.isShowLyrics();
     }
 
     @Override
@@ -101,7 +101,7 @@ public final class SpotifyHud implements HudElement {
     public void render(GuiGraphicsExtractor graphics, int x, int y) {
         SpotifyHudConfig cfg = SpotifyHudConfig.getInstance();
         boolean editor = HudVisibility.editorOpen();
-        if ((!cfg.isHudEnabled() && !editor) || HudVisibility.hidesHud()) return;
+        if ((!editor && (!cfg.isHudEnabled() || cfg.lyricsHiddenNow())) || HudVisibility.hidesHud()) return;
         LyricsEngine.Snapshot snap = SpotifyLyricsFeature.snapshot();
         boolean live = snap.hasTrack() || snap.kind() == NowPlaying.Kind.AD;
         if (!live) {
