@@ -48,7 +48,8 @@
      "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture.",
      "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character.",
      "Mod Chat is now one channel for everyone with the mod: /kc <message> reaches all of them wherever they are, and /kc msg <name> <message> reaches one player anywhere (/kc r replies). The Party/Lobby setting and /chat k are gone. Leaving a party inside a dungeon now drops the party at once. Party Commands sent over Mod Chat only run for your own party. Auto Meow no longer answers another Auto Meow. New When Muted Send To Mod Chat switch (off by default).",
-     "New Wardrobe Keybinds (Items, off by default): number keys equip Wardrobe sets and arrows turn pages, with Only In Menu or Open, Swap, Close per key. Wardrobe and Loadout Keybinds both have a new Auto Close On Change switch."
+     "New Wardrobe Keybinds (Items, off by default): number keys equip Wardrobe sets and arrows turn pages, with Only In Menu or Open, Swap, Close per key. Wardrobe and Loadout Keybinds both have a new Auto Close On Change switch.",
+     "Auto Dialogue now answers Susan and other dialogues that send their choice as a clickable response."
     ]
    }
   ]

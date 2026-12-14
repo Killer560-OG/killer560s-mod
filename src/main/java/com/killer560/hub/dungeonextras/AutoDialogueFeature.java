@@ -4,7 +4,10 @@ import com.killer560.hub.util.ChatObserver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
@@ -15,9 +18,9 @@ import java.util.regex.Pattern;
 
 /**
  * Auto Dialogue (cheat build): when a chat line's plain text starts with {@code "Select an option: "} and does not contain
- * {@code "[BARBARIANS] [MAGES]"}, runs the {@link ClickEvent.RunCommand} of its first option. Safety: a configurable delay, a
- * purchase/trade keyword block-list checked against the option line, the command and the preceding NPC line, and a 3s
- * same-command guard.
+ * {@code "[BARBARIANS] [MAGES]"}, clicks its first option (a command, or Hypixel's dialogue response packet). Safety: a
+ * configurable delay, a purchase/trade keyword block-list checked against the option line, the command or response key and
+ * the preceding NPC line, and a 3s same-click guard.
  */
 public final class AutoDialogueFeature {
 
@@ -28,6 +31,7 @@ public final class AutoDialogueFeature {
     /** The only commands ever sent, from the real captures: a numbered NPC option, or the YES/NO prompt of an NPC that just spoke. */
     private static final Pattern NPC_OPTION_COMMAND = Pattern.compile("^/selectnpcoption \\S+ \\S+$");
     private static final Pattern PROMPT_COMMAND = Pattern.compile("^/chatprompt [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \\w+$");
+    private static final Identifier DIALOGUE_RESPONSE = Identifier.fromNamespaceAndPath("skyblock", "dialogue_response");
     private static final String PROMPT_MARK = "Click an option: ";
     private static final long NPC_CONTEXT_MS = 10_000L;
     private static final long SAME_COMMAND_GUARD_MS = 3_000L;
@@ -50,9 +54,9 @@ public final class AutoDialogueFeature {
     private static final java.util.ArrayDeque<String> recentNpcTexts = new java.util.ArrayDeque<>();
     private static final java.util.ArrayDeque<Long> recentNpcTimes = new java.util.ArrayDeque<>();
 
-    private static String pendingCommand = null;
+    private static ClickEvent pendingClick = null;
     private static int pendingTicks = 0;
-    private static String lastSentCommand = null;
+    private static ClickEvent lastSentClick = null;
     private static long lastSentAtMs = 0;
 
     private AutoDialogueFeature() {
@@ -98,13 +102,14 @@ public final class AutoDialogueFeature {
             return;
         }
         // Hypixel nests the clickable option under plain siblings (a prefix, an arrow, then the option): search depth first.
-        String command = firstRunCommand(message);
+        ClickEvent click = firstClick(message);
         boolean recentNpc = nowMs - lastNpcAtMs <= NPC_CONTEXT_MS;
-        if (command == null || !isDialogueCommand(command, select, recentNpc, plain)) {
+        if (click == null || !isDialogueClick(click, select, recentNpc, plain)) {
             return;
         }
         String npcName = recentNpc ? lastNpcName : null;
         String npcText = String.join(" ", recentNpcTexts);
+        String command = describe(click);
         // The cost of an option is frequently only in its hover tooltip.
         StringBuilder hover = new StringBuilder();
         collectHover(message, hover);
@@ -114,16 +119,20 @@ public final class AutoDialogueFeature {
             LOGGER.info("[DungeonExtras] Auto Dialogue skipped: blocked keyword '{}' (npc='{}', command='{}').", unsafe, npcName, command);
             return;
         }
-        pendingCommand = command;
+        pendingClick = click;
         pendingTicks = cfg.getAutoDialogueDelayTicks();
     }
 
     /**
-     * Allow rule: "Select an option:" answers with /selectnpcoption; a "Click an option:" question (the Trapper's YES/NO)
-     * answers with /chatprompt only right after an [NPC] line and when its first line is a bare question. Custom click events
-     * (the [GIVE ITEM] button) and every other command are never run.
+     * Allow rule: "Select an option:" answers with /selectnpcoption or the dialogue response custom click; a "Click an option:"
+     * question (the Trapper's YES/NO) answers with /chatprompt only right after an [NPC] line and when its first line is a bare
+     * question. Every other command and custom click (the [GIVE ITEM] button is not on a "Select an option:" line) is never sent.
      */
-    static boolean isDialogueCommand(String command, boolean select, boolean recentNpc, String plain) {
+    private static boolean isDialogueClick(ClickEvent click, boolean select, boolean recentNpc, String plain) {
+        if (click instanceof ClickEvent.Custom custom) {
+            return select && DIALOGUE_RESPONSE.equals(custom.id());
+        }
+        String command = ((ClickEvent.RunCommand) click).command();
         if (select) {
             return NPC_OPTION_COMMAND.matcher(command).matches();
         }
@@ -131,18 +140,30 @@ public final class AutoDialogueFeature {
         return recentNpc && PROMPT_COMMAND.matcher(command).matches() && !first.startsWith("[") && !first.contains(": ");
     }
 
-    /** The first run-command click event in {@code c}, depth first. */
-    static String firstRunCommand(Component c) {
-        if (c.getStyle().getClickEvent() instanceof ClickEvent.RunCommand run && run.command() != null && !run.command().isBlank()) {
-            return run.command();
+    /** The first run-command or server custom click event in {@code c}, depth first (our own custom clicks are skipped). */
+    private static ClickEvent firstClick(Component c) {
+        ClickEvent event = c.getStyle().getClickEvent();
+        if (event instanceof ClickEvent.RunCommand
+                || event instanceof ClickEvent.Custom custom && !custom.id().getNamespace().equals("killer560smod")) {
+            return event;
         }
         for (Component sibling : c.getSiblings()) {
-            String found = firstRunCommand(sibling);
+            ClickEvent found = firstClick(sibling);
             if (found != null) {
                 return found;
             }
         }
         return null;
+    }
+
+    /** The command, or the custom click's response key spelled as words so the block-list can read it. */
+    private static String describe(ClickEvent click) {
+        if (click instanceof ClickEvent.RunCommand run) {
+            return run.command();
+        }
+        return ((ClickEvent.Custom) click).payload()
+                .map(tag -> tag instanceof CompoundTag data ? data.getStringOr("responseKey", "") : "")
+                .orElse("").replace('_', ' ');
     }
 
     private static void collectHover(Component c, StringBuilder out) {
@@ -165,28 +186,33 @@ public final class AutoDialogueFeature {
     }
 
     static void onClientTick(Minecraft client) {
-        if (pendingCommand == null) {
+        if (pendingClick == null) {
             return;
         }
         DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
         if (client.player == null || client.getConnection() == null || !cfg.isAutoDialogueEnabled()) {
-            pendingCommand = null;
+            pendingClick = null;
             return;
         }
         if (pendingTicks > 0) {
             pendingTicks--;
             return;
         }
-        String command = pendingCommand;
-        pendingCommand = null;
+        ClickEvent click = pendingClick;
+        pendingClick = null;
         long now = System.currentTimeMillis();
-        if (command.equals(lastSentCommand) && now - lastSentAtMs < SAME_COMMAND_GUARD_MS) {
+        if (click.equals(lastSentClick) && now - lastSentAtMs < SAME_COMMAND_GUARD_MS) {
             return;
         }
-        lastSentCommand = command;
+        lastSentClick = click;
         lastSentAtMs = now;
-        String stripped = command.startsWith("/") ? command.substring(1) : command;
-        client.getConnection().sendCommand(stripped);
-        LOGGER.info("[DungeonExtras] Auto Dialogue ran '/{}' (npc='{}').", stripped, lastNpcName);
+        if (click instanceof ClickEvent.Custom custom) {
+            // What vanilla's own chat click sends.
+            client.getConnection().send(new ServerboundCustomClickActionPacket(custom.id(), custom.payload()));
+        } else {
+            String command = ((ClickEvent.RunCommand) click).command();
+            client.getConnection().sendCommand(command.startsWith("/") ? command.substring(1) : command);
+        }
+        LOGGER.info("[DungeonExtras] Auto Dialogue chose '{}' (npc='{}').", describe(click), lastNpcName);
     }
 }

@@ -24,9 +24,10 @@ public final class DungeonExtrasFeature {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("BreakerAuraFeature.onClientTick", BreakerAuraFeature::onClientTick));
         // A Blink Charge shot's ticks mine what he runs into, as real ticks would.
         com.killer560.hub.blink.BlinkCharge.addShotTickHook(BreakerAuraFeature::onClientTick);
+        // At the start of the tick: its packet then goes out ahead of the movement, like a chat click does.
+        ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoDialogue", AutoDialogueFeature::onClientTick));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DungeonExtrasFeature", client -> {
             MageBeamFeature.onClientTick(client);
-            AutoDialogueFeature.onClientTick(client);
             ManualBreakMonitor.onClientTick(client);
             ForeignBreakerProbe.onClientTick(client);
         }));
