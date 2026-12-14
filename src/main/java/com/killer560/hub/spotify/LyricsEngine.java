@@ -147,14 +147,15 @@ public final class LyricsEngine {
         if (wordTimedLines != null) {
             // Kugou's word-timed lines win over lrclib's line times.
             Choice lrc = chooseFrom(candidates, matchArtist, matchTitle, spotifyDurationSeconds);
-            syncedLyrics = lrc.pick() == null || lrc.mismatch() ? wordTimedLines : onto(wordTimedLines, lrc.pick().lines());
+            syncedLyrics = unstarred(lrc.pick() == null || lrc.mismatch() ? wordTimedLines
+                    : onto(wordTimedLines, lrc.pick().lines()), lrc.pick());
             durationSeconds = spotifyDurationSeconds;
             versionMismatch = false;
             mismatchSeconds = 0;
             return;
         }
         Choice c = chooseFrom(candidates, matchArtist, matchTitle, spotifyDurationSeconds);
-        syncedLyrics = c.pick() == null ? List.of() : c.pick().lines();
+        syncedLyrics = c.pick() == null ? List.of() : unstarred(c.pick().lines(), c.pick());
         if (c.pick() != null || !candidates.isEmpty()) {
             durationSeconds = c.pick() == null ? 0 : c.pick().durationSeconds();
         }
@@ -166,6 +167,18 @@ public final class LyricsEngine {
             SpotifyLyricsFeature.LOGGER.info("Lyrics versions for '{}' by '{}' (Spotify {} s): {}", lastTitle, lastArtist,
                     spotifyDurationSeconds > 0 ? Math.round(spotifyDurationSeconds * 10) / 10.0 : "unknown", c.why());
         }
+    }
+
+    /** {@link StarredWords#restore} from every listing of this song: the pick first, then the closest length. */
+    private List<LyricLine> unstarred(List<LyricLine> lines, Candidate pick) {
+        String want = titleKey(matchTitle);
+        double seconds = spotifyDurationSeconds > 0 || pick == null ? spotifyDurationSeconds : pick.durationSeconds();
+        List<Candidate> sources = new ArrayList<>(candidates.stream()
+                .filter(c -> (want.isEmpty() || titleKey(c.title()).equals(want)) && artistListHas(c.artist(), matchArtist))
+                .sorted(Comparator.comparingDouble(c -> Math.abs(c.durationSeconds() - seconds))).toList());
+        if (pick != null) sources.add(0, pick);
+        return StarredWords.restore(lines, sources,
+                c -> Math.abs(c.durationSeconds() - seconds) <= SAME_VERSION_SECONDS);
     }
 
     /** This track's word-timed lines (Kugou), or null when none were found (yet). */
