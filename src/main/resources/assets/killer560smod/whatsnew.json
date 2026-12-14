@@ -27,7 +27,8 @@
      "Dungeon Map Mini Boss is now a setting on the Dungeon Map card (it was on Blood Rush Helper) and works with the helper off.",
      "Etherwarp Waypoints: new Set option with a built-in Default set of etherwarp spots for each room, and you can import your own waypoint exports from a file or the clipboard without losing what you saved.",
      "Runebook Rarity Alert only alerts when the Runebook becomes Legendary.",
-     "/remind now opens a Reminders menu: add a note for a time from now or a clock time (7:30 PM), see each reminder's time left counting down, and edit, delete or clear them; it is also on the Reminders card as Open Reminders. A new Reminders HUD (off by default) lists every reminder or only the ones you mark Show on HUD."
+     "/remind now opens a Reminders menu: add a note for a time from now or a clock time (7:30 PM), see each reminder's time left counting down, and edit, delete or clear them; it is also on the Reminders card as Open Reminders. A new Reminders HUD (off by default) lists every reminder or only the ones you mark Show on HUD.",
+     "The Livid color is now only used once your blindness is over and the Livids are moving, so the party message, highlight and Auto Livid no longer act on the early ceiling color."
     ]
    }
   ]

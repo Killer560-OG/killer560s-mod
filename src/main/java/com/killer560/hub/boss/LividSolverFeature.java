@@ -95,8 +95,15 @@ public final class LividSolverFeature {
     private static final int ANNOUNCE_STABLE_RESOLVES = 4;
     private static final int MAX_ANNOUNCES = 2;
     private static int stableResolves = 0;
-    /** Livid's welcome line was seen this run: the party line goes out only in the fight, never during clear (the wool is placed early). */
+    /** Livid's welcome line was seen this run. */
     private static boolean fightStarted = false;
+    /** The wool is only the answer once his Blindness is over and the Livids move (it can change behind the blindness), so
+     *  every output waits for this. A Livid that never moves counts once the opening invulnerability is over. */
+    private static boolean confirmed = false;
+    private static Vec3 seenAt = null;
+    private static Entity seenEntity = null;
+    private static ClientLevel watchedLevel = null;
+    private static int watchedTick = -1;
     private static Livid announced = null;
     private static int announces = 0;
     private static int iceSprayAlerts = 0;
@@ -147,6 +154,7 @@ public final class LividSolverFeature {
         if (!onFloor5) {
             return;
         }
+        watchedLevel = client.level;
 
         if (invulnTicks > 0) {
             invulnTicks = Math.max(0, invulnTicks - step); // server ticks (2026-11-03)
@@ -156,40 +164,50 @@ public final class LividSolverFeature {
             }
         }
 
+        observe(client);
+    }
+
+    /** Once a tick: Blindness, the wool clue (every {@link #RESOLVE_INTERVAL_TICKS}) and whether it can be believed yet. */
+    private static void observe(Minecraft client) {
         ClientLevel level = client.level;
-        if (level == null) {
+        if (level == null || client.player == null || client.player.tickCount == watchedTick && level == watchedLevel) {
             return;
         }
-        // killer560, 2026-09-20: "the color changes at some point and ours stays red the whole time" - we
-        // read the wool once and then locked the answer in, so a clue that arrived late (or changed) was
-        // never picked up. Re-resolved every RESOLVE_INTERVAL_TICKS instead.
+        if (watchedLevel != level) {
+            reset();
+            watchedLevel = level;
+        }
+        watchedTick = client.player.tickCount;
+        boolean blind = client.player.hasEffect(MobEffects.BLINDNESS);
+        if (blind && (!confirmed || invulnTicks > 0)) {
+            confirmed = false;
+            hideActive = false;
+            seenAt = null;
+            stableResolves = 0;
+        }
+        // Re-read, never locked in: the clue can arrive late or change.
         if (++resolveCounter < RESOLVE_INTERVAL_TICKS) {
             return;
         }
         resolveCounter = 0;
-        resolve(level);
-        hideActive = lividEntity != null && !lividEntity.isRemoved() && LividSolverConfig.getInstance().isEnabled()
+        resolve(level, blind);
+        hideActive = confirmed && lividEntity != null && !lividEntity.isRemoved() && LividSolverConfig.getInstance().isEnabled()
                 && LividSolverConfig.getInstance().isHideWrong();
     }
 
-    /** The real Livid's entity name ("Hockey Livid") read from the wool clue right now, or null when no clue is placed or
-     *  loaded. Works whether or not the solver is switched on (Boss Health picks the real Livid's name tag with it). */
+    /** The real Livid's entity name ("Hockey Livid") once the clue can be believed, else null. Works whether or not the
+     *  solver is switched on (Boss Health picks the real Livid's name tag with it). */
     public static String realLividName(ClientLevel level) {
         if (level == null) {
             return null;
         }
-        for (BlockPos woolPos : WOOL_LOCATIONS) {
-            Block block = level.getBlockState(woolPos).getBlock();
-            for (Livid livid : Livid.values()) {
-                if (livid.wool == block) {
-                    return livid.entityName + " Livid";
-                }
-            }
+        if (!LividSolverConfig.getInstance().isDetecting()) {
+            observe(Minecraft.getInstance());
         }
-        return null;
+        return confirmed && currentLivid != null ? currentLivid.entityName + " Livid" : null;
     }
 
-    private static void resolve(ClientLevel level) {
+    private static void resolve(ClientLevel level, boolean blind) {
         Livid resolved = null;
         for (BlockPos woolPos : WOOL_LOCATIONS) {
             Block block = level.getBlockState(woolPos).getBlock();
@@ -209,26 +227,44 @@ public final class LividSolverFeature {
             currentLivid = resolved;
             lividEntity = null;
             stableResolves = 0;
+            confirmed &= invulnTicks == 0;
         }
         if (currentLivid == null) {
             hideActive = false;
             return;
         }
+        String targetName = currentLivid.entityName + " Livid";
+        if (lividEntity == null || lividEntity.isRemoved() || !lividEntity.getName().getString().equals(targetName)) {
+            lividEntity = null;
+            for (Entity entity : level.entitiesForRendering()) {
+                if (entity instanceof Player && entity.getName().getString().equals(targetName)) {
+                    lividEntity = entity;
+                    break;
+                }
+            }
+        }
+        if (blind) {
+            return;
+        }
         if (resolved == currentLivid) {
             stableResolves++;
         }
+        if (lividEntity != null && (seenAt == null || seenEntity != lividEntity)) {
+            seenEntity = lividEntity;
+            seenAt = lividEntity.position();
+        }
+        if (!confirmed && stableResolves >= ANNOUNCE_STABLE_RESOLVES
+                && (fightStarted && invulnTicks == 0 || lividEntity != null && seenAt != null && moved(lividEntity.position()))) {
+            confirmed = true;
+        }
         maybeAnnounce();
-        String targetName = currentLivid.entityName + " Livid";
-        if (lividEntity != null && !lividEntity.isRemoved() && lividEntity.getName().getString().equals(targetName)) {
-            return;
-        }
-        lividEntity = null;
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity instanceof Player && entity.getName().getString().equals(targetName)) {
-                lividEntity = entity;
-                break;
-            }
-        }
+    }
+
+    /** A block sideways from where he was first seen (falling into place does not count). */
+    private static boolean moved(Vec3 now) {
+        double dx = now.x - seenAt.x;
+        double dz = now.z - seenAt.z;
+        return dx * dx + dz * dz >= 1.0;
     }
 
     /** Ice Spray cue (the reference LividSolver "Ice Spray Livid!"): his opening invulnerability just ran out. */
@@ -246,7 +282,7 @@ public final class LividSolverFeature {
 
     /** Announce Color (the reference LividColor's party message): opt-in, sent below the client dispatcher. */
     private static void maybeAnnounce() {
-        if (!fightStarted || !LividSolverConfig.getInstance().isEnabled() || !LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
+        if (!confirmed || !LividSolverConfig.getInstance().isEnabled() || !LividSolverConfig.getInstance().isAnnounceColor() || currentLivid == null || currentLivid == announced
                 || announces >= MAX_ANNOUNCES || stableResolves < ANNOUNCE_STABLE_RESOLVES) {
             return;
         }
@@ -288,7 +324,7 @@ public final class LividSolverFeature {
 
     private static void onWorldRender(LevelRenderContext context) {
         LividSolverConfig cfg = LividSolverConfig.getInstance();
-        if (!cfg.isEnabled() || lividEntity == null || lividEntity.isRemoved() || currentLivid == null) {
+        if (!cfg.isEnabled() || !confirmed || lividEntity == null || lividEntity.isRemoved() || currentLivid == null) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
@@ -328,6 +364,9 @@ public final class LividSolverFeature {
         hideActive = false;
         stableResolves = 0;
         fightStarted = false;
+        confirmed = false;
+        seenAt = null;
+        seenEntity = null;
         announced = null;
         announces = 0;
     }
@@ -338,9 +377,9 @@ public final class LividSolverFeature {
         return invulnTicks;
     }
 
-    /** The real Livid's entity once the solver found it, else null. */
+    /** The real Livid's entity once the solver found him and the clue can be believed, else null. */
     public static Entity realLivid() {
-        Entity e = lividEntity;
+        Entity e = confirmed ? lividEntity : null;
         return e == null || e.isRemoved() ? null : e;
     }
 
