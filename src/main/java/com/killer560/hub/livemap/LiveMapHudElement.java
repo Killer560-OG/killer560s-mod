@@ -294,7 +294,7 @@ public final class LiveMapHudElement extends BasicHud {
             paintNames = names;
             MapDrawCache.Key mk = MapDrawCache.frameKey(MARKER_KEY.begin(), graphics);
             mk.add(ox).add(oy).add(ppu).add(LiveMapFeature.tickCount()).add(LiveMapFeature.resetGeneration).add(names)
-                    .add(cfg.isShowTeammates()).add(cfg.isClassRecolorTeammates()).add(cfg.isPlayerHeads())
+                    .add(cfg.isShowTeammates()).add(cfg.isClassRecolorTeammates()).add(cfg.isPlayerHeads()).add(cfg.isOnlyMyHead())
                     .add(cfg.getIconScale());
             MARKER_SEGMENT.draw(graphics, mk, PAINT_MARKERS);
             LiveMapFeature.namesShown = names;

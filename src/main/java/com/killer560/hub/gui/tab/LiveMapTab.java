@@ -68,8 +68,13 @@ public class LiveMapTab extends BaseTab {
             y += 20;
             if (cfg.isShowTeammates()) {
                 // Player Heads shows only under Show Teammates.
-                widgets.add(toggle("Player Heads", cfg::isPlayerHeads, cfg::setPlayerHeads, cfg, contentX, y, full));
+                widgets.add(onOffButton("Player Heads", cfg::isPlayerHeads, cfg::setPlayerHeads, cfg::save,
+                        requestRebuild, contentX, y, full, 18));
                 y += 20;
+                if (cfg.isPlayerHeads() || isSearchScan()) {
+                    widgets.add(toggle("Only My Head", cfg::isOnlyMyHead, cfg::setOnlyMyHead, cfg, contentX, y, full));
+                    y += 20;
+                }
             }
             widgets.add(toggle("Recolor by Class", cfg::isClassRecolorTeammates, cfg::setClassRecolorTeammates, cfg,
                     contentX, y, colW));

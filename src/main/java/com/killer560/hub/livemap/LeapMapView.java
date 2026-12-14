@@ -17,7 +17,7 @@ import java.util.Locale;
 
 /**
  * The dungeon map as a leap menu: draws the same rooms, doors and labels as the Interactive Map ({@link MapPainter}), then
- * each leapable teammate as a big upright face at their map position, and hands back where those faces are so a click on
+ * each leapable teammate as a big upright face (an arrow with Only My Head) at their map position, and hands back where those faces are so a click on
  * one becomes the real container click. Only the faces are targets.
  */
 public final class LeapMapView {
@@ -77,8 +77,20 @@ public final class LeapMapView {
                 DungeonClass cls = mp == null ? null : mp.dungeonClass();
                 int edge = hover ? 0xFFFFFFFF : cls != null ? cls.color() : ThemeAccent.accent(0xFFCC6600);
                 int w = h.x1() - h.x0();
-                graphics.fill(h.x0() - 2, h.y0() - 2, h.x1() + 2, h.y1() + 2, edge);
-                drawFace(graphics, h.name(), h.x0(), h.y0(), w);
+                if (cfg.teammateHeads()) {
+                    graphics.fill(h.x0() - 2, h.y0() - 2, h.x1() + 2, h.y1() + 2, edge);
+                    drawFace(graphics, h.name(), h.x0(), h.y0(), w);
+                } else {
+                    graphics.pose().pushMatrix();
+                    try {
+                        graphics.pose().translate((h.x0() + h.x1()) / 2f, (h.y0() + h.y1()) / 2f);
+                        graphics.pose().rotate((float) Math.toRadians(
+                                MapPainter.headRotationDegrees(mp == null ? 180f : mp.yaw())));
+                        MapPainter.drawArrow(graphics, w, edge);
+                    } finally {
+                        graphics.pose().popMatrix();
+                    }
+                }
                 float nameScale = Math.max(0.6f, Math.min(1f, w / 20f));
                 graphics.pose().pushMatrix();
                 try {

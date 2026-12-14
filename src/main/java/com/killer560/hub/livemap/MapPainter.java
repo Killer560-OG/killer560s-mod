@@ -1660,7 +1660,8 @@ public final class MapPainter {
         float yaw = mp.self() ? selfYaw() : mp.yaw();
         int fillColor = mp.self() ? SELF_MARKER_COLOR : (classColours && cls != null ? cls.color() : 0xFFFFFFFF);
 
-        net.minecraft.world.entity.player.PlayerSkin skin = cfg.isPlayerHeads() ? MapHeads.skinFor(mp) : null;
+        net.minecraft.world.entity.player.PlayerSkin skin =
+                (mp.self() ? cfg.isPlayerHeads() : cfg.teammateHeads()) ? MapHeads.skinFor(mp) : null;
         if (skin != null) {
             // The head is 12 map pixels with a 1px black frame (MapRenderer.drawPlayerHead), half again the arrow's 8, so the face tells who it is.
             size = Math.max(5, Math.round(HEAD_UNITS * cfg.getIconScale() * markerScale));

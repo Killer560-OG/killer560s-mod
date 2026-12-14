@@ -719,6 +719,7 @@ final class SettingTooltipsData {
         d.put("auto i4", "Cheat build: aims at and shoots each target on the i4 device while you hold your bow.");
         d.put("auto swap to bow", "Cheat build: swaps your hotbar to the selected weapon while on the i4 device.");
         d.put("auto mask", "Cheat build: puts on your next death item (Phoenix, then the mask in Order) after Storm dies.");
+        d.put("only my head", "Draws only your own marker as a head; teammates are arrows, on the Dungeon Map, the Interactive Map and the leap menu's map.");
         d.put("show teammates", "Draws each teammate on the map where they stand: an arrow, or their head with Player Heads on.");
         d.put("recolor by class", "Colors teammate arrows by their class, and puts a faint ring of their class color around a teammate's Player Heads face; off, arrows are white and heads have no ring.");
         d.put("cell size", "Size of each map grid cell in pixels (4-16).");

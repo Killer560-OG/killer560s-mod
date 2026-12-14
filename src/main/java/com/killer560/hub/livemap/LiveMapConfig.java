@@ -38,6 +38,8 @@ public final class LiveMapConfig {
      *  falls back to the arrow. Default ON. Saved under a NEW key so an ancient config with the removed {@code playerHeads}
      *  option cannot switch it on by itself. */
     private boolean playerHeads = true;
+    /** With Player Heads on, only his own marker is a head; teammates keep the arrow. */
+    private boolean onlyMyHead = false;
     /** Pixels per 16-unit room. The map is 116 units square (6 rooms + 5 gaps), so the HUD map is {@code 116 * roomPx / 16} pixels wide, see {@link MapPainter}. */
     private int roomPx = 16;
     /** 0 Off, 1 Checkmarks, 2 Secrets, 3 Room Name, 4 Room Name + Secrets - the Checkmark Style. ONE setting for both maps; both tabs' "Room Labels" buttons write it. */
@@ -180,6 +182,7 @@ public final class LiveMapConfig {
         if (obj != null) {
             BOOLS.load(cfg, obj);
             cfg.playerHeads = ConfigJson.getBool(obj, "playerHeadMarkers", true);
+            cfg.onlyMyHead = ConfigJson.getBool(obj, "onlyMyHead", false);
             // Migration: the old uniform "cellSize" was one grid step; a room is now two, so keep roughly the map size.
             cfg.setRoomPx(ConfigJson.getInt(obj, "roomPx", ConfigJson.getInt(obj, "cellSize", 8) * 2));
             cfg.setRoomLabels(ConfigJson.getInt(obj, "roomLabels", 1));
@@ -250,6 +253,7 @@ public final class LiveMapConfig {
         }
         cfg.textShadow = true;
         cfg.playerHeads = true;
+        cfg.onlyMyHead = false;
     }
 
     /**
@@ -278,6 +282,7 @@ public final class LiveMapConfig {
             JsonObject obj = new JsonObject();
             BOOLS.save(this, obj);
             obj.addProperty("playerHeadMarkers", playerHeads);
+            obj.addProperty("onlyMyHead", onlyMyHead);
             obj.addProperty("roomPx", roomPx);
             obj.addProperty("roomLabels", roomLabels);
 
@@ -389,6 +394,19 @@ public final class LiveMapConfig {
 
     public boolean isPlayerHeads() {
         return playerHeads;
+    }
+
+    public boolean isOnlyMyHead() {
+        return onlyMyHead;
+    }
+
+    public void setOnlyMyHead(boolean onlyMyHead) {
+        this.onlyMyHead = onlyMyHead;
+    }
+
+    /** Whether teammates are drawn as heads. Only My Head counts only while its row is shown. */
+    boolean teammateHeads() {
+        return playerHeads && !(showTeammates && onlyMyHead);
     }
 
     public void setPlayerHeads(boolean playerHeads) {
