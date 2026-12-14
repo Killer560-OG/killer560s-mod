@@ -3,7 +3,7 @@
   "ChatInGuiTab": "Chat inside any menu."
  },
  "tooltips": {
-  "chat in menus": "While a chest, inventory or other menu is open, the chat key opens a small chat box over it. Enter sends the line like normal chat, Escape closes only the box. The menu never closes and nothing in it is clicked while you type.",
+  "chat in menus": "While a chest, inventory or other menu is open, the chat key opens the real chat over it, where it always is: scroll it, click links, hover, send. Escape closes only the chat and the menu stays open.",
   "chat key": "The key that opens the chat box over a menu. Game's Chat Key follows the chat key in Minecraft's own controls."
  }
 }

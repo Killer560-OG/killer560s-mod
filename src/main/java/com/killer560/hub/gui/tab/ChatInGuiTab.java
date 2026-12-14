@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Chat In Menus settings: the switch and the key that opens the chat box. See {@link com.killer560.hub.chatingui.ChatInGuiFeature}. */
+/** Chat In Menus settings: the switch and the key that opens the chat over a menu. See {@link com.killer560.hub.chatingui.ChatInGuiFeature}. */
 public class ChatInGuiTab extends BaseTab implements KeyCaptureTab {
 
     private boolean capturing;

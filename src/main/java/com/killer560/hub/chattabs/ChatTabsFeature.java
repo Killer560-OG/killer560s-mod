@@ -219,7 +219,7 @@ public final class ChatTabsFeature {
     private static java.lang.reflect.Field fSuggestions, fList, fRect;
 
     /** Whether vanilla's suggestion list is open over (x, y): a click there picks the suggestion, never a tab. Reflection, looked up once. */
-    static boolean suggestionsAt(Screen s, double x, double y) {
+    public static boolean suggestionsAt(Screen s, double x, double y) {
         net.minecraft.client.renderer.Rect2i r = suggestionRect(s);
         return r != null && x >= r.getX() && x < r.getX() + r.getWidth() && y >= r.getY() && y < r.getY() + r.getHeight();
     }
