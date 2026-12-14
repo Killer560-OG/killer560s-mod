@@ -43,7 +43,8 @@
      "The Dungeon Map shows a wither door leading on out of the Fairy room black again; only the door into Fairy is drawn pink.",
      "RNG Meter Highlight Best only highlights inside a floor's or boss's drop list; the menus that list the meters no longer highlight one.",
      "Auto Chocolate Factory now clicks the chocolate, upgrades and stray rabbits with the drop-key click; the Time Tower is still right-clicked.",
-     "Chat Keybinds now holds only your key binds. The typed commands like /f7 and your own shortcuts are a new Custom Commands card with its own switch, and Reparty moved into it with its own switch and toggle key. Your settings carry over."
+     "Chat Keybinds now holds only your key binds. The typed commands like /f7 and your own shortcuts are a new Custom Commands card with its own switch, and Reparty moved into it with its own switch and toggle key. Your settings carry over.",
+     "Sim co-op: your room only accepts connections from players who joined through the room list or an invite, and nobody can use guest requests or party chat until they are let in."
     ]
    }
   ]

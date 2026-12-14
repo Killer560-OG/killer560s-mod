@@ -36,7 +36,8 @@ import java.util.regex.Pattern;
  * through the relay's plain Worker proxy (relay /simproxy: WebSocket in, TCP out, nobody sees the other's address), or,
  * only in a Share My IP room after the guest confirmed it, by a direct TCP connection. Vanilla on both sides only ever
  * talks to 127.0.0.1: the guest connects to a loopback port here and the gateway splices each session to the LAN port,
- * so every server-side check (ticket, password, Max, hello) is unchanged.
+ * so every server-side check (ticket, password, Max, hello) is unchanged. A new session needs a relay ticket
+ * ({@link SimHost#redeem}), so the mapped port lets no stranger in.
  *
  * <p>Between guest and gateway the bytes are framed so a dropped connection (the proxy's per-connection budget, a deploy,
  * a Wi-Fi blip) RESUMES without dropping the game: hello {@code K5G1 <ticket> <session> <received>\n}, answer
@@ -634,7 +635,9 @@ public final class SimProxy {
                 return;
             }
             if (s == null || s.dead()) {
-                if (SESSIONS.size() >= MAX_SESSIONS) {
+                if (SESSIONS.size() >= MAX_SESSIONS || !SimHost.redeem(p[1])) {
+                    SimCoop.LOGGER.info("[SimProxy] guest connection refused");
+                    l.write("K5NO\n".getBytes(StandardCharsets.US_ASCII));
                     close(c);
                     return;
                 }

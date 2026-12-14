@@ -17,7 +17,8 @@ import java.util.Set;
 
 /**
  * Co-op sim guest requests ({@code sim_request}, C2S): a guest asks the HOST's server to teleport, change speed, fly,
- * apply its loadout or give it an item. The host's server runs it for the SENDER only, each kind behind an owner
+ * apply its loadout or give it an item. The host's server runs it for the SENDER only, once {@link SimHost#mayAct}
+ * lets that guest act, each kind behind an owner
  * setting ({@link SimCoopConfig}, default ON). The guest's own client still writes nothing: every change is the host
  * server's, as every sim change is.
  */
@@ -86,6 +87,8 @@ public final class SimRequests {
             answer = "Unknown request.";
         } else if (SimCoop.isHost(sp) || !SimState.isActive() || !SimHost.hosting()) {
             answer = "Requests only work for guests in a hosted sim.";
+        } else if (!SimHost.mayAct(sp)) {
+            answer = "Join through the Multiplayer menu first.";
         } else if (!SimCoopConfig.get().allows(kinds[kindIndex])) {
             answer = "The owner does not let guests " + kinds[kindIndex].verb + ".";
         } else {

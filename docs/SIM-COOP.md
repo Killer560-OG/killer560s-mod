@@ -129,7 +129,8 @@ menu's "Sim Session", `SimPauseEntry`).
   `SimGuest.eligible` (the receivers register for that connection only).
 - **Admission** (`SimHost.serverTick` / `acked`): in a locked or listed room a guest must name a live ticket for its uuid in
   its `sim_hello_ack` within `ADMIT_TICKS` (240 server ticks), else it is kicked "Join through the Multiplayer menu.". A
-  ticket unknown to the host forces a refresh first. A guest over Max is refused "This room is full." at once. The owner's
+  ticket unknown to the host forces a refresh first. Until then (in a locked or listed room) its requests, `/pc`, Terminator
+  clicks and class picks are refused (`SimHost.mayAct`). A guest over Max is refused "This room is full." at once. The owner's
   Session page lists guests with Kick ("The owner kicked you.").
 - **Ended**: a guest dropped by the owner sees `SimSessionEndedScreen`, "Session ended: the owner left" / "...kicked you" /
   "...closed the room", with Back to Sim Menu.
@@ -288,7 +289,9 @@ well to never charge me". By default no player ever learns another's address.
   an unprobed host hears once in chat "Friends outside your network cannot reach you: turn on UPnP ... or forward TCP port
   N, or let a friend host. Friends on your network can still join from the LAN list." (re-probed every 4th refresh). A
   guest session (hello `K5G1 <nonce> <sid> <recv>` -> `K5OK <recv>`) is spliced to the LAN port, so vanilla and every
-  server-side check see a local connection; at most 16 sessions.
+  server-side check see a local connection; at most 16 sessions. A new session needs a ticket nonce the relay handed this
+  host, used once (`SimHost.redeem`: an unknown one forces a refresh, at most every 2 s, and waits 6 s); anything else is
+  answered `K5NO` and closed. A resume is matched by session id and nonce.
 - **Guest** (`SimProxy.guest`): a 127.0.0.1 port for vanilla, framed both ways ([type u8][len u16][payload]: 1 DATA, 2 ACK
   u64, 3 CLOSE), unacked bytes kept (8 MB max) and resent from the peer's count after a drop: a dropped relay link (4010 at
   90,000 messages or 2 h, network blip) resumes within 60 s and says "Co-op connection resumed." Refusals map to plain

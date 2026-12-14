@@ -24,9 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Co-op sim: the owner's room (docs/SIM-COOP.md). Create opens the sim world to LAN, starts the gateway
  * ({@link SimProxy}), asks the router to forward its port ({@link SimUpnp}) and lists the room on the relay
- * ({@link SimRooms}). Guests come in through the relay's proxy; Share My IP also allows a direct connection. In a locked
- * or listed room a guest without a relay ticket (named by {@code sim_hello_ack}) is kicked about 12 s after joining; Max
- * players holds on the server too. Client thread for the room, server thread for admission; shared fields are volatile
+ * ({@link SimRooms}). Guests come in through the relay's proxy; Share My IP also allows a direct connection; the gateway
+ * opens a session only for a relay ticket. In a locked or listed room a guest without one (named by {@code sim_hello_ack})
+ * may ask for nothing and is kicked about 12 s after joining; Max players holds on the server too. Client thread for the room, server thread for admission; shared fields are volatile
  * or concurrent.
  */
 public final class SimHost {
@@ -43,8 +43,12 @@ public final class SimHost {
     /** Client ticks between two relay refreshes (the contract: every 30 s, the room goes after 90 s without one). */
     private static final int REFRESH_TICKS = 600;
     private static final int OPEN_WAIT_TICKS = 20 * 90;
+    /** The least client ticks between two refreshes the gateway asks for, and how long it waits (the guest gives up at 8 s). */
+    private static final int GATE_REFRESH_TICKS = 40, GATE_WAIT_MS = 6_000;
 
     private static volatile boolean active, pendingOpen, refreshNow, inFlight, reachable, toldUnreachable;
+    /** The gateway holds a connection whose ticket this host has not been handed yet. */
+    private static volatile boolean gateWanted;
     private static volatile String name = "", password = "", roomId, secret;
     /** The LAN port, the gateway's own port, and the port the router maps to it (the gateway port when UPnP failed). */
     private static volatile int max = 5, port = -1, gatewayPort = -1, mappedPort = -1;
@@ -59,6 +63,8 @@ public final class SimHost {
     /** Relay tickets by normalized uuid, and the ticket each guest's ack named. */
     private static final Map<String, Ticket> TICKETS = new ConcurrentHashMap<>();
     private static final Map<UUID, String> CLAIMED = new ConcurrentHashMap<>();
+    /** Ticket nonces the gateway has not used yet, with their expiry. */
+    private static final Map<String, Long> GATE = new ConcurrentHashMap<>();
     /** Server thread only: when each guest was first seen, and who is in. */
     private static final Map<UUID, Integer> SEEN = new HashMap<>();
     private static final Set<UUID> ADMITTED = ConcurrentHashMap.newKeySet();
@@ -224,6 +230,7 @@ public final class SimHost {
         }
         TICKETS.clear();
         CLAIMED.clear();
+        GATE.clear();
         ADMITTED.clear();
         refreshTicks = 0;
         status = "Open on port " + p + ".";
@@ -320,7 +327,8 @@ public final class SimHost {
             end("the world closed");
             return;
         }
-        if (++refreshTicks < REFRESH_TICKS && !refreshNow) return;
+        if (++refreshTicks < REFRESH_TICKS && !refreshNow
+                && !(gateWanted && roomId != null && refreshTicks >= GATE_REFRESH_TICKS)) return;
         refreshTicks = 0;
         refreshNow = false;
         String id = roomId;
@@ -330,6 +338,7 @@ public final class SimHost {
         }
         if (inFlight) return;
         inFlight = true;
+        gateWanted = false;
         int players = Math.max(1, Math.min(max, server.getPlayerCount()));
         // An unreachable room asks for a new probe every 4th refresh (UPnP turned on or a port forwarded meanwhile).
         boolean probe = !reachable && ++sinceProbe % 4 == 0;
@@ -343,10 +352,13 @@ public final class SimHost {
             }
             if (rep.status() != 200 || rep.body() == null || !rep.body().has("tickets")) return;
             probed(rep.body());
+            GATE.values().removeIf(expires -> expires < System.currentTimeMillis());
             for (JsonElement e : rep.body().getAsJsonArray("tickets")) {
                 JsonObject t = e.getAsJsonObject();
-                TICKETS.put(norm(t.get("uuid").getAsString()), new Ticket(t.get("nonce").getAsString(),
-                        t.get("expires").getAsLong()));
+                String nonce = t.get("nonce").getAsString();
+                long expires = t.get("expires").getAsLong();
+                TICKETS.put(norm(t.get("uuid").getAsString()), new Ticket(nonce, expires));
+                GATE.put(nonce, expires);
             }
         });
     }
@@ -373,6 +385,7 @@ public final class SimHost {
         guests = List.of();
         TICKETS.clear();
         CLAIMED.clear();
+        GATE.clear();
         if (id != null) SimRooms.delete(id, s);
         SimProxy.hostStop();
         SimUpnp.unmap();
@@ -407,6 +420,50 @@ public final class SimHost {
         }
     }
 
+    /**
+     * Gateway accept thread: uses up the relay ticket {@code nonce} for one new guest session. A ticket issued since the last
+     * refresh is not here yet, so one is asked for and waited on. Only a listed room has tickets.
+     */
+    static boolean redeem(String nonce) {
+        long until = System.currentTimeMillis() + GATE_WAIT_MS;
+        while (active && roomId != null) {
+            Long expires = GATE.remove(nonce);
+            if (expires != null) return System.currentTimeMillis() <= expires;
+            if (System.currentTimeMillis() >= until) break;
+            gateWanted = true;
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return false;
+    }
+
+    private static boolean gated() { return locked() || roomId != null; }
+
+    /**
+     * Server thread: whether this guest may act on the host (requests, party chat, clicks, class). In a locked or listed
+     * room only once its ticket admitted it; an unlocked, unlisted one (or vanilla's Open to LAN) has no tickets.
+     */
+    static boolean mayAct(ServerPlayer sp) { return !active || !gated() || admit(sp); }
+
+    /** Server thread: admits the guest whose ack named the live ticket the relay issued for its account. */
+    private static boolean admit(ServerPlayer sp) {
+        UUID id = sp.getUUID();
+        if (ADMITTED.contains(id)) return true;
+        String claim = CLAIMED.get(id);
+        Ticket t = TICKETS.get(norm(id.toString()));
+        if (claim == null || t == null || !t.nonce().equalsIgnoreCase(claim) || System.currentTimeMillis() > t.expiresMs()) {
+            return false;
+        }
+        ADMITTED.add(id);
+        TICKETS.remove(norm(id.toString()));
+        SimCoop.LOGGER.info("[SimCoop] {} admitted with a ticket", sp.getGameProfile().name());
+        return true;
+    }
+
     /** Server thread: the guest's ack named {@code ticket} (blank for none). An unknown one asks the relay now. */
     static void acked(ServerPlayer sp, String ticket) {
         if (!active || ticket == null || ticket.isEmpty()) return;
@@ -420,7 +477,7 @@ public final class SimHost {
             if (!SEEN.isEmpty()) SEEN.clear();
             return;
         }
-        boolean gated = locked() || roomId != null;
+        boolean gated = gated();
         List<Guest> list = new ArrayList<>(players.size());
         Set<UUID> present = new java.util.HashSet<>();
         int seats = 1;
@@ -434,18 +491,9 @@ public final class SimHost {
                 continue;
             }
             int since = SEEN.computeIfAbsent(id, k -> tick);
-            if (!ADMITTED.contains(id)) {
-                String claim = CLAIMED.get(id);
-                Ticket t = TICKETS.get(norm(id.toString()));
-                if (claim != null && t != null && t.nonce().equalsIgnoreCase(claim)
-                        && System.currentTimeMillis() <= t.expiresMs()) {
-                    ADMITTED.add(id);
-                    TICKETS.remove(norm(id.toString()));
-                    SimCoop.LOGGER.info("[SimCoop] {} admitted with a ticket", sp.getGameProfile().name());
-                } else if (gated && tick - since >= ADMIT_TICKS) {
-                    kick(sp, "join through the Multiplayer menu");
-                    continue;
-                }
+            if (!admit(sp) && gated && tick - since >= ADMIT_TICKS) {
+                kick(sp, "join through the Multiplayer menu");
+                continue;
             }
             list.add(new Guest(id, sp.getGameProfile().name(), ADMITTED.contains(id)));
         }

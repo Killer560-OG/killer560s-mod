@@ -203,15 +203,21 @@ public final class SimCoop {
                 CustomPacketPayload.codec((a, b) -> b.writeVarInt(a.seq()), b -> new Arrived(b.readVarInt())));
         PayloadTypeRegistry.serverboundPlay().register(CLICK, StreamCodec.unit(new Click()));
         ServerPlayNetworking.registerGlobalReceiver(ARRIVED, (a, ctx) -> arrived(ctx.player(), a.seq()));
-        ServerPlayNetworking.registerGlobalReceiver(CLICK, (c, ctx) -> SimTerminator.guestLeftClick(ctx.player()));
+        ServerPlayNetworking.registerGlobalReceiver(CLICK, (c, ctx) -> {
+            if (SimHost.mayAct(ctx.player())) SimTerminator.guestLeftClick(ctx.player());
+        });
         PayloadTypeRegistry.serverboundPlay().register(PARTY_MSG, CustomPacketPayload.codec(
                 (m, b) -> b.writeUtf(m.text(), 256), b -> new PartyMsg(b.readUtf(256))));
-        ServerPlayNetworking.registerGlobalReceiver(PARTY_MSG, (m, ctx) -> SimPartyChat.say(ctx.player(), m.text()));
+        ServerPlayNetworking.registerGlobalReceiver(PARTY_MSG, (m, ctx) -> {
+            if (SimHost.mayAct(ctx.player())) SimPartyChat.say(ctx.player(), m.text());
+        });
         PayloadTypeRegistry.serverboundPlay().register(CLASS_PICK, CustomPacketPayload.codec(
                 (m, b) -> b.writeVarInt(m.cls()).writeVarInt(m.level()).writeBoolean(m.announce()),
                 b -> new ClassPick(b.readVarInt(), b.readVarInt(), b.readBoolean())));
         ServerPlayNetworking.registerGlobalReceiver(CLASS_PICK,
-                (m, ctx) -> SimClasses.guestPick(ctx.player(), m.cls(), m.level(), m.announce()));
+                (m, ctx) -> {
+                    if (SimHost.mayAct(ctx.player())) SimClasses.guestPick(ctx.player(), m.cls(), m.level(), m.announce());
+                });
         SimClasses.register();
         ServerTickEvents.END_SERVER_TICK.register(SimCoop::serverTick);
         SimGuest.register();
