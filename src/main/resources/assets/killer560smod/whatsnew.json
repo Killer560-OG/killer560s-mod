@@ -45,7 +45,8 @@
      "New Hide Lyrics In Dungeons switch in Spotify Lyrics (off by default): no lyric lines while in a dungeon, the song cover, title and time stay.",
      "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last.",
      "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
-     "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture."
+     "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture.",
+     "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character."
     ]
    }
   ]

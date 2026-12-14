@@ -1,14 +1,9 @@
 package com.killer560.hub.commandprefix;
 
-import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.tab.CommandPrefixesTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.sounds.SoundEvents;
 
 /** Command Prefixes: /killer560 and the player's own prefixes for it. */
 public final class CommandPrefixModule implements ModModule {
@@ -26,14 +21,7 @@ public final class CommandPrefixModule implements ModModule {
                 ClientCommands.literal(name)
                         .executes(context -> {
                             com.killer560.hub.commandprefix.CommandPrefixFeature.requireOn(name);
-                            Minecraft client = Minecraft.getInstance();
-                            client.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
-                            // Deferred via client.execute: ChatScreen sets the screen to null right after the command
-                            // returns, so a setScreen here would be undone (docs/LESSONS-GUI.md, "closed again by the
-                            // chat screen").
-                            client.execute(() -> {
-                                client.setScreenAndShow(new ModScreen(McCompat.screen(client)));
-                            });
+                            com.killer560.hub.commandprefix.CommandPrefixFeature.openMenu();
                             return 1;
                         })
                         // "/killer560 bugreport": one zip with the log, the configs and the build details, credentials stripped.

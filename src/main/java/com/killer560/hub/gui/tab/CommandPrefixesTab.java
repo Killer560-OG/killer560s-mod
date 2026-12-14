@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Command Prefixes: which names open the mod's main command, and the alternate command character. See {@link com.killer560.hub.commandprefix.CommandPrefixFeature}. */
+/** Command Prefixes: which names open the mod's main command, the alternate command character and the custom open command. See {@link com.killer560.hub.commandprefix.CommandPrefixFeature}. */
 public class CommandPrefixesTab extends BaseTab {
 
     private static final int ROW = 20;
@@ -21,11 +21,11 @@ public class CommandPrefixesTab extends BaseTab {
         super("Command Prefixes");
     }
 
-    /** The four names and the alternate prefix each run alone, so the card is ON while any is on. */
+    /** The four names, the alternate prefix and the open command each run alone, so the card is ON while any is on. */
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
         List<SettingsButtonWidget> out = new ArrayList<>(switchRows(built, "/killer560", "/k", "/k5", "/k560"));
-        out.addAll(switchRows(built, "Alternate Prefix"));
+        out.addAll(switchRows(built, "Alternate Prefix", "Custom Open Command"));
         return out;
     }
 
@@ -42,37 +42,38 @@ public class CommandPrefixesTab extends BaseTab {
         w.add(onOffButton("Alternate Prefix", cfg::isAltOn, cfg::setAltOn, cfg::save, requestRebuild,
                 contentX, y, contentWidth, ROW));
         y += GAP;
-        if (!cfg.isAltOn() && !isSearchScan()) {
-            return w;
-        }
-        w.add(onOffButton("Prefix Key Opens Chat", cfg::isOpensChat, cfg::setOpensChat, cfg::save, null,
-                contentX, y, contentWidth, ROW));
-        y += GAP;
-        w.add(SettingsButtonWidget.cycling(charText(cfg), (btn, dir) -> {
-            String[] p = CommandPrefixConfig.PRESETS;
-            int i = java.util.Arrays.asList(p).indexOf(cfg.altChar());
-            cfg.setAltChar(p[i < 0 ? 0 : SettingsButtonWidget.step(i, dir, p.length)]);
-            cfg.save();
-            if (requestRebuild != null) {
-                requestRebuild.run();
-            }
-        }).bounds(contentX, y, contentWidth, ROW).build());
-        y += GAP;
-        y = boxLabelAbove(w, "Custom Character", contentX, y, contentWidth);
-        CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
-                Component.literal("Custom Character"));
-        box.setMaxLength(2);
-        box.setValue(cfg.altChar());
-        box.onEnter(() -> {
-            // The box starts with the current character: a typed one after it replaces it, so the last one counts.
-            String v = box.getValue().trim();
-            if (!v.isEmpty() && cfg.setAltChar(new String(Character.toChars(v.codePointBefore(v.length()))))) {
+        if (cfg.isAltOn() || isSearchScan()) {
+            w.add(onOffButton("Prefix Key Opens Chat", cfg::isOpensChat, cfg::setOpensChat, cfg::save, null,
+                    contentX, y, contentWidth, ROW));
+            y += GAP;
+            w.add(SettingsButtonWidget.cycling(charText(cfg), (btn, dir) -> {
+                String[] p = CommandPrefixConfig.PRESETS;
+                cfg.setAltChar(p[SettingsButtonWidget.step(java.util.Arrays.asList(p).indexOf(cfg.altChar()), dir, p.length)]);
                 cfg.save();
                 if (requestRebuild != null) {
                     requestRebuild.run();
                 }
+            }).bounds(contentX, y, contentWidth, ROW).build());
+            y += GAP;
+        }
+        w.add(onOffButton("Custom Open Command", cfg::isOpenOn, cfg::setOpenOn, cfg::save, requestRebuild,
+                contentX, y, contentWidth, ROW));
+        y += GAP;
+        if (!cfg.isOpenOn() && !isSearchScan()) {
+            return w;
+        }
+        y = boxLabelAbove(w, "Custom Open Command", contentX, y, contentWidth);
+        CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
+                Component.literal("Custom Open Command"));
+        box.setMaxLength(64);
+        box.setValue(cfg.openCommand());
+        box.onEnter(() -> {
+            String refused = cfg.setOpenCommand(box.getValue());
+            if (refused == null) {
+                cfg.save();
+                box.setValue(cfg.openCommand());
             } else {
-                ModOverlayMessage.show("§c[Command Prefixes] Enter one character that is not a space or \"/\".", 3000);
+                ModOverlayMessage.show("§c[Command Prefixes] " + refused, 3000);
             }
         });
         w.add(box);

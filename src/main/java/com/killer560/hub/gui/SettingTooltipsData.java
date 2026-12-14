@@ -835,8 +835,8 @@ final class SettingTooltipsData {
         d.put("/k5", "Also opens the mod menu and every /killer560 subcommand as /k5. Off by default; skipped if another mod already owns /k5.");
         d.put("/k560", "Also opens the mod menu and every /killer560 subcommand as /k560. Off by default; skipped if another mod already owns /k560.");
         d.put("alternate prefix", "Lets a chat line that starts with the chosen character run a client command, like .pv Bob for /pv Bob. A first word that is not a mod command goes out as normal chat. Nothing is sent to the server.");
-        d.put("character", "The character that stands in for the slash: cycle . , ! - # here, or type any one character below.");
-        d.put("custom character", "Any one character that is not a space or a slash. Press Set or Enter to save it.");
+        d.put("character", "The character that stands in for the slash: . , ! - or #.");
+        d.put("custom open command", "Typing exactly this in chat opens the mod menu, like .hi or /menu. It also takes mod commands (.hi bugreport), and a symbol at its start works as a prefix (.bugreport). Not sent to the server. Press Set or Enter to save.");
         d.put("open loadouts key", "A key (or mouse button) that runs /loadouts from anywhere with no menu open, like the Open Loadouts button. Needs Loadout Keybinds on. Esc while binding clears it.");
         d.put("open loadouts", "Runs /loadouts: opens Hypixel's Loadout menu. Works whether or not Loadout Keybinds is on.");
         d.put("ability key", "Key or mouse button that uses your class Ability.");

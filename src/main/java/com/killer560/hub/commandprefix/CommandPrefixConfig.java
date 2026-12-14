@@ -6,8 +6,11 @@ import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.ModPaths;
 
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Set;
 
-/** Command Prefixes settings: which names open the mod's main command, and the optional alternate command character. */
+/** Command Prefixes settings: which names open the mod's main command, the alternate command character and the custom open command. */
 public final class CommandPrefixConfig {
 
     public static final String[] NAMES = {"killer560", "k", "k5", "k560"};
@@ -20,6 +23,12 @@ public final class CommandPrefixConfig {
     private boolean altOn;
     private boolean opensChat = true;
     private String altChar = ".";
+    private boolean openOn;
+    private String openCommand = "";
+
+    /** Words too common to take out of chat without a symbol in front. */
+    private static final Set<String> CHAT_WORDS = Set.of("gg", "gl", "hf", "hi", "hey", "hello", "yo", "yes", "no", "ok",
+            "okay", "ty", "thx", "thanks", "np", "lol", "brb", "afk");
 
     private CommandPrefixConfig() {
     }
@@ -37,14 +46,22 @@ public final class CommandPrefixConfig {
             .add("k5", false, c -> c.names[2], (c, v) -> c.names[2] = v)
             .add("k560", false, c -> c.names[3], (c, v) -> c.names[3] = v)
             .add("altEnabled", false, c -> c.altOn, (c, v) -> c.altOn = v)
-            .add("altOpensChat", true, c -> c.opensChat, (c, v) -> c.opensChat = v);
+            .add("altOpensChat", true, c -> c.opensChat, (c, v) -> c.opensChat = v)
+            .add("openEnabled", false, c -> c.openOn, (c, v) -> c.openOn = v);
 
     public static synchronized void load() {
         CommandPrefixConfig c = new CommandPrefixConfig();
         JsonObject o = ConfigJson.read(CONFIG_PATH);
         if (o != null) {
             BOOLS.load(c, o);
-            c.setAltChar(ConfigJson.getString(o, "altChar", "."));
+            c.openCommand = ConfigJson.getString(o, "openCommand", "");
+            String saved = ConfigJson.getString(o, "altChar", ".");
+            // A typed character outside the presets becomes the open command "<char>killer560".
+            if (!c.setAltChar(saved) && c.altOn && saved.codePointCount(0, saved.length()) == 1 && !saved.equals("/")) {
+                c.altOn = false;
+                c.openOn = true;
+                c.openCommand = saved + "killer560";
+            }
         }
         instance = c;
     }
@@ -53,6 +70,7 @@ public final class CommandPrefixConfig {
         JsonObject o = new JsonObject();
         BOOLS.save(this, o);
         o.addProperty("altChar", altChar);
+        o.addProperty("openCommand", openCommand);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -93,13 +111,40 @@ public final class CommandPrefixConfig {
         return altChar;
     }
 
-    /** One non-space character other than "/" (which would make a plain command); anything else is refused. */
+    /** One of {@link #PRESETS}; anything else is refused. */
     public boolean setAltChar(String s) {
-        if (s == null || s.isEmpty() || s.codePointCount(0, s.length()) != 1 || s.equals("/")
-                || Character.isWhitespace(s.codePointAt(0))) {
+        if (!Arrays.asList(PRESETS).contains(s)) {
             return false;
         }
         altChar = s;
         return true;
+    }
+
+    public boolean isOpenOn() {
+        return openOn;
+    }
+
+    public void setOpenOn(boolean on) {
+        openOn = on;
+    }
+
+    public String openCommand() {
+        return openCommand;
+    }
+
+    /** Null when taken, else why it was refused. */
+    public String setOpenCommand(String text) {
+        String s = text == null ? "" : text.trim().replaceAll("\\s+", " ");
+        if (s.codePoints().noneMatch(Character::isLetterOrDigit)) {
+            return "Type a word, like .hi or /menu.";
+        }
+        if (CHAT_WORDS.contains(s.toLowerCase(Locale.ROOT))) {
+            return "\"" + s + "\" is normal chat. Put a symbol in front, like ." + s + ".";
+        }
+        if (s.startsWith("/") && CommandPrefixFeature.isCommand(s.substring(1).split(" ")[0])) {
+            return s.split(" ")[0] + " is already a command.";
+        }
+        openCommand = s;
+        return null;
     }
 }
