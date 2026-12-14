@@ -42,11 +42,13 @@ public final class McCompat {
 
     /** Sets the big title line. */
     public static void setTitle(Minecraft client, Component title) {
+        com.killer560.hub.util.TitleWrap.own(title, false);
         client.gui.hud.setTitle(title);
     }
 
     /** Sets the line under the title. */
     public static void setSubtitle(Minecraft client, Component subtitle) {
+        com.killer560.hub.util.TitleWrap.own(subtitle, true);
         client.gui.hud.setSubtitle(subtitle);
     }
 
