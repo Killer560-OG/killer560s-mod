@@ -8,7 +8,8 @@
 		"TicTacToeMisclickMixin",
 		"QuizMisclickMixin",
 		"IceFillEtherwarpMixin",
-		"BeamsGuardianMixin"
+		"BeamsGuardianMixin",
+		"BeamsBubbleMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0
