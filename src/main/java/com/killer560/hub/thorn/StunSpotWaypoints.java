@@ -1,5 +1,7 @@
 package com.killer560.hub.thorn;
 
+import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.util.WorldRenderUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -8,6 +10,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 import com.killer560.hub.compat.McRender;
 
@@ -25,7 +28,7 @@ public final class StunSpotWaypoints {
         ThornConfig cfg = ThornConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         if (!cfg.isStunSpotsEnabled() || client.level == null || client.player == null || !ThornFeature.inThornBoss()) return;
-        List<ThornConfig.StunSpot> spots = cfg.getStunSpots();
+        List<ThornConfig.StunSpot> spots = shown(cfg);
         if (spots.isEmpty()) return;
         String floor = ThornFeature.thornFloor();
         float[] c = WorldRenderUtils.argbToFloats(cfg.getStunSpotColor());
@@ -41,6 +44,22 @@ public final class StunSpotWaypoints {
                 renderLabel(context, bx + 0.5, by + 1.6, bz + 0.5, spot.label(), 0xFF000000 | cfg.getStunSpotColor());
             }
         }
+    }
+
+    /** The saved spots, or with Class Adaptive Spots your class's picks from that list, numbered in the order picked. */
+    static List<ThornConfig.StunSpot> shown(ThornConfig cfg) {
+        List<ThornConfig.StunSpot> spots = cfg.getStunSpots();
+        if (!cfg.isStunSpotsAdaptive()) return spots;
+        DungeonClass cls = PartyTracker.selfClass();
+        int[] picks = cls == DungeonClass.TANK ? new int[]{2, 1} : cls == DungeonClass.HEALER ? new int[]{0, 1}
+                : cls == DungeonClass.BERSERKER ? new int[]{1} : new int[0];
+        List<ThornConfig.StunSpot> out = new ArrayList<>(picks.length);
+        for (int i : picks) {
+            if (i >= spots.size()) continue;
+            ThornConfig.StunSpot s = spots.get(i);
+            out.add(new ThornConfig.StunSpot(s.x(), s.y(), s.z(), "Stun " + (out.size() + 1), s.floor()));
+        }
+        return out;
     }
 
     /** Same billboard transform as {@code WaypointRoutesFeature.renderText} (26.1.2 nametag transform, SEE_THROUGH). */

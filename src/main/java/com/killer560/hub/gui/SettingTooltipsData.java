@@ -959,6 +959,7 @@ final class SettingTooltipsData {
         d.put("stun spot waypoints", "Draws your saved stun spot waypoints during the F4/M4 boss.");
         d.put("stun spot color", "Opens a color picker for stun-spot waypoints.");
         d.put("stun spot labels", "Shows each stun spot's name above its box.");
+        d.put("class adaptive spots", "Shows only your class's stun spots, renumbered: Tank spots 3 and 2, Healer 1 and 2, Berserk 2; other classes none.");
         d.put("add stun spot here", "Saves a stun spot on the block you're standing on.");
         d.put("remove last stun spot", "Deletes the most recently added stun spot.");
         // Score Calculator

@@ -78,6 +78,7 @@ public final class ThornConfig {
 
     private boolean stunSpots = false;
     private boolean stunSpotLabels = true;
+    private boolean stunSpotsAdaptive = false;
 
     private boolean triggerbot = false;
     private boolean triggerbotAimed = true;
@@ -89,7 +90,9 @@ public final class ThornConfig {
     public static final List<StunSpot> DEFAULT_STUN_SPOTS = List.of(
             new StunSpot(-5.0, 83.0, 27.0, "Stun 1", "ANY"),
             new StunSpot(27.0, 81.0, 18.0, "Stun 2", "ANY"),
-            new StunSpot(6.0, 68.0, 4.0, "Stun 3", "ANY"));
+            new StunSpot(5.0, 68.0, 4.0, "Stun 3", "ANY"));
+    /** The third built-in spot before it moved; a saved list still holding it is moved on load. */
+    private static final StunSpot OLD_SPOT_3 = new StunSpot(6.0, 68.0, 4.0, "Stun 3", "ANY");
 
     private ThornConfig() {
     }
@@ -116,6 +119,7 @@ public final class ThornConfig {
             .add("batsThroughWalls", false, c -> c.batsThroughWalls, (c, v) -> c.batsThroughWalls = v)
             .add("stunSpots", false, c -> c.stunSpots, (c, v) -> c.stunSpots = v)
             .add("stunSpotLabels", true, c -> c.stunSpotLabels, (c, v) -> c.stunSpotLabels = v)
+            .add("stunSpotsAdaptive", false, c -> c.stunSpotsAdaptive, (c, v) -> c.stunSpotsAdaptive = v)
             .add("triggerbot", false, c -> c.triggerbot, (c, v) -> c.triggerbot = v)
             .add("triggerbotAimed", true, c -> c.triggerbotAimed, (c, v) -> c.triggerbotAimed = v);
 
@@ -161,8 +165,9 @@ public final class ThornConfig {
                     double y = ConfigJson.getDouble(o, "y", Double.NaN);
                     double z = ConfigJson.getDouble(o, "z", Double.NaN);
                     if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)) continue;
-                    cfg.stunSpotList.add(new StunSpot(x, y, z, ConfigJson.getString(o, "label", ""),
-                            ConfigJson.getString(o, "floor", "ANY").toUpperCase(Locale.ROOT)));
+                    StunSpot spot = new StunSpot(x, y, z, ConfigJson.getString(o, "label", ""),
+                            ConfigJson.getString(o, "floor", "ANY").toUpperCase(Locale.ROOT));
+                    cfg.stunSpotList.add(OLD_SPOT_3.equals(spot) ? DEFAULT_STUN_SPOTS.get(2) : spot);
                 }
             }
         }
@@ -283,6 +288,9 @@ public final class ThornConfig {
 
     public boolean isStunSpotLabels() { return stunSpotLabels; }
     public void setStunSpotLabels(boolean v) { stunSpotLabels = v; }
+
+    public boolean isStunSpotsAdaptive() { return stunSpotsAdaptive; }
+    public void setStunSpotsAdaptive(boolean v) { stunSpotsAdaptive = v; }
 
     public int getStunSpotColor() { return stunSpotColor; }
     public void setStunSpotColor(int v) { stunSpotColor = v; }
