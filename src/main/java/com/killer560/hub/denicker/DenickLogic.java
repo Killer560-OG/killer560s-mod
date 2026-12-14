@@ -1,5 +1,6 @@
 package com.killer560.hub.denicker;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.nio.charset.StandardCharsets;
@@ -8,6 +9,7 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
@@ -31,15 +33,30 @@ public final class DenickLogic {
 
     /** The skin texture's hash from a profile's base64 "textures" value, or null (no skin set, or unreadable). */
     public static String skinHash(String texturesValue) {
-        if (texturesValue == null || texturesValue.isEmpty()) return null;
         try {
-            String json = new String(Base64.getDecoder().decode(texturesValue), StandardCharsets.UTF_8);
-            var skin = JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("textures").getAsJsonObject("SKIN");
-            String url = skin.get("url").getAsString();
+            String url = blob(texturesValue).getAsJsonObject("textures").getAsJsonObject("SKIN").get("url").getAsString();
             return url.substring(url.lastIndexOf('/') + 1);
         } catch (RuntimeException e) {
             return null;
         }
+    }
+
+    /**
+     * Whether the signed skin blob names this very account under this name. Mojang signs profileId and profileName into
+     * it, so a match proves a real player with no lookup; a nick's blob names the account whose skin it borrows.
+     */
+    public static boolean ownBlob(UUID id, String name, String texturesValue) {
+        try {
+            JsonObject o = blob(texturesValue);
+            return id.toString().replace("-", "").equalsIgnoreCase(o.get("profileId").getAsString())
+                    && name.equalsIgnoreCase(o.get("profileName").getAsString());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static JsonObject blob(String texturesValue) {
+        return JsonParser.parseString(new String(Base64.getDecoder().decode(texturesValue), StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     /** One guess per nick that has one, keyed by nick name. */

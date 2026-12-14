@@ -73,7 +73,9 @@
      "Storage Overlay now shows the armor in each wardrobe set, and Storage Search lists only the armor from wardrobe pages.",
      "Left Click Etherwarp stays crouched through fast clicks instead of standing up and crouching again between warps.",
      "Ender Nodes with Through Walls off now only mark and point to nodes you can actually see (boxes, tracers, path and chat lines); the Door Keys tracer and the Livid line follow the same rule. New Ender Nodes switch: Hide Node Particles.",
-     "Spotify lyrics no longer show words as starred when the lyric source censored them itself; your censor setting decides what is hidden."
+     "Spotify lyrics no longer show words as starred when the lyric source censored them itself; your censor setting decides what is hidden.",
+     "Denicker now finds nicked players: Hypixel lists a nick under a kind of player id no real account has, which the Denicker used to skip; such a player is now announced at once with no lookup.",
+     "Denicker decides real players at once with no Mojang lookup when their signed skin data names their own account, so a full lobby is checked in one tick."
     ]
    }
   ]

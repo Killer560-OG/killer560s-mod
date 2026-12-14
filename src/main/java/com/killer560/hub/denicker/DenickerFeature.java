@@ -7,6 +7,7 @@ import com.killer560.hub.players.PlayerNames;
 import com.killer560.hub.supporters.PlayerNameDisplay;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
+import com.killer560.hub.util.PlayerKind;
 import com.killer560.hub.util.SkyblockGate;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -38,10 +39,11 @@ import java.util.regex.Pattern;
  * the server already sends (the player list, your party's chat) plus public Mojang profiles through
  * {@link PlayerNames}; it never sends a packet and never guesses past {@link DenickLogic}'s signals.
  * <p>
- * Nicked: the player's own UUID has no Mojang account, or one with another name (a real player's profile always matches).
- * Only real-player entries are looked at (version-4 UUIDs; Hypixel's fake tab entries and NPCs are version 2), in a
- * dungeon only the teammates the tab list shows. Everyone is checked in the tick their tab entry appears, queued under
- * Mojang's rate limit ({@link PlayerNames#checkAccountAsync}); findings are per lobby, verdicts kept ({@link DenickCache}).
+ * Nicked: Hypixel gives a nicked player a version-1 (time-based) UUID, which no Mojang account has, so that alone decides it
+ * with no lookup. A player whose signed skin blob names his own UUID and name is real, also with no lookup. Otherwise a
+ * version-4 player is nicked when that UUID has no Mojang account, or one with another name. Other
+ * versions are Hypixel's fake tab entries and NPCs (2 and 3) and are skipped; in a dungeon only the teammates the tab list
+ * shows. Everyone is checked in the tick their tab entry appears, queued under Mojang's rate limit ({@link PlayerNames#checkAccountAsync}); findings are per lobby, verdicts kept ({@link DenickCache}).
  */
 public final class DenickerFeature {
 
@@ -152,12 +154,13 @@ public final class DenickerFeature {
         List<Observed> seen = new ArrayList<>();
         for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
             GameProfile profile = info.getProfile();
-            if (profile == null || profile.id().version() != 4 || !NAME.matcher(profile.name()).matches()) continue;
+            if (profile == null || !PlayerKind.isPersonId(profile.id()) || !NAME.matcher(profile.name()).matches()) continue;
             if (profile.id().equals(client.player.getUUID())) continue;
             if (dungeon && !teammates.contains(profile.name().toLowerCase(Locale.ROOT))) continue;
-            var props = profile.properties().get("textures").iterator();
-            seen.add(new Observed(profile.id(), profile.name(), props.hasNext() ? props.next().value() : null,
-                    classNameOf(profile.name())));
+            // Only a signed blob counts: the client draws no other, and only Mojang's signature makes its names proof.
+            String textures = null;
+            for (var p : profile.properties().get("textures")) if (p.signature() != null && !p.signature().isEmpty()) textures = p.value();
+            seen.add(new Observed(profile.id(), profile.name(), textures, classNameOf(profile.name())));
         }
         scan(seen, PartyTracker.chatNames(), client.player.getGameProfile().name(), DenickerFeature::classNameOf);
         if (dirty) {
@@ -182,7 +185,12 @@ public final class DenickerFeature {
             Seen s = SEEN.computeIfAbsent(o.id(), id -> new Seen(o.name()));
             s.cls = o.cls();
             if (s.skin == null) s.skin = DenickLogic.skinHash(o.textures());
-            if (s.nicked == null && !s.checking) {
+            if (s.nicked == null && o.id().version() == 1) {
+                s.nicked = true;
+                dirty = true;
+            } else if (s.nicked == null && DenickLogic.ownBlob(o.id(), o.name(), o.textures())) {
+                s.nicked = false;
+            } else if (s.nicked == null && !s.checking) {
                 Boolean cached = DenickCache.nicked(o.id(), o.name());
                 if (cached != null) {
                     s.nicked = cached;
