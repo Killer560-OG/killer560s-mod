@@ -448,6 +448,11 @@ final class CroesusRunMemory {
         return out;
     }
 
+    /** When the run was completed (its expiry less the chests' lifetime), give or take {@code tolMs}. */
+    static long completedAt(Run r) {
+        return r.expiresAt - RUN_LIFETIME_MS;
+    }
+
     /** A new remembered run for an entry nothing matched (he or Auto Croesus is opening it). */
     static synchronized Run create(Entry e) {
         ensureLoaded();

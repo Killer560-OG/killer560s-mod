@@ -5,9 +5,9 @@ import java.util.Locale;
 /**
  * The numbers behind How Lucky Are You. Pure functions, no Minecraft.
  *
- * <p>Expected drops = the sum of each attempt's chance. The count of a drop follows a Poisson distribution with mean =
- * expected, and the luck percentile is the mid-P value {@code P(X < got) + P(X = got) / 2}: 50% is average, 90% means
- * luckier than 90 of 100 players.
+ * <p>Expected drops = the sum of each attempt's chance. Luck is the mid-P value {@code P(X < got) + P(X = got) / 2} of the
+ * count over its attempts (binomial, Poisson when the attempts are unknown): 50% is average, 90% means luckier than 90 of
+ * 100 players.
  */
 public final class LuckMath {
 
@@ -55,45 +55,64 @@ public final class LuckMath {
         }
         c = withMagicFind(d, c, b.magicFind());
         if (b.meterItem() != null && DropTable.normalize(b.meterItem()).equals(DropTable.normalize(d.name()))) {
-            if (b.meterProgress() >= 1.0) {
-                c = 1.0;
-            } else if (!"Separate".equals(d.pool())) {
-                c *= 1.0 + 2.0 * Math.max(0, b.meterProgress());
-            }
+            c = b.meterProgress() >= 1.0 ? 1.0 : c * (1.0 + 2.0 * Math.max(0, b.meterProgress()));
         }
         return Math.min(1.0, c);
     }
 
-    /** {@code P(X = k)} for Poisson(lambda), in logs so 10,000 runs do not overflow. */
-    static double poissonPmf(int k, double lambda) {
-        if (lambda <= 0) {
-            return k == 0 ? 1.0 : 0.0;
-        }
-        return Math.exp(k * Math.log(lambda) - lambda - logFactorial(k));
+    /**
+     * Where {@code got} sits: its mid-P percentile (0..1), and the variance that percentile has for a player who is exactly
+     * average, {@code (1 - sum P(X = k)^3) / 12}: 0 for a drop nobody could have yet, 1/12 for one with many expected.
+     */
+    record Spread(double percentile, double variance) {
     }
 
-    private static double logFactorial(int k) {
-        double s = 0;
-        for (int i = 2; i <= k; i++) {
-            s += Math.log(i);
-        }
-        return s;
-    }
-
-    /** The luck percentile (0..1) of getting {@code got} when {@code expected} were due; 0.5 when nothing was expected. Above 5,000 drops a normal approximation is used. */
-    public static double percentile(long got, double expected) {
+    /** Exact binomial of {@code attempts} (an 80% a chest item makes Poisson twice too wide), Poisson when the attempts do not fit, a normal curve above 2,000. */
+    static Spread spread(long got, double expected, long attempts) {
         if (expected <= 0) {
-            return 0.5;
+            return new Spread(0.5, 0);
         }
-        if (got > 5_000 || expected > 5_000) {
-            double z = (got - expected) / Math.sqrt(expected);
-            return normalCdf(z);
+        boolean binomial = attempts >= got && attempts > expected;
+        double p = binomial ? expected / attempts : 0;
+        double sd = Math.sqrt(expected * (1 - p));
+        if (got > 2_000 || expected > 2_000) {
+            return new Spread(normalCdf((got - expected) / sd), 1 / 12.0);
         }
+        double log = binomial ? attempts * Math.log1p(-p) : -expected;
         double below = 0;
-        for (int i = 0; i < got; i++) {
-            below += poissonPmf(i, expected);
+        double cubes = 0;
+        long last = Math.max(got, (long) (expected + 10 * sd + 10));
+        for (long k = 0; k <= last && (!binomial || k <= attempts); k++) {
+            if (k > 0) {
+                log += binomial ? Math.log((attempts - k + 1.0) / k * (p / (1 - p))) : Math.log(expected / k);
+            }
+            double pmf = Math.exp(log);
+            below += k < got ? pmf : k == got ? pmf / 2 : 0;
+            cubes += pmf * pmf * pmf;
         }
-        return Math.max(0, Math.min(1, below + poissonPmf((int) got, expected) / 2.0));
+        return new Spread(Math.max(0, Math.min(1, below)), Math.max(0, (1 - cubes) / 12));
+    }
+
+    /** The luck percentile (0..1) of {@code got} when {@code expected} were due; 0.5 when nothing was expected. */
+    public static double percentile(long got, double expected) {
+        return spread(got, expected, 0).percentile();
+    }
+
+    /**
+     * One percentile for many drops: how far their percentiles together lean from 50%, against how far chance alone moves
+     * that sum. A plain average of them sits near 50% for everyone (60 average drops: 46-54% two times in three).
+     */
+    static double overall(java.util.List<Spread> spreads) {
+        if (spreads.size() == 1) {
+            return spreads.get(0).percentile();
+        }
+        double lean = 0;
+        double variance = 0;
+        for (Spread s : spreads) {
+            lean += s.percentile() - 0.5;
+            variance += s.variance();
+        }
+        return variance <= 0 ? 0.5 : normalCdf(lean / Math.sqrt(variance));
     }
 
     static double normalCdf(double z) {

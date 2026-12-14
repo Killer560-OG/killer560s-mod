@@ -80,6 +80,9 @@ public final class CroesusProfitLog {
     }
 
     private static JsonArray entries = new JsonArray();
+    /** Chests whose contents were seen when their Croesus page opened, claimed or not (how-lucky-seen-1203). */
+    private static JsonArray seen = new JsonArray();
+    private static final int MAX_SEEN = 4000;
     private static final List<Reset> RESETS = new ArrayList<>();
     private static ProfitScope.Filter view = new ProfitScope.Filter();
     private static boolean loaded = false;
@@ -101,6 +104,7 @@ public final class CroesusProfitLog {
         loaded = true;
         revision++;
         entries = new JsonArray();
+        seen = new JsonArray();
         RESETS.clear();
         view = new ProfitScope.Filter();
         parsed = null;
@@ -110,6 +114,9 @@ public final class CroesusProfitLog {
             JsonObject root = SharedRecords.load(file());
             if (root.has("entries")) {
                 entries = root.getAsJsonArray("entries");
+            }
+            if (root.has("seen")) {
+                seen = root.getAsJsonArray("seen");
             }
             if (root.has("view") && root.get("view").isJsonObject()) {
                 view = ProfitScope.Filter.fromJson(root.getAsJsonObject("view"));
@@ -159,8 +166,16 @@ public final class CroesusProfitLog {
 
     /** Appends one confirmed claim, tagged with the account, Skyblock profile and mod profile it was made on. */
     public static synchronized void record(String floor, DungeonChestValuer.ChestValue chest, String source) {
+        record(floor, chest, source, null, -1);
+    }
+
+    /** A claim of the run {@code runKey} (null when it is not known), whose score is {@code score} (-1 unknown). */
+    public static synchronized void record(String floor, DungeonChestValuer.ChestValue chest, String source, String runKey, int score) {
         if (!loaded) {
             load();
+        }
+        if (runKey != null) {
+            recordSeen(runKey, floor, chest, score); // a claimed chest was seen: counted once either way
         }
         String floorKey = floor == null || floor.isBlank() ? "Unknown" : floor;
         JsonObject entry = new JsonObject();
@@ -188,6 +203,9 @@ public final class CroesusProfitLog {
         // The run number is this claim's 1-based position in the log; it is written out so a hand-trimmed file keeps
         // the numbers it showed, and derived from the index when an old entry has none.
         entry.addProperty("run", entries.size() + 1);
+        if (runKey != null) {
+            entry.addProperty("runKey", runKey);
+        }
         entry.addProperty("cost", chest.cost());
         entry.addProperty("value", chest.value());
         entry.addProperty("profit", chest.profit());
@@ -195,6 +213,79 @@ public final class CroesusProfitLog {
         entries.add(entry);
         parsed = null;
         saveAsync();
+    }
+
+    /** The chest of the run {@code runKey} whose page just opened, with its contents; once per run and chest (a reopened page or a
+     *  later claim adds nothing). */
+    public static synchronized void recordSeen(String runKey, String floor, DungeonChestValuer.ChestValue chest, int score) {
+        if (!loaded) {
+            load();
+        }
+        for (JsonElement e : seen) {
+            JsonObject o = e.getAsJsonObject();
+            if (runKey.equals(str(o, "runKey", "")) && chest.type().display.equals(str(o, "chest", ""))) {
+                return;
+            }
+        }
+        JsonObject entry = new JsonObject();
+        entry.addProperty("timestamp", Instant.now().toString());
+        ProfitScope.current().writeTo(entry);
+        entry.addProperty("runKey", runKey);
+        entry.addProperty("floor", floor == null || floor.isBlank() ? "Unknown" : floor);
+        entry.addProperty("chest", chest.type().display);
+        entry.addProperty("score", score);
+        JsonArray items = new JsonArray();
+        for (DungeonChestValuer.PricedItem item : chest.items()) {
+            JsonObject it = new JsonObject();
+            it.addProperty("name", item.name());
+            it.addProperty("id", item.id());
+            it.addProperty("amount", item.amount());
+            it.addProperty("total", item.total());
+            items.add(it);
+        }
+        entry.add("items", items);
+        seen.add(entry);
+        while (seen.size() > MAX_SEEN) {
+            seen.remove(0);
+        }
+        saveAsync();
+    }
+
+    /** One chest How Lucky Are You counts: every chest seen from this version on, and every older claim (score -1: unknown). */
+    public record Chest(String floor, String chest, int score, List<LoggedItem> items, ProfitScope.Key key) {
+    }
+
+    public static synchronized List<Chest> luckChests() {
+        if (!loaded) {
+            load();
+        }
+        migrateAccounts();
+        List<Chest> out = new ArrayList<>();
+        for (JsonElement e : seen) {
+            JsonObject o = e.getAsJsonObject();
+            out.add(new Chest(str(o, "floor", "Unknown"), str(o, "chest", "?"), (int) num(o, "score", -1), itemsOf(o), ProfitScope.Key.readFrom(o)));
+        }
+        for (JsonElement e : entries) {
+            if (e != null && e.isJsonObject() && !e.getAsJsonObject().has("runKey")) {
+                JsonObject o = e.getAsJsonObject();
+                out.add(new Chest(str(o, "floor", "Unknown"), str(o, "chest", "?"), -1, itemsOf(o), ProfitScope.Key.readFrom(o)));
+            }
+        }
+        return out;
+    }
+
+    private static List<LoggedItem> itemsOf(JsonObject o) {
+        List<LoggedItem> items = new ArrayList<>();
+        if (o.has("items") && o.get("items").isJsonArray()) {
+            for (JsonElement ie : o.getAsJsonArray("items")) {
+                if (ie == null || !ie.isJsonObject() || excluded(ie.getAsJsonObject())) {
+                    continue;
+                }
+                JsonObject it = ie.getAsJsonObject();
+                items.add(new LoggedItem(str(it, "name", "?"), str(it, "id", ""), (int) num(it, "amount", 1), num(it, "total", 0)));
+            }
+        }
+        return items;
     }
 
     /** Hides every claim {@code filter} selects from the totals, graph and loot log; other accounts and profiles are untouched and the entries stay. */
@@ -538,6 +629,7 @@ public final class CroesusProfitLog {
         }
         root.add("totals", totals);
         root.add("entries", entries.deepCopy());
+        root.add("seen", seen.deepCopy());
         // Merged onto the shared file, so another instance's claims written since are kept.
         SharedFile target = file();
         WRITER.submit(() -> SharedRecords.save(target, root));

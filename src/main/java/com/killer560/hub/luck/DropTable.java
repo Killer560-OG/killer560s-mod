@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The bundled drop table ({@code assets/killer560smod/rngtracker/drop-table.json}), built from the SkyBlock wiki by
@@ -42,8 +44,8 @@ public final class DropTable {
      * @param mob       for a mob drop, the mob's name as its nametag shows it (the page title less any "(...)")
      * @param level     for a mob drop, the table's mob level (0 when the page gives none)
      */
-    public record Drop(String name, String activity, double chance, double chanceMax, String pool, int req, boolean mf,
-                       String category, String chanceText, boolean loot, String mob, int level) {
+    public record Drop(String name, String activity, double chance, double chanceMax, int req, boolean mf,
+                       String category, String chanceText, String mob, int level) {
         public String key() {
             return activity + "|" + name;
         }
@@ -53,6 +55,13 @@ public final class DropTable {
         }
     }
 
+    private static final Pattern BOOK = Pattern.compile("^Enchanted Book \\((.+) (I|II|III|IV|V|VI|VII|VIII|IX|X)\\)$");
+    private static final List<String> ROMAN = List.of("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X");
+    private static final Pattern BOOK_ID = Pattern.compile("^ENCHANTMENT_(.+)_(\\d{1,2})$");
+    private static final Pattern PET_NAME = Pattern.compile("^\\[Lvl \\d{1,3}] (.+)$");
+    /** What Hypixel puts before a starred or runic mob's name ("Flaming Skeleton Master"). */
+    private static final Pattern AFFIX = Pattern.compile("^(?:Runic|Flaming|Stormy|Fortified|Healthy|Speedy|Healing|Golden) ");
+
     private static volatile DropTable instance;
 
     private final Map<String, Activity> activities;
@@ -60,9 +69,15 @@ public final class DropTable {
     private final Map<String, Drop> byKey = new HashMap<>();
     private final Map<String, List<Drop>> byActivity = new HashMap<>();
     private final Map<String, List<Drop>> byName = new HashMap<>();
+    /** Activity + "|" + normalized name. */
+    private final Map<String, Drop> byActivityName = new HashMap<>();
+    /** {@link #bookKey} of an enchantment and level -> the table's book name. */
+    private final Map<String, String> bookNames = new HashMap<>();
     private final List<String> notes;
     private final Map<String, List<String>> byMob = new HashMap<>();
     private final Map<String, Integer> mobLevel = new HashMap<>();
+    /** Chest activity -> {quality with no bonuses, quality at S+ Max Bonuses} (wiki Dungeon Reward Chest). */
+    private final Map<String, double[]> quality = new HashMap<>();
 
     private DropTable(Map<String, Activity> activities, List<Drop> drops, List<String> notes) {
         this.activities = Collections.unmodifiableMap(activities);
@@ -72,6 +87,11 @@ public final class DropTable {
             byKey.put(d.key(), d);
             byActivity.computeIfAbsent(d.activity(), k -> new ArrayList<>()).add(d);
             byName.computeIfAbsent(normalize(d.name()), k -> new ArrayList<>()).add(d);
+            byActivityName.putIfAbsent(d.activity() + "|" + normalize(d.name()), d);
+            Matcher book = BOOK.matcher(d.name());
+            if (book.matches()) {
+                bookNames.put(bookKey(book.group(1), ROMAN.indexOf(book.group(2)) + 1), d.name());
+            }
             if (!d.mob().isEmpty()) {
                 List<String> acts = byMob.computeIfAbsent(normalize(d.mob()), k -> new ArrayList<>());
                 if (!acts.contains(d.activity())) {
@@ -120,15 +140,37 @@ public final class DropTable {
         for (JsonElement e : root.getAsJsonArray("drops")) {
             JsonObject o = e.getAsJsonObject();
             out.add(new Drop(str(o, "name", "?"), str(o, "activity", "untracked"), num(o, "chance"), num(o, "chanceMax"),
-                    str(o, "pool", ""), o.has("req") ? o.get("req").getAsInt() : 0,
+                    o.has("req") ? o.get("req").getAsInt() : 0,
                     o.has("mf") && o.get("mf").getAsBoolean(), str(o, "cat", "other"), str(o, "chanceText", ""),
-                    o.has("loot") && o.get("loot").getAsBoolean(), str(o, "mob", ""), o.has("level") ? o.get("level").getAsInt() : 0));
+                    str(o, "mob", ""), o.has("level") ? o.get("level").getAsInt() : 0));
         }
         List<String> notes = new ArrayList<>();
         if (root.has("notes")) {
             root.getAsJsonArray("notes").forEach(n -> notes.add(n.getAsString()));
         }
-        return new DropTable(acts, out, notes);
+        DropTable t = new DropTable(acts, out, notes);
+        if (root.has("quality")) {
+            JsonObject q = root.getAsJsonObject("quality");
+            for (String k : q.keySet()) {
+                t.quality.put(k, new double[]{q.getAsJsonArray(k).get(0).getAsDouble(), q.getAsJsonArray(k).get(1).getAsDouble()});
+            }
+        }
+        return t;
+    }
+
+    /** The S+ rank's chest quality factor (x1.05, wiki Quality Formula). */
+    public static final double S_PLUS_FACTOR = 1.05;
+    /** Score that earns the S+ factor. */
+    public static final int S_PLUS_SCORE = 300;
+
+    /**
+     * How far the S+ factor alone lifts this chest's odds between the wiki's "No Bonuses" and "S+ Max Bonuses"
+     * averages: the quality it adds over the quality the max column adds (the odds are taken as linear in quality
+     * between the two). 0 when the table has no quality numbers for the chest.
+     */
+    public double sPlusShare(String activity) {
+        double[] q = quality.get(activity);
+        return q == null || q[1] <= q[0] ? 0 : Math.min(1, (Math.floor(q[0] * S_PLUS_FACTOR) - q[0]) / (q[1] - q[0]));
     }
 
     private static String str(JsonObject o, String k, String def) {
@@ -171,10 +213,20 @@ public final class DropTable {
 
     /**
      * The activity of a mob with this nametag name ("Zealot") and level (0 = unknown): the table whose level matches, else
-     * the page named exactly so ("Blaze", not "Blaze (Minion Mob)"), else the first. Null for a mob the table lacks.
+     * the page named exactly so ("Blaze", not "Blaze (Minion Mob)"), else the first. A name the table lacks is tried again
+     * without its starred or runic word. In a dungeon only Dungeon Mobs count: the Blazes of the Blaze puzzle are not the
+     * Blazes of the Crimson Isle. Null for a mob the table lacks.
      */
-    public String mobActivity(String name, int level) {
-        List<String> acts = byMob.get(normalize(name));
+    public String mobActivity(String name, int level, boolean dungeon) {
+        String n = name.trim();
+        List<String> acts = byMob.get(normalize(n));
+        for (Matcher m = AFFIX.matcher(n); acts == null && m.find(); m = AFFIX.matcher(n)) {
+            n = n.substring(m.end());
+            acts = byMob.get(normalize(n));
+        }
+        if (acts != null && dungeon) {
+            acts = acts.stream().filter(a -> "Dungeon Mobs".equals(activity(a).group())).toList();
+        }
         if (acts == null || acts.isEmpty()) {
             return null;
         }
@@ -185,13 +237,17 @@ public final class DropTable {
                 }
             }
         }
-        String exact = "mob:" + name.trim();
+        String exact = "mob:" + n;
         for (String a : acts) {
             if (a.equalsIgnoreCase(exact) || a.regionMatches(true, 0, exact + ":", 0, exact.length() + 1)) {
                 return a;
             }
         }
         return acts.get(0);
+    }
+
+    public String mobActivity(String name, int level) {
+        return mobActivity(name, level, false);
     }
 
     /**
@@ -203,28 +259,45 @@ public final class DropTable {
                 || activity.startsWith("experiment:");
     }
 
-    private static final java.util.regex.Pattern PIECE = java.util.regex.Pattern.compile("^(.+) (?:Helmet|Chestplate|Leggings|Boots)$");
+    private static final Pattern PIECE = Pattern.compile("^(.+) (?:Helmet|Chestplate|Leggings|Boots)$");
 
     /** The table's name for an announced drop: a dungeon mob's armor comes as one piece but the table holds one "Armor Piece" row. */
     public String tableName(String name) {
-        if (named(name).isEmpty()) {
-            java.util.regex.Matcher m = PIECE.matcher(name.trim());
-            if (m.matches() && !named(m.group(1) + " Armor Piece").isEmpty()) {
-                return m.group(1) + " Armor Piece";
+        String n = name.trim();
+        if (!named(n).isEmpty()) {
+            return name;
+        }
+        Matcher m = PIECE.matcher(n);
+        for (String as : new String[]{m.matches() ? m.group(1) + " Armor Piece" : n, n + " Pet", "Enchanted Book (" + n + ")",
+                n.replaceFirst(" Rune I{1,3}$", " Rune")}) {
+            if (!named(as).isEmpty()) {
+                return as;
             }
         }
         return name;
     }
 
+    /**
+     * The table's name for an item of a claimed chest. The Croesus log names every book "Enchanted Book" and says which one
+     * in its id (ENCHANTMENT_ULTIMATE_WISE_2), a pet "[Lvl 1] Spirit", and a stack "Power Dragon Shard x1".
+     */
+    public String claimName(String name, String id) {
+        Matcher book = BOOK_ID.matcher(id == null ? "" : id);
+        if (book.matches()) {
+            return bookNames.getOrDefault(bookKey(book.group(1), Integer.parseInt(book.group(2))), name);
+        }
+        Matcher pet = PET_NAME.matcher(name);
+        return pet.matches() ? pet.group(1) + " Pet" : named(name).isEmpty() ? name.replaceFirst(" x\\d{1,6}$", "") : name;
+    }
+
+    /** "ULTIMATE_WISE", 2 and "Ultimate Wise", 2 -> "wise2" (the wiki and the ids disagree on the "Ultimate"). */
+    private static String bookKey(String enchant, int level) {
+        return enchant.toLowerCase(Locale.ROOT).replace("ultimate", "").replaceAll("[^a-z]", "") + level;
+    }
+
     /** The drop called {@code name} in {@code activity}, or null. */
     public Drop find(String activity, String name) {
-        String n = normalize(name);
-        for (Drop d : ofActivity(activity)) {
-            if (normalize(d.name()).equals(n)) {
-                return d;
-            }
-        }
-        return null;
+        return byActivityName.get(activity + "|" + normalize(name));
     }
 
     /**

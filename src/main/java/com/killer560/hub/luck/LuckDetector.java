@@ -261,7 +261,7 @@ public final class LuckDetector {
         if (pendingKill != null) {
             finishSlayerKill(); // a second boss before the first one's level line: count the first as it stands
         }
-        pendingKill = new PendingKill(questActivity, magicFind(), now);
+        pendingKill = new PendingKill(questActivity, magicFind(questActivity), now);
         lastDecision = "slayer kill " + questActivity + " waiting for the level line";
     }
 
@@ -370,7 +370,7 @@ public final class LuckDetector {
         }
         lastMobActivity = activity;
         lastMobMs = at;
-        int mf = magicFind();
+        int mf = magicFind(activity);
         LuckStore.attempt(activity, new LuckMath.Bonus(mf, looting, -1, null, 0));
         lastDecision = "attempt " + activity + " at " + mf + "% MF, Looting " + looting + " (" + why + ")";
         LOGGER.info("[Luck] {} kill counted at {}% Magic Find, Looting {} ({})", activity, mf, looting, why);
@@ -382,7 +382,7 @@ public final class LuckDetector {
         LuckStore.attempt(activity, LuckMath.Bonus.mf(0));
         int found = 0;
         for (String item : items) {
-            DropTable.Drop d = table.find(activity, item);
+            DropTable.Drop d = table.find(activity, table.claimName(item, ""));
             if (d == null && !item.startsWith("Enchanted Book (")) {
                 d = table.find(activity, "Enchanted Book (" + item + ")");
             }
@@ -535,7 +535,7 @@ public final class LuckDetector {
         }
         String profile = com.killer560.hub.gui.profit.ProfitScope.currentSkyblockProfile();
         LuckConfig cfg = LuckConfig.getInstance();
-        LuckStore.Row r = LuckStore.row(profile, key, cfg.getChestOdds(), false);
+        LuckStore.Row r = LuckStore.row(profile, key, false);
         if (r != null) {
             if (r.drop() == null || r.expected() <= 0) {
                 ModChat.send(FEATURE, ModChat.value(r.name()), ModChat.dim(" counted (" + r.got() + " so far)"));
@@ -550,14 +550,24 @@ public final class LuckDetector {
         }
     }
 
-    /** Magic Find for an attempt now: the manual value, or the last one Hypixel printed on a drop line (0 before any). */
+    /** Magic Find now, for no mob in particular. */
     static int magicFind() {
+        return magicFind("");
+    }
+
+    /**
+     * Magic Find for an attempt at {@code activity}: the manual value, else the last one Hypixel printed on a drop line of
+     * that mob or boss (bestiary and gear make it differ: 131-168 by mob on one evening), else the last on any line, this
+     * session's first. 0 only before the first line ever.
+     */
+    static int magicFind(String activity) {
         LuckConfig cfg = LuckConfig.getInstance();
         if (cfg.getMagicFindMode() == LuckConfig.MagicFindMode.MANUAL) {
             return cfg.getManualMagicFind();
         }
+        int own = LuckStore.seenMagicFind(activity);
         Integer seen = com.killer560.hub.modules.Modules.installed("rngmeter") ? MagicFindTracker.getLastMagicFind() : null;
-        return seen == null ? 0 : Math.max(0, seen);
+        return own > 0 ? own : seen != null && seen > 0 ? seen : LuckStore.seenMagicFind("");
     }
 
     private static void refreshQuest() {

@@ -12,7 +12,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIKI = os.path.join(HERE, "wiki")
 API = "https://hypixelskyblock.minecraft.wiki/api.php"
-UA = "killer560smod-rng-tracker/1.0 (drop table)"
+UA = "wiki-table-fetch/1.0"
 
 
 def get(params):

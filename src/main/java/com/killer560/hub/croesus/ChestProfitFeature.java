@@ -100,7 +100,7 @@ public final class ChestProfitFeature {
 
     private enum Kind { NONE, CROESUS_MENU, RUN_VIEW, CHEST }
 
-    private record PendingClaim(ChestValue value, String floor, int containerId, long clickedAtMs, String source) {
+    private record PendingClaim(ChestValue value, String floor, int containerId, long clickedAtMs, String source, String runKey, int score) {
     }
 
     private static Kind kind = Kind.NONE;
@@ -246,6 +246,27 @@ public final class ChestProfitFeature {
         }
     }
 
+    private static Object seenScreen = null;
+    private static CroesusRunMemory.Run seenRun = null;
+
+    /** How Lucky Are You counts every chest seen: once per opened run page (not per tick), the run's chests are put in the log
+     *  with that run's score (-1 when no finished run fits). The write is the log's own async save, never the render thread. */
+    private static void noteSeenChests() {
+        CroesusRunMemory.Run run = openRun;
+        if (run == null || (seenScreen == runViewScreen && seenRun == run) || runViewChests.isEmpty()
+                || !CroesusConfig.getInstance().isLoggerEnabled()) {
+            return;
+        }
+        seenScreen = runViewScreen;
+        seenRun = run;
+        int score = RunScore.of(runViewFloor, run);
+        for (ChestValue v : runViewChests) {
+            if (!v.items().isEmpty()) {
+                CroesusProfitLog.recordSeen(run.id, runViewFloor, v, score);
+            }
+        }
+    }
+
     public static String floorForChestScreen() {
         if (DungeonState.isInDungeon() && DungeonState.getFloor() != null) {
             return DungeonState.getFloor();
@@ -272,7 +293,9 @@ public final class ChestProfitFeature {
         }
         ChestValue value = DungeonChestValuer.fromChestScreen(type, stacks);
         String floor = floorForChestScreen();
-        pending = new PendingClaim(value, floor, screen.getMenu().containerId, System.currentTimeMillis(), source);
+        CroesusRunMemory.Run run = openRun;
+        pending = new PendingClaim(value, floor, screen.getMenu().containerId, System.currentTimeMillis(), source,
+                run == null ? null : run.id, RunScore.of(floor, run));
         pendingFailed = false;
     }
 
@@ -358,6 +381,7 @@ public final class ChestProfitFeature {
             runViewScreen = screen;
             runViewFloor = floorFromRunViewTitle(title);
             rememberRunFloor(runViewFloor);
+            noteSeenChests();
             chestScreenValue = null;
             setKind(Kind.RUN_VIEW, title);
             return;
@@ -889,7 +913,7 @@ public final class ChestProfitFeature {
 
     private static void commit(PendingClaim claim) {
         ChestValue v = claim.value();
-        CroesusProfitLog.record(claim.floor(), v, claim.source());
+        CroesusProfitLog.record(claim.floor(), v, claim.source(), claim.runKey(), claim.score());
         if (!CroesusConfig.getInstance().isLoggerChatSummary()) {
             return;
         }

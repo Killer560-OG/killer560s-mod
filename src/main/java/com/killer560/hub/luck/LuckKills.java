@@ -1,9 +1,13 @@
 package com.killer560.hub.luck;
 
+import com.killer560.hub.autopuzzles.AutoPuzzleUtil;
+import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.PlayerKind;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
@@ -13,7 +17,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
@@ -39,15 +42,18 @@ import java.util.regex.Pattern;
  * once (COUNTED remembers the last 256 ids for 20 s). Looting is the held item's when the death is seen.
  *
  * <p>Ability and bow hits: Hypixel's "Your Implosion hit 4 enemies for ..." line marks the N nearest named mobs within the
- * ability's reach (read on the next tick, at most once per 3 ticks); a bow or crossbow use marks the named mobs on the look
- * ray (up to 3).
+ * ability's reach (read on the next tick, at most once per 3 ticks); a bow or crossbow use, or a shortbow's left click,
+ * marks the named mobs on the look ray (up to 3).
  */
 final class LuckKills {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-luck");
-    /** "[Lv73] Zealot 13,000/13,000❤", "Sea Guardian 5k❤", "[Lv250] ♆ Lord Jawbus 100M/100M❤". Group 1 level, 2 name, 3 health. */
-    static final Pattern NAMETAG = Pattern.compile("^(?:\\[Lv(\\d{1,4})\\]\\s+)?(?:[^A-Za-z0-9\\[]{1,3}\\s+)?"
-            + "([A-Za-z][A-Za-z0-9' .\\-]{0,40}?)\\s+([\\d.,]{1,12}[kKmMbB]?)(?:/[\\d.,]{1,12}[kKmMbB]?)?❤$");
+    /**
+     * "[Lv73] Zealot 13,000/13,000❤", "Sea Guardian 5k❤", "[Lv250] ♆ Lord Jawbus 100M/100M❤", "??? ✯ Crypt Souleater 800k❤" (a
+     * dungeon tag starts with three private-use icons, ??? here). Group 1 level, 2 name (letters of any script), 3 health.
+     */
+    static final Pattern NAMETAG = Pattern.compile("^(?:\\[Lv(\\d{1,4})\\]\\s+)?(?:[^\\p{L}\\d\\[]{1,12}\\s+)?"
+            + "(\\p{L}[\\p{L}\\d' .\\-]{0,40}?)\\s+([\\d.,]{1,12}[kKmMbB]?)(?:/[\\d.,]{1,12}[kKmMbB]?)?❤$");
     private static final long HIT_MEMORY_MS = 30_000;
     private static final long REMOVED_AFTER_HIT_MS = 3_000;
     private static final double NEAR = 8.0;
@@ -60,6 +66,8 @@ final class LuckKills {
     private static final double SHOT_RANGE = 50.0;
     private static final int MARK_GAP_TICKS = 3;
     private static final long COUNTED_MS = 20_000;
+    /** A mob last seen farther than this was lost to distance (a warp away), not killed. */
+    private static final double SEEN_RANGE = 40.0;
 
     private static final class Tracked {
         final int id;
@@ -68,6 +76,7 @@ final class LuckKills {
         String name;
         int level;
         boolean zeroTag;
+        Vec3 pos = Vec3.ZERO;
 
         Tracked(int id) {
             this.id = id;
@@ -76,6 +85,7 @@ final class LuckKills {
 
     // Client thread only.
     private static final Map<Integer, Tracked> TRACKED = new LinkedHashMap<>();
+    private static Object level;
     private static int ticks;
     /** Enemies the last ability lines said they hit, marked on the next tick; reach of the widest ability. */
     private static int pendingHits;
@@ -98,8 +108,7 @@ final class LuckKills {
     static void register() {
         AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
             try {
-                if (level.isClientSide() && player == Minecraft.getInstance().player && entity instanceof LivingEntity
-                        && !(entity instanceof Player) && !(entity instanceof ArmorStand) && enabled()) {
+                if (level.isClientSide() && player == Minecraft.getInstance().player && mobLike(entity) && enabled()) {
                     mark(Minecraft.getInstance(), entity);
                 }
             } catch (RuntimeException e) {
@@ -110,17 +119,35 @@ final class LuckKills {
         UseItemCallback.EVENT.register((player, level, hand) -> {
             try {
                 if (level.isClientSide() && player == Minecraft.getInstance().player && enabled()
-                        && (player.getMainHandItem().is(Items.BOW) || player.getMainHandItem().is(Items.CROSSBOW))
-                        && ticks - lastMarkTick >= 2) {
-                    lastMarkTick = ticks;
-                    markShot(Minecraft.getInstance());
+                        && (player.getMainHandItem().is(Items.BOW) || player.getMainHandItem().is(Items.CROSSBOW))) {
+                    shot();
                 }
             } catch (RuntimeException e) {
                 LOGGER.error("[Luck] Use hook failed", e);
             }
             return InteractionResult.PASS;
         });
+        // A shortbow (Terminator, Juju) also shoots on left click, which uses nothing and hits no entity.
+        ClientPreAttackCallback.EVENT.register((mc, player, clicks) -> {
+            try {
+                if (clicks > 0 && enabled()
+                        && ItemNbt.lore(player.getMainHandItem()).stream().anyMatch(l -> l.contains(AutoPuzzleUtil.SHORTBOW_LORE))) {
+                    shot();
+                }
+            } catch (RuntimeException e) {
+                LOGGER.error("[Luck] Left click hook failed", e);
+            }
+            return false;
+        });
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("LuckKills.onTick", LuckKills::onTick));
+    }
+
+    /** A bow shot, on either button: marks along the look ray at most once per 2 ticks. */
+    private static void shot() {
+        if (ticks - lastMarkTick >= 2) {
+            lastMarkTick = ticks;
+            markShot(Minecraft.getInstance());
+        }
     }
 
     /** An ability line "Your X hit N enemies": the N nearest named mobs in its reach are his hits (next tick). */
@@ -140,18 +167,22 @@ final class LuckKills {
         Tracked t = track(e.getId());
         t.lastHitMs = System.currentTimeMillis();
         t.hitByMe = true;
+        t.pos = e.position();
         refreshName(mc, e, t);
     }
 
+    /** Hypixel's player-model mobs (Shadow Assassin, Lost Adventurer, minibosses) are mobs; real players are not. */
     private static boolean mobLike(Entity e) {
-        return e instanceof LivingEntity && !(e instanceof Player) && !(e instanceof ArmorStand);
+        return e instanceof LivingEntity && !(e instanceof ArmorStand) && !PlayerKind.isRealPlayer(e);
     }
 
     private static void markNearest(Minecraft mc, int n, double range) {
         Vec3 me = mc.player.position();
         List<Entity> found = new ArrayList<>(mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(range),
                 LuckKills::mobLike));
-        found.sort(Comparator.comparingDouble(e -> e.distanceToSqr(me)));
+        // The line comes with the hurt and death packets of the mobs it counts, so those are the ones hit; then the nearest.
+        found.sort(Comparator.comparing((Entity e) -> !(e instanceof LivingEntity le && (le.hurtTime > 0 || le.isDeadOrDying())))
+                .thenComparingDouble(e -> e.distanceToSqr(me)));
         for (Entity e : found) {
             if (n <= 0) {
                 break;
@@ -200,7 +231,8 @@ final class LuckKills {
     }
 
     private static void onTick(Minecraft mc) {
-        if (mc.player == null || mc.level == null || !enabled()) {
+        if (mc.player == null || mc.level == null || mc.level != level || !enabled()) {
+            level = mc.level; // a new world reuses entity ids, and its first tick has none of the old mobs: not deaths
             TRACKED.clear();
             COUNTED.clear();
             pendingHits = 0;
@@ -216,8 +248,7 @@ final class LuckKills {
         long now = System.currentTimeMillis();
         if (LuckConfig.getInstance().getMobKills() == LuckConfig.MobKills.NEARBY && ticks % 5 == 0) {
             AABB box = mc.player.getBoundingBox().inflate(NEAR);
-            for (Entity e : mc.level.getEntities(mc.player, box, e -> e instanceof LivingEntity
-                    && !(e instanceof Player) && !(e instanceof ArmorStand))) {
+            for (Entity e : mc.level.getEntities(mc.player, box, LuckKills::mobLike)) {
                 Tracked t = TRACKED.get(e.getId());
                 if (t == null) {
                     String[] tag = nametag(mc, e);
@@ -233,7 +264,7 @@ final class LuckKills {
             Tracked t = it.next();
             Entity e = mc.level.getEntity(t.id);
             if (e == null || e.isRemoved()) {
-                if (t.hitByMe && now - t.lastHitMs <= REMOVED_AFTER_HIT_MS) {
+                if (t.hitByMe && now - t.lastHitMs <= REMOVED_AFTER_HIT_MS && stillInSight(mc, t.pos)) {
                     kill(mc, t, "removed right after your hit");
                 } else if (t.zeroTag) {
                     kill(mc, t, "nametag read 0 health");
@@ -241,6 +272,7 @@ final class LuckKills {
                 it.remove();
                 continue;
             }
+            t.pos = e.position();
             refreshName(mc, e, t);
             if ((e instanceof LivingEntity le && le.isDeadOrDying()) || t.zeroTag) {
                 kill(mc, t, t.zeroTag ? "nametag read 0 health" : "died");
@@ -253,11 +285,17 @@ final class LuckKills {
         }
     }
 
+    /** Whether a mob at {@code pos} would still be shown: near him, its chunk loaded. */
+    private static boolean stillInSight(Minecraft mc, Vec3 pos) {
+        return mc.player.position().distanceToSqr(pos) <= SEEN_RANGE * SEEN_RANGE
+                && mc.level.getChunkSource().hasChunk((int) Math.floor(pos.x) >> 4, (int) Math.floor(pos.z) >> 4);
+    }
+
     private static void kill(Minecraft mc, Tracked t, String why) {
         if (t.name == null) {
             return; // never named: not a Skyblock mob the table could know
         }
-        String activity = DropTable.get().mobActivity(t.name, t.level);
+        String activity = DropTable.get().mobActivity(t.name, t.level, DungeonState.isInDungeon());
         if (activity == null) {
             lastKill = t.name + " (not in the table)";
             return;

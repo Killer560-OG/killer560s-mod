@@ -19,7 +19,8 @@
      "Freecam now flies like spectator mode (10.9 blocks per second by default, Sprint doubles it, up as fast as forward, gentle glide) and the mouse wheel no longer shows a speed message.",
      "Auto i4 now stops shooting once the device is done, also when an early arrow hit a target before it lit (it kept firing after 9/9 in the sim's practice)",
      "F7 Spots now shows built-in Last Breath aim spots: Storm's crush on the purple pillar for Tank and Archer, Goldor's P3 spawn from the i4 spot for Berserker and a Mage beam spot in F7. Stand in the box and put your crosshair on the marker. The P5 dragon Last Breath spots now show for Mage, Healer and Tank and the arrow stack spots for Berserker and Archer. New Only Show On M7 and Show i4 Spot In F7 options. Walk-to waypoints have one built-in spot, draw no beam, and can fit the block's shape; your old saved walk-to spots were cleared once and backed up to killer560smod-f7spots-walk-backup.json.",
-     "Dungeon sim i4 practice: the Restart button now sits beside you facing you with a lower label, finishing the device shows the I4 Solved popup, and old I4 Solver marks no longer stay after a completion or /start."
+     "Dungeon sim i4 practice: the Restart button now sits beside you facing you with a lower label, finishing the device shows the I4 Solved popup, and old I4 Solver marks no longer stay after a completion or /start.",
+     "How Lucky Are You: counts far more of your mob kills (starred, runic and player-model dungeon mobs, shortbow left clicks) and your claimed chest books, uses the SkyBlock 0.28 wiki odds with each mob's own Magic Find, gives each dungeon chest the odds of its run's score, and Overall Luck is now a real percentile. Hide Old Mob Kills (off) hides the old undercounted records."
     ]
    }
   ]

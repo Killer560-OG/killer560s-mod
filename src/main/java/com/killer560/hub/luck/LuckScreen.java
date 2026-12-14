@@ -1,6 +1,5 @@
 package com.killer560.hub.luck;
 
-import com.killer560.hub.gui.ScreenTip;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.gui.MenuStyle;
@@ -20,9 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /luck}: How Lucky Are You. Headline cards, the drop list on the left, and on the
- * right the selected drop's odds with a calculator (or the latest drops when none is selected), plus switches for
- * profile, group filter, sort and chest odds.
+ * {@code /luck}: How Lucky Are You. Headline cards, the drop list on the left, and on the right the selected drop's odds
+ * with a calculator (or the latest drops when none is selected), plus switches for profile, group filter and sort.
  */
 public class LuckScreen extends Screen implements MenuThemedScreen {
 
@@ -63,6 +61,9 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
     private long calcAttempts = -1;
     private int calcMf = -1;
     private int stepIndex = 2;
+    private String summaryKey;
+    private LuckStore.Summary summary;
+    private long attemptsShown;
 
     private int panelX;
     private int panelY;
@@ -90,7 +91,7 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
     List<LuckStore.Row> rows() {
         LuckConfig cfg = LuckConfig.getInstance();
         List<LuckStore.Row> out = new ArrayList<>();
-        for (LuckStore.Row r : LuckStore.rows(profileFilter(), cfg.getChestOdds(), false)) {
+        for (LuckStore.Row r : LuckStore.rows(profileFilter(), false)) {
             if (matches(r)) {
                 out.add(r);
             }
@@ -128,10 +129,6 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
     }
 
     static double chanceShown(DropTable.Drop d) {
-        if (d.activity().startsWith("chest:") && LuckConfig.getInstance().getChestOdds() == LuckConfig.ChestOdds.MAX
-                && !Double.isNaN(d.chanceMax())) {
-            return d.chanceMax();
-        }
         return d.chance();
     }
 
@@ -144,33 +141,25 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         int x = panelX + 6;
         int y = panelY + 30;
         int w4 = (panelW - 12 - 3 * 4) / 4;
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
+        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
             scope = SettingsButtonWidget.step(scope, dir);
             scroll = 0;
             selected = null;
             selectedOther = -1;
             rebuildWidgets();
-        }).bounds(x, y, w4, 16).build(), "Whose drops to judge: this SkyBlock profile, all your profiles, or other mod users. Left click forward, right click back."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
+        }).bounds(x, y, w4, 16).build());
+        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
             group = SettingsButtonWidget.step(group, dir);
             scroll = 0;
             rebuildWidgets();
-        }).bounds(x + (w4 + 4), y, w4, 16).build(), "Which kind of drops to list, such as dungeon chests or slayers. Left click forward, right click back."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
+        }).bounds(x + (w4 + 4), y, w4, 16).build());
+        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
             sort = SettingsButtonWidget.step(sort, dir);
             rebuildWidgets();
-        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build(), "The order of the list: rarest, most expected, luckiest, unluckiest or by name."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal("Chests: "
-                + LuckConfig.getInstance().getChestOdds().label), (btn, dir) -> {
-            LuckConfig cfg = LuckConfig.getInstance();
-            cfg.setChestOdds(SettingsButtonWidget.step(cfg.getChestOdds(), dir));
-            cfg.save();
-            rebuildWidgets();
-        }).bounds(x + 3 * (w4 + 4), y, w4, 16).build(),
-                "The dungeon chest odds the luck is measured against: with no bonuses, or with S+ score and every bonus at its best."));
+        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build());
         if (parent != null) {
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build(), "Closes this screen and goes back."));
+            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
+                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build());
         }
 
         cardsY = y + 20;
@@ -201,7 +190,7 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         if (selected == null) {
             return null;
         }
-        for (LuckStore.Row r : LuckStore.rows(profileFilter(), LuckConfig.getInstance().getChestOdds(), false)) {
+        for (LuckStore.Row r : LuckStore.rows(profileFilter(), false)) {
             if (r.key().equals(selected)) {
                 return r;
             }
@@ -223,33 +212,33 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         }
         int by = detailY + detailH - 44;
         int half = (detailW - 16 - 4) / 2;
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d",
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(String.format(Locale.US, "Attempts: %,d",
                 calcAttempts)), btn -> {
             calcAttempts = Math.min(100_000_000L, calcAttempts + STEPS[stepIndex]);
             rebuildWidgets();
         }).secondaryPress(btn -> {
             calcAttempts = Math.max(1, calcAttempts - STEPS[stepIndex]);
             rebuildWidgets();
-        }).bounds(detailX + 8, by, half, 16).build(), "How many tries the odds below are worked out for. Left click adds a Step, right click takes one away."));
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d",
+        }).bounds(detailX + 8, by, half, 16).build());
+        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(String.format(Locale.US, "Step: %,d",
                 STEPS[stepIndex])), (btn, dir) -> {
             stepIndex = SettingsButtonWidget.step(stepIndex, dir, STEPS.length);
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by, half, 16).build(), "How much one click on Attempts changes it. Left click forward, right click back."));
+        }).bounds(detailX + 8 + half + 4, by, half, 16).build());
         if (LuckMath.magicFindApplies(r.drop())) {
-            addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
+            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Magic Find: " + calcMf + "%"), btn -> {
                 calcMf = Math.min(LuckConfig.MAX_MAGIC_FIND, calcMf + 10);
                 rebuildWidgets();
             }).secondaryPress(btn -> {
                 calcMf = Math.max(0, calcMf - 10);
                 rebuildWidgets();
-            }).bounds(detailX + 8, by + 20, half, 16).build(), "The Magic Find the odds use for this drop. Left click adds 10, right click takes 10 away."));
+            }).bounds(detailX + 8, by + 20, half, 16).build());
         }
-        addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Use My Stats"), btn -> {
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Use My Stats"), btn -> {
             calcAttempts = Math.max(1, r.attempts());
             calcMf = LuckDetector.magicFind();
             rebuildWidgets();
-        }).bounds(detailX + 8 + half + 4, by + 20, half, 16).build(), "Fills in your own attempts at this drop and your current Magic Find."));
+        }).bounds(detailX + 8 + half + 4, by + 20, half, 16).build());
     }
 
     @Override
@@ -280,28 +269,31 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
 
     private void drawMine(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         List<LuckStore.Row> rows = rows();
-        LuckStore.Summary s = LuckStore.summarize(rows);
-        long attempts = 0;
-        for (long a : LuckStore.attempts(profileFilter()).values()) {
-            attempts += a;
+        String key = rows.size() + "|" + scope + "|" + group + "|" + LuckStore.rowsKey();
+        if (!key.equals(summaryKey)) { // not every frame: the spreads of hundreds of drops
+            summaryKey = key;
+            summary = LuckStore.summarize(rows);
+            attemptsShown = LuckStore.attempts(profileFilter()).values().stream().mapToLong(Long::longValue).sum();
         }
-        int luckPct = (int) Math.round(s.meanPercentile() * 100);
+        LuckStore.Summary s = summary;
+        long attempts = attemptsShown;
+        int luckPct = (int) Math.round(s.luck() * 100);
         drawCards(g, List.of(
                 new Card("Overall Luck", s.drops() == 0 ? "-" : luckPct + "%",
                         s.drops() == 0 ? ProfitPanels.DIM : luckPct >= 50 ? ProfitPanels.GOOD : ProfitPanels.BAD,
-                        s.drops() == 0 ? "nothing tracked yet" : LuckMath.describe(s.meanPercentile())),
+                        s.drops() == 0 ? "nothing tracked yet" : LuckMath.describe(s.luck())),
                 new Card("Drops", s.got() + " / " + LuckMath.expected(s.expected()), ProfitPanels.TEXT,
                         "got / expected over " + s.drops() + " drops"),
                 new Card("Above / Below Odds", s.above() + " / " + s.below(), ProfitPanels.ACCENT,
                         "drops ahead of / behind the odds"),
                 new Card("Attempts", String.format(Locale.US, "%,d", attempts), ProfitPanels.TEXT,
-                        "chests claimed + slayer kills")));
+                        "chests, slayers, mobs, claims")));
 
         ScreenChrome.well(g, listX, listY, listW, listH);
         MenuStyle.text(g, "DROP", listX + 8, listY + 6, MenuStyle.DIM);
         String head = "GOT / EXPECTED";
         MenuStyle.text(g, head, listX + listW - 8 - this.font.width(head), listY + 6, MenuStyle.DIM);
-        int visible = (listH - 22) / ROW_H;
+        int visible = (listH - 34) / ROW_H;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
         int y = listY + 20;
         if (rows.isEmpty()) {
@@ -322,6 +314,10 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
             MenuStyle.text(g, right, listX + listW - 8 - rw, y, color);
             y += ROW_H;
         }
+        int out = LuckStore.chestsLeftOut();
+        String note = "Chest odds: each run's own score (300+ is S+; S and A are the same), no Treasure accessories, Boss Luck or Box shard. "
+                + (out > 0 ? out + " chests left out, run score unknown. " : "") + "Seen chests count from this version on.";
+        MenuStyle.text(g, this.font.plainSubstrByWidth(note, listW - 16), listX + 8, listY + listH - 12, MenuStyle.DIM2);
         if (rows.size() > visible) {
             ScreenChrome.scrollbar(g, listX + listW - 5, listY + 20, listH - 24, scroll * ROW_H,
                     rows.size() * ROW_H, visible * ROW_H);

@@ -121,12 +121,12 @@ public final class LuckShare {
     /** Your summary over every profile of this account. */
     static JsonObject payload() {
         LuckConfig cfg = LuckConfig.getInstance();
-        List<LuckStore.Row> rows = new ArrayList<>(LuckStore.rows(null, cfg.getChestOdds(), false));
+        List<LuckStore.Row> rows = new ArrayList<>(LuckStore.rows(null, false));
         rows.removeIf(r -> r.expected() <= 0);
         LuckStore.Summary s = LuckStore.summarize(rows);
         rows.sort(Comparator.comparingDouble(LuckStore.Row::expected).reversed());
         JsonObject o = new JsonObject();
-        o.addProperty("luck", Math.round(s.meanPercentile() * 1000) / 1000.0);
+        o.addProperty("luck", Math.round(s.luck() * 1000) / 1000.0);
         o.addProperty("drops", s.drops());
         o.addProperty("got", s.got());
         o.addProperty("expected", Math.round(s.expected() * 100) / 100.0);

@@ -38,6 +38,7 @@ public final class RecordCatalog {
         @Override
         public Function<JsonElement, String> arrayKey(String path) {
             if (path.equals("entries")) return JsonMerge.fields("timestamp", "floor", "chest", "profit");
+            if (path.equals("seen")) return JsonMerge.fields("runKey", "chest");
             if (path.equals("resets")) {
                 return e -> e.getAsJsonObject().get("atMs").getAsString() + "|" + e.getAsJsonObject().get("filter");
             }
@@ -47,6 +48,10 @@ public final class RecordCatalog {
         @Override
         public void finish(JsonObject merged) {
             // Claims from several instances interleave: time order, renumbered ("run" is a claim's place in the log).
+            JsonArray seen = sortBy(merged, "seen", "timestamp", false);
+            while (seen != null && seen.size() > 4000) {
+                seen.remove(0); // chests seen are bounded: the oldest go first
+            }
             JsonArray entries = sortBy(merged, "entries", "timestamp", false);
             if (entries != null) {
                 for (int i = 0; i < entries.size(); i++) {
@@ -196,7 +201,7 @@ public final class RecordCatalog {
         @Override
         public JsonMerge.NumberMode number(String path) {
             for (String c : new String[]{"profiles.*.attempts.*", "profiles.*.exp.*", "profiles.*.expMf.*",
-                    "profiles.*.got.*"}) {
+                    "profiles.*.got.*", "profiles.*.mobs.*.*"}) {
                 if (JsonMerge.matches(path, c)) return JsonMerge.NumberMode.COUNTER;
             }
             return JsonMerge.NumberMode.STATE;

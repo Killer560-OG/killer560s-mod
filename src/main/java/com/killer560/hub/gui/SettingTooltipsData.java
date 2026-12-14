@@ -1492,10 +1492,10 @@ final class SettingTooltipsData {
         d.put("mapping", "Dungeon-map research tools that dump the raw pixels of the map you are holding.");
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
-        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck).");
+        d.put("hide old mob kills", "Leaves out mob kills and mob drops counted before the 12-02 fix, which missed about two kills in three and used older odds. Nothing is deleted: turn it off to see them again.");
+        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck and /profit luck). Dungeon chest odds use each run's own score: 300 or more is S+ and gets the S+ bonus, anything lower the base odds (S and A are the same). Treasure accessories, Boss Luck and the Box shard are not counted. A run with no known score is left out and the screen says how many. Chests you see in Croesus count from this version on.");
         d.put("drop chat line", "After a tracked drop, prints how many you got against how many the odds expected.");
         d.put("count dye pickups", "Counts a dye that lands in your inventory with no menu open. An item you dropped and picked back up never counts.");
-        d.put("chest odds", "Dungeon chest odds: the wiki's chance with no bonuses, or with S+ and every chest bonus (Treasure Artifact, Boss Luck).");
         d.put("share my luck", "Sends your overall luck and top drops to mod users in your relay room. Needs Show Me As A Mod User on.");
         d.put("leap order class", "Cycles this player's class override (None, Mage, Tank, Healer, Archer, Berserker). Right click goes back.");
         d.put("secret aura/boss lever range", "How close a boss lever must be to be flicked, in blocks from your eyes to the edge of the lever.");

@@ -17,17 +17,6 @@ public final class LuckConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-luck.json");
 
-    /** Which Dungeon Reward Chest chance the screen uses: the wiki's "No Bonuses" or "S+ Max Bonuses" average. */
-    public enum ChestOdds {
-        BASE("No Bonuses"), MAX("S+ Max Bonuses");
-
-        public final String label;
-
-        ChestOdds(String label) {
-            this.label = label;
-        }
-    }
-
     /** Magic Find for a slayer kill: the last value Hypixel printed on a drop line, or the one typed here. */
     public enum MagicFindMode {
         AUTO("Last Seen"), MANUAL("Manual");
@@ -57,12 +46,13 @@ public final class LuckConfig {
     private boolean enabled = true;
     private boolean announce = true;
     private boolean inventoryDrops = true;
-    private ChestOdds chestOdds = ChestOdds.BASE;
     private MagicFindMode magicFindMode = MagicFindMode.AUTO;
     private int manualMagicFind = 0;
     private MobKills mobKills = MobKills.HIT;
     /** Sends a summary of your luck to the mod users in your relay room. Off until he turns it on (opt-in). */
     private boolean shareMyLuck = false;
+    /** Leaves out the mob kills and drops counted before howlucky-1202, when about two kills in three were missed. */
+    private boolean hideOldMobs = false;
 
     private LuckConfig() {
     }
@@ -82,10 +72,10 @@ public final class LuckConfig {
                 cfg.enabled = ConfigJson.getBool(o, "enabled", true);
                 cfg.announce = ConfigJson.getBool(o, "announce", true);
                 cfg.inventoryDrops = ConfigJson.getBool(o, "inventoryDrops", true);
-                cfg.chestOdds = ConfigJson.getEnum(o, "chestOdds", ChestOdds.class, ChestOdds.BASE);
                 cfg.magicFindMode = ConfigJson.getEnum(o, "magicFindMode", MagicFindMode.class, MagicFindMode.AUTO);
                 cfg.manualMagicFind = clampMf(ConfigJson.getInt(o, "manualMagicFind", 0));
                 cfg.shareMyLuck = ConfigJson.getBool(o, "shareMyLuck", false);
+                cfg.hideOldMobs = ConfigJson.getBool(o, "hideOldMobs", false);
                 cfg.mobKills = ConfigJson.getEnum(o, "mobKills", MobKills.class, MobKills.HIT);
             } catch (Exception e) {
                 ConfigJson.backupBroken(CONFIG_PATH);
@@ -99,10 +89,10 @@ public final class LuckConfig {
         o.addProperty("enabled", enabled);
         o.addProperty("announce", announce);
         o.addProperty("inventoryDrops", inventoryDrops);
-        o.addProperty("chestOdds", chestOdds.name());
         o.addProperty("magicFindMode", magicFindMode.name());
         o.addProperty("manualMagicFind", manualMagicFind);
         o.addProperty("shareMyLuck", shareMyLuck);
+        o.addProperty("hideOldMobs", hideOldMobs);
         o.addProperty("mobKills", mobKills.name());
         ConfigJson.write(CONFIG_PATH, o);
     }
@@ -135,14 +125,6 @@ public final class LuckConfig {
         inventoryDrops = v;
     }
 
-    public ChestOdds getChestOdds() {
-        return chestOdds;
-    }
-
-    public void setChestOdds(ChestOdds v) {
-        chestOdds = v == null ? ChestOdds.BASE : v;
-    }
-
     public MagicFindMode getMagicFindMode() {
         return magicFindMode;
     }
@@ -165,6 +147,14 @@ public final class LuckConfig {
 
     public void setShareMyLuck(boolean v) {
         shareMyLuck = v;
+    }
+
+    public boolean isHideOldMobs() {
+        return hideOldMobs;
+    }
+
+    public void setHideOldMobs(boolean v) {
+        hideOldMobs = v;
     }
 
     public MobKills getMobKills() {

@@ -34,12 +34,35 @@ public final class LuckStore {
         return t;
     });
 
-    /** One profile's counters. */
-    static final class Bucket {
+    /** Attempts per activity, and per drop key the expected drops (plain and with bonuses) and the drops got. */
+    static class Counters {
         final Map<String, Long> attempts = new HashMap<>();
         final Map<String, Double> exp = new HashMap<>();
         final Map<String, Double> expMf = new HashMap<>();
         final Map<String, Long> got = new HashMap<>();
+
+        void read(JsonObject o) {
+            readLongs(o, "attempts", attempts);
+            readDoubles(o, "exp", exp);
+            readDoubles(o, "expMf", expMf);
+            readLongs(o, "got", got);
+        }
+
+        void write(JsonObject o) {
+            o.add("attempts", numbers(attempts));
+            o.add("exp", numbers(exp));
+            o.add("expMf", numbers(expMf));
+            o.add("got", numbers(got));
+        }
+    }
+
+    /**
+     * One profile's counters. Its own maps hold everything but mobs, and the mobs counted before howlucky-1202 (which missed
+     * about two kills in three, on older odds): those stay as they were, and {@link LuckConfig#isHideOldMobs} leaves them out.
+     */
+    static final class Bucket extends Counters {
+        /** Mob kills and drops since howlucky-1202. */
+        final Counters mobs = new Counters();
         /** Slayer level per boss ("revenant" -> 7), read from Hypixel's "Zombie Slayer LVL 7" line after a kill. */
         final Map<String, Long> levels = new HashMap<>();
         /** RNG Meter per meter key ("slayer:revenant"): the selected drop, stored meter XP and the XP it needs. */
@@ -59,6 +82,8 @@ public final class LuckStore {
 
     private static final Map<String, Bucket> PROFILES = new LinkedHashMap<>();
     private static final List<LogEntry> LOG = new ArrayList<>();
+    /** The last Magic Find printed on a drop line per activity, and under "" the last of all (pets add their own bonus). */
+    private static final Map<String, Integer> SEEN_MF = new HashMap<>();
     private static boolean loaded;
     private static int revision;
 
@@ -70,16 +95,17 @@ public final class LuckStore {
         revision++;
         PROFILES.clear();
         LOG.clear();
+        SEEN_MF.clear();
         JsonObject root = SharedRecords.load(file());
         if (root.has("profiles") && root.get("profiles").isJsonObject()) {
             JsonObject ps = root.getAsJsonObject("profiles");
             for (String p : ps.keySet()) {
                 JsonObject o = ps.getAsJsonObject(p);
                 Bucket b = new Bucket();
-                readLongs(o, "attempts", b.attempts);
-                readDoubles(o, "exp", b.exp);
-                readDoubles(o, "expMf", b.expMf);
-                readLongs(o, "got", b.got);
+                b.read(o);
+                if (o.has("mobs") && o.get("mobs").isJsonObject()) {
+                    b.mobs.read(o.getAsJsonObject("mobs"));
+                }
                 readLongs(o, "levels", b.levels);
                 if (o.has("meters") && o.get("meters").isJsonObject()) {
                     JsonObject ms = o.getAsJsonObject("meters");
@@ -106,7 +132,22 @@ public final class LuckStore {
                     // a hand-edited entry; the counters still hold its drop
                 }
             }
+            LOG.forEach(LuckStore::seeMagicFind);
         }
+    }
+
+    private static void seeMagicFind(LogEntry l) {
+        if (l.magicFind() > 0 && "chat".equals(l.source()) && !l.drop().endsWith(" Pet")) {
+            int bar = l.drop().lastIndexOf('|');
+            SEEN_MF.put(bar > 0 ? l.drop().substring(0, bar) : "", l.magicFind());
+            SEEN_MF.put("", l.magicFind());
+        }
+    }
+
+    /** The last Magic Find a drop line of {@code activity} showed ("" = any), 0 for none. */
+    static synchronized int seenMagicFind(String activity) {
+        ensure();
+        return SEEN_MF.getOrDefault(activity, 0);
     }
 
     private static SharedFile file() {
@@ -131,7 +172,7 @@ public final class LuckStore {
     /** One attempt at {@code activity}: adds every unlocked table drop's chance, plain to "exp" and with {@code bonus} to "expMf". A drop above his slayer level adds nothing. */
     public static synchronized void attempt(String activity, LuckMath.Bonus bonus) {
         ensure();
-        Bucket b = bucket(ProfitScope.currentSkyblockProfile());
+        Counters b = counters(ProfitScope.currentSkyblockProfile(), activity);
         b.attempts.merge(activity, 1L, Long::sum);
         for (DropTable.Drop d : DropTable.get().ofActivity(activity)) {
             if (!d.tracked() || !LuckMath.unlocked(d, bonus)) {
@@ -180,10 +221,35 @@ public final class LuckStore {
     public static synchronized void drop(String key, int amount, String source, int magicFind) {
         ensure();
         String profile = ProfitScope.currentSkyblockProfile();
-        bucket(profile).got.merge(key, 1L, Long::sum);
-        LOG.add(new LogEntry(System.currentTimeMillis(), key, Math.max(1, amount), source, magicFind, profile));
+        counters(profile, key).got.merge(key, 1L, Long::sum);
+        LogEntry entry = new LogEntry(System.currentTimeMillis(), key, Math.max(1, amount), source, magicFind, profile);
+        LOG.add(entry);
+        seeMagicFind(entry);
         revision++;
         saveAsync();
+    }
+
+    /** Where an attempt or drop of {@code key} (an activity or a drop key) is counted. */
+    private static Counters counters(String profile, String key) {
+        Bucket b = bucket(profile);
+        return key.startsWith("mob:") ? b.mobs : b;
+    }
+
+    /** The counters that show for {@code key}: the old mob numbers only while they are not hidden. */
+    private static List<Counters> shown(Bucket b, String key) {
+        return !key.startsWith("mob:") ? List.of(b) : LuckConfig.getInstance().isHideOldMobs() ? List.of(b.mobs)
+                : List.of(b, b.mobs);
+    }
+
+    /** Adds each entry of {@code from} that shows ({@code old} = a bucket's own maps, whose mobs can be hidden). */
+    private static <N> void addShown(Map<String, N> from, boolean old, Map<String, N> into,
+                                     java.util.function.BinaryOperator<N> sum) {
+        boolean hide = old && LuckConfig.getInstance().isHideOldMobs();
+        from.forEach((k, v) -> {
+            if (!hide || !k.startsWith("mob:")) {
+                into.merge(k, v, sum);
+            }
+        });
     }
 
     private static Bucket bucket(String profile) {
@@ -216,23 +282,28 @@ public final class LuckStore {
     public record Row(String key, String name, String activity, long attempts, double expected, double expectedBase,
                       long got, DropTable.Drop drop) {
         public double percentile() {
-            return LuckMath.percentile(got, expected);
+            return spread().percentile();
+        }
+
+        LuckMath.Spread spread() {
+            return LuckMath.spread(got, expected, attempts);
         }
     }
 
-    /** Totals over every row with something expected. */
-    public record Summary(int drops, double expected, long got, double meanPercentile, int above, int below) {
+    /** Totals over every row with something expected; {@code luck} is {@link LuckMath#overall}. */
+    public record Summary(int drops, double expected, long got, double luck, int above, int below) {
     }
 
-    /** Every drop with an attempt or a drop, for {@code profile} (null = every profile). Expected uses each slayer kill's Magic Find unless {@code plainOdds}, and the chest chance {@code chestOdds} names. */
-    public static synchronized List<Row> rows(String profile, LuckConfig.ChestOdds chestOdds, boolean plainOdds) {
+    /** Every drop with an attempt or a drop, for {@code profile} (null = every profile). Expected uses each slayer kill's Magic Find unless {@code plainOdds}. */
+    public static synchronized List<Row> rows(String profile, boolean plainOdds) {
         ensure();
-        String cacheKey = profile + "|" + chestOdds + "|" + plainOdds + "|" + revision + "|" + CroesusProfitLog.revision()
+        String cacheKey = profile + "|" + plainOdds + "|" + revision + "|"
+                + LuckConfig.getInstance().isHideOldMobs() + "|" + CroesusProfitLog.revision()
                 + "|" + ProfitScope.currentAccountId();
         if (cacheKey.equals(cachedKey)) {
             return cachedRows;
         }
-        cachedRows = List.copyOf(computeRows(profile, chestOdds, plainOdds));
+        cachedRows = List.copyOf(computeRows(profile, plainOdds));
         cachedKey = cacheKey;
         return cachedRows;
     }
@@ -240,10 +311,15 @@ public final class LuckStore {
     private static String cachedKey;
     private static List<Row> cachedRows = List.of();
 
+    /** Changes whenever the last {@link #rows} answer did. */
+    static synchronized String rowsKey() {
+        return cachedKey;
+    }
+
     /** One drop's row as {@link #rows} would give it, without rebuilding every row (all Croesus claims) on the client thread. A chest key still goes through rows. */
-    public static synchronized Row row(String profile, String key, LuckConfig.ChestOdds chestOdds, boolean plainOdds) {
+    public static synchronized Row row(String profile, String key, boolean plainOdds) {
         if (key.startsWith("chest:")) {
-            for (Row r : rows(profile, chestOdds, plainOdds)) {
+            for (Row r : rows(profile, plainOdds)) {
                 if (r.key().equals(key)) {
                     return r;
                 }
@@ -261,11 +337,12 @@ public final class LuckStore {
             if (profile != null && !profile.equals(e.getKey())) {
                 continue;
             }
-            Bucket b = e.getValue();
-            attempts += b.attempts.getOrDefault(activity, 0L);
-            got += b.got.getOrDefault(key, 0L);
-            expBase += b.exp.getOrDefault(key, 0.0);
-            exp += (plainOdds ? b.exp : b.expMf).getOrDefault(key, 0.0);
+            for (Counters b : shown(e.getValue(), key)) {
+                attempts += b.attempts.getOrDefault(activity, 0L);
+                got += b.got.getOrDefault(key, 0L);
+                expBase += b.exp.getOrDefault(key, 0.0);
+                exp += (plainOdds ? b.exp : b.expMf).getOrDefault(key, 0.0);
+            }
         }
         if (got == 0 && exp == 0) {
             return null;
@@ -275,7 +352,7 @@ public final class LuckStore {
         return new Row(key, name, activity, attempts, exp, expBase, got, d);
     }
 
-    private static List<Row> computeRows(String profile, LuckConfig.ChestOdds chestOdds, boolean plainOdds) {
+    private static List<Row> computeRows(String profile, boolean plainOdds) {
         DropTable table = DropTable.get();
         Map<String, Long> attempts = new HashMap<>();
         Map<String, Double> exp = new HashMap<>();
@@ -285,13 +362,15 @@ public final class LuckStore {
             if (profile != null && !profile.equals(e.getKey())) {
                 continue;
             }
-            Bucket b = e.getValue();
-            b.attempts.forEach((k, v) -> attempts.merge(k, v, Long::sum));
-            b.exp.forEach((k, v) -> expBase.merge(k, v, Double::sum));
-            (plainOdds ? b.exp : b.expMf).forEach((k, v) -> exp.merge(k, v, Double::sum));
-            b.got.forEach((k, v) -> got.merge(k, v, Long::sum));
+            for (Counters b : List.of(e.getValue(), e.getValue().mobs)) {
+                boolean old = b == e.getValue();
+                addShown(b.attempts, old, attempts, Long::sum);
+                addShown(b.exp, old, expBase, Double::sum);
+                addShown(plainOdds ? b.exp : b.expMf, old, exp, Double::sum);
+                addShown(b.got, old, got, Long::sum);
+            }
         }
-        addChests(profile, chestOdds, attempts, exp, expBase, got);
+        addChests(profile, attempts, exp, expBase, got);
 
         TreeSet<String> keys = new TreeSet<>(exp.keySet());
         keys.addAll(got.keySet());
@@ -313,19 +392,32 @@ public final class LuckStore {
         Map<String, Long> out = new HashMap<>();
         for (Map.Entry<String, Bucket> e : PROFILES.entrySet()) {
             if (profile == null || profile.equals(e.getKey())) {
-                e.getValue().attempts.forEach((k, v) -> out.merge(k, v, Long::sum));
+                addShown(e.getValue().attempts, true, out, Long::sum);
+                addShown(e.getValue().mobs.attempts, false, out, Long::sum);
             }
         }
-        addChests(profile, LuckConfig.ChestOdds.BASE, out, new HashMap<>(), new HashMap<>(), new HashMap<>());
+        addChests(profile, out, new HashMap<>(), new HashMap<>(), new HashMap<>());
         return out;
     }
 
-    private static void addChests(String profile, LuckConfig.ChestOdds odds, Map<String, Long> attempts,
+    /** Chests the last rows answer left out of the odds because their run's score is not known. */
+    private static int chestsLeftOut;
+
+    public static synchronized int chestsLeftOut() {
+        return chestsLeftOut;
+    }
+
+    private static void addChests(String profile, Map<String, Long> attempts,
                                   Map<String, Double> exp, Map<String, Double> expBase, Map<String, Long> got) {
         DropTable table = DropTable.get();
         String id = ProfitScope.currentAccountId();
-        for (CroesusProfitLog.Claim c : CroesusProfitLog.allClaims()) {
+        chestsLeftOut = 0;
+        for (CroesusProfitLog.Chest c : CroesusProfitLog.luckChests()) {
             if (!c.key().matchesAccount(id) || (profile != null && !profile.equals(c.key().profile()))) {
+                continue;
+            }
+            if (c.score() < 0) {
+                chestsLeftOut++; // no run score known: neither an attempt nor a drop, never a guess
                 continue;
             }
             String floor = "Unknown".equals(c.floor()) ? inferFloor(table, c) : c.floor();
@@ -336,24 +428,28 @@ public final class LuckStore {
                     // Floor not known: one attempt at "chest:Unknown:<chest>" (no table, no expectation), its items as drops.
                     attempts.merge(activity, 1L, Long::sum);
                     for (CroesusProfitLog.LoggedItem item : c.items()) {
-                        if (!table.named(item.name()).isEmpty()) {
-                            got.merge(activity + "|" + item.name(), 1L, Long::sum);
+                        String name = table.claimName(item.name(), item.id());
+                        if (!table.named(name).isEmpty()) {
+                            got.merge(activity + "|" + name, 1L, Long::sum);
                         }
                     }
                 }
                 continue; // otherwise a chest the table has no page for
             }
             attempts.merge(activity, 1L, Long::sum);
+            double sPlus = table.sPlusShare(activity);
             for (DropTable.Drop d : drops) {
                 double base = d.chance();
-                double used = odds == LuckConfig.ChestOdds.MAX && !Double.isNaN(d.chanceMax()) ? d.chanceMax() : base;
+                // The run's own score: 300+ earns the S+ quality factor, below it the base; accessories and Boss Luck are not assumed.
+                double used = c.score() >= DropTable.S_PLUS_SCORE && !Double.isNaN(d.chanceMax())
+                        ? base + sPlus * (d.chanceMax() - base) : base;
                 if (!Double.isNaN(base)) {
                     exp.merge(d.key(), used, Double::sum);
                     expBase.merge(d.key(), base, Double::sum);
                 }
             }
             for (CroesusProfitLog.LoggedItem item : c.items()) {
-                DropTable.Drop d = table.find(activity, item.name());
+                DropTable.Drop d = table.find(activity, table.claimName(item.name(), item.id()));
                 if (d != null) {
                     got.merge(d.key(), 1L, Long::sum);
                 }
@@ -362,12 +458,12 @@ public final class LuckStore {
     }
 
     /** The floor of a claim logged as "Unknown", told by its items: the one floor whose table holds every claimed item; "Unknown" when none or several fit. */
-    static String inferFloor(DropTable table, CroesusProfitLog.Claim c) {
+    static String inferFloor(DropTable table, CroesusProfitLog.Chest c) {
         java.util.Set<String> fits = null;
         String suffix = ":" + c.chest();
         for (CroesusProfitLog.LoggedItem item : c.items()) {
             java.util.Set<String> floors = new TreeSet<>();
-            for (DropTable.Drop d : table.named(item.name())) {
+            for (DropTable.Drop d : table.named(table.claimName(item.name(), item.id()))) {
                 String a = d.activity();
                 if (a.startsWith("chest:") && a.endsWith(suffix)) {
                     floors.add(a.substring(6, a.length() - suffix.length()));
@@ -386,13 +482,27 @@ public final class LuckStore {
     }
 
     /** The screen's headline over {@code rows}: only rows with something expected count. */
-    public static Summary summarize(List<Row> rows) {
+    public static synchronized Summary summarize(List<Row> rows) {
+        if (rows != cachedRows) {
+            return computeSummary(rows);
+        }
+        if (summaryOf != rows) { // the Profit Tracker card asks every frame
+            cachedSummary = computeSummary(rows);
+            summaryOf = rows;
+        }
+        return cachedSummary;
+    }
+
+    private static List<Row> summaryOf;
+    private static Summary cachedSummary;
+
+    private static Summary computeSummary(List<Row> rows) {
         int n = 0;
         int above = 0;
         int below = 0;
         double exp = 0;
         long got = 0;
-        double pSum = 0;
+        List<LuckMath.Spread> spreads = new ArrayList<>();
         for (Row r : rows) {
             if (r.expected() <= 0) {
                 continue;
@@ -400,15 +510,14 @@ public final class LuckStore {
             n++;
             exp += r.expected();
             got += r.got();
-            double p = r.percentile();
-            pSum += p;
+            spreads.add(r.spread());
             if (r.got() > r.expected()) {
                 above++;
             } else if (r.got() < r.expected()) {
                 below++;
             }
         }
-        return new Summary(n, exp, got, n == 0 ? 0.5 : pSum / n, above, below);
+        return new Summary(n, exp, got, LuckMath.overall(spreads), above, below);
     }
 
     private static void saveAsync() {
@@ -428,10 +537,10 @@ public final class LuckStore {
         for (Map.Entry<String, Bucket> e : PROFILES.entrySet()) {
             JsonObject o = new JsonObject();
             Bucket b = e.getValue();
-            o.add("attempts", numbers(b.attempts));
-            o.add("exp", numbers(b.exp));
-            o.add("expMf", numbers(b.expMf));
-            o.add("got", numbers(b.got));
+            b.write(o);
+            JsonObject mobs = new JsonObject();
+            b.mobs.write(mobs);
+            o.add("mobs", mobs);
             o.add("levels", numbers(b.levels));
             JsonObject ms = new JsonObject();
             b.meters.forEach((k, m) -> {
