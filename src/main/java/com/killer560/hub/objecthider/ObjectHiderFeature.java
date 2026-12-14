@@ -471,13 +471,14 @@ public final class ObjectHiderFeature {
     private static long phaseTick = Long.MIN_VALUE;
     private static boolean phaseHides;
 
-    /** The F7/M7 boss is in a phase the player chose; decided once per game tick, not per entity. */
+    /** The run is in a phase the player chose; decided once per game tick, not per entity. */
     private static boolean inChosenPhase(ObjectHiderConfig cfg, Minecraft client) {
         long now = client.level == null ? 0 : client.level.getGameTime();
         if (now != phaseTick) {
             phaseTick = now;
             int p = Floor7Tracker.getPhase().ordinal(); // UNKNOWN 0, P1..P5 1..5
-            phaseHides = p > 0 && cfg.isHidePlayersPhase(p);
+            phaseHides = p > 0 ? cfg.isHidePlayersPhase(p)
+                    : cfg.isHidePlayersClear() && DungeonState.isInDungeon() && !DungeonModel.isInBoss();
             if (phaseHides && p == 3) { // P3: only in the chosen sections S1..S4 (the core, S5, follows P3 itself)
                 int s = com.killer560.hub.fastleap.Floor7Tracker.currentSectionNumber();
                 phaseHides = s < 1 || s > 4 || cfg.isHidePlayersSection(s);

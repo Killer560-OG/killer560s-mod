@@ -44,6 +44,8 @@ public class HidePlayersTab extends BaseTab {
             ObjectHiderTab.toggle(widgets, contentX + 12, contentWidth - 12, y, cfg, requestRebuild,
                     "Only In Chosen Phases", cfg::isHidePlayersPhases, cfg::setHidePlayersPhases);
             if (cfg.isHidePlayersPhases() || isSearchScan()) {
+                ObjectHiderTab.toggle(widgets, contentX + 24, contentWidth - 24, y, cfg, requestRebuild,
+                        "Clear", cfg::isHidePlayersClear, cfg::setHidePlayersClear);
                 for (int phase = 1; phase <= 5; phase++) {
                     int p = phase;
                     ObjectHiderTab.toggle(widgets, contentX + 24, contentWidth - 24, y, cfg, requestRebuild,

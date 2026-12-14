@@ -1960,7 +1960,7 @@ final class SettingTooltipsData {
         d.put("hide players/distance", "Only hides players within this many blocks of you. Right end = no limit.");
         d.put("hide players/dungeon only", "Only hides players while you are in a dungeon.");
         d.put("hide players/boss only", "Only hides players during a boss fight.");
-        d.put("hide players/only in chosen phases", "Only hides players during the boss phases you pick below (Floor 7 and Master 7). With none picked, nothing is hidden.");
+        d.put("hide players/only in chosen phases", "Only hides players during the clear or the Floor 7 and Master 7 boss phases you pick below. With none picked, nothing is hidden.");
         d.put("hide players/phase 1", "Hides players during Phase 1 (Maxor).");
         d.put("hide players/phase 2", "Hides players during Phase 2 (Storm).");
         d.put("hide players/phase 3", "Hides players during Phase 3 (Goldor).");

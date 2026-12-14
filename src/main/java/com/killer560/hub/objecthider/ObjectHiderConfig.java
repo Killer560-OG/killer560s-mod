@@ -98,6 +98,7 @@ public final class ObjectHiderConfig {
     private boolean hidePlayersDungeonOnly = false;
     private boolean hidePlayersBossOnly = false;
     private boolean hidePlayersPhases = false;
+    private boolean hidePlayersClear = false;
     /** Chosen boss phases P1..P5 (index 0..4) for {@link #hidePlayersPhases}. */
     private final boolean[] hidePlayersPhase = new boolean[5];
     /** Chosen P3 sections S1..S4 (index 0..3), used while P3 is chosen; default on so P3 alone hides in all four. */
@@ -170,6 +171,7 @@ public final class ObjectHiderConfig {
             .add("hidePlayersDungeonOnly", false, c -> c.hidePlayersDungeonOnly, (c, v) -> c.hidePlayersDungeonOnly = v)
             .add("hidePlayersBossOnly", false, c -> c.hidePlayersBossOnly, (c, v) -> c.hidePlayersBossOnly = v)
             .add("hidePlayersPhases", false, c -> c.hidePlayersPhases, (c, v) -> c.hidePlayersPhases = v)
+            .add("hidePlayersClear", false, c -> c.hidePlayersClear, (c, v) -> c.hidePlayersClear = v)
             .add("hidePlayersP1", false, c -> c.hidePlayersPhase[0], (c, v) -> c.hidePlayersPhase[0] = v)
             .add("hidePlayersP2", false, c -> c.hidePlayersPhase[1], (c, v) -> c.hidePlayersPhase[1] = v)
             .add("hidePlayersP3", false, c -> c.hidePlayersPhase[2], (c, v) -> c.hidePlayersPhase[2] = v)
@@ -500,10 +502,15 @@ public final class ObjectHiderConfig {
 
     public void setHidePlayersBossOnly(boolean v) { hidePlayersBossOnly = v; }
 
-    /** "Only In Chosen Phases": hide players only while the F7/M7 boss is in one of the chosen phases. */
+    /** "Only In Chosen Phases": hide players only while the run is in a chosen phase (the clear, or an F7/M7 boss phase). */
     public boolean isHidePlayersPhases() { return hidePlayersPhases; }
 
     public void setHidePlayersPhases(boolean v) { hidePlayersPhases = v; }
+
+    /** The clear: in a dungeon, before the boss room. */
+    public boolean isHidePlayersClear() { return hidePlayersClear; }
+
+    public void setHidePlayersClear(boolean v) { hidePlayersClear = v; }
 
     /** @param phase 1..5 */
     public boolean isHidePlayersPhase(int phase) { return hidePlayersPhase[phase - 1]; }

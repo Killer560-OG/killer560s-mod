@@ -71,6 +71,7 @@ final class SettingTooltipsAudit {
             {"hide armor/helmet", "Hides the helmet layer on the chosen players."},
             {"hide armor/leggings", "Hides the leggings layer on the chosen players."},
             {"hide armor/hide on", "Whose armor is hidden: Self, Other Players or Everyone."},
+            {"hide players/clear", "Hides other players during the dungeon clear, before the boss room (blood rush and blood camp included)."},
             {"hide players/p1 (maxor)", "Hides other players while you are in this boss phase."},
             {"hide players/p2 (storm)", "Hides other players while you are in this boss phase."},
             {"hide players/p3 (goldor)", "Hides other players while you are in this boss phase."},
