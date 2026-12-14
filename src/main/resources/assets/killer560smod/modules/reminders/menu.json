@@ -1,10 +1,24 @@
 {
  "blurbs": {
-  "RemindersTab": "/remind 10m and a note."
+  "RemindersTab": "/remind opens a menu to set and edit reminders."
  },
  "tooltips": {
-  "reminders": "/remind <time> <note> shows the note in chat, and as a title and with a ping when the time is up if those are on. Kept between sessions.",
+  "reminders": "/remind opens the Reminders menu: set a note for a time from now or a clock time, see the time left on each and edit or delete them. When one is due it shows in chat, and as a title and with a ping if those are on. Kept between sessions.",
   "reminders/reminder sound": "Plays a ping when a reminder is due.",
-  "reminders/reminder title": "Shows the note as a title when it is due."
+  "reminders/reminder title": "Shows the note as a title when it is due.",
+  "reminders/open reminders": "Opens the Reminders menu, the same as /remind.",
+  "reminders/reminders hud": "A movable HUD listing your reminders with the time left. Hidden when there is nothing to show; move it in the HUD editor.",
+  "reminders/hud shows": "All lists every reminder on the HUD; Selected only the ones with HUD on in the Reminders menu.",
+  "reminders menu/back": "Closes the Reminders menu.",
+  "reminders menu/note": "What the reminder says when it is due (up to 200 characters). Left empty, it says Reminder.",
+  "reminders menu/when": "In: the box takes a time from now (10m, 1h30m, 2d). At: the box takes a clock time (7:30 PM); the next time the clock reads it, today or tomorrow.",
+  "reminders menu/time": "The time from now (10m, 1h30m, 45s, 2d, up to 7 days) or, with When: At, a clock time (7:30 PM, 7pm or 19:30). Enter adds it.",
+  "reminders menu/add": "Adds the reminder (at most 20).",
+  "reminders menu/save": "Saves the changes to the reminder you are editing.",
+  "reminders menu/cancel": "Stops editing without changing the reminder.",
+  "reminders menu/hud": "Shows this reminder on the Reminders HUD while HUD Shows is Selected.",
+  "reminders menu/edit": "Loads this reminder into the form above to change its note or time; Save keeps the change.",
+  "reminders menu/delete": "Deletes this reminder.",
+  "reminders menu/clear all": "Deletes every reminder."
  }
 }

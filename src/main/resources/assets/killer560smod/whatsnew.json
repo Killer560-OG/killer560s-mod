@@ -26,7 +26,8 @@
      "Pack Disabler draws over 100 more items that came onto the resource pack with no older look (the new fishing bait, bait boxes, hooks and dolphin charms, wolf slayer drops, Golemforge engines, andesite chunks and blueprint scraps, and new talismans) with new original textures; pocket lightning rods are lightning rods by oxidation stage and starred slayer items look like the item they came from.",
      "Dungeon Map Mini Boss is now a setting on the Dungeon Map card (it was on Blood Rush Helper) and works with the helper off.",
      "Etherwarp Waypoints: new Set option with a built-in Default set of etherwarp spots for each room, and you can import your own waypoint exports from a file or the clipboard without losing what you saved.",
-     "Runebook Rarity Alert only alerts when the Runebook becomes Legendary."
+     "Runebook Rarity Alert only alerts when the Runebook becomes Legendary.",
+     "/remind now opens a Reminders menu: add a note for a time from now or a clock time (7:30 PM), see each reminder's time left counting down, and edit, delete or clear them; it is also on the Reminders card as Open Reminders. A new Reminders HUD (off by default) lists every reminder or only the ones you mark Show on HUD."
     ]
    }
   ]

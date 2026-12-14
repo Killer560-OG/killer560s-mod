@@ -23,7 +23,7 @@ public abstract class BaseTab {
     }
 
     /** A switch row's label: {@code "<label>: §aON"} or {@code "<label>: §cOFF"}. */
-    protected static Component onOff(String label, boolean on) {
+    public static Component onOff(String label, boolean on) {
         return Component.literal(label + ": " + (on ? "§aON" : "§cOFF"));
     }
 

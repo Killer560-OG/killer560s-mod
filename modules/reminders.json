@@ -11,7 +11,9 @@
       "gui/tab/RemindersTab",
       "qol/RemindersConfig",
       "qol/RemindersFeature",
-      "qol/RemindersModule"
+      "qol/RemindersHud",
+      "qol/RemindersModule",
+      "qol/RemindersScreen"
     ]
   },
   "assets": [

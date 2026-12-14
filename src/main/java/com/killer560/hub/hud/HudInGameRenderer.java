@@ -39,7 +39,7 @@ public final class HudInGameRenderer {
             "collection_tracker",
             "room_name",
             "blood_rush_splits",
-            "qol_pickup_log");
+            "qol_pickup_log", "reminders");
 
     /** Elements that make sense off SkyBlock (clock, music, performance, position, chat channel, armor, pickups); every other element in this layer draws only on SkyBlock / p3sim. */
     private static final Set<String> ANYWHERE_IDS = Set.of("real_time", "spotify_hud", "lag_display", "advanced_position",

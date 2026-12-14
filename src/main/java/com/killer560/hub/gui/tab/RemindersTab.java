@@ -1,10 +1,12 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.qol.RemindersConfig;
+import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.qol.RemindersFeature;
+import com.killer560.hub.qol.RemindersScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -31,9 +33,16 @@ public class RemindersTab extends BaseTab {
         w.add(onOffButton("Reminder Sound", cfg::isSound, cfg::setSound, cfg::save, null,
                 contentX + half + 4, y, half, 18));
         y += 22;
-        w.add(new StringWidget(contentX, y, contentWidth, 12,
-                Component.literal("§7/remind <time> <note> (10m, 1h30m, 2d), /remind list, /remind clear"),
-                Minecraft.getInstance().font));
+        w.add(SettingsButtonWidget.builder(Component.literal("Open Reminders"), b -> {
+            Minecraft client = Minecraft.getInstance();
+            McCompat.setScreen(client, new RemindersScreen(McCompat.screen(client)));
+        }).bounds(contentX, y, contentWidth, 18).build());
+        y += 22;
+        w.add(onOffButton("Reminders HUD", cfg::isHud, cfg::setHud, cfg::save, requestRebuild, contentX, y, half, 18));
+        if (cfg.isHud() || isSearchScan()) {
+            w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("HUD Shows: " + cfg.getHudShows().label),
+                    cfg::getHudShows, cfg::setHudShows, cfg::save).bounds(contentX + half + 4, y, half, 18).build());
+        }
         return w;
     }
 }

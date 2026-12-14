@@ -1,5 +1,7 @@
 package com.killer560.hub.qol;
 
+import com.killer560.hub.compat.McCompat;
+import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.util.FeatureBits;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
@@ -9,8 +11,14 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.sounds.SoundEvents;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -18,16 +26,18 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Reminders : {@code /remind <time> <note>} - "10m Check the forge", "1h30m Cookie" - shows the note
- * as a title, in chat and with a ping once the time is up. Reminders are kept between sessions in their own file, so one
- * due while the game was closed goes off the first time you are in a world again. {@code /remind list} shows them,
- * {@code /remind remove <n>} and {@code /remind clear} take them away. At most 20; times up to 7 days.
+ * Reminders: {@code /remind} opens {@link RemindersScreen}, where a note is set for a time from now ("10m", "1h30m", "2d")
+ * or a clock time ("7:30 PM"), and the list is edited. When one is due the note shows in chat, and as a title and with a
+ * ping if those are on; {@link RemindersHud} lists them with the time left. Kept between sessions in their own file, so
+ * one due while the game was closed goes off the first time you are in a world again. At most 20; times up to 7 days.
  */
 public final class RemindersFeature {
 
     private static final String FEATURE = "Reminders";
     static final Pattern TIME = Pattern.compile("^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$");
+    static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$");
     static final long MAX_MS = 7L * 24 * 3600 * 1000;
+    private static final DateTimeFormatter CLOCK_OUT = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private static int fired;
     private static String lastFired;
@@ -38,19 +48,28 @@ public final class RemindersFeature {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-                ClientCommands.literal("remind")
-                        .executes(c -> command(""))
-                        .then(ClientCommands.argument("args", StringArgumentType.greedyString())
-                                .suggests((c, b) -> {
-                                    for (String s : new String[]{"list", "clear", "remove", "10m", "1h"}) {
-                                        b.suggest(s);
-                                    }
-                                    return b.buildFuture();
-                                })
-                                .executes(c -> command(StringArgumentType.getString(c, "args"))))));
+                ClientCommands.literal("remind").executes(c -> openCommand(""))
+                        .then(ClientCommands.argument("typed", StringArgumentType.greedyString())
+                                .executes(c -> openCommand(StringArgumentType.getString(c, "typed"))))));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RemindersFeature.tick",
                 FeatureBits.register("Reminders tick", () -> RemindersConfig.getInstance().isEnabled()),
                 RemindersFeature::tick));
+        HudElementRegistry.register(new RemindersHud());
+    }
+
+    /** Opens the menu; anything typed after /remind ("10m Check the forge") only fills its form. */
+    private static int openCommand(String typed) {
+        if (!RemindersConfig.getInstance().isEnabled()) {
+            ServerCommands.toServer(typed.isEmpty() ? "remind" : "remind " + typed);
+            return 1;
+        }
+        Minecraft client = Minecraft.getInstance();
+        // Next tick: the chat screen that sent the command closes itself after it returns.
+        client.execute(() -> {
+            Screen open = McCompat.screen(client);
+            McCompat.setScreen(client, new RemindersScreen(open instanceof ChatScreen ? null : open, typed));
+        });
+        return 1;
     }
 
     /** Milliseconds for "1h30m", "45s", "2d"; -1 when it is not a time or is 0 or over 7 days. */
@@ -58,7 +77,7 @@ public final class RemindersFeature {
         if (s == null || s.isEmpty() || s.length() > 16) {
             return -1;
         }
-        Matcher m = TIME.matcher(s.toLowerCase(Locale.ROOT));
+        Matcher m = TIME.matcher(s.toLowerCase(Locale.ROOT).replace(" ", ""));
         if (!m.matches()) {
             return -1;
         }
@@ -72,87 +91,117 @@ public final class RemindersFeature {
         return ms <= 0 || ms > MAX_MS ? -1 : ms;
     }
 
-    static int command(String args) {
-        RemindersConfig cfg = RemindersConfig.getInstance();
-        if (!cfg.isEnabled()) {
-            ServerCommands.toServer(args.isEmpty() ? "remind" : "remind " + args);
-            return 1;
+    /**
+     * The next time the clock reads {@code s} ("7:30 PM", "7pm", "19:30"), as epoch ms after {@code now}, or -1. An hour
+     * 1-12 with no AM/PM is whichever of the two comes first.
+     */
+    static long parseClock(String s, long now) {
+        if (s == null || s.length() > 12) {
+            return -1;
         }
-        String a = args.trim();
-        String lower = a.toLowerCase(Locale.ROOT);
-        if (a.isEmpty()) {
-            ModChat.send(FEATURE, ModChat.text("Usage: "), ModChat.value("/remind <time> <note>"),
-                    ModChat.dim(" (10m, 1h30m, 2d), /remind list, /remind remove <n>, /remind clear"));
-            return 1;
+        Matcher m = CLOCK.matcher(s.toLowerCase(Locale.ROOT).replace(" ", "").replace(".", ""));
+        if (!m.matches()) {
+            return -1;
         }
-        if (lower.equals("list")) {
-            list(cfg);
-            return 1;
+        int h = Integer.parseInt(m.group(1));
+        int min = m.group(2) == null ? 0 : Integer.parseInt(m.group(2));
+        String ap = m.group(3);
+        if (min > 59 || h > 23 || (ap != null && (h < 1 || h > 12))) {
+            return -1;
         }
-        if (lower.equals("clear")) {
-            int n = cfg.reminders().size();
-            cfg.reminders().clear();
-            cfg.saveList();
-            ModChat.send(FEATURE, ModChat.text("Cleared " + n + " reminder" + (n == 1 ? "" : "s") + "."));
-            return 1;
+        if (ap != null) {
+            return nextAt(h % 12 + (ap.startsWith("p") ? 12 : 0), min, now);
         }
-        if (lower.startsWith("remove")) {
-            String num = a.substring(6).trim();
-            int i;
-            try {
-                i = Integer.parseInt(num);
-            } catch (NumberFormatException e) {
-                i = -1;
-            }
-            if (i < 1 || i > cfg.reminders().size()) {
-                ModChat.send(FEATURE, ModChat.bad("No reminder " + num + "."), ModChat.dim(" /remind list numbers them."));
-                return 1;
-            }
-            RemindersConfig.Reminder r = cfg.reminders().remove(i - 1);
-            cfg.saveList();
-            ModChat.send(FEATURE, ModChat.text("Removed "), ModChat.value(r.text()));
-            return 1;
+        if (h == 0 || h > 12) {
+            return nextAt(h, min, now);
         }
-        int space = a.indexOf(' ');
-        String time = space < 0 ? a : a.substring(0, space);
-        String text = space < 0 ? "" : a.substring(space + 1).trim();
-        long ms = parseTime(time);
-        if (ms < 0) {
-            ModChat.send(FEATURE, ModChat.bad("\"" + (time.length() > 16 ? time.substring(0, 16) : time)
-                    + "\" is not a time."), ModChat.dim(" Use 10m, 1h30m, 45s or 2d (up to 7 days)."));
-            return 1;
-        }
-        if (cfg.reminders().size() >= RemindersConfig.MAX_REMINDERS) {
-            ModChat.send(FEATURE, ModChat.bad("You already have " + RemindersConfig.MAX_REMINDERS + " reminders."));
-            return 1;
-        }
-        String note = text.isEmpty() ? "Reminder" : text.length() > 200 ? text.substring(0, 200) : text;
-        add(System.currentTimeMillis() + ms, note);
-        ModChat.send(FEATURE, ModChat.text("I will remind you in "), ModChat.value(duration(ms)),
-                ModChat.text(": "), ModChat.value(note));
-        return 1;
+        return Math.min(nextAt(h % 12, min, now), nextAt(h % 12 + 12, min, now));
     }
 
-    /** Adds a reminder due at {@code dueMs}. Package-private for a harness. */
-    static void add(long dueMs, String text) {
+    private static long nextAt(int hour, int min, long now) {
+        ZonedDateTime n = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault());
+        ZonedDateTime t = n.withHour(hour).withMinute(min).withSecond(0).withNano(0);
+        if (!t.isAfter(n)) {
+            t = t.plusDays(1);
+        }
+        return t.toInstant().toEpochMilli();
+    }
+
+    /** Where {@code r} (that very record) sits in the list now, or -1. */
+    static int indexOf(RemindersConfig.Reminder r) {
+        List<RemindersConfig.Reminder> rs = RemindersConfig.getInstance().reminders();
+        for (int i = 0; r != null && i < rs.size(); i++) {
+            if (rs.get(i) == r) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Adds a reminder, or replaces {@code old} (one that already went off is added anew with the edit). {@code when} is a
+     * time from now, or with {@code at} a clock time. Returns why it was refused, or null when kept.
+     */
+    static String put(RemindersConfig.Reminder old, String when, boolean at, String note) {
         RemindersConfig cfg = RemindersConfig.getInstance();
-        cfg.reminders().add(new RemindersConfig.Reminder(dueMs, text));
+        String w = when == null ? "" : when.trim();
+        long now = System.currentTimeMillis();
+        long due;
+        if (at) {
+            due = parseClock(w, now);
+            if (due < 0) {
+                return "\"" + cut(w) + "\" is not a clock time. Use 7:30 PM, 7pm or 19:30.";
+            }
+        } else {
+            long ms = parseTime(w);
+            if (ms < 0) {
+                return "\"" + cut(w) + "\" is not a time. Use 10m, 1h30m, 45s or 2d (up to 7 days).";
+            }
+            due = now + ms;
+        }
+        int index = indexOf(old);
+        if (index < 0 && cfg.reminders().size() >= RemindersConfig.MAX_REMINDERS) {
+            return "You already have " + RemindersConfig.MAX_REMINDERS + " reminders.";
+        }
+        String t = note == null ? "" : note.trim();
+        String text = t.isEmpty() ? "Reminder" : t.length() > 200 ? t.substring(0, 200) : t;
+        if (index >= 0) {
+            cfg.reminders().remove(index);
+        }
+        cfg.reminders().add(new RemindersConfig.Reminder(due, text, old != null && old.hud()));
         cfg.reminders().sort(Comparator.comparingLong(RemindersConfig.Reminder::dueMs));
+        cfg.saveList();
+        return null;
+    }
+
+    private static String cut(String s) {
+        return s.length() > 16 ? s.substring(0, 16) : s;
+    }
+
+    static void remove(RemindersConfig.Reminder r) {
+        int i = indexOf(r);
+        if (i >= 0) {
+            RemindersConfig.getInstance().reminders().remove(i);
+            RemindersConfig.getInstance().saveList();
+        }
+    }
+
+    static void clear() {
+        RemindersConfig cfg = RemindersConfig.getInstance();
+        cfg.reminders().clear();
         cfg.saveList();
     }
 
-    private static void list(RemindersConfig cfg) {
-        List<RemindersConfig.Reminder> rs = cfg.reminders();
-        if (rs.isEmpty()) {
-            ModChat.send(FEATURE, ModChat.text("No reminders."));
-            return;
+    /** Flips {@code r}'s Show on HUD; returns the record that replaced it (or {@code r} when it is gone). */
+    static RemindersConfig.Reminder toggleHud(RemindersConfig.Reminder r) {
+        int i = indexOf(r);
+        if (i < 0) {
+            return r;
         }
-        long now = System.currentTimeMillis();
-        for (int i = 0; i < rs.size(); i++) {
-            RemindersConfig.Reminder r = rs.get(i);
-            ModChat.send(FEATURE, ModChat.value((i + 1) + ". "), ModChat.text(r.text()),
-                    ModChat.dim(" in " + duration(r.dueMs() - now)));
-        }
+        RemindersConfig.Reminder n = new RemindersConfig.Reminder(r.dueMs(), r.text(), !r.hud());
+        RemindersConfig.getInstance().reminders().set(i, n);
+        RemindersConfig.getInstance().saveList();
+        return n;
     }
 
     private static void tick(Minecraft client) {
@@ -182,6 +231,9 @@ public final class RemindersFeature {
     /** "1h 2m", "12m 30s", "45s". */
     static String duration(long ms) {
         long s = Math.max(0, ms / 1000);
+        if (s >= 86400) {
+            return (s / 86400) + "d " + (s % 86400) / 3600 + "h";
+        }
         if (s >= 3600) {
             return (s / 3600) + "h " + (s % 3600) / 60 + "m";
         }
@@ -189,6 +241,26 @@ public final class RemindersFeature {
             return (s / 60) + "m " + (s % 60) + "s";
         }
         return s + "s";
+    }
+
+    /** "1h29m5s": a duration {@link #parseTime} reads back (the menu's Edit). */
+    static String compact(long ms) {
+        long s = Math.max(1, ms / 1000);
+        StringBuilder b = new StringBuilder();
+        long[] unit = {86400, 3600, 60, 1};
+        String[] name = {"d", "h", "m", "s"};
+        for (int i = 0; i < 4; i++) {
+            if (s >= unit[i]) {
+                b.append(s / unit[i]).append(name[i]);
+                s %= unit[i];
+            }
+        }
+        return b.toString();
+    }
+
+    /** "7:30 PM" for an epoch ms. */
+    static String clock(long dueMs) {
+        return CLOCK_OUT.format(Instant.ofEpochMilli(dueMs).atZone(ZoneId.systemDefault()));
     }
 
     /** Testkit: reminders that went off since the game started. */
