@@ -14,6 +14,7 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.Scoreboard;
 import org.slf4j.Logger;
+import com.killer560.hub.util.MenuTitles;
 import com.killer560.hub.util.ModLog;
 
 import java.util.ArrayList;
@@ -31,10 +32,6 @@ public final class StoragePages {
     /** Hypixel titles: "Ender Chest (3/9)" or "Ender Chest ✦ (3/9)", and "<Backpack Name> (Slot #5)" or "... ✦ (Slot #5)". */
     private static final Pattern ENDER_CHEST_TITLE = Pattern.compile("^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$");
     private static final Pattern BACKPACK_TITLE = Pattern.compile("^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$");
-
-    /** Wardrobe title, e.g. "(1/6) Armor Sets". Unlike Ender Chest/Backpack it is NOT in {@link #storageKeyForTitle} or
-     *  {@link #shouldHideVanilla}: see {@link #captureWardrobeIfChanged}. */
-    private static final Pattern WARDROBE_TITLE = Pattern.compile("^\\(([1-9][0-9]*)/[1-9][0-9]*\\) Armor Sets$");
 
     /** Slots 36-44 of a Wardrobe page's 45-slot container: its 9 quick-swap armor-set icons. */
     private static final int WARDROBE_SET_SLOT_START = 36;
@@ -223,8 +220,8 @@ public final class StoragePages {
 
     /** The cache key for a Wardrobe page title, else null; separate from {@link #storageKeyForTitle} on purpose. */
     private static String wardrobeKeyForTitle(String title) {
-        Matcher m = WARDROBE_TITLE.matcher(title);
-        return m.matches() ? storageKey("wardrobe_" + m.group(1)) : null;
+        int[] page = MenuTitles.page(MenuTitles.WARDROBE, title);
+        return page != null ? storageKey("wardrobe_" + page[0]) : null;
     }
 
     /**

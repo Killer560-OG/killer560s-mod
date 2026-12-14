@@ -1,7 +1,7 @@
 """Proof that the assembler changes nothing: compare-jars.py <plain jar> <assembled jar>
 
 The plain jar is the same commit built with -PnoAssemble=true. Passes (exit 0) only when both hold the same entry
-names (directories included) and every entry has the same bytes, except killer560smod/installed-modules.json, which
+names (directories included) and every entry has the same bytes, except killer560smod/installed-modules.json and module-catalog.json, which
 only the assembler writes, and fabric.mod.json, which must differ only by the assembler's `killer560smod:module` entrypoints."""
 import hashlib
 import json
@@ -9,6 +9,7 @@ import sys
 import zipfile
 
 INSTALLED = "killer560smod/installed-modules.json"
+CATALOG = "killer560smod/module-catalog.json"
 
 
 def read(path, assembled=False):
@@ -29,6 +30,7 @@ plain, built = read(sys.argv[1]), read(sys.argv[2], True)
 if INSTALLED not in built:
     sys.exit(f"FAIL: {sys.argv[2]} has no {INSTALLED}, so it was not assembled")
 del built[INSTALLED]
+built.pop(CATALOG, None)
 if INSTALLED.split("/")[0] + "/" not in plain:
     built.pop(INSTALLED.split("/")[0] + "/", None)
 only_plain = sorted(set(plain) - set(built))

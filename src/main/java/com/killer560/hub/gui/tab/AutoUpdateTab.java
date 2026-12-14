@@ -60,6 +60,20 @@ public class AutoUpdateTab extends BaseTab {
                 }).bounds(contentX + half + gap, y, rightW, 20).build());
         y += 24;
 
+        if (com.killer560.hub.autoupdate.FeaturePicks.active()) {
+            // a jar built from a pick of features: change the pick, and whether updates offer new features
+            widgets.add(SettingsButtonWidget.builder(Component.literal("Change Features"), btn ->
+                    com.killer560.hub.compat.McCompat.setScreen(Minecraft.getInstance(),
+                            com.killer560.hub.autoupdate.ChangeFeaturesScreen.open(com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()))))
+                    .bounds(contentX, y, half, 20).build());
+            widgets.add(SettingsButtonWidget.builder(newFeaturesText(ac), btn -> {
+                ac.setNewFeatures(!ac.isNewFeatures());
+                ac.save();
+                btn.setMessage(newFeaturesText(ac));
+            }).bounds(contentX + half + gap, y, rightW, 20).build());
+            y += 24;
+        }
+
         // The "updated to" popup's own Theme (Default follows the menu).
         widgets.add(com.killer560.hub.gui.ScreenThemes.button(com.killer560.hub.autoupdate.UpdatedScreen.THEME_ID, contentX, y, half, 20));
         y += 24;
@@ -68,6 +82,10 @@ public class AutoUpdateTab extends BaseTab {
                 + BuildInfo.shortCommit() + " (" + BuildInfo.minecraft() + " " + BuildInfo.variant() + ")"),
                 Minecraft.getInstance().font));
         return widgets;
+    }
+
+    private static Component newFeaturesText(AutoUpdateConfig ac) {
+        return Component.literal("Tell Me About New Features: " + (ac.isNewFeatures() ? "§aON" : "§cOFF"));
     }
 
     private static Component channelText() {

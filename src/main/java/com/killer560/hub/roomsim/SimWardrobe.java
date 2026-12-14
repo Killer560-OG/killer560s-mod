@@ -28,7 +28,7 @@ import java.util.List;
 
 /**
  * Sim Wardrobe, Stats and Loadouts (simwardrobe-1115, simmenus-1118; killer560 2026-11-15: "add in custom wardrobe and stats
- * menu and stuff to swap things between", 2026-11-18: Hypixel's slots). {@code /wardrobe}: "Wardrobe (1/2)", Terror in
+ * menu and stuff to swap things between", 2026-11-18: Hypixel's slots). {@code /wardrobe}: "(1/2) Armor Sets", Terror in
  * slot 1 and Thermodynamic in slot 2, each a column of four pieces with its equip dye under it (36 + column); a click on
  * the dye wears the set (or takes it off) through {@link SimLoadout#setArmor}. {@code /stats} and {@code /equipment}:
  * "Stats & Equipment", the held item at 2 and the armor column at 11/20/29/38. {@code /loadouts}: "(1/1) Loadouts", the
@@ -123,7 +123,7 @@ public final class SimWardrobe {
                     case STATS -> "Stats & Equipment";
                     case LOADOUTS -> "(1/1) Loadouts";
                     case CLASSES -> "Dungeon Classes";
-                    default -> "Wardrobe (1/2)";
+                    default -> "(1/2) Armor Sets";
                 })));
         opened++;
     }

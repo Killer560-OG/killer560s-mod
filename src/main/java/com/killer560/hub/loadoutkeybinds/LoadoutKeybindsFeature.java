@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
 /**
  * Loadout GUI keybind navigation: in Hypixel's "(N/M) Loadout" menu (up to 12 loadout slots a page) number-row keys and
  * the left/right arrows click the slots and page arrows with a container click, like {@code AutoLeapFeature}/{@code SlotBinds}.
- * Wardrobe Keybinds is the same code on the "Wardrobe (N/M)" menu ({@link KeyMenu}).
+ * Wardrobe Keybinds is the same code on the "(N/M) Armor Sets" menu ({@link KeyMenu}).
  */
 public final class LoadoutKeybindsFeature {
 

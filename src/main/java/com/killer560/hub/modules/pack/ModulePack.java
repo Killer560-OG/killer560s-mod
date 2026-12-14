@@ -36,13 +36,15 @@ public final class ModulePack {
 
     public static final String INSTALLED = "killer560smod/installed-modules.json";
     public static final String CATALOG = "catalog.json";
+    /** The whole catalog of the build a jar was cut from, ownership included, so the jar can be cut again in game. */
+    public static final String MODULE_CATALOG = "killer560smod/module-catalog.json";
     private static final String MOD_JSON = "fabric.mod.json";
     private static final String BUILD_INFO = "killer560smod-build.properties";
     private static final String MANIFEST = "META-INF/MANIFEST.MF";
     private static final String NESTED_JARS = "META-INF/jars/";
     private static final String ENTRYPOINT = "killer560smod:module";
-    /** Descriptor fields only the build needs; the rest of a descriptor is copied into the catalog. */
-    private static final List<String> BUILD_ONLY = List.of("owns", "assets", "jars", "strict");
+    /** Descriptor fields only modcheck needs; the rest of a descriptor is copied into the catalog. */
+    private static final List<String> BUILD_ONLY = List.of("strict");
 
     private ModulePack() {
     }
@@ -67,37 +69,9 @@ public final class ModulePack {
         if (!set.problems().isEmpty()) {
             throw new IOException("module descriptors: " + String.join("; ", set.problems()));
         }
-        Map<String, List<ZipRaw.Entry>> entries = new LinkedHashMap<>();
         Map<String, JsonArray> mixins = new LinkedHashMap<>();
-        for (ModuleSet.Module m : set.modules()) {
-            entries.put(m.id(), new ArrayList<>());
-            mixins.put(m.id(), new JsonArray());
-        }
         Properties build = new Properties();
-        for (ZipRaw.Entry e : ZipRaw.read(jar)) {
-            String name = e.name();
-            if (name.endsWith("/") || name.equals(INSTALLED)) {
-                continue;
-            }
-            String owner;
-            if (name.startsWith(ModuleSet.CLASS_ROOT) && name.endsWith(".class")) {
-                owner = set.ownerOfClass(name.substring(ModuleSet.CLASS_ROOT.length(), name.length() - 6));
-            } else if (!name.contains("/") && name.endsWith(".mixins.json")) {
-                owner = set.ownerOfMixinConfig(e.content());
-                if (owner != null) {
-                    mixins.get(owner).add(name);
-                }
-            } else {
-                owner = set.ownerOfFile(name);
-            }
-            if (owner == null) {
-                throw new IOException(name + " has no module: add a modules/<id>.json that claims its package");
-            }
-            if (name.equals(BUILD_INFO)) {
-                build.load(new ByteArrayInputStream(e.content()));
-            }
-            entries.get(owner).add(e);
-        }
+        Map<String, List<ZipRaw.Entry>> entries = cut(ZipRaw.read(jar), set, mixins, build);
         boolean legit = "legit".equals(build.getProperty("variant"));
         Files.createDirectories(outDir);
         try (Stream<Path> old = Files.list(outDir)) {
@@ -133,6 +107,46 @@ public final class ModulePack {
                 StandardCharsets.UTF_8);
     }
 
+    /** Each entry of a jar by the module that owns it; the assembler's own two files are left out. */
+    private static Map<String, List<ZipRaw.Entry>> cut(List<ZipRaw.Entry> all, ModuleSet set, Map<String, JsonArray> mixins,
+                                                      Properties build) throws IOException {
+        Map<String, List<ZipRaw.Entry>> entries = new LinkedHashMap<>();
+        for (ModuleSet.Module m : set.modules()) {
+            entries.put(m.id(), new ArrayList<>());
+            mixins.put(m.id(), new JsonArray());
+        }
+        for (ZipRaw.Entry e : all) {
+            String name = e.name();
+            if (name.endsWith("/") || name.equals(INSTALLED) || name.equals(MODULE_CATALOG)) {
+                continue;
+            }
+            String owner;
+            if (name.startsWith(ModuleSet.CLASS_ROOT) && name.endsWith(".class")) {
+                owner = set.ownerOfClass(name.substring(ModuleSet.CLASS_ROOT.length(), name.length() - 6));
+            } else if (!name.contains("/") && name.endsWith(".mixins.json")) {
+                owner = set.ownerOfMixinConfig(e.content());
+                if (owner != null) {
+                    mixins.get(owner).add(name);
+                }
+            } else {
+                owner = set.ownerOfFile(name);
+            }
+            if (owner == null) {
+                throw new IOException(name + " has no module: add a modules/<id>.json that claims its package");
+            }
+            if (name.equals(BUILD_INFO)) {
+                build.load(new ByteArrayInputStream(e.content()));
+            }
+            entries.get(owner).add(e);
+        }
+        return entries;
+    }
+
+    /** Where {@link #assemble} gets a chosen module's entries. */
+    private interface Entries {
+        List<ZipRaw.Entry> of(String id, JsonObject row) throws IOException;
+    }
+
     /**
      * Builds a jar from the module zips in {@code dir}. {@code ids} null means every module of the catalog (a testing
      * catalog leaves out those marked {@code omitFrom: testing}); otherwise the ids, every module marked
@@ -141,6 +155,48 @@ public final class ModulePack {
      */
     public static String assemble(Path dir, Collection<String> ids, Path outJar) throws IOException {
         JsonObject catalog = JsonParser.parseString(Files.readString(dir.resolve(CATALOG), StandardCharsets.UTF_8)).getAsJsonObject();
+        return assemble(catalog, (id, row) -> {
+            byte[] zip = Files.readAllBytes(dir.resolve(id + ".zip"));
+            if (!sha256(zip).equals(ModuleSet.str(row, "sha256"))) {
+                throw new IOException(id + ".zip does not match the catalog's sha256");
+            }
+            return ZipRaw.read(zip);
+        }, ids, outJar);
+    }
+
+    /**
+     * Builds a jar of {@code ids} (as {@link #assemble(Path, Collection, Path)}) out of an assembled jar, cut by the
+     * catalog that jar carries: a full jar gives any pick, a picked jar any part of its own pick. In game this is how
+     * Auto Update keeps a player's pick and how features are added or removed. Returns a one-line summary.
+     */
+    public static String pick(Path sourceJar, Collection<String> ids, Path outJar) throws IOException {
+        List<ZipRaw.Entry> all = ZipRaw.read(sourceJar);
+        JsonObject catalog = null;
+        JsonObject installed = null;
+        for (ZipRaw.Entry e : all) {
+            if (e.name().equals(MODULE_CATALOG)) {
+                catalog = JsonParser.parseString(new String(e.content(), StandardCharsets.UTF_8)).getAsJsonObject();
+            } else if (e.name().equals(INSTALLED)) {
+                installed = JsonParser.parseString(new String(e.content(), StandardCharsets.UTF_8)).getAsJsonObject();
+            }
+        }
+        if (catalog == null || installed == null) {
+            throw new IOException(sourceJar.getFileName() + " carries no module catalog");
+        }
+        List<JsonObject> rows = new ArrayList<>();
+        catalog.getAsJsonArray("modules").forEach(e -> rows.add(e.getAsJsonObject()));
+        Map<String, List<ZipRaw.Entry>> byModule = cut(all, ModuleSet.of(rows), new LinkedHashMap<>(), new Properties());
+        java.util.Set<String> inJar = installed.getAsJsonObject("modules").keySet();
+        return assemble(catalog, (id, row) -> {
+            if (!inJar.contains(id)) {
+                throw new IOException(id + " is not in " + sourceJar.getFileName());
+            }
+            return byModule.get(id);
+        }, ids, outJar);
+    }
+
+    private static String assemble(JsonObject catalog, Entries source, Collection<String> ids, Path outJar)
+            throws IOException {
         Map<String, JsonObject> rows = new LinkedHashMap<>();
         for (JsonElement e : catalog.getAsJsonArray("modules")) {
             rows.put(ModuleSet.str(e.getAsJsonObject(), "id"), e.getAsJsonObject());
@@ -168,11 +224,7 @@ public final class ModulePack {
         JsonObject hashes = new JsonObject();
         for (String id : chosen) {
             JsonObject row = rows.get(id);
-            byte[] zip = Files.readAllBytes(dir.resolve(id + ".zip"));
-            if (!sha256(zip).equals(ModuleSet.str(row, "sha256"))) {
-                throw new IOException(id + ".zip does not match the catalog's sha256");
-            }
-            for (ZipRaw.Entry e : ZipRaw.read(zip)) {
+            for (ZipRaw.Entry e : source.of(id, row)) {
                 if (files.put(e.name(), e) != null) {
                     throw new IOException(e.name() + " is in two modules (second: " + id + ")");
                 }
@@ -190,6 +242,7 @@ public final class ModulePack {
         JsonObject mod = JsonParser.parseString(new String(template.content(), StandardCharsets.UTF_8)).getAsJsonObject();
         keep(mod, "mixins", e -> files.containsKey(e.getAsString()));
         keep(mod, "jars", e -> files.containsKey(ModuleSet.str(e.getAsJsonObject(), "file")));
+        mod.getAsJsonObject("entrypoints").remove(ENTRYPOINT); // a picked jar cut again carries its old list
         if (!entrypoints.isEmpty()) {
             mod.getAsJsonObject("entrypoints").add(ENTRYPOINT, entrypoints);
         }
@@ -202,8 +255,14 @@ public final class ModulePack {
         }
         boolean full = chosen.containsAll(everything);
         installed.addProperty("full", full);
+        if (ids != null) {
+            JsonArray picked = new JsonArray();
+            new java.util.LinkedHashSet<>(ids).forEach(picked::add);
+            installed.add("picked", picked);
+        }
         installed.add("modules", hashes);
         files.put(INSTALLED, ZipRaw.deflated(INSTALLED, new Gson().toJson(installed).getBytes(StandardCharsets.UTF_8)));
+        files.put(MODULE_CATALOG, ZipRaw.deflated(MODULE_CATALOG, new Gson().toJson(catalog).getBytes(StandardCharsets.UTF_8)));
 
         TreeSet<String> dirs = new TreeSet<>();
         for (String name : files.keySet()) {

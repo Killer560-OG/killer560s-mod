@@ -1,19 +1,19 @@
 package com.killer560.hub.loadoutkeybinds;
 
 import com.killer560.hub.croesus.DungeonChestValuer;
+import com.killer560.hub.util.MenuTitles;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Locale;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The two Hypixel menus the slot keys drive: "(N/M) Loadouts" and "Wardrobe (N/M)". */
+/** The two Hypixel menus the slot keys drive: "(N/M) Loadouts" and "(N/M) Armor Sets" (the wardrobe). */
 public enum KeyMenu {
     LOADOUT("Loadout Keybinds", "Loadout", "Loadout", "loadouts", LoadoutKeybindsFeature.LOADOUT_TITLE,
             LoadoutSlots.LOADOUT_SLOTS, LoadoutKeybindsFeature.NEXT_PAGE_SLOT, LoadoutKeybindsFeature.PREVIOUS_PAGE_SLOT),
     /** Nine sets a page, a column each; the row of dyes under the armor equips them. */
     WARDROBE("Wardrobe Keybinds", "Wardrobe", "Wardrobe slot", "wardrobe",
-            Pattern.compile("^Wardrobe(?: ✦)?(?: \\((\\d)/(\\d)\\))?$"),
+            MenuTitles.WARDROBE,
             new int[] {36, 37, 38, 39, 40, 41, 42, 43, 44}, 53, 45);
 
     /** What a wardrobe slot's dye says. Only READY is ever clicked: clicking EQUIPPED would take the set off. */
@@ -46,12 +46,7 @@ public enum KeyMenu {
 
     /** {page, pages} if {@code text} is this menu's title, else null. */
     int[] page(String text) {
-        Matcher m = title.matcher(text);
-        if (!m.find()) {
-            return null;
-        }
-        return m.group(1) == null ? new int[] {1, 1}
-                : new int[] {Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))};
+        return MenuTitles.page(title, text);
     }
 
     static Dye dye(ItemStack stack) {

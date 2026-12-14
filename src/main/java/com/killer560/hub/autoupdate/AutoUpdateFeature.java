@@ -37,6 +37,8 @@ public final class AutoUpdateFeature {
     private static volatile AutoUpdater.Outcome lastOutcome;
     private static volatile String pendingChat;
     private static volatile JsonObject pendingPopup;
+    /** A picked jar has new features waiting for an answer (FeaturePicks.offered). */
+    private static volatile boolean offerPending;
     private static boolean registered;
 
     private AutoUpdateFeature() {
@@ -51,6 +53,10 @@ public final class AutoUpdateFeature {
             return;
         }
         readInstalledNote();
+        if (FeaturePicks.active()) {
+            FeaturePicks.settle();
+            offerPending = !FeaturePicks.offered().isEmpty();
+        }
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> flushChat());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> installOnExit());
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
@@ -60,6 +66,8 @@ public final class AutoUpdateFeature {
                 client.execute(() -> McCompat.setScreen(client, new UpdatedScreen(screen,
                         AutoUpdater.shortOf(AutoUpdater.str(popup, "commit")), AutoUpdater.str(popup, "tag"),
                         AutoUpdater.str(popup, "notes"))));
+            } else if (offerPending && screen instanceof TitleScreen) {
+                showOffer(client, screen);
             }
         });
         String gate = launchGate();
@@ -79,9 +87,85 @@ public final class AutoUpdateFeature {
     }
 
     static AutoUpdater.Request currentRequest() {
-        return new AutoUpdater.Request(AutoUpdateConfig.getInstance().effectiveChannel(), BuildVariant.TESTING,
-                FabricLoader.getInstance().getGameDir(), BuildInfo.minecraft(), BuildInfo.variant(),
-                BuildInfo.commit(), AutoUpdateConfig.stagingDir());
+        return request(AutoUpdateConfig.getInstance().effectiveChannel());
+    }
+
+    /** A picked jar's request carries its picks, so an update is cut to them again and never becomes the full jar. */
+    private static AutoUpdater.Request request(AutoUpdateConfig.Channel channel) {
+        boolean picked = FeaturePicks.active();
+        AutoUpdater.Picks picks = picked
+                ? new AutoUpdater.Picks(FeaturePicks.wanted(), FeaturePicks.changed(), FeaturePicks.skip()) : null;
+        return new AutoUpdater.Request(channel, BuildVariant.TESTING, FabricLoader.getInstance().getGameDir(),
+                BuildInfo.minecraft(), picked ? FeaturePicks.variant() : BuildInfo.variant(), BuildInfo.commit(),
+                AutoUpdateConfig.stagingDir(), picks);
+    }
+
+    /**
+     * Change features: records {@code ids} as this picked jar's next pick and stages it, cut from this jar when it holds
+     * them all (a removal, no download), else from the kept release jar, else from a download of the channel's release
+     * (also with the Auto Update switch off: the player asked for it). {@code done} gets the outcome on the render thread;
+     * false when a check is already running.
+     */
+    public static boolean applyPicks(List<String> ids, String variant, Consumer<AutoUpdater.Outcome> done) {
+        if (!checking.compareAndSet(false, true)) {
+            return false;
+        }
+        Thread t = new Thread(() -> {
+            AutoUpdater.Outcome o;
+            try {
+                FeaturePicks.setPending(ids, variant);
+                o = stageLocally(ids, variant);
+                if (o == null) {
+                    o = AutoUpdater.check(request(AutoUpdateConfig.getInstance().getChannel()));
+                }
+            } catch (Throwable e) {
+                o = AutoUpdater.Outcome.of(AutoUpdater.Status.ERROR, e.toString());
+            }
+            finish(o, done);
+        }, "killer560smod-change-features");
+        t.setDaemon(true);
+        t.start();
+        return true;
+    }
+
+    private static AutoUpdater.Outcome stageLocally(List<String> ids, String variant) {
+        Path staging = AutoUpdateConfig.stagingDir();
+        String staged = AutoUpdater.str(AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE)), "commit");
+        List<Path> sources = new ArrayList<>();
+        Path kept = staging.resolve(AutoUpdater.SOURCE_FILE);
+        JsonObject keptInfo = Files.isRegularFile(kept) ? AutoUpdater.installedOf(kept) : null;
+        String keptCommit = AutoUpdater.str(keptInfo, "commit");
+        if (keptInfo != null && variant.equals(AutoUpdater.str(keptInfo, "variant"))
+                && (AutoUpdater.sameCommit(keptCommit, staged) || AutoUpdater.sameCommit(keptCommit, BuildInfo.commit()))) {
+            sources.add(kept);
+        }
+        Path own = ownJar();
+        if (own != null && variant.equals(BuildInfo.variant())) {
+            sources.add(own);
+        }
+        for (Path src : sources) {
+            AutoUpdater.Outcome o = AutoUpdater.stageLocalPick(src, BuildInfo.minecraft(), variant,
+                    AutoUpdateConfig.getInstance().getChannel(), ids, staging);
+            if (o != null) {
+                return o;
+            }
+        }
+        return null;
+    }
+
+    /** This mod's own jar file wherever it was loaded from (a test client loads it from outside mods/), or null. */
+    static Path ownJar() {
+        try {
+            List<Path> paths = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow().getOrigin().getPaths();
+            return paths.size() == 1 && Files.isRegularFile(paths.get(0)) ? paths.get(0) : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static void showOffer(Minecraft client, net.minecraft.client.gui.screens.Screen parent) {
+        offerPending = false;
+        client.execute(() -> McCompat.setScreen(client, ChangeFeaturesScreen.offer(parent)));
     }
 
     /** Why this game must not auto-update, or {@code null} when it may. Touches no network. */
@@ -150,21 +234,35 @@ public final class AutoUpdateFeature {
             } catch (Throwable e) {
                 o = AutoUpdater.Outcome.of(AutoUpdater.Status.ERROR, e.toString());
             }
-            lastOutcome = o;
-            checking.set(false);
-            LOGGER.info("[AutoUpdate] {}", o);
-            if (o.status() == AutoUpdater.Status.STAGED || o.status() == AutoUpdater.Status.ALREADY_STAGED) {
-                pendingChat = AutoUpdater.shortOf(o.remoteCommit()) + " ("
-                        + AutoUpdateConfig.getInstance().getChannel().label + ")";
-                Minecraft.getInstance().execute(AutoUpdateFeature::flushChat);
-            }
-            if (callback != null) {
-                AutoUpdater.Outcome done = o;
-                Minecraft.getInstance().execute(() -> callback.accept(done));
-            }
+            finish(o, callback);
         }, "killer560smod-auto-update");
         t.setDaemon(true);
         t.start();
+    }
+
+    private static void finish(AutoUpdater.Outcome o, Consumer<AutoUpdater.Outcome> callback) {
+        lastOutcome = o;
+        checking.set(false);
+        LOGGER.info("[AutoUpdate] {}", o);
+        if (o.status() == AutoUpdater.Status.STAGED || o.status() == AutoUpdater.Status.ALREADY_STAGED) {
+            pendingChat = AutoUpdater.shortOf(o.remoteCommit()) + " ("
+                    + AutoUpdateConfig.getInstance().getChannel().label + ")"
+                    + (o.dropped().isEmpty() ? "" : "; no longer in the mod: " + String.join(", ", o.dropped()));
+            Minecraft.getInstance().execute(AutoUpdateFeature::flushChat);
+        }
+        if (!o.newFeatures().isEmpty()) {
+            FeaturePicks.offer(o.newFeatures());
+            offerPending = true;
+            Minecraft.getInstance().execute(() -> {
+                Minecraft mc = Minecraft.getInstance();
+                if (offerPending && McCompat.screen(mc) instanceof TitleScreen title) {
+                    showOffer(mc, title);
+                }
+            });
+        }
+        if (callback != null) {
+            Minecraft.getInstance().execute(() -> callback.accept(o));
+        }
     }
 
     private static void flushChat() {
@@ -188,15 +286,25 @@ public final class AutoUpdateFeature {
             Path staging = AutoUpdateConfig.stagingDir();
             JsonObject staged = AutoUpdater.readJson(staging.resolve(AutoUpdater.STAGED_FILE));
             String asset = AutoUpdater.str(staged, "asset");
-            if (asset == null || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
+            String picks = AutoUpdater.str(staged, "picks");
+            if (picks != null) {
+                // a picked jar installs only the pick it now wants: a change of features, or an update of the same pick
+                if (!FeaturePicks.active() || !picks.equals(String.join(",", FeaturePicks.wanted()))
+                        || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
+                        && !FeaturePicks.changed()) {
+                    return;
+                }
+            } else if (asset == null || FeaturePicks.active()
+                    || AutoUpdater.sameCommit(AutoUpdater.str(staged, "commit"), BuildInfo.commit())
                     // staged for a channel since switched away from
                     || !AutoUpdateConfig.getInstance().effectiveChannel().name().equals(AutoUpdater.str(staged, "channel"))) {
                 return;
             }
+            String variant = picks != null ? FeaturePicks.variant() : BuildInfo.variant();
             Path newJar = staging.resolve(asset);
             String sha = AutoUpdater.sha256(newJar);
             if (sha == null || !sha.equals(AutoUpdater.str(staged, "sha256"))
-                    || !AutoUpdater.assetMatches(asset, BuildInfo.minecraft(), BuildInfo.variant())) {
+                    || !AutoUpdater.assetMatches(asset, BuildInfo.minecraft(), variant)) {
                 LOGGER.warn("[AutoUpdate] staged {} failed its re-check - not installing", asset);
                 return;
             }

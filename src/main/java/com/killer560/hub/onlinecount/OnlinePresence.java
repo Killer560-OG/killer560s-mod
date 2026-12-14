@@ -214,9 +214,8 @@ public final class OnlinePresence {
         if (limboLevel != null) return LIMBO;
         boolean dungeons = com.killer560.hub.modules.Modules.installed("lib-dungeon");
         String floor = dungeons ? DungeonState.getFloor() : null;
-        String location = locationFor(SkyblockGate.isOnSkyblock() || dungeons && DungeonState.isInDungeon(),
-                readTabArea(mc), floor);
-        if (!NOT_SKYBLOCK.equals(location)) return location;
+        String location = locationFor(SkyblockGate.isOnSkyblock() || dungeons && DungeonState.isInDungeon(), readTabArea(mc), floor);
+        if (!dungeons || !NOT_SKYBLOCK.equals(location)) return location; // the sidebar reader is in lib-dungeon
         Objective sidebar = ScoreboardData.sidebarObjective(mc);
         return sidebar == null ? location
                 : placeFor(sidebar.getDisplayName().getString(), ScoreboardData.sidebarNow(mc), hasLobbyItem(mc));

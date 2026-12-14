@@ -1,5 +1,6 @@
 package com.killer560.hub.storagesearch;
 
+import com.killer560.hub.util.MenuTitles;
 import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor;
@@ -51,11 +52,7 @@ public final class StorageSearchFeature {
     private static final long CHEST_LOOK_WINDOW_MS = 2_000L;
 
     /** Hypixel menu titles; the page suffix is optional so a single-page menu still matches. */
-    private static final Pattern WARDROBE_TITLE = Pattern.compile("^Wardrobe(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$");
-    private static final Pattern PETS_TITLE = Pattern.compile("^Pets(?: ✦)?(?: \\((\\d+)/(\\d+)\\))?$");
     private static final Pattern EQUIPMENT_TITLE = Pattern.compile("^(?:Your Equipment and Stats|Stats & Equipment|Equipment)$");
-    /** The Equipment Wardrobe (/equipment): "Equipment Sets (1/2)". */
-    private static final Pattern EQUIPMENT_SETS_TITLE = Pattern.compile("^Equipment Sets(?: ✦)?(?: \\((\\d{1,2})/(\\d{1,2})\\))?$");
     /** Local key prefix of an Equipment Wardrobe page in {@link StorageSearchExtraCache}. */
     static final String EQUIPMENT_WARDROBE_KEY = "eqwardrobe";
     private static final String OVERVIEW_TITLE = "Storage";
@@ -453,13 +450,13 @@ public final class StorageSearchFeature {
 
     /** @return this feature's own cache key for a wardrobe / equipment / pets menu title, otherwise null. */
     static String extraKeyForTitle(String title) {
-        Matcher wardrobe = WARDROBE_TITLE.matcher(title);
-        if (wardrobe.matches()) return extraKey("wardrobe_" + (wardrobe.group(1) == null ? "1" : wardrobe.group(1)));
-        Matcher pets = PETS_TITLE.matcher(title);
-        if (pets.matches()) return extraKey("pets_" + (pets.group(1) == null ? "1" : pets.group(1)));
+        int[] page = MenuTitles.page(MenuTitles.WARDROBE, title);
+        if (page != null) return extraKey("wardrobe_" + page[0]);
+        page = MenuTitles.page(MenuTitles.PETS, title);
+        if (page != null) return extraKey("pets_" + page[0]);
         if (EQUIPMENT_TITLE.matcher(title).matches()) return extraKey("equipment");
-        Matcher sets = EQUIPMENT_SETS_TITLE.matcher(title);
-        if (sets.matches()) return extraKey(EQUIPMENT_WARDROBE_KEY + "_" + (sets.group(1) == null ? "1" : sets.group(1)));
+        page = MenuTitles.page(MenuTitles.EQUIPMENT_SETS, title);
+        if (page != null) return extraKey(EQUIPMENT_WARDROBE_KEY + "_" + page[0]);
         return null;
     }
 

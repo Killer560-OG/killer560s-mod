@@ -7,6 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks after you land; it now drops a click while your last warp is still on its way instead, so fast clicking under lag no longer gives Don't move diagonally.",
      "Terminal Aura's Delay and Leap Delay Time are now sliders.",
      "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
      "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away.",
@@ -61,7 +62,10 @@
      "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
      "Etherwarp Waypoints has a new Number Waypoints switch (off by default) that numbers the Default waypoints in each room in the order to use them, and the Built-in count line is gone from its card.",
      "Spotify's Hide In Dungeons switch (was Hide Lyrics In Dungeons) now hides the whole Spotify HUD while you are in a dungeon.",
-     "Hovering an item someone shows in chat now has your Price Tooltip lines too, and with Scrollable Tooltips on the wheel moves that tooltip instead of scrolling chat."
+     "Hovering an item someone shows in chat now has your Price Tooltip lines too, and with Scrollable Tooltips on the wheel moves that tooltip instead of scrolling chat.",
+     "Wardrobe Keybinds work again after Hypixel renamed the wardrobe menu to Armor Sets; Storage Search also reads the new wardrobe and pets titles.",
+     "Every custom build includes Auto Update, and custom builds keep their features when they update: Auto Update downloads the signed full jar and keeps only your picks, and a new Change Features screen in the Auto Update card adds or removes features after a restart, with an optional prompt when an update brings new ones. Custom builds are also much smaller: they carry only the libraries, pictures and sounds their features use.",
+     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks right after you land; it now drops a click while your last warp is still on its way, so fast clicking under lag no longer gives Don't move diagonally."
     ]
    }
   ]

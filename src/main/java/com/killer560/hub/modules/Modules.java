@@ -62,6 +62,20 @@ public final class Modules {
         return Installed.IDS == null ? java.util.Set.of() : Installed.IDS;
     }
 
+    /** The modules this jar was built from a pick of (what the player asked for, without what they pulled in);
+     *  every module id when the list is older than picks; empty in a jar the assembler did not write. */
+    public static List<String> picked() {
+        if (Installed.JSON == null) {
+            return List.of();
+        }
+        if (!(Installed.JSON.get("picked") instanceof com.google.gson.JsonArray a)) {
+            return List.copyOf(Installed.IDS);
+        }
+        List<String> out = new java.util.ArrayList<>();
+        a.forEach(e -> out.add(e.getAsString()));
+        return out;
+    }
+
     /** The assembler's module list, read on first use. */
     private static final class Installed {
         static final com.google.gson.JsonObject JSON = read();

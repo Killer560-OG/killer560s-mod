@@ -68,6 +68,11 @@ folder's `mods/` (the testkit loads it through `fabric.addMods`). For cases: `Au
 gameDir, mc, variant, commit, stagingDir)` runs one check with explicit inputs (gates included) and returns the outcome
 as text; `AutoUpdateFeature.spawnHelper(parentPid, oldJar, newJar, stagingDir)` starts the real installer process
 against any parent PID; `AutoUpdateFeature.launchGate()` says why this game would not update.
+A jar built from a pick of modules: `AutoUpdater.checkPicksForTest(channel, gameDir, mc, variant, commit, stagingDir,
+picks, changed, known)` (picks and known comma-separated, known null for this jar's own catalog) returns the outcome
+plus ` new=<ids> dropped=<ids>`; `AutoUpdater.stageLocalPick(source, mc, variant, channel, ids, stagingDir)` cuts a pick
+from a local jar; `ChangeFeaturesScreen` has `rowsForTest()` (`+id` when ticked), `setForTest(id, on)`, `applyForTest()`
+and `statusForTest()`. Testkit 1213-logic-picked-*, 1213-ui-picked-change-features.
 
 ## Online Count (`onlinecount/OnlinePresence`)
 

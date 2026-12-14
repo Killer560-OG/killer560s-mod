@@ -40,6 +40,8 @@ Every jar is now an assembled one. After the normal compile and the jar task's o
   Core may name the `always` libraries; every other core reference into a module sits behind `Modules.installed`.
   It also fails the build when a mixin of a module with `omitFrom` calls a module that stays: a jar without the
   first loses that hook, so it goes in a mixin of the module it serves.
+  Every core reference into a module sits behind `Modules.installed`. A strict module may name an id it lists under
+  `optional` (it asks `Modules.installed` first).
 - the split and the assembler (`modules/pack/ModulePack`, run inside the jar task): the jar is cut into
   `build/modules/<mc>-<variant>/<id>.zip` plus `catalog.json` (each module's descriptor fields, its mixin configs, zip
   size and sha256, and a content hash), then put back together from those zips. Entries move as stored bytes
@@ -694,3 +696,21 @@ it any more (156 did); each requires what it names instead.
 - `ProfileManager.featureLoaders()` keeps the old order; a module's loader is `on(id, () -> X.load())`, a lambda run
   only when that module is in the jar (testkit 320 still sees every config class named).
 - Old hover keys of the removed folder tabs: `MenuCategories.OLD_FOLDER`.
+
+## Picked jars: Auto Update and Change Features (modsplit-d34-1213)
+
+Every assembled jar carries `killer560smod/module-catalog.json` (the whole catalog of its build, ownership included), and
+`installed-modules.json` lists the `picked` ids of a jar built from a pick. `ModulePack.pick(sourceJar, ids, out)` cuts any
+assembled jar again from that catalog; the full jar is still byte-identical to the plain one apart from the two json files.
+
+Auto Update on a picked jar (`Modules.full()` false) downloads the signed full jar of its own Minecraft version and variant
+through the unchanged checksum and signature checks, keeps it as `staging/source-full.jar`, cuts the player's picks out of
+it and stages `killer560smod-...-picked-<mc>-<variant>.jar`; the helper installs that on exit like any update. It never
+installs the full jar into a picked install. A picked module the release no longer has is dropped and named in chat. With
+Tell Me About New Features on (default), release modules that are in neither this jar's catalog nor the declined list are
+offered on the title screen (Add Ticked / Skip); picks and answers live in `staging/picks.json` (`autoupdate/FeaturePicks`).
+
+Change Features (Auto Update card, picked jars only) ticks modules on and off; Apply stages the new jar for the next
+restart: from the running jar or the kept `source-full.jar` when they hold every pick, else by downloading the release.
+Its Cheat Build switch (legit jars) moves the install to the cheat variant. One channel for the whole jar; a per-module
+channel is not built.

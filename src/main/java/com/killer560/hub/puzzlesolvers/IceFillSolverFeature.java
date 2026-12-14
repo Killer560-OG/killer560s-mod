@@ -76,6 +76,14 @@ public final class IceFillSolverFeature {
             lastRoomEntry = current;
             currentPath.clear();
         }
+        if (!currentPath.isEmpty() && client.player != null && client.level != null) {
+            BlockPos t = feetTile(client.level, client.player.position());
+            if (!t.equals(standTile)) {
+                standTile = t;
+                standSince = client.level.getGameTime();
+                standLag = com.killer560.hub.util.ServerLag.mark();
+            }
+        }
         if ((current == null || !"Ice Fill".equals(current.name)) && !"none".equals(LOG.roomKey)) {
             LOG.room("none", "left Ice Fill: now in " + (current == null ? "no known room" : current.name));
         }
@@ -162,7 +170,8 @@ public final class IceFillSolverFeature {
 
     private static void reset() {
         lastRoomEntry = null;
-        pendFeet = null;
+        pendFrom = null;
+        standTile = null;
         currentPath.clear();
         inIceFill = false;
     }
@@ -171,63 +180,94 @@ public final class IceFillSolverFeature {
     /** He is in the Ice Fill room (the map says so), set every tick by the solver's tick. */
     private static boolean inIceFill = false;
     private static int blockedWarps = 0;
-    private static Vec3 pendFeet = null;
-    private static Vec3 pendFrom = null;
+    /** The tile he stood on when the last let-through warp went; null once it landed (he left that tile) or timed out. */
+    private static BlockPos pendFrom = null;
     private static long pendTime = 0L;
+    private static long pendLag = 0L;
+    /** The tile under his feet and the game tick (and ServerLag mark) he got onto it, kept by the solver's tick. */
+    private static BlockPos standTile = null;
+    private static long standSince = 0L;
+    private static long standLag = 0L;
     private static long lastBlockChatMs = 0L;
     private static String lastVerdict = "none";
+    /** A warp with no landing in this long (plus any server stall since) was dropped by the server: clicks go again. */
+    private static final int LAND_TICKS = 10;
+    /** Hypixel marks the tile a tick after the landing it sends; past this (plus stalls) an unmarked tile no longer holds him. */
+    private static final int SETTLE_TICKS = 3;
 
     /**
-     * Etherwarp Protection. Standing on plain ICE (not registered yet) blocks every warp. Otherwise a warp onto the ice must
-     * land on the next spot of the drawn path and nowhere else; off the path's used tile the next spot is the first one still
-     * to fill. Warps to anything that is not ice go through from off the ice, or once the floor under him is filled.
+     * Etherwarp Protection. A warp onto the ice must land on the next spot of the drawn path; off the line the next spot is the first
+     * one still to fill. Hypixel never marks the first tile of floors 2 and 3, so those never count as left to fill. Warps to anything
+     * that is not ice go through from off the ice, or once his floor is filled. Right after landing on a tile Hypixel has not marked
+     * yet ({@code fresh}) every warp waits, or the server can move him off it before it judges it.
      *
      * @param feet   where he stands
      * @param target the block the etherwarp would land ON, or null when it would fail
      * @return "allow: ..." or "block: ..."
      */
-    public static String etherwarpVerdict(Level level, Vec3 feet, BlockPos target, List<Vec3> path) {
-        BlockPos here = BlockPos.containing(feet.x, feet.y + 0.01, feet.z);
-        if (level.getBlockState(here.below()).isAir() && !level.getBlockState(here.below(2)).isAir()) {
-            here = here.below();
-        }
-        if (isPlainIce(level, here.below())) {
+    public static String etherwarpVerdict(Level level, Vec3 feet, BlockPos target, List<Vec3> path, boolean fresh) {
+        if (path == null || path.isEmpty()) return "allow: no path known";
+        BlockPos here = feetTile(level, feet);
+        List<BlockPos> tiles = pathTiles(path);
+        int at = indexOf(tiles, here);
+        if (fresh && at >= 0 && !isEntry(tiles, at) && isPlainIce(level, here.below())) {
             return "block: the tile under you has not turned to packed ice yet";
         }
-        boolean onUsed = isUsedIce(level, here.below());
-        if (path == null || path.isEmpty()) return "allow: no path known";
         if (target == null) return "allow: the etherwarp has nowhere to land";
-        List<BlockPos> tiles = pathTiles(path);
-        if (tiles.stream().noneMatch(t -> isPlainIce(level, t.below()))) return "allow: nothing left to fill";
+        if (leftOnFloor(level, tiles, Integer.MIN_VALUE, here) == 0) return "allow: nothing left to fill";
         BlockPos landing = target.above();
-        int at = -1;
-        int onPath = -1;
-        boolean floorFilled = true;
-        for (int i = 0; i < tiles.size(); i++) {
-            BlockPos t = tiles.get(i);
-            if (sameTile(t, here)) at = i;
-            if (sameTile(t, landing)) onPath = i;
-            if (t.getY() == here.getY() && isPlainIce(level, t.below())) floorFilled = false;
-        }
-        if (isUsedIce(level, target) && (onUsed || onPath >= 0)) {
+        int onPath = indexOf(tiles, landing);
+        if (onPath >= 0 && isUsedIce(level, target) && leftOnFloor(level, tiles, landing.getY(), here) > 0) {
             return "block: " + landing.toShortString() + " is ice you already used";
         }
-        if (onUsed && at < 0) return "block: you are on packed ice off the path";
-        // The next spot: the following tile, or (past the stairs, or from off the line) the first one still to fill.
         if (at >= 0 && at + 1 < tiles.size() && onPath == at + 1) return "allow: the next spot on the path";
         for (int j = at + 1; j < tiles.size(); j++) {
-            BlockPos under = tiles.get(j).below();
-            if (isPlainIce(level, under)) {
-                if (onPath == j) return "allow: the next spot on the path";
-                break;
-            }
-            if (at >= 0 && isUsedIce(level, under)) break;
+            boolean fill = toFill(level, tiles, j, here);
+            if (onPath == j && (fill || isEntry(tiles, j))) return "allow: the next spot on the path";
+            if (fill) break;
+            if (at >= 0 && isUsedIce(level, tiles.get(j).below())) break;
         }
         if (!isPlainIce(level, target)) {
-            if (!onUsed) return "allow: not standing on the ice";
-            if (floorFilled) return "allow: nothing left to fill on this floor";
+            boolean onIce = at >= 0 && (isPlainIce(level, here.below()) || isUsedIce(level, here.below()));
+            if (!onIce) return "allow: not standing on the ice";
+            if (leftOnFloor(level, tiles, here.getY(), here) == 0) return "allow: nothing left to fill on this floor";
         }
         return "block: " + landing.toShortString() + " is not the next spot on the path";
+    }
+
+    private static BlockPos feetTile(Level level, Vec3 feet) {
+        BlockPos here = BlockPos.containing(feet.x, feet.y + 0.01, feet.z);
+        return level.getBlockState(here.below()).isAir() && !level.getBlockState(here.below(2)).isAir() ? here.below() : here;
+    }
+
+    private static int indexOf(List<BlockPos> tiles, BlockPos p) {
+        int found = -1;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (sameTile(tiles.get(i), p)) found = i;
+        }
+        return found;
+    }
+
+    /** The first tile of a floor above the first: the first tile at a new, higher height. */
+    private static boolean isEntry(List<BlockPos> tiles, int j) {
+        for (int i = 0; i < j; i++) {
+            if (tiles.get(i).getY() >= tiles.get(j).getY()) return false;
+        }
+        return j > 0;
+    }
+
+    private static boolean toFill(Level level, List<BlockPos> tiles, int j, BlockPos here) {
+        BlockPos t = tiles.get(j);
+        return !t.equals(here) && !isEntry(tiles, j) && isPlainIce(level, t.below());
+    }
+
+    /** Tiles still to fill at height {@code y} (every height for {@link Integer#MIN_VALUE}). */
+    private static int leftOnFloor(Level level, List<BlockPos> tiles, int y, BlockPos here) {
+        int n = 0;
+        for (int j = 0; j < tiles.size(); j++) {
+            if ((y == Integer.MIN_VALUE || tiles.get(j).getY() == y) && toFill(level, tiles, j, here)) n++;
+        }
+        return n;
     }
 
     private static boolean isPlainIce(Level level, BlockPos pos) {
@@ -273,7 +313,8 @@ public final class IceFillSolverFeature {
 
     /**
      * From {@code IceFillEtherwarpMixin} at the start of vanilla's right click: true to drop it (nothing is sent). Only his own right click
-     * (and Left Click Etherwarp); Auto Ice Fill's warps and Auto Routes / Auto Clear are let through.
+     * (and Left Click Etherwarp); Auto Ice Fill's warps and Auto Routes / Auto Clear are let through. One warp at a time: two reaching
+     * Hypixel in one of its ticks are one two-tile move ("Don't move diagonally! Bad!"), so a click waits for the last warp's landing.
      */
     public static boolean shouldBlockRightClick(Minecraft client) {
         IceFillSolverConfig cfg = IceFillSolverConfig.getInstance();
@@ -288,30 +329,35 @@ public final class IceFillSolverFeature {
         if (distance <= 0) return false;
         Vec3 feet = client.player.position();
         long gameTime = client.level.getGameTime();
-        // A warp let through earlier is not landed yet: the clicks after it (the same tick too) are judged from where it will put him.
-        if (pendFeet != null && (!feet.equals(pendFrom) || gameTime - pendTime > 5)) pendFeet = null;
-        Vec3 judgeFeet = pendFeet != null ? pendFeet : feet;
-        // Judged on the warp the SERVER will do (the look and sneak it last heard), not the crosshair's. A refused click is retried next tick by vanilla.
-        BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, judgeFeet,
+        BlockPos standing = feetTile(client.level, feet);
+        if (pendFrom != null && (!standing.equals(pendFrom)
+                || gameTime - pendTime > LAND_TICKS + com.killer560.hub.util.ServerLag.ticksSince(pendLag))) {
+            pendFrom = null;
+        }
+        // Judged on the warp the SERVER will do (the look and sneak it last heard), not the crosshair's.
+        BlockPos aimed = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTarget(client.level, feet,
                 client.player, distance);
         float[] heard = com.killer560.hub.util.RightClick.heardLook();
-        boolean heardSneak = client.player.getLastSentInput().shift();
         BlockPos target = heard == null ? aimed
                 : com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.resolveTargetAlong(client.level,
-                pendFeet != null ? pendFeet : com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, heard[0], heard[1],
-                heardSneak);
-        String verdict = etherwarpVerdict(client.level, judgeFeet, target, currentPath);
-        if (verdict.startsWith("block") && !java.util.Objects.equals(target, aimed)) {
+                com.killer560.hub.util.RightClick.heardFeet(client.player), client.player, distance, heard[0], heard[1],
+                client.player.getLastSentInput().shift());
+        boolean fresh = standing.equals(standTile)
+                && gameTime - standSince < SETTLE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(standLag);
+        String verdict = pendFrom != null ? "block: your last warp has not landed yet"
+                : etherwarpVerdict(client.level, feet, target, currentPath, fresh);
+        if (verdict.startsWith("block") && pendFrom == null && !java.util.Objects.equals(target, aimed)) {
             verdict = verdict + " (the server still has last tick's look: it lands on "
                     + (target == null ? "nothing" : target.above().toShortString()) + ", not "
                     + (aimed == null ? "nothing" : aimed.above().toShortString()) + ")";
         }
         lastVerdict = verdict;
         if (!verdict.startsWith("block")) {
-            if (target != null && !verdict.startsWith("allow: not") && !verdict.startsWith("allow: no")) {
-                pendFeet = Vec3.atBottomCenterOf(target.above());
-                pendFrom = feet;
+            BlockPos lands = target != null ? target : aimed;
+            if (lands != null && !verdict.startsWith("allow: no path") && !sameTile(standing, lands.above())) {
+                pendFrom = standing;
                 pendTime = gameTime;
+                pendLag = com.killer560.hub.util.ServerLag.mark();
             }
             return false;
         }

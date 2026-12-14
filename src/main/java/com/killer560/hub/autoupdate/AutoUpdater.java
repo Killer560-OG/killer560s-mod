@@ -7,6 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.autoupdate.AutoUpdateConfig.Channel;
+import com.killer560.hub.modules.pack.ModulePack;
 import com.killer560.hub.util.Ed25519Check;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModNet;
@@ -25,9 +26,14 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -54,6 +60,8 @@ public final class AutoUpdater {
     public static final String MARKER_FILE = "killer560smod-no-auto-update";
     public static final String STAGED_FILE = "staged.json";
     public static final String INSTALLED_FILE = "installed.json";
+    /** The verified full jar a picked jar was cut from, kept so features can be added without a second download. */
+    public static final String SOURCE_FILE = "source-full.jar";
     /** A real jar is about 11 MB; anything past this is not one of ours. */
     static final long MAX_JAR_BYTES = 64L * 1024 * 1024;
 
@@ -77,14 +85,36 @@ public final class AutoUpdater {
         ERROR
     }
 
-    /** One check: what this jar is, and where its downloads go. */
+    /** One check: what this jar is, and where its downloads go. {@code picks} is null for a full jar. */
     public record Request(Channel channel, boolean testingBuild, Path gameDir, String minecraft, String variant,
-                          String currentCommit, Path stagingDir) {
+                          String currentCommit, Path stagingDir, Picks picks) {
+        public Request(Channel channel, boolean testingBuild, Path gameDir, String minecraft, String variant,
+                       String currentCommit, Path stagingDir) {
+            this(channel, testingBuild, gameDir, minecraft, variant, currentCommit, stagingDir, null);
+        }
     }
 
-    /** What a check found. {@code asset}, {@code remoteCommit}, {@code notes} and {@code jar} may be null. */
+    /**
+     * A jar built from a pick of modules: an update is the release's full jar cut down to {@code ids} again, never the
+     * full jar. {@code changed}: the ids differ from this jar's own (features added or removed), so the same commit is
+     * staged too. {@code skip}: module ids never offered as new features (this jar's catalog and the declined ones);
+     * null offers none.
+     */
+    public record Picks(List<String> ids, boolean changed, Set<String> skip) {
+        String key() {
+            return String.join(",", ids);
+        }
+    }
+
+    /** What a check found. {@code asset}, {@code remoteCommit}, {@code notes} and {@code jar} may be null.
+     *  {@code newFeatures}: modules the release has that this picked jar's build did not (id to name);
+     *  {@code dropped}: picked modules the release no longer has. */
     public record Outcome(Status status, String detail, String asset, String remoteCommit, String tag, String notes,
-                          Path jar) {
+                          Path jar, Map<String, String> newFeatures, List<String> dropped) {
+        Outcome(Status status, String detail, String asset, String remoteCommit, String tag, String notes, Path jar) {
+            this(status, detail, asset, remoteCommit, tag, notes, jar, Map.of(), List.of());
+        }
+
         static Outcome of(Status s, String detail) {
             return new Outcome(s, detail, null, null, null, null, null);
         }
@@ -174,6 +204,23 @@ public final class AutoUpdater {
         return o.toString();
     }
 
+    /** {@link #checkForTest} for a picked jar: {@code picks} comma separated, {@code known} this build's module ids
+     *  (comma separated, null offers no new features). Adds the new and dropped modules to the text. */
+    public static String checkPicksForTest(String channel, String gameDir, String minecraft, String variant,
+                                           String commit, String stagingDir, String picks, boolean changed,
+                                           String known) {
+        Outcome o = check(new Request(Channel.parse(channel), false, gameDir == null ? null : Path.of(gameDir),
+                minecraft, variant, commit, Path.of(stagingDir), new Picks(List.of(picks.split(",")), changed,
+                known == null ? null : Set.of(known.split(",")))));
+        return o + " new=" + String.join(",", o.newFeatures().keySet()) + " dropped=" + String.join(",", o.dropped());
+    }
+
+    /** The jar name a pick is staged under: the asset's, with {@code -picked} before the Minecraft version. */
+    static String pickedName(String asset, String minecraft) {
+        int at = asset.lastIndexOf("-" + minecraft + "-");
+        return asset.substring(0, at) + "-picked" + asset.substring(at);
+    }
+
     private static Outcome checkUnguarded(Request r) throws Exception {
         HttpClient http = client();
         String api = releaseApiUrl(r.channel());
@@ -243,7 +290,7 @@ public final class AutoUpdater {
         if (!remoteCommit.matches("[0-9a-f]{7,40}")) {
             return new Outcome(Status.ERROR, COMMIT_ASSET + " is not a commit", assetName, null, tag, null, null);
         }
-        if (sameCommit(remoteCommit, r.currentCommit())) {
+        if (sameCommit(remoteCommit, r.currentCommit()) && (r.picks() == null || !r.picks().changed())) {
             clearStaging(r.stagingDir()); // an older staged jar must not replace this one on exit
             return new Outcome(Status.UP_TO_DATE, "already on " + shortOf(remoteCommit), assetName, remoteCommit,
                     tag, null, null);
@@ -268,13 +315,22 @@ public final class AutoUpdater {
 
         Path dir = r.stagingDir();
         Files.createDirectories(dir);
-        Path target = dir.resolve(assetName);
+        Picks picks = r.picks();
+        String stagedName = picks == null ? assetName : pickedName(assetName, r.minecraft());
+        Path target = dir.resolve(stagedName);
         JsonObject staged = readJson(dir.resolve(STAGED_FILE));
         if (staged != null && Files.isRegularFile(target)
                 && sameCommit(str(staged, "commit"), remoteCommit)
-                && expected.equals(str(staged, "sha256")) && expected.equals(sha256(target))) {
-            return new Outcome(Status.ALREADY_STAGED, "already downloaded", assetName, remoteCommit, tag, notes,
+                && (picks == null ? expected.equals(str(staged, "sha256"))
+                    : expected.equals(str(staged, "source")) && picks.key().equals(str(staged, "picks")))
+                && str(staged, "sha256") != null && str(staged, "sha256").equals(sha256(target))) {
+            return new Outcome(Status.ALREADY_STAGED, "already downloaded", stagedName, remoteCommit, tag, notes,
                     target);
+        }
+        Path source = dir.resolve(SOURCE_FILE);
+        if (picks != null && expected.equals(sha256(source))) {
+            // the full jar of this release is already here (a feature change after the update was staged)
+            return stagePick(r, source, expected, remoteCommit, tag, notes, stagedName);
         }
 
         // A different release replaces whatever was staged: one staged jar at most.
@@ -293,6 +349,10 @@ public final class AutoUpdater {
             return new Outcome(Status.CHECKSUM_MISMATCH, "got " + actual + ", expected " + expected, assetName,
                     remoteCommit, tag, null, null);
         }
+        if (picks != null) {
+            Files.move(part, source, StandardCopyOption.REPLACE_EXISTING);
+            return stagePick(r, source, expected, remoteCommit, tag, notes, stagedName);
+        }
         Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
 
         JsonObject info = new JsonObject();
@@ -305,6 +365,117 @@ public final class AutoUpdater {
         Files.writeString(dir.resolve(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
         LOGGER.info("[AutoUpdate] staged {} ({}, {}), SHA-256 verified", assetName, shortOf(remoteCommit), tag);
         return new Outcome(Status.STAGED, "verified", assetName, remoteCommit, tag, notes, target);
+    }
+
+    /**
+     * Cuts the verified full jar {@code source} down to the request's picks and stages that. A picked module the
+     * release no longer has is dropped and reported, never replaced by the full jar; a new module is only reported.
+     */
+    private static Outcome stagePick(Request r, Path source, String sourceSha, String remoteCommit, String tag,
+                                     String notes, String stagedName) throws IOException {
+        Picks picks = r.picks();
+        JsonObject catalog = catalogOf(source);
+        if (catalog == null) {
+            return new Outcome(Status.ERROR, "the release jar carries no module catalog", stagedName, remoteCommit,
+                    tag, null, null);
+        }
+        Map<String, String> names = new LinkedHashMap<>();
+        for (JsonElement e : catalog.getAsJsonArray("modules")) {
+            names.put(str(e.getAsJsonObject(), "id"), str(e.getAsJsonObject(), "name"));
+        }
+        List<String> keep = new ArrayList<>();
+        List<String> dropped = new ArrayList<>();
+        for (String id : picks.ids()) {
+            (names.containsKey(id) ? keep : dropped).add(id);
+        }
+        Map<String, String> fresh = new LinkedHashMap<>();
+        if (picks.skip() != null) {
+            names.forEach((id, name) -> {
+                if (!picks.skip().contains(id) && !keep.contains(id)) {
+                    fresh.put(id, name);
+                }
+            });
+        }
+        Path dir = r.stagingDir();
+        clearPicked(dir);
+        Path target = dir.resolve(stagedName);
+        Path part = dir.resolve(stagedName + ".part");
+        String summary = ModulePack.pick(source, keep, part);
+        Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
+        String sha = sha256(target);
+
+        JsonObject info = new JsonObject();
+        info.addProperty("commit", remoteCommit);
+        info.addProperty("asset", stagedName);
+        info.addProperty("sha256", sha);
+        info.addProperty("source", sourceSha);
+        info.addProperty("picks", picks.key());
+        info.addProperty("variant", r.variant());
+        info.addProperty("tag", tag);
+        info.addProperty("channel", r.channel().name());
+        info.addProperty("notes", notes);
+        Files.writeString(dir.resolve(STAGED_FILE), GSON.toJson(info), StandardCharsets.UTF_8);
+        LOGGER.info("[AutoUpdate] staged {} ({}, {}) from the verified release jar: {}", stagedName,
+                shortOf(remoteCommit), tag, summary);
+        return new Outcome(Status.STAGED, "verified, picked " + keep.size() + " modules", stagedName, remoteCommit, tag,
+                notes, target, fresh, dropped);
+    }
+
+    /**
+     * Stages {@code source}'s own build cut to {@code ids}, with no download: the running jar when it holds them all (a
+     * removal), or the kept release jar. Returns null when {@code source} does not hold them or carries no catalog.
+     */
+    public static Outcome stageLocalPick(Path source, String minecraft, String variant, Channel channel,
+                                         Collection<String> ids, Path stagingDir) {
+        try {
+            JsonObject installed = installedOf(source);
+            String commit = str(installed, "commit");
+            if (installed == null || commit == null || !variant.equals(str(installed, "variant"))
+                    || !installed.getAsJsonObject("modules").keySet().containsAll(ids) || catalogOf(source) == null) {
+                return null;
+            }
+            String stagedName = "killer560smod-picked-" + minecraft + "-" + variant + ".jar";
+            Files.createDirectories(stagingDir);
+            Request r = new Request(channel, false, null, minecraft, variant, commit, stagingDir,
+                    new Picks(List.copyOf(ids), true, null));
+            return stagePick(r, source, sha256(source), commit, "local", "", stagedName);
+        } catch (Exception e) {
+            LOGGER.warn("[AutoUpdate] could not cut {}: {}", source, e.toString());
+            return Outcome.of(Status.ERROR, e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /** The module catalog an assembled jar carries, or null. */
+    public static JsonObject catalogOf(Path jar) {
+        return jsonEntry(jar, ModulePack.MODULE_CATALOG);
+    }
+
+    /** The installed-module list an assembled jar carries, or null. */
+    public static JsonObject installedOf(Path jar) {
+        return jsonEntry(jar, ModulePack.INSTALLED);
+    }
+
+    private static JsonObject jsonEntry(Path jar, String name) {
+        try (java.util.zip.ZipFile z = new java.util.zip.ZipFile(jar.toFile())) {
+            java.util.zip.ZipEntry e = z.getEntry(name);
+            if (e == null) {
+                return null;
+            }
+            try (InputStream in = z.getInputStream(e)) {
+                return JsonParser.parseString(new String(in.readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Deletes an earlier pick (the kept full jar stays). */
+    private static void clearPicked(Path dir) throws IOException {
+        try (Stream<Path> s = Files.list(dir)) {
+            for (Path p : s.filter(p -> p.getFileName().toString().contains("-picked-")).toList()) {
+                Files.deleteIfExists(p);
+            }
+        }
     }
 
     /** The signed bytes: SHA256SUMS.txt exactly as published, then "commit " + the 40-hex commit + "\n", so an old

@@ -53,6 +53,8 @@ public final class AutoUpdateConfig {
 
     private Channel channel = Channel.FULL_RELEASE;
     private boolean enabled = true;
+    /** A jar built from a pick of modules: offer features newer than its build (FeaturePicks). */
+    private boolean newFeatures = true;
 
     private AutoUpdateConfig() {
     }
@@ -77,6 +79,7 @@ public final class AutoUpdateConfig {
                     }
                 }
                 cfg.enabled = com.killer560.hub.util.ConfigJson.getBool(obj, "enabled", cfg.channel != Channel.OFF);
+                cfg.newFeatures = com.killer560.hub.util.ConfigJson.getBool(obj, "newFeatures", true);
                 if (cfg.channel == Channel.OFF) {
                     cfg.channel = Channel.FULL_RELEASE;
                 }
@@ -91,6 +94,7 @@ public final class AutoUpdateConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("channel", channel.name());
         obj.addProperty("enabled", enabled);
+        obj.addProperty("newFeatures", newFeatures);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -116,6 +120,14 @@ public final class AutoUpdateConfig {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isNewFeatures() {
+        return newFeatures;
+    }
+
+    public void setNewFeatures(boolean on) {
+        this.newFeatures = on;
     }
 
     /** What the updater follows: the channel, or Off while the switch is off. */
