@@ -1804,7 +1804,17 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.fill(tagX - 1, tagY - 1, tagX + tagW + 1, tagY + 8, 0x40000000);
             g.text(this.font, sbpvTag, tagX, tagY, 0xFFFFFFFF, false);
         }
-        PvStyleChrome.playerFrame(g, pvStyle, sx, sy, middle, 20);
+        // Unloaded or failed it is the live dark button (white text, a click asks again); loaded it is the disabled one.
+        boolean live = playerStatus == null;
+        if (live) {
+            boolean over = inside(mx, my, sx, sy, middle, 20) && !dropdownOpen;
+            PvStyleChrome.button(g, pvStyle, sx, sy, middle, 20, "", over, false);
+            if (statusFail != null) {
+                hotspots.add(new Hotspot(sx, sy, middle, 20, () -> { statusFor = null; askStatus(); }));
+            }
+        } else {
+            PvStyleChrome.playerFrame(g, pvStyle, sx, sy, middle, 20);
+        }
         // The box under the player holds the status, a line or two, each scaled to the box.
         List<String> st = statusLines();
         for (int i = 0; i < st.size(); i++) {
@@ -1812,7 +1822,7 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             g.pose().pushMatrix();
             g.pose().translate(sx + (middle - this.font.width(st.get(i)) * sc) / 2f, sy + (st.size() > 1 ? 2 + i * 9 : 6));
             g.pose().scale(sc, sc);
-            g.text(this.font, st.get(i), 0, 0, text, false);
+            g.text(this.font, st.get(i), 0, 0, live ? 0xFFFFFFFF : text, live);
             g.pose().popMatrix();
         }
         statusBox[0] = sx;
@@ -3739,16 +3749,26 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         petInfo(g, show, panelX + 319, panelY + 28, 98);
     }
 
+    private static final List<String> SBPV_RARITY = List.of("DIVINE", "MYTHIC", "LEGENDARY", "EPIC", "RARE", "UNCOMMON", "COMMON");
+    private SbProfile sbpvPetsFor;
+    private List<SbProfile.Pet> sbpvPetsSorted = List.of();
+
     /** SkyBlockPV's Pets page (PetScreen): 22 px slots 27 apart over the left 65 % (the selected pet's tinted green, each
      *  pet's level in its rarity color), and the Info label (title bar + box) on the right with its gray lines. */
     private void drawSbpvPets(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
+        if (sbpvPetsFor != p) {
+            sbpvPetsFor = p;
+            sbpvPetsSorted = p.pets.stream().sorted(java.util.Comparator.<SbProfile.Pet>comparingInt(q -> SBPV_RARITY.indexOf(q.tier))
+                    .thenComparing(q -> -q.level.level()).thenComparing(q -> -q.exp)).toList();
+        }
+        List<SbProfile.Pet> pets = sbpvPetsSorted;
         int x0 = panelX + 5, y0 = contentY, left = (panelW - 10) * 65 / 100, right = panelW - 10 - left;
         int perRow = Math.max(1, left / 28), rows = Math.max(1, (panelY + panelH - y0) / 27);
-        int totalRows = (p.pets.size() + perRow - 1) / perRow;
+        int totalRows = (pets.size() + perRow - 1) / perRow;
         petScroll = Math.max(0, Math.min(petScroll, totalRows - rows));
         SbProfile.Pet sel = pinnedPet != null ? pinnedPet : activePet(p);
-        for (int i = petScroll * perRow; i < p.pets.size() && i / perRow - petScroll < rows; i++) {
-            SbProfile.Pet pet = p.pets.get(i);
+        for (int i = petScroll * perRow; i < pets.size() && i / perRow - petScroll < rows; i++) {
+            SbProfile.Pet pet = pets.get(i);
             int x = x0 + (i % perRow) * 27, y = y0 + (i / perRow - petScroll) * 27;
             int rarity = 0xFF000000 | LevelTables.rarityColor(pet.tier);
             PvStyleChrome.slot(g, pvStyle, x, y, 22, pet == sel ? 0xFF55FF55 : -1);
@@ -3760,24 +3780,31 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             }
             hotspots.add(new Hotspot(x, y, 22, 22, () -> pinnedPet = pet));
         }
-        int ix = x0 + left + 5, text = PvStyleChrome.sbpvText(pvStyle);
-        PvStyleChrome.title(g, pvStyle, ix, y0, right - 10, 20);
-        g.text(this.font, "Info", ix + (right - this.font.width("Info")) / 2, y0 + 6, text, false);
-        int n = sel == null ? 1 : 4 + (sel.candyUsed > 0 ? 1 : 0) + (sel.heldItem != null ? 1 : 0);
-        box(g, ix, y0 + 20, right - 10, 12 + n * 11);
-        int y = sbpvLine(g, "Name: " + (sel == null ? "Unknown" : SbProfile.titleCase(sel.type)), ix + 10, y0 + 27, right - 20, text);
-        if (sel == null) {
-            return;
+        int ix = x0 + left + 5, text = PvStyleChrome.sbpvText(pvStyle), w = right - 20;
+        List<String> lines = new ArrayList<>();
+        lines.add("Name: " + (sel == null ? "Unknown" : SbProfile.titleCase(sel.type)));
+        if (sel != null) {
+            long[] cum = LevelTables.petCumulativeXp(sel.type, sel.tier);
+            String exp = "Exp: " + commas((long) sel.exp);
+            lines.add("Level: " + petLevel(sel));
+            lines.add(this.font.width(exp) <= w ? exp : "Exp: " + SbpvPages.shorten(sel.exp, 1));
+            if (sel.level.maxed()) {
+                lines.add("Progress Max: Maxed");
+            } else {
+                String max = Math.round(Math.min(1.0, cum.length == 0 ? 0 : sel.exp / cum[cum.length - 1]) * 100) + "%";
+                lines.add("Progress Next: " + Math.round(sel.level.progress() * 100) + "%");
+                lines.add("Progress Max: " + max);
+            }
+            if (sel.candyUsed > 0) {
+                lines.add("Candy Used: " + sel.candyUsed);
+            }
+            if (sel.heldItem != null) {
+                lines.add("Held Item: " + SbProfile.titleCase(sel.heldItem.replace("PET_ITEM_", "")));
+            }
         }
-        y = sbpvLine(g, "Level: " + petLevel(sel), ix + 10, y, right - 20, text);
-        y = sbpvLine(g, "Exp: " + shorten(sel.exp), ix + 10, y, right - 20, text);
-        y = sbpvLine(g, sel.level.maxed() ? "Progress Max: Maxed" : "Progress Next: " + Math.round(sel.level.progress() * 100) + "%",
-                ix + 10, y, right - 20, text);
-        if (sel.candyUsed > 0) {
-            y = sbpvLine(g, "Candy Used: " + sel.candyUsed + "/10", ix + 10, y, right - 20, text);
-        }
-        if (sel.heldItem != null) {
-            sbpvLine(g, "Held Item: " + SbProfile.titleCase(sel.heldItem.replace("PET_ITEM_", "")), ix + 10, y, right - 20, text);
+        int y = sbpvLabel(g, "Info", ix, y0, right, 7 + lines.size() * 11 - 2 + 7, text, SbpvPages.CLIPBOARD);
+        for (String line : lines) {
+            y = sbpvLine(g, line, ix + 10, y, w, text);
         }
     }
 
