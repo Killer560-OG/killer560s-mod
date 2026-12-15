@@ -117,7 +117,7 @@ public class WaypointRoutesTab extends BaseTab implements KeyCaptureTab {
                 }
             });
             widgets.add(nameField);
-            CommitEditBox.withSet(widgets, nameField);
+            nameField.enterRunsResponder();
             y += 22;
 
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Color", sel.color), btn ->

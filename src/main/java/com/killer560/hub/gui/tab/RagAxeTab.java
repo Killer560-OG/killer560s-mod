@@ -76,7 +76,7 @@ public class RagAxeTab extends BaseTab {
             cfg.save();
         });
         w.add(text);
-        CommitEditBox.withSet(w, text);
+        text.enterRunsResponder();
         y[0] += 26;
 
         header(w, contentX, y, contentWidth, "M7 Prompts (also F7)");

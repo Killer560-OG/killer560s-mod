@@ -140,7 +140,7 @@ public class MenuThemeTab extends BaseTab {
                 c.save();
             });
             widgets.add(name);
-            CommitEditBox.withSet(widgets, name);
+            name.enterRunsResponder();
             boolean armed = armedDelete == i && System.currentTimeMillis() - armedAt <= ARM_MS;
             widgets.add(SettingsButtonWidget.builder(Component.literal(armed ? "Confirm" : "Delete"), btn -> {
                         if (armedDelete != index || System.currentTimeMillis() - armedAt > ARM_MS) {

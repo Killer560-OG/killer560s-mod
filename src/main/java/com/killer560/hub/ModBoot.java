@@ -99,6 +99,7 @@ public final class ModBoot implements ClientModInitializer {
         com.killer560.hub.util.ServerLag.register();
         // Whether a hotbar swap may go out now or must wait for the next tick (GrimAC Post).
         com.killer560.hub.util.HotbarSelect.register();
+        com.killer560.hub.gui.CommitEditBox.register();
         com.killer560.hub.util.BeforeMove.register();
         // The room captures (lib-rooms): reading them is slow, so it is done by the time the sim or the map's room
         // prediction asks. Runs once the title screen is up, not during the game's own loading (util/AfterStartup).

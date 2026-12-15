@@ -589,10 +589,11 @@ public final class SimMultiplayerScreen extends Screen {
                 x + w - 60, y, 60));
         roomBox.pressOnEnter(go);
         y += ROW;
-        speedBox = box(x + 110, y, w - 110 - 64, 3, "Speed (100-500)", speedBox == null ? "" : speedBox.getValue());
-        SettingsButtonWidget set = addRenderableWidget(request("Set", SimRequests.Kind.SPEED, () -> speedBox.getValue(),
-                x + w - 60, y, 60));
-        speedBox.pressOnEnter(set);
+        speedBox = box(x + 110, y, w - 110, 3, "Speed (100-500)", speedBox == null ? "" : speedBox.getValue());
+        CommitEditBox speed = speedBox;
+        speed.appliesOnFinish(() -> {
+            if (!speed.getValue().isBlank()) request(SimRequests.Kind.SPEED, speed.getValue(), "Speed");
+        });
         y += ROW;
         addRenderableWidget(request("Fly ON", SimRequests.Kind.FLY, () -> "on", x, y, bw));
         addRenderableWidget(request("Fly OFF", SimRequests.Kind.FLY, () -> "off", x + bw + 6, y, w - bw - 6));
@@ -616,10 +617,13 @@ public final class SimMultiplayerScreen extends Screen {
 
     private SettingsButtonWidget request(String label, SimRequests.Kind kind, java.util.function.Supplier<String> arg,
                                          int x, int y, int w) {
-        return SettingsButtonWidget.builder(Component.literal(label), b -> {
-            if (!SimRequests.send(kind, arg.get())) say("The owner's game cannot take requests.", MenuStyle.RED);
-            else say("Asked the owner: " + label + ".", MenuStyle.TXT_SOFT);
-        }).bounds(x, y, w, 18).build();
+        return SettingsButtonWidget.builder(Component.literal(label), b -> request(kind, arg.get(), label))
+                .bounds(x, y, w, 18).build();
+    }
+
+    private void request(SimRequests.Kind kind, String arg, String label) {
+        if (!SimRequests.send(kind, arg)) say("The owner's game cannot take requests.", MenuStyle.RED);
+        else say("Asked the owner: " + label + ".", MenuStyle.TXT_SOFT);
     }
 
     private List<String> guestNames() {

@@ -163,7 +163,7 @@ public class ScoreCalculatorTab extends BaseTab {
             cfg.save();
         });
         widgets.add(box);
-        CommitEditBox.withSet(widgets, box);
+        box.enterRunsResponder();
         return y + 22;
     }
 

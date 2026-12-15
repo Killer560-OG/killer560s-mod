@@ -59,7 +59,7 @@ public class MentionAlertTab extends BaseTab {
             cfg.save();
         });
         w.add(words);
-        CommitEditBox.withSet(w, words);
+        words.enterRunsResponder();
         return w;
     }
 }

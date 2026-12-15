@@ -318,9 +318,8 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         nameBox.setValue(typed);
         group.add(nameBox);
         addRenderableWidget(nameBox);
-        tips.put(nameBox, "File name: type a new name for this screenshot and press Set or Enter.");
-        nameBox.onEnter(this::rename);
-        button(group, "Set", b -> rename(), "Renames this screenshot's file to the name in the box (the .png stays). Enter does the same.");
+        tips.put(nameBox, "File name: type a new name for this screenshot (the .png stays). It renames on Enter or when you click away.");
+        nameBox.appliesOnFinish(this::rename);
         group = group(bottom);
         button(group, "Copy", b -> copyToClipboard(), "Copies the edited picture to the clipboard.");
         button(group, "Save", b -> saveOver(), "Saves the edits over this screenshot's file.");
@@ -330,7 +329,7 @@ public class ScreenshotEditorScreen extends Screen implements CoversHud {
         deleteButton = button(group, "Delete", b -> delete(), "Moves this screenshot's file to the Recycle Bin and closes. Click twice.");
         deleteArmedUntil = 0L;
         group = group(bottom);
-        button(group, "Cancel", b -> onClose(), "Closes the editor. Unsaved edits ask once first. Esc does the same.");
+        button(group, "Cancel", b -> { CommitEditBox.discardPending(); onClose(); }, "Closes the editor. Unsaved edits ask once first. Esc does the same.");
         int rows = place(bottom, 0) + 18;
         dividers.clear();
         int bottomTop = height - 4 - rows;

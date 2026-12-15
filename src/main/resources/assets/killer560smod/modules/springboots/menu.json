@@ -12,8 +12,7 @@
   "spring boots/columns": "How many storages are shown side by side in the grid, 1-5.",
   "spring boots/delete": "Removes this DVD box and its settings immediately.",
   "spring boots/scale": "Size of the Storage Overlay (50-200%) or the DVD box.",
-  "spring boots/set": "Saves the value typed in the box to its left. Enter in the box does the same.",
   "spring boots/volume": "Loudness of the GIF Player audio, 0-100%.",
-  "spring boots/width": "Width of the GIF box in pixels; type it, then press Set Width."
+  "spring boots/width": "Width of the GIF box in pixels; type it in the box."
  }
 }

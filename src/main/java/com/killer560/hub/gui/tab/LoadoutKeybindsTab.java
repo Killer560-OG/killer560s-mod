@@ -10,16 +10,8 @@ import java.util.List;
 /** Loadout Keybinds settings, see {@link com.killer560.hub.loadoutkeybinds.LoadoutKeybindsFeature}. */
 public class LoadoutKeybindsTab extends KeyMenuTab {
 
-    /** The Open Loadouts button's label (the testkit presses it by this text). */
-    public static final String OPEN_LOADOUTS_LABEL = "Open Loadouts";
-
     public LoadoutKeybindsTab() {
         super("Loadout Keybinds");
-    }
-
-    /** Sends {@code /loadouts} to the server; true if it went (false with no connection). */
-    public static boolean openLoadouts() {
-        return com.killer560.hub.util.ServerCommands.toServer("loadouts");
     }
 
     @Override
@@ -29,12 +21,7 @@ public class LoadoutKeybindsTab extends KeyMenuTab {
 
     @Override
     String openLabel() {
-        return OPEN_LOADOUTS_LABEL;
-    }
-
-    @Override
-    void open() {
-        openLoadouts();
+        return "Open Loadouts";
     }
 
     @Override

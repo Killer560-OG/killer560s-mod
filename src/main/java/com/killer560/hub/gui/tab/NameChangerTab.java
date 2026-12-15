@@ -68,7 +68,7 @@ public class NameChangerTab extends BaseTab {
             preview.setMessage(previewLine());
         });
         widgets.add(ownField);
-        CommitEditBox.withSet(widgets, ownField);
+        ownField.enterRunsResponder();
         widgets.add(colorButton(contentX + contentWidth - colorW, y, colorW, "My Name Color", cfg.getOwnColor(),
                 argb -> {
                     cfg.setOwnColor(argb);
@@ -105,7 +105,7 @@ public class NameChangerTab extends BaseTab {
                 preview.setMessage(previewLine());
             });
             widgets.add(rankField);
-            CommitEditBox.withSet(widgets, rankField);
+            rankField.enterRunsResponder();
             y += 24;
             widgets.add(SettingsButtonWidget.cycling(rankColorText("Plus Color", cfg.getOwnRankPlusColor()), (btn, dir) -> {
                         cfg.setOwnRankPlusColor(stepColor(cfg.getOwnRankPlusColor(), dir));
@@ -185,7 +185,7 @@ public class NameChangerTab extends BaseTab {
                 cfg.save();
             });
             widgets.add(realField);
-            CommitEditBox.withSet(widgets, realField);
+            realField.enterRunsResponder();
             x += fieldW + gap / 2;
 
             widgets.add(new StringWidget(x, y + 3, 14, 12, Component.literal("§7->"), font));
@@ -200,7 +200,7 @@ public class NameChangerTab extends BaseTab {
                 cfg.save();
             });
             widgets.add(displayField);
-            CommitEditBox.withSet(widgets, displayField);
+            displayField.enterRunsResponder();
             x += fieldW + gap;
 
             widgets.add(colorButton(x, y, swatchW, "Rename Color", m.color, argb -> {

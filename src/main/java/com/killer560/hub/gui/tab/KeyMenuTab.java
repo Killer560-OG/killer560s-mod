@@ -2,9 +2,7 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.loadoutkeybinds.KeyMenuConfig;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -22,10 +20,8 @@ abstract class KeyMenuTab extends BaseTab implements KeyCaptureTab {
 
     abstract KeyMenuConfig config();
 
-    /** The Open button's label. */
+    /** What the menu's open key is called, before " Key". */
     abstract String openLabel();
-
-    abstract void open();
 
     /** Rows only one of the menus has; returns the next free y. */
     int extraRows(List<AbstractWidget> widgets, int x, int y, int width) {
@@ -83,12 +79,6 @@ abstract class KeyMenuTab extends BaseTab implements KeyCaptureTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 26;
 
-        // Hypixel's command, sent below the client dispatcher (util/ServerCommands) so nothing client-side can catch it.
-        // Shown whether or not the keybinds are on.
-        widgets.add(SettingsButtonWidget.builder(Component.literal(openLabel()), btn -> open())
-                .bounds(contentX, y, contentWidth, 20).build());
-        y += 26;
-
         if (!cfg.isEnabled() && !isSearchScan()) {
             return widgets;
         }
@@ -136,11 +126,6 @@ abstract class KeyMenuTab extends BaseTab implements KeyCaptureTab {
                     }).bounds(col2bX, y, col2W, 18).build());
             y += 20;
         }
-        y += 6;
-
-        widgets.add(new StringWidget(contentX, y, contentWidth, 12,
-                Component.literal("§7Only In Menu keys need the menu open. Esc clears a bind."),
-                Minecraft.getInstance().font));
 
         return widgets;
     }

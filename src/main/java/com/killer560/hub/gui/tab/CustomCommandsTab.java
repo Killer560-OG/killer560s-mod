@@ -67,15 +67,23 @@ public class CustomCommandsTab extends KeyRowsTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         CommandShortcutsConfig sc = CommandShortcutsConfig.getInstance();
         int y = contentY + 26;
-        if (!masterClosed(widgets, "Custom Commands", sc::isEnabledRaw, sc::setEnabled,
-                () -> { sc.save(); CommandShortcutsFeature.customsChanged(); }, requestRebuild, contentX, contentY, contentWidth)) {
+        boolean closed = masterClosed(widgets, "Custom Commands", sc::isEnabledRaw, sc::setEnabled,
+                () -> { sc.save(); CommandShortcutsFeature.customsChanged(); }, requestRebuild, contentX, contentY, contentWidth);
+        if (!closed) {
             y = section(widgets, "Catacombs / Master Mode", CATACOMBS, sc, contentX, y, contentWidth) + 6;
             y = section(widgets, "Kuudra", KUUDRA, sc, contentX, y, contentWidth) + 6;
-            y = custom(widgets, sc, contentX, y, contentWidth, requestRebuild) + 6;
         }
         if (repartySection != null) {
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Reparty", false));
-            widgets.addAll(repartySection.buildWidgets(contentX, y + 16, contentWidth, requestRebuild));
+            y += 16;
+            for (AbstractWidget w : repartySection.buildWidgets(contentX, y, contentWidth, requestRebuild)) {
+                widgets.add(w);
+                y = Math.max(y, w.getY() + w.getHeight());
+            }
+            y += 6;
+        }
+        if (!closed) {
+            custom(widgets, sc, contentX, y, contentWidth, requestRebuild);
         }
         return widgets;
     }
@@ -115,9 +123,8 @@ public class CustomCommandsTab extends KeyRowsTab {
         int keyW = keyWidth(contentWidth);
         int nameW = Math.max(60, Math.min(96, contentWidth / 5));
         int commandW = contentWidth - TOGGLE_W - keyW - nameW - DELETE_W - GAP * 4;
-        // The command box gives up CommitEditBox's Set button width; in a narrow menu the name box pays for it, so the
-        // command box keeps at least 60 px.
-        int commandShort = 60 + CommitEditBox.SET_W + CommitEditBox.SET_GAP - commandW;
+        // A narrow menu takes the width from the name box, so the command box keeps at least 60 px.
+        int commandShort = 60 - commandW;
         if (commandShort > 0) {
             int newNameW = Math.max(44, nameW - commandShort);
             commandW += nameW - newNameW;
@@ -167,7 +174,6 @@ public class CustomCommandsTab extends KeyRowsTab {
                 }
             });
             widgets.add(nameField);
-            // The name box is narrow: Enter in it saves the row, and the row's one Set button sits after the command box.
             nameField.enterRunsResponder();
             x += nameW + GAP;
 
@@ -187,7 +193,6 @@ public class CustomCommandsTab extends KeyRowsTab {
             };
             nameField.onEnter(saveRow);
             commandField.onEnter(saveRow);
-            CommitEditBox.withSet(widgets, commandField);
             x += commandW + GAP;
 
             widgets.add(SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {

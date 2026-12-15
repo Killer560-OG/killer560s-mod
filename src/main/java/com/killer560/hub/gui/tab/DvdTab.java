@@ -164,17 +164,14 @@ public class DvdTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        CommitEditBox textField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 220, ROW_H, Component.literal("Text"));
+        CommitEditBox textField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW_H, Component.literal("Text"));
         textField.setMaxLength(100);
         textField.setValue(e.text);
         widgets.add(textField);
-        SettingsButtonWidget textFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    e.text = textField.getValue();
-                    DvdConfig.getInstance().save();
-                    requestRebuild.run();
-                }).bounds(contentX + 226, y, contentWidth - 226, ROW_H).build();
-        widgets.add(textFieldSet);
-        textField.pressOnEnter(textFieldSet);
+        textField.applies(() -> {
+            e.text = textField.getValue();
+            DvdConfig.getInstance().save();
+        });
         y += ROW_H + 4;
 
         // The color picker (hex box, Copy / Paste, Recent) instead of a bare 6-digit hex field.
@@ -257,68 +254,76 @@ public class DvdTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 80, ROW_H, Component.literal("Speed"));
+        int speedX = boxLabel(widgets, "Speed", contentX, y, ROW_H);
+        CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, speedX, y, contentX + contentWidth - speedX, ROW_H,
+                Component.literal("Speed"));
         speedField.setValue(String.format(java.util.Locale.US, "%.2f", e.speedMultiplier));
         widgets.add(speedField);
-        SettingsButtonWidget speedFieldSet = SettingsButtonWidget.builder(Component.literal("Set Speed (current " + String.format("%.2fx", e.speedMultiplier) + ")"), btn -> {
-                    Float v = parseFloat(speedField.getValue());
-                    if (v != null) {
-                        e.speedMultiplier = Math.max(0.05f, v);
-                        DvdConfig.getInstance().save();
-                    }
-                    requestRebuild.run();
-                }).bounds(contentX + 86, y, contentWidth - 86, ROW_H).build();
-        widgets.add(speedFieldSet);
-        speedField.pressOnEnter(speedFieldSet);
+        speedField.appliesOnFinish(() -> {
+            Float v = parseFloat(speedField.getValue());
+            if (v != null) {
+                e.speedMultiplier = Math.max(0.05f, v);
+                DvdConfig.getInstance().save();
+            } else {
+                speedField.rejected();
+            }
+            speedField.setValue(String.format(java.util.Locale.US, "%.2f", e.speedMultiplier));
+        });
         y += ROW_H + 4;
 
         if (e.contentType == DvdContentType.GIF) {
             // Width/Height only matter for GIF content - Text sizes itself to the actual text
             // (see DvdFeature), so showing these here would just be dead settings for it.
-            CommitEditBox widthField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 80, ROW_H, Component.literal("Width"));
+            int widthX = boxLabel(widgets, "Width", contentX, y, ROW_H);
+            CommitEditBox widthField = new CommitEditBox(Minecraft.getInstance().font, widthX, y, contentX + contentWidth - widthX, ROW_H,
+                    Component.literal("Width"));
             widthField.setValue(String.valueOf(e.boxWidth));
             widgets.add(widthField);
-            SettingsButtonWidget widthFieldSet = SettingsButtonWidget.builder(Component.literal("Set Width (current " + e.boxWidth + ")"), btn -> {
-                        Integer v = parseInt(widthField.getValue());
-                        if (v != null) {
-                            e.boxWidth = Math.max(4, v);
-                            DvdConfig.getInstance().save();
-                        }
-                        requestRebuild.run();
-                    }).bounds(contentX + 86, y, contentWidth - 86, ROW_H).build();
-            widgets.add(widthFieldSet);
-            widthField.pressOnEnter(widthFieldSet);
+            widthField.appliesOnFinish(() -> {
+                Integer v = parseInt(widthField.getValue());
+                if (v != null) {
+                    e.boxWidth = Math.max(4, v);
+                    DvdConfig.getInstance().save();
+                } else {
+                    widthField.rejected();
+                }
+                widthField.setValue(String.valueOf(e.boxWidth));
+            });
             y += ROW_H + 4;
 
-            CommitEditBox heightField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 80, ROW_H, Component.literal("Height"));
+            int heightX = boxLabel(widgets, "Height", contentX, y, ROW_H);
+            CommitEditBox heightField = new CommitEditBox(Minecraft.getInstance().font, heightX, y, contentX + contentWidth - heightX, ROW_H,
+                    Component.literal("Height"));
             heightField.setValue(String.valueOf(e.boxHeight));
             widgets.add(heightField);
-            SettingsButtonWidget heightFieldSet = SettingsButtonWidget.builder(Component.literal("Set Height (current " + e.boxHeight + ")"), btn -> {
-                        Integer v = parseInt(heightField.getValue());
-                        if (v != null) {
-                            e.boxHeight = Math.max(4, v);
-                            DvdConfig.getInstance().save();
-                        }
-                        requestRebuild.run();
-                    }).bounds(contentX + 86, y, contentWidth - 86, ROW_H).build();
-            widgets.add(heightFieldSet);
-            heightField.pressOnEnter(heightFieldSet);
+            heightField.appliesOnFinish(() -> {
+                Integer v = parseInt(heightField.getValue());
+                if (v != null) {
+                    e.boxHeight = Math.max(4, v);
+                    DvdConfig.getInstance().save();
+                } else {
+                    heightField.rejected();
+                }
+                heightField.setValue(String.valueOf(e.boxHeight));
+            });
             y += ROW_H + 4;
         }
 
-        CommitEditBox scaleField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 80, ROW_H, Component.literal("Scale"));
+        int scaleX = boxLabel(widgets, "Scale", contentX, y, ROW_H);
+        CommitEditBox scaleField = new CommitEditBox(Minecraft.getInstance().font, scaleX, y, contentX + contentWidth - scaleX, ROW_H,
+                Component.literal("Scale"));
         scaleField.setValue(String.format(java.util.Locale.US, "%.2f", e.scale));
         widgets.add(scaleField);
-        SettingsButtonWidget scaleFieldSet = SettingsButtonWidget.builder(Component.literal("Set Scale (current " + String.format("%.2fx", e.scale) + ")"), btn -> {
-                    Float v = parseFloat(scaleField.getValue());
-                    if (v != null) {
-                        e.scale = Math.max(0.05f, v);
-                        DvdConfig.getInstance().save();
-                    }
-                    requestRebuild.run();
-                }).bounds(contentX + 86, y, contentWidth - 86, ROW_H).build();
-        widgets.add(scaleFieldSet);
-        scaleField.pressOnEnter(scaleFieldSet);
+        scaleField.appliesOnFinish(() -> {
+            Float v = parseFloat(scaleField.getValue());
+            if (v != null) {
+                e.scale = Math.max(0.05f, v);
+                DvdConfig.getInstance().save();
+            } else {
+                scaleField.rejected();
+            }
+            scaleField.setValue(String.format(java.util.Locale.US, "%.2f", e.scale));
+        });
         y += ROW_H + 4;
 
         // Game sounds first, then his own files.
@@ -348,18 +353,15 @@ public class DvdTab extends BaseTab {
         widgets.add(new StringWidget(contentX, y, contentWidth, 12,
                 Component.literal("On Screen Corner Text"), Minecraft.getInstance().font));
         y += 13;
-        CommitEditBox cornerTextField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, 220, ROW_H,
+        CommitEditBox cornerTextField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW_H,
                 Component.literal("Corner hit message"));
         cornerTextField.setMaxLength(150);
         cornerTextField.setValue(e.cornerHitText);
         widgets.add(cornerTextField);
-        SettingsButtonWidget cornerTextFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    e.cornerHitText = cornerTextField.getValue();
-                    DvdConfig.getInstance().save();
-                    requestRebuild.run();
-                }).bounds(contentX + 226, y, contentWidth - 226, ROW_H).build();
-        widgets.add(cornerTextFieldSet);
-        cornerTextField.pressOnEnter(cornerTextFieldSet);
+        cornerTextField.applies(() -> {
+            e.cornerHitText = cornerTextField.getValue();
+            DvdConfig.getInstance().save();
+        });
         y += ROW_H + 6;
 
         widgets.add(SettingsButtonWidget.builder(Component.literal("<- Back"), btn -> {

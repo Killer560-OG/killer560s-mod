@@ -414,7 +414,7 @@ public final class FastLeapSection {
                     y += ROW + GAP;
                     if (mine == null && (includeHidden || cfg.getTargetMode(t) == FastLeapConfig.TargetMode.POSMSG)) {
                         String hint = "Keywords";
-                        addEditBox(widgets, editBox(x + g[3], y, w - g[3], cfg.getTargetKeywords(t), hint, 128, v -> {
+                        widgets.add(editBox(x + g[3], y, w - g[3], cfg.getTargetKeywords(t), hint, 128, v -> {
                             cfg.setTargetKeywords(t, v);
                             cfg.save();
                         }));
@@ -449,7 +449,7 @@ public final class FastLeapSection {
             widgets.add(targetModeButton(x + g[5], y, g[6], t, cfg, requestRebuild, off));
             y += ROW + GAP;
             if (mine == null && (includeHidden || cfg.getTargetMode(t) == FastLeapConfig.TargetMode.POSMSG)) {
-                addEditBox(widgets, editBox(x + g[3], y, w - g[3], cfg.getTargetKeywords(t), t.label + " Keywords", 128, v -> {
+                widgets.add(editBox(x + g[3], y, w - g[3], cfg.getTargetKeywords(t), t.label + " Keywords", 128, v -> {
                     cfg.setTargetKeywords(t, v);
                     cfg.save();
                 }));
@@ -656,18 +656,13 @@ public final class FastLeapSection {
         }).bounds(x, y, Math.max(1, w), ROW).build();
     }
 
-    /** Adds {@code box} with its Set button (Enter and Set both run its responder). */
-    static void addEditBox(List<AbstractWidget> widgets, CommitEditBox box) {
-        widgets.add(box);
-        CommitEditBox.withSet(widgets, box);
-    }
-
     static CommitEditBox editBox(int x, int y, int w, String value, String hint, int maxLength, Consumer<String> onChange) {
         CommitEditBox box = new CommitEditBox(Minecraft.getInstance().font, x, y, Math.max(1, w), ROW, Component.literal(hint));
         box.setMaxLength(maxLength);
         box.setValue(value == null ? "" : value);
         box.setHint(Component.literal("§8" + hint));
         box.setResponder(onChange);
+        box.enterRunsResponder();
         return box;
     }
 

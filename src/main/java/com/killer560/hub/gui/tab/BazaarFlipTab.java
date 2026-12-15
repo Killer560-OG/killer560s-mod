@@ -200,7 +200,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
             purseLabel.setMessage(targetPurseText(cfg.getTargetPurse()));
         });
         widgets.add(purseBox);
-        CommitEditBox.withSet(widgets, purseBox);
+        purseBox.enterRunsResponder();
         y += 22;
 
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, speedText(cfg),

@@ -9,7 +9,6 @@
   "loadout keybinds/auto close on change": "Closes the Loadout menu once a slot key's swap has gone through.",
   "wardrobe keybinds": "Lets keys equip Wardrobe slots and change pages on the Wardrobe screen.",
   "wardrobe keybinds/auto close on change": "Closes the Wardrobe once a slot key's set is on.",
-  "wardrobe keybinds/open wardrobe": "Runs /wardrobe: opens Hypixel's Wardrobe. Works whether or not Wardrobe Keybinds is on.",
   "wardrobe keybinds/open wardrobe key": "A key (or mouse button) that runs /wardrobe from anywhere with no menu open. Needs Wardrobe Keybinds on. Esc while binding clears it.",
   "wardrobe keybinds/next page": "Key that goes to the next Wardrobe page.",
   "wardrobe keybinds/previous page": "Key that goes to the previous Wardrobe page.",

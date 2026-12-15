@@ -20,21 +20,15 @@ public final class RemindersConfig {
 
     static final Path CONFIG_PATH = ModPaths.config("killer560smod-qol-reminders.json");
     static final Path LIST_PATH = ModPaths.config("killer560smod-qol-reminder-list.json");
-    public static final int MAX_REMINDERS = 20;
 
-    /** What the Reminders HUD lists. */
-    public enum HudShows {
-        ALL("All"), SELECTED("Selected");
+    /** Past reminders kept (the oldest go first), so the file stays bounded. */
+    public static final int MAX_PAST = 300;
 
-        public final String label;
-
-        HudShows(String label) {
-            this.label = label;
-        }
-    }
-
-    /** One reminder: when it is due (epoch ms), what it says, and whether the HUD lists it under Selected. */
-    public record Reminder(long dueMs, String text, boolean hud) {
+    /**
+     * One reminder: when it is due (epoch ms; for a past one, when it went off), what it says, whether the HUD lists it,
+     * and the time as it was typed ("10m", or a clock time with {@code at}), which Restart uses again.
+     */
+    public record Reminder(long dueMs, String text, boolean hud, String when, boolean at) {
     }
 
     private static RemindersConfig instance;
@@ -45,8 +39,8 @@ public final class RemindersConfig {
     private boolean title = false;
     private boolean sound = false;
     private boolean hudOn = false;
-    private HudShows hudShows = HudShows.ALL;
     private final List<Reminder> reminders = new ArrayList<>();
+    private final List<Reminder> past = new ArrayList<>();
 
     private RemindersConfig() {
     }
@@ -66,29 +60,53 @@ public final class RemindersConfig {
             c.title = ConfigJson.getBool(o, "title", false);
             c.sound = ConfigJson.getBool(o, "sound", false);
             c.hudOn = ConfigJson.getBool(o, "hud", false);
-            c.hudShows = "SELECTED".equals(ConfigJson.getString(o, "hudShows", "ALL")) ? HudShows.SELECTED : HudShows.ALL;
         }
         JsonObject l = ConfigJson.read(LIST_PATH);
-        JsonArray arr = l == null ? null : ConfigJson.getArray(l, "reminders");
-        if (arr != null) {
-            for (JsonElement e : arr) {
-                try {
-                    JsonObject r = e.getAsJsonObject();
-                    String text = ConfigJson.getString(r, "text", "");
-                    long due = ConfigJson.getLong(r, "dueMs", 0);
-                    if (due > 0 && c.reminders.size() < MAX_REMINDERS) {
-                        c.reminders.add(new Reminder(due, text.length() > 200 ? text.substring(0, 200) : text,
-                                ConfigJson.getBool(r, "hud", false)));
-                    }
-                } catch (RuntimeException ignored) {
-                    // one bad entry is dropped, the rest kept
-                }
-            }
-            c.reminders.sort(java.util.Comparator.comparingLong(Reminder::dueMs));
-        }
+        read(l, "reminders", c.reminders);
+        read(l, "past", c.past);
+        c.reminders.sort(java.util.Comparator.comparingLong(Reminder::dueMs));
         instance = c;
         rev++;
         FeatureBits.changed();
+    }
+
+    private static void read(JsonObject file, String key, List<Reminder> into) {
+        JsonArray arr = file == null ? null : ConfigJson.getArray(file, key);
+        if (arr == null) {
+            return;
+        }
+        for (JsonElement e : arr) {
+            try {
+                JsonObject r = e.getAsJsonObject();
+                String text = ConfigJson.getString(r, "text", "");
+                long due = ConfigJson.getLong(r, "dueMs", 0);
+                if (due > 0) {
+                    into.add(new Reminder(due, text.length() > 200 ? text.substring(0, 200) : text,
+                            ConfigJson.getBool(r, "hud", false), ConfigJson.getString(r, "when", ""),
+                            ConfigJson.getBool(r, "at", false)));
+                }
+            } catch (RuntimeException ignored) {
+                // one bad entry is dropped, the rest kept
+            }
+        }
+    }
+
+    private static JsonArray write(List<Reminder> list) {
+        JsonArray arr = new JsonArray();
+        for (Reminder r : list) {
+            JsonObject j = new JsonObject();
+            j.addProperty("dueMs", r.dueMs());
+            j.addProperty("text", r.text());
+            j.addProperty("when", r.when());
+            if (r.at()) {
+                j.addProperty("at", true);
+            }
+            if (r.hud()) {
+                j.addProperty("hud", true);
+            }
+            arr.add(j);
+        }
+        return arr;
     }
 
     public void save() {
@@ -97,7 +115,6 @@ public final class RemindersConfig {
         o.addProperty("title", title);
         o.addProperty("sound", sound);
         o.addProperty("hud", hudOn);
-        o.addProperty("hudShows", hudShows.name());
         ConfigJson.write(CONFIG_PATH, o);
         rev++;
     }
@@ -106,17 +123,8 @@ public final class RemindersConfig {
     void saveList() {
         rev++;
         JsonObject o = new JsonObject();
-        JsonArray arr = new JsonArray();
-        for (Reminder r : reminders) {
-            JsonObject j = new JsonObject();
-            j.addProperty("dueMs", r.dueMs());
-            j.addProperty("text", r.text());
-            if (r.hud()) {
-                j.addProperty("hud", true);
-            }
-            arr.add(j);
-        }
-        o.add("reminders", arr);
+        o.add("reminders", write(reminders));
+        o.add("past", write(past));
         ConfigJson.write(LIST_PATH, o);
     }
 
@@ -157,16 +165,13 @@ public final class RemindersConfig {
         hudOn = v;
     }
 
-    public HudShows getHudShows() {
-        return hudShows;
-    }
-
-    public void setHudShows(HudShows v) {
-        hudShows = v == null ? HudShows.ALL : v;
-    }
-
     /** The reminders, soonest first. The list is the config's own; change it through {@link RemindersFeature}. */
     public List<Reminder> reminders() {
         return reminders;
+    }
+
+    /** Reminders that went off, newest first; change it through {@link RemindersFeature}. */
+    public List<Reminder> past() {
+        return past;
     }
 }

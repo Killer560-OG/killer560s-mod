@@ -163,7 +163,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
                 selected.note = text;
             });
             addRenderableWidget(ScreenTip.tip(noteBox, "Your own note about this player, kept on this PC and shown only to you."));
-            CommitEditBox.withSet(this::addRenderableWidget, noteBox);
+            noteBox.enterRunsResponder();
             addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
                 FriendsListConfig.getInstance().save();
                 selected = null;

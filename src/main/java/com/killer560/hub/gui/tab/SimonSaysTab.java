@@ -139,7 +139,7 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
             cfg.save();
         });
         widgets.add(resetMsgField);
-        CommitEditBox.withSet(widgets, resetMsgField);
+        resetMsgField.enterRunsResponder();
         y += 30;
 
         return widgets;

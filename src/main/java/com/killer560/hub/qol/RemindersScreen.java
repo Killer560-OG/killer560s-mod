@@ -19,7 +19,8 @@ import java.util.List;
 
 /**
  * The Reminders menu ({@code /remind}, the Reminders card's Open Reminders): a form to add or edit a reminder (note, and
- * a time from now or a clock time), and the list with the time left, Show on HUD, Edit and Delete on each row.
+ * a time from now or a clock time), and the list: Active with the time left, HUD, Edit and Delete on each row; Past with
+ * Restart, Edit and Delete.
  */
 public final class RemindersScreen extends Screen implements MenuThemedScreen {
 
@@ -30,14 +31,21 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
     private static final int ROW_H = 20;
     private static final int PAD = 8;
     private static final int GAP = 4;
-    private static final int LIST_TOP = 86;
+    private static final int TABS_Y = 80;
+    private static final int LIST_TOP = 98;
+    /** The form's grid: a label column, two 18 px rows. */
+    private static final int LABEL_W = 34;
+    private static final int NOTE_Y = 24;
+    private static final int WHEN_Y = 46;
+    private static final int MODE_W = 28;
+    private static final int BTN_W = 48;
     private static final int FOOTER_H = 22;
     private static final int HUD_W = 56;
     private static final int EDIT_W = 34;
     private static final int DEL_W = 42;
+    private static final int RESTART_W = 46;
+    private static final int TAB_W = 52;
     private static final int SCROLLBAR_W = 6;
-    private static final String HINT_IN = "In: 10m, 1h30m, 45s or 2d (up to 7 days)";
-    private static final String HINT_AT = "At: a clock time, 7:30 PM, 7pm or 19:30";
 
     private final Screen parent;
     private final String prefillWhen;
@@ -53,6 +61,9 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
     private CommitEditBox note;
     private CommitEditBox when;
     private boolean at;
+    private boolean showPast;
+    /** The time box as Edit filled it: left alone, the reminder keeps its due time. */
+    private String prefilled;
     /** The reminder the form edits (by identity: a fired one shifts every index), or null to add. */
     private RemindersConfig.Reminder editing;
     private String status;
@@ -97,71 +108,122 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
                 .bounds(panelX + panelW - 52, panelY + 3, 44, 14).build());
 
-        note = new ThemedEditBox(this.font, x, panelY + 24, inner, 18, Component.literal("Note")).hint("Note, e.g. Check the forge");
+        int fx = x + LABEL_W;
+        int right = x + inner;
+        note = new ThemedEditBox(this.font, fx, panelY + NOTE_Y, right - fx, 18, Component.literal("Note")).hint("e.g. Check the forge");
         note.setMaxLength(200);
         note.setValue(keepNote);
         addRenderableWidget(note);
 
-        int whenW = 64;
-        int btnW = 44;
-        int boxW = Math.max(40, inner - whenW - btnW * (editing != null ? 2 : 1) - GAP * (editing != null ? 3 : 2));
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(at ? "When: At" : "When: In"), (b, dir) -> {
-            at = !at;
-            when.setValue("");
-            rebuildWidgets();
-        }).bounds(x, panelY + 46, whenW, 18).build());
-        when = new ThemedEditBox(this.font, x + whenW + GAP, panelY + 46, boxW, 18, Component.literal("Time"))
-                .hint(at ? "7:30 PM" : "10m");
+        addModeButton("In", false, fx);
+        addModeButton("At", true, fx + MODE_W);
+        int buttons = editing != null ? BTN_W * 2 + GAP * 2 : BTN_W + GAP;
+        int boxX = fx + MODE_W * 2 + GAP;
+        when = new ThemedEditBox(this.font, boxX, panelY + WHEN_Y, Math.max(40, right - buttons - boxX), 18,
+                Component.literal("Time")).hint(at ? "7:30 PM, 7pm or 19:30" : "10m, 1h30m, 45s or 2d");
         when.setMaxLength(16);
         when.setValue(keepWhen);
         addRenderableWidget(when);
-        int bx = x + whenW + GAP + boxW + GAP;
-        SettingsButtonWidget commit = SettingsButtonWidget.builder(Component.literal(editing != null ? "Save" : "Add"), b -> commit())
-                .bounds(bx, panelY + 46, btnW, 18).build();
+        SettingsButtonWidget commit = SettingsButtonWidget.builder(Component.literal(editing == null ? "Add" : isPast(editing) ? "Start" : "Save"), b -> commit())
+                .primary().bounds(right - BTN_W, panelY + WHEN_Y, BTN_W, 18).build();
         addRenderableWidget(commit);
         if (editing != null) {
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Cancel"), b -> cancelEdit())
-                    .bounds(bx + btnW + GAP, panelY + 46, btnW, 18).build());
+                    .bounds(right - BTN_W * 2 - GAP, panelY + WHEN_Y, BTN_W, 18).build());
         }
         note.pressOnEnter(commit);
         when.pressOnEnter(commit);
 
-        List<RemindersConfig.Reminder> rs = RemindersConfig.getInstance().reminders();
+        addViewButton("Active", false, x);
+        addViewButton("Past", true, x + TAB_W);
+        List<RemindersConfig.Reminder> rs = shown();
         builtRev = RemindersConfig.rev();
         scroll = Math.max(0, Math.min(scroll, rs.size() - rows));
-        int rowW = rowW();
         for (int row = 0; row < rows && scroll + row < rs.size(); row++) {
             RemindersConfig.Reminder r = rs.get(scroll + row);
             int ry = listY + row * ROW_H + 2;
-            int rx = x + rowW - DEL_W - EDIT_W - HUD_W - GAP * 2 - 2;
-            addRenderableWidget(SettingsButtonWidget.builder(BaseTab.onOff("HUD", r.hud()), b -> {
-                RemindersConfig.Reminder now = RemindersFeature.toggleHud(r);
-                if (editing == r) {
-                    editing = now;
-                }
-                rebuildWidgets();
-            }).bounds(rx, ry, HUD_W, ROW_H - 4).build());
+            int rx = x + rowW() - buttonsW() - 2;
+            if (showPast) {
+                addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Restart"), b -> {
+                    status = RemindersFeature.restart(r);
+                    if (status == null && editing == r) {
+                        cancelEdit();
+                    } else {
+                        rebuildWidgets();
+                    }
+                }).bounds(rx, ry, RESTART_W, ROW_H - 4).build());
+                rx += RESTART_W + GAP;
+            } else {
+                addRenderableWidget(SettingsButtonWidget.builder(BaseTab.onOff("HUD", r.hud()), b -> {
+                    RemindersConfig.Reminder now = RemindersFeature.toggleHud(r);
+                    if (editing == r) {
+                        editing = now;
+                    }
+                    rebuildWidgets();
+                }).bounds(rx, ry, HUD_W, ROW_H - 4).build());
+                rx += HUD_W + GAP;
+            }
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Edit"), b -> startEdit(r))
-                    .bounds(rx + HUD_W + GAP, ry, EDIT_W, ROW_H - 4).build());
+                    .bounds(rx, ry, EDIT_W, ROW_H - 4).build());
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Delete"), b -> {
-                RemindersFeature.remove(r);
+                if (showPast) {
+                    RemindersFeature.deletePast(r);
+                } else {
+                    RemindersFeature.remove(r);
+                }
                 if (editing == r) {
                     editing = null;
                 }
                 rebuildWidgets();
-            }).danger(true).bounds(rx + HUD_W + EDIT_W + GAP * 2, ry, DEL_W, ROW_H - 4).build());
+            }).danger(true).bounds(rx + EDIT_W + GAP, ry, DEL_W, ROW_H - 4).build());
         }
         if (!rs.isEmpty()) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Clear All"), b -> {
-                RemindersFeature.clear();
+            addRenderableWidget(SettingsButtonWidget.builder(Component.literal(showPast ? "Clear Past" : "Clear All"), b -> {
+                if (showPast) {
+                    RemindersFeature.clearPast();
+                } else {
+                    RemindersFeature.clear();
+                }
                 editing = null;
                 scroll = 0;
                 rebuildWidgets();
-            }).danger(true).bounds(panelX + panelW - PAD - 60, panelY + panelH - 19, 60, 16).build());
+            }).danger(true).bounds(panelX + panelW - PAD - 72, panelY + panelH - 19, 72, 16).build());
         }
         refreshRows(rs, System.currentTimeMillis());
         setFocused(note);
         note.setFocused(true);
+    }
+
+    /** One half of the In / At switch. */
+    private void addModeButton(String label, boolean clock, int x) {
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(label), b -> {
+            if (at != clock) {
+                at = clock;
+                when.setValue("");
+                rebuildWidgets();
+            }
+        }).toggle(at == clock).bounds(x, panelY + WHEN_Y, MODE_W, 18).build());
+    }
+
+    private void addViewButton(String label, boolean past, int x) {
+        addRenderableWidget(SettingsButtonWidget.builder(Component.literal(label), b -> {
+            showPast = past;
+            scroll = 0;
+            rebuildWidgets();
+        }).toggle(showPast == past).bounds(x, panelY + TABS_Y, TAB_W, 14).build());
+    }
+
+    private List<RemindersConfig.Reminder> shown() {
+        RemindersConfig cfg = RemindersConfig.getInstance();
+        return showPast ? cfg.past() : cfg.reminders();
+    }
+
+    private boolean isPast(RemindersConfig.Reminder r) {
+        return RemindersConfig.getInstance().past().contains(r) && RemindersFeature.indexOf(r) < 0;
+    }
+
+    private int buttonsW() {
+        return (showPast ? RESTART_W : HUD_W) + EDIT_W + DEL_W + GAP * 2;
     }
 
     private int rowW() {
@@ -169,7 +231,12 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
     }
 
     private void commit() {
-        status = RemindersFeature.put(editing, when.getValue(), at, note.getValue());
+        if (editing != null && !isPast(editing) && RemindersFeature.indexOf(editing) >= 0 && when.getValue().equals(prefilled)) {
+            RemindersFeature.rename(editing, note.getValue());
+            status = null;
+        } else {
+            status = RemindersFeature.put(editing, when.getValue(), at, note.getValue());
+        }
         if (status == null) {
             editing = null;
             note.setValue("");
@@ -180,11 +247,13 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
 
     private void startEdit(RemindersConfig.Reminder r) {
         editing = r;
-        at = false;
+        boolean past = isPast(r);
+        at = past && r.at();
         status = null;
         rebuildWidgets();
+        prefilled = past ? r.when() : RemindersFeature.compact(r.dueMs() - System.currentTimeMillis());
         note.setValue(r.text());
-        when.setValue(RemindersFeature.compact(r.dueMs() - System.currentTimeMillis()));
+        when.setValue(prefilled);
     }
 
     private void cancelEdit() {
@@ -197,21 +266,22 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
 
     /** Rebuilds the row text when the second or the list changed. */
     private void refreshRows(List<RemindersConfig.Reminder> rs, long now) {
-        long k = (now / 1000) << 20 ^ RemindersConfig.rev() ^ (long) rs.size() << 52;
+        long k = (now / 1000) << 20 ^ RemindersConfig.rev() ^ (long) rs.size() << 52 ^ (long) scroll << 40;
         if (k == rowKey && rowNote.length == rs.size()) {
             return;
         }
         rowKey = k;
-        int textW = rowW() - DEL_W - EDIT_W - HUD_W - GAP * 2 - 10;
+        int textW = rowW() - buttonsW() - 10;
         rowNote = new String[rs.size()];
         rowLeft = new String[rs.size()];
-        for (int i = 0; i < rs.size(); i++) {
+        for (int i = scroll; i < Math.min(rs.size(), scroll + rows); i++) {
             RemindersConfig.Reminder r = rs.get(i);
-            rowLeft[i] = RemindersFeature.duration(r.dueMs() - now) + " (" + RemindersFeature.clock(r.dueMs()) + ")";
+            rowLeft[i] = showPast ? (r.when().isEmpty() ? "" : r.when() + " - ") + RemindersFeature.fired(r.dueMs(), now)
+                    : RemindersFeature.duration(r.dueMs() - now) + " (" + RemindersFeature.clock(r.dueMs()) + ")";
             int noteW = Math.max(10, textW - this.font.width(rowLeft[i]) - 6);
             rowNote[i] = this.font.plainSubstrByWidth(r.text(), noteW);
         }
-        footer = rs.size() + " of " + RemindersConfig.MAX_REMINDERS + " reminders";
+        footer = rs.isEmpty() ? "" : rs.size() + (showPast ? " past" : rs.size() == 1 ? " reminder" : " reminders");
     }
 
     @Override
@@ -220,22 +290,26 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
         ScreenChrome.headerBar(graphics, panelX + 3, panelY + 2, panelW - 6, 16, editing != null ? "Reminders - Editing" : "Reminders");
 
-        List<RemindersConfig.Reminder> rs = RemindersConfig.getInstance().reminders();
+        List<RemindersConfig.Reminder> rs = shown();
         if (builtRev != RemindersConfig.rev()) {
             // Fired, reloaded or changed from elsewhere: the row buttons hold the old records, so build them again.
             rebuildWidgets();
         }
         refreshRows(rs, System.currentTimeMillis());
         int x = panelX + PAD;
-        MenuStyle.text(graphics, status != null ? status : at ? HINT_AT : HINT_IN, x, panelY + 70,
-                status != null ? ScreenChrome.bad() : MenuStyle.DIM);
+        MenuStyle.text(graphics, "Note", x, panelY + NOTE_Y + 5, MenuStyle.TXT);
+        MenuStyle.text(graphics, "When", x, panelY + WHEN_Y + 5, MenuStyle.TXT);
+        if (status != null) {
+            MenuStyle.text(graphics, status, x + LABEL_W, panelY + 68, ScreenChrome.bad());
+        }
+        graphics.fill(x, panelY + LIST_TOP - 3, panelX + panelW - PAD, panelY + LIST_TOP - 2, MenuStyle.DIM & 0x60FFFFFF);
         int rowW = rowW();
         for (int row = 0; row < rows && scroll + row < rs.size(); row++) {
             int i = scroll + row;
             int ry = listY + row * ROW_H;
             ScreenChrome.row(graphics, x, ry, rowW, ROW_H, false, rs.get(i) == editing, row % 2 == 1);
             MenuStyle.text(graphics, rowNote[i], x + 4, ry + 6, MenuStyle.TXT);
-            int rightEdge = x + rowW - DEL_W - EDIT_W - HUD_W - GAP * 2 - 6;
+            int rightEdge = x + rowW - buttonsW() - 6;
             MenuStyle.text(graphics, rowLeft[i], rightEdge - this.font.width(rowLeft[i]), ry + 6, MenuStyle.DIM);
         }
         if (rs.size() > rows) {
@@ -243,7 +317,7 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
                     rs.size() - rows, rows);
         }
         if (rs.isEmpty()) {
-            MenuStyle.text(graphics, "No reminders yet.", x, listY + 4, MenuStyle.DIM);
+            MenuStyle.text(graphics, showPast ? "No past reminders yet." : "No reminders yet.", x, listY + 4, MenuStyle.DIM);
         }
         MenuStyle.text(graphics, footer, x, panelY + panelH - 14, MenuStyle.DIM);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -275,7 +349,7 @@ public final class RemindersScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int max = Math.max(0, RemindersConfig.getInstance().reminders().size() - rows);
+        int max = Math.max(0, shown().size() - rows);
         int next = Math.max(0, Math.min(scroll - (int) Math.signum(scrollY), max));
         if (next != scroll) {
             scroll = next;

@@ -367,6 +367,7 @@ public class ModScreen extends Screen {
     }
 
     private void selectCategory(int index) {
+        CommitEditBox.finishPending();
         selectedTab = index;
         favouritesSelected = false;
         gridScroll = 0;
@@ -379,6 +380,7 @@ public class ModScreen extends Screen {
 
     /** Opens {@code leaf}'s drawer in its own category (Favorites stays if it is starred there). */
     private void navigateTo(BaseTab leaf) {
+        CommitEditBox.finishPending();
         BaseTab cat = MenuCategories.category(leaf);
         boolean keepFav = favouritesSelected && MenuConfig.getInstance().isFavourite(id(leaf));
         if (!keepFav) {
@@ -410,6 +412,7 @@ public class ModScreen extends Screen {
     }
 
     public void closeDrawer() {
+        CommitEditBox.finishPending();
         if (openFeature != null) {
             FeatureCards.refresh(openFeature);
         }

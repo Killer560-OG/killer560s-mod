@@ -38,11 +38,7 @@ public class RemindersTab extends BaseTab {
             McCompat.setScreen(client, new RemindersScreen(McCompat.screen(client)));
         }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
-        w.add(onOffButton("Reminders HUD", cfg::isHud, cfg::setHud, cfg::save, requestRebuild, contentX, y, half, 18));
-        if (cfg.isHud() || isSearchScan()) {
-            w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("HUD Shows: " + cfg.getHudShows().label),
-                    cfg::getHudShows, cfg::setHudShows, cfg::save).bounds(contentX + half + 4, y, half, 18).build());
-        }
+        w.add(onOffButton("Reminders HUD", cfg::isHud, cfg::setHud, cfg::save, requestRebuild, contentX, y, contentWidth, 18));
         return w;
     }
 }

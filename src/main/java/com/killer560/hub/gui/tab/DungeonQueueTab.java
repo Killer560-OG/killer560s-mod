@@ -214,7 +214,7 @@ public class DungeonQueueTab extends BaseTab {
             pf.save();
         });
         widgets.add(style);
-        CommitEditBox.withSet(widgets, style);
+        style.enterRunsResponder();
         y += 20;
 
         // Placeholder buttons: each adds its $Word to the end of the style text.

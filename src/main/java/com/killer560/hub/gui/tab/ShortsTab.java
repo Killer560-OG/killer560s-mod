@@ -157,16 +157,14 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
         y += 20;
 
         if (cfg.getSite() == ShortsConfig.Site.CUSTOM) {
-            CommitEditBox urlField = new CommitEditBox(Minecraft.getInstance().font, col2aX, y, col2W, 18, Component.literal("URL"));
+            CommitEditBox urlField = new CommitEditBox(Minecraft.getInstance().font, col2aX, y, col2bX + col2W - col2aX, 18, Component.literal("URL"));
             urlField.setMaxLength(512);
             urlField.setValue(cfg.getCustomUrl());
             widgets.add(urlField);
-            SettingsButtonWidget urlFieldSet = SettingsButtonWidget.builder(Component.literal("Set URL"), btn -> {
-                        cfg.setCustomUrl(urlField.getValue());
-                        cfg.save();
-                    }).bounds(col2bX, y, col2W, 18).build();
-            widgets.add(urlFieldSet);
-            urlField.pressOnEnter(urlFieldSet);
+            urlField.appliesOnFinish(() -> {
+                cfg.setCustomUrl(urlField.getValue());
+                cfg.save();
+            });
             y += 20;
         }
 

@@ -162,13 +162,12 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                         Component.literal("Melody Message"));
                 msg.setMaxLength(120);
                 msg.setValue(TerminalSolverConfig.getInstance().getMelodyProgressMessage());
-                msg.onEnter(() -> {
+                msg.applies(() -> {
                     TerminalSolverConfig c2 = TerminalSolverConfig.getInstance();
                     c2.setMelodyProgressMessage(msg.getValue());
                     c2.save();
                 });
                 widgets.add(msg);
-                com.killer560.hub.gui.CommitEditBox.withSet(widgets, msg);
                 y += 24;
             }
         }

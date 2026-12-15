@@ -67,17 +67,17 @@ public class CommandPrefixesTab extends BaseTab {
                 Component.literal("Custom Open Command"));
         box.setMaxLength(64);
         box.setValue(cfg.openCommand());
-        box.onEnter(() -> {
+        box.appliesOnFinish(() -> {
             String refused = cfg.setOpenCommand(box.getValue());
             if (refused == null) {
                 cfg.save();
                 box.setValue(cfg.openCommand());
             } else {
+                box.rejected();
                 ModOverlayMessage.show("§c[Command Prefixes] " + refused, 3000);
             }
         });
         w.add(box);
-        CommitEditBox.withSet(w, box);
         return w;
     }
 

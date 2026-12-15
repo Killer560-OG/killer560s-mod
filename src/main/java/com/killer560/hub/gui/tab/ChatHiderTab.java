@@ -91,7 +91,7 @@ public class ChatHiderTab extends BaseTab {
             cfg.save();
         });
         widgets.add(box);
-        CommitEditBox.withSet(widgets, box);
+        box.enterRunsResponder();
         return widgets;
     }
 

@@ -114,7 +114,7 @@ public class LeapCounterTab extends BaseTab {
             cfg.save();
         });
         w.add(text);
-        CommitEditBox.withSet(w, text);
+        text.enterRunsResponder();
         y[0] += 24;
 
         // "HUD" alone is the Score Calculator's tooltip key.

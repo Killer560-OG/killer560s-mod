@@ -54,7 +54,7 @@ public class KickRejoinTab extends BaseTab {
                 cfg.save();
             });
             widgets.add(text);
-            CommitEditBox.withSet(widgets, text);
+            text.enterRunsResponder();
         }
         return widgets;
     }

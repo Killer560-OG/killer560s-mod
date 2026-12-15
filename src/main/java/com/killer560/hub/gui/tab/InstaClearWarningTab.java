@@ -55,7 +55,7 @@ public class InstaClearWarningTab extends BaseTab {
                 cfg.save();
             });
             widgets.add(message);
-            CommitEditBox.withSet(widgets, message);
+            message.enterRunsResponder();
         }
         return widgets;
     }

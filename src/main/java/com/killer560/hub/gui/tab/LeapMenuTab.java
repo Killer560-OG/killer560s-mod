@@ -236,10 +236,9 @@ public class LeapMenuTab extends BaseTab {
                 }).bounds(x, y, Math.max(1, width), ROW).build());
         y += ROW + GAP;
 
-        // Set sits right of the field; the {name} reminder keeps its own line below. The "Leaping To message" label is also the SettingTooltips key.
-        int msgW = Math.max(1, width - SET_W - GAP);
+        // The {name} reminder keeps its own line below. The "Leaping To message" label is also the SettingTooltips key.
         y = boxLabelAbove(widgets, "Leaping To Message", x, y, width);
-        CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, x, y, msgW, ROW,
+        CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, x, y, width, ROW,
                 Component.literal("Leaping To Message"));
         messageField.setMaxLength(200);
         messageField.setValue(LeapMessageConfig.getInstance().getCustomMessage());
@@ -250,14 +249,7 @@ public class LeapMenuTab extends BaseTab {
             cfg.save();
         });
         widgets.add(messageField);
-        SettingsButtonWidget messageFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    LeapMessageConfig cfg = LeapMessageConfig.getInstance();
-                    cfg.setCustomMessage(messageField.getValue());
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(x + msgW + GAP, y, SET_W, ROW).build();
-        widgets.add(messageFieldSet);
-        messageField.pressOnEnter(messageFieldSet);
+        messageField.enterRunsResponder();
         y += ROW + GAP;
 
         widgets.add(FastLeapSection.label(x, y, Math.max(1, width),

@@ -188,9 +188,8 @@ final class SettingTooltipsData {
         d.put("highlight best", "Marks the slot of the best reward on the open RNG Meter page: the most coins per meter point, the same number the ranking shows. Rewards with no price are never picked.");
         d.put("rng meter overlay enabled", "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus.");
         d.put("bazaar pricing", "Chooses whether RNG Meter rewards use Bazaar Instant Buy or Instant Sell prices.");
-        d.put("exact", "Type the exact value for the slider beside it, then press Set or Enter.");
+        d.put("exact", "Type the exact value for the slider beside it, the slider follows when you press Enter or click away.");
         d.put("price refresh interval (minutes)", "How often the Bazaar and Auction House prices are re-fetched, in minutes (1 or more). Lower is fresher but heavier: the AH scan reads every auction page.");
-        d.put("save", "Saves the refresh interval typed in the Price Refresh Interval box.");
         d.put("refresh now", "Fetches fresh Bazaar and AH lowest-BIN prices right away.");
         d.put("terminal solver", "Highlights the correct slots to click in F7/M7 terminals.");
         d.put("highlight scale", "Size of the terminal solver visuals, 50-500%.");
@@ -280,7 +279,6 @@ final class SettingTooltipsData {
         d.put("random delay (max)", "Cheat build: max random extra delay added to every bot click, 0-1000 ms in 50 ms steps, 50 by default. It only adds time.");
         d.put("auto-renew charges", "Cheat build: how many Renew Experiments charges (0-3) the bot buys per day.");
         d.put("max titanic price", "Cheat build: the most the bot pays for a Titanic Experience Bottle, 0 (the default) disables. Drag in 50k steps or type an exact amount.");
-        d.put("set", "Saves what is typed in the box to its left. Enter in the box does the same.");
         d.put("click protection", "Blocks clicks on the wrong Chronomatron or Ultrasequencer slot; hold Shift to click anyway.");
         d.put("notify max clicks reached", "Sends a chat message and sound when you hit the max Superpairs click bonus or run out of clicks.");
         d.put("experimentation table profit", "Tracks the rewards you claim from the Experimentation Table: coins, Enchanting XP and Bits spent.");
@@ -315,7 +313,7 @@ final class SettingTooltipsData {
         d.put("change color on any wall hit", "Switches the text to a random color every time the box bounces off an edge.");
         d.put("next ->", "Goes to the next DVD setup step.");
         d.put("width", "Width or line thickness of this element.");
-        d.put("height", "Height of the GIF box in pixels; type it, then press Set Height.");
+        d.put("height", "Height of the GIF box in pixels; type it in the box.");
         d.put("corner sound", "Click to pick what plays when the box hits a corner exactly: a game sound, one of your audio files, or None.");
         d.put("corner volume", "How loud the corner sound is, 0% to 500%. Above 100% it plays in layers, so 300% is three copies together.");
         d.put("on screen corner text", "Text shown on screen when the box hits a corner; {name} becomes the GIF or DVD name.");
@@ -837,8 +835,7 @@ final class SettingTooltipsData {
         d.put("alternate prefix", "Lets a chat line that starts with the chosen character run a client command, like .pv Bob for /pv Bob. A first word that is not a mod command goes out as normal chat. Nothing is sent to the server.");
         d.put("character", "The character that stands in for the slash: . , ! - or #.");
         d.put("custom open command", "Typing exactly this in chat opens the mod menu, like .hi or /menu. It also takes mod commands (.hi bugreport), and a symbol at its start works as a prefix (.bugreport). Not sent to the server. Press Set or Enter to save.");
-        d.put("open loadouts key", "A key (or mouse button) that runs /loadouts from anywhere with no menu open, like the Open Loadouts button. Needs Loadout Keybinds on. Esc while binding clears it.");
-        d.put("open loadouts", "Runs /loadouts: opens Hypixel's Loadout menu. Works whether or not Loadout Keybinds is on.");
+        d.put("open loadouts key", "A key (or mouse button) that runs /loadouts from anywhere with no menu open. Needs Loadout Keybinds on. Esc while binding clears it.");
         d.put("ability key", "Key or mouse button that uses your class Ability.");
         d.put("ultimate key", "Key or mouse button that uses your class Ultimate.");
         d.put("command keybinds", "Keys that run common Skyblock menu commands for you.");

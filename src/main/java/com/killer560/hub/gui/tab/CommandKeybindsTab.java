@@ -74,7 +74,7 @@ public class CommandKeybindsTab extends KeyRowsTab {
                 cfg.save();
             });
             widgets.add(textField);
-            CommitEditBox.withSet(widgets, textField);
+            textField.enterRunsResponder();
             x += textW + GAP;
 
             widgets.add(SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {

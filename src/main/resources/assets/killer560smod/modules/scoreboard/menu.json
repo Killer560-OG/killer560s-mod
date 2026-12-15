@@ -32,10 +32,9 @@
   "custom scoreboard/scoreboard chunked stats": "The stats in the Chunked Stats line, in order. Drag to reorder, trash to remove, Add to put back.",
   "custom scoreboard/scoreboard events": "Events that can show on the Events line, highest priority first. Drag to reorder, trash to remove, Add to put back.",
   "custom scoreboard/scoreboard lines": "Your board, top to bottom. Drag a line to move it, the trash can takes it off (Add puts it back), click a line for its own options.",
-  "custom scoreboard/set": "Saves the value typed in the box to its left. Enter in the box does the same.",
   "custom scoreboard/settings": "The board's look and when it hides; everything else is under Advanced.",
   "custom scoreboard/theme": "The board's Menu Theme: Default follows the mod menu's theme, or pick a theme or a saved one. Left click goes forward, right click back.",
   "custom scoreboard/volume": "Loudness of the GIF Player audio, 0-100%.",
-  "custom scoreboard/width": "Width of the GIF box in pixels; type it, then press Set Width."
+  "custom scoreboard/width": "Width of the GIF box in pixels; type it in the box."
  }
 }

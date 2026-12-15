@@ -170,7 +170,7 @@ public class CrystalHollowsMapTab extends BaseTab {
         return widgets;
     }
 
-    /** One saved waypoint: name box + color + Remove, then X / Y / Z boxes with one Set. Enter in any box saves. */
+    /** One saved waypoint: name box + color + Remove, then X / Y / Z boxes, saved on finishing. */
     private static int waypointRows(List<AbstractWidget> widgets, CrystalHollowsMapConfig cfg, CrystalHollowsWaypoint w,
                                     int i, int x, int y, int width, Runnable rebuild) {
         var font = Minecraft.getInstance().font;
@@ -180,7 +180,7 @@ public class CrystalHollowsMapTab extends BaseTab {
         CommitEditBox name = new CommitEditBox(font, x, y, nameW, 18, Component.literal("Waypoint name"));
         name.setMaxLength(32);
         name.setValue(w.name);
-        name.onEnter(() -> {
+        name.applies(() -> {
             String v = name.getValue().trim();
             if (!v.isEmpty()) {
                 w.name = v;
@@ -200,8 +200,7 @@ public class CrystalHollowsMapTab extends BaseTab {
                     rebuild.run();
                 }).bounds(x + nameW + btnW + 2 * gap, y, btnW, 18).build());
         y += 22;
-        int setW = 40;
-        int boxW = (width - setW - 3 * gap) / 3;
+        int boxW = (width - 2 * gap) / 3;
         CommitEditBox[] c = new CommitEditBox[3];
         double[] v = {w.x, w.y, w.z};
         String[] axis = {"X", "Y", "Z"};
@@ -222,11 +221,9 @@ public class CrystalHollowsMapTab extends BaseTab {
         for (int k = 0; k < 3; k++) {
             c[k] = new CommitEditBox(font, x + k * (boxW + gap), y, boxW, 18, Component.literal("Waypoint " + axis[k]));
             c[k].setValue(String.format(Locale.US, "%.0f", v[k]));
-            c[k].onEnter(commit);
+            c[k].appliesOnFinish(commit);
             widgets.add(c[k]);
         }
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Set"), btn -> commit.run())
-                .bounds(x + width - setW, y, setW, 18).build());
         return y + 24;
     }
 

@@ -83,7 +83,7 @@ public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen, c
         name.setValue(s.name);
         name.setResponder(text -> change(cfg -> cfg.renameScheme(scheme, text)));
         addRenderableWidget(ScreenTip.tip(name, "The name this color scheme shows under in Live Map's scheme list."));
-        CommitEditBox.withSet(this::addRenderableWidget, name);
+        name.enterRunsResponder();
         int y = top + 24;
         int third = (rw - 8) / 3;
         for (int i = 0; i < MapThemes.COUNT; i++) {

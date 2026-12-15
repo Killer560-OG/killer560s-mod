@@ -184,7 +184,7 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
             cfg.save();
         });
         widgets.add(pageName);
-        CommitEditBox.withSet(widgets, pageName);
+        pageName.enterRunsResponder();
         y += 22;
         widgets.add(SettingsButtonWidget.builder(Component.literal("Add Page"), btn -> {
                     if (cfg.addPage()) {

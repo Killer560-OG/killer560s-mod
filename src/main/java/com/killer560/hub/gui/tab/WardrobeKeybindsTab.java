@@ -19,9 +19,4 @@ public class WardrobeKeybindsTab extends KeyMenuTab {
     String openLabel() {
         return "Open Wardrobe";
     }
-
-    @Override
-    void open() {
-        com.killer560.hub.util.ServerCommands.toServer("wardrobe");
-    }
 }

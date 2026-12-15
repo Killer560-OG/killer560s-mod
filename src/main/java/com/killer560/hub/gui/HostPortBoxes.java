@@ -84,6 +84,11 @@ public final class HostPortBoxes {
         port.onEnter(action);
     }
 
+    public void appliesOnFinish(Runnable action) {
+        host.appliesOnFinish(action);
+        port.appliesOnFinish(action);
+    }
+
     public void clear() {
         host.setValue("");
         port.setValue("");

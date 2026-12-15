@@ -63,7 +63,7 @@ final class NeuDungeonPage {
         field.neuLook(fieldBad ? 0xFFFF0000 : 0xFFFFFFFF);
         field.setMaxLength(3);
         if (levelTo > 0) field.setValue(String.valueOf(levelTo));
-        field.onEnter(this::calculate);
+        field.appliesOnFinish(this::calculate);
         return field;
     }
 

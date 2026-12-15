@@ -45,7 +45,7 @@ public class NickhiderTab extends BaseTab {
                 cfg.save();
             });
             widgets.add(baseField);
-            CommitEditBox.withSet(widgets, baseField);
+            baseField.enterRunsResponder();
         }
         return widgets;
     }

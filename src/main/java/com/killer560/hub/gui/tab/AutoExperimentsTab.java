@@ -170,7 +170,7 @@ public class AutoExperimentsTab extends BaseTab {
         });
         widgets.add(titanicSlider);
         widgets.add(titanicField);
-        CommitEditBox.withSet(widgets, titanicField);
+        titanicField.enterRunsResponder();
 
         return widgets;
     }

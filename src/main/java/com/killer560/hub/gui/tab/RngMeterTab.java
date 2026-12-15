@@ -52,21 +52,21 @@ public class RngMeterTab extends BaseTab {
         y += 26;
 
         int boxX = boxLabel(widgets, INTERVAL_LABEL, contentX, y, 20);
-        intervalField = new CommitEditBox(Minecraft.getInstance().font, boxX, y, 60, 20, Component.literal(INTERVAL_LABEL));
+        intervalField = new CommitEditBox(Minecraft.getInstance().font, boxX, y, 136, 20, Component.literal(INTERVAL_LABEL));
         intervalField.setMaxLength(3);
         intervalField.setValue(String.valueOf(RngMeterConfig.getInstance().getRefreshIntervalMinutes()));
         widgets.add(intervalField);
 
-        SettingsButtonWidget intervalFieldSet = SettingsButtonWidget.builder(Component.literal("Save"), btn -> {
-                    try {
-                        int minutes = Integer.parseInt(intervalField.getValue());
-                        RngMeterConfig.getInstance().setRefreshIntervalMinutes(minutes);
-                        RngMeterConfig.getInstance().save();
-                    } catch (NumberFormatException ignored) {
-                    }
-                }).bounds(boxX + 66, y, 70, 20).build();
-        widgets.add(intervalFieldSet);
-        intervalField.pressOnEnter(intervalFieldSet);
+        CommitEditBox typed = intervalField;
+        typed.appliesOnFinish(() -> {
+            try {
+                RngMeterConfig.getInstance().setRefreshIntervalMinutes(Integer.parseInt(typed.getValue()));
+                RngMeterConfig.getInstance().save();
+            } catch (NumberFormatException ignored) {
+                typed.rejected();
+            }
+            typed.setValue(String.valueOf(RngMeterConfig.getInstance().getRefreshIntervalMinutes()));
+        });
         y += 30;
 
         var prices = com.killer560.hub.rngmeter.HypixelMarketPrices.SHARED;

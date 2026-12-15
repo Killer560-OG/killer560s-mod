@@ -70,24 +70,23 @@ public class GifPlayerTab extends BaseTab {
             }
         });
         exactLabel(widgets, contentX + 166, y, 20);
-        CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, 60, 20,
+        CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
                 Component.literal("Speed"));
         speedField.setMaxLength(8);
         speedField.setValue(String.format(java.util.Locale.US, "%.2f", GifPlayerConfig.getInstance().getSpeedMultiplier()));
         widgets.add(speedField);
-        SettingsButtonWidget speedFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    Float parsed = parseFloat(speedField.getValue());
-                    if (parsed == null) {
-                        ModOverlayMessage.show("§c[Killer560's Mod] Invalid speed - enter a number like 1.5", 3000);
-                        return;
-                    }
-                    GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-                    cfg.setSpeedMultiplier(Math.max(MIN_SPEED, Math.min(MAX_SPEED, parsed)));
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(contentX + 230, y, contentWidth - 230, 20).build();
-        widgets.add(speedFieldSet);
-        speedField.pressOnEnter(speedFieldSet);
+        speedField.appliesOnFinish(() -> {
+            Float parsed = parseFloat(speedField.getValue());
+            if (parsed == null) {
+                ModOverlayMessage.show("§c[Killer560's Mod] Invalid speed - enter a number like 1.5", 3000);
+                speedField.rejected();
+                return;
+            }
+            GifPlayerConfig cfg = GifPlayerConfig.getInstance();
+            cfg.setSpeedMultiplier(Math.max(MIN_SPEED, Math.min(MAX_SPEED, parsed)));
+            cfg.save();
+            CommitEditBox.rebuildWhenIdle(requestRebuild);
+        });
         y += 26;
 
         widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, volumeText(), GifPlayerConfig.getInstance().getVolume()) {
@@ -105,25 +104,24 @@ public class GifPlayerTab extends BaseTab {
             }
         });
         exactLabel(widgets, contentX + 166, y, 20);
-        CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, 60, 20,
+        CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
                 Component.literal("Volume"));
         volumeField.setMaxLength(8);
         volumeField.setValue(String.format("%.0f", GifPlayerConfig.getInstance().getVolume() * 100));
         widgets.add(volumeField);
-        SettingsButtonWidget volumeFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    Float parsed = parseFloat(volumeField.getValue());
-                    if (parsed == null) {
-                        ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 50", 3000);
-                        return;
-                    }
-                    GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-                    cfg.setVolume(Math.max(0f, Math.min(100f, parsed)) / 100f);
-                    cfg.save();
-                    GifAudioFeature.applyVolume();
-                    requestRebuild.run();
-                }).bounds(contentX + 230, y, contentWidth - 230, 20).build();
-        widgets.add(volumeFieldSet);
-        volumeField.pressOnEnter(volumeFieldSet);
+        volumeField.appliesOnFinish(() -> {
+            Float parsed = parseFloat(volumeField.getValue());
+            if (parsed == null) {
+                ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 50", 3000);
+                volumeField.rejected();
+                return;
+            }
+            GifPlayerConfig cfg = GifPlayerConfig.getInstance();
+            cfg.setVolume(Math.max(0f, Math.min(100f, parsed)) / 100f);
+            cfg.save();
+            GifAudioFeature.applyVolume();
+            CommitEditBox.rebuildWhenIdle(requestRebuild);
+        });
         y += 30;
 
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open GIF / Audio Folder"), btn -> openFolder())

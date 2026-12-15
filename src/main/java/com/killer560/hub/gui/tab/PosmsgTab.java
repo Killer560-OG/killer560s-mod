@@ -87,9 +87,8 @@ public class PosmsgTab extends BaseTab {
         }
 
         // The message line first - it's the whole point of the waypoint, so it gets the widest row.
-        int msgW = Math.max(1, contentWidth - SET_W - GAP);
         y = boxLabelAbove(widgets, "Message", contentX, y, contentWidth);
-        CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, msgW, ROW,
+        CommitEditBox messageField = new CommitEditBox(Minecraft.getInstance().font, contentX, y, contentWidth, ROW,
                 Component.literal("Message"));
         messageField.setMaxLength(100);
         messageField.setValue(e.message == null ? "" : e.message);
@@ -102,13 +101,7 @@ public class PosmsgTab extends BaseTab {
             PosmsgConfig.getInstance().save();
         });
         widgets.add(messageField);
-        SettingsButtonWidget messageFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    e.message = messageField.getValue();
-                    PosmsgConfig.getInstance().save();
-                    requestRebuild.run();
-                }).bounds(contentX + msgW + GAP, y, SET_W, ROW).build();
-        widgets.add(messageFieldSet);
-        messageField.pressOnEnter(messageFieldSet);
+        messageField.enterRunsResponder();
         y += ROW + GAP;
 
         int colW = (contentWidth - GAP * 2) / 3;

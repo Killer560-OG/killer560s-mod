@@ -41,23 +41,23 @@ public class AutoMeowTab extends BaseTab {
                 () -> String.format("Volume: §b%.0f%%", cfg.getCatVolume() * 100),
                 cfg.getCatVolume() / MAX_VOLUME, v -> cfg.setCatVolume((float) v * MAX_VOLUME), cfg::save));
         exactLabel(widgets, contentX + sliderW + 6, y, 20);
-        CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + sliderW + 6, y, fieldW, 20,
+        CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + sliderW + 6, y, contentWidth - sliderW - 6, 20,
                 Component.literal("Volume"));
         volumeField.setMaxLength(8);
         volumeField.setValue(String.format("%.0f", cfg.getCatVolume() * 100));
         widgets.add(volumeField);
-        SettingsButtonWidget volumeFieldSet = SettingsButtonWidget.builder(Component.literal("Set"), btn -> {
-                    Float parsed = parseFloat(volumeField.getValue());
-                    if (parsed == null) {
-                        ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 100 (%)", 3000);
-                        return;
-                    }
-                    cfg.setCatVolume(Math.max(0f, Math.min(200f, parsed)) / 100f);
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(contentX + sliderW + 6 + fieldW + 6, y, contentWidth - sliderW - fieldW - 12, 20).build();
-        widgets.add(volumeFieldSet);
-        volumeField.pressOnEnter(volumeFieldSet);
+        volumeField.appliesOnFinish(() -> {
+            Float parsed = parseFloat(volumeField.getValue());
+            if (parsed == null) {
+                volumeField.rejected();
+                ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 100 (%)", 3000);
+                return;
+            }
+            cfg.setCatVolume(Math.max(0f, Math.min(200f, parsed)) / 100f);
+            cfg.save();
+            volumeField.setValue(String.format("%.0f", cfg.getCatVolume() * 100));
+            CommitEditBox.rebuildWhenIdle(requestRebuild);
+        });
 
         return widgets;
     }

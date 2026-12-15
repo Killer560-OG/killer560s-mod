@@ -99,7 +99,7 @@ public abstract class ProxyFormScreen extends Screen implements MenuThemedScreen
                 hasHost ? saved.host() : "", hasHost ? Integer.toString(saved.port()) : "", this::addRenderableWidget);
         this.address.host.hint("Host or IP");
         this.address.port.hint("1080");
-        this.address.onEnter(this::apply);
+        this.address.appliesOnFinish(this::applyWhenWhole);
         y += ROW;
 
         this.usernameField = loginField("Username", saved.username(), x, y);
@@ -111,10 +111,8 @@ public abstract class ProxyFormScreen extends Screen implements MenuThemedScreen
         y += FIELD_HEIGHT + 9;
 
         int w = (this.fieldWidth - 2 * BUTTON_GAP) / 3;
-        this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Apply"), b -> apply())
-                .primary().bounds(x, y, w, FIELD_HEIGHT).build());
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Go Back"), b -> onClose())
-                .bounds(x + w + BUTTON_GAP, y, w, FIELD_HEIGHT).build());
+                .bounds(x, y, w, FIELD_HEIGHT).build());
         this.addRenderableWidget(SettingsButtonWidget.builder(Component.literal(removeLabel()), b -> clearAndRemove())
                 .danger(true).bounds(x + this.fieldWidth - w, y, w, FIELD_HEIGHT).build());
         this.notesY = y + FIELD_HEIGHT + 8;
@@ -129,7 +127,7 @@ public abstract class ProxyFormScreen extends Screen implements MenuThemedScreen
         ThemedEditBox box = new ThemedEditBox(this.font, x, y, this.fieldWidth, FIELD_HEIGHT, Component.literal(name));
         box.hint("Optional").setMaxLength(256);
         box.setValue(value);
-        box.onEnter(this::apply);
+        box.appliesOnFinish(this::applyWhenWhole);
         return this.addRenderableWidget(box);
     }
 
@@ -137,6 +135,14 @@ public abstract class ProxyFormScreen extends Screen implements MenuThemedScreen
         this.selectedType = type;
         this.socks4Button.setToggle(type == ProxyType.SOCKS4);
         this.socks5Button.setToggle(type == ProxyType.SOCKS5);
+        applyWhenWhole();
+    }
+
+    /** Saves once both address parts are typed: moving from the host box to the port box is not an error. */
+    private void applyWhenWhole() {
+        if (!this.address.host.getValue().isBlank() && !this.address.port.getValue().isBlank()) {
+            apply();
+        }
     }
 
     private void apply() {

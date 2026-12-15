@@ -345,7 +345,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             activityBox = new ThemedEditBox(this.font, listX, y, colW, 18, Component.literal("Activity")).hint("Activity, e.g. Slayer");
             activityBox.setMaxLength(24);
             activityBox.setValue(d.activity);
-            activityBox.onEnter(this::saveDraft);
+            activityBox.appliesOnFinish(this::saveDraft);
             addRenderableWidget(ScreenTip.tip(activityBox, "What your party is doing, shown on your listing. Up to 24 characters."));
         } else {
             List<DropdownWidget.Option<String>> acts = tab.activities.stream().map(a -> new DropdownWidget.Option<>(a, a, "Activity: " + a)).toList();
@@ -375,7 +375,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
             box.setValue(v == null || v <= 0 ? "" : pb ? LfgRequirements.mmSs(v) : String.valueOf(v));
             addRenderableWidget(ScreenTip.tip(box, pb ? "The slowest personal best a joiner may have on this floor, as m:ss. Blank asks for none."
                     : "The lowest " + f.label() + " a joiner needs. 0 asks for none."));
-            box.onEnter(this::saveDraft);
+            box.appliesOnFinish(this::saveDraft);
             reqBoxes.put(f.key(), box);
             i++;
         }
@@ -384,7 +384,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
                 .hint("Note, e.g. requirements in words (80 characters)");
         noteBox.setMaxLength(80);
         noteBox.setValue(d.note);
-        noteBox.onEnter(this::saveDraft);
+        noteBox.appliesOnFinish(this::saveDraft);
         addRenderableWidget(ScreenTip.tip(noteBox, "A short note shown on your listing, such as requirements in words. Up to 80 characters."));
         y += 30;
         addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("§aList Party"), btn -> listParty())

@@ -251,7 +251,7 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
                     r.setY(y);
                     out.add(r);
                     if (r instanceof CommitEditBox box) {
-                        CommitEditBox.withSet(out, box);
+                        box.enterRunsResponder();
                     }
                     y += STEP;
                 }

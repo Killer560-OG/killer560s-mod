@@ -156,7 +156,7 @@ public class ProfilesTab extends BaseTab {
             int rowY = cy + CARD_H - BTN_H - 8;
             int b0 = cx + 8;
             if (profile.equals(renaming)) {
-                // Rename in place: the name becomes a box, Enter or Save renames, Cancel (or Escape elsewhere) leaves it.
+                // Rename in place: the name becomes a box, Enter or clicking away renames, Cancel (or Escape elsewhere) leaves it.
                 CommitEditBox box = new CommitEditBox(font, cx + 8 + 4, cy + 6, cw - 16 - 8, 12, Component.literal("New name"));
                 box.setBordered(false);
                 box.setMaxLength(32);
@@ -165,22 +165,20 @@ public class ProfilesTab extends BaseTab {
                 box.setValue(renameText);
                 box.setResponder(text -> renameText = text);
                 widgets.add(box);
-                int half = (cw - 16 - 5) / 2;
-                SettingsButtonWidget boxSet = SettingsButtonWidget.builder(Component.literal("Save"), btn -> {
-                            ProfileManager.Result result = ProfileManager.renameProfile(profile, renameText);
-                            if (!result.success()) {
-                                ModOverlayMessage.show(result.message(), 4000);
-                                return;
-                            }
-                            renaming = null;
-                            requestRebuild.run();
-                        }).bounds(b0, rowY, half, BTN_H).primary().build();
-                widgets.add(boxSet);
-                box.pressOnEnter(boxSet);
+                                box.appliesOnFinish(() -> {
+                    ProfileManager.Result result = ProfileManager.renameProfile(profile, renameText);
+                    if (!result.success()) {
+                        ModOverlayMessage.show(result.message(), 4000);
+                        return;
+                    }
+                    renaming = null;
+                    requestRebuild.run();
+                });
                 widgets.add(SettingsButtonWidget.builder(Component.literal("Cancel"), btn -> {
+                            CommitEditBox.discardPending();
                             renaming = null;
                             requestRebuild.run();
-                        }).bounds(b0 + half + 5, rowY, half, BTN_H).build());
+                        }).bounds(b0, rowY, cw - 16, BTN_H).build());
                 continue;
             }
             if (!isActive) {

@@ -19,7 +19,6 @@
   "crystal hollows map/add waypoint here": "Saves where you stand as a Crystal Hollows waypoint.",
   "crystal hollows map/color": "The waypoint's color on the map and in the world (the menu theme's accent until you pick one).",
   "crystal hollows map/remove": "Deletes just this waypoint.",
-  "crystal hollows map/set": "Saves the typed X, Y and Z (Enter in any of the three does the same).",
   "metal detector/metal detector": "In the Mines of Divan, works out where the Metal Detector's treasure is from its readout and marks it, with a line to it. It never moves you or clicks.",
   "metal detector/line to treasure": "Draws a line from you to the treasure once one spot is left.",
   "metal detector/show possible spots": "Outlines every spot the treasure can still be while more than one is left.",

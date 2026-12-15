@@ -29,14 +29,15 @@ import java.util.regex.Pattern;
  * Reminders: {@code /remind} opens {@link RemindersScreen}, where a note is set for a time from now ("10m", "1h30m", "2d")
  * or a clock time ("7:30 PM"), and the list is edited. When one is due the note shows in chat, and as a title and with a
  * ping if those are on; {@link RemindersHud} lists them with the time left. Kept between sessions in their own file, so
- * one due while the game was closed goes off the first time you are in a world again. At most 20; times up to 7 days.
+ * one due while the game was closed goes off the first time you are in a world again. No limit on how many; the
+ * last {@link RemindersConfig#MAX_PAST} that went off stay under Past.
  */
 public final class RemindersFeature {
 
     private static final String FEATURE = "Reminders";
     static final Pattern TIME = Pattern.compile("^(?:(\\d{1,3})d)?(?:(\\d{1,3})h)?(?:(\\d{1,4})m)?(?:(\\d{1,5})s)?$");
     static final Pattern CLOCK = Pattern.compile("^(\\d{1,2})(?::(\\d{2}))?(am|pm|a|p)?$");
-    static final long MAX_MS = 7L * 24 * 3600 * 1000;
+    private static final DateTimeFormatter DATE_OUT = DateTimeFormatter.ofPattern("MMM d", Locale.US);
     private static final DateTimeFormatter CLOCK_OUT = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private static int fired;
@@ -72,7 +73,7 @@ public final class RemindersFeature {
         return 1;
     }
 
-    /** Milliseconds for "1h30m", "45s", "2d"; -1 when it is not a time or is 0 or over 7 days. */
+    /** Milliseconds for "1h30m", "45s", "2d"; -1 when it is not a time or is 0. */
     static long parseTime(String s) {
         if (s == null || s.isEmpty() || s.length() > 16) {
             return -1;
@@ -88,7 +89,7 @@ public final class RemindersFeature {
                 ms += Long.parseLong(m.group(i + 1)) * unit[i];
             }
         }
-        return ms <= 0 || ms > MAX_MS ? -1 : ms;
+        return ms <= 0 ? -1 : ms;
     }
 
     /**
@@ -140,7 +141,8 @@ public final class RemindersFeature {
 
     /**
      * Adds a reminder, or replaces {@code old} (one that already went off is added anew with the edit). {@code when} is a
-     * time from now, or with {@code at} a clock time. Returns why it was refused, or null when kept.
+     * time from now, or with {@code at} a clock time. Returns why it was refused, or null when kept. A past {@code old}
+     * leaves the Past list.
      */
     static String put(RemindersConfig.Reminder old, String when, boolean at, String note) {
         RemindersConfig cfg = RemindersConfig.getInstance();
@@ -155,23 +157,50 @@ public final class RemindersFeature {
         } else {
             long ms = parseTime(w);
             if (ms < 0) {
-                return "\"" + cut(w) + "\" is not a time. Use 10m, 1h30m, 45s or 2d (up to 7 days).";
+                return "\"" + cut(w) + "\" is not a time. Use 10m, 1h30m, 45s or 2d.";
             }
             due = now + ms;
         }
         int index = indexOf(old);
-        if (index < 0 && cfg.reminders().size() >= RemindersConfig.MAX_REMINDERS) {
-            return "You already have " + RemindersConfig.MAX_REMINDERS + " reminders.";
-        }
-        String t = note == null ? "" : note.trim();
-        String text = t.isEmpty() ? "Reminder" : t.length() > 200 ? t.substring(0, 200) : t;
+        String text = text(note);
         if (index >= 0) {
             cfg.reminders().remove(index);
         }
-        cfg.reminders().add(new RemindersConfig.Reminder(due, text, old != null && old.hud()));
+        cfg.past().removeIf(p -> p == old);
+        cfg.reminders().add(new RemindersConfig.Reminder(due, text, old != null && old.hud(), w, at));
         cfg.reminders().sort(Comparator.comparingLong(RemindersConfig.Reminder::dueMs));
         cfg.saveList();
         return null;
+    }
+
+    /** Keeps {@code old}'s time and takes the new note (an edit that left the time alone). */
+    static void rename(RemindersConfig.Reminder old, String note) {
+        int i = indexOf(old);
+        if (i >= 0) {
+            RemindersConfig.getInstance().reminders().set(i,
+                    new RemindersConfig.Reminder(old.dueMs(), text(note), old.hud(), old.when(), old.at()));
+            RemindersConfig.getInstance().saveList();
+        }
+    }
+
+    /** Starts a past reminder again: the same time from now, or the next time the clock reads it. */
+    static String restart(RemindersConfig.Reminder old) {
+        return put(old, old.when(), old.at(), old.text());
+    }
+
+    static void deletePast(RemindersConfig.Reminder r) {
+        RemindersConfig.getInstance().past().removeIf(p -> p == r);
+        RemindersConfig.getInstance().saveList();
+    }
+
+    static void clearPast() {
+        RemindersConfig.getInstance().past().clear();
+        RemindersConfig.getInstance().saveList();
+    }
+
+    private static String text(String note) {
+        String t = note == null ? "" : note.trim();
+        return t.isEmpty() ? "Reminder" : t.length() > 200 ? t.substring(0, 200) : t;
     }
 
     private static String cut(String s) {
@@ -198,7 +227,7 @@ public final class RemindersFeature {
         if (i < 0) {
             return r;
         }
-        RemindersConfig.Reminder n = new RemindersConfig.Reminder(r.dueMs(), r.text(), !r.hud());
+        RemindersConfig.Reminder n = new RemindersConfig.Reminder(r.dueMs(), r.text(), !r.hud(), r.when(), r.at());
         RemindersConfig.getInstance().reminders().set(i, n);
         RemindersConfig.getInstance().saveList();
         return n;
@@ -215,6 +244,10 @@ public final class RemindersFeature {
             return;
         }
         cfg.reminders().remove(0);
+        cfg.past().add(0, new RemindersConfig.Reminder(now, r.text(), r.hud(), r.when(), r.at()));
+        if (cfg.past().size() > RemindersConfig.MAX_PAST) {
+            cfg.past().remove(cfg.past().size() - 1);
+        }
         cfg.saveList();
         fired++;
         lastFired = r.text();
@@ -261,6 +294,13 @@ public final class RemindersFeature {
     /** "7:30 PM" for an epoch ms. */
     static String clock(long dueMs) {
         return CLOCK_OUT.format(Instant.ofEpochMilli(dueMs).atZone(ZoneId.systemDefault()));
+    }
+
+    /** When a past reminder went off: the clock time, with the date once it is not today. */
+    static String fired(long ms, long now) {
+        ZonedDateTime t = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault());
+        return t.toLocalDate().equals(Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate())
+                ? clock(ms) : DATE_OUT.format(t);
     }
 
     /** Testkit: reminders that went off since the game started. */

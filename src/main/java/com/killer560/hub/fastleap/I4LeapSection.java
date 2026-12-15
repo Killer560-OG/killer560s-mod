@@ -59,7 +59,7 @@ public final class I4LeapSection {
                 cfg.setTargetClass(c);
                 cfg.save();
             }));
-            case PLAYER -> FastLeapSection.addEditBox(widgets, FastLeapSection.editBox(rightX, y, rightW, cfg.getTargetName(), "Player", 16, v -> {
+            case PLAYER -> widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getTargetName(), "Player", 16, v -> {
                 cfg.setTargetName(v);
                 cfg.save();
             }));
@@ -76,7 +76,7 @@ public final class I4LeapSection {
                         cfg.save();
                     }));
                 } else {
-                    FastLeapSection.addEditBox(widgets, FastLeapSection.editBox(rightX, y, rightW, cfg.getBackupName(), "Backup player", 16, v -> {
+                    widgets.add(FastLeapSection.editBox(rightX, y, rightW, cfg.getBackupName(), "Backup player", 16, v -> {
                         cfg.setBackupName(v);
                         cfg.save();
                     }));

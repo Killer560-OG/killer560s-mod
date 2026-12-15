@@ -15,13 +15,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Reminders HUD: one row per reminder, "note  12m 30s", every reminder or only those marked Show on HUD. The rows
+ * The Reminders HUD: one row per reminder marked HUD, "note  12m 30s". The rows
  * are rebuilt once a second or when the list changes; drawing allocates nothing.
  */
 final class RemindersHud extends BasicHud {
 
     private static final String[] SAMPLE = {"Reminders", "Check the forge  12m 30s", "Cookie  1h 5m"};
     private static final String[] NONE = new String[0];
+    /** Rows drawn at most; the rest are one "+N more" row. */
+    private static final int MAX_ROWS = 15;
 
     private String[] lines = NONE;
     private int width = 1;
@@ -50,11 +52,19 @@ final class RemindersHud extends BasicHud {
         if (k != key) {
             key = k;
             List<String> out = new ArrayList<>();
-            boolean all = cfg.getHudShows() == RemindersConfig.HudShows.ALL;
+            int more = 0;
             for (RemindersConfig.Reminder r : cfg.reminders()) {
-                if (all || r.hud()) {
-                    out.add(r.text() + "  " + RemindersFeature.duration(r.dueMs() - now));
+                if (!r.hud()) {
+                    continue;
                 }
+                if (out.size() < MAX_ROWS) {
+                    out.add(r.text() + "  " + RemindersFeature.duration(r.dueMs() - now));
+                } else {
+                    more++;
+                }
+            }
+            if (more > 0) {
+                out.add("+" + more + " more");
             }
             if (!out.isEmpty()) {
                 out.add(0, "Reminders");
