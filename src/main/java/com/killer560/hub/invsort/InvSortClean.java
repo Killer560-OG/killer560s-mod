@@ -55,6 +55,7 @@ final class InvSortClean {
             return new InvSortClean(Phase.SELL_OPEN);
         }
         if (cfg.isQuickDropEnabled()) {
+            QuickDropFeature.reset();
             return new InvSortClean(Phase.DROP);
         }
         say("Auto Sell is off, so nothing was sold before the sort.");
@@ -103,9 +104,12 @@ final class InvSortClean {
                     return ticks > OPEN_TICKS; // let a screen close first, then give up
                 }
                 AbstractContainerMenu menu = client.player.inventoryMenu;
+                if (!QuickDropFeature.recheck(menu, thrown)) {
+                    return false;
+                }
                 Slot slot = menu.getCarried().isEmpty() ? QuickDropFeature.nextListed(menu, thrown) : null;
                 if (slot == null) {
-                    return true;
+                    return !QuickDropFeature.awaiting(); // sorting now would move a stack the server is still to refuse
                 }
                 if (mayAct && ActionGate.tryActHeadless(ActionGate.Actor.INVENTORY_SORTER, menu)) {
                     QuickDropFeature.throwSlot(client, menu, slot, thrown);

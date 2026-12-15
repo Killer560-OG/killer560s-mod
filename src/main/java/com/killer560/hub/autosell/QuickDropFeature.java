@@ -3,6 +3,7 @@ package com.killer560.hub.autosell;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.FeatureGuard;
+import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
@@ -28,8 +29,10 @@ import java.util.Set;
  * it throws the stacks whose identity is on the Auto Sell list (one list for both; Quick Drop has none of its own) out, one
  * throw click (button 1, the whole stack) per tick through {@link ActionGate}. Any click, key press or scroll of his resets
  * the wait and so stops it on the next tick; mouse movement does not. Only the 36 main and hotbar slots are touched, never
- * armor, the crafting grid or the off hand; the held hotbar slot is included. The never-sell list always wins. Each slot is
- * thrown once per opening, and a "cannot drop" line from the server marks that identity skipped until the next join; "cannot drop items yet" only holds throws 2 s and retries.
+ * armor, the crafting grid or the off hand; the held hotbar slot is included. The never-sell list always wins.
+ * <p>
+ * A stack still there 1 s after its throw was refused and is thrown again, 3 times at most ("cannot drop items yet" also holds
+ * all throws 2 s). A "cannot drop" line skips that identity, and a "double tap" line leaves that stack, until the next join.
  */
 public final class QuickDropFeature {
 
@@ -43,14 +46,19 @@ public final class QuickDropFeature {
     /** A client tick that runs right after a stalled one must not put a second throw into the same server tick. */
     private static long lastThrowNanos;
     private static int tickNo;
-    private static int lastThrownSlot = -1;
     /** "You cannot drop items yet!" is temporary: no throws until this tick. */
     private static int holdUntilTick;
-    /** Throws the server may have silently refused: slot index to the tick it was thrown; a slot still full a few ticks later is thrown again. */
-    private static final java.util.Map<Integer, Integer> pending = new java.util.HashMap<>();
+    /** Throws awaiting the server's answer, by slot index. */
+    private static final java.util.Map<Integer, Throw> pending = new java.util.HashMap<>();
     private static final java.util.Map<Integer, Integer> retries = new java.util.HashMap<>();
     /** Stacks thrown since the screen opened, for the testkit. */
     private static int thrownCount;
+    /** Stacks Hypixel wants a double tap for: never thrown again this join, so its protection holds. */
+    private static final Set<String> kept = new HashSet<>();
+    private static int doubleTapTick = -1;
+
+    private record Throw(int tick, String key) {
+    }
 
     private QuickDropFeature() {
     }
@@ -66,7 +74,10 @@ public final class QuickDropFeature {
             ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> touch());
             ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> touch());
         });
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> refused.clear());
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            refused.clear();
+            kept.clear();
+        });
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (lastThrown == null || tickNo - lastThrownTick >= 60) {
                 return;
@@ -74,10 +85,11 @@ public final class QuickDropFeature {
             String text = ChatFormatting.stripFormatting(message.getString()).toLowerCase(java.util.Locale.ROOT);
             // Only the server's own line: another player's chat always starts with their name.
             if (text.startsWith("you cannot drop items yet")) {
-                thrown.remove(lastThrownSlot);
                 holdUntilTick = tickNo + 40;
             } else if (text.startsWith("you cannot drop")) {
                 refused.add(lastThrown);
+            } else if (text.startsWith("you must double tap the drop button")) {
+                doubleTapTick = tickNo;
             }
         });
     }
@@ -105,7 +117,7 @@ public final class QuickDropFeature {
             String id = AutoSellFeature.keepOrIdentity(stack, keep);
             if (id != null && !refused.contains(id) && !cfg.getNeverSellIdentities().contains(id)
                     && sell.contains(id)
-                    && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
+                    && !kept.contains(key(stack)) && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack)) {
                 return slot;
             }
         }
@@ -117,11 +129,51 @@ public final class QuickDropFeature {
         skip.add(slot.index);
         lastThrown = AutoSellFeature.keepOrIdentity(slot.getItem(), AutoSellConfig.getInstance().isKeepMaxSkeletonMaster());
         lastThrownTick = tickNo;
-        lastThrownSlot = slot.index;
-        pending.put(slot.index, tickNo);
+        pending.put(slot.index, new Throw(tickNo, key(slot.getItem())));
         thrownCount++;
         lastThrowNanos = System.nanoTime();
         client.gameMode.handleContainerInput(menu.containerId, slot.index, 1, ContainerInput.THROW, client.player);
+    }
+
+    private static String key(ItemStack stack) {
+        net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
+        String uuid = tag == null ? null : tag.getStringOr("uuid", null);
+        return uuid != null ? uuid : AutoSellFeature.identityOf(stack);
+    }
+
+    /** Forgets earlier throws: a new inventory opening or sorter run. */
+    public static void reset() {
+        pending.clear();
+        retries.clear();
+    }
+
+    /** True while the server may still refuse a throw, or throws are held. */
+    public static boolean awaiting() {
+        return !pending.isEmpty() || tickNo < holdUntilTick;
+    }
+
+    /** Puts the refused throws back up for another try. False while throws are held. */
+    public static boolean recheck(AbstractContainerMenu menu, Set<Integer> skip) {
+        if (tickNo < holdUntilTick) {
+            return false;
+        }
+        pending.entrySet().removeIf(e -> {
+            Throw t = e.getValue();
+            if (tickNo - t.tick() < 20) {
+                return false;
+            }
+            ItemStack stack = menu.getSlot(e.getKey()).getItem();
+            if (!stack.isEmpty() && doubleTapTick >= t.tick() && t.key().equals(key(stack))) {
+                if (kept.add(t.key())) {
+                    ModChat.log("AutoSell", ModChat.text("Quick Drop left " + stack.getHoverName().getString()
+                            + ": Hypixel wants a double tap to drop it"));
+                }
+            } else if (!stack.isEmpty() && retries.merge(e.getKey(), 1, Integer::sum) <= 3) {
+                skip.remove(e.getKey());
+            }
+            return true;
+        });
+        return true;
     }
 
     private static void tick(Minecraft client) {
@@ -135,29 +187,15 @@ public final class QuickDropFeature {
             screenSeen = screen;
             idleTicks = 0;
             thrown.clear();
-            pending.clear();
-            retries.clear();
+            reset();
         }
         if (!cfg.isQuickDropEnabled() || client.player == null || client.gameMode == null) {
             return;
         }
-        if (idleTicks++ < cfg.getQuickDropDelayTenths() * 2 || tickNo < holdUntilTick) {
+        AbstractContainerMenu menu = screen.getMenu();
+        if (idleTicks++ < cfg.getQuickDropDelayTenths() * 2 || !recheck(menu, thrown)) {
             return;
         }
-        AbstractContainerMenu menu = screen.getMenu();
-        pending.entrySet().removeIf(e -> {
-            int age = tickNo - e.getValue();
-            if (age < 4) {
-                return false;
-            }
-            if (menu.getSlot(e.getKey()).getItem().isEmpty()) {
-                return age >= 20;
-            }
-            if (retries.merge(e.getKey(), 1, Integer::sum) <= 3) {
-                thrown.remove(e.getKey());
-            }
-            return true;
-        });
         if (!menu.getCarried().isEmpty() || System.nanoTime() - lastThrowNanos < 60_000_000L) {
             return;
         }
