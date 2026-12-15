@@ -588,7 +588,8 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         Double ncrystal = type != Ap3Node.Type.CRYSTAL || get("Crystal height").isBlank() ? Double.valueOf(0)
                 : num("Crystal height");
         if (nx == null || ny == null || nz == null || nyaw == null || npitch == null
-                || nlen == null || nwid == null || nwait == null || nleap == null || nblink == null || ncrystal == null) {
+                || nlen == null || nwid == null || nwait == null || nleap == null || nsection == null || nblink == null
+                || ncrystal == null) {
             status = "§cOne of the numbers is not a number - nothing was changed.";
             return;
         }
@@ -620,7 +621,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             node.setWidth(nwid);
             node.setWaitAfterMs((int) Math.round(nwait));
             node.setLeapCounter((int) Math.round(nleap));
-            node.sectionDone = nsection == null ? 0 : (int) Math.max(0, Math.min(4, Math.round(nsection)));
+            node.sectionDone = (int) Math.max(0, Math.min(4, Math.round(nsection)));
             node.setBlinkTicks(newType.usesBlinkTicks() ? (int) Math.round(nblink) : 0);
             node.blinkStop = newType == Ap3Node.Type.BLINK_CHARGE && blinkStop;
             node.setCrystalHeight(newType == Ap3Node.Type.CRYSTAL ? ncrystal : 0);

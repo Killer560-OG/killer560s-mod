@@ -101,11 +101,15 @@ final class PvStyleChrome {
     }
     /** SkyBlockPV's 91 x 5 progress bar (progressbar/*, one set for every theme), filled to {@code done}. */
     static void bar(GuiGraphicsExtractor g, int x, int y, float done) {
-        int w = (int) (91 * Math.min(1f, done));
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_BG, x, y, 91, 5);
+        bar(g, x, y, 91, done);
+    }
+
+    static void bar(GuiGraphicsExtractor g, int x, int y, int width, float done) {
+        int w = (int) (width * Math.min(1f, done));
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, BAR_BG, x, y, width, 5);
         if (w > 0) {
             g.enableScissor(x, y, x + w, y + 5);
-            g.blitSprite(RenderPipelines.GUI_TEXTURED, w >= 91 ? BAR_MAXED : BAR_FG, x, y, 91, 5);
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, w >= width ? BAR_MAXED : BAR_FG, x, y, width, 5);
             g.disableScissor();
         }
     }

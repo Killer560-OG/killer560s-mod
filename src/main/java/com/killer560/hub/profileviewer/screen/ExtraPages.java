@@ -385,54 +385,345 @@ final class ExtraPages {
             new ItemStack(Items.STONE_SWORD), new ItemStack(Items.JUNGLE_SAPLING), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.MYCELIUM)};
     private static final List<String> SBPV_COL_IDS = List.of("FARMING", "MINING", "COMBAT", "FORAGING", "FISHING", "RIFT");
 
-    /** SkyBlockPV's Collections page: its categories as right-edge tabs and the category's collections two to a row: the item, then "Name: amount" over a 91 px bar and "N% to tier" or "Maxed". No Minion tab (our data has no minion tiers). */
+    /** SkyBlockPV's collection order inside a category; an id it does not list comes first. */
+    private static final List<String> SBPV_COL_ORDER = List.of("WHEAT", "CARROT_ITEM", "POTATO_ITEM", "PUMPKIN", "MELON", "SEEDS",
+            "MUSHROOM_COLLECTION", "INK_SACK:3", "CACTUS", "SUGAR_CANE", "FEATHER", "LEATHER", "PORK", "RAW_CHICKEN", "MUTTON", "RABBIT",
+            "NETHER_STALK", "COBBLESTONE", "COAL", "IRON_INGOT", "GOLD_INGOT", "DIAMOND", "INK_SACK:4", "EMERALD", "REDSTONE", "QUARTZ",
+            "OBSIDIAN", "GLOWSTONE_DUST", "GRAVEL", "ICE", "NETHERRACK", "SAND", "ENDER_STONE", "MITHRIL_ORE", "HARD_STONE",
+            "GEMSTONE_COLLECTION", "MYCEL", "SAND:1", "SULPHUR_ORE", "GLACITE", "TUNGSTEN", "UMBER", "ROTTEN_FLESH", "BONE", "STRING",
+            "SPIDER_EYE", "SULPHUR", "ENDER_PEARL", "GHAST_TEAR", "SLIME_BALL", "BLAZE_ROD", "MAGMA_CREAM", "CHILI_PEPPER", "RAW_FISH",
+            "RAW_FISH:1", "RAW_FISH:2", "RAW_FISH:3", "PRISMARINE_SHARD", "PRISMARINE_CRYSTALS", "CLAY_BALL", "WATER_LILY", "INK_SACK",
+            "SPONGE", "MAGMA_FISH", "AGARICUS_CAP", "CADUCOUS_STEM", "HALF_EATEN_CARROT", "HEMOVIBE", "METAL_HEART", "WILTED_BERBERIS", "TIMITE");
+    private static final ItemStack GRAY_DYE = new ItemStack(McItems.GRAY_DYE);
+
+    private List<ExtraTables.CollectionCategory> sbpvColFor;
+    private final List<List<ExtraTables.CollectionItem>> sbpvColSorted = new ArrayList<>();
+
+    /** SkyBlockPV's Collections page: its categories (and Minion, once the profile crafted one) as right-edge tabs and the
+     *  category's collections two to a row (one under 375 px), centered and scrolling: the item, then "Name: amount" over a
+     *  91 px bar and "N% to tier" or "Maxed". */
     private void drawSbpvCollections(GuiGraphicsExtractor g, ProfileExtras ex, List<ExtraTables.CollectionCategory> cats, int mx, int my) {
-        s.subView = Math.max(0, Math.min(s.subView, cats.size() - 1));
-        for (int i = 0; i < cats.size(); i++) {
-            final int idx = i;
-            ExtraTables.CollectionCategory c = cats.get(i);
-            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * i, k = SBPV_COL_IDS.indexOf(c.id());
-            PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
-            g.item(k >= 0 ? SBPV_COL_ICONS[k] : c.items().isEmpty() ? ItemStack.EMPTY : ItemIcons.collectionIcon(c.items().get(0).id()), tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
-            if (hover(mx, my, tx, ty, 31, 20)) {
-                tip(List.of(line(c.name(), VALUE)));
+        if (sbpvColFor != cats) {
+            sbpvColFor = cats;
+            sbpvColSorted.clear();
+            for (ExtraTables.CollectionCategory c : cats) {
+                List<ExtraTables.CollectionItem> sorted = new ArrayList<>(c.items());
+                sorted.sort(Comparator.comparingInt(it -> SBPV_COL_ORDER.indexOf(it.id())));
+                sbpvColSorted.add(sorted);
             }
-            s.hotspots.add(new ProfileViewerScreen.Hotspot(tx, ty, 31, 20, () -> s.subView = idx));
         }
-        List<ExtraTables.CollectionItem> items = cats.get(s.subView).items();
-        int text = PvStyleChrome.sbpvText(s.pvStyle()), w0 = 0, w1 = 0;
+        int tabs = cats.size() + (ex.minions.isEmpty() ? 0 : 1);
+        s.subView = Math.max(0, Math.min(s.subView, tabs - 1));
+        for (int i = 0; i < tabs; i++) {
+            final int idx = i;
+            ExtraTables.CollectionCategory c = i < cats.size() ? cats.get(i) : null;
+            int tx = s.panelX + PvStyleChrome.SIDE_DX, ty = s.panelY + 20 + 22 * i, k = c == null ? -1 : SBPV_COL_IDS.indexOf(c.id());
+            PvStyleChrome.sideTab(g, s.pvStyle(), tx, ty, i == s.subView);
+            g.item(c == null ? ItemIcons.collectionIcon("SNOW_GENERATOR_12") : k >= 0 ? SBPV_COL_ICONS[k]
+                    : c.items().isEmpty() ? ItemStack.EMPTY : ItemIcons.collectionIcon(c.items().get(0).id()), tx + PvStyleChrome.SIDE_ICON_DX, ty + 2);
+            if (hover(mx, my, tx, ty, 31, 20)) {
+                tip(List.of(line(c == null ? "Minion" : c.name(), VALUE)));
+            }
+            s.hotspots.add(new ProfileViewerScreen.Hotspot(tx, ty, 31, 20, () -> { s.subView = idx; s.pageScroll = 0; s.subPage = 0; }));
+        }
+        if (s.subView >= cats.size()) {
+            drawSbpvMinions(g, ex, mx, my);
+            return;
+        }
+        List<ExtraTables.CollectionItem> items = sbpvColSorted.get(s.subView);
+        int cols = s.panelW < 375 ? 1 : 2, w0 = 0, w1 = 0;
         for (int j = 0; j < items.size(); j++) {
             int w = sbpvColWidth(ex, items.get(j));
-            if (j % 2 == 0) w0 = Math.max(w0, w); else w1 = Math.max(w1, w);
+            if (j % cols == 0) w0 = Math.max(w0, w); else w1 = Math.max(w1, w);
         }
-        int x0 = s.panelX + 10 + (s.panelW - 20 - (w0 + (w1 > 0 ? 5 + w1 : 0))) / 2, bottom = s.panelY + s.panelH - 4;
+        int total = (items.size() + cols - 1) / cols * 24 - 5, top = s.panelY + 10, viewH = s.panelH - 20;
+        s.pageScroll = Math.max(0, Math.min(s.pageScroll, Math.max(0, total - viewH + 9) / 10));
+        int x0 = s.panelX + (s.panelW - (w0 + (w1 > 0 ? 5 + w1 : 0))) / 2;
+        int y0 = total <= viewH ? s.panelY + (s.panelH - total) / 2 : top - s.pageScroll * 10;
+        boolean inView = my >= top && my < top + viewH;
+        g.enableScissor(s.panelX, top, s.panelX + s.panelW, top + viewH);
         for (int j = 0; j < items.size(); j++) {
-            int x = x0 + (j % 2) * (w0 + 5), y = s.contentY + (j / 2) * 24;
-            if (y + 19 > bottom) break;
+            int x = x0 + (j % cols) * (w0 + 5), y = y0 + (j / cols) * 24;
+            if (y + 19 <= top || y >= top + viewH) continue;
             ExtraTables.CollectionItem it = items.get(j);
             long amount = ex.collections.getOrDefault(it.id(), 0L);
             long[] tiers = it.tiers();
             int tier = countAtOrBelow(tiers, amount);
             boolean maxed = tier >= tiers.length;
-            long prev = tier == 0 ? 0 : tiers[tier - 1];
-            float next = maxed ? 1f : (float) (amount - prev) / Math.max(1, tiers[tier] - prev);
+            String next = SbpvPages.round(sbpvColNext(tiers, tier, amount) * 100) + "%";
             g.item(ItemIcons.collectionIcon(it.id()), x, y + 1);
-            g.text(s.font(), it.name() + ": " + shorten(amount), x + 21, y, text, false);
-            PvStyleChrome.bar(g, x + 21, y + 12, next);
-            g.text(s.font(), maxed ? "Maxed" : Math.round(next * 100) + "% to " + (tier + 1), x + 115, y + 10, maxed ? 0xFF00AA00 : text, false);
-            if (hover(mx, my, x, y, w0, 19)) {
-                tip(List.of(line(it.name(), VALUE), line("Collected: " + commas(amount), TEXT),
-                        line(maxed ? "Maxed" : "Progress to " + (tier + 1) + ": " + Math.round(next * 100) + "%", DIM)));
+            g.text(s.font(), it.name() + ": " + SbpvPages.shorten(amount, 1), x + 21, y, 0xFFFFFFFF, true);
+            PvStyleChrome.bar(g, x + 21, y + 10, maxed ? 1f : sbpvColNext(tiers, tier, amount));
+            g.text(s.font(), maxed ? "§2Maxed" : next + " to " + (tier + 1), x + 115, y + 10, 0xFFFFFFFF, true);
+            if (inView && hover(mx, my, x, y, j % cols == 0 ? w0 : w1, 19)) {
+                List<Component> tip = new ArrayList<>(List.of(Component.literal("§l" + it.name()), Component.literal("§7Collected: " + SbpvPages.fmt(amount))));
+                if (!maxed) {
+                    tip.add(Component.literal("§7Progress to " + (tier + 1) + ": " + next));
+                }
+                tip.add(Component.literal("§7Progress to Max: " + (maxed ? "§2Maxed"
+                        : SbpvPages.round(Math.min(1f, (float) amount / Math.max(1, tiers[tiers.length - 1])) * 100) + "%")));
+                tip(tip);
             }
         }
+        g.disableScissor();
+    }
+
+    /** The bar's share toward the next tier, counted from the FIRST tier's amount once that is reached (as the original does). */
+    private static float sbpvColNext(long[] tiers, int tier, long amount) {
+        if (tier >= tiers.length) return 1f;
+        long from = amount >= tiers[0] ? tiers[0] : 0;
+        return (float) (amount - from) / Math.max(1, tiers[tier] - from);
     }
 
     /** One SkyBlockPV collection entry's width: item 16 + 5, then the wider of its name line and bar + 3 + progress text. */
     private int sbpvColWidth(ProfileExtras ex, ExtraTables.CollectionItem it) {
         long amount = ex.collections.getOrDefault(it.id(), 0L);
         int tier = countAtOrBelow(it.tiers(), amount);
-        String prog = tier >= it.tiers().length ? "Maxed" : "100% to " + (tier + 1);
-        return 21 + Math.max(s.font().width(it.name() + ": " + shorten(amount)), 94 + s.font().width(prog));
+        String prog = tier >= it.tiers().length ? "Maxed" : SbpvPages.round(sbpvColNext(it.tiers(), tier, amount) * 100) + "% to " + (tier + 1);
+        return 21 + Math.max(s.font().width(it.name() + ": " + SbpvPages.shorten(amount, 1)), 94 + s.font().width(prog));
+    }
+
+    private record MinionCategory(String title, ItemStack icon, List<String> minions) {
+    }
+
+    private List<MinionCategory> minionCats;
+    private List<ItemStack> minionIcons;
+    private Set<String> minionMax11;
+
+    /** SkyBlockPV's Minion tab: a category icon each, then that category's minions in a 5 x 4 carousel page, each the
+     *  highest crafted tier's item with the tier on it (green at its max tier), a gray dye while never crafted. */
+    private void drawSbpvMinions(GuiGraphicsExtractor g, ProfileExtras ex, int mx, int my) {
+        if (minionCats == null) {
+            JsonObject t = SbProfile.asObj(ExtraTables.bundled().get("sbpv_minions"));
+            minionCats = new ArrayList<>();
+            minionIcons = new ArrayList<>();
+            minionMax11 = new LinkedHashSet<>(t == null ? List.of() : ExtraTables.strings(t.get("max11")));
+            for (JsonElement el : t == null ? new com.google.gson.JsonArray() : t.getAsJsonArray("categories")) {
+                JsonObject c = el.getAsJsonObject();
+                MinionCategory cat = new MinionCategory(c.get("title").getAsString(), ItemIcons.collectionIcon(c.get("display").getAsString()),
+                        ExtraTables.strings(c.get("minions")));
+                minionCats.add(cat);
+                minionIcons.add(cat.icon());
+            }
+        }
+        int n = minionCats.size();
+        if (n == 0) return;
+        s.subPage = Math.floorMod(s.subPage, n);
+        int y = s.panelY + (s.panelH - 20 - 10 - 94) / 2;
+        int over = s.carouselIcons(g, minionIcons, s.subPage, y, false, i -> s.subPage = i, mx, my);
+        if (over >= 0) {
+            tip(List.of(Component.literal(minionCats.get(over).title())));
+        }
+        s.carouselBody(g, s.subPage, Math.floorMod(s.subPage - 1, n), Math.floorMod(s.subPage + 1, n), 5, y + 30, new ProfileViewerScreen.CarouselCells() {
+            @Override public int count(int page) { return Math.max(20, minionCats.get(page).minions().size()); }
+            @Override public void draw(GuiGraphicsExtractor gg, int page, int i, int x, int cy, int cmx, int cmy) {
+                List<String> minions = minionCats.get(page).minions();
+                if (i >= minions.size()) return;
+                String type = minions.get(i);
+                int tier = ex.minions.getOrDefault(type, -1), max = minionMax11.contains(type) ? 11 : 12;
+                ItemStack icon = tier < 0 ? GRAY_DYE : ItemIcons.collectionIcon(type + "_GENERATOR_" + Math.max(tier, 1));
+                gg.item(icon, x + 2, cy + 2);
+                if (tier >= 0) {
+                    gg.itemDecorations(s.font(), icon, x + 2, cy + 2, (tier == max ? "§a" : "§e") + tier);
+                }
+                if (hover(cmx, cmy, x, cy, 20, 20)) {
+                    tip(List.of(Component.literal("§9" + SbProfile.titleCase(type) + " Minion"), Component.literal("§7Max Tier: §e" + max),
+                            Component.literal("§7Highest Unlocked: " + (tier < 0 ? "§cNone" : (tier == max ? "§a" : "§e") + tier))));
+                }
+            }
+        }, () -> s.subPage--, () -> s.subPage++, mx, my);
+    }
+
+    private ProfileExtras sbpvBeEx;
+    private List<ExtraTables.BestiaryCategory> sbpvBeCats;
+    /** Category -> its subcategories (one unnamed when it has none) -> their mobs. */
+    private final List<List<List<ExtraTables.BestiaryFamily>>> sbpvBeGrids = new ArrayList<>();
+    private final List<ItemStack> sbpvBeIcons = new ArrayList<>();
+    private final List<List<Component>> sbpvBeTips = new ArrayList<>();
+    private final List<List<ItemStack>> sbpvBeSubIcons = new ArrayList<>();
+    private final List<List<List<Component>>> sbpvBeSubTips = new ArrayList<>();
+    private List<Component> sbpvBeOverTip = List.of();
+    private String sbpvBeLevel = "", sbpvBeMile = "";
+    private float sbpvBeBar;
+    private int sbpvBeRows = 2;
+    private boolean sbpvBeTabs;
+    private int[] sbpvBeSub = new int[0];
+
+    private static ItemStack bestiaryIcon(String item, String texture) {
+        return texture != null ? LegacyItems.skull(texture, null) : ItemIcons.forItem(item);
+    }
+
+    /** A category's hover: its name, tiers unlocked, share and mobs maxed. */
+    private List<Component> bestiaryTierTip(String name, ProfileExtras ex, List<ExtraTables.BestiaryFamily> mobs) {
+        int cur = 0, max = 0, maxed = 0;
+        for (ExtraTables.BestiaryFamily f : mobs) {
+            int t = countAtOrBelow(f.tiers(), familyKills(ex, f));
+            cur += t;
+            max += f.tiers().length;
+            if (f.tiers().length > 0 && t >= f.tiers().length) maxed++;
+        }
+        return List.of(Component.literal(name), Component.literal("§7Tiers: §e" + cur + "§6/§e" + max),
+                Component.literal("§7Progress: §a" + SbpvPages.round(max == 0 ? 100.0 : cur * 100.0 / max) + "%"),
+                Component.literal("§7Mobs Maxed: §e" + maxed + "§6/§e" + mobs.size()));
+    }
+
+    private void sbpvBestiaryBuild(ProfileExtras ex, List<ExtraTables.BestiaryCategory> cats) {
+        sbpvBeEx = ex;
+        sbpvBeCats = cats;
+        sbpvBeGrids.clear();
+        sbpvBeIcons.clear();
+        sbpvBeTips.clear();
+        sbpvBeSubIcons.clear();
+        sbpvBeSubTips.clear();
+        sbpvBeSub = new int[cats.size()];
+        sbpvBeRows = 2;
+        sbpvBeTabs = false;
+        int unlocked = 0, possible = 0, maxed = 0, mobs = 0;
+        for (ExtraTables.BestiaryCategory c : cats) {
+            List<List<ExtraTables.BestiaryFamily>> grids = new ArrayList<>();
+            List<ItemStack> subIcons = new ArrayList<>();
+            List<List<Component>> subTips = new ArrayList<>();
+            if (c.groups().isEmpty()) {
+                grids.add(c.families());
+            }
+            for (ExtraTables.BestiaryGroup gr : c.groups()) {
+                List<ExtraTables.BestiaryFamily> in = new ArrayList<>();
+                for (ExtraTables.BestiaryFamily f : c.families()) {
+                    if (gr.name().equals(f.group())) in.add(f);
+                }
+                grids.add(in);
+                subIcons.add(bestiaryIcon(gr.icon(), gr.texture()));
+                subTips.add(bestiaryTierTip(gr.name(), ex, in));
+                sbpvBeTabs = true;
+            }
+            for (List<ExtraTables.BestiaryFamily> in : grids) {
+                sbpvBeRows = Math.max(sbpvBeRows, (in.size() + 7) / 8);
+            }
+            for (ExtraTables.BestiaryFamily f : c.families()) {
+                int t = countAtOrBelow(f.tiers(), familyKills(ex, f));
+                unlocked += t;
+                possible += f.tiers().length;
+                mobs++;
+                if (f.tiers().length > 0 && t >= f.tiers().length) maxed++;
+            }
+            sbpvBeGrids.add(grids);
+            sbpvBeIcons.add(bestiaryIcon(c.icon(), c.texture()));
+            sbpvBeTips.add(bestiaryTierTip(c.name(), ex, c.families()));
+            sbpvBeSubIcons.add(subIcons);
+            sbpvBeSubTips.add(subTips);
+        }
+        boolean full = unlocked >= possible && possible > 0;
+        int minor = unlocked % 10;
+        sbpvBeBar = full ? 1f : minor / 10f;
+        sbpvBeLevel = "§7Bestiary Level: §e" + unlocked / 10 + "." + minor;
+        sbpvBeMile = "§e" + minor + "§6/§e10";
+        List<Component> tip = new ArrayList<>(List.of(Component.literal(sbpvBeLevel), Component.literal("§7Tiers: §e" + unlocked + "§6/§e" + possible),
+                Component.literal("§7Progress: §a" + SbpvPages.round(possible == 0 ? 100.0 : unlocked * 100.0 / possible) + "%"),
+                Component.literal("§7Mobs Maxed: §e" + maxed + "§6/§e" + mobs)));
+        if (!full) {
+            tip.add(Component.literal("§7Next Milestone: " + sbpvBeMile));
+        }
+        sbpvBeOverTip = tip;
+    }
+
+    /** Where a carousel step from category cur lands: the next subcategory first, then the neighbor category (its
+     *  first subcategory going forward, its last going back), as category * 64 + subcategory. */
+    private int sbpvBestiaryStep(int cur, int dir) {
+        int sub = sbpvBeSub[cur] + dir, n = sbpvBeGrids.size();
+        if (sub >= 0 && sub < sbpvBeGrids.get(cur).size()) return cur * 64 + sub;
+        int to = Math.floorMod(cur + dir, n);
+        return to * 64 + (dir > 0 ? 0 : sbpvBeGrids.get(to).size() - 1);
+    }
+
+    private void sbpvBestiaryGo(int target) {
+        s.subPage = target / 64;
+        sbpvBeSub[target / 64] = target % 64;
+    }
+
+    /** SkyBlockPV's Bestiary page: the level row (book, level, 100 px milestone bar), a button per category, the open
+     *  category's subcategory buttons, then its mobs 8 to a row in a carousel page; scrolls when taller than the panel. */
+    private void drawSbpvBestiary(GuiGraphicsExtractor g, ProfileExtras ex, List<ExtraTables.BestiaryCategory> cats, int mx, int my) {
+        if (sbpvBeEx != ex || sbpvBeCats != cats) {
+            sbpvBestiaryBuild(ex, cats);
+        }
+        int n = cats.size();
+        s.subPage = Math.floorMod(s.subPage, n);
+        int cur = s.subPage, iconsH = (n + 8) / 9 * 21 - 1;
+        int total = 20 + 5 + iconsH + 5 + (sbpvBeTabs ? 25 : 0) + sbpvBeRows * 20 + 14, top = s.panelY + 10, viewH = s.panelH - 20;
+        boolean clip = total > viewH;
+        s.pageScroll = Math.max(0, Math.min(s.pageScroll, Math.max(0, total - viewH + 9) / 10));
+        int y = clip ? top - s.pageScroll * 10 : s.panelY + (s.panelH - total) / 2, from = s.hotspots.size();
+        int hmx = clip && (my < top || my >= top + viewH) ? -1000 : mx;
+        if (clip) {
+            g.enableScissor(s.panelX, top, s.panelX + s.panelW, top + viewH);
+        }
+        Font f = s.font();
+        int rowW = 104 + f.width(sbpvBeMile), cw = Math.max(f.width(sbpvBeLevel), rowW), ox = s.panelX + (s.panelW - 22 - cw) / 2;
+        g.item(BESTIARY_BOOK, ox, y + 2);
+        g.text(f, sbpvBeLevel, ox + 22 + (cw - f.width(sbpvBeLevel)) / 2, y, 0xFFFFFFFF, true);
+        PvStyleChrome.bar(g, ox + 22 + (cw - rowW) / 2, y + 13, 100, sbpvBeBar);
+        g.text(f, sbpvBeMile, ox + 22 + (cw - rowW) / 2 + 104, y + 11, 0xFFFFFFFF, true);
+        if (hover(hmx, my, ox, y, 22 + cw, 20)) {
+            tip(sbpvBeOverTip);
+        }
+        y += 25;
+        int over = s.carouselIcons(g, sbpvBeIcons, cur, y, false, i -> s.subPage = i, hmx, my);
+        if (over >= 0) {
+            tip(sbpvBeTips.get(over));
+        }
+        y += iconsH + 5;
+        if (sbpvBeTabs) {
+            List<ItemStack> subs = sbpvBeSubIcons.get(cur);
+            int sx = s.panelX + (s.panelW - (subs.size() * 21 - 1)) / 2;
+            for (int i = 0; i < subs.size(); i++) {
+                int idx = i, bx = sx + i * 21;
+                PvStyleChrome.slot(g, s.pvStyle(), bx, y, 20, i == sbpvBeSub[cur] ? 0xFF55FF55 : -1);
+                g.item(subs.get(i), bx + 2, y + 2);
+                if (hover(hmx, my, bx, y, 20, 20)) {
+                    tip(sbpvBeSubTips.get(cur).get(i));
+                }
+                s.hotspots.add(new ProfileViewerScreen.Hotspot(bx, y, 20, 20, () -> sbpvBeSub[cur] = idx));
+            }
+            y += 25;
+        }
+        int back = sbpvBestiaryStep(cur, -1), forward = sbpvBestiaryStep(cur, 1);
+        s.carouselBody(g, cur * 64 + sbpvBeSub[cur], back, forward, 8, y, new ProfileViewerScreen.CarouselCells() {
+            @Override public int count(int page) { return Math.max(16, sbpvBeGrids.get(page / 64).get(page % 64).size()); }
+            @Override public void draw(GuiGraphicsExtractor gg, int page, int i, int x, int cy, int cmx, int cmy) {
+                List<ExtraTables.BestiaryFamily> mobs = sbpvBeGrids.get(page / 64).get(page % 64);
+                if (i >= mobs.size()) return;
+                ExtraTables.BestiaryFamily fam = mobs.get(i);
+                long kills = familyKills(ex, fam);
+                int[] tiers = fam.tiers();
+                int level = countAtOrBelow(tiers, kills), max = tiers.length;
+                ItemStack icon = kills == 0 ? GRAY_DYE : familyIcon(fam);
+                gg.item(icon, x + 2, cy + 2);
+                gg.itemDecorations(f, icon, x + 2, cy + 2, (level == max ? "§6" : "§f") + level);
+                if (hover(cmx, cmy, x + 2, cy + 2, 16, 16)) {
+                    tip(sbpvMobTip(fam, kills, level));
+                }
+            }
+        }, () -> sbpvBestiaryGo(back), () -> sbpvBestiaryGo(forward), hmx, my);
+        if (clip) {
+            g.disableScissor();
+            s.clipHotspots(from, top, top + viewH);
+        }
+    }
+
+    private static final ItemStack BESTIARY_BOOK = new ItemStack(Items.WRITABLE_BOOK);
+
+    private static List<Component> sbpvMobTip(ExtraTables.BestiaryFamily fam, long kills, int level) {
+        int[] tiers = fam.tiers();
+        int max = tiers.length, required = max == 0 ? 0 : tiers[max - 1];
+        double share = kills * 100.0 / required;
+        List<Component> tip = new ArrayList<>(List.of(Component.literal(fam.name()), Component.literal("§7Level: §e" + level + "§6/§e" + max),
+                Component.literal("§7Kills: §e" + SbpvPages.fmt(kills) + (share >= 100 ? " §cMaxed!"
+                        : "§6/§e" + SbpvPages.fmt(required) + "§7 (§a" + SbpvPages.round(share) + "%§7)"))));
+        if (level != max) {
+            tip.add(Component.literal("§7Next Level: §e" + SbpvPages.fmt(kills) + "§6/§e" + SbpvPages.fmt(tiers[level])
+                    + "§7 (§a" + SbpvPages.round(kills * 100.0 / tiers[level]) + "%§7)"));
+        }
+        return tip;
     }
 
     private void drawCollections(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
@@ -887,6 +1178,10 @@ final class ExtraPages {
         }
         if (s.neuPage()) {
             drawNeuBestiary(g, ex, cats, mx, my);
+            return;
+        }
+        if (s.sbpvStyle()) {
+            drawSbpvBestiary(g, ex, cats, mx, my);
             return;
         }
         // Overview first, then one button per category; the list is as wide as its longest name.

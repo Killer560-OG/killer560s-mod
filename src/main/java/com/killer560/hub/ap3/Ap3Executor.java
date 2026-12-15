@@ -455,6 +455,9 @@ public final class Ap3Executor {
         jumpPendingTicks = 0;
         edgeArmedTicks = 0;
         crouchLeft = 0;
+        edgeBrakeTicks = 0; // or isRunning() stays true and every later tick says Stopped again
+        boomBg = null; // its snapshot goes below, so the check could only report a false miss
+        boomChatConfirmed = false;
         releaseKeys();
         RouteRotation.clear();
         lastPositions.clear();

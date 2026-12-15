@@ -148,7 +148,13 @@ public final class Modules {
     public static boolean add(String id, Consumer<ModuleContext> body) {
         unregister(id);
         ModuleContext ctx = new ModuleContext(id);
-        boolean ok = FeatureGuard.module(id, () -> body.accept(ctx));
+        registering = ctx;
+        boolean ok;
+        try {
+            ok = FeatureGuard.module(id, () -> body.accept(ctx));
+        } finally {
+            registering = null;
+        }
         ctx.close();
         if (ok) {
             LOADED.add(ctx);
@@ -158,6 +164,9 @@ public final class Modules {
         }
         return ok;
     }
+
+    /** The module whose register() is running: its config classes load there, and their paths must already resolve. */
+    private static volatile ModuleContext registering;
 
     /** Takes a module's rows out again (a module removed in game, or a test). */
     public static void unregister(String id) {
@@ -254,14 +263,18 @@ public final class Modules {
 
     /** The folder of the longest module prefix of {@code key} that is longer than {@code minLen} (core's own match), or null. */
     public static String folderFor(String key, int minLen) {
-        String best = null;
-        int len = minLen;
+        Map.Entry<String, String> best = longest(registering, key, null, minLen);
         for (ModuleContext c : LOADED) {
-            for (Map.Entry<String, String> e : c.paths.entrySet()) {
-                if (e.getKey().length() > len && key.startsWith(e.getKey())) {
-                    best = e.getValue();
-                    len = e.getKey().length();
-                }
+            best = longest(c, key, best, minLen);
+        }
+        return best == null ? null : best.getValue();
+    }
+
+    private static Map.Entry<String, String> longest(ModuleContext c, String key, Map.Entry<String, String> best, int minLen) {
+        if (c == null) return best;
+        for (Map.Entry<String, String> e : c.paths.entrySet()) {
+            if (e.getKey().length() > (best == null ? minLen : best.getKey().length()) && key.startsWith(e.getKey())) {
+                best = e;
             }
         }
         return best;

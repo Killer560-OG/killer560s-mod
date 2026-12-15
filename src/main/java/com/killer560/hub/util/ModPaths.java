@@ -456,7 +456,8 @@ public final class ModPaths {
         try {
             String tail = legacyName.substring(legacyName.indexOf('/') + 1);
             if (Files.exists(target)) {
-                if (STALE_CHECKED.add(legacyName)) {
+                if (STALE_CHECKED.add(target.toString())) {
+                    adoptNewerOther(tail, target);
                     reportStaleCopies(legacyName, tail, target);
                 }
                 return target;
@@ -504,7 +505,19 @@ public final class ModPaths {
         return path;
     }
 
-    /** Names {@link #config} has already looked for leftovers of (once a session each: it is called per save). */
+    /** A file in {@code other/} newer than the feature folder's copy was the one in use (a module's config that loaded
+     *  before its folder was known saved there): it replaces the older copy, so those settings are the ones read. */
+    private static void adoptNewerOther(String tail, Path target) throws IOException {
+        Path other = root().resolve(OTHER).resolve(tail);
+        if (other.equals(target) || !Files.isRegularFile(other) || !Files.isRegularFile(target)
+                || Files.getLastModifiedTime(other).compareTo(Files.getLastModifiedTime(target)) <= 0) {
+            return;
+        }
+        Files.move(other, target, StandardCopyOption.REPLACE_EXISTING);
+        Log.LOGGER.info("[ModPaths] {} took the newer copy that was in {}", target, OTHER);
+    }
+
+    /** Targets {@link #config} has already looked for leftovers of (once a session each: it is called per save). */
     private static final Set<String> STALE_CHECKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     /** Warns about a copy of {@code legacyName} still in the config root or a former folder while {@code target}

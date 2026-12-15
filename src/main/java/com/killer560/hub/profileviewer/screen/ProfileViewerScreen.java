@@ -897,12 +897,18 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 }
                 return true;
             }
-            if (event.key() >= InputConstants.KEY_1 && event.key() <= InputConstants.KEY_9 && event.key() - InputConstants.KEY_1 < DEFAULT_PAGES) {
-                setPage(event.key() - InputConstants.KEY_1);
+            if (invSearch.isFocused()) { // typed digits belong to the search box
+                return super.keyPressed(event);
+            }
+            int digit = event.key() == InputConstants.KEY_0 ? 9 : event.key() >= InputConstants.KEY_1 && event.key() <= InputConstants.KEY_9 ? event.key() - InputConstants.KEY_1 : -1;
+            if (digit >= 0 && sbpvStyle()) { // its own tab row, left to right
+                if (digit < SBPV_TAB_ORDER.length) {
+                    setPage(SBPV_TAB_ORDER[digit]);
+                }
                 return true;
             }
-            if (event.key() == InputConstants.KEY_0 && PAGES.length > 9) {
-                setPage(9);
+            if (digit >= 0 && digit < DEFAULT_PAGES) {
+                setPage(digit);
                 return true;
             }
         }
@@ -3515,6 +3521,12 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         pageArrows(g, rx + rw - 6, contentY + 3, index, count, mx, my, () -> invPage--, () -> invPage++);
     }
 
+    /** One carousel page's cells: how many it has and how one is drawn inside its 20 px slot. */
+    interface CarouselCells {
+        int count(int page);
+        void draw(GuiGraphicsExtractor g, int page, int i, int x, int y, int mx, int my);
+    }
+
     /** SkyBlockPV's CarouselWidget: numbered page icons, the open container centered in 246 px, its neighbors dimmed and
      *  cut off at the sides, 10 lower; a click on a side steps there. */
     private void carousel(GuiGraphicsExtractor g, List<List<ItemStack>> pages, List<ItemStack> icons, int mx, int my) {
@@ -3524,22 +3536,44 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         int iconRows = (n + 8) / 9, maxRows = 1;
         for (List<ItemStack> items : pages) maxRows = Math.max(maxRows, (items.size() + 8) / 9);
         int iconsH = iconRows * 21 - 1, h = maxRows * 20 + 14;
-        int y = panelY + (panelH - iconsH - 10 - h) / 2, x = panelX + (panelW - 246) / 2;
+        int y = panelY + (panelH - iconsH - 10 - h) / 2;
+        carouselIcons(g, icons, invPage, y, true, i -> invPage = i, mx, my);
+        carouselBody(g, invPage, Math.floorMod(invPage - 1, n), Math.floorMod(invPage + 1, n), 9, y + iconsH + 10, new CarouselCells() {
+            @Override public int count(int page) { return pages.get(page).size(); }
+            @Override public void draw(GuiGraphicsExtractor gg, int page, int i, int x, int cy, int cmx, int cmy) {
+                slotItem(gg, x + 1, cy + 1, get(pages.get(page), i), cmx, cmy);
+            }
+        }, () -> invPage--, () -> invPage++, mx, my);
+    }
+
+    /** The carousel's icon buttons, 9 to a row and centered, the picked one tinted; returns the hovered one or -1. */
+    int carouselIcons(GuiGraphicsExtractor g, List<ItemStack> icons, int picked, int y, boolean numbered, java.util.function.IntConsumer pick, int mx, int my) {
+        int n = icons.size(), over = -1;
         for (int i = 0; i < n; i++) {
             int inRow = Math.min(9, n - i / 9 * 9), idx = i;
             int ix = panelX + (panelW - (inRow * 21 - 1)) / 2 + i % 9 * 21, iy = y + i / 9 * 21;
-            PvStyleChrome.slot(g, pvStyle, ix, iy, 20, i == invPage ? 0xFF55FF55 : -1);
+            PvStyleChrome.slot(g, pvStyle, ix, iy, 20, i == picked ? 0xFF55FF55 : -1);
             ItemStack icon = icons.get(i).isEmpty() ? new ItemStack(Items.CHEST) : icons.get(i);
             g.item(icon, ix + 2, iy + 2);
-            g.itemDecorations(this.font, icon, ix + 2, iy + 2, String.valueOf(i + 1));
-            hotspots.add(new Hotspot(ix, iy, 20, 20, () -> invPage = idx));
+            if (numbered) {
+                g.itemDecorations(this.font, icon, ix + 2, iy + 2, String.valueOf(i + 1));
+            }
+            if (inside(mx, my, ix, iy, 20, 20) && !dropdownOpen) {
+                over = i;
+            }
+            hotspots.add(new Hotspot(ix, iy, 20, 20, () -> pick.accept(idx)));
         }
-        int cy = y + iconsH + 10, left = x + 31, right = left + 184;
+        return over;
+    }
+
+    /** The carousel under its icons: page cur centered in 246 px, prev and next dimmed at the sides, 10 lower. */
+    void carouselBody(GuiGraphicsExtractor g, int cur, int prev, int next, int cols, int cy, CarouselCells cells, Runnable back, Runnable forward, int mx, int my) {
+        int w = cols * 20 + 4, x = panelX + (panelW - 246) / 2, left = x + (246 - w) / 2, right = left + w;
         for (int dir = -1; dir <= 1; dir += 2) {
-            int to = Math.floorMod(invPage + dir, n), sx = dir < 0 ? x : right, sw = dir < 0 ? left - x : x + 246 - right;
-            int sideH = Math.max(1, (pages.get(to).size() + 8) / 9) * 20 + 4;
+            int to = dir < 0 ? prev : next, sx = dir < 0 ? x : right, sw = dir < 0 ? left - x : x + 246 - right;
+            int sideH = Math.max(1, (cells.count(to) + cols - 1) / cols) * 20 + 4;
             g.enableScissor(sx, cy + 10, sx + sw, cy + 10 + sideH);
-            carouselPage(g, pages.get(to), dir < 0 ? x : x + 246 - 184, cy + 10, -1000, -1000);
+            carouselPage(g, cells, to, cols, dir < 0 ? x : x + 246 - w, cy + 10, -1000, -1000);
             g.fill(sx, cy + 10, sx + sw, cy + 10 + sideH, 0x7F000000);
             if (inside(mx, my, sx, cy, sw, sideH + 10)) {
                 String arrow = dir < 0 ? "<" : ">";
@@ -3550,19 +3584,29 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 g.pose().popMatrix();
             }
             g.disableScissor();
-            hotspots.add(new Hotspot(sx, cy, sw, sideH + 10, () -> invPage = to));
+            hotspots.add(new Hotspot(sx, cy, sw, sideH + 10, dir < 0 ? back : forward));
         }
-        carouselPage(g, pages.get(invPage), left, cy, mx, my);
+        carouselPage(g, cells, cur, cols, left, cy, mx, my);
     }
 
-    /** One 9-wide container of the carousel: 20 px cells, 2 px around them. */
-    private void carouselPage(GuiGraphicsExtractor g, List<ItemStack> items, int x, int y, int mx, int my) {
-        int rows = Math.max(1, (items.size() + 8) / 9);
-        PvStyleChrome.title(g, pvStyle, x, y, 184, rows * 20 + 4);
-        for (int i = 0; i < rows * 9; i++) {
-            int cx = x + 2 + i % 9 * 20, cy = y + 2 + i / 9 * 20;
+    /** One container of the carousel: 20 px cells, 2 px around them. */
+    private void carouselPage(GuiGraphicsExtractor g, CarouselCells cells, int page, int cols, int x, int y, int mx, int my) {
+        int rows = Math.max(1, (cells.count(page) + cols - 1) / cols);
+        PvStyleChrome.title(g, pvStyle, x, y, cols * 20 + 4, rows * 20 + 4);
+        for (int i = 0; i < rows * cols; i++) {
+            int cx = x + 2 + i % cols * 20, cy = y + 2 + i / cols * 20;
             PvStyleChrome.slot(g, pvStyle, cx, cy, 20);
-            slotItem(g, cx + 1, cy + 1, get(items, i), mx, my);
+            cells.draw(g, page, i, cx, cy, mx, my);
+        }
+    }
+
+    /** Drops the hotspots added since index from that lie outside top..bottom (a scrolled layout's hidden rows). */
+    void clipHotspots(int from, int top, int bottom) {
+        for (int i = hotspots.size() - 1; i >= from; i--) {
+            Hotspot h = hotspots.get(i);
+            if (h.y() + h.h() <= top || h.y() >= bottom) {
+                hotspots.remove(i);
+            }
         }
     }
 
@@ -3798,14 +3842,42 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             if (sel.candyUsed > 0) {
                 lines.add("Candy Used: " + sel.candyUsed);
             }
-            if (sel.heldItem != null) {
-                lines.add("Held Item: " + SbProfile.titleCase(sel.heldItem.replace("PET_ITEM_", "")));
-            }
         }
-        int y = sbpvLabel(g, "Info", ix, y0, right, 7 + lines.size() * 11 - 2 + 7, text, SbpvPages.CLIPBOARD);
+        String held = sel == null ? null : sel.heldItem;
+        // The held item's row is the item's 16 px tall; when "Held Item: " and the item do not fit, the item goes on its own row, 10 in.
+        boolean wrap = held != null && this.font.width("Held Item: ") + 16 > w;
+        int y = sbpvLabel(g, "Info", ix, y0, right, 7 + lines.size() * 11 - 2 + 7 + (held == null ? 0 : wrap ? 29 : 18), text, SbpvPages.CLIPBOARD);
         for (String line : lines) {
             y = sbpvLine(g, line, ix + 10, y, w, text);
         }
+        if (held != null) {
+            g.text(this.font, wrap ? "Held Item" : "Held Item: ", ix + 10, wrap ? y : y + 4, text, false);
+            int hx = wrap ? ix + 20 : ix + 10 + this.font.width("Held Item: "), hy = wrap ? y + 11 : y;
+            g.item(heldIcon(held), hx, hy);
+            if (inside(mx, my, hx, hy, 16, 16) && !dropdownOpen) {
+                pendingTooltip = List.of(Component.literal(heldName(held)));
+            }
+        }
+    }
+
+    private String heldIconId;
+    private ItemStack heldIcon = ItemStack.EMPTY;
+    private String heldName = "";
+
+    /** The pet item's icon, looked up once per held item. */
+    private ItemStack heldIcon(String id) {
+        if (!id.equals(heldIconId)) {
+            heldIconId = id;
+            heldIcon = com.killer560.hub.profileviewer.item.ItemIcons.catalogIcon(id);
+            com.killer560.hub.itembrowser.SkyblockItemEntry e = com.killer560.hub.itembrowser.SkyblockItemRepository.findById(id);
+            heldName = e == null ? SbProfile.titleCase(id.replace("PET_ITEM_", "")) : e.name();
+        }
+        return heldIcon;
+    }
+
+    private String heldName(String id) {
+        heldIcon(id);
+        return heldName;
     }
 
     /** One of SkyBlockPV's gray, unshadowed info lines; returns the next line's y (9 + its 2 px spacing). */

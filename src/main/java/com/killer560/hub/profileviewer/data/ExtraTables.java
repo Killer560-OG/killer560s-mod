@@ -218,7 +218,11 @@ public final class ExtraTables {
     public record BestiaryFamily(String name, String icon, String texture, int cap, List<String> mobs, int[] tiers, String group) {
     }
 
-    public record BestiaryCategory(String id, String name, String icon, String texture, List<BestiaryFamily> families) {
+    /** A subcategory of a category that has them; its families carry its name as their group. */
+    public record BestiaryGroup(String name, String icon, String texture) {
+    }
+
+    public record BestiaryCategory(String id, String name, String icon, String texture, List<BestiaryFamily> families, List<BestiaryGroup> groups) {
     }
 
     private static final Remote<List<BestiaryCategory>> BESTIARY = new Remote<>(() ->
@@ -244,19 +248,23 @@ public final class ExtraTables {
             JsonObject cat = SbProfile.asObj(e.getValue());
             if (cat == null || !cat.has("name")) continue;
             List<BestiaryFamily> families = new ArrayList<>();
+            List<BestiaryGroup> groups = new ArrayList<>();
             if (SbProfile.asArr(cat.get("mobs")) != null) {
                 addFamilies(families, SbProfile.asArr(cat.get("mobs")), null, brackets, sets);
             } else {
                 for (Map.Entry<String, JsonElement> sub : cat.entrySet()) {
                     JsonObject so = SbProfile.asObj(sub.getValue());
                     if (so != null && SbProfile.asArr(so.get("mobs")) != null) {
-                        addFamilies(families, SbProfile.asArr(so.get("mobs")), cleanName(SbProfile.str(so, "name", sub.getKey())), brackets, sets);
+                        String group = cleanName(SbProfile.str(so, "name", sub.getKey()));
+                        JsonObject subIcon = SbProfile.asObj(so.get("icon"));
+                        groups.add(new BestiaryGroup(group, SbProfile.str(subIcon, "item", null), fixTexture(SbProfile.str(subIcon, "texture", null))));
+                        addFamilies(families, SbProfile.asArr(so.get("mobs")), group, brackets, sets);
                     }
                 }
             }
             JsonObject icon = SbProfile.asObj(cat.get("icon"));
             out.add(new BestiaryCategory(e.getKey(), cleanName(SbProfile.str(cat, "name", e.getKey())),
-                    SbProfile.str(icon, "item", null), fixTexture(SbProfile.str(icon, "texture", null)), families));
+                    SbProfile.str(icon, "item", null), fixTexture(SbProfile.str(icon, "texture", null)), families, List.copyOf(groups)));
         }
         return out.isEmpty() ? null : Collections.unmodifiableList(out);
     }

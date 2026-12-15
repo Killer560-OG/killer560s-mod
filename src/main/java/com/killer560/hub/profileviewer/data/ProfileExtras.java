@@ -90,6 +90,7 @@ public final class ProfileExtras {
         rift = parseRift(member);
         farming = parseFarming(member);
         misc = parseMisc(profile, member);
+        minions = parseMinions(profile);
         bag = parseBag(asObj(member.get("accessory_bag_storage")));
     }
 
@@ -109,6 +110,27 @@ public final class ProfileExtras {
         return new AccessoryBag(str(s, "sort", ""), tuning, (int) num(s.get("bag_upgrades_purchased")));
     }
 
+
+    /** Minion type -> the highest tier any co-op member crafted ("ZOMBIE_5" in crafted_generators). */
+    public final Map<String, Integer> minions;
+
+    private static Map<String, Integer> parseMinions(JsonObject profile) {
+        Map<String, Integer> out = new java.util.HashMap<>();
+        JsonObject members = asObj(profile.get("members"));
+        if (members == null) return out;
+        for (Map.Entry<String, JsonElement> e : members.entrySet()) {
+            for (String id : strings(asArr(path(asObj(e.getValue()), "player_data.crafted_generators")))) {
+                int cut = id.lastIndexOf('_');
+                if (cut <= 0) continue;
+                try {
+                    out.merge(id.substring(0, cut), Integer.parseInt(id.substring(cut + 1)), Math::max);
+                } catch (NumberFormatException ignored) {
+                    // not a "TYPE_tier" id
+                }
+            }
+        }
+        return out;
+    }
 
     private static Map<String, Long> parseCollections(JsonObject profile) {
         JsonObject members = asObj(profile.get("members"));
