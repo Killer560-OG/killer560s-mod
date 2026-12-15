@@ -24,6 +24,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -40,7 +41,8 @@ import net.minecraft.world.phys.Vec3;
  * crosshair is on it, in reach and the weapon is charged.
  * <p>
  * Debuff Only mode skips all of that: it aims the same way and casts only the Ice Spray Wand at the real Livid, every
- * {@link #ICE_COOLDOWN_TICKS} ticks, then puts the held slot back.
+ * {@link #ICE_COOLDOWN_TICKS} ticks, then puts the held slot back. With the Ice Spray switch on, Full Auto casts it at
+ * the same pace: wand out, one use, weapon back.
  * <p>
  * Runs only while the Livid Solver is on. Every swap waits out {@link HotbarSelect#swapWouldFlag()}; the cast and each hit
  * wait a tick while his own attack, hotbar key or use is queued; nothing writes a position or velocity. Escape, a movement
@@ -64,8 +66,8 @@ public final class AutoM5Feature {
     private static final String ICE_SPRAY = "ICE_SPRAY_WAND";
     /** The wand's 5 s cooldown. */
     private static final int ICE_COOLDOWN_TICKS = 100;
-    /** How far the spray reaches, measured to Livid's hitbox edge. */
-    private static final double ICE_RANGE = 6.0;
+    /** The spray's cone reaches 7 blocks; measured to Livid's hitbox edge. */
+    private static final double ICE_RANGE = 7.0;
 
     private static final BodyAim BODY = new BodyAim(() -> { });
     private static final BloodCampAim AIM = new BloodCampAim();
@@ -77,6 +79,10 @@ public final class AutoM5Feature {
     private static int ragSlot = -1;
     private static int backSlot = -1;
     private static int wandSlot = -1;
+    /** Full Auto's Ice Spray: the slot to go back to while the wand is out. */
+    private static int sprayBack = -1;
+    private static long nextSprayTick;
+    private static boolean noWandSaid;
     private static boolean cast;
     private static long ticks;
     private static long nextHitTick;
@@ -175,7 +181,9 @@ public final class AutoM5Feature {
         walkRetries = 0;
         planning = false;
         reachWarned = false;
-        ragSlot = backSlot = wandSlot = -1;
+        ragSlot = backSlot = wandSlot = sprayBack = -1;
+        nextSprayTick = 0;
+        noWandSaid = false;
         ModChat.log("[Auto Livid] started");
         if (cfg.getM5Mode() == LividSolverConfig.M5Mode.DEBUFF_ONLY) {
             phase = Phase.FIGHT;
@@ -325,6 +333,9 @@ public final class AutoM5Feature {
         Entity livid = LividSolverFeature.realLivid();
         if (livid == null) {
             AIM.tick(client, null, null, false);
+            if (sprayBack >= 0) {
+                weaponBack(client, player);
+            }
             if (sawLivid && ++goneFor > GONE_TICKS && !(debuff && swapBackPending(client, player))) {
                 end(client, "Livid gone");
             }
@@ -345,6 +356,9 @@ public final class AutoM5Feature {
         }
         if (debuff) {
             iceSpray(client, player, livid, invuln);
+            return;
+        }
+        if (sprayStep(client, player, cfg, livid, invuln)) {
             return;
         }
         if (!cfg.isM5Kill() || cfg.isM5MageOnly() && !mage || invuln > 0 || player.isSprinting() || ticks < nextHitTick
@@ -388,9 +402,78 @@ public final class AutoM5Feature {
         return true;
     }
 
-    /** Debuff Only: hold the Ice Spray Wand, and cast it when the crosshair is on the real Livid within its reach. */
+    /** The wand's cone would take him: the look runs clear through his hitbox and he is within its reach. */
+    private static boolean sprayable(Minecraft client, LocalPlayer player, Entity livid) {
+        return BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) <= ICE_RANGE * ICE_RANGE
+                && beamOn(client, player, livid);
+    }
+
+    private static void castSpray(Minecraft client, LocalPlayer player) {
+        if (ActionGate.hisUseGoesThisTick(client) || !ActionGate.tryAct(ActionGate.Actor.M5_WORLD)) {
+            return;
+        }
+        RightClick.beforePlainUse(client, player, "[Auto Livid] Ice Spray");
+        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        sprays++;
+        nextSprayTick = ticks + ICE_COOLDOWN_TICKS;
+        ModChat.log("[Auto Livid] Ice Spray cast");
+    }
+
+    private static void noWand() {
+        if (!noWandSaid) {
+            noWandSaid = true;
+            ModChat.send("Auto Livid", Component.literal("No Ice Spray Wand in the hotbar"));
+        }
+    }
+
+    /**
+     * Full Auto's Ice Spray. The wand only comes out once a cast can go, and the weapon comes back as soon as it has (or
+     * he is no longer under the look). True while the wand is out or coming out, so no hit goes with it.
+     */
+    private static boolean sprayStep(Minecraft client, LocalPlayer player, LividSolverConfig cfg, Entity livid, int invuln) {
+        boolean holding = ItemIdentity.matches(player.getMainHandItem(), ICE_SPRAY);
+        if (!holding) {
+            sprayBack = -1;
+        }
+        boolean want = cfg.isM5Spray() && invuln <= 0 && ticks >= nextSprayTick
+                && !com.killer560.hub.util.ModScreens.blocksAutomation(client) && sprayable(client, player, livid);
+        if (!want && sprayBack < 0 || ActionGate.hisAttackOrSwapQueued(client)) {
+            return sprayBack >= 0;
+        }
+        if (holding) {
+            if (want) {
+                castSpray(client, player);
+            } else {
+                weaponBack(client, player);
+            }
+            return true;
+        }
+        int slot = ItemIdentity.findHotbarSlot(player, ICE_SPRAY);
+        if (slot < 0) {
+            noWand();
+            return false;
+        }
+        // Never swapped out in a tick his right click follows: it would go with the wand.
+        if (HotbarSelect.swapWouldFlag() || ActionGate.hisUseGoesThisTick(client)
+                || !ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+            return false;
+        }
+        sprayBack = player.getInventory().getSelectedSlot();
+        HotbarSelect.select(client, player, slot);
+        return true;
+    }
+
+    private static void weaponBack(Minecraft client, LocalPlayer player) {
+        if (!HotbarSelect.swapWouldFlag() && !ActionGate.hisAttackOrSwapQueued(client)
+                && ActionGate.tryAct(ActionGate.Actor.M5_HOTBAR)) {
+            HotbarSelect.select(client, player, sprayBack);
+            sprayBack = -1;
+        }
+    }
+
+    /** Debuff Only: hold the Ice Spray Wand, and cast it when the look is on the real Livid within its reach. */
     private static void iceSpray(Minecraft client, LocalPlayer player, Entity livid, int invuln) {
-        if (invuln > 0 || ticks < nextHitTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
+        if (invuln > 0 || ticks < nextSprayTick || com.killer560.hub.util.ModScreens.blocksAutomation(client)
                 || ActionGate.hisAttackOrSwapQueued(client)) {
             return;
         }
@@ -398,6 +481,7 @@ public final class AutoM5Feature {
             if (wandSlot < 0) {
                 wandSlot = ItemIdentity.findHotbarSlot(player, ICE_SPRAY);
                 if (wandSlot < 0) {
+                    noWand();
                     end(client, "no Ice Spray Wand in the hotbar");
                     return;
                 }
@@ -408,16 +492,9 @@ public final class AutoM5Feature {
             }
             return;
         }
-        if (!(client.hitResult instanceof EntityHitResult hit) || hit.getEntity() != livid
-                || BlockHits.boxDistanceSq(player.getEyePosition(), livid.getBoundingBox()) > ICE_RANGE * ICE_RANGE
-                || ActionGate.hisUseGoesThisTick(client) || !ActionGate.tryAct(ActionGate.Actor.M5_WORLD)) {
-            return;
+        if (sprayable(client, player, livid)) {
+            castSpray(client, player);
         }
-        RightClick.beforePlainUse(client, player, "[Auto Livid] Ice Spray");
-        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
-        sprays++;
-        nextHitTick = ticks + ICE_COOLDOWN_TICKS;
-        ModChat.log("[Auto Livid] Ice Spray cast");
     }
 
     /** True while the held slot is still the wand's and a swap back may yet go (given up after the step budget). */

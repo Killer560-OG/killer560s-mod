@@ -91,6 +91,8 @@ public class AutoLividTab extends BaseTab {
         }
         widgets.add(onOffButton("Ragnarock Buff", cfg::isM5Buff, cfg::setM5Buff, cfg::save, null, x, y, w, 18));
         y += 24;
+        widgets.add(onOffButton("Ice Spray", cfg::isM5Spray, cfg::setM5Spray, cfg::save, null, x, y, w, 18));
+        y += 24;
         widgets.add(onOffButton("Auto Aim", cfg::isM5Aim, cfg::setM5Aim, cfg::save, rebuild, x, y, w, 18));
         return y + 24;
     }

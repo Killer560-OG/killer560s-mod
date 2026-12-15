@@ -23,6 +23,7 @@ public final class SearchAliases {
             Map.entry("auto m5", "auto livid"),
             Map.entry("autom5", "auto livid"),
             Map.entry("auto boss", "auto livid"),
+            Map.entry("livid ice spray", "auto livid"),
             Map.entry("relic helpers", "relics"),
             Map.entry("sell before sort", "auto inventory sorter"),
             Map.entry("drop before sort", "auto inventory sorter"),
