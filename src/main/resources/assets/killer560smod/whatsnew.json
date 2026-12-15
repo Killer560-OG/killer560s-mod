@@ -7,10 +7,9 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks after you land; it now drops a click while your last warp is still on its way instead, so fast clicking under lag no longer gives Don't move diagonally.",
+     "Rag Axe and Ability Cooldowns work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and Rag Axe's prompts are split into M7 and M5 sections.",
      "Terminal Aura's Delay and Leap Delay Time are now sliders.",
      "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
-     "Ender Nodes: with Through Walls off, boxes, tracers, the path and chat lines now only mark nodes you can actually see. The Door Keys tracer and the Livid line do the same. New Ender Nodes switch: Hide Node Particles.",
      "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away.",
      "Blink no longer gets pulled back on Hypixel: a Charge banks at most 17 ticks there and a Hold lets go by itself at 18 (sooner when the game lags), and a shot fired before its bank is covered again fires only the covered ticks.",
      "Long titles and alert lines from the mod, such as a long Kit short list, now wrap onto centered lines within about 60% of the screen instead of running across it.",
@@ -20,7 +19,6 @@
      "Chat In Menus now shows the real chat over an open menu, in its usual place and size, with scrolling, clickable links, hover text, history and tab completion.",
      "Freecam now flies like spectator mode (10.9 blocks per second by default, Sprint doubles it, up as fast as forward, gentle glide) and the mouse wheel no longer shows a speed message.",
      "Auto i4 now stops shooting once the device is done, also when an early arrow hit a target before it lit (it kept firing after 9/9 in the sim's practice)",
-     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled \"Aim:\" in the Aim Spot Color, beside its \"Stand:\" box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
      "F7 Spots now shows built-in Last Breath aim spots: Storm's crush on the purple pillar for Tank and Archer, Goldor's P3 spawn from the i4 spot for Berserker and a Mage beam spot in F7. Stand in the box and put your crosshair on the marker. The P5 dragon Last Breath spots now show for Mage, Healer and Tank and the arrow stack spots for Berserker and Archer. New Only Show On M7 and Show i4 Spot In F7 options. Walk-to waypoints have one built-in spot, draw no beam, and can fit the block's shape; your old saved walk-to spots were cleared once and backed up to killer560smod-f7spots-walk-backup.json.",
      "Dungeon sim i4 practice: the Restart button now sits beside you facing you with a lower label, finishing the device shows the I4 Solved popup, and old I4 Solver marks no longer stay after a completion or /start.",
      "How Lucky Are You: counts far more of your mob kills (starred, runic and player-model dungeon mobs, shortbow left clicks) and your claimed chest books, uses the SkyBlock 0.28 wiki odds with each mob's own Magic Find, gives each dungeon chest the odds of its run's score, and Overall Luck is now a real percentile. Hide Old Mob Kills (off) hides the old undercounted records.",
@@ -63,36 +61,7 @@
      "Profile Viewer: the classic style has its Sacks page, and the dark, light and see-through styles now match the original layout: the same tabs, category tabs on the left, the name box under the panel, the ender chest and backpacks as a side-scrolling stack, and a Socials button.",
      "Item Compare has been removed.",
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
-     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
-     "Etherwarp Waypoints has a new Number Waypoints switch (off by default) that numbers the Default waypoints in each room in the order to use them, and the Built-in count line is gone from its card.",
-     "Spotify's Hide In Dungeons switch (was Hide Lyrics In Dungeons) now hides the whole Spotify HUD while you are in a dungeon.",
-     "Hovering an item someone shows in chat now has your Price Tooltip lines too, and with Scrollable Tooltips on the wheel moves that tooltip instead of scrolling chat.",
-     "Wardrobe Keybinds work again after Hypixel renamed the wardrobe menu to Armor Sets; Storage Search also reads the new wardrobe and pets titles.",
-     "Every custom build includes Auto Update, and custom builds keep their features when they update: Auto Update downloads the signed full jar and keeps only your picks, and a new Change Features screen in the Auto Update card adds or removes features after a restart, with an optional prompt when an update brings new ones. Custom builds are also much smaller: they carry only the libraries, pictures and sounds their features use.",
-     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks right after you land; it now drops a click while your last warp is still on its way, so fast clicking under lag no longer gives Don't move diagonally.",
-     "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button.",
-     "Party Commands: !discord, !dc, !killer and !k560 now reply with just the Discord invite link, even when Hypixel adds its link warning to your message.",
-     "Clear Wither Doors: door blocks you are mining no longer flash back to their real block, and their break particles are now glass. With Connected Textures on, the glass stays joined while a door falls.",
-     "Storage Overlay now shows the armor in each wardrobe set, and Storage Search lists only the armor from wardrobe pages.",
-     "Left Click Etherwarp stays crouched through fast clicks instead of standing up and crouching again between warps.",
-     "Ender Nodes with Through Walls off now only mark and point to nodes you can actually see (boxes, tracers, path and chat lines); the Door Keys tracer and the Livid line follow the same rule. New Ender Nodes switch: Hide Node Particles.",
-     "Spotify lyrics no longer show words as starred when the lyric source censored them itself; your censor setting decides what is hidden.",
-     "Denicker now finds nicked players: Hypixel lists a nick under a kind of player id no real account has, which the Denicker used to skip; such a player is now announced at once with no lookup.",
-     "Denicker decides real players at once with no Mojang lookup when their signed skin data names their own account, so a full lobby is checked in one tick.",
-     "Secret Triggerbot and Left Click Opens Secrets: choose which secrets each one acts for (chests, Wither Essence, Redstone Key, levers in rooms, levers in boss). Triggerbot boss levers are off by default.",
-     "A custom jar from the website builder now updates itself and its Change Features can add or remove features, even in an instance that once said deploy-managed; a feature change also installs with Auto Update switched off, and its errors say plainly what went wrong.",
-     "Highlights and search matches in menus now pulse like the RNG Meter best item does, including the item or slot you hover.",
-     "Bazaar Flipper: everything it buys is sold - Confirm Instant Buy is clicked once per buy even when Hypixel shows it again, units are counted from the Bought line, and a stop or finish sells the stock first (what cannot be sold is named once; the next start sells what is left). NPC sales go at Auto Sell's tick pace without waiting on each sale line. Max New Orders Per Session is a slider: 1 to 10, Infinite at the far right.",
-     "The Accessory Advisor panel is roomier, with separators and aligned columns, and fits beside the bag; the not-for-sale line is gone and a Soulbound button lists how to earn what cannot be bought. The Chest Value, Trade Total and Craft Cost panels use the same spacing.",
-     "Freecam speed now goes from 1 to 100 with one wheel notch being 1 (your saved speed flies the same), and a new Smooth Freecam switch, off by default, keeps the glide; without it the camera stops as soon as you let go.",
-     "Dungeon Sim: a pillar crush no longer damages Storm by itself. He stays stunned until you hit him, on Floor 7 and Master Mode.",
-     {
-      "text": "Auto Debuff is held until after 2.0 and is no longer in the menu; your saved settings are kept.",
-      "removed20": true
-     },
-     "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
-     "Water Board Solver never tells you to reset the board: after any mistake (a late, early, extra or wrong click) it works out new clicks from how the doors, levers and water stand, and every solution leaves each timed click a few tenths of a second of leeway. Auto Water Board follows the new clicks and no longer resets.",
-     "Auto Dialogue now reads how a dialogue is built (the question, its answer buttons and their green, gold or red color) and clicks the green answer, so Susan and other NPCs are answered even when another option mentions giving or paying."
+     "Rag Axe and Ability Cooldowns now work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and the Rag Axe prompts are split into M7 and M5 sections."
     ]
    }
   ]
@@ -756,10 +725,7 @@
      "Dungeons Autopilot walks out of a fence post's block it cannot etherwarp from and plans again once he stands still; a room whose trip fails before it starts is retried as that room, so a mob room it meant to clear is no longer dropped before blood; Auto Clear counts a room's starred mob standing anywhere in a neighbor already done on the map (a solved Ice Fill) and looks from more spots before giving up on a room",
      "Auto Clear and Mob ESP no longer show or hunt the miniboss of Layers, Waterfall, Small Waterfall, Wizard, Balcony, Pit, Chambers, Atlas, Duncan, Perch, Golden Oasis, Long Hall and Mirror, because Hypixel clears those rooms with it alive; a miniboss that walks in from another room still counts.",
      "Auto Clear: a warp trip now gives your hotbar slot back after its hops, so your right clicks during a warp no longer go out with the Aspect of the Void in hand.",
-     {
-      "text": "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
-      "removed20": true
-     },
+     "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
      "Automation no longer closes the Interactive Map or the settings menu you have open: a Spirit Leap menu stays hidden over it, and a mask, pet or chest window that opens over it hands it back when it closes (closing such a window yourself with Escape or your inventory key still leaves it closed).",
      "AH Price Buttons now has an auto copy toggle to the left of each button (all off by default): with Copy LBIN, Copy Average or Copy Estimated Value toggled on (only one at a time), that price is copied to your clipboard as soon as Create BIN Auction shows the item and again when the item changes; Copy My Last Price can be on with any of them and overrides it for the exact same item you listed in the last 6 hours.",
      "Score Warning's Color Portal now tints the Watcher's portal on F7: it no longer picks up the boss arena's own portal blocks before the Watcher's portal appears.",

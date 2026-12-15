@@ -1303,9 +1303,6 @@ final class SettingTooltipsData {
         d.put("goldor frenzy/show total", "Shows how long Phase 3 has been running instead of the countdown.");
 
         // Ability cooldowns + lag display
-        d.put("mage reduction", "Shortens cooldowns by the Mage class reduction while you play Mage in a dungeon.");
-        d.put("unique class", "Turn on if you are the only Mage in the party (50% reduction instead of 25%).");
-        d.put("mage class level", "Your Mage class level, used for the extra cooldown reduction.");
         d.put("performance hud/good color", "Color of a value that is doing well, with Color By Value on.");
         d.put("performance hud/okay color", "Color of a value that is fine but not great, with Color By Value on.");
         d.put("performance hud/bad color", "Color of a value that is poor, with Color By Value on.");
@@ -1370,7 +1367,6 @@ final class SettingTooltipsData {
         d.put("slowest to party", "Sends the slowest core entry line to party chat once per run.");
         d.put("ability cooldowns/display", "How the cooldown list is drawn and how many lines it may use.");
         d.put("ability cooldowns/detection", "How the mod notices you used an ability: its sound, the action bar message, or both.");
-        d.put("ability cooldowns/mage cooldown reduction", "Shortens every timer by a percentage you set while you play Mage.");
         d.put("ability cooldowns/abilities", "Tick the abilities you want timed; the number is each one's cooldown in seconds.");
         d.put("auto puzzles", "Cheat build only. Solves dungeon puzzle rooms for you; each puzzle's solver must also be on.");
         d.put("puzzle times", "Adds the time each puzzle took (or has taken so far) to its row.");
@@ -1669,8 +1665,6 @@ final class SettingTooltipsData {
             d.put("auto blood camp", "Cheat build: Blood Camp's Trigger Bot and Aura - they act on Blood Camp's predictions, so Blood Camp must be on too.");
         }
         d.put("auto fairy souls/auto mode", "How it travels: Walk Only, Walk With Pearls, Etherwarp where it saves walking, or Fast Etherwarp the whole way (needs an etherwarp item in the hotbar).");
-        d.put("ability cooldowns/mage reduction", "Cuts ability cooldown timers while you play Mage.");
-        d.put("ability cooldowns/mage cut", "How much shorter ability cooldowns are while you play Mage, as a percentage.");
         d.put("croesus/highlight runs", "Marks each run in the Croesus menu by what is left in it: solid orange unclaimed, solid magenta worth a Dungeon Chest Key, outlines for runs with nothing to do.");
         d.put("croesus/unclaimed run color", "The tint and border color of a run you have not claimed anything from yet.");
         d.put("croesus/not looked at color", "A run you claimed one chest from whose chests have not been looked at since; drawn as a muted teal outline, no fill. Open the run once and it resolves. Never hidden.");

@@ -30,9 +30,6 @@ public final class RagAxeConfig {
 
     /** Lead slider range (ms). 0 = prompt exactly on the expected moment, 10000 = a full 10 s early. */
     public static final int MAX_LEAD_MS = 10_000;
-    /** Cooldown slider range (s) - base ability cooldown is 20 s, see {@link RagAxeState}. */
-    public static final float MIN_COOLDOWN_S = 5f;
-    public static final float MAX_COOLDOWN_S = 30f;
 
     private static RagAxeConfig instance;
 
@@ -49,11 +46,6 @@ public final class RagAxeConfig {
     private boolean cooldownTimer = false;
     private boolean endAlert = true;
     private boolean readyAlert = false;
-    private float cooldownSeconds = 20f;
-    // Mage's perk shortens ability cooldowns, so a flat 20s countdown is wrong while playing Mage; 25 is the commonly quoted base (reduction scales with class level).
-    // Detection is free: PartyTracker already knows the class.
-    private boolean mageCooldownReduction = true;
-    private float mageCooldownReductionPercent = 25f;
     /** false (default): the detected cast sound is the START of the 3 s channel. See {@link RagAxeState}. */
     private boolean soundIsBuffStart = false;
 
@@ -92,11 +84,6 @@ public final class RagAxeConfig {
                 cfg.cooldownTimer = ConfigJson.getBool(o, "cooldownTimer", cfg.cooldownTimer);
                 cfg.endAlert = ConfigJson.getBool(o, "endAlert", cfg.endAlert);
                 cfg.readyAlert = ConfigJson.getBool(o, "readyAlert", cfg.readyAlert);
-                cfg.mageCooldownReduction = ConfigJson.getBool(o, "mageCooldownReduction", cfg.mageCooldownReduction);
-                cfg.mageCooldownReductionPercent = Math.max(0f, Math.min(90f,
-                        ConfigJson.getFloat(o, "mageCooldownReductionPercent", cfg.mageCooldownReductionPercent)));
-                cfg.cooldownSeconds = clamp(ConfigJson.getFloat(o, "cooldownSeconds", cfg.cooldownSeconds),
-                        MIN_COOLDOWN_S, MAX_COOLDOWN_S);
                 cfg.soundIsBuffStart = ConfigJson.getBool(o, "soundIsBuffStart", cfg.soundIsBuffStart);
                 cfg.promptText = ConfigJson.getString(o, "promptText", cfg.promptText);
                 cfg.promptTitle = ConfigJson.getBool(o, "promptTitle", cfg.promptTitle);
@@ -160,9 +147,6 @@ public final class RagAxeConfig {
             o.addProperty("cooldownTimer", cooldownTimer);
             o.addProperty("endAlert", endAlert);
             o.addProperty("readyAlert", readyAlert);
-            o.addProperty("cooldownSeconds", cooldownSeconds);
-            o.addProperty("mageCooldownReduction", mageCooldownReduction);
-            o.addProperty("mageCooldownReductionPercent", mageCooldownReductionPercent);
             o.addProperty("soundIsBuffStart", soundIsBuffStart);
             o.addProperty("promptText", promptText);
             o.addProperty("promptTitle", promptTitle);
@@ -221,26 +205,6 @@ public final class RagAxeConfig {
 
     public void setReadyAlert(boolean v) { readyAlert = v; }
 
-    public boolean isMageCooldownReduction() { return mageCooldownReduction; }
-
-    public void setMageCooldownReduction(boolean v) { mageCooldownReduction = v; }
-
-    public float getMageCooldownReductionPercent() { return mageCooldownReductionPercent; }
-
-    public void setMageCooldownReductionPercent(float v) { mageCooldownReductionPercent = Math.max(0f, Math.min(90f, v)); }
-
-    /** The cooldown to actually count down, with Mage's reduction applied when he is playing Mage. */
-    public float effectiveCooldownSeconds() {
-        if (!mageCooldownReduction) return cooldownSeconds;
-        return com.killer560.hub.leapmenu.PartyTracker.selfClass() == com.killer560.hub.dungeonclass.DungeonClass.MAGE
-                ? cooldownSeconds * (1f - mageCooldownReductionPercent / 100f)
-                : cooldownSeconds;
-    }
-
-    public float getCooldownSeconds() { return cooldownSeconds; }
-
-    public void setCooldownSeconds(float v) { cooldownSeconds = clamp(v, MIN_COOLDOWN_S, MAX_COOLDOWN_S); }
-
     public boolean isSoundIsBuffStart() { return soundIsBuffStart; }
 
     public void setSoundIsBuffStart(boolean v) { soundIsBuffStart = v; }
@@ -270,8 +234,4 @@ public final class RagAxeConfig {
     public void setPromptSound(RagAxePrompt p, boolean v) { promptSound[p.ordinal()] = v; }
 
     private static int clampLead(int v) { return Math.max(0, Math.min(MAX_LEAD_MS, v)); }
-
-    private static float clamp(float v, float min, float max) {
-        return Float.isFinite(v) ? Math.max(min, Math.min(max, v)) : min;
-    }
 }

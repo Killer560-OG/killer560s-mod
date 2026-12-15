@@ -56,44 +56,13 @@ public class RagAxeTab extends BaseTab {
         toggle(w, colB, y[0], half, "Buff Countdown", cfg::isBuffTimer, cfg::setBuffTimer, cfg);
         y[0] += 22;
         toggle(w, contentX, y[0], half, "Cooldown Countdown", cfg::isCooldownTimer, cfg::setCooldownTimer, cfg);
-        w.add(new ThemedSliderButton(colB, y[0], half, 18, cooldownLabel(cfg),
-                (cfg.getCooldownSeconds() - RagAxeConfig.MIN_COOLDOWN_S)
-                        / (RagAxeConfig.MAX_COOLDOWN_S - RagAxeConfig.MIN_COOLDOWN_S)) {
-            @Override
-            protected void updateMessage() {
-                setMessage(cooldownLabel(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                float range = RagAxeConfig.MAX_COOLDOWN_S - RagAxeConfig.MIN_COOLDOWN_S;
-                cfg.setCooldownSeconds(Math.round((RagAxeConfig.MIN_COOLDOWN_S + this.value * range) * 2f) / 2f);
-                saveOnRelease(() -> cfg.save());
-            }
-        });
         y[0] += 22;
         toggle(w, contentX, y[0], half, "Buff Ended Alert", cfg::isEndAlert, cfg::setEndAlert, cfg);
         toggle(w, colB, y[0], half, "Off Cooldown Alert", cfg::isReadyAlert, cfg::setReadyAlert, cfg);
-        y[0] += 22;
-        toggle(w, contentX, y[0], half, "Mage Reduction", cfg::isMageCooldownReduction,
-                cfg::setMageCooldownReduction, cfg);
-        if (cfg.isMageCooldownReduction()) {
-            w.add(SettingsButtonWidget.cycling(
-                    Component.literal(String.format(Locale.US, "Mage Cut: §6%.0f%%",
-                            cfg.getMageCooldownReductionPercent())),
-                    (btn, dir) -> {
-                        cfg.setMageCooldownReductionPercent((float) SettingsButtonWidget.step(
-                                cfg.getMageCooldownReductionPercent(), 5, 0, 50, dir));
-                        cfg.save();
-                        btn.setMessage(Component.literal(String.format(Locale.US, "Mage Cut: §6%.0f%%",
-                                cfg.getMageCooldownReductionPercent())));
-                    }).bounds(colB, y[0], half, 18).build());
-        }
         y[0] += 24;
 
         header(w, contentX, y, contentWidth, "Rag Prompts");
-        toggle(w, contentX, y[0], half, "Also Show Title", cfg::isPromptTitle, cfg::setPromptTitle, cfg);
-        toggle(w, colB, y[0], half, "Skip Tank/Healer", cfg::isSkipTankHealer, cfg::setSkipTankHealer, cfg);
+        toggle(w, contentX, y[0], contentWidth, "Also Show Title", cfg::isPromptTitle, cfg::setPromptTitle, cfg);
         y[0] += 24;
         w.add(new StringWidget(contentX, y[0], contentWidth, 12,
                 Component.literal("§7Prompt text (supports § color codes):"), Minecraft.getInstance().font));
@@ -110,33 +79,43 @@ public class RagAxeTab extends BaseTab {
         CommitEditBox.withSet(w, text);
         y[0] += 26;
 
+        header(w, contentX, y, contentWidth, "M7 Prompts (also F7)");
+        toggle(w, contentX, y[0], contentWidth, "Skip Tank/Healer", cfg::isSkipTankHealer, cfg::setSkipTankHealer, cfg);
+        y[0] += 24;
         for (RagAxePrompt prompt : RagAxePrompt.values()) {
-            toggle(w, contentX, y[0], half, prompt.label, () -> cfg.isPromptEnabled(prompt),
-                    v -> cfg.setPromptEnabled(prompt, v), cfg);
-            toggle(w, colB, y[0], half, "Sound", () -> cfg.isPromptSound(prompt),
-                    v -> cfg.setPromptSound(prompt, v), cfg);
-            y[0] += 22;
-            w.add(new ThemedSliderButton(contentX, y[0], contentWidth, 18, leadLabel(cfg, prompt),
-                    cfg.getPromptLeadMs(prompt) / (double) RagAxeConfig.MAX_LEAD_MS) {
-                @Override
-                protected void updateMessage() {
-                    setMessage(leadLabel(cfg, prompt));
-                }
-
-                @Override
-                protected void applyValue() {
-                    cfg.setPromptLeadMs(prompt, (int) (Math.round(this.value * RagAxeConfig.MAX_LEAD_MS / 250.0) * 250));
-                    saveOnRelease(() -> cfg.save());
-                }
-            });
-            y[0] += 24;
+            if (prompt != RagAxePrompt.F5_LIVID) {
+                promptRows(w, contentX, y, contentWidth, cfg, prompt);
+            }
         }
+        header(w, contentX, y, contentWidth, "M5 Prompts (also F5)");
+        promptRows(w, contentX, y, contentWidth, cfg, RagAxePrompt.F5_LIVID);
 
         return w;
     }
 
-    private static Component cooldownLabel(RagAxeConfig cfg) {
-        return Component.literal(String.format(Locale.US, "Cooldown: §6%.1f s", cfg.getCooldownSeconds()));
+    private static void promptRows(List<AbstractWidget> w, int contentX, int[] y, int contentWidth, RagAxeConfig cfg,
+                                   RagAxePrompt prompt) {
+        int half = (contentWidth - 6) / 2;
+        int colB = contentX + half + 6;
+        toggle(w, contentX, y[0], half, prompt.label, () -> cfg.isPromptEnabled(prompt),
+                v -> cfg.setPromptEnabled(prompt, v), cfg);
+        toggle(w, colB, y[0], half, "Sound", () -> cfg.isPromptSound(prompt),
+                v -> cfg.setPromptSound(prompt, v), cfg);
+        y[0] += 22;
+        w.add(new ThemedSliderButton(contentX, y[0], contentWidth, 18, leadLabel(cfg, prompt),
+                cfg.getPromptLeadMs(prompt) / (double) RagAxeConfig.MAX_LEAD_MS) {
+            @Override
+            protected void updateMessage() {
+                setMessage(leadLabel(cfg, prompt));
+            }
+
+            @Override
+            protected void applyValue() {
+                cfg.setPromptLeadMs(prompt, (int) (Math.round(this.value * RagAxeConfig.MAX_LEAD_MS / 250.0) * 250));
+                saveOnRelease(() -> cfg.save());
+            }
+        });
+        y[0] += 24;
     }
 
     private static Component leadLabel(RagAxeConfig cfg, RagAxePrompt prompt) {

@@ -22,13 +22,15 @@ import java.util.regex.Pattern;
 /**
  * The one Ragnarock cast detector and the three timers it drives: a wolf <i>death</i> sound at pitch exactly {@value #CAST_PITCH} while holding a
  * {@code RAGNAROCK_AXE}. {@link #CHANNEL_MS} 3000 is the wind-up (damage inside it cancels the buff), {@link #BUFF_MS} 10000 the strength buff.
- * The cooldown assumes the base 20 s unless {@link RagAxeConfig#getCooldownSeconds()} is moved, since the client sees no cooldown value.
+ * The cooldown is the base 20 s after the Mage reduction; Hypixel's "on cooldown for Ns" line corrects it.
  * Whether the cast sound marks the channel START (the default) or the buff is unverified; {@link RagAxeConfig#isSoundIsBuffStart()} flips it.
  */
 public final class RagAxeState {
 
     static final long CHANNEL_MS = 3_000L;
     static final long BUFF_MS = 10_000L;
+    private static final long COOLDOWN_MS = 20_000L;
+    private static final Pattern ON_COOLDOWN = Pattern.compile("^This ability is on cooldown for (\\d{1,3})s\\.$");
     /** The ability's own wolf-death sound pitch. */
     private static final float CAST_PITCH = 1.4920635f;
     private static final Pattern CANCEL =
@@ -66,7 +68,7 @@ public final class RagAxeState {
         int strength = (int) (loreStrength(held) * 1.5);
         buffStartMs = cfg.isSoundIsBuffStart() ? now : now + CHANNEL_MS;
         buffEndMs = buffStartMs + BUFF_MS;
-        cooldownEndMs = now + (long) (cfg.effectiveCooldownSeconds() * 1000f);
+        cooldownEndMs = now + (long) (COOLDOWN_MS * com.killer560.hub.leapmenu.PartyTracker.mageCooldownMultiplier());
         partyAnnounced = false;
         endAlerted = false;
         readyAlerted = false;
@@ -89,6 +91,11 @@ public final class RagAxeState {
         // Deliberately NOT gated on isCancelAlert(): that setting only controls the title/sound. The state
         // clear has to happen either way, or a canceled rag would still run the buff and end timers.
         if (!cfg.isEnabled()) return;
+        Matcher cooldown = ON_COOLDOWN.matcher(plain);
+        if (cooldown.matches()) {
+            correctCooldown(Long.parseLong(cooldown.group(1)) * 1000L);
+            return;
+        }
         if (!CANCEL.matcher(plain).matches()) return;
         buffStartMs = 0L;
         buffEndMs = 0L;
@@ -102,6 +109,15 @@ public final class RagAxeState {
         }
     }
 
+
+    /** The server's own remaining time, when it answers a click with the axe in hand and the timer is off by over a second. */
+    private static void correctCooldown(long leftMs) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || !"RAGNAROCK_AXE".equals(skyblockId(player.getMainHandItem()))) return;
+        if (Math.abs(cooldownRemainingMs() - leftMs) <= 1_000L) return;
+        cooldownEndMs = System.currentTimeMillis() + leftMs;
+        readyAlerted = false;
+    }
 
     static void tick() {
         RagAxeConfig cfg = RagAxeConfig.getInstance();

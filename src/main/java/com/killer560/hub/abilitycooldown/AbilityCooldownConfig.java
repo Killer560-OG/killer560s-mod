@@ -38,8 +38,6 @@ public final class AbilityCooldownConfig {
      *  ({@code ItemAbilityCooldown.sound()}: {@code if (ping < 400.milliseconds) activate()}). */
     public static final int MIN_CLICK_WINDOW_MS = 100;
     public static final int MAX_CLICK_WINDOW_MS = 1000;
-    /** Same range {@code RagAxeConfig.mageCooldownReductionPercent} uses. */
-    public static final float MAX_MAGE_REDUCTION_PERCENT = 90f;
 
     private static AbilityCooldownConfig instance;
 
@@ -55,12 +53,6 @@ public final class AbilityCooldownConfig {
     private boolean soundDetection = true;
     private boolean actionBarDetection = true;
     private int clickWindowMs = 400;
-
-    // Class detection is free from PartyTracker.selfClass() (see AbilityCooldownState#multiplier), same as RagAxeConfig. The
-    // reduction's SIZE stays a setting because Hypixel never sends the real class-level-scaled number; 25 is
-    // the commonly quoted base, same default RagAxeConfig uses.
-    private boolean mageReduction = false;
-    private float mageCooldownReductionPercent = 25f;
 
     private final Map<ItemAbility, Boolean> abilityEnabled = new EnumMap<>(ItemAbility.class);
 
@@ -93,19 +85,6 @@ public final class AbilityCooldownConfig {
                 cfg.soundDetection = ConfigJson.getBool(root, "soundDetection", cfg.soundDetection);
                 cfg.actionBarDetection = ConfigJson.getBool(root, "actionBarDetection", cfg.actionBarDetection);
                 cfg.clickWindowMs = clampClickWindow(ConfigJson.getInt(root, "clickWindowMs", cfg.clickWindowMs));
-                cfg.mageReduction = ConfigJson.getBool(root, "mageReduction", cfg.mageReduction);
-                // Migration: "mageUniqueClass"/"mageClassLevel" fed the old formula (50% unique / 25% otherwise,
-                // minus 1% per 2 levels), now one flat percentage. A file saved before that has no
-                // "mageCooldownReductionPercent" key, so seed it with what the formula worked out to instead of
-                // resetting to the 25% default.
-                float legacyDefault = cfg.mageCooldownReductionPercent;
-                if (root.has("mageUniqueClass") || root.has("mageClassLevel")) {
-                    boolean legacyUnique = ConfigJson.getBool(root, "mageUniqueClass", true);
-                    int legacyLevel = Math.max(0, Math.min(50, ConfigJson.getInt(root, "mageClassLevel", 50)));
-                    legacyDefault = Math.max(0f, (legacyUnique ? 50f : 25f) - (float) Math.floor(legacyLevel / 2.0));
-                }
-                cfg.mageCooldownReductionPercent = clampMageReductionPercent(
-                        ConfigJson.getFloat(root, "mageCooldownReductionPercent", legacyDefault));
                 JsonObject abilities = ConfigJson.getObject(root, "abilities");
                 if (abilities != null) {
                     for (ItemAbility a : ItemAbility.values()) {
@@ -132,10 +111,6 @@ public final class AbilityCooldownConfig {
         return Math.max(MIN_CLICK_WINDOW_MS, Math.min(MAX_CLICK_WINDOW_MS, v));
     }
 
-    private static float clampMageReductionPercent(float v) {
-        return Float.isFinite(v) ? Math.max(0f, Math.min(MAX_MAGE_REDUCTION_PERCENT, v)) : 0f;
-    }
-
     public void save() {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
@@ -150,8 +125,6 @@ public final class AbilityCooldownConfig {
             root.addProperty("soundDetection", soundDetection);
             root.addProperty("actionBarDetection", actionBarDetection);
             root.addProperty("clickWindowMs", clickWindowMs);
-            root.addProperty("mageReduction", mageReduction);
-            root.addProperty("mageCooldownReductionPercent", mageCooldownReductionPercent);
             JsonObject abilities = new JsonObject();
             for (ItemAbility a : ItemAbility.values()) {
                 abilities.addProperty(a.configKey(), isAbilityEnabled(a));
@@ -248,22 +221,6 @@ public final class AbilityCooldownConfig {
 
     public void setClickWindowMs(int v) {
         clickWindowMs = clampClickWindow(v);
-    }
-
-    public boolean isMageReduction() {
-        return mageReduction;
-    }
-
-    public void setMageReduction(boolean v) {
-        mageReduction = v;
-    }
-
-    public float getMageCooldownReductionPercent() {
-        return mageCooldownReductionPercent;
-    }
-
-    public void setMageCooldownReductionPercent(float v) {
-        mageCooldownReductionPercent = clampMageReductionPercent(v);
     }
 
     public boolean isAbilityEnabled(ItemAbility ability) {

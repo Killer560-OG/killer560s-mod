@@ -74,6 +74,7 @@ public final class PartyTracker {
     private static final Pattern STATS_DOUBLED = Pattern.compile("^Your " + CLASS_WORD + " stats are doubled because you are the only player using this class!$");
 
     // Leader and membership lines every party feature used to parse for itself: one copy here.
+    private static final Pattern MAGE_CUT = Pattern.compile("^\\[Mage] Cooldown Reduction \\d+% -> (\\d{1,2})%$");
     private static final Pattern INVITE = Pattern.compile("^" + NAME + " invited " + NAME + " to the party! They have \\d+ seconds to accept\\.$");
     private static final Pattern PROMOTED = Pattern.compile("^" + NAME + " has promoted " + NAME + " to Party Leader$");
     private static final Pattern TRANSFER_BY = Pattern.compile("^The party was transferred to " + NAME + " by " + NAME + "$");
@@ -100,6 +101,9 @@ public final class PartyTracker {
      *  must not put them back. Cleared on a rejoin, a new party and the end of the dungeon. */
     private static final Set<String> LEFT_NAMES = new HashSet<>();
     private static boolean wasInDungeon = false;
+    /** Your class level from the dungeon tab, and Hypixel's own Mage cooldown cut for this run (-1 = not said). */
+    private static int selfLevel = 0;
+    private static int mageCut = -1;
     private static boolean readingList = false;
     private static int tickCounter = 0;
     private static int widgetTicks = 0;
@@ -181,6 +185,10 @@ public final class PartyTracker {
             return;
         }
         Matcher m;
+        if (plain.startsWith("[Mage] ") && (m = MAGE_CUT.matcher(plain)).matches()) {
+            mageCut = Integer.parseInt(m.group(1));
+            return;
+        }
         if (plain.startsWith("Party ") && (m = LIST_LINE.matcher(plain)).matches()) {
             Matcher entry = LIST_ENTRY.matcher(m.group(1));
             boolean lead = plain.startsWith("Party Leader:");
@@ -324,6 +332,8 @@ public final class PartyTracker {
                 // Classes/deaths from the finished run must not leak into the next one (or into p3sim, where the tab
                 // list has no class entries and selfClass() would otherwise keep returning last run's class).
                 wasInDungeon = false;
+                selfLevel = 0;
+                mageCut = -1;
                 CLASSES.clear();
                 DEAD.clear();
                 LEFT_NAMES.clear();
@@ -358,6 +368,9 @@ public final class PartyTracker {
                 continue;
             }
             fromTab.add(name);
+            if (m.group(3) != null && client.player != null && name.equalsIgnoreCase(client.player.getGameProfile().name())) {
+                selfLevel = parseLevel(m.group(3));
+            }
             if ("DEAD".equals(m.group(2))) {
                 DEAD.add(name.toLowerCase(Locale.US));
             } else {
@@ -490,6 +503,8 @@ public final class PartyTracker {
         readingList = false;
         partyGone = false;
         wasInDungeon = false;
+        selfLevel = 0;
+        mageCut = -1;
         lastWidget = null;
     }
 
@@ -595,6 +610,45 @@ public final class PartyTracker {
      *  The Leap Order's class wizard pre-fills from this. */
     public static DungeonClass detectedClassOf(String name) {
         return name == null ? null : CLASSES.get(name.toLowerCase(Locale.US));
+    }
+
+    /** What an item ability cooldown is multiplied by: 1 unless you are a Mage in a dungeon. A Mage gets 25% plus 1% per
+     *  two class levels off, 50% plus the same when the only Mage; Hypixel's own run-start figure wins when it was said. */
+    public static double mageCooldownMultiplier() {
+        if (!DungeonState.isInDungeon() || selfClass() != DungeonClass.MAGE) {
+            return 1.0;
+        }
+        int cut = mageCut;
+        if (cut < 0) {
+            long mages = MEMBERS.stream().filter(n -> detectedClassOf(n) == DungeonClass.MAGE).count();
+            cut = (mages <= 1 ? 50 : 25) + selfLevel / 2;
+        }
+        return 1.0 - cut / 100.0;
+    }
+
+    /** Roman ("XLII") or decimal class level from the tab list, else 0. */
+    private static int parseLevel(String text) {
+        if (text.chars().allMatch(Character::isDigit)) {
+            return text.length() > 3 ? 0 : Integer.parseInt(text);
+        }
+        int total = 0;
+        int prev = 0;
+        for (int i = text.length() - 1; i >= 0; i--) {
+            int v = switch (Character.toUpperCase(text.charAt(i))) {
+                case 'I' -> 1;
+                case 'V' -> 5;
+                case 'X' -> 10;
+                case 'L' -> 50;
+                case 'C' -> 100;
+                default -> -1;
+            };
+            if (v < 0) {
+                return 0;
+            }
+            total += v < prev ? -v : v;
+            prev = Math.max(prev, v);
+        }
+        return total;
     }
 
     /** Your own class: what the tab list / Hypixel showed for you (a Leap Order pick on your own name no longer

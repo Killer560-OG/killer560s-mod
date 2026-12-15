@@ -1,6 +1,5 @@
 package com.killer560.hub.abilitycooldown;
 
-import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.util.ChatObserver;
 import net.minecraft.client.Minecraft;
@@ -36,8 +35,7 @@ import java.util.regex.Pattern;
  * a ping-sensitive slider), so a teammate's ability next to you never starts your countdown.
  *
  * <p>One countdown per ability in a movable HUD list, with no separate effect phase. The item in the main hand
- * disambiguates sounds that two items share. Mage reduction is a flat percentage setting (OFF by default); only
- * "am I a Mage" is detected.
+ * disambiguates sounds that two items share. The Mage reduction is always applied.
  */
 public final class AbilityCooldownState {
 
@@ -147,19 +145,8 @@ public final class AbilityCooldownState {
         return out;
     }
 
-    /**
-     * Whether the player is a Mage comes from {@link PartyTracker#selfClass()}; the size of the cut is a setting
-     * ({@link AbilityCooldownConfig#getMageCooldownReductionPercent()}) because Hypixel never sends the real number.
-     * Abilities with {@link ItemAbility#ignoresMageReduction} are excluded.
-     */
     private static double multiplier(ItemAbility ability) {
-        AbilityCooldownConfig cfg = AbilityCooldownConfig.getInstance();
-        if (!cfg.isMageReduction() || ability.ignoresMageReduction()) {
-            return 1.0;
-        }
-        return PartyTracker.selfClass() == DungeonClass.MAGE
-                ? 1.0 - cfg.getMageCooldownReductionPercent() / 100.0
-                : 1.0;
+        return ability.ignoresMageReduction() ? 1.0 : PartyTracker.mageCooldownMultiplier();
     }
 
     /** Fed the raw (color-coded) action bar text. */

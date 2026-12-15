@@ -94,20 +94,6 @@ public class AbilityCooldownTab extends BaseTab {
         toggle(w, contentX, y[0], contentWidth, "Block Drop On Cooldown", cfg::isDropGuard, cfg::setDropGuard, cfg);
         y[0] += 24;
 
-        header(w, contentX, y, contentWidth, "Mage Cooldown Reduction");
-        // "Am I a Mage" is auto-detected (AbilityCooldownState#multiplier, PartyTracker.selfClass()); only the SIZE of the
-        // cut stays a setting, same shape as RagAxeTab's "Mage Cut" button.
-        toggle(w, contentX, y[0], half, "Mage Reduction", cfg::isMageReduction, cfg::setMageReduction, cfg);
-        if (cfg.isMageReduction()) {
-            w.add(SettingsButtonWidget.cycling(mageCutLabel(cfg), (btn, dir) -> {
-                        cfg.setMageCooldownReductionPercent((float) SettingsButtonWidget.step(
-                                cfg.getMageCooldownReductionPercent(), 5, 0, AbilityCooldownConfig.MAX_MAGE_REDUCTION_PERCENT, dir));
-                        cfg.save();
-                        btn.setMessage(mageCutLabel(cfg));
-                    }).bounds(colB, y[0], half, 18).build());
-        }
-        y[0] += 24;
-
         header(w, contentX, y, contentWidth, "Abilities");
         boolean left = true;
         for (ItemAbility ability : ItemAbility.values()) {
@@ -134,11 +120,6 @@ public class AbilityCooldownTab extends BaseTab {
 
     private static Component clickWindowLabel(AbilityCooldownConfig cfg) {
         return Component.literal("Click Window: " + cfg.getClickWindowMs() + " ms");
-    }
-
-    private static Component mageCutLabel(AbilityCooldownConfig cfg) {
-        return Component.literal(String.format(Locale.US, "Mage Cut: §6%.0f%%",
-                cfg.getMageCooldownReductionPercent()));
     }
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String title) {

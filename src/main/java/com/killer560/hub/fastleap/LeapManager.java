@@ -380,7 +380,7 @@ public final class LeapManager {
      *  started it before this client could know. */
     private static double leapCooldown() {
         double half = Math.ceil(com.killer560.hub.util.PingTracker.automationMs() / 100.0);
-        return (lastLeapInfinite ? INFINILEAP_COOLDOWN_TICKS : SPIRIT_LEAP_COOLDOWN_TICKS) * Teammates.mageCooldownMultiplier() + half;
+        return (lastLeapInfinite ? INFINILEAP_COOLDOWN_TICKS : SPIRIT_LEAP_COOLDOWN_TICKS) * com.killer560.hub.leapmenu.PartyTracker.mageCooldownMultiplier() + half;
     }
 
     /** Test hook: the leap cooldown the manager believes is left, in ticks. */
