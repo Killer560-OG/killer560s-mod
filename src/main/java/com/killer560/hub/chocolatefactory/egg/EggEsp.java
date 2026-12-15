@@ -177,8 +177,9 @@ public final class EggEsp {
                 LINES.add(x0, y0, z0, x1, y1, z1, r(rgb), g(rgb), b(rgb), 1f);
             }
         }
-        FILLS.drawFilled(context, ThroughWalls.FILLED);
-        LINES.drawOutlines(context, ThroughWalls.LINES, 2.5f);
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.EGG_ESP;
+        if (key.drawsFill()) FILLS.drawFilled(context, ThroughWalls.FILLED, key.fillAlpha(1f));
+        if (key.drawsOutline()) LINES.drawOutlines(context, ThroughWalls.LINES, 2.5f);
     }
 
     /** Render-thread scratch for {@link #onWorldRender}, reused every frame. */

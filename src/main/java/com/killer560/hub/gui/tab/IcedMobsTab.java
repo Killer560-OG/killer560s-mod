@@ -33,6 +33,7 @@ public class IcedMobsTab extends BaseTab {
                             cfg.save();
                         }));
             }).bounds(contentX, contentY + 24, contentWidth, 18).build());
+            BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.ICED_MOBS, contentX, contentY + 46, contentWidth);
         }
         return widgets;
     }

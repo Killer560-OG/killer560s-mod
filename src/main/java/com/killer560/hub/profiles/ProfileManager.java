@@ -453,6 +453,7 @@ public final class ProfileManager {
                 com.killer560.hub.objecthider.ObjectHiderConfig::load,
                 on("lib-social", () -> com.killer560.hub.partydata.PartyDataConfig.load()),
                 com.killer560.hub.bridge.BridgeConfig::load,
+                com.killer560.hub.util.BoxStyles::load,
                 on("lib-dungeon", () -> com.killer560.hub.puzzlesolvers.SolverEspConfig.load()),
                 on("lib-items", () -> com.killer560.hub.rngmeter.RngMeterConfig.load()),
                 on("secrets", () -> com.killer560.hub.secrets.SecretsConfig.load()),

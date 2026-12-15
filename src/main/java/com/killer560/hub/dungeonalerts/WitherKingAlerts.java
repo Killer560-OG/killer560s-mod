@@ -117,7 +117,7 @@ final class WitherKingAlerts {
         for (int i = 0; i < BOXES.length; i++) {
             if (!destroyed[i]) {
                 float[] c = RGBA[i];
-                WorldRenderUtils.renderOutlineBox(context, BOXES[i], c[0], c[1], c[2], c[3], 3f);
+                com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.WITHER_KING, BOXES[i], c[0], c[1], c[2], 0.35f, c[3], 3f, false);
             }
         }
     }

@@ -95,7 +95,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         w.add(onOffButton("AP3", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;
-        if (!cfg.isEnabledRaw()) {
+        if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return w;
         }
 
@@ -159,6 +159,7 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         y[0] += ROW + GAP;
         toggleCell(w, contentX, y[0], contentWidth, "Only Show Align Nodes", cfg::isOnlyAlignNodes, cfg::setOnlyAlignNodes);
         y[0] += ROW + GAP;
+        y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.AP3_NODES, contentX, y[0], contentWidth);
 
         buildLabelSection(w, cfg, contentX, y, contentWidth, half, requestRebuild);
         if (com.killer560.hub.BuildVariant.DEV_TOOLS) {

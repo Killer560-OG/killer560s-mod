@@ -135,6 +135,7 @@ public class PathfindingTab extends BaseTab {
                                 })))
                 .bounds(col2bX, y, col2W, 18).build());
         y += 20;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.PATHFINDING, contentX, y, contentWidth) - 2;
         widgets.add(onOffButton("Chat Feedback", cfg::isChatFeedback, cfg::setChatFeedback, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 20;

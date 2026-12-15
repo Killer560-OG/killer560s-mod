@@ -187,7 +187,8 @@ public final class ThornEspFeature {
             return;
         }
         boolean throughWalls = cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() == ThornConfig.Style.FILLED;
+        boolean filled = cfg.getStyle() == ThornConfig.Style.FILLED || cfg.getStyle() == ThornConfig.Style.FILL;
+        boolean outlined = cfg.getStyle() != ThornConfig.Style.FILL;
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Set<Integer> bows = bowIds;
@@ -206,7 +207,7 @@ public final class ThornEspFeature {
             if (filled) {
                 ThornEspRenderer.filled(context, box, target.getValue(), walls);
             }
-            ThornEspRenderer.outline(context, box, target.getValue(), lineWidth, walls);
+            if (outlined) ThornEspRenderer.outline(context, box, target.getValue(), lineWidth, walls);
         }
     }
 

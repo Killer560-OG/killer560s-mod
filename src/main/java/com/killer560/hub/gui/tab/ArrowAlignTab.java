@@ -46,7 +46,7 @@ public class ArrowAlignTab extends BaseTab {
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 
-        if (cfg.getSolverRaw()) {
+        if (cfg.getSolverRaw() || isSearchScan()) {
             widgets.add(onOffButton("Highlight Frames", cfg::isHighlightFrames, cfg::setHighlightFrames, cfg::save,
                     requestRebuild, col2aX, y, col2W, 18));
 
@@ -67,7 +67,7 @@ public class ArrowAlignTab extends BaseTab {
             });
             y += 22;
 
-            if (cfg.isHighlightFrames()) {
+            if (cfg.isHighlightFrames() || isSearchScan()) {
                 widgets.add(SettingsButtonWidget.builder(
                         ColorSwatch.label("Highlight Color", cfg.getHighlightColor()), btn -> {
                             Minecraft client = Minecraft.getInstance();
@@ -78,6 +78,7 @@ public class ArrowAlignTab extends BaseTab {
                             }));
                         }).bounds(contentX, y, contentWidth, 18).build());
                 y += 22;
+                y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.ARROW_ALIGN, contentX, y, contentWidth);
             }
         }
         y += 6;

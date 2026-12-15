@@ -204,8 +204,7 @@ public final class I4SolverFeature {
         float[] hit = WorldRenderUtils.argbToFloats(cfg.getSolverHitColor());
         for (BlockPos pos : hits) {
             AABB box = new AABB(pos).inflate(0.03);
-            WorldRenderUtils.renderFilledBox(context, box, hit[0], hit[1], hit[2], 0.75f);
-            WorldRenderUtils.renderOutlineBox(context, box, hit[0], hit[1], hit[2], 1f, 3f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, box, hit[0], hit[1], hit[2], 0.75f, 1f, 3f, false);
         }
         if (!cfg.isSolverShowPredictions()) {
             return;
@@ -219,7 +218,7 @@ public final class I4SolverFeature {
                     || level.getBlockState(pos).is(Blocks.EMERALD_BLOCK)) {
                 continue;
             }
-            WorldRenderUtils.renderFilledBox(context, new AABB(pos).inflate(0.02), 0.72f, 0.2f, 1f, 0.7f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, new AABB(pos).inflate(0.02), 0.72f, 0.2f, 1f, 0.7f, 1f, 2f, false);
         }
         float[] rgba = WorldRenderUtils.argbToFloats(cfg.getSolverColor());
         for (int row = 0; row < 3; row++) {
@@ -247,6 +246,12 @@ public final class I4SolverFeature {
     }
 
     private static void dot(LevelRenderContext context, double x, double y, float[] rgba) {
+        if (!com.killer560.hub.util.BoxStyles.I4_SOLVER.style().fill()) {
+            double h = DOT_HALF;
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, new AABB(x - h, y - h, 49.9 - DOT_DEPTH_HALF, x + h, y + h, 49.9 + DOT_DEPTH_HALF),
+                    rgba[0], rgba[1], rgba[2], 1f, 1f, 2f, false);
+            return;
+        }
         // Just in front of the wall's front face (z 50) so it isn't hidden inside the blocks.
         // Filled circle, no border. The render helper only draws boxes, so the disc is thin horizontal slices
         // whose widths follow the circle's chord.
@@ -256,7 +261,7 @@ public final class I4SolverFeature {
             double mid = y0 + sliceHeight / 2 - y;
             double halfWidth = Math.sqrt(Math.max(0, DOT_HALF * DOT_HALF - mid * mid));
             AABB slice = new AABB(x - halfWidth, y0, 49.9 - DOT_DEPTH_HALF, x + halfWidth, y0 + sliceHeight, 49.9 + DOT_DEPTH_HALF);
-            WorldRenderUtils.renderFilledBox(context, slice, rgba[0], rgba[1], rgba[2], 1f);
+            WorldRenderUtils.renderFilledBox(context, slice, rgba[0], rgba[1], rgba[2], com.killer560.hub.util.BoxStyles.I4_SOLVER.fillAlpha(1f));
         }
     }
 }

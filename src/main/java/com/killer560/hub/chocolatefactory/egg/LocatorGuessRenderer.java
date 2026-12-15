@@ -67,12 +67,17 @@ final class LocatorGuessRenderer {
         AABB box = new AABB(mark.x - half, mark.y - half, mark.z - half, mark.x + half, mark.y + half, mark.z + half);
         float dx = (float) (mark.x - start.x), dy = (float) (mark.y - start.y), dz = (float) (mark.z - start.z);
 
-        McRender.inCameraSpace(context, Types.FILLED, (pose, buffer) ->
-                com.killer560.hub.util.BoxVerts.filledBox(pose.pose(), buffer, box, 1f, 0.85f, 0.2f, 0.35f));
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.EGG_GUESS;
+        if (key.drawsFill()) {
+            float fa = key.fillAlpha(0.35f);
+            McRender.inCameraSpace(context, Types.FILLED, (pose, buffer) ->
+                    com.killer560.hub.util.BoxVerts.filledBox(pose.pose(), buffer, box, 1f, 0.85f, 0.2f, fa));
+        }
+        boolean outline = key.drawsOutline();
         // Egglocator Tracer Line: only the line from the crosshair; the box and label still mark the guess.
         boolean tracer = com.killer560.hub.chocolatefactory.ChocolateFactoryConfig.getInstance().isEggLocatorLine();
         McRender.inCameraSpace(context, Types.LINES, (pose, buffer) -> {
-            com.killer560.hub.util.BoxVerts.lineBox(pose, buffer, box, 1f, 0.85f, 0.2f, 1f, 2.5f);
+            if (outline) com.killer560.hub.util.BoxVerts.lineBox(pose, buffer, box, 1f, 0.85f, 0.2f, 1f, 2.5f);
             if (!tracer) {
                 return;
             }

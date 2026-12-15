@@ -23,7 +23,7 @@ public final class MobEspConfig {
             ModPaths.config("killer560smod-cheatutils.json");
 
     public enum Style {
-        OUTLINE("Outline Box"), FILLED("Filled Box"), GLOW("Glow");
+        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline"), GLOW("Glow");
 
         public final String label;
 
@@ -32,7 +32,7 @@ public final class MobEspConfig {
         }
     }
 
-    /** Wither Highlight only. Hitbox Fill draws the fill plus its outline, like {@link Style#FILLED}. */
+    /** Wither Highlight only. Hitbox Fill draws the fill plus its outline, like {@link Style#FILLED} (unless Style is Fill). */
     public enum WitherStyle {
         GLOW("Glow Hitbox"), FILLED("Hitbox Fill");
 

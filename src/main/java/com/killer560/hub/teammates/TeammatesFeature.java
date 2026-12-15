@@ -118,7 +118,8 @@ public final class TeammatesFeature {
         Minecraft client = Minecraft.getInstance();
         if (current.isEmpty() || client.level == null || client.player == null || !cfg.isEnabled()) return;
         boolean throughWalls = !legit && cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() == TeammatesConfig.Style.FILLED;
+        boolean filled = cfg.getStyle() != TeammatesConfig.Style.OUTLINE;
+        boolean outlined = cfg.getStyle() != TeammatesConfig.Style.FILL;
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         Vec3 selfPos = client.player.getPosition(partialTick);
@@ -141,7 +142,7 @@ public final class TeammatesFeature {
                 FILLS.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
                         r, g, b, a * 0.35f);
             }
-            LINES.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
+            if (outlined) LINES.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
 
             double ddx = lx - selfPos.x, ddy = ly - selfPos.y, ddz = lz - selfPos.z;
             String label = labelText(cfg, player.getId(), player.getGameProfile().name(),

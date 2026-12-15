@@ -96,6 +96,7 @@ public class BlinkTab extends BaseTab implements KeyCaptureTab {
         y += ROW + 4;
         y = toggle(w, contentX, y, contentWidth, "Show Server Position", cfg::isShowServerBox,
                 v -> cfg.setShowServerBox(v), cfg);
+        y = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.BLINK, contentX, y, contentWidth);
         y = toggle(w, contentX, y, contentWidth, "Chat Messages", cfg::isChatMessages, v -> cfg.setChatMessages(v), cfg);
         y = toggle(w, contentX, y, contentWidth, "Debug Log", cfg::isDebugLog, v -> cfg.setDebugLog(v), cfg);
         y += 6;

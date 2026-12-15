@@ -36,7 +36,7 @@ public final class SolverEspConfig {
     }
 
     public enum WaypointStyle {
-        OUTLINE("Outline"), FULL("Fill");
+        OUTLINE("Outline"), FULL("Fill"), FILL_OUTLINE("Fill + Outline");
 
         public final String label;
 
@@ -44,9 +44,9 @@ public final class SolverEspConfig {
             this.label = label;
         }
 
-        public WaypointStyle next() { return this == OUTLINE ? FULL : OUTLINE; }
+        public WaypointStyle next() { return values()[(ordinal() + 1) % values().length]; }
 
-        public WaypointStyle previous() { return this == OUTLINE ? FULL : OUTLINE; }
+        public WaypointStyle previous() { return values()[(ordinal() + values().length - 1) % values().length]; }
     }
 
     /** One solver's highlight settings. Default ON; each solver is itself off by default. */

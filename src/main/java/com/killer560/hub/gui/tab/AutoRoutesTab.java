@@ -97,7 +97,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
         header(w, contentX, y, contentWidth, "Auto Routes");
         toggle(w, contentX, y, contentWidth, "Auto Routes", cfg::isEnabledRaw, cfg::setEnabled, requestRebuild);
-        if (!cfg.isEnabledRaw()) {
+        if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return w;
         }
 
@@ -394,7 +394,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
     }
 
     private static Component styleText(AutoRoutesConfig cfg) {
-        return Component.literal("Style: §e" + prettyEnum(cfg.getRenderStyle().name()));
+        return Component.literal("Style: §e" + cfg.getRenderStyle().label());
     }
 
     private Component keyText(Action action, int key) {
@@ -403,21 +403,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         }
         String name = key == KeyUtil.NONE ? "§7Not Set" : "§e" + com.killer560.hub.util.KeyUtil.keyName(key);
         return Component.literal(action.label + " Key: " + name + " §8" + action.command);
-    }
-
-    private static String prettyEnum(String constant) {
-        String[] words = constant.toLowerCase(Locale.ROOT).split("_");
-        StringBuilder sb = new StringBuilder();
-        for (String word : words) {
-            if (word.isEmpty()) {
-                continue;
-            }
-            if (sb.length() > 0) {
-                sb.append(' ');
-            }
-            sb.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
-        }
-        return sb.toString();
     }
 
     /** Delegates to the core config's defaults. */
@@ -442,7 +427,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
             return false;
         }
     }
-
 
     private static void header(List<AbstractWidget> w, int x, int[] y, int width, String text) {
         y[0] += 6;

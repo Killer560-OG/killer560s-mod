@@ -74,7 +74,8 @@ public class MaxorTab extends BaseTab {
         widgets.add(colorButton(col2X, y, colW, "Highlight Color", cfg.getHighlightColor(),
                 MaxorConfig.DEFAULT_HIGHLIGHT_COLOR, cfg::setHighlightColor));
         y += 22;
-        widgets.add(toggle(contentX, y, colW, "Filled Boxes", cfg::isHighlightFilled, cfg::setHighlightFilled));
+        widgets.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Box Style: §6" + cfg.getHighlightStyle().label),
+                cfg::getHighlightStyle, cfg::setHighlightStyle, cfg::save).bounds(contentX, y, colW, 18).build());
         y += 34;
 
         // The reset sits alone at the very bottom, in its own box, away from the settings above it.

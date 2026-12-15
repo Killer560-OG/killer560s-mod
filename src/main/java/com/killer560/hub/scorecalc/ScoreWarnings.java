@@ -182,8 +182,13 @@ public final class ScoreWarnings {
                     ? new net.minecraft.world.phys.AABB(x0 + 0.375 - m, y0, z0, x0 + 0.625 + m, y1 + 1, z1 + 1)
                     : new net.minecraft.world.phys.AABB(x0, y0, z0 + 0.375 - m, x1 + 1, y1 + 1, z0 + 0.625 + m);
             net.minecraft.core.Direction a = thinX ? net.minecraft.core.Direction.WEST : net.minecraft.core.Direction.NORTH;
-            com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a, k[0], k[1], k[2], 0.55f);
-            com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a.getOpposite(), k[0], k[1], k[2], 0.55f);
+            com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.SCORE_WARNINGS;
+            if (key.drawsFill()) {
+                float fa = key.fillAlpha(0.55f);
+                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a, k[0], k[1], k[2], fa);
+                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a.getOpposite(), k[0], k[1], k[2], fa);
+            }
+            if (key.drawsOutline()) com.killer560.hub.util.WorldRenderUtils.renderOutlineBox(context, slab, k[0], k[1], k[2], 1f, 2f);
         }
         portalFrames++;
     }

@@ -350,14 +350,15 @@ public final class WaypointRoutesFeature {
             Route.Point p = pts.get(i);
             AABB box = new AABB(p.x(), p.y(), p.z(), p.x() + 1, p.y() + 1, p.z() + 1);
             BlockPos precise = cfg.isPreciseOutline() ? new BlockPos(p.x(), p.y(), p.z()) : null;
-            if (i == target) {
-                BlockOutline.renderFill(context, precise, box, hc[0], hc[1], hc[2], 0.4f);
-                BlockOutline.renderLines(context, precise, box, hc[0], hc[1], hc[2], 1f, thickness + 1f);
-            } else if (i == upcoming) {
-                BlockOutline.renderFill(context, precise, box, c[0], c[1], c[2], 0.2f);
-                BlockOutline.renderLines(context, precise, box, c[0], c[1], c[2], 0.9f, thickness);
-            } else {
-                BlockOutline.renderLines(context, precise, box, c[0], c[1], c[2], 0.55f, thickness);
+            boolean hot = i == target;
+            float[] col = hot ? hc : c;
+            float fillA = hot ? 0.4f : 0.2f;
+            float lineA = hot ? 1f : i == upcoming ? 0.9f : 0.55f;
+            if (com.killer560.hub.util.BoxStyles.WAYPOINT_ROUTES.drawsFill() || hot || i == upcoming) {
+                BlockOutline.renderFill(context, precise, box, col[0], col[1], col[2], com.killer560.hub.util.BoxStyles.WAYPOINT_ROUTES.fillAlpha(fillA));
+            }
+            if (com.killer560.hub.util.BoxStyles.WAYPOINT_ROUTES.drawsOutline()) {
+                BlockOutline.renderLines(context, precise, box, col[0], col[1], col[2], lineA, hot ? thickness + 1f : thickness);
             }
         }
 

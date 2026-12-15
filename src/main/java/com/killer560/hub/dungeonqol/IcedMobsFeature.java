@@ -2,7 +2,6 @@ package com.killer560.hub.dungeonqol;
 
 import com.killer560.hub.mobesp.GhostMobs;
 import com.killer560.hub.util.BoxBatch;
-import com.killer560.hub.util.EspTypes;
 import com.killer560.hub.util.FeatureGuard;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
@@ -147,6 +146,6 @@ public final class IcedMobsFeature {
             LINES.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, 1f);
         }
         drawn = LINES.size();
-        LINES.drawOutlines(context, EspTypes.lines(true), 2f);
+        com.killer560.hub.util.StyledBoxes.batch(context, com.killer560.hub.util.BoxStyles.ICED_MOBS, LINES, 0.35f, 2f, true);
     }
 }

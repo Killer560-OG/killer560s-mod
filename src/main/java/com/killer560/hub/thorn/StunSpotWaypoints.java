@@ -38,8 +38,7 @@ public final class StunSpotWaypoints {
             double by = Math.floor(spot.y());
             double bz = Math.floor(spot.z());
             AABB box = new AABB(bx, by, bz, bx + 1, by + 1, bz + 1);
-            WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.3f);
-            WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.STUN_SPOTS, box, c[0], c[1], c[2], 0.3f, 1f, 2f, false);
             if (cfg.isStunSpotLabels() && spot.label() != null && !spot.label().isBlank()) {
                 renderLabel(context, bx + 0.5, by + 1.6, bz + 0.5, spot.label(), 0xFF000000 | cfg.getStunSpotColor());
             }

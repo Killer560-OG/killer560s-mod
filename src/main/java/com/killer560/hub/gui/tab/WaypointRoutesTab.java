@@ -186,6 +186,7 @@ public class WaypointRoutesTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Precise Outline", cfg::isPreciseOutline, cfg::setPreciseOutline, cfg::save,
                 null, contentX, y, col2W, 18));
         y += 20;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.WAYPOINT_ROUTES, contentX, y, contentWidth) - 2;
         widgets.add(onOffButton("Line To Next", cfg::isLineToNext, cfg::setLineToNext, cfg::save,
                 null, contentX, y, col2W, 18));
         widgets.add(onOffButton("Route Lines", cfg::isRouteLines, cfg::setRouteLines, cfg::save,

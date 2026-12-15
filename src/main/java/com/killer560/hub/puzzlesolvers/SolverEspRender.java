@@ -135,12 +135,16 @@ public final class SolverEspRender {
 
     public static void renderWaypoint(SolverEspConfig.Solver solver, int slot, LevelRenderContext context, AABB box, float r,
                                       float g, float b, float thickness) {
+        renderStyled(solver, slot, context, box, r, g, b, 0.45f, 1f, thickness);
+    }
+
+    /** A box in the solver's style: fill at {@code fillA}, outline at {@code lineA}, or both. */
+    public static void renderStyled(SolverEspConfig.Solver solver, int slot, LevelRenderContext context, AABB box, float r,
+                                    float g, float b, float fillA, float lineA, float thickness) {
         if (off(solver)) return;
-        if (SolverEspConfig.getInstance().getWaypointStyle(solver) == SolverEspConfig.WaypointStyle.FULL) {
-            renderFilledBox(solver, slot, context, box, r, g, b, 0.45f);
-        } else {
-            renderOutlineBox(solver, slot, context, box, r, g, b, 1f, thickness);
-        }
+        SolverEspConfig.WaypointStyle style = SolverEspConfig.getInstance().getWaypointStyle(solver);
+        if (style != SolverEspConfig.WaypointStyle.OUTLINE) renderFilledBox(solver, slot, context, box, r, g, b, fillA);
+        if (style != SolverEspConfig.WaypointStyle.FULL) renderOutlineBox(solver, slot, context, box, r, g, b, lineA, thickness);
     }
 
     public static void renderFilledBox(SolverEspConfig.Solver solver, LevelRenderContext context, AABB box, float r, float g,

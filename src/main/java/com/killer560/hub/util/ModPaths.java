@@ -276,6 +276,7 @@ public final class ModPaths {
         t.put("bridge", "social/bridge");
 
         t.put("hud", "interface/hud");
+        t.put("boxstyles", "interface/boxstyles");
         t.put("customscoreboard", "interface/customscoreboard");
         t.put("mainmenu", "interface/mainmenu");
         // The Font setting (killer560smod-fonts.json) and its import folder (killer560smod-fonts/), 2026-10-15.

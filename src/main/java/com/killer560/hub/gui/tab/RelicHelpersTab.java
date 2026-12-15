@@ -60,6 +60,7 @@ public class RelicHelpersTab extends BaseTab {
             w.add(toggle("Highlight Cauldron", dc::isRelicHighlight, dc::setRelicHighlight, dc::save, contentX, y[0], halfW));
             w.add(toggle("Cauldron Tracer", dc::isRelicTracer, dc::setRelicTracer, dc::save, rightX, y[0], rightW));
             y[0] += ROW + GAP;
+            y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.KING_RELICS, contentX, y[0], contentWidth);
             w.add(toggle("Send Place Time", dc::isRelicPlaceTime, dc::setRelicPlaceTime, dc::save, contentX, y[0], halfW));
             w.add(toggle("Party Relic Summary", dc::isRelicSummary, dc::setRelicSummary, dc::save, rightX, y[0], rightW));
             y[0] += ROW + GAP;

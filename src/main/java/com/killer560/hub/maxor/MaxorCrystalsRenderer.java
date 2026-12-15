@@ -25,7 +25,9 @@ public final class MaxorCrystalsRenderer {
         float[] c = WorldRenderUtils.argbToFloats(cfg.getHighlightColor());
         for (int i = 0; i < boxes.size(); i++) {
             AABB box = boxes.get(i);
-            WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+            if (cfg.getHighlightStyle().outline()) {
+                WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+            }
             if (cfg.isHighlightFilled()) {
                 WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.3f);
             }

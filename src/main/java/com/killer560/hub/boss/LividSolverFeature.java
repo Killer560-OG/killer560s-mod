@@ -361,11 +361,8 @@ public final class LividSolverFeature {
         // The solver's Waypoint Style: an outline, or a see-through full block (SolverEspRender does the drawing).
         if (com.killer560.hub.util.HighlightSuppression.iced.test(lividEntity)) {
             // The iced box is what shows; the line below stays.
-        } else if (com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().getWaypointStyle(solver)
-                == com.killer560.hub.puzzlesolvers.SolverEspConfig.WaypointStyle.FULL) {
-            SolverEspRender.renderFilledBox(solver, context, box, hc[0], hc[1], hc[2], 0.45f);
         } else {
-            SolverEspRender.renderOutlineBox(solver, context, box, hc[0], hc[1], hc[2], 1f, 2f);
+            SolverEspRender.renderStyled(solver, -1, context, box, hc[0], hc[1], hc[2], 0.45f, 1f, 2f);
         }
         // killer560, 2026-09-20: "add an option to draw a line to the correct livid".
         if (cfg.isShowLine() && client.player != null

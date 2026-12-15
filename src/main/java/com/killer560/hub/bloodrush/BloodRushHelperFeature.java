@@ -996,7 +996,9 @@ public final class BloodRushHelperFeature {
         if (base > 0f) {
             WorldRenderUtils.renderFilledBoxes(context, d.boxes(), d.fill(), n, 1f, walls);
         }
-        WorldRenderUtils.renderOutlineBoxes(context, d.boxes(), d.line(), n, cfg.getOutlineWidth(), walls);
+        if (cfg.getBoxStyle().outline()) {
+            WorldRenderUtils.renderOutlineBoxes(context, d.boxes(), d.line(), n, cfg.getOutlineWidth(), walls);
+        }
         drawLabels(context, spots, d.text(), walls);
     }
 

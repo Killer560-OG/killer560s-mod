@@ -53,6 +53,7 @@ public class ScoreWarningTab extends BaseTab {
                 w.add(onOffButton("Hide Portal Particles", cfg::isPreBossHidePortalParticles, cfg::setPreBossHidePortalParticles,
                         cfg::save, null, contentX, y, contentWidth, 18));
                 y += 22;
+                y = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.SCORE_WARNINGS, contentX, y, contentWidth);
             }
         }
         y += 2;

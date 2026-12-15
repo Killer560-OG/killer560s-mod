@@ -92,6 +92,7 @@ public class DungeonAlertsTab extends BaseTab {
         sound(w, contentX, y, contentWidth, "Rare Drop Sound", () -> cfg.rareDropSound, v -> cfg.rareDropSound = v);
         header(w, contentX, y, contentWidth, "Wither King (M7)");
         master(w, contentX, y, contentWidth, "Wither King Statue Box", () -> cfg.witherKingStatueBox, v -> cfg.witherKingStatueBox = v, requestRebuild);
+        y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.WITHER_KING, contentX, y[0], contentWidth);
         master(w, contentX, y, contentWidth, "Dimensional Slash Alert", () -> cfg.dimensionalSlashAlert, v -> cfg.dimensionalSlashAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Dimensional Slash Sound", () -> cfg.dimensionalSlashSound, v -> cfg.dimensionalSlashSound = v);
 

@@ -2930,7 +2930,7 @@ public final class BloodCampFeature {
             boolean killable = killable(remainingTicks, pingMs);
             int color = killable ? BOX_COLOR_KILLABLE : BOX_COLOR;
             float[] rgba = WorldRenderUtils.argbToFloats(color);
-            WorldRenderUtils.renderOutlineBoxes(context, new AABB[]{box}, rgba, 1, BOX_LINE_WIDTH, true);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.BLOOD_CAMP, box, rgba[0], rgba[1], rgba[2], 0.35f, rgba[3], BOX_LINE_WIDTH, true);
             Vec3 lineStart = null;
             Vec3 lineEnd = new Vec3(end.x, end.y + 2.0, end.z);
             if (cfg.isSpawnLine()) {

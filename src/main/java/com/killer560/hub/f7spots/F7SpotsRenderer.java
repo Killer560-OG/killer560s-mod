@@ -64,8 +64,7 @@ public final class F7SpotsRenderer {
 
     private static void drawStandBox(LevelRenderContext context, AABB box, int argb, String text) {
         float[] c = WorldRenderUtils.argbToFloats(argb);
-        WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.3f);
-        WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.F7_SPOTS, box, c[0], c[1], c[2], 0.3f, 1f, 2f, false);
         if (text != null) {
             renderLabel(context, (box.minX + box.maxX) / 2, box.maxY + 0.6, (box.minZ + box.maxZ) / 2, text, 0xFF000000 | argb);
         }
@@ -207,8 +206,7 @@ public final class F7SpotsRenderer {
         double half = size / 2.0;
         double arm = size * 1.5;
         AABB box = new AABB(x - half, y - half, z - half, x + half, y + half, z + half);
-        WorldRenderUtils.renderFilledBox(context, box, c[0], c[1], c[2], 0.25f);
-        WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 1f, 2f);
+        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.F7_SPOTS, box, c[0], c[1], c[2], 0.25f, 1f, 2f, false);
         WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x - arm, y, z), new Vec3(x + arm, y, z)), c[0], c[1], c[2], 1f, 2f);
         WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y - arm, z), new Vec3(x, y + arm, z)), c[0], c[1], c[2], 1f, 2f);
         WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(x, y, z - arm), new Vec3(x, y, z + arm)), c[0], c[1], c[2], 1f, 2f);

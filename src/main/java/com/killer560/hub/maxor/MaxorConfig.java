@@ -35,6 +35,7 @@ public final class MaxorConfig {
     private boolean activeCounter = false;
     private boolean highlight = false;
     private boolean highlightFilled = false;
+    private boolean highlightOutlined = true;
     private int highlightColor = DEFAULT_HIGHLIGHT_COLOR;
     private boolean aggroSphere = false;
     private boolean aggroTheme = true;
@@ -86,6 +87,7 @@ public final class MaxorConfig {
                 cfg.highlight = false;
             }
             cfg.highlightFilled = ConfigJson.getBool(obj, "highlightFilled", false);
+            cfg.highlightOutlined = ConfigJson.getBool(obj, "highlightOutlined", true);
             cfg.highlightColor = ConfigJson.getInt(obj, "highlightColor", DEFAULT_HIGHLIGHT_COLOR);
             cfg.aggroSphere = ConfigJson.getBool(obj, "aggroSphere", false);
             cfg.aggroTheme = ConfigJson.getBool(obj, "aggroTheme", true);
@@ -105,6 +107,7 @@ public final class MaxorConfig {
         obj.addProperty("activeCounter", activeCounter);
         obj.addProperty("highlight", highlight);
         obj.addProperty("highlightFilled", highlightFilled);
+        obj.addProperty("highlightOutlined", highlightOutlined);
         obj.addProperty("highlightColor", highlightColor);
         obj.addProperty("aggroSphere", aggroSphere);
         obj.addProperty("aggroTheme", aggroTheme);
@@ -138,6 +141,8 @@ public final class MaxorConfig {
 
     public boolean isHighlightFilled() { return highlightFilled; }
     public void setHighlightFilled(boolean v) { highlightFilled = v; }
+    public com.killer560.hub.util.BoxStyle getHighlightStyle() { return com.killer560.hub.util.BoxStyle.of(highlightFilled, highlightOutlined); }
+    public void setHighlightStyle(com.killer560.hub.util.BoxStyle s) { highlightFilled = s.fill(); highlightOutlined = s.outline(); }
 
 
     public int getHighlightColor() { return highlightColor; }

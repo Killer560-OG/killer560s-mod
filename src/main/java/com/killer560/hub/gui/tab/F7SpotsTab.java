@@ -76,6 +76,7 @@ public class F7SpotsTab extends BaseTab {
         widgets.add(colorButton(col2X, y, colW, "Waypoint Color", cfg.getWalkColor(), F7SpotsConfig.DEFAULT_WALK_COLOR,
                 argb -> cfg.setWalkColor(argb)));
         y += 22;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.F7_SPOTS, contentX, y, contentWidth);
         widgets.add(toggle(contentX, y, colW, "Waypoint Labels", cfg::isWalkLabels, cfg::setWalkLabels));
         widgets.add(toggle(col2X, y, colW, "Waypoint Distance", cfg::isWalkDistance, cfg::setWalkDistance));
         y += 22;

@@ -28,12 +28,13 @@ public final class AutoRoutesConfig {
 
     /** Node marker styles (Box / Filled box / Cylinder). */
     public enum RenderStyle {
-        BOX, FILLED, CYLINDER;
+        BOX, FILL, FILLED, CYLINDER;
 
         public String label() {
             return switch (this) {
-                case BOX -> "Box";
-                case FILLED -> "Filled box";
+                case BOX -> "Outline";
+                case FILL -> "Fill";
+                case FILLED -> "Fill + Outline";
                 case CYLINDER -> "Cylinder";
             };
         }

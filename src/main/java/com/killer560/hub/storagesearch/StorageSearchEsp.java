@@ -71,13 +71,15 @@ public final class StorageSearchEsp {
         for (int i = 0; i < snap.length; i++) {
             snap[i] = boxFor(TARGETS.get(i).pos());
         }
-        McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.fill(throughWalls),
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.STORAGE_SEARCH;
+        float fa = key.fillAlpha(0.25f);
+        if (key.drawsFill()) McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.fill(throughWalls),
                 (pose, fillBuffer) -> {
                     for (AABB box : snap) {
-                        filledBox(pose.pose(), fillBuffer, box, r, g, b, 0.25f);
+                        filledBox(pose.pose(), fillBuffer, box, r, g, b, fa);
                     }
                 });
-        McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.lines(throughWalls),
+        if (key.drawsOutline()) McRender.inCameraSpace(context, com.killer560.hub.util.EspTypes.lines(throughWalls),
                 (pose, lineBuffer) -> {
                     for (AABB box : snap) {
                         lineBox(pose, lineBuffer, box, r, g, b, 1f, 2.5f);

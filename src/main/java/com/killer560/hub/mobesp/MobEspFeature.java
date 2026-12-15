@@ -225,7 +225,7 @@ public final class MobEspFeature {
         }
 
         boolean throughWalls = cfg.isThroughWalls();
-        boolean filled = cfg.getStyle() == MobEspConfig.Style.FILLED;
+        boolean filled = cfg.getStyle() == MobEspConfig.Style.FILLED || cfg.getStyle() == MobEspConfig.Style.FILL;
         boolean glow = cfg.getStyle() == MobEspConfig.Style.GLOW;
         boolean witherGlow = cfg.getWitherHighlightStyle() == MobEspConfig.WitherStyle.GLOW;
         Vec3 eye = client.player.getEyePosition();
@@ -496,6 +496,7 @@ public final class MobEspFeature {
         FILL_WALLS.clear();
         LINE_DEPTH.clear();
         LINE_WALLS.clear();
+        boolean fillOnly = MobEspConfig.getInstance().getStyle() == MobEspConfig.Style.FILL;
         for (Map.Entry<Integer, Box> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
             if (!WorldRenderUtils.boxable(entity) || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
@@ -513,6 +514,7 @@ public final class MobEspFeature {
                 (box.throughWalls() ? FILL_WALLS : FILL_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz,
                         bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a * 0.35f);
             }
+            if (fillOnly && box.filled()) continue;
             (box.throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz,
                     bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
             if (safe && box.throughWalls() && inSight.contains(target.getKey())) {
@@ -533,6 +535,7 @@ public final class MobEspFeature {
                 (c.spec().throughWalls() ? FILL_WALLS : FILL_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
                         r, g, b, a * 0.35f);
             }
+            if (fillOnly && c.spec().filled()) continue;
             (c.spec().throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
                     r, g, b, a);
             if (safe && c.spec().throughWalls() && c.inSight()) {

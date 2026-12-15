@@ -110,6 +110,7 @@ public class ThornTab extends BaseTab {
         widgets.add(toggle(contentX, y, colW, "Stun Spot Labels", cfg::isStunSpotLabels, cfg::setStunSpotLabels));
         widgets.add(toggle(col2X, y, colW, "Class Adaptive Spots", cfg::isStunSpotsAdaptive, cfg::setStunSpotsAdaptive));
         y += 22;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.STUN_SPOTS, contentX, y, contentWidth);
         widgets.add(SettingsButtonWidget.builder(Component.literal("Add Stun Spot Here"), btn -> {
                     if (mc.player == null) {
                         return;

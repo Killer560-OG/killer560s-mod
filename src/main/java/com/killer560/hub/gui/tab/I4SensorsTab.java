@@ -46,6 +46,7 @@ public class I4SensorsTab extends BaseTab {
                     }));
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 22;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.I4_SOLVER, contentX, y, contentWidth);
 
         widgets.add(onOffButton("Show Predictions", cfg::isSolverShowPredictions, cfg::setSolverShowPredictions, cfg::save,
                 null, col2aX, y, col2W, 18));

@@ -79,6 +79,7 @@ public class TickTimersTab extends BaseTab {
         y += 22;
         widgets.add(colorButton(contentX, y, colW, "Pad Color", cfg.getCrushPadColor(), TickTimersConfig.DEFAULT_PAD_COLOR,
                 argb -> cfg.setCrushPadColor(argb)));
+        BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.CRUSH_TIMER, contentX, y + 22, contentWidth);
 
         hudTextRows(widgets, "tick_timers", "", false, contentX, contentWidth);
         return widgets;

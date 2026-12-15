@@ -81,7 +81,9 @@ public class BloodRushHelperTab extends BaseTab {
                 v -> cfg.setFillOpacity((int) Math.round(fMin + v * (fMax - fMin))), cfg::save));
         y += 22;
 
-        w.add(onOffButton("Filled Boxes", cfg::isFilled, cfg::setFilled, cfg::save, null, contentX, y, colW, 18));
+        w.add(com.killer560.hub.gui.SettingsButtonWidget.cycleEnum(
+                () -> net.minecraft.network.chat.Component.literal("Box Style: §6" + cfg.getBoxStyle().label),
+                cfg::getBoxStyle, cfg::setBoxStyle, cfg::save).bounds(contentX, y, colW, 18).build());
         int oMin = BloodRushConfig.MIN_OUTLINE;
         int oMax = BloodRushConfig.MAX_OUTLINE;
         w.add(normSlider(colB, y, colW, 18, () -> "Outline Width: " + cfg.getOutlineWidth(),

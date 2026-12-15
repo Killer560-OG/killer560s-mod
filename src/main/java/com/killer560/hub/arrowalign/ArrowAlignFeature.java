@@ -738,8 +738,8 @@ public final class ArrowAlignFeature {
             // A finished frame draws nothing. "Complete" counts clicks already in flight, so box and number disappear on the
             // same click instead of lingering until the server's entity-data update lands.
             if (highlight && needed > 0) {
-                WorldRenderUtils.renderFilledBox(context, box.inflate(0.01),
-                        highlightRgba[0], highlightRgba[1], highlightRgba[2], highlightRgba[3]);
+                com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.ARROW_ALIGN, box.inflate(0.01),
+                        highlightRgba[0], highlightRgba[1], highlightRgba[2], highlightRgba[3], 1f, 2f, false);
             }
             if (needed > 0) {
                 renderNumber(context, box.maxX + 0.02, (box.minY + box.maxY) / 2.0, (box.minZ + box.maxZ) / 2.0,

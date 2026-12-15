@@ -466,6 +466,8 @@ final class SettingTooltipsData {
         d.put("hide ghost mobs", "Hides starred mobs left behind in rooms the dungeon map shows cleared (ones a far teammate killed): not drawn, highlighted or targeted. Back the moment the server updates one.");
         d.put("wither bosses", "Cheat build: highlights the F7/M7 wither bosses through walls.");
         d.put("line width", "Thickness of the drawn lines and box outlines.");
+        d.put("box style", "How this card's boxes are drawn in the world: Outline, Fill, or Fill + Outline. Left click forward, right click back.");
+        d.put("fill opacity", "How see-through the fill of this card's boxes is, when its Box Style fills them.");
         d.put("range", "Maximum distance in blocks this feature reaches.");
         d.put("auto routes", "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.");
         d.put("start from start node only", "ON: a route only starts when you land on its start node.");
@@ -492,7 +494,7 @@ final class SettingTooltipsData {
         d.put("unsneak color", "Marker color for unsneak nodes.");
         d.put("command color", "Marker color for command nodes.");
         d.put("render style", "Cheat build: how node markers are drawn, plus line thickness and height.");
-        d.put("auto routes/style", "Box (wireframe), Filled Box, or Cylinder markers.");
+        d.put("auto routes/style", "Outline, Fill, Fill + Outline, or Cylinder markers.");
         d.put("auto routes/breaker block display", "In edit mode (/ar edit db), Highlight draws a breaker node's blocks normally and Waypoint through walls; white is standing, red broken (cheat build only).");
         d.put("auto routes/breaker block style", "Draws a breaker node's blocks in edit mode as outlines, filled boxes, or filled boxes with an outline (cheat build only).");
         d.put("thickness", "Line thickness of the node markers, 1-8.");
@@ -986,7 +988,7 @@ final class SettingTooltipsData {
         d.put("spirit bear color", "Opens a color picker for the Spirit Bear highlight.");
         d.put("spirit mob color", "Opens a color picker for the spirit mob highlight.");
         d.put("spirit bow color", "Opens a color picker for the Spirit Bow highlight.");
-        d.put("thorn esp style", "How Thorn highlights are drawn: Outline Box, Filled Box or Glow; left click cycles forward, right click back.");
+        d.put("thorn esp style", "How Thorn highlights are drawn: Outline, Fill, Fill + Outline or Glow; left click cycles forward, right click back.");
         d.put("thorn esp line width", "Outline thickness for the Thorn highlight boxes, 1-10.");
         d.put("thorn esp through walls", "Thorn highlights also show targets behind walls (cheat build only).");
         d.put("all mobs through walls", "Highlights every mob in the Thorn fight except bats, through walls, in the Spirit Mob color (cheat build only).");

@@ -198,6 +198,7 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
                     cfg.setChestEspColor(c);
                     cfg.save();
                 }));
+        BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.STORAGE_SEARCH, contentX, y + 24, contentWidth);
 
         return widgets;
     }

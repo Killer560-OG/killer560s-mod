@@ -26,7 +26,7 @@ public final class ThornConfig {
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-thorn.json");
 
     public enum Style {
-        OUTLINE("Outline Box"), FILLED("Filled Box"), GLOW("Glow");
+        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline"), GLOW("Glow");
 
         public final String label;
 

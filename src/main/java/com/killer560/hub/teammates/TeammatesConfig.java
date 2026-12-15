@@ -17,7 +17,7 @@ public final class TeammatesConfig {
 
     /** No Glow: the entity outline comes from the {@code cheatutils} WitherGlow mixins, which only ask {@code MobEspFeature}. */
     public enum Style {
-        OUTLINE("Outline Box"), FILLED("Filled Box");
+        OUTLINE("Outline"), FILL("Fill"), FILLED("Fill + Outline");
 
         public final String label;
 

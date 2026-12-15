@@ -126,6 +126,7 @@ public class ChocolateFactoryTab extends BaseTab {
             toggle(w, contentX, y, "Hide While Busy", cfg::isHideWhileBusy, cfg::setHideWhileBusy, null);
         }
         toggle(w, contentX, y, "Egglocator Tracer Line", cfg::isEggLocatorLine, cfg::setEggLocatorLine, null);
+        y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.EGG_GUESS, contentX, y[0], BTN_W);
         toggle(w, contentX, y, "Hoppity Tracker", cfg::isEggTracker, cfg::setEggTracker, null);
         opt(w, contentX, y, "Hoppity Call Warning", Opt.HOPPITY_CALL, null);
         opt(w, contentX, y, "Hoppity Shop Highlight", Opt.SHOP_HIGHLIGHT, null);
@@ -137,6 +138,7 @@ public class ChocolateFactoryTab extends BaseTab {
             y[0] += 16;
             toggle(w, contentX, y, "Egg ESP", cfg::isEggEsp, cfg::setEggEsp, null);
             toggle(w, contentX, y, "Hide Found Eggs", cfg::isEggEspHideFound, cfg::setEggEspHideFound, null);
+            y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.EGG_ESP, contentX, y[0], BTN_W);
         }
         return w;
     }

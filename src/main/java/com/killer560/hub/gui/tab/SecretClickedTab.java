@@ -33,6 +33,7 @@ public class SecretClickedTab extends BaseTab {
             y = toggle(w, contentX, y, contentWidth, "Locked Chest Sound", cfg::isSecretClickedLockedSound, cfg::setSecretClickedLockedSound);
             y = toggle(w, contentX, y, contentWidth, "Box On Every Secret", cfg::isSecretClickedTakenBox, cfg::setSecretClickedTakenBox);
             y = toggle(w, contentX, y, contentWidth, "Precise Outline", cfg::isSecretClickedPrecise, cfg::setSecretClickedPrecise);
+            y = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.SECRET_CLICKED, contentX, y, contentWidth);
         }
         y += 4;
         y = toggle(w, contentX, y, contentWidth, "Mute Chest Sounds", cfg::isMuteChestSounds, cfg::setMuteChestSounds);

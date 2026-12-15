@@ -41,7 +41,8 @@
      "Auto Simon Says: the Timer Target and the Whole device solved time now count from the start of S1 (the Goldor line, else the first start click) to the completion, so a set target no longer comes out about half a second slow, and the first timed run no longer ends early before the lag is learned.",
      "AP3 no longer repeats its Stopped message after a walk is halted at a ledge, no longer reports a failed superboom after you stop it, and the node editor no longer saves a mistyped Section done as none",
      "Profile Viewer SkyBlockPV styles: the Pets page shows the held item itself, Collections scrolls in the original order with a Minion tab, Bestiary has its level bar, category buttons and mob pages, and number keys follow the style's own tab row.",
-     "Name Changer, Player Cosmetics and a few chat features read their settings from their own folders again, so loading a profile applies them (a new blank profile had left two Name Changer rows on); settings the mod saved in the wrong folder since December 10 are kept."
+     "Name Changer, Player Cosmetics and a few chat features read their settings from their own folders again, so loading a profile applies them (a new blank profile had left two Name Changer rows on); settings the mod saved in the wrong folder since December 10 are kept.",
+     "Every box highlight in the world now has a Box Style choice (Outline, Fill or Fill + Outline) with Fill Opacity, and Mob ESP, Teammates, Thorn ESP, the puzzle solver highlights and Auto Routes gain a Fill option; Iced Mob Boxes now has a Box Style setting"
     ]
    }
   ]

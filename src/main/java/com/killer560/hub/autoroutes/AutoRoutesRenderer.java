@@ -414,6 +414,10 @@ public final class AutoRoutesRenderer {
                 m.lineStart[i] = segSlot.size;
                 m.fillStart[i] = fillSlot.size;
                 switch (style) {
+                    case FILL -> {
+                        box = filledDisplayBox(box);
+                        filledBox(fill, fillSlot, box, base + S_FILL);
+                    }
                     case FILLED -> {
                         // Drawn only: the trigger box (node.contains) and everything else about the node stay where they were.
                         box = filledDisplayBox(box);
@@ -442,7 +446,8 @@ public final class AutoRoutesRenderer {
                                 real.y + Math.max(GROUND_OFFSET, height), RING_SEGMENTS, base + S_START45);
                     } else {
                         filledBox(fill, fillSlot, box,
-                                base + (style == AutoRoutesConfig.RenderStyle.FILLED ? S_START70 : S_START45));
+                                base + (style == AutoRoutesConfig.RenderStyle.FILLED || style == AutoRoutesConfig.RenderStyle.FILL
+                                        ? S_START70 : S_START45));
                     }
                 }
                 m.lineEnd[i] = segSlot.size;

@@ -369,11 +369,7 @@ public final class BlazeSolverFeature {
             Entity blaze = blazes.get(i);
             float[] color = i < COLORS.length ? COLORS[i] : REST_COLOR;
             AABB box = blaze.getBoundingBox().inflate(0.5, 1.0, 0.5).move(0.0, -1.0, 0.0);
-            if (SolverEspConfig.getInstance().getWaypointStyle(SolverEspConfig.Solver.BLAZE) == SolverEspConfig.WaypointStyle.FULL) {
-                SolverEspRender.renderFilledBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BLAZE, Math.min(i, 3), context, box, color[0], color[1], color[2], 0.5f);
-            } else {
-                SolverEspRender.renderOutlineBox(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BLAZE, Math.min(i, 3), context, box, color[0], color[1], color[2], 1f, 2f);
-            }
+            SolverEspRender.renderStyled(SolverEspConfig.Solver.BLAZE, Math.min(i, 3), context, box, color[0], color[1], color[2], 0.5f, 1f, 2f);
 
             if (cfg.isShowLines() && previousCenter != null && i <= 3) {
                 SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.BLAZE, Math.min(i, 3), context, List.of(previousCenter, box.getCenter()),

@@ -298,8 +298,8 @@ public final class TrajectoriesFeature {
         }
         if (sim.impact() != null) {
             Vec3 loc = sim.impact();
-            WorldRenderUtils.renderOutlineBox(context, new AABB(loc.x - 0.15, loc.y - 0.15, loc.z - 0.15,
-                    loc.x + 0.15, loc.y + 0.15, loc.z + 0.15), cr, cg, cb, 1f, 2f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.TRAJECTORIES, new AABB(loc.x - 0.15, loc.y - 0.15, loc.z - 0.15,
+                    loc.x + 0.15, loc.y + 0.15, loc.z + 0.15), cr, cg, cb, 0.35f, 1f, 2f, false);
         }
     }
 

@@ -214,10 +214,17 @@ public final class Ap3Renderer {
     private static void renderNodeBox(LevelRenderContext ctx, Ap3Node node, boolean active, double height,
                                       float[] c, float alpha, float thickness) {
         AABB box = node.triggerBox(height);
-        if (active) {
-            WorldRenderUtils.renderFilledBox(ctx, box, c[0], c[1], c[2], alpha * 0.35f);
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.AP3_NODES;
+        com.killer560.hub.util.BoxStyle style = key.style();
+        if (active || style.fill()) {
+            key.submitted[0]++;
+            float fa = key.fillAlpha(alpha * 0.35f);
+            WorldRenderUtils.renderFilledBox(ctx, box, c[0], c[1], c[2], active && style.fill() ? Math.min(1f, fa * 1.6f) : fa);
         }
-        WorldRenderUtils.renderOutlineBox(ctx, box, c[0], c[1], c[2], alpha, thickness);
+        if (style.outline()) {
+            key.submitted[1]++;
+            WorldRenderUtils.renderOutlineBox(ctx, box, c[0], c[1], c[2], alpha, thickness);
+        }
     }
 
     /** Travel direction of a WALK / RUN at its REAL stored yaw (the box around it is grid-snapped; the arrow is not),

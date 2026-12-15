@@ -78,6 +78,7 @@ public class BloodCampTab extends BaseTab {
                 }
             });
             y += 22;
+            y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.BLOOD_CAMP, contentX, y, contentWidth);
 
             // A color for Blood Camp's text (the countdown on each box); white by default.
             widgets.add(SettingsButtonWidget.builder(

@@ -54,6 +54,7 @@ public class TrajectoriesTab extends BaseTab {
             }
         });
         y += 22;
+        y = BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.TRAJECTORIES, contentX, y, contentWidth);
 
         widgets.add(swatchRow(contentX, y, contentWidth, "Arc Color", cfg.effectiveColor(),
                 TrajectoriesConfig.themeColor(), c -> {

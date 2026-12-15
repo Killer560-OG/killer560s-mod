@@ -31,7 +31,7 @@ public class WitherDragonsTab extends BaseTab {
         header(w, contentX, y, contentWidth, "Wither Dragons");
         master(w, contentX, y, contentWidth, "Wither Dragons", cfg::isEnabled, cfg::setEnabled, cfg, requestRebuild);
 
-        if (cfg.isEnabled()) {
+        if (cfg.isEnabled() || isSearchScan()) {
             toggle(w, contentX, y[0], half, "Spawn Timers", cfg::isDragonTimer, cfg::setDragonTimer, cfg);
             w.add(SettingsButtonWidget.cycling(cycleLabel("Timer Style", cfg.getTimerStyle().label), (btn, dir) -> {
                         cfg.setTimerStyle(dir > 0 ? cfg.getTimerStyle().next() : cfg.getTimerStyle().previous());
@@ -43,6 +43,7 @@ public class WitherDragonsTab extends BaseTab {
             toggle(w, contentX, y[0], half, "Timer Symbol", cfg::isTimerSymbol, cfg::setTimerSymbol, cfg);
             toggle(w, colB, y[0], half, "Dragon Boxes", cfg::isDragonBoxes, cfg::setDragonBoxes, cfg);
             y[0] += 22;
+            y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.WITHER_DRAGONS, contentX, y[0], contentWidth);
 
             toggle(w, contentX, y[0], half, "Target Tracer", cfg::isDragonTracer, cfg::setDragonTracer, cfg);
             toggle(w, colB, y[0], half, "Dragon Health", cfg::isDragonHealth, cfg::setDragonHealth, cfg);

@@ -389,8 +389,7 @@ public final class KingRelicsFeature {
         float[] c = WorldRenderUtils.argbToFloats(relic.argb);
         BlockPos p = relic.cauldronPos;
         AABB block = new AABB(p);
-        WorldRenderUtils.renderFilledBox(context, block, c[0], c[1], c[2], 0.35f);
-        WorldRenderUtils.renderOutlineBox(context, block.inflate(0.002), c[0], c[1], c[2], 1f, 3f);
+        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.KING_RELICS, block.inflate(0.002), c[0], c[1], c[2], 0.35f, 1f, 3f, false);
         // A tall beam over the cauldron so it's findable from across the room.
         AABB beam = new AABB(p.getX() + 0.35, p.getY() + 1, p.getZ() + 0.35, p.getX() + 0.65, p.getY() + 40, p.getZ() + 0.65);
         WorldRenderUtils.renderFilledBox(context, beam, c[0], c[1], c[2], 0.25f);

@@ -1,0 +1,67 @@
+# Every world box draw site and the setting that picks its style (tools/box-style-check.py).
+# Shared rows: util/BoxStyles keys, shown by gui/tab/BoxStyleRows on the owner card.
+ap3/Ap3Renderer.java style BoxStyles.AP3_NODES
+arrowalign/ArrowAlignFeature.java style BoxStyles.ARROW_ALIGN
+autoroutes/AutoRoutesRenderer.java style RenderStyle.FILL
+blink/BlinkRender.java style BoxStyles.BLINK
+bloodcamp/BloodCampFeature.java style BoxStyles.BLOOD_CAMP
+bloodrush/BloodRushHelperFeature.java style getBoxStyle()
+chocolatefactory/egg/EggEsp.java style BoxStyles.EGG_ESP
+chocolatefactory/egg/LocatorGuessRenderer.java style BoxStyles.EGG_GUESS
+dungeonalerts/SecretClicked.java style BoxStyles.SECRET_CLICKED
+dungeonalerts/SpringBootsOverlay.java style Style.FILLED
+dungeonalerts/WitherKingAlerts.java style BoxStyles.WITHER_KING
+dungeonextras/BreakerAuraFeature.java style getBreakerAuraStyle()
+dungeonqol/IcedMobsFeature.java style BoxStyles.ICED_MOBS
+endernodes/EnderNodes.java style style != 0
+etherwarp/EtherwarpWaypointsRenderer.java style Style.FILLED
+etherwarpoverlay/EtherwarpOverlayFeature.java style getStyle()
+f7spots/F7SpotsRenderer.java style BoxStyles.F7_SPOTS
+i4sensors/I4SolverFeature.java style BoxStyles.I4_SOLVER
+maxor/MaxorCrystalsRenderer.java style getHighlightStyle()
+mobesp/MobEspFeature.java style fillOnly
+mobesp/EspRenderer.java via mobesp/MobEspFeature.java
+p3nav/P3NavRenderer.java style P3NavConfig.Style
+pathfinding/PathWorldRenderer.java style BoxStyles.PATHFINDING
+puzzlesolvers/IcePathSolverFeature.java style getHitboxStyle()
+puzzlesolvers/SolverEspRender.java style renderStyled
+routes/WaypointRoutesFeature.java style BoxStyles.WAYPOINT_ROUTES
+scorecalc/ScoreWarnings.java style BoxStyles.SCORE_WARNINGS
+secretwaypoints/SecretWaypointsRenderer.java style SecretWaypointsConfig.Style
+simonsays/SimonSaysFeature.java style FILLED_OUTLINE
+storagesearch/StorageSearchEsp.java style BoxStyles.STORAGE_SEARCH
+teammates/TeammatesFeature.java style outlined
+teammates/TeammatesEspRenderer.java via teammates/TeammatesFeature.java
+thorn/StunSpotWaypoints.java style BoxStyles.STUN_SPOTS
+thorn/ThornEspRenderer.java via thorn/ThornEspFeature.java ThornConfig.Style.FILL
+ticktimers/CrushTimer.java style BoxStyles.CRUSH_TIMER
+trajectories/TrajectoriesFeature.java style BoxStyles.TRAJECTORIES
+witherdoors/WitherDoorsRenderer.java style style.fills()
+witherdragons/KingRelicsFeature.java style BoxStyles.KING_RELICS
+witherdragons/WitherDragonsFeature.java style BoxStyles.WITHER_DRAGONS
+# Not boxes: lines, beams and cosmetic shapes.
+doorkeys/DoorKeysFeature.java exempt a ring of lines around the door key range, not a box
+dungeonextras/MageBeamFeature.java exempt the mage beam's shell along its path, not a box
+trail/RibbonTrail.java exempt a cosmetic ribbon behind the player, not a box
+trail/SquareTrail.java exempt a cosmetic trail of squares behind the player, not a box
+util/EspDepthTestHook.java exempt test hook (docs/TESTING-HOOKS.md); its styled:<key> family draws a key's live style
+# Remove for 2.0: off in every build, so their rows are added when they come back (WORKQUEUE outline-sweep-mining-1214).
+foraging/BeeheemothHighlight.java exempt Remove for 2.0 (Foraging), not in any build
+foraging/InvisibugHighlight.java exempt Remove for 2.0 (Foraging), not in any build
+foraging/SweepOverlay.java exempt Remove for 2.0 (Foraging), not in any build
+foraging/TreeRegen.java exempt Remove for 2.0 (Foraging), not in any build
+mineshaft/Mineshaft.java exempt Remove for 2.0 (Mining), not in any build
+mining/compass/WishingCompassSolver.java exempt Remove for 2.0 (Mining), not in any build
+mining/ghosts/GhostEspFeature.java exempt Remove for 2.0 (Mining), not in any build
+mining/metaldetector/MetalDetectorFeature.java exempt Remove for 2.0 (Mining), not in any build
+mining/puzzler/PuzzlerSolver.java exempt Remove for 2.0 (Mining), not in any build
+mining/scanner/StructureScannerFeature.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/CommissionMobs.java style getCommissionMobStyle()
+miningqol/CommissionRoute.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/CrystalHollowsWalls.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/GoldenGoblin.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/MiningHighlights.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/PickobulusEstimate.java exempt Remove for 2.0 (Mining), not in any build
+miningqol/PowderGhast.java exempt Remove for 2.0 (Mining), not in any build
+powdermining/LockpickHelper.java exempt Remove for 2.0 (Mining), not in any build
+powdermining/TreasureChests.java exempt Remove for 2.0 (Mining), not in any build

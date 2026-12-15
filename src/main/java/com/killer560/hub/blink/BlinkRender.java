@@ -33,8 +33,7 @@ final class BlinkRender {
                 Vec3 land = BlinkCharge.landingEstimate();
                 if (land != null) {
                     AABB box = new AABB(land.x - 0.3, land.y, land.z - 0.3, land.x + 0.3, land.y + 1.8, land.z + 0.3);
-                    WorldRenderUtils.renderFilledBox(context, box, 0.2f, 1f, 0.3f, 0.18f);
-                    WorldRenderUtils.renderOutlineBox(context, box, 0.25f, 1f, 0.35f, 0.9f, 2f);
+                    com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.BLINK, box, 0.25f, 1f, 0.35f, 0.18f, 0.9f, 2f, false);
                     BlinkFeature.landingFrames++;
                 }
             }
@@ -47,8 +46,7 @@ final class BlinkRender {
                 return;
             }
             AABB box = new AABB(p.x - 0.3, p.y, p.z - 0.3, p.x + 0.3, p.y + 1.8, p.z + 0.3);
-            WorldRenderUtils.renderFilledBox(context, box, 1f, 0.2f, 0.2f, 0.18f);
-            WorldRenderUtils.renderOutlineBox(context, box, 1f, 0.25f, 0.25f, 0.9f, 2f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.BLINK, box, 1f, 0.25f, 0.25f, 0.18f, 0.9f, 2f, false);
             BlinkFeature.boxFrames++;
             BlinkFeature.boxSkip = "drawn";
         } catch (RuntimeException e) {

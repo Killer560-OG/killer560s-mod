@@ -70,7 +70,7 @@ public final class PathWorldRenderer {
                 : new AABB(Math.floor(t.x) - 0.1, Math.floor(t.y) - 0.1, Math.floor(t.z) - 0.1,
                 Math.floor(t.x) + 1.1, Math.floor(t.y) + 1.1, Math.floor(t.z) + 1.1);
         if (stand != null) t = stand;
-        WorldRenderUtils.renderOutlineBox(context, box, tc[0], tc[1], tc[2], 1f, thickness);
+        com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.PATHFINDING, box, tc[0], tc[1], tc[2], 0.35f, 1f, thickness, false);
         WorldRenderUtils.renderLineStrip(context, List.of(new Vec3(t.x, t.y, t.z), new Vec3(t.x, t.y + 25, t.z)),
                 tc[0], tc[1], tc[2], 0.5f, thickness);
         if (cfg.isShowTargetLabel()) {
@@ -94,7 +94,7 @@ public final class PathWorldRenderer {
             Vec3 stand = FairySoulsFeature.standCentre(soul.x, soul.y, soul.z);
             AABB box = stand == null ? new AABB(soul.x, soul.y, soul.z, soul.x + 1, soul.y + 1, soul.z + 1)
                     : new AABB(stand.x - 0.3, stand.y - 0.3, stand.z - 0.3, stand.x + 0.3, stand.y + 0.3, stand.z + 0.3);
-            WorldRenderUtils.renderOutlineBox(context, box, c[0], c[1], c[2], 0.75f, 2f);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.PATHFINDING, box, c[0], c[1], c[2], 0.35f, 0.75f, 2f, false);
         }
     }
 

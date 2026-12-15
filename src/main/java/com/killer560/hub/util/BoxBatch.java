@@ -60,6 +60,7 @@ public final class BoxBatch {
         float[] d = new float[16 * STRIDE];
         int n;
         float width;
+        float alphaScale = 1f;
         boolean outline;
         /** Callbacks still to come: a through-walls type draws twice (color, then depth). */
         int passes;
@@ -67,7 +68,7 @@ public final class BoxBatch {
         @Override
         public void draw(PoseStack.Pose pose, VertexConsumer buf) {
             if (passes == 0) return;
-            if (outline) emitOutlines(pose, buf, d, n, width); else emitFilled(pose, buf, d, n);
+            if (outline) emitOutlines(pose, buf, d, n, width); else emitFilled(pose, buf, d, n, alphaScale);
             if (--passes != 0) return;
             synchronized (POOL) {
                 if (POOL.size() < POOL_MAX) POOL.push(this);
@@ -75,7 +76,7 @@ public final class BoxBatch {
         }
     }
 
-    private void submit(LevelRenderContext context, RenderType type, boolean outline, float width) {
+    private void submit(LevelRenderContext context, RenderType type, boolean outline, float width, float alphaScale) {
         Snap s;
         synchronized (POOL) {
             s = POOL.poll();
@@ -86,6 +87,7 @@ public final class BoxBatch {
         System.arraycopy(data, 0, s.d, 0, len);
         s.n = count;
         s.width = width;
+        s.alphaScale = alphaScale;
         s.outline = outline;
         s.passes = McRender.passes(type);
         McRender.inCameraSpace(context, type, s);
@@ -93,12 +95,17 @@ public final class BoxBatch {
 
     /** Every box filled, in one call. */
     public void drawFilled(LevelRenderContext context, RenderType type) {
-        if (count != 0) submit(context, type, false, 0f);
+        drawFilled(context, type, 1f);
+    }
+
+    /** Every box filled, each box's alpha times {@code alphaScale}. */
+    public void drawFilled(LevelRenderContext context, RenderType type, float alphaScale) {
+        if (count != 0) submit(context, type, false, 0f, alphaScale);
     }
 
     /** Every box outlined, {@code width} wide, in one call. */
     public void drawOutlines(LevelRenderContext context, RenderType type, float width) {
-        if (count != 0) submit(context, type, true, width);
+        if (count != 0) submit(context, type, true, width, 1f);
     }
 
     /** Every box to the Stream Safe overlay instead of the game's frame ({@link StreamSafeOverlay#begin} first): its
@@ -114,12 +121,12 @@ public final class BoxBatch {
     }
 
     /** The six faces, WorldRenderUtils.addChainedFilledBoxVertices' corner order. */
-    private static void emitFilled(PoseStack.Pose pose, VertexConsumer buf, float[] d, int n) {
+    private static void emitFilled(PoseStack.Pose pose, VertexConsumer buf, float[] d, int n, float scale) {
         Matrix4f m = pose.pose();
         for (int i = 0; i < n; i++) {
             int o = i * STRIDE;
             float x0 = d[o], y0 = d[o + 1], z0 = d[o + 2], x1 = d[o + 3], y1 = d[o + 4], z1 = d[o + 5];
-            float r = d[o + 6], g = d[o + 7], b = d[o + 8], a = d[o + 9];
+            float r = d[o + 6], g = d[o + 7], b = d[o + 8], a = Math.min(1f, d[o + 9] * scale);
             buf.addVertex(m, x0, y0, z0).setColor(r, g, b, a);
             buf.addVertex(m, x0, y0, z1).setColor(r, g, b, a);
             buf.addVertex(m, x0, y1, z1).setColor(r, g, b, a);

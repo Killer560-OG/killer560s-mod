@@ -478,7 +478,7 @@ public final class WitherDragonsFeature {
             }
             if (cfg.isDragonBoxes() && d.state != WitherDragon.State.DEAD) {
                 float[] c = WorldRenderUtils.argbToFloats(d.argb);
-                WorldRenderUtils.renderOutlineBox(context, d.box, c[0], c[1], c[2], 1f, 2f);
+                com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.WITHER_DRAGONS, d.box, c[0], c[1], c[2], 0.35f, 1f, 2f, false);
                 box = true;
             }
         }

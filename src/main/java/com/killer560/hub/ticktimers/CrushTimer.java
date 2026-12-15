@@ -25,10 +25,11 @@ public final class CrushTimer {
         if (currentPhase() != Floor7Tracker.Phase.P2) return;
         TickTimersConfig cfg = TickTimersConfig.getInstance();
         float[] c = WorldRenderUtils.argbToFloats(cfg.getCrushPadColor());
-        WorldRenderUtils.renderOutlineBox(context, PURPLE_PAD, c[0], c[1], c[2], 1f, 2f);
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.CRUSH_TIMER;
+        com.killer560.hub.util.StyledBoxes.box(context, key, PURPLE_PAD, c[0], c[1], c[2], 0.35f, 1f, 2f, false);
         if (!cfg.isCrushAllPads()) return;
-        WorldRenderUtils.renderOutlineBox(context, GREEN_PAD, c[0], c[1], c[2], 0.7f, 2f);
-        WorldRenderUtils.renderOutlineBox(context, YELLOW_PAD, c[0], c[1], c[2], 0.7f, 2f);
+        com.killer560.hub.util.StyledBoxes.box(context, key, GREEN_PAD, c[0], c[1], c[2], 0.25f, 0.7f, 2f, false);
+        com.killer560.hub.util.StyledBoxes.box(context, key, YELLOW_PAD, c[0], c[1], c[2], 0.25f, 0.7f, 2f, false);
     }
 
     /** Chat-driven phase first, falling back to the y-level phase. */

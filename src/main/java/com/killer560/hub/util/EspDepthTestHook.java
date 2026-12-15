@@ -9,7 +9,8 @@ import net.minecraft.world.phys.Vec3;
  * Test hook (docs/TESTING-HOOKS.md): draws one green test shape through one of the shared highlight helper families, from
  * COLLECT_SUBMITS, so a pixel test can put water behind / around / in front of it (testkit 1103-esp-depth-*). Null does
  * nothing. Families: thru-fill, depth-fill, block-fill (BoxBatch, the mining highlights' path), waypoint-fill (Secret
- * Waypoints' own types; waypoint-depth its depth-tested one), thru-outline, depth-outline, thru-line, depth-line.
+ * Waypoints' own types; waypoint-depth its depth-tested one), thru-outline, depth-outline, thru-line, depth-line, and
+ * styled:<BoxStyles key id> (StyledBoxes in that key's live style).
  */
 public final class EspDepthTestHook {
 
@@ -60,6 +61,8 @@ public final class EspDepthTestHook {
                         f.startsWith("thru"));
             }
             default -> {
+                BoxStyles.Key k = f.startsWith("styled:") ? BoxStyles.byId(f.substring(7)) : null;
+                if (k != null) StyledBoxes.box(ctx, k, b, 0f, 1f, 0f, 0.35f, 1f, 2f, false);
             }
         }
     }

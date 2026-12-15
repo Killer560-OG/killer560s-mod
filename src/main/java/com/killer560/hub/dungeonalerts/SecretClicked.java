@@ -124,8 +124,10 @@ public final class SecretClicked {
             any = true;
             float[] c = b.locked ? RED : GOLD;
             BlockPos exact = precise ? BlockPos.containing(b.aabb.minX, b.aabb.minY, b.aabb.minZ) : null;
-            BlockOutline.renderFill(context, exact, b.aabb, c[0], c[1], c[2], c[3] * 0.35f);
-            BlockOutline.renderLines(context, exact, b.aabb, c[0], c[1], c[2], c[3], 2f);
+            if (com.killer560.hub.util.BoxStyles.SECRET_CLICKED.drawsFill()) {
+                BlockOutline.renderFill(context, exact, b.aabb, c[0], c[1], c[2], com.killer560.hub.util.BoxStyles.SECRET_CLICKED.fillAlpha(c[3] * 0.35f));
+            }
+            if (com.killer560.hub.util.BoxStyles.SECRET_CLICKED.drawsOutline()) BlockOutline.renderLines(context, exact, b.aabb, c[0], c[1], c[2], c[3], 2f);
         }
         if (any) {
             boxesDrawnFrames++;

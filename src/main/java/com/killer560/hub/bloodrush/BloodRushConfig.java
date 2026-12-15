@@ -41,6 +41,7 @@ public final class BloodRushConfig {
     private int unseenColor = DEFAULT_UNSEEN_COLOR;
     private int fillOpacity = DEFAULT_FILL;
     private boolean filled = true;
+    private boolean outlined = true;
     private int outlineWidth = DEFAULT_OUTLINE;
     private boolean throughWalls = false;
     private boolean wholePath = false;
@@ -78,6 +79,7 @@ public final class BloodRushConfig {
             .add("showOthers", true, c -> c.showOthers, (c, v) -> c.showOthers = v)
             .add("allRooms", false, c -> c.allRooms, (c, v) -> c.allRooms = v)
             .add("filled", true, c -> c.filled, (c, v) -> c.filled = v)
+            .add("outlined", true, c -> c.outlined, (c, v) -> c.outlined = v)
             .add("throughWalls", false, c -> c.throughWalls, (c, v) -> c.throughWalls = v)
             .add("wholePath", false, c -> c.wholePath, (c, v) -> c.wholePath = v)
             .add("hideSecrets", false, c -> c.hideSecrets, (c, v) -> c.hideSecrets = v)
@@ -203,6 +205,15 @@ public final class BloodRushConfig {
 
     public void setFilled(boolean v) {
         filled = v;
+    }
+
+    public com.killer560.hub.util.BoxStyle getBoxStyle() {
+        return com.killer560.hub.util.BoxStyle.of(filled, outlined);
+    }
+
+    public void setBoxStyle(com.killer560.hub.util.BoxStyle s) {
+        filled = s.fill();
+        outlined = s.outline();
     }
 
     /** The box outline width, {@link #MIN_OUTLINE}-{@link #MAX_OUTLINE}. */
