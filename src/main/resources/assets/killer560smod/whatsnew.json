@@ -33,7 +33,8 @@
      "Profile Viewer SkyBlockPV styles: the Pets page lists pets by rarity then level and its Info box shows Progress Next and Progress Max, and the status box under the player is a live button that retries on a click.",
      "How Lucky Are You: the Hide Old Mob Kills option is gone; every tracked mob kill always shows.",
      "Sharp Shooter (i4): the I4 Solved popup now stays on screen (the server's own completion title was wiping it the moment it appeared), is on by default, and also shows for a teammate who finishes i4 out of sight during section 4",
-     "Menu highlights now follow your menu theme's color like Salvage Helper: Party Finder's joinable parties, Croesus's unclaimed runs and key chest, Order Helper's filled orders, the loadout you have on and the Slot Binds border. A color you picked yourself stays. Party Finder, Croesus, Order Helper and Loadout highlights are steady again, with no pulsing."
+     "Menu highlights now follow your menu theme's color like Salvage Helper: Party Finder's joinable parties, Croesus's unclaimed runs and key chest, Order Helper's filled orders, the loadout you have on and the Slot Binds border. A color you picked yourself stays. Party Finder, Croesus, Order Helper and Loadout highlights are steady again, with no pulsing.",
+     "Auto SS: Auto Start now presses the start button when Goldor's line came before you reached the Simon Says device (the first S1 after starting the game was never started); it does not press when a teammate's attempt is already running."
     ]
    }
   ]

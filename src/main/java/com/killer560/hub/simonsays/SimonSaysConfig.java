@@ -294,7 +294,7 @@ public final class SimonSaysConfig {
      *  macro, same pattern as Auto Terminals. */
     public boolean isAutoSimonSaysEnabled() { return autoSimonSaysEnabled; }
 
-    public void setAutoSimonSaysEnabled(boolean v) { this.autoSimonSaysEnabled = v; }
+    public void setAutoSimonSaysEnabled(boolean v) { this.autoSimonSaysEnabled = v; com.killer560.hub.util.FeatureBits.changed(); }
 
     public boolean isTriggerBotEnabled() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoSimonSaysEnabled && triggerBotEnabled
@@ -305,7 +305,7 @@ public final class SimonSaysConfig {
 
     public void setTriggerBotDelayMs(int ms) { this.triggerBotDelayMs = Math.max(0, Math.min(MAX_TRIGGER_BOT_DELAY_MS, ms)); }
 
-    public void setTriggerBotEnabled(boolean triggerBotEnabled) { this.triggerBotEnabled = triggerBotEnabled; }
+    public void setTriggerBotEnabled(boolean triggerBotEnabled) { this.triggerBotEnabled = triggerBotEnabled; com.killer560.hub.util.FeatureBits.changed(); }
 
     /** Gated on {@link com.killer560.hub.BuildVariant#CHEAT_FEATURES_ENABLED} - full no-rotate
      *  auto-clicking through the whole sequence, a real macro. */
@@ -314,7 +314,7 @@ public final class SimonSaysConfig {
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    public void setAutoSolveEnabled(boolean autoSolveEnabled) { this.autoSolveEnabled = autoSolveEnabled; }
+    public void setAutoSolveEnabled(boolean autoSolveEnabled) { this.autoSolveEnabled = autoSolveEnabled; com.killer560.hub.util.FeatureBits.changed(); }
 
     public boolean isAutoSolveRotate() { return autoSolveRotate; }
 
@@ -367,7 +367,7 @@ public final class SimonSaysConfig {
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 
-    public void setAutoStartEnabled(boolean autoStartEnabled) { this.autoStartEnabled = autoStartEnabled; }
+    public void setAutoStartEnabled(boolean autoStartEnabled) { this.autoStartEnabled = autoStartEnabled; com.killer560.hub.util.FeatureBits.changed(); }
 
     public int getAutoStartClicks() { return autoStartClicks; }
 

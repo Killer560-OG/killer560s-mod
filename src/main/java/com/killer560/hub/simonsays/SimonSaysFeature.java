@@ -114,6 +114,11 @@ public final class SimonSaysFeature {
     private static boolean autoStartRunning = false;
     // True while the burst is a RESTART (Auto Restart SS / Restart Key) rather than the Goldor-line trigger: runs with Auto Start off and waits for interact range.
     private static boolean autoStartIsRestart = false;
+    // When and in which world Goldor's line began the burst: a burst that waited for him to walk up is dropped in another world, or when the device already runs (a lantern lit or buttons up).
+    private static long autoStartBegunAtMs = 0L;
+    private static int autoStartLevelId = 0;
+    private static int autoStartRunsSeenTicks = 0;
+    private static final long AUTO_START_FRESH_MS = 3000L;
     // Device-break detection: after a lit lantern, this many consecutive ticks with no lantern lit and all 16 buttons gone mean the device broke (long enough that a slow reveal handoff never false-triggers).
     private static final int BREAK_CONFIRM_TICKS = 30;
     // Any player's "completed a device!" line (no rank prefix; no chat prefix can fake the name group).
@@ -923,7 +928,16 @@ public final class SimonSaysFeature {
             if (cfg.isDiagnosticLoggingEnabled()) {
                 LOGGER.info("[SimonSays] Grid reset detected ({} air blocks).", airCount);
             }
+            // The grid is first read (blank) on walking up: that must not end a burst Goldor's line already began.
+            boolean burst = autoStartRunning, burstRestart = autoStartIsRestart;
+            int burstSent = autoStartClicksSent, burstWait = autoStartTicksUntilNextClick;
             resetSolveState();
+            if (burst) {
+                autoStartRunning = true;
+                autoStartIsRestart = burstRestart;
+                autoStartClicksSent = burstSent;
+                autoStartTicksUntilNextClick = burstWait;
+            }
             staleLit = 0;
             for (int i = 0; i < 16; i++) {
                 if ((litMask & 1 << i) != 0 && gridTick - litTick[i] >= 3) {
@@ -1197,28 +1211,29 @@ public final class SimonSaysFeature {
         }
     }
 
+    private static boolean anyLanternLit(Minecraft client) {
+        for (BlockPos lantern : GRID_LANTERNS) {
+            if (client.level.getBlockState(lantern).is(Blocks.SEA_LANTERN)) return true; // an unloaded grid is not a lit one
+        }
+        return false;
+    }
+
+    private static boolean allButtonsGone(Minecraft client) {
+        for (BlockPos button : GRID_BUTTONS) {
+            if (!client.level.getBlockState(button).isAir()) return false;
+        }
+        return true;
+    }
+
     /** "SS broke" detection - see {@link #BREAK_CONFIRM_TICKS}. Restarts it when Auto Restart SS is on. */
     private static void tickBreakDetection(Minecraft client, SimonSaysConfig cfg) {
-        boolean anyLanternLit = false;
-        for (BlockPos lantern : GRID_LANTERNS) {
-            if (client.level.getBlockState(lantern).is(Blocks.SEA_LANTERN)) { // an unloaded grid is not a lit one
-                anyLanternLit = true;
-                break;
-            }
-        }
-        if (anyLanternLit) {
+        if (anyLanternLit(client)) {
             breakArmed = !doneByOthers;
             blankGridTicks = 0;
             return;
         }
         doneByOthers = false; // the finished device went blank; the next attempt arms normally
-        boolean allButtonsGone = true;
-        for (BlockPos button : GRID_BUTTONS) {
-            if (!client.level.getBlockState(button).isAir()) {
-                allButtonsGone = false;
-                break;
-            }
-        }
+        boolean allButtonsGone = allButtonsGone(client);
         // A blank grid while a round-4 verdict is pending is the device possibly having ENDED (4-round layout),
         // not a break - tickRoundVerdict settles it first.
         if (!breakArmed || autoStartRunning || !allButtonsGone || roundVerdictPending) {
@@ -1269,6 +1284,19 @@ public final class SimonSaysFeature {
             // Wakes idle once this device's skip burst finishes (grid-center look until a real light exists); no-op if not suppressed.
             idleSuppressedAfterCompletion = false;
             return;
+        }
+        // A line burst that waited for him to arrive: never in another world, and never onto a device someone already started (a start press resets it).
+        if (autoStartClicksSent == 0 && !autoStartIsRestart) {
+            boolean otherWorld = System.identityHashCode(client.level) != autoStartLevelId;
+            boolean runs = System.currentTimeMillis() - autoStartBegunAtMs > AUTO_START_FRESH_MS
+                    && (anyLanternLit(client) || !allButtonsGone(client));
+            // One or two such ticks can be a chunk still arriving: hold the press, drop only on the third.
+            if (otherWorld || runs && ++autoStartRunsSeenTicks >= 3) {
+                LOGGER.info("[SimonSays] Auto Start dropped: Goldor's line is stale (another world, or the device already runs).");
+                autoStartRunning = false;
+                return;
+            }
+            if (runs) return;
         }
         // The countdown starts only within interact range (not the 30-block tracking zone), or the first click waits on a large turn; this also lets idle-look pre-aim on the walk up.
         if (rotateActive(cfg) || autoStartIsRestart) {
@@ -1344,6 +1372,9 @@ public final class SimonSaysFeature {
         autoStartTicksUntilNextClick = cfg.getAutoStartClickDelayTicks() + Math.max(0, extraInitialTicks);
         autoStartRunning = true;
         autoStartIsRestart = restartReason != null;
+        autoStartBegunAtMs = System.currentTimeMillis();
+        autoStartLevelId = System.identityHashCode(Minecraft.getInstance().level);
+        autoStartRunsSeenTicks = 0;
         breakArmed = false;
         blankGridTicks = 0;
     }
