@@ -21,6 +21,12 @@ public class StreamerModeTab extends BaseTab {
         return true;
     }
 
+    /** While on, this card is hidden with the other cheat cards, so the option can only be picked while off. */
+    @Override
+    public boolean liveWhileOff() {
+        return true;
+    }
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();

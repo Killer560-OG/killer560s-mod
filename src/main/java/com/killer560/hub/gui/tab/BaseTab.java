@@ -182,6 +182,12 @@ public abstract class BaseTab {
         return false;
     }
 
+    /** True for a card whose rows are set while its switch is off (the switch is a live state that something else turns
+     *  on): the drawer then shows no OFF banner and does not dim them. */
+    public boolean liveWhileOff() {
+        return false;
+    }
+
     /** The card's master on/off among the widgets just built, or null for none. The default takes the first control when it
      *  is an ON/OFF button, else one labeled with the tab's name or "Enabled". Override where that picks wrong. */
     public com.killer560.hub.gui.SettingsButtonWidget masterToggle(List<AbstractWidget> built) {

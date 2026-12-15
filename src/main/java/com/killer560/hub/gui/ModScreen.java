@@ -964,7 +964,7 @@ public class ModScreen extends Screen {
                     dropped = parts.get(0);
                     dropRow(widgets, dropped);
                 }
-                if (!drawerMaster.isOn()) {
+                if (!drawerMaster.isOn() && !tab.liveWhileOff()) {
                     dimmed = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
                     for (AbstractWidget w : built) {
                         if (!parts.contains(w)) {

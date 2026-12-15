@@ -36,6 +36,12 @@ public class AutoClearTab extends BaseTab {
         return true;
     }
 
+    /** The switch is a run that is never saved and that Auto Enable starts, so every row is set while it is off. */
+    @Override
+    public boolean liveWhileOff() {
+        return true;
+    }
+
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> w = new ArrayList<>();
