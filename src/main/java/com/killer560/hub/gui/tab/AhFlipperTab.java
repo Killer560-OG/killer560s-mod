@@ -1,7 +1,9 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.ahflip.AhFlipConfig;
+import com.killer560.hub.ahflip.AhFlipMacro;
 import com.killer560.hub.gui.SettingsButtonWidget;
+import com.killer560.hub.util.KeyUtil;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
@@ -9,10 +11,30 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** AH Flipper settings (cheat build): the buying macro, and Auto Relist, each with its own switch. */
-public class AhFlipperTab extends BaseTab {
+public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
+
+    private boolean capturing;
 
     public AhFlipperTab() {
         super("AH Flipper");
+    }
+
+    @Override
+    public boolean isListeningForKey() {
+        return capturing;
+    }
+
+    @Override
+    public void cancelKeyCapture() {
+        capturing = false;
+    }
+
+    @Override
+    public void onKeyCaptured(int keyCode) {
+        AhFlipConfig cfg = AhFlipConfig.getInstance();
+        cfg.setStartKeyCode(keyCode == com.killer560.hub.util.Keys.ESCAPE ? KeyUtil.NONE : keyCode);
+        capturing = false;
+        cfg.save();
     }
 
     @Override
@@ -37,6 +59,18 @@ public class AhFlipperTab extends BaseTab {
                 contentX, y, contentWidth, 20));
         y += 26;
         if (cfg.isFlipperEnabledRaw() || isSearchScan()) {
+            // The switch only arms the macro: it buys from Start until Stop.
+            int half = (contentWidth - 8) / 2;
+            w.add(SettingsButtonWidget.builder(Component.literal(AhFlipMacro.isRunning() ? "Stop" : "Start"), btn -> {
+                AhFlipMacro.toggle();
+                btn.setMessage(Component.literal(AhFlipMacro.isRunning() ? "Stop" : "Start"));
+            }).bounds(contentX, y, half, 18).build());
+            w.add(SettingsButtonWidget.builder(Component.literal(capturing ? "Press any key..."
+                    : "Start Key: " + KeyUtil.bindDisplayName(cfg.getStartKeyCode())), btn -> {
+                capturing = true;
+                btn.setMessage(Component.literal("Press any key..."));
+            }).bounds(contentX + half + 8, y, contentWidth - half - 8, 18).build());
+            y += 22;
             SettingsButtonWidget note = SettingsButtonWidget.builder(Component.literal("§7Profit and price filters: AH Advisor"),
                     btn -> {
                     }).bounds(contentX, y, contentWidth, 16).build();

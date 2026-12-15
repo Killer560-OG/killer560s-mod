@@ -52,6 +52,7 @@ public final class AhFlipConfig {
     private long maxBuyPrice = 0L;
     private int minListings = 3;
     private int macroMaxBuys = 3;
+    private int startKeyCode = com.killer560.hub.util.KeyUtil.NONE;
     /** Cheat build: claim sold/expired/bought auctions and relist (AhRelistMacro). Off by default. */
     private boolean autoRelist = false;
 
@@ -85,6 +86,7 @@ public final class AhFlipConfig {
             cfg.minListings = clamp(ConfigJson.getInt(o, "minListings", cfg.minListings), 1, 1000);
             cfg.macroMaxBuys = clamp(ConfigJson.getInt(o, "macroMaxBuys", cfg.macroMaxBuys), 0, MAX_BUYS);
             cfg.autoRelist = ConfigJson.getBool(o, "autoRelist", cfg.autoRelist);
+            cfg.setStartKeyCode(ConfigJson.getInt(o, "startKeyCode", cfg.startKeyCode));
         }
         instance = cfg;
         if (o != null && !o.has("advisorEnabled")) {
@@ -124,6 +126,7 @@ public final class AhFlipConfig {
         o.addProperty("minListings", minListings);
         o.addProperty("macroMaxBuys", macroMaxBuys);
         o.addProperty("autoRelist", autoRelist);
+        o.addProperty("startKeyCode", startKeyCode);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -304,6 +307,14 @@ public final class AhFlipConfig {
 
     public void stepMinListings(int dir) {
         minListings = stepInt(MIN_LISTINGS_STEPS, minListings, dir);
+    }
+
+    public int getStartKeyCode() {
+        return startKeyCode;
+    }
+
+    public void setStartKeyCode(int code) {
+        this.startKeyCode = com.killer560.hub.util.KeyUtil.sanitizeBind(code);
     }
 
     public int getMacroMaxBuys() {

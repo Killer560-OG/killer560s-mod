@@ -29,13 +29,13 @@ import java.util.regex.Pattern;
  * "Confirm Purchase" (names matches them; the slots are found by name, never by number), and it waits for Hypixel's
  * "You purchased NAME for N coins!". A page it does not know, a missing button or a timeout
  * closes the menu and drops that flip. Every command and click goes through {@link ActionGate} on START_CLIENT_TICK, with a
- * random 250-500 ms between steps. It stops buying after Max Buys Per Session, after three failed buys in a row, and when
- * AH Flipper is turned off.
+ * random 250-500 ms between steps. The switch only arms it: it buys from Start (the card's button or the Start Key) until
+ * Stop, Max Buys Per Session, three failed buys in a row, or AH Flipper is turned off.
  *
  * <p>After a buy, the relist price is remembered for the AH Price Buttons, so putting the item up by hand offers it as Copy My Last Price, and the
  * item is handed to {@link AhRelistMacro} (Auto Relist, off by default), which claims it from View Bids and lists it.
  * Registered with {@link com.killer560.hub.macrostop.MacroStop} as a click macro: Escape or the Emergency Cancel Key ends
- * the buy in progress and stops buying until AH Flipper is turned off and on.
+ * the buy in progress and stops buying until Start is pressed again.
  */
 public final class AhFlipMacro {
 
@@ -66,6 +66,8 @@ public final class AhFlipMacro {
     private static int buys;
     private static int failsInARow;
     private static boolean halted;
+    private static boolean running;
+    private static boolean keyWasDown;
     private static String haltReason = "";
     private static volatile String purchasedLine;
 
@@ -94,10 +96,36 @@ public final class AhFlipMacro {
 
     /** A flip for the macro (the flipper calls it only while {@link AhFlipConfig#isFlipperEnabled}). */
     static void offer(AhFlipper.Found f) {
-        if (halted || QUEUE.size() >= 10) {
+        if (!running || QUEUE.size() >= 10) {
             return;
         }
         QUEUE.addLast(f);
+    }
+
+    public static boolean isRunning() {
+        return running;
+    }
+
+    /** Start or Stop: the card's button and the Start Key. */
+    public static void toggle() {
+        Minecraft client = Minecraft.getInstance();
+        if (running) {
+            if (step != Step.IDLE) {
+                drop(client, "you stopped the macro");
+            }
+            running = false;
+            QUEUE.clear();
+            ModChat.send(CHAT, ModChat.text("Stopped buying."));
+        } else if (!AhFlipConfig.getInstance().isFlipperEnabled() || client.player == null) {
+            ModChat.send(CHAT, ModChat.bad("Can't start: "), ModChat.text("turn AH Flipper on first, in SkyBlock."));
+        } else {
+            running = true;
+            halted = false;
+            haltReason = "";
+            buys = 0;
+            failsInARow = 0;
+            ModChat.send(CHAT, ModChat.good("Started buying."));
+        }
     }
 
     private static void tick(Minecraft client) {
@@ -108,15 +136,25 @@ public final class AhFlipMacro {
             }
             QUEUE.clear();
             halted = false;
+            running = false;
+            keyWasDown = false;
             buys = 0;
             failsInARow = 0;
             return;
         }
+        Screen screen = McCompat.screen(client);
+        // Rising edge with no screen open, so the bind never fires while he types or clicks in a menu.
+        int code = cfg.getStartKeyCode();
+        boolean down = code != com.killer560.hub.util.KeyUtil.NONE && client.getWindow() != null
+                && com.killer560.hub.util.KeyUtil.isBindDown(client.getWindow(), code);
+        if (down && !keyWasDown && screen == null) {
+            toggle();
+        }
+        keyWasDown = down;
         long now = System.currentTimeMillis();
         if (now < nextActionAtMs) {
             return;
         }
-        Screen screen = McCompat.screen(client);
         switch (step) {
             case IDLE -> start(client, cfg, screen, now);
             case VIEW -> onPage(client, screen, VIEW_TITLE, BUY_BUTTON, BUY_BUTTON, Step.CONFIRM, now);
@@ -126,7 +164,7 @@ public final class AhFlipMacro {
     }
 
     private static void start(Minecraft client, AhFlipConfig cfg, Screen screen, long now) {
-        if (halted || QUEUE.isEmpty()) {
+        if (QUEUE.isEmpty()) {
             return;
         }
         if (screen != null || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhRelistMacro.isRunning()) {
@@ -276,10 +314,11 @@ public final class AhFlipMacro {
 
     private static void halt(String why) {
         halted = true;
+        running = false;
         haltReason = why;
         QUEUE.clear();
         ModChat.send(CHAT, ModChat.text("Macro stopped buying: " + why + ". "),
-                ModChat.dim("Turn AH Flipper off and on to buy again."));
+                ModChat.dim("Press Start to buy again."));
     }
 
     private static void closeIfOpen(Minecraft client) {
