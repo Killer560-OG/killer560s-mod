@@ -138,6 +138,14 @@ public final class WaterFlowModel {
     /** Whether any fluid tick is still due: false once the water has settled. */
     public boolean busy() { return heapSize > 0; }
 
+    /** A hash of every cell, for telling two boards at rest apart. */
+    public long stateHash() {
+        long hash = java.util.Arrays.hashCode(kind);
+        hash = hash * 1_000_003 + java.util.Arrays.hashCode(amount);
+        hash = hash * 1_000_003 + java.util.Arrays.hashCode(falling);
+        return hash * 1_000_003 + java.util.Arrays.hashCode(source);
+    }
+
     /** Runs the fluid ticks due this tick, then moves the clock on by one. */
     public void step() {
         int count = 0;

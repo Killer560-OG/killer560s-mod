@@ -9,6 +9,8 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
+import java.util.HashMap;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.ChatFormatting;
@@ -62,6 +64,9 @@ public final class LuckDetector {
     /** Hypixel's line after a slayer kill: "Zombie Slayer LVL 7 - Next LVL in 46,100 XP!" or "... LVL 9 - LVL MAXED OUT!". Whole line, so chat never matches. */
     static final Pattern SLAYER_LEVEL = Pattern.compile("^(?:» )?(Zombie|Spider|Wolf|Enderman|Blaze|Vampire) Slayer LVL "
             + "(\\d{1,2}) - (?:Next LVL in [\\d,]{1,15} XP!|LVL MAXED OUT!)$");
+    /** Credit for another player's kill; a Shard line names the mob (group 1), the loot line does not. */
+    private static final Pattern LOOT_SHARE = Pattern.compile(
+            "^LOOT SHARE You received (?:(?:a|an|\\d{1,3}) ([A-Za-z][A-Za-z' \\-]{0,40}?) Shards?\\b|loot\\b).*");
     /** "RNG Meter - 123,456 Stored XP" after a slayer kill (wording not seen live; a mismatch only skips the update). */
     static final Pattern METER_XP = Pattern.compile("^RNG Meter - ([\\d,]{1,15}) Stored XP$");
     /** The Crystal Nucleus loot message (the shelved Nucleus tracker's patterns, from the CrystalNucleusApi). */
@@ -189,7 +194,7 @@ public final class LuckDetector {
             return;
         }
         if (!raw.contains("DROP!") && !raw.contains("SLAYER") && !raw.contains("Slayer LVL") && !raw.contains("RNG Meter")
-                && !raw.contains("NUCLEUS") && !raw.contains(" hit ")) {
+                && !raw.contains("NUCLEUS") && !raw.contains(" hit ") && !raw.contains("LOOT SHARE")) {
             return;
         }
         String text = ChatFormatting.stripFormatting(raw);
@@ -209,6 +214,11 @@ public final class LuckDetector {
             return;
         }
         text = text.trim();
+        Matcher share = LOOT_SHARE.matcher(text);
+        if (share.matches()) {
+            LuckKills.onLootShare(share.group(1));
+            return;
+        }
         if (SLAYER_DONE.matcher(text).matches()) {
             onSlayerKill();
             return;
@@ -370,6 +380,7 @@ public final class LuckDetector {
         }
         lastMobActivity = activity;
         lastMobMs = at;
+        KILLED_AT.put(activity, at); // bounded by the table's mob activities
         int mf = magicFind(activity);
         LuckStore.attempt(activity, new LuckMath.Bonus(mf, looting, -1, null, 0));
         lastDecision = "attempt " + activity + " at " + mf + "% MF, Looting " + looting + " (" + why + ")";
@@ -460,6 +471,19 @@ public final class LuckDetector {
     }
     private static final List<PendingDrop> PENDING_DROPS = new java.util.ArrayList<>();
     private static final int DROP_WAIT_TICKS = 6;
+    private static final long KILL_PROOF_MS = 3_000;
+
+    private static void settleKills() {
+        for (var it = UNPROVEN.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            if (ticks >= e.getValue() + DROP_WAIT_TICKS) {
+                it.remove();
+                if (System.currentTimeMillis() - KILLED_AT.getOrDefault(e.getKey(), 0L) > KILL_PROOF_MS) {
+                    onMobKill(e.getKey(), 0, "drop line with no death seen");
+                }
+            }
+        }
+    }
 
     private static void settleDrops() {
         for (java.util.Iterator<PendingDrop> it = PENDING_DROPS.iterator(); it.hasNext(); ) {
@@ -471,7 +495,14 @@ public final class LuckDetector {
         }
     }
 
+    private static final Map<String, Long> KILLED_AT = new HashMap<>();
+    /** Mob drop lines waiting to see their kill. */
+    private static final Map<String, Integer> UNPROVEN = new HashMap<>();
+
     private static void record(String name, int amount, String source, int mf, String key) {
+        if ("chat".equals(source) && key.startsWith("mob:")) {
+            UNPROVEN.putIfAbsent(key.substring(0, key.indexOf('|')), ticks);
+        }
         LuckStore.drop(key, amount, source, mf);
         lastDecision = "drop " + key + " (" + source + ")";
         LOGGER.info("[Luck] Drop {} x{} from {} at {}% MF", key, amount, source, mf);
@@ -628,6 +659,7 @@ public final class LuckDetector {
         if (mc.player == null || !active()) {
             snapshot = null;
             PENDING_DROPS.clear();
+            UNPROVEN.clear();
             return;
         }
         if (++ticks % 20 == 0) {
@@ -636,15 +668,14 @@ public final class LuckDetector {
         if (!PENDING_DROPS.isEmpty()) {
             settleDrops();
         }
+        if (!UNPROVEN.isEmpty()) {
+            settleKills();
+        }
         if (nucleusItems != null && System.currentTimeMillis() - nucleusAtMs > NUCLEUS_MAX_MS) {
             finishNucleus(); // its closing bar was dropped as a repeat of the opening one
         }
         if (pendingKill != null && System.currentTimeMillis() - pendingKill.atMs() > LEVEL_WAIT_MS) {
             finishSlayerKill(); // no level line came: count it with the last level seen
-        }
-        if (!LuckConfig.getInstance().isInventoryDrops()) {
-            snapshot = null;
-            return;
         }
         if (McCompat.screen(mc) != null) {
             snapshot = null; // re-baseline after the screen closes: nothing moved in a menu is a drop

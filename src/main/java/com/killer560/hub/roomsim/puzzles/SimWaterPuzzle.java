@@ -34,7 +34,6 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,10 +48,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The board comes from the live solver, not a second copy here: the lever positions ({@link LeverBlock#relX()}), the
  * color columns ({@link WoolColor#relZ()}), the identifying marker blocks ({@link WaterBoards#IDENTIFIER_MARKERS})
- * and the timings ({@link WaterBoards#bundledClickOrder}, honoring the Optimized Path setting). A captured room has
- * every color retracted, so binding picks a board the bundled file contains and pushes its three colors out, which makes
- * the solver work in here. The real room's redstone cannot be replayed, so colors open in the order the water would reach
- * them (nearest the entrance first), spread evenly across the timed clicks.
+ * and which colors start closed (a board the bundled file has). A captured room has every color retracted, so binding
+ * pushes three out. The doors follow Hypixel's rule: a color's door opens or closes each time water enters its outlet,
+ * and water stopping changes nothing ({@link #judgeWater}).
  *
  * <p>Gated on {@link SimState#canAct}; world writes run on the server thread. Piston, power and wall-face writes use
  * {@link #WRITE_FLAGS} (no neighbor updates); only the cell in the water's plane uses {@link Block#UPDATE_ALL}, see {@link #setSlot}.
@@ -66,11 +64,6 @@ public final class SimWaterPuzzle {
      * so nothing schedules a fluid or neighbor tick (the water is a sealed column, and one stray tick floods the floor).
      */
     private static final int WRITE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
-
-    /** How far off a required click time may be. A second each way: this is practice, not a frame-perfect run. */
-    private static final double TOLERANCE_SECONDS = 1.0;
-
-
 
     /** The color wool's two positions: retracted, and pushed up into the walkway where the solver reads it. */
     private static final int WOOL_IN_Y = 55;
@@ -92,7 +85,7 @@ public final class SimWaterPuzzle {
     /** Room-relative cells that may hold one of a color layer's pistons; z is the color's own. */
     private static final int[][] LAYER_PISTONS = {{15, 54}, {12, 56}, {12, 57}, {18, 56}, {18, 57}};
 
-    /** Each color's layer pistons, read at arm time. Empty for a standalone arena, which falls back to the middle. */
+    /** Each color's layer pistons, read at arm time; a color with none uses its middle column. */
     private static final Map<WoolColor, List<LayerPiston>> LAYERS = new ConcurrentHashMap<>();
 
     /**
@@ -129,6 +122,9 @@ public final class SimWaterPuzzle {
     private static volatile SimRoomPuzzles.Anchor anchor = null;
     /** Non-null while standing in a {@code /simpuzzle water} arena instead. */
     private static volatile BlockPos standaloneOrigin = null;
+    /** That arena has no water, so its doors open once these bundled clicks are done on time. Server thread. */
+    private static final List<Map.Entry<LeverBlock, Double>> practice = new ArrayList<>();
+    private static long practiceOpened = -1;
     /** The bound room's name, for the chat label and the red square on the map. */
     private static volatile String boundRoom = null;
 
@@ -262,30 +258,21 @@ public final class SimWaterPuzzle {
     }
 
 
-    /** The three colors this board starts with pushed out, in the order the water reaches them. */
+    /** The three colors this board starts with pushed out. */
     private static volatile List<WoolColor> board = List.of();
-    /** Those of {@link #board} currently retracted - the ones already solved. */
-    private static final Set<WoolColor> openColours = EnumSet.noneOf(WoolColor.class);
-
-    /** The zero-time clicks, one per ore lever, that set the gates before the water is let in. */
-    private static final Set<LeverBlock> preFlow = EnumSet.noneOf(LeverBlock.class);
-    private static final Set<LeverBlock> preFlowDone = EnumSet.noneOf(LeverBlock.class);
-
-    /** The timed clicks, in the order his solver counts them down. */
-    private static volatile List<Map.Entry<LeverBlock, Double>> timed = List.of();
-    private static volatile int timedDone = 0;
+    /** The colors whose door is closed (wool out), and those with water in their outlet. Server thread. */
+    private static final Set<WoolColor> closed = EnumSet.noneOf(WoolColor.class);
+    private static final Set<WoolColor> wet = EnumSet.noneOf(WoolColor.class);
 
     private static volatile boolean complete = false;
+    private static int armedIdentifier;
+    private static String armedSlots;
     private static volatile boolean flowing = false;
-
-    /** Ticks since binding, and the tick the water was first let in: the pair {@code WaterSolverFeature} keeps, since the bundled times are relative to it. */
-    private static long tickCounter = 0;
-    private static long openedTick = -1;
 
     private SimWaterPuzzle() {
     }
 
-    /** Hooks the lever right-click and a tick counter; call once from mod init. */
+    /** Hooks the lever right-click and the water watch; call once from mod init. */
     public static void register() {
         UseBlockCallback.EVENT.register((player, level, hand, hitResult) -> {
             Minecraft client = Minecraft.getInstance();
@@ -332,44 +319,14 @@ public final class SimWaterPuzzle {
 
     private static void tick(Minecraft client) {
         int step = JUDGE_STEP.take();
-        if (!isArmed() || !SimState.canAct(client)) return;
-        tickCounter += step;
-        if (judgeByWater) {
-            MinecraftServer server = client.getSingleplayerServer();
-            if (step > 0 && server != null && hasWater && !complete) server.execute(() -> judgeWater(server.overworld()));
-            return;
-        }
-        Long due = WOOL_DUE.peekFirst();
-        if (due != null && tickCounter >= due) {
-            WOOL_DUE.pollFirst();
-            woolDone++;
-            MinecraftServer server = client.getSingleplayerServer();
-            if (server != null) syncWool(server);
-        }
-    }
-
-    /**
-     * The water needs time to run from the lever to the walkway (the last gate pulled back 25 to 53 ticks after the last
-     * lever on Hypixel, and the chest unlocked with it): a layer a timed click earns moves this many ticks after it.
-     */
-    static final int WATER_TRAVEL_TICKS = 30;
-    /** The {@link #tickCounter} each timed click's water reaches the walkway, oldest first (cleared at arm time). */
-    private static final java.util.concurrent.ConcurrentLinkedDeque<Long> WOOL_DUE = new java.util.concurrent.ConcurrentLinkedDeque<>();
-    /** Timed clicks whose water has reached the walkway: what the layers show ({@link #syncWool}). */
-    private static volatile int woolDone = 0;
-
-    private static void syncWoolLater() {
-        WOOL_DUE.addLast(tickCounter + WATER_TRAVEL_TICKS);
-    }
-
-    private static void clearWoolDue() {
-        WOOL_DUE.clear();
-        woolDone = 0;
+        if (step == 0 || !isArmed() || !SimState.canAct(client)) return;
+        MinecraftServer server = client.getSingleplayerServer();
+        if (server != null) server.execute(() -> judgeWater(server.overworld()));
     }
 
     private static boolean isArmed() { return anchor != null || standaloneOrigin != null; }
 
-    /** A room-relative position in the world: through the anchor when bound, else measured off the back lever so a standalone arena lands around the player. */
+    /** A room-relative position in the world: through the anchor when bound, else measured off the standalone back lever. */
     private static BlockPos at(int rx, int ry, int rz) {
         SimRoomPuzzles.Anchor a = anchor;
         if (a != null) return a.world(rx, ry, rz);
@@ -398,50 +355,70 @@ public final class SimWaterPuzzle {
         forget();
         anchor = found;
         boundRoom = p.room().name;
-        return arm(level, true);
+        return arm(level);
     }
 
     /**
-     * Builds a practice arena where the player stands, for {@code /simpuzzle water}: levers, the five color columns and the
-     * six gates; the water column is not placed (no sealed shaft, it would flood the floor), the flow is tracked and said
-     * in chat.
+     * Builds a practice arena where the player stands, for {@code /simpuzzle water}: levers and the five color columns. No
+     * water column (no sealed shaft, it would flood the floor) and no gates.
      */
     public static void build(Minecraft client, BlockPos origin) {
         if (!SimState.canAct(client) || origin == null) return;
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
-        BlockPos base = origin;
         server.execute(() -> {
             ServerLevel level = server.overworld();
             forget();
-            standaloneOrigin = base;
-            // The levers need something to stand on and the color columns a floor: the minimum the mechanic needs.
+            standaloneOrigin = origin;
             for (LeverBlock lever : LeverBlock.values()) {
                 BlockPos pos = at(lever.relX(), lever.relY(), lever.relZ());
                 level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
-                BlockState leverState = Blocks.LEVER.defaultBlockState()
+                level.setBlock(pos, Blocks.LEVER.defaultBlockState()
                         .setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH)
-                        .setValue(net.minecraft.world.level.block.LeverBlock.POWERED, Boolean.FALSE);
-                level.setBlock(pos, setFace(leverState), WRITE_FLAGS);
+                        .setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR)
+                        .setValue(net.minecraft.world.level.block.LeverBlock.POWERED, Boolean.FALSE), WRITE_FLAGS);
             }
             for (WoolColor colour : WoolColor.values()) {
                 level.setBlock(at(15, WOOL_IN_Y - 1, colour.relZ()), Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
             }
-            // No gates in a standalone arena: they are the captured room's piston board and a bare arena has no back wall.
-            if (!arm(level, false)) {
+            if (!arm(level)) {
                 ModChat.send("Sim", ModChat.bad("Water Board"),
                         ModChat.text(" could not be set up - no bundled board matched."));
             }
         });
     }
 
-    /**
-     * The shared half of binding and building: resolve every position, pick a board, set the room to its starting state.
-     * Server thread only.
-     *
-     * @param withWater whether this arena has the room's own sealed water column to show
-     */
-    private static boolean arm(ServerLevel level, boolean withWater) {
+    private static void resetPractice() {
+        practice.clear();
+        practiceOpened = -1;
+        if (standaloneOrigin != null) {
+            practice.addAll(WaterBoards.bundledClickOrder(SimHost.solvers.waterOptimizedPath(), armedIdentifier, armedSlots));
+        }
+    }
+
+    /** The zero-time clicks in any order, then the timed ones in order, each within a second of its time. */
+    private static void practiceClick(ServerLevel level, LeverBlock lever) {
+        if (complete || practice.isEmpty()) return;
+        long now = level.getGameTime();
+        if (lever == LeverBlock.WATER && practiceOpened < 0) practiceOpened = now;
+        for (Map.Entry<LeverBlock, Double> due : practice) {
+            double t = due.getValue();
+            if (due.getKey() == lever && (t == 0
+                    || practiceOpened >= 0 && Math.abs(now - practiceOpened - t * 20) <= 20)) {
+                practice.remove(due);
+                break;
+            }
+            if (t != 0) break;
+        }
+        if (!practice.isEmpty()) return;
+        closed.clear();
+        for (WoolColor colour : WoolColor.values()) setWool(level, colour, false);
+        complete = true;
+        ModChat.send("Sim", ModChat.good("Water Board"), ModChat.text(" solved."));
+    }
+
+    /** Resolves every position, picks a board and sets the room to its starting state. Server thread only. */
+    private static boolean arm(ServerLevel level) {
         POSITIONS.clear();
         BLOCK_INDEX.clear();
         GATES_OPEN.clear();
@@ -450,13 +427,9 @@ public final class SimWaterPuzzle {
             POSITIONS.put(lever, pos);
             BLOCK_INDEX.put(pos, lever);
         }
-        // The back wall IS the gates (see Slot); a standalone arena has none, so the levers have nothing to move.
-        readBoard(level);
-        readLayers(level);
-        removeRewardChest(level);
-
         if (forcedBoard >= 0) {
             // Testkit: the markers say the forced board (the four share three cells: all cleared, then its own set).
+            // Before the gates are read: board 0's marker is a clay gate's face, so a board without it has no gate there.
             for (WaterBoards.IdentifierMarker marker : WaterBoards.IDENTIFIER_MARKERS) {
                 BlockPos pos = at(marker.x(), marker.y(), marker.z());
                 if (pos != null) level.setBlock(pos, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), WRITE_FLAGS);
@@ -468,6 +441,11 @@ public final class SimWaterPuzzle {
                 }
             }
         }
+        // The back wall IS the gates (see Slot).
+        readBoard(level);
+        readLayers(level);
+        removeRewardChest(level);
+
         SimHost.solvers.waterForgetBoard();
         int identifier = identifierAt(level);
         if (identifier < 0) {
@@ -483,23 +461,16 @@ public final class SimWaterPuzzle {
             forget();
             return false;
         }
-        armedIdentifier = identifier;
-        armedSlots = slots;
-        buildOrder();
-        preFlowDone.clear();
-        timedDone = 0;
         complete = false;
-        openedTick = -1;
-        tickCounter = 0;
 
-        // The three colors this board starts with pushed out, nearest the entrance (the low-z end) first.
         List<WoolColor> chosen = new ArrayList<>();
         for (int i = 0; i < slots.length(); i++) {
             chosen.add(WoolColor.values()[slots.charAt(i) - '0']);
         }
-        chosen.sort((a, b) -> Integer.compare(a.relZ(), b.relZ()));
         board = List.copyOf(chosen);
-        openColours.clear();
+        closed.clear();
+        closed.addAll(board);
+        wet.clear();
 
         for (WoolColor colour : WoolColor.values()) {
             setWool(level, colour, board.contains(colour));
@@ -514,18 +485,16 @@ public final class SimWaterPuzzle {
                         WRITE_FLAGS);
             }
         }
-        hasWater = withWater;
+        jammed = false;
+        armedIdentifier = identifier;
+        armedSlots = slots;
+        resetPractice();
         setFlowing(level, false);
-        clearWoolDue();
         placeRewardChest(level);
-        LOGGER.info("Sim Water Board: armed on board {} (identifier {}, optimizedPath {}) - {} gate click(s)"
-                        + " then {} timed, colors out: {}",
-                slots, identifier, optimized, preFlow.size(), timed.size(), board);
+        LOGGER.info("Sim Water Board: armed on board {} (identifier {}, optimizedPath {}), colors out: {}",
+                slots, identifier, optimized, board);
         return true;
     }
-
-    /** Whether this arena has the room's own sealed water column to show - see {@link #build}. */
-    private static volatile boolean hasWater = false;
 
     /**
      * Which three colors to push out: a board the bundled file has a solution for. {@code "012"} first (every identifier
@@ -561,126 +530,23 @@ public final class SimWaterPuzzle {
         return -1;
     }
 
-    /** Split out because LeverBlock.FACE lives on the abstract FaceAttachedHorizontalDirectionalBlock parent, not on LeverBlock. */
-    private static BlockState setFace(BlockState state) {
-        return state.setValue(FaceAttachedHorizontalDirectionalBlock.FACE, AttachFace.FLOOR);
-    }
-
-
+    /** The back lever starts or stops the water; every other lever moves its blocks, also after the board is solved. */
     private static void onLeverClicked(Minecraft client, LeverBlock lever) {
         MinecraftServer server = client.getSingleplayerServer();
         if (server == null) return;
-        if (lever == LeverBlock.WATER) {
-            onWaterLever(server);
+        if (standaloneOrigin != null) server.execute(() -> practiceClick(server.overworld(), lever));
+        if (lever != LeverBlock.WATER) {
+            toggleGate(server, lever);
             return;
         }
-        // The blocks move whatever the click is worth, also after the board is solved: that is the lever's job.
-        toggleGate(server, lever);
-        if (complete) return;
-
-        if (!preFlowDone.containsAll(preFlow)) {
-            // Still setting the gates: all "time 0" (before the water runs), so any lever the board still wants is right.
-            if (!preFlow.contains(lever)) {
-                offScript("the " + label(lever) + " lever - this board does not use it");
-                return;
-            }
-            if (!preFlowDone.add(lever)) {
-                offScript("the " + label(lever) + " lever twice before opening the water");
-                return;
-            }
-            int left = preFlow.size() - preFlowDone.size();
-            if (left == 0 && flowing && openedTick == -1) {
-                // The water was already let in before the last gate went: fine, the clock starts when the board is complete.
-                openedTick = tickCounter;
-                ModChat.send("Sim", ModChat.text("Gates set. "), ModChat.good("Water running"),
-                        ModChat.dim(" - the clock starts now."));
-                syncWool(server);
-                return;
-            }
-            ModChat.send("Sim", ModChat.text("Gate set. "), ModChat.dim(left == 0
-                    ? "Now pull the back lever to start the water."
-                    : left + " more gate(s), then the back lever."));
-            return;
-        }
-        if (openedTick == -1) {
-            offScript("the " + label(lever) + " lever before the water was running");
-            return;
-        }
-        if (timedDone >= timed.size()) {
-            offScript("the " + label(lever) + " lever - the board is already done with it");
-            return;
-        }
-        Map.Entry<LeverBlock, Double> due = timed.get(timedDone);
-        if (due.getKey() != lever) {
-            offScript("the " + label(lever) + " lever - the water is waiting on " + label(due.getKey()));
-            return;
-        }
-        if (spoilLeft > 0 && spoiledAttempt != openedTick) {
-            spoiledAttempt = openedTick;
-            spoilLeft--;
-            offScript("the " + label(lever) + " lever - spoiled by the test");
-            return;
-        }
-        double elapsed = (tickCounter - openedTick) / 20.0;
-        double off = elapsed - due.getValue();
-        if (off < -TOLERANCE_SECONDS) {
-            offScript("the " + label(lever) + " lever " + fmt(-off) + "s too early");
-            return;
-        }
-        if (off > TOLERANCE_SECONDS) {
-            offScript("the " + label(lever) + " lever " + fmt(off) + "s too late");
-            return;
-        }
-        timedDone++;
-        syncWoolLater();
-    }
-
-    /**
-     * The back lever starts or stops the water, every time. Its first start once the gates are set is the solution's own
-     * start signal and every bundled time is measured from it; a later flip the board asks for is a timed click; one it
-     * did not ask for is a restart (the flow stops, the clock clears, the gates stay).
-     */
-    private static void onWaterLever(MinecraftServer server) {
-        boolean turnOn = !flowing;
         // Flipped here on the click's thread, not only when the server gets round to setFlowing: a second pull before the queue drained read the old value.
-        flowing = turnOn;
-        setFlowingOn(server, turnOn);
-        if (complete) return;
-        if (!preFlowDone.containsAll(preFlow)) {
-            ModChat.send("Sim", ModChat.text(turnOn ? "Water running. " : "Water stopped. "),
-                    ModChat.dim((preFlow.size() - preFlowDone.size())
-                            + " gate(s) still to set before the clock starts."));
-            return;
+        flowing = !flowing;
+        if (flowing) {
+            jammed = spoilLeft > 0;
+            if (jammed) spoilLeft--;
         }
-        if (openedTick == -1) {
-            if (turnOn) {
-                openedTick = tickCounter;
-                ModChat.send("Sim", ModChat.good("Water running"), ModChat.dim(" - the clock starts now."));
-                syncWool(server);
-            }
-            return;
-        }
-        if (timedDone < timed.size() && timed.get(timedDone).getKey() == LeverBlock.WATER) {
-            double elapsed = (tickCounter - openedTick) / 20.0;
-            double off = elapsed - timed.get(timedDone).getValue();
-            if (Math.abs(off) <= TOLERANCE_SECONDS) {
-                timedDone++;
-                syncWoolLater();
-                return;
-            }
-            offScript("the back lever " + fmt(Math.abs(off)) + "s too " + (off < 0 ? "early" : "late"));
-            return;
-        }
-        if (!turnOn) {
-            // A restart, not a mistake.
-            openedTick = -1;
-            timedDone = 0;
-            buildOrder();
-            clearWoolDue();
-            syncWool(server);
-            ModChat.send("Sim", ModChat.text("Water stopped. "),
-                    ModChat.dim("Pull the back lever again to restart the timing."));
-        }
+        boolean on = flowing;
+        server.execute(() -> setFlowing(server.overworld(), on));
     }
 
     /**
@@ -726,15 +592,9 @@ public final class SimWaterPuzzle {
         SLOT_OUT.put(slot.face(), out);
     }
 
-    /** Starts or stops the room's own water column. */
-    private static void setFlowingOn(MinecraftServer server, boolean on) {
-        server.execute(() -> setFlowing(server.overworld(), on));
-    }
-
     /** Opens or shuts the lapis gate ({@link #WATER_GATE}): open lets the top water fall into the maze and vanilla water does the rest. */
     private static void setFlowing(ServerLevel level, boolean on) {
         flowing = on;
-        if (!hasWater) return;
         for (Slot slot : WATER_GATE) {
             setSlot(level, slot, !on);   // the lapis OUT is the water stopped
         }
@@ -742,35 +602,26 @@ public final class SimWaterPuzzle {
                 WATER_GATE.size());
     }
 
-    /**
-     * Moves the color wool to match how far through the sequence he is: {@code timedDone} of {@code timed.size()} clicks
-     * means that fraction of the colors have had water, nearest the entrance first. Recomputed each time, so a restart needs no undo.
-     */
-    private static void syncWool(MinecraftServer server) {
-        if (judgeByWater) return; // the real water moves the wool (judgeWater)
-        List<WoolColor> colours = board;
-        int total = timed.size();
-        int shouldBeOpen = total == 0 ? colours.size()
-                : (int) Math.floor((double) colours.size() * woolDone / total);
-        Set<WoolColor> wanted = EnumSet.noneOf(WoolColor.class);
-        for (int i = 0; i < shouldBeOpen && i < colours.size(); i++) {
-            wanted.add(colours.get(i));
-        }
-        openColours.clear();
-        openColours.addAll(wanted);
-        server.execute(() -> {
-            ServerLevel level = server.overworld();
-            for (WoolColor colour : colours) {
-                setWool(level, colour, !wanted.contains(colour));
+    /** A color's door opens or closes each time water enters its outlet; the board is solved when all five are open. */
+    private static void judgeWater(ServerLevel level) {
+        if (anchor == null) return;
+        for (WoolColor colour : WoolColor.values()) {
+            BlockPos outlet = at(colour.outletX, 58, BOARD_BEHIND_Z);
+            boolean now = level.getFluidState(outlet).is(net.minecraft.tags.FluidTags.WATER);
+            if (!now) {
+                wet.remove(colour);
+                continue;
             }
-        });
-        checkComplete(server);
-    }
-
-    private static void checkComplete(MinecraftServer server) {
-        if (complete || !preFlowDone.containsAll(preFlow) || woolDone < timed.size()) return;
-        complete = true;
-        ModChat.send("Sim", ModChat.good("Water Board"), ModChat.text(" solved."));
+            if (!wet.add(colour) || jammed) continue;
+            boolean shut = !closed.remove(colour);
+            if (shut) closed.add(colour);
+            setWool(level, colour, shut);
+            LOGGER.info("Sim Water Board: water entered the {} outlet, door {}", colour, shut ? "closed" : "opened");
+        }
+        if (!complete && closed.isEmpty()) {
+            complete = true;
+            ModChat.send("Sim", ModChat.good("Water Board"), ModChat.text(" solved."));
+        }
     }
 
     /**
@@ -865,59 +716,14 @@ public final class SimWaterPuzzle {
         };
     }
 
-    /** Lever names as he reads them on the board, not as the enum spells them. */
-    private static String label(LeverBlock lever) {
-        return switch (lever) {
-            case COAL -> "coal";
-            case GOLD -> "gold";
-            case QUARTZ -> "quartz";
-            case DIAMOND -> "diamond";
-            case EMERALD -> "emerald";
-            case CLAY -> "clay";
-            case WATER -> "back";
-        };
-    }
-
-    private static String fmt(double seconds) { return String.format(Locale.ROOT, "%.1f", seconds); }
-
-    /** A click the board did not ask for: named, and nothing else (it cannot be failed). */
-    private static void offScript(String what) {
-        ModChat.send("Sim", ModChat.dim("Not in this board's solution: " + what + "."));
-    }
-
-    private static int armedIdentifier;
-    private static String armedSlots;
-
-    /** The click order the mod's solver currently follows (a failed board moves it to the other bundled set). */
-    private static void buildOrder() {
-        preFlow.clear();
-        List<Map.Entry<LeverBlock, Double>> timedOrder = new ArrayList<>();
-        for (Map.Entry<LeverBlock, Double> click :
-                WaterBoards.bundledClickOrder(SimHost.solvers.waterActiveSet(), armedIdentifier, armedSlots)) {
-            if (click.getValue() == 0.0 && click.getKey() != LeverBlock.WATER) {
-                preFlow.add(click.getKey());
-            } else if (click.getValue() != 0.0) {
-                timedOrder.add(click);
-            }
-        }
-        timed = List.copyOf(timedOrder);
-    }
-
     /** Back to the starting state without rebuilding: levers down, gates closed, water off, wool out. */
     private static void restart(MinecraftServer server) {
-        clearWoolDue();
-        buildOrder();
-        preFlowDone.clear();
-        timedDone = 0;
         complete = false;
-        openedTick = -1;
-        tickCounter = 0;
+        jammed = true;
         // A plain copy, not EnumSet.copyOf, which throws on an empty collection (the normal case the first time).
         Set<LeverBlock> toClose = EnumSet.noneOf(LeverBlock.class);
         toClose.addAll(GATES_OPEN);
         GATES_OPEN.clear();
-        List<WoolColor> colours = board;
-        openColours.clear();
         server.execute(() -> {
             ServerLevel level = server.overworld();
             for (LeverBlock lever : toClose) {
@@ -926,8 +732,11 @@ public final class SimWaterPuzzle {
                     setSlot(level, slot, Boolean.TRUE.equals(STARTED_OUT.get(slot.face())));
                 }
             }
-            for (WoolColor colour : colours) {
-                setWool(level, colour, true);
+            resetPractice();
+            closed.clear();
+            closed.addAll(board);
+            for (WoolColor colour : WoolColor.values()) {
+                setWool(level, colour, closed.contains(colour));
             }
             for (BlockPos pos : POSITIONS.values()) {
                 BlockState current = level.getBlockState(pos);
@@ -953,7 +762,8 @@ public final class SimWaterPuzzle {
     private static volatile int forcedBoard = -1;
     private static volatile String forcedSlots;
     private static volatile int spoilLeft;
-    private static long spoiledAttempt = Long.MIN_VALUE;
+    /** No door moves until the water is let in again: a spoiled run (testkit), or the water still draining after a reset. */
+    private static volatile boolean jammed;
 
     /** Testkit: the next arm uses board {@code identifier} with wool {@code slots} ("014"); -1 / null for the room's own. */
     public static void forceBoardForTest(int identifier, String slots) {
@@ -961,49 +771,16 @@ public final class SimWaterPuzzle {
         forcedSlots = slots;
     }
 
-    private static volatile boolean judgeByWater;
-
-    /**
-     * Testkit: the wool moves when the real water reaches a color's outlet, not by the bundled times, so a board finished
-     * with other clicks than the bundled ones is solved too. Server thread.
-     */
-    private static void judgeWater(ServerLevel level) {
-        if (level == null || complete) return;
-        List<WoolColor> colours = board;
-        boolean all = !colours.isEmpty();
-        for (WoolColor colour : colours) {
-            if (openColours.contains(colour)) continue;
-            BlockPos outlet = at(colour.outletX, 58, BOARD_BEHIND_Z);
-            if (outlet != null && level.getFluidState(outlet).is(net.minecraft.tags.FluidTags.WATER)) {
-                openColours.add(colour);
-                setWool(level, colour, false);
-                LOGGER.info("Sim Water Board: water reached the {} outlet", colour);
-            } else {
-                all = false;
-            }
-        }
-        if (all) {
-            complete = true;
-            ModChat.send("Sim", ModChat.good("Water Board"), ModChat.text(" solved."));
-        }
-    }
-
-    public static void judgeByWaterForTest(boolean on) {
-        judgeByWater = on;
-    }
-
     /** Testkit: back to the room's own board, nothing spoiled. */
     public static void clearForTest() {
-        judgeByWater = false;
         forcedBoard = -1;
         forcedSlots = null;
         spoilLeft = 0;
     }
 
-    /** Testkit: the first timed click of each of the next {@code n} water runs is not counted, as a click early in water time is not, so that run cannot finish. */
+    /** Testkit: the next {@code n} water runs move no door, so those runs cannot finish. */
     public static void spoilRunsForTest(int n) {
         spoilLeft = n;
-        spoiledAttempt = Long.MIN_VALUE;
     }
 
     /** Where the reward chest stands (from arm time, locked until solved), or null. For the testkit's 93-solve-waterboard. */
@@ -1016,8 +793,8 @@ public final class SimWaterPuzzle {
     public static void forget() {
         anchor = null;
         standaloneOrigin = null;
+        practice.clear();
         boundRoom = null;
-        hasWater = false;
         flowing = false;
         WATER_GATE.clear();
         powerOn = null;
@@ -1039,15 +816,10 @@ public final class SimWaterPuzzle {
         rewardChest = null;
         rewardOpened = false;
         board = List.of();
-        openColours.clear();
-        preFlow.clear();
-        preFlowDone.clear();
-        timed = List.of();
-        timedDone = 0;
+        closed.clear();
+        wet.clear();
         complete = false;
-        openedTick = -1;
-        tickCounter = 0;
-        clearWoolDue();
+        jammed = false;
     }
 
     /** Puts the arena back to its starting state, for an Architect's First Draft or {@code /simpuzzle reset}. */

@@ -163,14 +163,8 @@ public final class DropTable {
     /** Score that earns the S+ factor. */
     public static final int S_PLUS_SCORE = 300;
 
-    /**
-     * How far the S+ factor alone lifts this chest's odds between the wiki's "No Bonuses" and "S+ Max Bonuses"
-     * averages: the quality it adds over the quality the max column adds (the odds are taken as linear in quality
-     * between the two). 0 when the table has no quality numbers for the chest.
-     */
-    public double sPlusShare(String activity) {
-        double[] q = quality.get(activity);
-        return q == null || q[1] <= q[0] ? 0 : Math.min(1, (Math.floor(q[0] * S_PLUS_FACTOR) - q[0]) / (q[1] - q[0]));
+    public double bonusShare(String activity, boolean sPlus, int treasure, int bossLuck) {
+        return LuckBonuses.share(quality.get(activity), sPlus, treasure, bossLuck);
     }
 
     private static String str(JsonObject o, String k, String def) {

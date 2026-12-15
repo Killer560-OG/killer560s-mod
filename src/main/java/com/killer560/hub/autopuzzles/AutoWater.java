@@ -463,49 +463,20 @@ public final class AutoWater {
         }
     }
 
-    /** Resets of a failed board this visit before the auto gives up on it. */
-    static final int MAX_RECOVERIES = 2;
-    private static int recoverySeen;
     private static int planSeen;
-    private static int recoveryTries;
 
-    /**
-     * The solver found the board failed ({@link WaterSolverFeature#recoverySerial} moved): leave the chest and click its
-     * reset levers up to {@link #MAX_RECOVERIES} times a visit, then stop for this room. True while the water drains.
-     */
+    /** The solver replaced its clicks after a mistake: leave the chest for them. True while it still works them out. */
     private static boolean recovery(Minecraft client) {
         int plan = WaterSolverFeature.planSerial();
         if (plan != planSeen) {
-            planSeen = plan; // the board went off its plan and the solver made a new one: its clicks come next
+            planSeen = plan;
             atChest = false;
             CHEST.reset(client);
             WaterGates.disarm();
             LOGGER.info("[AutoPuzzles] Water: the solver made a new plan - clicking it");
         }
-        int serial = WaterSolverFeature.recoverySerial();
-        if (serial != recoverySeen) {
-            recoverySeen = serial;
-            atChest = false;
-            CHEST.reset(client);
-            WaterGates.disarm();
-            if (++recoveryTries > MAX_RECOVERIES) {
-                stoppedThisRoom = true;
-                CAMERA.release(client.player);
-                AutoReposition.releaseSneak(client);
-                AutoPuzzleActivity.gaveUp(ROOM);
-                AutoPuzzleActivity.ended();
-                LOGGER.info("[AutoPuzzles] Water: board failed again after {} resets - stopping for this room", MAX_RECOVERIES);
-                ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Water Board: "), ModChat.bad("still not solved after "
-                        + MAX_RECOVERIES + " resets"), ModChat.text(" - auto stopped for this room."));
-                return true;
-            }
-            LOGGER.info("[AutoPuzzles] Water: board failed - clicking its levers back (reset {} of {})", recoveryTries,
-                    MAX_RECOVERIES);
-            ModChat.send(AutoPuzzlesFeature.CHAT, ModChat.text("Water Board: "), ModChat.bad("board failed"),
-                    ModChat.text(" - resetting it (" + recoveryTries + " of " + MAX_RECOVERIES + ")."));
-        }
-        if (WaterSolverFeature.recovering() && WaterSolverFeature.nextClick() == null) {
-            waitFor("the water to drain after the reset");
+        if (WaterSolverFeature.planning() && WaterSolverFeature.nextClick() == null) {
+            waitFor("the solver's new clicks");
             return true;
         }
         return false;
@@ -542,9 +513,7 @@ public final class AutoWater {
     }
 
     private static void reset(Minecraft client) {
-        recoverySeen = WaterSolverFeature.recoverySerial();
         planSeen = WaterSolverFeature.planSerial();
-        recoveryTries = 0;
         loggedWait = null;
         REPOSITION.cancel(client);
         REPOSITION.keepSneak = false;

@@ -298,7 +298,7 @@ public final class LuckStore {
     public static synchronized List<Row> rows(String profile, boolean plainOdds) {
         ensure();
         String cacheKey = profile + "|" + plainOdds + "|" + revision + "|"
-                + LuckConfig.getInstance().isHideOldMobs() + "|" + CroesusProfitLog.revision()
+                + LuckConfig.getInstance().isHideOldMobs() + "|" + LuckConfig.getInstance().bonusKey() + "|" + CroesusProfitLog.revision()
                 + "|" + ProfitScope.currentAccountId();
         if (cacheKey.equals(cachedKey)) {
             return cachedRows;
@@ -437,12 +437,13 @@ public final class LuckStore {
                 continue; // otherwise a chest the table has no page for
             }
             attempts.merge(activity, 1L, Long::sum);
-            double sPlus = table.sPlusShare(activity);
+            LuckConfig cfg = LuckConfig.getInstance();
+            double share = table.bonusShare(activity, c.score() >= DropTable.S_PLUS_SCORE,
+                    cfg.treasure(c.key().profile()), cfg.bossLuck(c.key().profile()));
             for (DropTable.Drop d : drops) {
                 double base = d.chance();
-                // The run's own score: 300+ earns the S+ quality factor, below it the base; accessories and Boss Luck are not assumed.
-                double used = c.score() >= DropTable.S_PLUS_SCORE && !Double.isNaN(d.chanceMax())
-                        ? base + sPlus * (d.chanceMax() - base) : base;
+                // The run's own score (300+ is S+) and the chest bonuses read from his profile.
+                double used = !Double.isNaN(d.chanceMax()) ? base + share * (d.chanceMax() - base) : base;
                 if (!Double.isNaN(base)) {
                     exp.merge(d.key(), used, Double::sum);
                     expBase.merge(d.key(), base, Double::sum);

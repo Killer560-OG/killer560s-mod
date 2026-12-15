@@ -17,8 +17,7 @@ import java.util.concurrent.Executors;
 
 /**
  * The Water Board's water plane as the client sees it (relative z 26, x 4..28, y 58..83), read every server tick while a
- * board runs: each cell's water and the tick it last changed, which outlets have had water, and a {@link WaterFlowModel}
- * built from it. The planner runs on one daemon thread.
+ * board runs: each cell's water and the tick it last changed, and a {@link WaterFlowModel} built from it. The planner runs on one daemon thread.
  */
 final class WaterBoardLive {
 
@@ -46,8 +45,6 @@ final class WaterBoardLive {
     private final long[] changed = new long[W * H];
     private final boolean[] gateCell = new boolean[W * H];
     private long readTick = -1;
-    /** Colors whose outlet has had water this board. */
-    int reached;
 
     /** The model at the check tick minus one, the check tick and plus one. */
     private WaterFlowModel[] predicted;
@@ -131,9 +128,6 @@ final class WaterBoardLive {
                 }
             }
         }
-        for (int c = 0; c < outlets.length; c++) {
-            if (kind[outlets[c]] == WaterFlowModel.WATER) reached |= 1 << c;
-        }
         if (clicked) {
             predicted = null;
         } else if (predicted != null && tick >= predictedAt) {
@@ -205,6 +199,21 @@ final class WaterBoardLive {
     }
 
     long readTick() { return readTick; }
+
+    /** Whether no cell changed in the last {@code quiet} ticks. */
+    boolean settled(long tick, int quiet) {
+        for (long c : changed) if (c > tick - quiet) return false;
+        return true;
+    }
+
+    /** The levers whose gate stands the other way than filled (the water lever: open), by ordinal bit, at the last read. */
+    int gateMask() {
+        int mask = 0;
+        for (int i = 0; i < gates.length; i++) {
+            if (gates[i] != null && gates[i].length > 0 && kind[gates[i][0]] != WaterFlowModel.SOLID) mask |= 1 << i;
+        }
+        return mask;
+    }
 
     /** The last read and its recent changes, for the log. */
     String dump(long tick) {

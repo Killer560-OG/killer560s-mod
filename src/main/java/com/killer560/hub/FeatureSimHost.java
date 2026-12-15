@@ -58,9 +58,6 @@ final class FeatureSimHost {
         }
 
         @Override
-        public boolean waterActiveSet() { return com.killer560.hub.puzzlesolvers.WaterSolverFeature.optimized(); }
-
-        @Override
         public void waterForgetBoard() { com.killer560.hub.puzzlesolvers.WaterSolverFeature.forgetBoard(); }
 
         @Override

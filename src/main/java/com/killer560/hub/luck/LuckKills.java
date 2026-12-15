@@ -56,7 +56,10 @@ final class LuckKills {
             + "(\\p{L}[\\p{L}\\d' .\\-]{0,40}?)\\s+([\\d.,]{1,12}[kKmMbB]?)(?:/[\\d.,]{1,12}[kKmMbB]?)?❤$");
     private static final long HIT_MEMORY_MS = 30_000;
     private static final long REMOVED_AFTER_HIT_MS = 3_000;
-    private static final double NEAR = 8.0;
+    /** A loot share line with no dead mob in sight yet is retried this long. */
+    private static final int SHARE_WAIT_TICKS = 10;
+    /** A kill counted this recently is the one a loot share line speaks of. */
+    private static final long SHARE_SAME_MS = 1_500;
     private static final int MAX_TRACKED = 96;
     /** "Your Implosion hit 4 enemies for 36,865,522.3 damage." / "Your Guided Sheep hit 1 enemy for 9.9M damage." */
     static final Pattern ABILITY = Pattern.compile(
@@ -91,6 +94,11 @@ final class LuckKills {
     private static int pendingHits;
     private static double pendingRange;
     private static int lastMarkTick = -100;
+    /** A waiting loot share line: its tick (0 none) and the mob it named, or null. */
+    private static int shareTick;
+    private static String shareName;
+    private static long lastKillAt;
+    private static String lastKillName;
     /** Mob ids counted lately (bounded), so a corpse hit again is not counted twice. */
     private static final Map<Integer, Long> COUNTED = new LinkedHashMap<>(64, 0.75f, false) {
         @Override
@@ -158,6 +166,48 @@ final class LuckKills {
         }
     }
 
+    /** A "LOOT SHARE" line: Hypixel credited him with a kill he may never have hit. Counted once, by the dead mob in sight. */
+    static void onLootShare(String mobName) {
+        if (enabled()) {
+            shareTick = Math.max(1, ticks);
+            shareName = mobName;
+        }
+    }
+
+    private static void settleShare(Minecraft mc) {
+        if (System.currentTimeMillis() - lastKillAt < SHARE_SAME_MS
+                && (shareName == null || shareName.equalsIgnoreCase(lastKillName))) {
+            shareTick = 0; // already counted: he hit it too
+            return;
+        }
+        Vec3 me = mc.player.position();
+        Entity best = null;
+        String[] bestTag = null;
+        for (Entity e : mc.level.getEntities(mc.player, mc.player.getBoundingBox().inflate(SEEN_RANGE), LuckKills::mobLike)) {
+            if (COUNTED.containsKey(e.getId())) {
+                continue;
+            }
+            String[] tag = nametag(mc, e);
+            boolean dead = e instanceof LivingEntity le && le.isDeadOrDying() || tag != null && tag[2].matches("0(?:[.,]0+)?");
+            if (tag != null && dead && (shareName == null || shareName.equalsIgnoreCase(tag[1]))
+                    && (best == null || e.distanceToSqr(me) < best.distanceToSqr(me))) {
+                best = e;
+                bestTag = tag;
+            }
+        }
+        if (best != null) {
+            Tracked t = TRACKED.remove(best.getId());
+            if (t == null) {
+                t = new Tracked(best.getId());
+            }
+            refreshName(mc, best, t);
+            shareTick = 0;
+            kill(mc, t, "loot share");
+        } else if (ticks - shareTick > SHARE_WAIT_TICKS) {
+            shareTick = 0;
+        }
+    }
+
     /** His hit on {@code e}: tracked as a mob he hit now (nothing for a mob already counted). */
     private static void mark(Minecraft mc, Entity e) {
         Long done = COUNTED.get(e.getId());
@@ -212,8 +262,7 @@ final class LuckKills {
 
     private static boolean enabled() {
         LuckConfig cfg = LuckConfig.getInstance();
-        return cfg.isEnabled() && cfg.getMobKills() != LuckConfig.MobKills.OFF
-                && com.killer560.hub.util.SkyblockGate.allows();
+        return cfg.isEnabled() && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     private static Tracked track(int id) {
@@ -236,6 +285,7 @@ final class LuckKills {
             TRACKED.clear();
             COUNTED.clear();
             pendingHits = 0;
+            shareTick = 0;
             return;
         }
         ticks++;
@@ -245,21 +295,10 @@ final class LuckKills {
             pendingHits = 0;
             pendingRange = 0;
         }
-        long now = System.currentTimeMillis();
-        if (LuckConfig.getInstance().getMobKills() == LuckConfig.MobKills.NEARBY && ticks % 5 == 0) {
-            AABB box = mc.player.getBoundingBox().inflate(NEAR);
-            for (Entity e : mc.level.getEntities(mc.player, box, LuckKills::mobLike)) {
-                Tracked t = TRACKED.get(e.getId());
-                if (t == null) {
-                    String[] tag = nametag(mc, e);
-                    if (tag == null) {
-                        continue;
-                    }
-                    t = track(e.getId());
-                }
-                t.lastHitMs = Math.max(t.lastHitMs, now);
-            }
+        if (shareTick > 0) {
+            settleShare(mc);
         }
+        long now = System.currentTimeMillis();
         for (Iterator<Tracked> it = TRACKED.values().iterator(); it.hasNext(); ) {
             Tracked t = it.next();
             Entity e = mc.level.getEntity(t.id);
@@ -305,6 +344,8 @@ final class LuckKills {
             return;
         }
         COUNTED.put(t.id, System.currentTimeMillis());
+        lastKillAt = System.currentTimeMillis();
+        lastKillName = t.name;
         int looting = looting(mc.player.getMainHandItem());
         killsCounted++;
         lastKill = activity + " L" + looting;

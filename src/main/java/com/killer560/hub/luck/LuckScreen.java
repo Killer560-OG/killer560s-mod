@@ -134,6 +134,7 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
+        LuckBonuses.refresh();
         panelW = Math.min(this.width - 20, Math.max(380, Math.min((int) (this.width * 0.85), 680)));
         panelH = Math.min(this.height - 20, Math.max(240, Math.min((int) (this.height * 0.9), 380)));
         panelX = (this.width - panelW) / 2;
@@ -315,7 +316,7 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
             y += ROW_H;
         }
         int out = LuckStore.chestsLeftOut();
-        String note = "Chest odds: each run's own score (300+ is S+; S and A are the same), no Treasure accessories, Boss Luck or Box shard. "
+        String note = "Chest odds: each run's score (300+ is S+), " + LuckBonuses.describe(ProfitScope.currentSkyblockProfile()) + ". "
                 + (out > 0 ? out + " chests left out, run score unknown. " : "") + "Seen chests count from this version on.";
         MenuStyle.text(g, this.font.plainSubstrByWidth(note, listW - 16), listX + 8, listY + listH - 12, MenuStyle.DIM2);
         if (rows.size() > visible) {

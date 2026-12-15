@@ -28,6 +28,7 @@ public final class LuckFeature {
         LuckConfig.getInstance();
         LuckDetector.register();
         LuckKills.register();
+        LuckBonuses.register();
         LuckKuudra.register();
         LuckShare.register();
         SharedRecords.onAccountChange(LuckStore::load);

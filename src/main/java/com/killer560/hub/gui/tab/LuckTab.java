@@ -41,7 +41,7 @@ public class LuckTab extends BaseTab {
         }
         widgets.add(onOffButton("Drop Chat Line", cfg::isAnnounce, cfg::setAnnounce, cfg::save, null,
                 contentX, y, half, 18));
-        widgets.add(onOffButton("Count Dye Pickups", cfg::isInventoryDrops, cfg::setInventoryDrops, cfg::save, null,
+        widgets.add(onOffButton("Hide Old Mob Kills", cfg::isHideOldMobs, cfg::setHideOldMobs, cfg::save, null,
                 contentX + half + GAP, y, half, 18));
         y += 22;
         widgets.add(SettingsButtonWidget.cycling(mfModeText(), (btn, dir) -> {
@@ -49,10 +49,6 @@ public class LuckTab extends BaseTab {
             cfg.save();
             requestRebuild.run();
         }).bounds(contentX, y, contentWidth, 18).build());
-        y += 22;
-        widgets.add(SettingsButtonWidget.cycleEnum(() -> mobKillsText(), cfg::getMobKills, cfg::setMobKills, cfg::save).bounds(contentX, y, half, 18).build());
-        widgets.add(onOffButton("Hide Old Mob Kills", cfg::isHideOldMobs, cfg::setHideOldMobs, cfg::save, null,
-                contentX + half + GAP, y, half, 18));
         y += 22;
         if (cfg.getMagicFindMode() == LuckConfig.MagicFindMode.MANUAL) {
             widgets.add(normSlider(contentX, y, contentWidth, 18,
@@ -70,10 +66,6 @@ public class LuckTab extends BaseTab {
                     Component.literal("§7Not sent: " + why + " (Mod User Tag tab)"), Minecraft.getInstance().font));
         }
         return widgets;
-    }
-
-    private static Component mobKillsText() {
-        return Component.literal("Mob Kills: " + LuckConfig.getInstance().getMobKills().label);
     }
 
     private static Component mfModeText() {

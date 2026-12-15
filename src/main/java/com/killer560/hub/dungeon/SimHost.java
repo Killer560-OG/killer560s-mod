@@ -58,9 +58,6 @@ public final class SimHost {
         /** The Water Board solver's Optimized Path setting. */
         default boolean waterOptimizedPath() { return false; }
 
-        /** The bundled set the live solver follows now (a failed board flips it once). */
-        default boolean waterActiveSet() { return false; }
-
         default void waterForgetBoard() { }
 
         /** Creeper Beams "Hide Completed Beams" for this joined pair. */

@@ -433,3 +433,12 @@ The puzzle autos at run time (camera, timing, leaving, each puzzle). Part of the
 
 - Water Board failed three runs in a row on the same clicks (acruns-1205, 12-05, board 2 / wool 234, standard set, no stalls or lag in the log): a bundled entry can be wrong on Hypixel with nothing the mod can see. A failed board now retries once with the other bundled set (`WaterSolverFeature.trySecondSet`, log "trying the ... set"); the sim follows through `WaterSolverFeature.optimized()`, rebuilt in `SimWaterPuzzle.restart`. Whether the other set is right for 2/234 is unproven; the sim has no water physics. Testkit 93-solve-waterboard-otherset1205.
 - A warp held because no look lands on its block (`RouteExecutor.aimHoldTicks`) stood 10 s in the Pit until Route Stall (acruns-1205); Auto Secret now ends the route after 60 ticks of it. The real cause (a go-back etherwarp node whose spot the planner cannot land on) is not fixed.
+
+- Water Board never resets (water-good-recovery-1214, his rule: "you can never reset a board every time you just resolve"). One
+  planner (`WaterReplanner.plan`) makes the first clicks and every re-solve from the live board: doors shut now, gates as
+  they stand, water where it is. It keeps only plans whose timed clicks may each be 4+ ticks off (tiers 8/6/4); with none it
+  returns a STEP (not `ok()`): single clicks made once the water is at rest (`steps`, no timing), or WAIT while water moves, and the board is solved again once
+  it settles. Never add a click-back or drain path. Offline check: the sim capture `rooms/Water_Board.json` decodes in y,x,z
+  order and is mirrored in x (rel x = 30 - x); with that, 17 of the 20 bundled board-0 entries finish under the
+  entry-toggle door rule. Only board 0 has geometry in the repo; boards 1-3 are solved from the live read and were never
+  checked offline. The sim calls the board solved the moment all doors are open, so a case must also read the doors 10 s later.
