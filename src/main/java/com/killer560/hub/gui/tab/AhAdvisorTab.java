@@ -42,6 +42,7 @@ public class AhAdvisorTab extends BaseTab {
                 cfg::stepMaxBuyPrice, cfg));
         y += 22;
         w.add(cycling(x, y, width, () -> "Min Listings: §6" + cfg.getMinListings(), cfg::stepMinListings, cfg));
+        dependents(w, requestRebuild, "AH Advisor", "*");
         return w;
     }
 

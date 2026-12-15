@@ -35,6 +35,7 @@ public class TicTacToeSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Show Prediction", cfg::isShowPrediction, cfg::setShowPrediction, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

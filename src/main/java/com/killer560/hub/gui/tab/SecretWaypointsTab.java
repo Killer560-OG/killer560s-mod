@@ -91,6 +91,8 @@ public class SecretWaypointsTab extends BaseTab {
         widgets.add(colorButton(col2X, y, colW, "Prince Color", cfg.getPrinceColor(),
                 SecretWaypointsConfig.DEFAULT_PRINCE_COLOR, cfg::setPrinceColor));
 
+        dependents(widgets, requestRebuild, "Show Crypts", cfg.isShowCrypts(), "Hide Crypts After 5", "Crypt Color");
+        dependents(widgets, requestRebuild, "Show Princes", cfg.isShowPrinces(), "Hide Princes After 1", "Prince Color");
         return widgets;
     }
 

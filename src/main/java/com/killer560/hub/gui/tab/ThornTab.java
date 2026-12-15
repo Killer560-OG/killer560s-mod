@@ -153,6 +153,18 @@ public class ThornTab extends BaseTab {
             widgets.add(com.killer560.hub.gui.ModuleKeybinds.row(com.killer560.hub.gui.ModuleKeybinds.THORN_TRIGGERBOT_ID,
                     contentX, y, contentWidth));
         }
+        dependents(widgets, requestRebuild, "Stun Spot Waypoints", cfg.getStunSpotsRaw(), "Stun Spot Color", "Stun Spot Labels", "Class Adaptive Spots", "Add Stun Spot Here", "Remove Last Stun Spot*");
+        dependents(widgets, requestRebuild, "Thorn Highlight", cfg.getThornEspRaw(), "Thorn ESP Through Walls");
+        dependents(widgets, requestRebuild, "Thorn Highlight|Spirit Bear Highlight|Spirit Mob Highlight|Spirit Bow Highlight", cfg.getThornEspRaw() || cfg.getBearEspRaw() || cfg.getMobEspRaw() || cfg.getBowEspRaw(), "Thorn ESP Style", "Thorn ESP Line Width");
+        dependents(widgets, requestRebuild, "Thorn Highlight", "Thorn Color");
+        dependents(widgets, requestRebuild, "Spirit Bear Highlight", "Spirit Bear Color");
+        dependents(widgets, requestRebuild, "Spirit Mob Highlight", "Spirit Mob Color");
+        dependents(widgets, requestRebuild, "Spirit Bow Highlight", "Spirit Bow Color");
+        dependents(widgets, requestRebuild,
+                "Thorn Highlight|Spirit Bear Highlight|Spirit Mob Highlight|Spirit Bow Highlight", "Thorn ESP Style",
+                "Thorn ESP Line Width");
+        dependents(widgets, requestRebuild, "Thorn Triggerbot", "Only When Aimed At Thorn");
+        dependents(widgets, requestRebuild, "Stun Spot Waypoints", "Box Style", "Fill Opacity");
         return widgets;
     }
 

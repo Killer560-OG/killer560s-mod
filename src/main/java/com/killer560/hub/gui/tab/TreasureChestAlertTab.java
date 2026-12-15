@@ -26,6 +26,7 @@ public class TreasureChestAlertTab extends BaseTab {
         y += MiningQolRows.STEP;
         MiningQolRows.toggle(w, contentX, y, contentWidth, "Title", cfg::isChestAlertTitle, cfg::setChestAlertTitle,
                 cfg::save);
+        dependents(w, requestRebuild, "Treasure Chest Alert", cfg.isChestAlertRaw(), "*");
         return w;
     }
 }

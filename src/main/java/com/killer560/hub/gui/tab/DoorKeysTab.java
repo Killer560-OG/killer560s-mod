@@ -153,6 +153,9 @@ public class DoorKeysTab extends BaseTab {
         widgets.add(onOffButton("ESP Through Walls", cfg::isThroughWallsRaw, cfg::setThroughWalls, cfg::save,
                 null, contentX, y, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Show Tracer", "Tracer Thickness");
+        dependents(widgets, requestRebuild, "Blood Key", "Blood Circle Color");
+        dependents(widgets, requestRebuild, "Wither Key", "Wither Circle Color");
         return widgets;
     }
 

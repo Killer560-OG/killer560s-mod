@@ -43,6 +43,7 @@ public class MiningPowderGhastTab extends BaseTab {
             MiningQolRows.toggle(w, contentX, y, contentWidth, "Through Walls", cfg::isPowderGhastEsp,
                     cfg::setPowderGhastEsp, cfg::save);
         }
+        dependents(w, requestRebuild, "Highlight Box|Tracer", cfg.isPowderGhastBox() || cfg.isPowderGhastTracer(), "Box Color", "Cheat", "Through Walls");
         return w;
     }
 }

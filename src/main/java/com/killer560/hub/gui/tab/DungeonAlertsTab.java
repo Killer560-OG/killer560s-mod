@@ -96,6 +96,7 @@ public class DungeonAlertsTab extends BaseTab {
         master(w, contentX, y, contentWidth, "Dimensional Slash Alert", () -> cfg.dimensionalSlashAlert, v -> cfg.dimensionalSlashAlert = v, requestRebuild);
         sound(w, contentX, y, contentWidth, "Dimensional Slash Sound", () -> cfg.dimensionalSlashSound, v -> cfg.dimensionalSlashSound = v);
 
+        dependents(w, requestRebuild, "Wither King Statue Box", "Box Style", "Fill Opacity");
         return w;
     }
 

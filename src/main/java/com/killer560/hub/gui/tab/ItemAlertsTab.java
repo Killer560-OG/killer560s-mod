@@ -44,6 +44,8 @@ public class ItemAlertsTab extends BaseTab {
             rows(w, "Runebook", contentX, y, contentWidth, c::isRunebookSound, c::setRunebookSound, c::isRunebookPersistent,
                     c::setRunebookPersistent, c::getRunebookSeconds, c::setRunebookSeconds, c, requestRebuild);
         }
+        dependents(w, requestRebuild, "Bottle Full Alert", "Bottle Sound", "Bottle Display", "Bottle Show Time");
+        dependents(w, requestRebuild, "Runebook Rarity Alert", "Runebook Sound", "Runebook Display", "Runebook Show Time");
         return w;
     }
 

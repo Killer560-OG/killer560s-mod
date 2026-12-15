@@ -31,6 +31,7 @@ public class PackDisablerTab extends BaseTab {
                     cfg.save();
                     btn.setMessage(paperMenuButtonsText());
                 }).bounds(contentX, contentY + 24, 220, 20).build());
+        dependents(widgets, requestRebuild, "Pack Disabler", com.killer560.hub.packdisabler.PackDisablerConfig.getInstance().isEnabled(), "*");
         return widgets;
     }
 

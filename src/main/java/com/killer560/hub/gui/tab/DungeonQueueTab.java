@@ -86,7 +86,7 @@ public class DungeonQueueTab extends BaseTab {
         widgets.add(rebuildToggle("Highlight", pf::isHighlight, pf::setHighlight, pf::save, requestRebuild,
                 contentX, y, contentWidth));
         y += 20;
-        if (pf.isHighlight()) {
+        if (pf.isHighlight() || isSearchScan()) {
             widgets.add(toggle("Ignore Cata Level", pf::isIgnoreCataRequirement, pf::setIgnoreCataRequirement, pf::save,
                     contentX, y, colW));
             widgets.add(toggle("Ignore Class Level", pf::isIgnoreRoleLevel, pf::setIgnoreRoleLevel, pf::save,
@@ -106,7 +106,7 @@ public class DungeonQueueTab extends BaseTab {
         // Member Count
         widgets.add(rebuildToggle("Member Count", pf::isMemberCount, pf::setMemberCount, pf::save, requestRebuild,
                 contentX, y, pf.isMemberCount() ? colW : contentWidth));
-        if (pf.isMemberCount()) {
+        if (pf.isMemberCount() || isSearchScan()) {
             widgets.add(colorButton("Count Color", pf::getCountColor, pf::setCountColor,
                     PartyFinderOverlayConfig.DEFAULT_COUNT_COLOR, pf::save, colBX, y, colW));
         }
@@ -138,6 +138,8 @@ public class DungeonQueueTab extends BaseTab {
         y += 4;
         int previewHeight = 8 + (PartyFinderOverlay.PREVIEW_LINE_COUNT + 1) * 10;
         widgets.add(new StylePreviewWidget(contentX, y, contentWidth, previewHeight, pf));
+        dependents(widgets, requestRebuild, "Highlight", "Joinable Color", "Blocked Color");
+        dependents(widgets, requestRebuild, "Member Count", "Count Color");
         return widgets;
     }
 

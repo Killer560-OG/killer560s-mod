@@ -166,6 +166,8 @@ public class AutoClearTab extends BaseTab {
         toggle(w, contentX, y[0], half, "Status HUD", cfg::isStatusHud, cfg::setStatusHud, save);
         toggle(w, colB, y[0], right, "Chat Feedback", cfg::isChatFeedback, cfg::setChatFeedback, save);
         y[0] += ROW;
+        dependents(w, requestRebuild, "Hide When Low", "Hide Below", "Wait Until");
+        dependents(w, requestRebuild, "Do Puzzles", "Puzzle Stall Timeout");
         return w;
     }
 

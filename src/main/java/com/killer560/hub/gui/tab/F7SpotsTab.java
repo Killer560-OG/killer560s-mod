@@ -173,6 +173,9 @@ public class F7SpotsTab extends BaseTab {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             stormBowRows(widgets, cfg, contentX, y, contentWidth, requestRebuild);
         }
+        dependents(widgets, requestRebuild, "Walk Waypoints", cfg.getWalkWaypointsRaw(), "Waypoint Color", "Waypoint Labels", "Waypoint Distance", "Current Phase Only", "Fit To Block Shape", "New Waypoint Phase", "New Waypoint Floor", "Add Waypoint Here", "Remove Last Waypoint*");
+        dependents(widgets, requestRebuild, "Aim Spots", cfg.getAimSpotsRaw(), "Aim Spot Color", "Aim Spot Size", "Aim Spot Labels", "Aim Spot Distance", "Show All Classes", "Show All Situations", "Arrow Stack Spots", "Only Show On M7", "Show i4 Spot In F7", "New Aim Situation", "New Aim Class", "Add Aim Spot Here", "Remove Last Aim Spot*");
+        dependents(widgets, requestRebuild, "Walk Waypoints|Aim Spots", "Box Style", "Fill Opacity");
         return widgets;
     }
 

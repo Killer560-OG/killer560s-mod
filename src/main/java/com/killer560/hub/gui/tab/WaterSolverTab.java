@@ -35,6 +35,7 @@ public class WaterSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Crosshair Tracer", cfg::isCrosshairTracer, cfg::setCrosshairTracer,
                 cfg::save, null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

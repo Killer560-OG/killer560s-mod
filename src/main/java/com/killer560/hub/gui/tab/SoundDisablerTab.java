@@ -35,29 +35,31 @@ public class SoundDisablerTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
 
-        widgets.add(onOffButton("Sound Disabler", () -> cfg().isEnabled(), v -> cfg().setEnabled(v), () -> cfg().save(), null,
+        widgets.add(onOffButton("Sound Disabler", () -> cfg().isEnabled(), v -> cfg().setEnabled(v), () -> cfg().save(), requestRebuild,
                 contentX, y, contentWidth, 20));
         y += 24;
-        widgets.add(onOffButton("Volume Sliders", () -> cfg().isVolumeSliders(), v -> cfg().setVolumeSliders(v),
-                () -> cfg().save(), requestRebuild, contentX, y, contentWidth, 20));
-        y += 24;
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Sounds", false));
-        y += 16;
-        boolean sliders = cfg().isVolumeSliders() || isSearchScan();
-        for (MutedSound s : MutedSound.values()) {
-            widgets.add(onOffButton(s.label, () -> cfg().isOn(s), v -> cfg().setOn(s, v), () -> cfg().save(), null,
-                    contentX, y, contentWidth, 20));
+        if (cfg().isEnabled() || isSearchScan()) {
+            widgets.add(onOffButton("Volume Sliders", () -> cfg().isVolumeSliders(), v -> cfg().setVolumeSliders(v),
+                    () -> cfg().save(), requestRebuild, contentX, y, contentWidth, 20));
             y += 24;
-            if (sliders) {
-                widgets.add(valueSlider(contentX, y, contentWidth, s.label + " Volume", "%", 0,
-                        SoundDisablerConfig.MAX_PERCENT, SoundDisablerConfig.STEP_PERCENT, 0,
-                        () -> cfg().getPresetPercent(s), v -> cfg().setPresetPercent(s, (int) Math.round(v)),
-                        () -> cfg().save()));
-                y += 22;
+
+            widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Sounds", false));
+            y += 16;
+            boolean sliders = cfg().isVolumeSliders() || isSearchScan();
+            for (MutedSound s : MutedSound.values()) {
+                widgets.add(onOffButton(s.label, () -> cfg().isOn(s), v -> cfg().setOn(s, v), () -> cfg().save(), null,
+                        contentX, y, contentWidth, 20));
+                y += 24;
+                if (sliders) {
+                    widgets.add(valueSlider(contentX, y, contentWidth, s.label + " Volume", "%", 0,
+                            SoundDisablerConfig.MAX_PERCENT, SoundDisablerConfig.STEP_PERCENT, 0,
+                            () -> cfg().getPresetPercent(s), v -> cfg().setPresetPercent(s, (int) Math.round(v)),
+                            () -> cfg().save()));
+                    y += 22;
+                }
             }
+            y += 4;
         }
-        y += 4;
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Custom", false));
         y += 16;

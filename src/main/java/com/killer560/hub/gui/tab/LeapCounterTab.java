@@ -123,6 +123,9 @@ public class LeapCounterTab extends BaseTab {
         toggle(w, colB, y[0], half, "Show At Zero", cfg::isHudShowAtZero, cfg::setHudShowAtZero, cfg);
         y[0] += 24;
         hudTextRows(w, "leap_counter", "", true, contentX, contentWidth);
+        dependents(w, requestRebuild, "Leap Counter", cfg.getEnabledRaw(), "*");
+        dependents(w, requestRebuild, "Leap HUD", cfg.isHud(), "Show At Zero", "leap_counter", "HUD Text", "Text Shadow", "Background");
+        dependents(w, requestRebuild, "Leap Alert Title", cfg.isAlert(), "Alert Text");
         return w;
     }
 

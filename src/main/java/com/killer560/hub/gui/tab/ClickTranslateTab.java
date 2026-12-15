@@ -48,6 +48,7 @@ public class ClickTranslateTab extends BaseTab {
         widgets.add(SettingsButtonWidget.builder(languageText(), btn -> openPicker(requestRebuild))
                 .bounds(contentX, y, 260, 20).build());
 
+        dependents(widgets, requestRebuild, "Click Translate Enabled", ClickTranslateConfig.getInstance().isEnabled(), "*");
         return widgets;
     }
 

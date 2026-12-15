@@ -85,6 +85,7 @@ public class LagDisplayTab extends BaseTab {
         color(w, contentX, y[0], contentWidth, "Text Color", cfg::getColorText, cfg::setColorText,
                 LagDisplayConfig.DEFAULT_TEXT, cfg);
         y[0] += 24;
+        dependents(w, requestRebuild, "Color By Value", cfg.isColorByValue(), "Good Color", "Okay Color", "Bad Color", "Awful Color");
         return w;
     }
 

@@ -58,6 +58,7 @@ public class TranslateTab extends BaseTab {
                     openPicker(requestRebuild);
                 }).bounds(contentX, y, 260, 20).build());
 
+        dependents(widgets, requestRebuild, "Chat Translate Enabled", TranslateConfig.getInstance().isEnabled(), "*");
         return widgets;
     }
 

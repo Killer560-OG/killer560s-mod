@@ -162,6 +162,9 @@ public class MenuThemeTab extends BaseTab {
             y += 6;
             y = section.build(widgets, contentX, y, contentWidth, requestRebuild);
         }
+        dependents(widgets, requestRebuild, "Animations", com.killer560.hub.gui.MenuConfig.getInstance().getAnimations() != com.killer560.hub.gui.MenuAnim.Mode.OFF, "Animation Speed");
+        dependents(widgets, requestRebuild, "Theme Music", "Music", "Play Preview", "Music Volume");
+        dependents(widgets, requestRebuild, "Themed Main Menu", "Main Menu Style", "Main Menu Scene");
         return widgets;
     }
 

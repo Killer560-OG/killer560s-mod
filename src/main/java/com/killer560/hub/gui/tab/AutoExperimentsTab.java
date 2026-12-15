@@ -172,6 +172,7 @@ public class AutoExperimentsTab extends BaseTab {
         widgets.add(titanicField);
         titanicField.enterRunsResponder();
 
+        dependents(widgets, requestRebuild, "Auto-Solve Superpairs", "Superpairs Pairs");
         return widgets;
     }
 

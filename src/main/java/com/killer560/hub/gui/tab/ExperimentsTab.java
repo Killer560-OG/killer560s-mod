@@ -58,6 +58,7 @@ public class ExperimentsTab extends BaseTab {
                     c.save();
                     btn.setMessage(superpairsHudText());
                 }).bounds(contentX, y, contentWidth, 20).build());
+        dependents(widgets, requestRebuild, "Experiment Solver Enabled", com.killer560.hub.experiments.ExperimentsConfig.getInstance().isEnabled() || com.killer560.hub.experiments.ExperimentsConfig.getInstance().isAutonomousMode(), "Notify*");
         return widgets;
     }
 

@@ -203,6 +203,7 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
         // The node editor's Theme (/ar edit).
         com.killer560.hub.gui.ScreenThemes.append(w, com.killer560.hub.autoroutes.AutoRoutesEditScreen.THEME_ID,
                 contentX, contentWidth, contentY);
+        dependents(w, requestRebuild, "Kill Mimic", cfg.getKillMimic() == AutoRoutesConfig.KillMimic.SPIRIT_SCEPTRE || cfg.getKillMimic() == AutoRoutesConfig.KillMimic.BOTH, "Mimic Timeout");
         return w;
     }
 

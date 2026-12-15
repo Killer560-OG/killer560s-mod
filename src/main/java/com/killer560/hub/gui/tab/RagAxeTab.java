@@ -90,6 +90,11 @@ public class RagAxeTab extends BaseTab {
         header(w, contentX, y, contentWidth, "M5 Prompts (also F5)");
         promptRows(w, contentX, y, contentWidth, cfg, RagAxePrompt.F5_LIVID);
 
+        dependents(w, requestRebuild, "M7 Wither King Line", "Sound", "M7 Wither King Line Lead");
+        dependents(w, requestRebuild, "M7 Dragon Spawns", "Sound", "M7 Dragon Spawns Lead");
+        dependents(w, requestRebuild, "M7 Necron Drop-down", "Sound", "M7 Necron Drop-down Lead");
+        dependents(w, requestRebuild, "M7 Storm (P2)", "Sound", "M7 Storm (P2) Lead");
+        dependents(w, requestRebuild, "F5/M5 Livid", "Sound", "F5/M5 Livid Lead");
         return w;
     }
 

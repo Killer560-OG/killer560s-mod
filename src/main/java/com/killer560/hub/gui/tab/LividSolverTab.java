@@ -114,6 +114,8 @@ public class LividSolverTab extends BaseTab {
             SolverEspRows.throughWallsRow(widgets, SOLVER, contentX, contentWidth, y);
         }
 
+        dependents(widgets, requestRebuild, "Draw Line To Livid", cfg.isShowLine(), "Tracer Color", "Tracer Thickness*");
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 

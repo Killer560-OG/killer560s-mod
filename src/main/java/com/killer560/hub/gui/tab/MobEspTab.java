@@ -203,6 +203,12 @@ public class MobEspTab extends BaseTab {
                 null, contentX, y, colW, 18));
         widgets.add(onOffButton("Wither ESP", cfg::getWithersRaw, cfg::setWithers, cfg::save,
                 null, col2X, y, colW, 18));
+        dependents(widgets, requestRebuild, "Starred Mobs", "Color");
+        dependents(widgets, requestRebuild, "Bats", "Color");
+        dependents(widgets, requestRebuild, "Blood Mobs", "Color");
+        dependents(widgets, requestRebuild, "Fel Skulls", "Color");
+        dependents(widgets, requestRebuild, "Mimic", "Color");
+        dependents(widgets, requestRebuild, "Wither Boss Highlight", "Color", "Wither Style");
         return widgets;
     }
 

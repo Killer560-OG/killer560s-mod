@@ -91,6 +91,9 @@ public class WitherDragonsTab extends BaseTab {
 
         y[0] = hudTextRows(w, "wither_dragon_timers", "Dragon Timers ", true, contentX, contentWidth);
 
+        dependents(w, requestRebuild, "Spawn Timers", cfg.isDragonTimer(), "Timer Style", "Timer Symbol");
+        dependents(w, requestRebuild, "Dragon Title", cfg.isDragonTitle(), "Title For", "Title Sound");
+        dependents(w, requestRebuild, "Dragon Priority", cfg.isDragonPriority(), "First Dragon Only", "Solo Priority");
         return w;
     }
 

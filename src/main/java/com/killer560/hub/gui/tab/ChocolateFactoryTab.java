@@ -140,6 +140,10 @@ public class ChocolateFactoryTab extends BaseTab {
             toggle(w, contentX, y, "Hide Found Eggs", cfg::isEggEspHideFound, cfg::setEggEspHideFound, null);
             y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.EGG_ESP, contentX, y[0], BTN_W);
         }
+        dependents(w, requestRebuild, "Egg ESP", cfg.isEggEsp(), "Hide Found Eggs");
+        dependents(w, requestRebuild, "Upgrade Warning", "Warning Sound", "Warn Every");
+        dependents(w, requestRebuild, "Barn Full Warning", "Barn Spaces Left", "Barn Warning Only In Hunt");
+        dependents(w, requestRebuild, "Stray Timer", "Stray Timer Ding", "Keep Menu Open For Timer");
         return w;
     }
 

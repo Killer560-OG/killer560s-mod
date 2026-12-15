@@ -30,6 +30,7 @@ public class BlazeSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Show Order Lines", cfg::isShowLines, cfg::setShowLines, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

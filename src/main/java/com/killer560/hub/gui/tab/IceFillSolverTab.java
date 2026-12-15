@@ -48,6 +48,7 @@ public class IceFillSolverTab extends BaseTab {
 
         SolverEspRows.append(widgets, com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.ICE_FILL, contentX, contentWidth, y, false);
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 

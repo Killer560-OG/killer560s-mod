@@ -25,6 +25,7 @@ public class ChestLootCompactTab extends BaseTab {
                 cfg::save, requestRebuild, contentX, contentY + 2 * MiningQolRows.STEP, contentWidth, 20));
         w.add(onOffButton("Keep Rare Rewards", cfg::isKeepRareRewards, cfg::setKeepRareRewards,
                 cfg::save, requestRebuild, contentX, contentY + 3 * MiningQolRows.STEP, contentWidth, 20));
+        dependents(w, requestRebuild, "Chest Loot Compact", cfg.isLootCompactRaw(), "Show", "Keep Rare Rewards");
         return w;
     }
 }

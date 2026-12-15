@@ -242,6 +242,8 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         // The config picker's Theme.
         com.killer560.hub.gui.ScreenThemes.append(widgets, BreakerAuraConfigScreen.THEME_ID, contentX, contentWidth, y);
 
+        dependents(widgets, requestRebuild, "Legit Multi Break", cfg.isBreakerAuraMultiBreak(), "Burst Multi Break (flags Grim)");
+        dependents(widgets, requestRebuild, "Edit Mode", cfg.isBreakerAuraEditMode(), "Pause In Edit Mode");
         return widgets;
     }
 

@@ -49,6 +49,7 @@ public class ScoreCalculatorTab extends BaseTab {
         if (!cfg.isEnabled() && !isSearchScan()) {
             // The 270/300 title popups and party messages work without the calculator; only the chat note needs it.
             scoreAlerts(widgets, cfg, contentX, y, contentWidth);
+            alertDependents(widgets, requestRebuild);
             return widgets;
         }
 
@@ -102,7 +103,18 @@ public class ScoreCalculatorTab extends BaseTab {
         widgets.add(toggle("Score Chat Note", cfg.isChatNote(), v -> cfg.setChatNote(v), cfg, contentX, y, colW));
         widgets.add(toggle("Alert Sound", cfg.isAlertSound(), v -> cfg.setAlertSound(v), cfg, col2X, y, colW));
 
+        dependents(widgets, requestRebuild, "Mimic Killed Msg", "Mimic Killed Msg Message");
+        dependents(widgets, requestRebuild, "Prince Killed Msg", "Prince Killed Msg Message");
+        dependents(widgets, requestRebuild, "Bat Killed Msg", "Bat Killed Msg Message");
+        alertDependents(widgets, requestRebuild);
         return widgets;
+    }
+
+    private static void alertDependents(List<AbstractWidget> widgets, Runnable rebuild) {
+        for (String score : new String[]{"270", "300"}) {
+            dependents(widgets, rebuild, score + " Title", score + " Title Text");
+            dependents(widgets, rebuild, score + " Party Message", "Send " + score + " Now", score + " Party Message");
+        }
     }
 
     /** The 270 and 300 sections (title, party message, their texts); returns the number to add to the y after them. */

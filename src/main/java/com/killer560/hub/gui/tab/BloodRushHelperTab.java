@@ -104,6 +104,7 @@ public class BloodRushHelperTab extends BaseTab {
                 contentX, y, colW, 18));
         w.add(onOffButton("Whole Rush Path", cfg::isWholePathRaw, cfg::setWholePath, cfg::save, null,
                 colB, y, colW, 18));
+        dependents(w, requestRebuild, "Show Others' Spots", cfg.isShowOthers(), "Others' Spots Color");
         return w;
     }
 

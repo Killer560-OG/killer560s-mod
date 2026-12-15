@@ -74,6 +74,7 @@ public class LegitGfsTab extends BaseTab implements KeyCaptureTab {
         }
         widgets.add(new StringWidget(contentX, y, contentWidth, 12,
                 Component.literal("§7Type /k gfs pearl, boom, leap or jerry"), Minecraft.getInstance().font));
+        dependents(widgets, requestRebuild, "Legit GFS", "*");
         return widgets;
     }
 }

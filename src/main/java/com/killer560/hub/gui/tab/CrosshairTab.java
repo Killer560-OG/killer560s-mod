@@ -282,6 +282,8 @@ public class CrosshairTab extends BaseTab {
             // and it keeps drawing at the top of the visible area (see Preview).
             preview.setHeight(Math.max(preview.getHeight(), y[0] - contentY));
         }
+        dependents(w, requestRebuild, "Custom Crosshair", cfg.isEnabledRaw(), "*");
+        dependents(w, requestRebuild, "Outline", "Outline Thickness", "Outline Color");
         return w;
     }
 

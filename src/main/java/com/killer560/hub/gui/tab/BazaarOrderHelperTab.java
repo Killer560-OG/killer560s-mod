@@ -64,6 +64,9 @@ public class BazaarOrderHelperTab extends BaseTab {
         y += 14;
         widgets.add(onOffButton("Highlight Auction House", cfg::isHighlightAuctions, cfg::setHighlightAuctions, cfg::save,
                 null, contentX, y, colW, 18));
+        dependents(widgets, requestRebuild, "Highlight Outbid", "Outbid Color");
+        dependents(widgets, requestRebuild, "Highlight Filled", "Filled Color");
+        dependents(widgets, requestRebuild, "Highlight Expired", "Expired Color");
         return widgets;
     }
 }

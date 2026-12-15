@@ -357,22 +357,24 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         y += STEP;
 
         y = section(out, x, y, width, "Background Image");
-        out.add(toggle("Image Background", cfg::isImageBackground, cfg::setImageBackground, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getImageOpacity(), 5, 100, v -> "Image Opacity: " + v + "%",
-                cfg::setImageOpacity));
-        y += STEP;
-        out.add(SettingsButtonWidget.builder(Component.literal(CustomScoreboardFeature.backgroundImageExists()
-                        ? "Reload Image" : "Reload Image §c(none)"), btn -> {
-                    CustomScoreboardFeature.reloadBackgroundImage();
-                    rebuildWidgets();
-                }).bounds(x, y, colW, ROW).build());
-        out.add(SettingsButtonWidget.builder(Component.literal("Open Image Folder"), btn -> {
-                    try {
-                        java.nio.file.Files.createDirectories(CustomScoreboardConfig.DATA_DIR);
-                        ExternalOpen.path(CustomScoreboardConfig.DATA_DIR);
-                    } catch (Exception ignored) {
-                    }
-                }).bounds(colBX, y, colW, ROW).build());
+        out.add(parent("Image Background", cfg::isImageBackground, cfg::setImageBackground, x, y, colW));
+        if (cfg.isImageBackground()) {
+            out.add(slider(colBX, y, colW, cfg.getImageOpacity(), 5, 100, v -> "Image Opacity: " + v + "%",
+                    cfg::setImageOpacity));
+            y += STEP;
+            out.add(SettingsButtonWidget.builder(Component.literal(CustomScoreboardFeature.backgroundImageExists()
+                            ? "Reload Image" : "Reload Image §c(none)"), btn -> {
+                        CustomScoreboardFeature.reloadBackgroundImage();
+                        rebuildWidgets();
+                    }).bounds(x, y, colW, ROW).build());
+            out.add(SettingsButtonWidget.builder(Component.literal("Open Image Folder"), btn -> {
+                        try {
+                            java.nio.file.Files.createDirectories(CustomScoreboardConfig.DATA_DIR);
+                            ExternalOpen.path(CustomScoreboardConfig.DATA_DIR);
+                        } catch (Exception ignored) {
+                        }
+                    }).bounds(colBX, y, colW, ROW).build());
+        }
         y += STEP;
 
         y = section(out, x, y, width, "Visibility");
@@ -414,14 +416,16 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
 
         y = section(out, x, y, width, "Box");
         y = subHeading(out, x, y, width, "Background");
-        out.add(toggle("Background", cfg::isBackgroundEnabled, cfg::setBackgroundEnabled, x, y, colW));
-        out.add(colorButton("Background Color", cfg::getBackgroundColor, CustomScoreboardConfig.DEFAULT_BACKGROUND_COLOR,
-                cfg::setBackgroundColor, colBX, y, colW));
-        y += STEP;
-        // Background opacity: the alpha of the background color, as a percentage.
-        out.add(slider(x, y, colW, (cfg.getBackgroundColor() >>> 24) * 100 / 255, 0, 100,
-                v -> "Background Opacity: " + v + "%",
-                v -> cfg.setBackgroundColor((Math.round(v * 255f / 100f) << 24) | (cfg.getBackgroundColor() & 0xFFFFFF))));
+        out.add(parent("Background", cfg::isBackgroundEnabled, cfg::setBackgroundEnabled, x, y, colW));
+        if (cfg.isBackgroundEnabled()) {
+            out.add(colorButton("Background Color", cfg::getBackgroundColor, CustomScoreboardConfig.DEFAULT_BACKGROUND_COLOR,
+                    cfg::setBackgroundColor, colBX, y, colW));
+            y += STEP;
+            // Background opacity: the alpha of the background color, as a percentage.
+            out.add(slider(x, y, colW, (cfg.getBackgroundColor() >>> 24) * 100 / 255, 0, 100,
+                    v -> "Background Opacity: " + v + "%",
+                    v -> cfg.setBackgroundColor((Math.round(v * 255f / 100f) << 24) | (cfg.getBackgroundColor() & 0xFFFFFF))));
+        }
         y += STEP;
         out.add(slider(x, y, colW, cfg.getPadding(), 0, 20, v -> "Padding: " + v + " px", cfg::setPadding));
         out.add(slider(colBX, y, colW, cfg.getMinWidth(), 0, 400, v -> "Min Width: " + v + " px", cfg::setMinWidth));
@@ -429,34 +433,48 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         out.add(slider(x, y, colW, cfg.getMinHeight(), 0, 400, v -> "Min Height: " + v + " px", cfg::setMinHeight));
         y += STEP;
         y = subHeading(out, x, y, width, "Blur");
-        out.add(toggle("Blur (restart)", cfg::isBackgroundBlur, cfg::setBackgroundBlur, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getBlurStrength(), 1, 20, v -> "Blur Strength: " + v, cfg::setBlurStrength));
+        out.add(parent("Blur (restart)", cfg::isBackgroundBlur, cfg::setBackgroundBlur, x, y, colW));
+        if (cfg.isBackgroundBlur()) {
+            out.add(slider(colBX, y, colW, cfg.getBlurStrength(), 1, 20, v -> "Blur Strength: " + v, cfg::setBlurStrength));
+        }
         y += STEP;
         y = subHeading(out, x, y, width, "Corners");
-        out.add(toggle("Rounded Corners", cfg::isRoundedCorners, cfg::setRoundedCorners, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getCornerRadius(), 1, 20, v -> "Corner Radius: " + v + " px", cfg::setCornerRadius));
+        out.add(parent("Rounded Corners", cfg::isRoundedCorners, cfg::setRoundedCorners, x, y, colW));
+        if (cfg.isRoundedCorners()) {
+            out.add(slider(colBX, y, colW, cfg.getCornerRadius(), 1, 20, v -> "Corner Radius: " + v + " px", cfg::setCornerRadius));
+        }
         y += STEP;
         y = subHeading(out, x, y, width, "Border");
-        out.add(toggle("Border", cfg::isBorderEnabled, cfg::setBorderEnabled, x, y, colW));
+        out.add(parent("Border", cfg::isBorderEnabled, cfg::setBorderEnabled, x, y, colW));
+        if (!cfg.isBorderEnabled()) {
+            return y + STEP;
+        }
         out.add(slider(colBX, y, colW, cfg.getBorderThickness(), 1, 5, v -> "Border Thickness: " + v + " px",
                 cfg::setBorderThickness));
         y += STEP;
         // Default: the menu's accent. Custom: the colors below.
-        out.add(cycle(() -> "Border Style: §6" + cfg.getBorderStyle().label,
-                cfg::getBorderStyle, cfg::setBorderStyle, x, y, colW));
+        out.add(SettingsButtonWidget.cycling(Component.literal("Border Style: §6" + cfg.getBorderStyle().label), (btn, dir) -> {
+                    cfg.setBorderStyle(SettingsButtonWidget.step(cfg.getBorderStyle(), dir));
+                    cfg.save();
+                    rebuildWidgets();
+                }).bounds(x, y, colW, ROW).build());
         out.add(slider(colBX, y, colW, cfg.getBorderSoftness(), 0, 10, v -> "Border Softness: " + v, cfg::setBorderSoftness));
         y += STEP;
         if (cfg.getBorderStyle() == CustomScoreboardConfig.BorderStyle.CUSTOM) {
             out.add(colorButton("Border Color", cfg::getBorderColor, CustomScoreboardConfig.DEFAULT_BORDER_COLOR,
                     cfg::setBorderColor, x, y, colW));
-            out.add(toggle("Gradient Border", cfg::isBorderGradient, cfg::setBorderGradient, colBX, y, colW));
+            out.add(parent("Gradient Border", cfg::isBorderGradient, cfg::setBorderGradient, colBX, y, colW));
             y += STEP;
-            out.add(colorButton("Bottom Color", cfg::getBorderColorBottom,
-                    CustomScoreboardConfig.DEFAULT_BORDER_BOTTOM_COLOR, cfg::setBorderColorBottom, x, y, colW));
-            y += STEP;
+            if (cfg.isBorderGradient()) {
+                out.add(colorButton("Bottom Color", cfg::getBorderColorBottom,
+                        CustomScoreboardConfig.DEFAULT_BORDER_BOTTOM_COLOR, cfg::setBorderColorBottom, x, y, colW));
+                y += STEP;
+            }
         }
-        out.add(toggle("Chroma Border", cfg::isChromaBorder, cfg::setChromaBorder, x, y, colW));
-        out.add(slider(colBX, y, colW, cfg.getChromaSpeed(), 1, 20, v -> "Chroma Speed: " + v, cfg::setChromaSpeed));
+        out.add(parent("Chroma Border", cfg::isChromaBorder, cfg::setChromaBorder, x, y, colW));
+        if (cfg.isChromaBorder()) {
+            out.add(slider(colBX, y, colW, cfg.getChromaSpeed(), 1, 20, v -> "Chroma Speed: " + v, cfg::setChromaSpeed));
+        }
         y += STEP;
         return y;
     }
@@ -907,6 +925,15 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
                     setter.set(!getter.get());
                     cfg.save();
                     btn.setMessage(onOff(label, getter.get()));
+                }).bounds(x, y, w, ROW).build();
+    }
+
+    /** A switch other rows hang off: flipping it rebuilds the page. */
+    private AbstractWidget parent(String label, BoolGetter getter, BoolSetter setter, int x, int y, int w) {
+        return SettingsButtonWidget.builder(onOff(label, getter.get()), btn -> {
+                    setter.set(!getter.get());
+                    cfg.save();
+                    rebuildWidgets();
                 }).bounds(x, y, w, ROW).build();
     }
 

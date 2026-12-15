@@ -92,6 +92,7 @@ public class ChatHiderTab extends BaseTab {
         });
         widgets.add(box);
         box.enterRunsResponder();
+        dependents(widgets, requestRebuild, "Chat Hider", cfg.getEnabledRaw(), "*");
         return widgets;
     }
 

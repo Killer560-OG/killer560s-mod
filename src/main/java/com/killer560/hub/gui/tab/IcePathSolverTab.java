@@ -40,6 +40,10 @@ public class IcePathSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Hide Silverfish", cfg::isHideSilverfish, cfg::setHideSilverfish, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
+        dependents(widgets, requestRebuild, "Show Silverfish Hitbox", "Silverfish Hitbox Style");
+        dependents(widgets, requestRebuild, "Outline Next Stop", "Solver Next Box Color");
+        dependents(widgets, requestRebuild, "Show Silverfish Hitbox", "Solver Hitbox Color");
         return widgets;
     }
 

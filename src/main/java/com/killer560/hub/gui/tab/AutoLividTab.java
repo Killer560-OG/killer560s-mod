@@ -67,6 +67,8 @@ public class AutoLividTab extends BaseTab {
                 widgets.add(onOffButton("Kill Only As Mage", cfg::isM5MageOnly, cfg::setM5MageOnly, cfg::save, null, x, y, w, 18));
             }
         }
+        dependents(widgets, rebuild, "Armor Swap", "Loadout");
+        dependents(widgets, rebuild, "Auto Aim", "Aim At Head", "Smoothing");
         return widgets;
     }
 

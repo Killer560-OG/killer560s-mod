@@ -55,6 +55,7 @@ public class AutoChocolateFactoryTab extends BaseTab {
                 v -> cfg.setCfUpgradeDelayMs(denorm(v, CheatUtilsConfig.MIN_CF_UPGRADE_DELAY_MS, CheatUtilsConfig.MAX_CF_UPGRADE_DELAY_MS)));
         y[0] += 24;
 
+        dependents(w, requestRebuild, "Buy Best Upgrade", cfg.isCfAutoUpgrade(), "Upgrade Delay");
         return w;
     }
 

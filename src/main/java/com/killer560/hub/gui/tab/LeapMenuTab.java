@@ -62,6 +62,7 @@ public class LeapMenuTab extends BaseTab {
                     null, contentX, cy + HEADER_H, Math.max(1, contentWidth), ROW));
         }
 
+        dependents(widgets, requestRebuild, "\"Leaping To\" Message", "Leaping To Message", "{name} becomes*");
         return widgets;
     }
 

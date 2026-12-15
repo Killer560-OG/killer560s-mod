@@ -72,30 +72,49 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(col2bX, y, col2W, 18).build());
         y += 20;
 
+        // Above the rows it hides, so cycling it never moves it from under the cursor.
+        widgets.add(SettingsButtonWidget.cycling(placementText(cfg), (btn, dir) -> {
+                    cfg.setPlacementMode(dir > 0 ? cfg.getPlacementMode().next() : cfg.getPlacementMode().previous());
+                    cfg.save();
+                    btn.setMessage(placementText(cfg));
+                    requestRebuild.run();
+                }).bounds(col2aX, y, col2W, 18).build());
+        widgets.add(SettingsButtonWidget.builder(Component.literal(ShortsFeature.isEditMode() ? "Edit Window: §aON" : "Edit Window: §cOFF"), btn -> {
+                    ShortsFeature.toggleEditMode();
+                    btn.setMessage(Component.literal(ShortsFeature.isEditMode() ? "Edit Window: §aON" : "Edit Window: §cOFF"));
+                }).bounds(col2bX, y, col2W, 18).build());
+        y += 20;
+
         widgets.add(SettingsButtonWidget.cycling(Component.literal(cfg.isHidden() ? "Overlay: §cHidden" : "Overlay: §aShown"), (btn, dir) -> {
                     cfg.setHidden(!cfg.isHidden());
                     cfg.save();
                     btn.setMessage(Component.literal(cfg.isHidden() ? "Overlay: §cHidden" : "Overlay: §aShown"));
                 }).bounds(col2aX, y, col2W, 18).build());
-        widgets.add(SettingsButtonWidget.cycling(anchorText(cfg), (btn, dir) -> {
-                    cfg.setAnchor(dir > 0 ? cfg.getAnchor().next() : cfg.getAnchor().previous());
-                    cfg.save();
-                    btn.setMessage(anchorText(cfg));
-                }).bounds(col2bX, y, col2W, 18).build());
+        if (cfg.getPlacementMode() == ShortsConfig.PlacementMode.ANCHORED || isSearchScan()) {
+            widgets.add(SettingsButtonWidget.cycling(anchorText(cfg), (btn, dir) -> {
+                        cfg.setAnchor(dir > 0 ? cfg.getAnchor().next() : cfg.getAnchor().previous());
+                        cfg.save();
+                        btn.setMessage(anchorText(cfg));
+                    }).bounds(col2bX, y, col2W, 18).build());
+        }
         y += 20;
 
-        widgets.add(slider(col2aX, y, col2W, cfg::getSizePercent, cfg::setSizePercent,
-                ShortsConfig.MIN_SIZE_PERCENT, ShortsConfig.MAX_SIZE_PERCENT, v -> "Size: " + v + "% of height", cfg));
-        widgets.add(slider(col2bX, y, col2W, cfg::getMargin, cfg::setMargin,
-                0, ShortsConfig.MAX_MARGIN, v -> "Margin: " + v + "px", cfg));
+        if (cfg.getPlacementMode() != ShortsConfig.PlacementMode.CUSTOM || isSearchScan()) {
+            widgets.add(slider(col2aX, y, col2W, cfg::getSizePercent, cfg::setSizePercent,
+                    ShortsConfig.MIN_SIZE_PERCENT, ShortsConfig.MAX_SIZE_PERCENT, v -> "Size: " + v + "% of height", cfg));
+            widgets.add(slider(col2bX, y, col2W, cfg::getMargin, cfg::setMargin,
+                    0, ShortsConfig.MAX_MARGIN, v -> "Margin: " + v + "px", cfg));
+        }
         y += 20;
 
         // Reset-to-default-size button.
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Reset to Default Size"), btn -> {
-                    cfg.setSizePercent(ShortsConfig.DEFAULT_SIZE_PERCENT);
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(col2aX, y, col2W, 18).build());
+        if (cfg.getPlacementMode() != ShortsConfig.PlacementMode.CUSTOM || isSearchScan()) {
+            widgets.add(SettingsButtonWidget.builder(Component.literal("Reset to Default Size"), btn -> {
+                        cfg.setSizePercent(ShortsConfig.DEFAULT_SIZE_PERCENT);
+                        cfg.save();
+                        requestRebuild.run();
+                    }).bounds(col2aX, y, col2W, 18).build());
+        }
         y += 20;
 
         widgets.add(slider(col2aX, y, col2W, cfg::getOpacity, cfg::setOpacity,
@@ -167,17 +186,6 @@ public class ShortsTab extends BaseTab implements KeyCaptureTab {
             });
             y += 20;
         }
-
-        widgets.add(SettingsButtonWidget.cycling(placementText(cfg), (btn, dir) -> {
-                    cfg.setPlacementMode(dir > 0 ? cfg.getPlacementMode().next() : cfg.getPlacementMode().previous());
-                    cfg.save();
-                    btn.setMessage(placementText(cfg));
-                }).bounds(col2aX, y, col2W, 18).build());
-        widgets.add(SettingsButtonWidget.builder(Component.literal(ShortsFeature.isEditMode() ? "Edit Window: §aON" : "Edit Window: §cOFF"), btn -> {
-                    ShortsFeature.toggleEditMode();
-                    btn.setMessage(Component.literal(ShortsFeature.isEditMode() ? "Edit Window: §aON" : "Edit Window: §cOFF"));
-                }).bounds(col2bX, y, col2W, 18).build());
-        y += 20;
 
         widgets.add(slider(col2aX, y, col2W, cfg::getZoomPercent, cfg::setZoomPercent,
                 ShortsConfig.MIN_ZOOM_PERCENT, ShortsConfig.MAX_ZOOM_PERCENT, v -> "Zoom: " + v + "% §7(next launch)", cfg));

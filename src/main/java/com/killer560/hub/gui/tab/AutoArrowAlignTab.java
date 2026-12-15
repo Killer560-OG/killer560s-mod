@@ -109,6 +109,10 @@ public class AutoArrowAlignTab extends BaseTab {
                 }
             });
         }
+        dependents(widgets, requestRebuild, "Trigger Bot", "Trigger Bot Only During P3", "Trigger Bot Delay",
+                "Trigger Bot Clicks Per Tick", "Leave Last Arrow", "Disable Trigger Bot While Crouching");
+        dependents(widgets, requestRebuild, "Aura", "Aura Only During P3", "Disable Aura While Crouching",
+                "Aura Clicks Per Tick", "Turn And Click Same Tick", "Leave Last Arrow", "Aura Cooldown", "Aura Range");
         return widgets;
     }
 

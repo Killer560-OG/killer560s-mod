@@ -33,6 +33,7 @@ public class TeleportMazeSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Best Pad Only", cfg::isBestPadOnly, cfg::setBestPadOnly, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

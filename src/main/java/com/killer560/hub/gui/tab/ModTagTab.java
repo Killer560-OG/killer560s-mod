@@ -51,6 +51,7 @@ public class ModTagTab extends BaseTab {
                         btn.setMessage(showAsText(cfg));
                     }).bounds(contentX, y, contentWidth, 18).build());
         }
+        dependents(widgets, requestRebuild, "Show Me As A Mod User", "Show As");
         return widgets;
     }
 

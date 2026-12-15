@@ -28,5 +28,9 @@ public class EnderNodesTab extends IslandFeatureTab {
             r.toggle("Through Walls", "throughWalls");
         }
         r.resetColors("Reset Colors to Default", "color", "pathColor");
+        r.when(cfg.on("boxes"), "Highlight Boxes", "Box Style", "Fill Opacity");
+        r.when(cfg.on("boxes") || cfg.on("tracers"), "Highlight Boxes|Tracer Lines", "Box Color");
+        r.when(cfg.on("tracers"), "Tracer Lines", "Tracer Count");
+        r.when(cfg.on("path"), "Path Line", "Path Color");
     }
 }

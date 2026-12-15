@@ -82,6 +82,7 @@ public class InventoryHudTab extends BaseTab implements KeyCaptureTab {
                     }).bounds(contentX, y, contentWidth, 18).build());
         }
 
+        dependents(widgets, requestRebuild, "Background", cfg.getBackground() != com.killer560.hub.inventoryhud.InventoryHudConfig.Background.NONE, "Background Opacity");
         return widgets;
     }
 

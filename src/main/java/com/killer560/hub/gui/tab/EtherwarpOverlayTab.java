@@ -79,6 +79,7 @@ public class EtherwarpOverlayTab extends BaseTab {
         }
         y += 26;
 
+        dependents(widgets, requestRebuild, "Show When Failed", "Failed Color");
         return widgets;
     }
 

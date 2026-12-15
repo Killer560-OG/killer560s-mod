@@ -89,6 +89,7 @@ public class QuiverDisplayTab extends BaseTab {
         widgets.add(text);
         text.enterRunsResponder();
 
+        dependents(widgets, requestRebuild, "Low Arrow Alert", cfg.isAlertEnabled(), "Low Arrow Sound", "Low Arrow Threshold", "Low Arrow Text*");
         return widgets;
     }
 

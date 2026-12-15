@@ -53,114 +53,117 @@ public class NameChangerTab extends BaseTab {
                 }).bounds(contentX + halfW + gap, y, halfW, 18).build());
         y += 24;
 
-        int colorW = 80;
-        y = boxLabelAbove(widgets, "My Display Name", contentX, y, contentWidth);
-        CommitEditBox ownField = new CommitEditBox(font, contentX, y, contentWidth - colorW - gap, 18,
-                Component.literal("My Display Name"));
-        ownField.setMaxLength(64);
-        ownField.setValue(cfg.getOwnDisplayName());
-        ownField.setHint(Component.literal("§8My display name"));
-        // Preview of the name as painted in game; built here so the responder can reach it, added below the fade row.
-        StringWidget preview = new StringWidget(contentX, 0, contentWidth, 12, previewLine(), font);
-        ownField.setResponder(text -> {
-            cfg.setOwnDisplayName(text);
-            cfg.save();
-            preview.setMessage(previewLine());
-        });
-        widgets.add(ownField);
-        ownField.enterRunsResponder();
-        widgets.add(colorButton(contentX + contentWidth - colorW, y, colorW, "My Name Color", cfg.getOwnColor(),
-                argb -> {
-                    cfg.setOwnColor(argb);
-                    cfg.save();
-                    preview.setMessage(previewLine());
-                }));
-        y += 24;
-
-        // Rank: the [MVP++] tag in front of your name. Left click steps forward through Keep Original / None / the Hypixel ranks / Custom, right click back.
-        int rankW = (contentWidth - gap) / 2;
-        widgets.add(SettingsButtonWidget.cycling(rankText(cfg), (btn, dir) -> {
-                    cfg.setOwnRank(SettingsButtonWidget.step(cfg.getOwnRank(), dir));
-                    cfg.save();
-                    requestRebuild.run();
-                }).bounds(contentX, y, rankW, 18).build());
-        if (cfg.getOwnRank() != NameRank.Preset.DEFAULT && cfg.getOwnRank() != NameRank.Preset.NONE) {
-            widgets.add(SettingsButtonWidget.cycling(rankColorText("Rank Color", cfg.getOwnRankColor()), (btn, dir) -> {
-                        cfg.setOwnRankColor(stepColor(cfg.getOwnRankColor(), dir));
-                        cfg.save();
-                        preview.setMessage(previewLine());
-                        btn.setMessage(rankColorText("Rank Color", cfg.getOwnRankColor()));
-                    }).bounds(contentX + rankW + gap, y, contentWidth - rankW - gap, 18).build());
-        }
-        y += 24;
-        if (cfg.getOwnRank() == NameRank.Preset.CUSTOM) {
-            CommitEditBox rankField = new CommitEditBox(font, contentX, y, contentWidth, 18,
-                    Component.literal("Rank text"));
-            rankField.setMaxLength(NameRank.MAX_TEXT);
-            rankField.setValue(cfg.getOwnRankCustomText());
-            rankField.setHint(Component.literal("§8Rank text, e.g. KING++"));
-            rankField.setResponder(text -> {
-                cfg.setOwnRankCustomText(text);
+        dependents(widgets, requestRebuild, "Change My Name", cfg.isOwnNameEnabled(), "Reset Name to Default");
+        if (cfg.isOwnNameEnabled() || isSearchScan()) {
+            int colorW = 80;
+            y = boxLabelAbove(widgets, "My Display Name", contentX, y, contentWidth);
+            CommitEditBox ownField = new CommitEditBox(font, contentX, y, contentWidth - colorW - gap, 18,
+                    Component.literal("My Display Name"));
+            ownField.setMaxLength(64);
+            ownField.setValue(cfg.getOwnDisplayName());
+            ownField.setHint(Component.literal("§8My display name"));
+            // Preview of the name as painted in game; built here so the responder can reach it, added below the fade row.
+            StringWidget preview = new StringWidget(contentX, 0, contentWidth, 12, previewLine(), font);
+            ownField.setResponder(text -> {
+                cfg.setOwnDisplayName(text);
                 cfg.save();
                 preview.setMessage(previewLine());
             });
-            widgets.add(rankField);
-            rankField.enterRunsResponder();
-            y += 24;
-            widgets.add(SettingsButtonWidget.cycling(rankColorText("Plus Color", cfg.getOwnRankPlusColor()), (btn, dir) -> {
-                        cfg.setOwnRankPlusColor(stepColor(cfg.getOwnRankPlusColor(), dir));
-                        cfg.save();
-                        preview.setMessage(previewLine());
-                        btn.setMessage(rankColorText("Plus Color", cfg.getOwnRankPlusColor()));
-                    }).bounds(contentX, y, contentWidth, 18).build());
-            y += 24;
-        }
-
-        // Bold Name: also shared with Share if Supporter (NameChangerFeature#ownStyled).
-        widgets.add(onOffButton("Bold Name", cfg::isOwnBold, cfg::setOwnBold, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
-        y += 24;
-
-        // Text Shadow: your name drawn with a drop shadow everywhere, name tags included.
-        widgets.add(onOffButton("Text Shadow", cfg::isOwnShadow, cfg::setOwnShadow, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
-        y += 24;
-
-        // Fade Color: a second color endpoint that makes the name a per-letter gradient (NameColor#buildFade).
-        // Only the local render sees the gradient - SupportersAutoShare only ever shares the FROM color
-        // (My Name Color above), since the relay's own contract has no true-color field to carry it.
-        int fadeToggleW = cfg.isOwnColorFadeEnabled() ? Math.min(100, (contentWidth - gap) / 2) : contentWidth;
-        widgets.add(onOffButton("Fade Color", cfg::isOwnColorFadeEnabled, cfg::setOwnColorFadeEnabled, cfg::save,
-                requestRebuild, contentX, y, fadeToggleW, 18));
-        if (cfg.isOwnColorFadeEnabled()) {
-            widgets.add(colorButton(contentX + fadeToggleW + gap, y, contentWidth - fadeToggleW - gap,
-                    "Fade To Color", cfg.getOwnColorFadeTo(), argb -> {
-                        cfg.setOwnColorFadeTo(argb);
+            widgets.add(ownField);
+            ownField.enterRunsResponder();
+            widgets.add(colorButton(contentX + contentWidth - colorW, y, colorW, "My Name Color", cfg.getOwnColor(),
+                    argb -> {
+                        cfg.setOwnColor(argb);
                         cfg.save();
                         preview.setMessage(previewLine());
                     }));
-        }
-        y += 24;
-
-        // Name Animation: only for a name with a fade or letter colors; shared by Share if Supporter (NameAnimation).
-        if (cfg.isOwnColorFadeEnabled() || cfg.hasOwnCharColors()) {
-            int animW = (contentWidth - gap) / 2;
-            widgets.add(SettingsButtonWidget.cycling(animationText(cfg), (btn, dir) -> {
-                        cfg.setOwnAnimation(SettingsButtonWidget.step(cfg.getOwnAnimation(), dir));
-                        cfg.save();
-                        requestRebuild.run();
-                    }).bounds(contentX, y, animW, 18).build());
-            widgets.add(SettingsButtonWidget.cycling(speedText(cfg), (btn, dir) -> {
-                        cfg.setOwnAnimationSpeed(SettingsButtonWidget.step(cfg.getOwnAnimationSpeed(),
-                                NameAnimation.SPEED_STEP, NameAnimation.MIN_SPEED, NameAnimation.MAX_SPEED, dir));
-                        cfg.save();
-                        requestRebuild.run();
-                    }).bounds(contentX + animW + gap, y, contentWidth - animW - gap, 18).build());
             y += 24;
-        }
-        preview.setY(y);
-        widgets.add(preview);
-        y += 16;
 
-        y = buildLetterColours(widgets, cfg, contentX, y, contentWidth, font, requestRebuild);
+            // Rank: the [MVP++] tag in front of your name. Left click steps forward through Keep Original / None / the Hypixel ranks / Custom, right click back.
+            int rankW = (contentWidth - gap) / 2;
+            widgets.add(SettingsButtonWidget.cycling(rankText(cfg), (btn, dir) -> {
+                        cfg.setOwnRank(SettingsButtonWidget.step(cfg.getOwnRank(), dir));
+                        cfg.save();
+                        requestRebuild.run();
+                    }).bounds(contentX, y, rankW, 18).build());
+            if (cfg.getOwnRank() != NameRank.Preset.DEFAULT && cfg.getOwnRank() != NameRank.Preset.NONE) {
+                widgets.add(SettingsButtonWidget.cycling(rankColorText("Rank Color", cfg.getOwnRankColor()), (btn, dir) -> {
+                            cfg.setOwnRankColor(stepColor(cfg.getOwnRankColor(), dir));
+                            cfg.save();
+                            preview.setMessage(previewLine());
+                            btn.setMessage(rankColorText("Rank Color", cfg.getOwnRankColor()));
+                        }).bounds(contentX + rankW + gap, y, contentWidth - rankW - gap, 18).build());
+            }
+            y += 24;
+            if (cfg.getOwnRank() == NameRank.Preset.CUSTOM) {
+                CommitEditBox rankField = new CommitEditBox(font, contentX, y, contentWidth, 18,
+                        Component.literal("Rank text"));
+                rankField.setMaxLength(NameRank.MAX_TEXT);
+                rankField.setValue(cfg.getOwnRankCustomText());
+                rankField.setHint(Component.literal("§8Rank text, e.g. KING++"));
+                rankField.setResponder(text -> {
+                    cfg.setOwnRankCustomText(text);
+                    cfg.save();
+                    preview.setMessage(previewLine());
+                });
+                widgets.add(rankField);
+                rankField.enterRunsResponder();
+                y += 24;
+                widgets.add(SettingsButtonWidget.cycling(rankColorText("Plus Color", cfg.getOwnRankPlusColor()), (btn, dir) -> {
+                            cfg.setOwnRankPlusColor(stepColor(cfg.getOwnRankPlusColor(), dir));
+                            cfg.save();
+                            preview.setMessage(previewLine());
+                            btn.setMessage(rankColorText("Plus Color", cfg.getOwnRankPlusColor()));
+                        }).bounds(contentX, y, contentWidth, 18).build());
+                y += 24;
+            }
+
+            // Bold Name: also shared with Share if Supporter (NameChangerFeature#ownStyled).
+            widgets.add(onOffButton("Bold Name", cfg::isOwnBold, cfg::setOwnBold, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
+            y += 24;
+
+            // Text Shadow: your name drawn with a drop shadow everywhere, name tags included.
+            widgets.add(onOffButton("Text Shadow", cfg::isOwnShadow, cfg::setOwnShadow, () -> { cfg.save(); preview.setMessage(previewLine()); }, null, contentX, y, contentWidth, 18));
+            y += 24;
+
+            // Fade Color: a second color endpoint that makes the name a per-letter gradient (NameColor#buildFade).
+            // Only the local render sees the gradient - SupportersAutoShare only ever shares the FROM color
+            // (My Name Color above), since the relay's own contract has no true-color field to carry it.
+            int fadeToggleW = cfg.isOwnColorFadeEnabled() ? Math.min(100, (contentWidth - gap) / 2) : contentWidth;
+            widgets.add(onOffButton("Fade Color", cfg::isOwnColorFadeEnabled, cfg::setOwnColorFadeEnabled, cfg::save,
+                    requestRebuild, contentX, y, fadeToggleW, 18));
+            if (cfg.isOwnColorFadeEnabled()) {
+                widgets.add(colorButton(contentX + fadeToggleW + gap, y, contentWidth - fadeToggleW - gap,
+                        "Fade To Color", cfg.getOwnColorFadeTo(), argb -> {
+                            cfg.setOwnColorFadeTo(argb);
+                            cfg.save();
+                            preview.setMessage(previewLine());
+                        }));
+            }
+            y += 24;
+
+            // Name Animation: only for a name with a fade or letter colors; shared by Share if Supporter (NameAnimation).
+            if (cfg.isOwnColorFadeEnabled() || cfg.hasOwnCharColors()) {
+                int animW = (contentWidth - gap) / 2;
+                widgets.add(SettingsButtonWidget.cycling(animationText(cfg), (btn, dir) -> {
+                            cfg.setOwnAnimation(SettingsButtonWidget.step(cfg.getOwnAnimation(), dir));
+                            cfg.save();
+                            requestRebuild.run();
+                        }).bounds(contentX, y, animW, 18).build());
+                widgets.add(SettingsButtonWidget.cycling(speedText(cfg), (btn, dir) -> {
+                            cfg.setOwnAnimationSpeed(SettingsButtonWidget.step(cfg.getOwnAnimationSpeed(),
+                                    NameAnimation.SPEED_STEP, NameAnimation.MIN_SPEED, NameAnimation.MAX_SPEED, dir));
+                            cfg.save();
+                            requestRebuild.run();
+                        }).bounds(contentX + animW + gap, y, contentWidth - animW - gap, 18).build());
+                y += 24;
+            }
+            preview.setY(y);
+            widgets.add(preview);
+            y += 16;
+
+            y = buildLetterColours(widgets, cfg, contentX, y, contentWidth, font, requestRebuild);
+        }
 
         widgets.add(onOffButton("Custom Renames", cfg::isMappingsEnabled, cfg::setMappingsEnabled, cfg::save,
                 null, contentX, y, halfW, 18));
@@ -171,56 +174,59 @@ public class NameChangerTab extends BaseTab {
                 }).bounds(contentX + halfW + gap, y, halfW, 18).build());
         y += 24;
 
-        int deleteW = 50;
-        int swatchW = 20;
-        int fieldW = (contentWidth - deleteW - swatchW - gap * 3 - 14) / 2;
-        for (NameChangerConfig.Mapping m : new ArrayList<>(cfg.mappings())) {
-            int x = contentX;
-            CommitEditBox realField = new CommitEditBox(font, x, y, fieldW, 18, Component.literal("Real IGN"));
-            realField.setMaxLength(16);
-            realField.setValue(m.real);
-            realField.setHint(Component.literal("§8Real IGN"));
-            realField.setResponder(text -> {
-                m.real = text;
-                cfg.save();
-            });
-            widgets.add(realField);
-            realField.enterRunsResponder();
-            x += fieldW + gap / 2;
+        if (cfg.isMappingsEnabled() || isSearchScan()) {
+            int deleteW = 50;
+            int swatchW = 20;
+            int fieldW = (contentWidth - deleteW - swatchW - gap * 3 - 14) / 2;
+            for (NameChangerConfig.Mapping m : new ArrayList<>(cfg.mappings())) {
+                int x = contentX;
+                CommitEditBox realField = new CommitEditBox(font, x, y, fieldW, 18, Component.literal("Real IGN"));
+                realField.setMaxLength(16);
+                realField.setValue(m.real);
+                realField.setHint(Component.literal("§8Real IGN"));
+                realField.setResponder(text -> {
+                    m.real = text;
+                    cfg.save();
+                });
+                widgets.add(realField);
+                realField.enterRunsResponder();
+                x += fieldW + gap / 2;
 
-            widgets.add(new StringWidget(x, y + 3, 14, 12, Component.literal("§7->"), font));
-            x += 14 + gap / 2;
+                widgets.add(new StringWidget(x, y + 3, 14, 12, Component.literal("§7->"), font));
+                x += 14 + gap / 2;
 
-            CommitEditBox displayField = new CommitEditBox(font, x, y, fieldW, 18, Component.literal("Shown as"));
-            displayField.setMaxLength(64);
-            displayField.setValue(m.display);
-            displayField.setHint(Component.literal("§8Shown as"));
-            displayField.setResponder(text -> {
-                m.display = text;
-                cfg.save();
-            });
-            widgets.add(displayField);
-            displayField.enterRunsResponder();
-            x += fieldW + gap;
+                CommitEditBox displayField = new CommitEditBox(font, x, y, fieldW, 18, Component.literal("Shown as"));
+                displayField.setMaxLength(64);
+                displayField.setValue(m.display);
+                displayField.setHint(Component.literal("§8Shown as"));
+                displayField.setResponder(text -> {
+                    m.display = text;
+                    cfg.save();
+                });
+                widgets.add(displayField);
+                displayField.enterRunsResponder();
+                x += fieldW + gap;
 
-            widgets.add(colorButton(x, y, swatchW, "Rename Color", m.color, argb -> {
-                m.color = argb;
-                cfg.save();
-            }));
-            x += swatchW + gap;
+                widgets.add(colorButton(x, y, swatchW, "Rename Color", m.color, argb -> {
+                    m.color = argb;
+                    cfg.save();
+                }));
+                x += swatchW + gap;
 
-            widgets.add(SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {
-                        cfg.removeMapping(m);
-                        cfg.save();
-                        requestRebuild.run();
-                    }).bounds(x, y, deleteW, 18).build());
-            y += 22;
+                widgets.add(SettingsButtonWidget.builder(Component.literal("§cDelete"), btn -> {
+                            cfg.removeMapping(m);
+                            cfg.save();
+                            requestRebuild.run();
+                        }).bounds(x, y, deleteW, 18).build());
+                y += 22;
+            }
+            if (cfg.mappings().isEmpty()) {
+                widgets.add(new StringWidget(contentX, y, contentWidth, 12,
+                        Component.literal("§7No renames yet - hit \"+ Add Rename\"."), font));
+                y += 14;
+            }
         }
-        if (cfg.mappings().isEmpty()) {
-            widgets.add(new StringWidget(contentX, y, contentWidth, 12,
-                    Component.literal("§7No renames yet - hit \"+ Add Rename\"."), font));
-            y += 14;
-        }
+        dependents(widgets, requestRebuild, "Custom Renames", cfg.isMappingsEnabled(), "+ Add Rename");
 
         return widgets;
     }

@@ -88,6 +88,7 @@ public class RngMeterTab extends BaseTab {
         widgets.add(new StringWidget(contentX, y, contentWidth, 20, Component.literal(status),
                 Minecraft.getInstance().font));
 
+        dependents(widgets, requestRebuild, "RNG Meter Overlay Enabled", "*");
         return widgets;
     }
 

@@ -81,6 +81,20 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         this.toggled = toggled;
     }
 
+    private Runnable after;
+
+    /** Runs {@code r} after every click that changes this setting (a tab rebuild, for rows that hang on it). */
+    public void after(Runnable r) {
+        this.after = r;
+    }
+
+    private void fire(OnPress action) {
+        action.onPress(this);
+        if (after != null) {
+            after.run();
+        }
+    }
+
     /** For a {@link Builder#toggle} chip: whether it is chosen; null for an ordinary button. Read by the testkit. */
     public Boolean toggleState() {
         return toggled;
@@ -413,7 +427,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         if (active && visible && onPress != null) {
             anim.pressed();
             anim.valueDir = 1;
-            onPress.onPress(this);
+            fire(onPress);
         }
     }
 
@@ -660,7 +674,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
         if (onPress != null) {
             anim.pressed();
             anim.valueDir = 1;
-            onPress.onPress(this);
+            fire(onPress);
         }
     }
 
@@ -700,7 +714,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             boolean back = com.killer560.hub.compat.McInput.button(event) == 1 || half < 0;
             anim.pressed();
             anim.valueDir = back ? -1 : 1;
-            (back ? onSecondaryPress : onPress).onPress(this);
+            fire(back ? onSecondaryPress : onPress);
             return true;
         }
         if (onSecondaryPress != null && active && visible && com.killer560.hub.compat.McInput.button(event) == 1
@@ -708,7 +722,7 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
             playDownSound(Minecraft.getInstance().getSoundManager());
             anim.pressed();
             anim.valueDir = -1;
-            onSecondaryPress.onPress(this);
+            fire(onSecondaryPress);
             return true;
         }
         return super.mouseClicked(event, doubleClick);

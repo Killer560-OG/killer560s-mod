@@ -42,6 +42,7 @@ public class MiningGoldenGoblinTab extends BaseTab {
             MiningQolRows.toggle(w, contentX, y, contentWidth, "Through Walls", cfg::isGoldenGoblinEsp,
                     cfg::setGoldenGoblinEsp, cfg::save);
         }
+        dependents(w, requestRebuild, "Highlight Box|Tracer", cfg.isGoldenGoblinBox() || cfg.isGoldenGoblinTracer(), "Golden Color", "Diamond Color", "Cheat", "Through Walls");
         return w;
     }
 }

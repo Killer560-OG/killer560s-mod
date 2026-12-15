@@ -146,6 +146,9 @@ public class WitherDoorsTab extends BaseTab {
         widgets.add(onOffButton("Show All Doors", cfg::isShowAllDoorsRaw, cfg::setShowAllDoors, cfg::save,
                 null, contentX, y, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Fairy Door", cfg.isFairyDoorRaw(), "Fairy Door Color");
+        dependents(widgets, requestRebuild, "Style", cfg.getStyle() != com.killer560.hub.witherdoors.WitherDoorsConfig.Style.OUTLINE, "Fill Opacity", "Fill Color", "Custom Fill Color");
+        dependents(widgets, requestRebuild, "Fill Color", cfg.isCustomFillColor(), "Custom Fill Color");
         return widgets;
     }
 

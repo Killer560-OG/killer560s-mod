@@ -30,6 +30,8 @@ public class BossHealthTab extends BaseTab {
         y += 22;
         w.add(toggle(contentX, y, contentWidth, "Hide Vanilla Boss Bar", cfg::isHideVanillaBar, cfg::setHideVanillaBar));
         hudTextRows(w, "boss_health", "", true, contentX, contentWidth);
+        dependents(w, requestRebuild, "Boss Health", cfg.isEnabledRaw(), "*");
+        dependents(w, requestRebuild, "Boss Health", cfg.isEnabledRaw(), "*");
         return w;
     }
 

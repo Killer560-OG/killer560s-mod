@@ -45,6 +45,7 @@ public class MiningCommissionHudTab extends BaseTab {
             MiningQolRows.toggle(w, contentX, y, contentWidth, "Commission Mobs Through Walls", cfg::isCommissionMobsEsp,
                     cfg::setCommissionMobsEsp, cfg::save);
         }
+        dependents(w, requestRebuild, "Commission Mobs", cfg.isCommissionMobs(), "Commission Mob Color", "Commission Mob Style", "Cheat", "Commission Mobs Through Walls");
         return w;
     }
 }

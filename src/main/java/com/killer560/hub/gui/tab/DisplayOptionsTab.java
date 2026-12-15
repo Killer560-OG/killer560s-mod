@@ -82,6 +82,7 @@ public class DisplayOptionsTab extends BaseTab {
                 contentX, y, 220, 20));
         y += 22;
 
+        dependents(widgets, requestRebuild, "Confine Mouse In Menus", com.killer560.hub.window.ConfineMouseConfig.getInstance().isEnabled(), "Only In Dungeons");
         return widgets;
     }
 

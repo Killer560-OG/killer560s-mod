@@ -30,6 +30,7 @@ public class BoulderSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Show All Remaining Clicks", cfg::isShowAllClicks, cfg::setShowAllClicks, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

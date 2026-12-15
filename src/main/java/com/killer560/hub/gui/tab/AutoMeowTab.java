@@ -59,6 +59,7 @@ public class AutoMeowTab extends BaseTab {
             CommitEditBox.rebuildWhenIdle(requestRebuild);
         });
 
+        dependents(widgets, requestRebuild, "Play Cat Noises", "Volume", "Exact");
         return widgets;
     }
 

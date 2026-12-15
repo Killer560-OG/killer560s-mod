@@ -85,6 +85,7 @@ public class BazaarAdvisorTab extends BaseTab {
                 "NPC Sales Today: §6%,.0f§7 of %,.0f, resets in %s", BazaarFlipNpcLimit.soldToday(),
                 BazaarFlipNpcLimit.DAILY_LIMIT, BazaarFlipNpcLimit.resetsIn())));
 
+        dependents(widgets, requestRebuild, "Bazaar Advisor", "*");
         return widgets;
     }
 

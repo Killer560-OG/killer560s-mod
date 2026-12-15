@@ -23,6 +23,7 @@ public class DoublePowderAlertTab extends BaseTab {
         y += MiningQolRows.STEP;
         MiningQolRows.toggle(w, contentX, y, contentWidth, "Sound", cfg::isDoublePowderSound, cfg::setDoublePowderSound,
                 cfg::save);
+        dependents(w, requestRebuild, "2x Powder Alert", cfg.isDoublePowderRaw(), "*");
         return w;
     }
 }

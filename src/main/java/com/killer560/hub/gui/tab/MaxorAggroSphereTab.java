@@ -30,6 +30,7 @@ public class MaxorAggroSphereTab extends BaseTab {
                 MaxorConfig.DEFAULT_AGGRO_COLOR, cfg::setAggroColor));
         widgets.add(MaxorTab.colorButton(col2X, y, colW, "Aggro Color (You Closest)", cfg.getAggroSelfColor(),
                 MaxorConfig.DEFAULT_AGGRO_SELF_COLOR, cfg::setAggroSelfColor));
+        dependents(widgets, requestRebuild, "Aggro Sphere", cfg.getAggroSphereRaw(), "*");
         return widgets;
     }
 }

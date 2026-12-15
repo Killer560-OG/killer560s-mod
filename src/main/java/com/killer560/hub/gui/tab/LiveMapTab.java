@@ -196,13 +196,17 @@ public class LiveMapTab extends BaseTab {
             widgets.add(onOffButton("Funny Map", cfg::isFunnyMapRaw, cfg::setFunnyMap, cfg::save,
                     requestRebuild, contentX, y, full, 18));
             y += 20;
-            if (cfg.isFunnyMapRaw()) {
+            if (cfg.isFunnyMapRaw() || isSearchScan()) {
                 widgets.add(toggle("Show Mimic Room", cfg::isShowMimicRoomRaw, cfg::setShowMimicRoom, cfg, contentX, y, colW));
                 widgets.add(colour("Mimic Room Color", cfg::getMimicColorRaw, cfg::setMimicColor, 0x33FF0000, cfg, colB, y,
                         colW));
                 y += 20;
             }
         }
+        dependents(widgets, requestRebuild, "Dungeon Map", cfg.isEnabledRaw(), "*");
+        dependents(widgets, requestRebuild, "Dungeon Map Mini Boss", "Mini Boss Map Color");
+        dependents(widgets, requestRebuild, "Show Mimic Room", "Mimic Room Color");
+        dependents(widgets, requestRebuild, "Extra Info Overlay", "Extra Info Scale");
         return widgets;
     }
 

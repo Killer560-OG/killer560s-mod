@@ -81,6 +81,7 @@ public class MaxorTab extends BaseTab {
         // The reset sits alone at the very bottom, in its own box, away from the settings above it.
         widgets.add(new ResetBox(contentX, y, contentWidth, 22, cfg));
 
+        dependents(widgets, requestRebuild, "Highlight Crystals", cfg.getHighlightRaw(), "Highlight Color", "Box Style");
         return widgets;
     }
 

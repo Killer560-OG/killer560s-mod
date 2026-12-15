@@ -82,6 +82,8 @@ public class TickTimersTab extends BaseTab {
         BoxStyleRows.add(widgets, com.killer560.hub.util.BoxStyles.CRUSH_TIMER, contentX, y + 22, contentWidth);
 
         hudTextRows(widgets, "tick_timers", "", false, contentX, contentWidth);
+        dependents(widgets, requestRebuild, "Purple Pad Highlight", cfg.isCrushPadHighlightEnabled(), "Show All Pads", "Pad Color");
+        dependents(widgets, requestRebuild, "Goldor Start", cfg.isGoldorStartTimer(), "Show Total");
         return widgets;
     }
 

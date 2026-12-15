@@ -83,6 +83,8 @@ public class PriceTooltipTab extends BaseTab {
         y += 24;
 
         widgets.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(status()), mc.font));
+        dependents(widgets, requestRebuild, "Average BIN", cfg.isAverageBin(), "Average Over");
+        dependents(widgets, requestRebuild, "Est. Item Value", cfg.isEstimatedValue(), "Value Breakdown", "Value Mode");
         return widgets;
     }
 

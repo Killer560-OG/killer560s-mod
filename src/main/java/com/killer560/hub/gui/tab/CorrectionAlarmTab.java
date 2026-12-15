@@ -59,6 +59,7 @@ public class CorrectionAlarmTab extends BaseTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
+        dependents(widgets, requestRebuild, "Correction Alarm", "*");
         return widgets;
     }
 

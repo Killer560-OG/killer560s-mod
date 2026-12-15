@@ -248,6 +248,8 @@ public class WaypointRoutesTab extends BaseTab implements KeyCaptureTab {
                 y += 20;
             }
         }
+        dependents(widgets, requestRebuild, "Line To Next|Route Lines", cfg.isLineToNext() || cfg.isRouteLines(), "Line Width");
+        dependents(widgets, requestRebuild, "Numbers|Distance", cfg.isShowNumbers() || cfg.isShowDistance(), "Text Scale");
         return widgets;
     }
 

@@ -30,6 +30,7 @@ public class P4PlatformHighlightTab extends BaseTab {
         // The same highlight rows as the solvers: highlight switch, through walls, style, color, line width.
         SolverEspRows.append(widgets, SolverEspConfig.Solver.P4_PLATFORM, contentX, contentWidth, y, true);
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 }

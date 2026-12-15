@@ -34,6 +34,7 @@ public class P3StatusTab extends BaseTab {
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild,
                 "Hide Energy Laser Subtitle", cfg::getHideLaserSubtitleRaw, cfg::setHideLaserSubtitle);
         toggle(widgets, contentX, contentWidth, y, cfg, requestRebuild, "Title Sound", cfg::getTitleSoundRaw, cfg::setTitleSound);
+        dependents(widgets, requestRebuild, "P3 Status", cfg.getEnabledRaw(), "*");
         return widgets;
     }
 

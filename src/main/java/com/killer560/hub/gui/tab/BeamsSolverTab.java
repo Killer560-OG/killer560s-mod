@@ -37,6 +37,7 @@ public class BeamsSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Hide Completed Beams", cfg::isHideCompletedBeams,
                 cfg::setHideCompletedBeams, cfg::save, null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
         return widgets;
     }
 

@@ -68,6 +68,9 @@ public class I4SensorsTab extends BaseTab {
             widgets.add(onOffButton("Bers Only", cfg::isSolvedPopupBersOnly, cfg::setSolvedPopupBersOnly, cfg::save,
                     null, col2aX, y, col2W, 18));
         }
+        dependents(widgets, requestRebuild, "Solver", cfg.isSolverEnabled(), "Hit Color", "Show Predictions");
+        dependents(widgets, requestRebuild, "Solver|Show Predictions", cfg.isSolverEnabled() && cfg.isSolverShowPredictions(), "Prediction Color");
+        dependents(widgets, requestRebuild, "Solver", "Box Style", "Fill Opacity");
         return widgets;
     }
 }

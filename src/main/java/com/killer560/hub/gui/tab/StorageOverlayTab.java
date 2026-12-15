@@ -91,6 +91,7 @@ public class StorageOverlayTab extends BaseTab {
                 this.value = (snapped - StorageOverlayConfig.MIN_COLUMNS) / (double) columnRange;
             }
         });
+        dependents(widgets, requestRebuild, "Storage Overlay Enabled", com.killer560.hub.storageoverlay.StorageOverlayConfig.getInstance().isEnabled(), "*");
         return widgets;
     }
 

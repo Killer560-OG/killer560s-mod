@@ -50,6 +50,7 @@ public class TreasureChestHighlightTab extends BaseTab {
             MiningQolRows.toggle(w, contentX, y, contentWidth, "Through Walls", cfg::isTreasureChestEsp,
                     cfg::setTreasureChestEsp, cfg::save);
         }
+        dependents(w, requestRebuild, "Treasure Chest Highlight", cfg.isTreasureChestRaw(), "*");
         return w;
     }
 }

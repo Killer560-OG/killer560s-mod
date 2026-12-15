@@ -29,6 +29,8 @@ public class WeirdosSolverTab extends BaseTab {
         SolverEspRows.after(widgets, py -> onOffButton("Show Ruled-Out Chests", cfg::isShowWrongChests, cfg::setShowWrongChests, cfg::save,
                 null, contentX, py, contentWidth, 18));
 
+        dependents(widgets, requestRebuild, "Solver Highlight", "Solver *");
+        dependents(widgets, requestRebuild, "Show Ruled-Out Chests", "Solver Wrong Chest Color");
         return widgets;
     }
 }

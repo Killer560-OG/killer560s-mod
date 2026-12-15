@@ -164,6 +164,9 @@ public class PathfindingTab extends BaseTab {
                     }
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 18).build());
+        dependents(widgets, requestRebuild, "Show Path", cfg.isShowPath(), "Path Mode", "Dim Path", "Path Color", "Visible Path", "Line Width", "Re-Path After");
+        dependents(widgets, requestRebuild, "Target Label", cfg.isShowTargetLabel(), "Target Color");
+        dependents(widgets, requestRebuild, "Show Waypoints|Target Label", cfg.isSoulWaypoints() || cfg.isShowTargetLabel(), "Text Scale");
         return widgets;
     }
 

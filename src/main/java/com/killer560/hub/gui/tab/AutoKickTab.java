@@ -105,6 +105,20 @@ public class AutoKickTab extends BaseTab {
             y += 4;
         }
 
+        dependents(widgets, requestRebuild, "F1", "Floor 1");
+        dependents(widgets, requestRebuild, "F2", "Floor 2");
+        dependents(widgets, requestRebuild, "F3", "Floor 3");
+        dependents(widgets, requestRebuild, "F4", "Floor 4");
+        dependents(widgets, requestRebuild, "F5", "Floor 5");
+        dependents(widgets, requestRebuild, "F6", "Floor 6");
+        dependents(widgets, requestRebuild, "F7", "Floor 7");
+        dependents(widgets, requestRebuild, "M1", "Master 1");
+        dependents(widgets, requestRebuild, "M2", "Master 2");
+        dependents(widgets, requestRebuild, "M3", "Master 3");
+        dependents(widgets, requestRebuild, "M4", "Master 4");
+        dependents(widgets, requestRebuild, "M5", "Master 5");
+        dependents(widgets, requestRebuild, "M6", "Master 6");
+        dependents(widgets, requestRebuild, "M7", "Master 7");
         return widgets;
     }
 

@@ -39,6 +39,7 @@ public class DescriptionsTab extends BaseTab {
                     cfg.save();
                     btn.setMessage(editorText());
                 }).bounds(contentX, y, contentWidth, 20).build());
+        dependents(widgets, requestRebuild, "Descriptions", cfg().isEnabled(), "*");
         return widgets;
     }
 

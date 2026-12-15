@@ -83,104 +83,121 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
                     cfg.setEnabled(!cfg.isEnabled());
                     cfg.save();
                     btn.setMessage(enabledText());
+                    requestRebuild.run();
                 }).bounds(contentX, y, 220, 20).build());
         y += 26;
 
-        double scaleNormalized = (TerminalSolverConfig.getInstance().getScale() - TerminalSolverConfig.MIN_SCALE)
-                / (TerminalSolverConfig.MAX_SCALE - TerminalSolverConfig.MIN_SCALE);
-        widgets.add(new ThemedSliderButton(contentX, y, 220, 20, scaleText(), scaleNormalized) {
-            @Override
-            protected void updateMessage() {
-                setMessage(scaleText());
-            }
+        if (TerminalSolverConfig.getInstance().isEnabled() || isSearchScan()) {
+            double scaleNormalized = (TerminalSolverConfig.getInstance().getScale() - TerminalSolverConfig.MIN_SCALE)
+                    / (TerminalSolverConfig.MAX_SCALE - TerminalSolverConfig.MIN_SCALE);
+            widgets.add(new ThemedSliderButton(contentX, y, 220, 20, scaleText(), scaleNormalized) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(scaleText());
+                }
 
-            @Override
-            protected void applyValue() {
-                TerminalSolverConfig c = TerminalSolverConfig.getInstance();
-                float newScale = (float) (TerminalSolverConfig.MIN_SCALE
-                        + this.value * (TerminalSolverConfig.MAX_SCALE - TerminalSolverConfig.MIN_SCALE));
-                c.setScale(newScale);
-                saveOnRelease(() -> c.save());
-            }
-        });
-        y += 30;
+                @Override
+                protected void applyValue() {
+                    TerminalSolverConfig c = TerminalSolverConfig.getInstance();
+                    float newScale = (float) (TerminalSolverConfig.MIN_SCALE
+                            + this.value * (TerminalSolverConfig.MAX_SCALE - TerminalSolverConfig.MIN_SCALE));
+                    c.setScale(newScale);
+                    saveOnRelease(() -> c.save());
+                }
+            });
+            y += 30;
 
-        widgets.add(onOffButton("Custom GUI", () -> cfg().isCustomGuiEnabled(), v -> cfg().setCustomGuiEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 22;
+            widgets.add(onOffButton("Custom GUI", () -> cfg().isCustomGuiEnabled(), v -> cfg().setCustomGuiEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 22;
 
-        widgets.add(onOffButton("Panes", () -> cfg().isPanesEnabled(), v -> cfg().setPanesEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        widgets.add(onOffButton("Rubix", () -> cfg().isRubixEnabled(), v -> cfg().setRubixEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        widgets.add(onOffButton("Numbers", () -> cfg().isNumbersEnabled(), v -> cfg().setNumbersEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        widgets.add(onOffButton("Starts With", () -> cfg().isStartsWithEnabled(), v -> cfg().setStartsWithEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        widgets.add(onOffButton("Select", () -> cfg().isSelectEnabled(), v -> cfg().setSelectEnabled(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        // Melody has no solving logic of its own, but this still controls whether it is detected at all (Custom GUI's hide-inventory treatment).
-        widgets.add(SettingsButtonWidget.builder(melodyText(), btn -> {
-                    TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
-                    cfg.setMelodyEnabled(!cfg.isMelodyEnabled());
-                    cfg.save();
-                    btn.setMessage(melodyText());
-                    requestRebuild.run();
-                }).bounds(contentX, y, 220, 20).build());
-        y += 24;
-
-        // Send coords on open Melody (took over from the Posmsg "Mel" preset); shown only while Melody detection is on, since that fires it.
-        if (TerminalSolverConfig.getInstance().isMelodyEnabled()) {
-            widgets.add(SettingsButtonWidget.builder(melodySendCoordsText(), btn -> {
-                        TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
-                        cfg.setMelodySendCoordsOnOpen(!cfg.isMelodySendCoordsOnOpen());
-                        cfg.save();
-                        btn.setMessage(melodySendCoordsText());
-                    }).bounds(contentX, y, 220, 20).build());
+            widgets.add(onOffButton("Panes", () -> cfg().isPanesEnabled(), v -> cfg().setPanesEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
             y += 24;
-            widgets.add(SettingsButtonWidget.builder(melodySendProgressText(), btn -> {
+
+            widgets.add(onOffButton("Rubix", () -> cfg().isRubixEnabled(), v -> cfg().setRubixEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
+
+            widgets.add(onOffButton("Numbers", () -> cfg().isNumbersEnabled(), v -> cfg().setNumbersEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
+
+            widgets.add(onOffButton("Starts With", () -> cfg().isStartsWithEnabled(), v -> cfg().setStartsWithEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
+
+            widgets.add(onOffButton("Select", () -> cfg().isSelectEnabled(), v -> cfg().setSelectEnabled(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
+
+            // Melody has no solving logic of its own, but this still controls whether it is detected at all (Custom GUI's hide-inventory treatment).
+            widgets.add(SettingsButtonWidget.builder(melodyText(), btn -> {
                         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
-                        cfg.setMelodySendProgress(!cfg.isMelodySendProgress());
+                        cfg.setMelodyEnabled(!cfg.isMelodyEnabled());
                         cfg.save();
-                        btn.setMessage(melodySendProgressText());
+                        btn.setMessage(melodyText());
                         requestRebuild.run();
                     }).bounds(contentX, y, 220, 20).build());
             y += 24;
-            if (TerminalSolverConfig.getInstance().isMelodySendProgress()) {
-                y = boxLabelAbove(widgets, "Melody Message", contentX, y, 220);
-                com.killer560.hub.gui.CommitEditBox msg = new com.killer560.hub.gui.CommitEditBox(net.minecraft.client.Minecraft.getInstance().font, contentX, y, 220, 20,
-                        Component.literal("Melody Message"));
-                msg.setMaxLength(120);
-                msg.setValue(TerminalSolverConfig.getInstance().getMelodyProgressMessage());
-                msg.applies(() -> {
-                    TerminalSolverConfig c2 = TerminalSolverConfig.getInstance();
-                    c2.setMelodyProgressMessage(msg.getValue());
-                    c2.save();
-                });
-                widgets.add(msg);
+
+            // Send coords on open Melody (took over from the Posmsg "Mel" preset); shown only while Melody detection is on, since that fires it.
+            if (TerminalSolverConfig.getInstance().isMelodyEnabled()) {
+                widgets.add(SettingsButtonWidget.builder(melodySendCoordsText(), btn -> {
+                            TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
+                            cfg.setMelodySendCoordsOnOpen(!cfg.isMelodySendCoordsOnOpen());
+                            cfg.save();
+                            btn.setMessage(melodySendCoordsText());
+                        }).bounds(contentX, y, 220, 20).build());
                 y += 24;
+                widgets.add(SettingsButtonWidget.builder(melodySendProgressText(), btn -> {
+                            TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
+                            cfg.setMelodySendProgress(!cfg.isMelodySendProgress());
+                            cfg.save();
+                            btn.setMessage(melodySendProgressText());
+                            requestRebuild.run();
+                        }).bounds(contentX, y, 220, 20).build());
+                y += 24;
+                if (TerminalSolverConfig.getInstance().isMelodySendProgress()) {
+                    y = boxLabelAbove(widgets, "Melody Message", contentX, y, 220);
+                    com.killer560.hub.gui.CommitEditBox msg = new com.killer560.hub.gui.CommitEditBox(net.minecraft.client.Minecraft.getInstance().font, contentX, y, 220, 20,
+                            Component.literal("Melody Message"));
+                    msg.setMaxLength(120);
+                    msg.setValue(TerminalSolverConfig.getInstance().getMelodyProgressMessage());
+                    msg.applies(() -> {
+                        TerminalSolverConfig c2 = TerminalSolverConfig.getInstance();
+                        c2.setMelodyProgressMessage(msg.getValue());
+                        c2.save();
+                    });
+                    widgets.add(msg);
+                    y += 24;
+                }
             }
+
+            widgets.add(onOffButton("Numbers 3-Tier Reveal", () -> cfg().isNumbersThreeTierReveal(), v -> cfg().setNumbersThreeTierReveal(v), () -> cfg().save(),
+                    null, contentX, y, 220, 20));
+            y += 24;
+
+            widgets.add(com.killer560.hub.gui.OverlayThemes.button(com.killer560.hub.gui.OverlayThemes.TERMINAL_SOLVER,
+                    contentX, y, 220, 20));
+            y += 26;
+
+            y = buildColorSection(widgets, contentX, y, contentWidth, requestRebuild);
+            TerminalSolverConfig c = TerminalSolverConfig.getInstance();
+            dependents(widgets, requestRebuild, "Panes", c.isPanesEnabled(), "Panes Color");
+            dependents(widgets, requestRebuild, "Numbers", c.isNumbersEnabled(), "Numbers 3-Tier Reveal", "Numbers Next Color",
+                    "Numbers After Next Color", "Numbers 3rd Color");
+            dependents(widgets, requestRebuild, "Numbers 3-Tier Reveal", c.isNumbersThreeTierReveal(), "Numbers 3rd Color");
+            dependents(widgets, requestRebuild, "Starts With", c.isStartsWithEnabled(), "Starts With Color");
+            dependents(widgets, requestRebuild, "Select", c.isSelectEnabled(), "Select All Color");
+            dependents(widgets, requestRebuild, "Rubix", c.isRubixEnabled(), "Rubix Left Click Color", "Rubix Right Click Color",
+                    "Rubix Count Text Color");
+            dependents(widgets, requestRebuild, "Melody", c.isMelodyEnabled(), "Melody Endpoint Color", "Melody Moving Piece Color",
+                    "Melody Button Color", "Melody Track Color");
+            dependents(widgets, requestRebuild, "Custom GUI", c.isCustomGuiEnabled(), "Panel Background Color", "Panel Border Color",
+                    "Rubix Count Text Color");
+            dependents(widgets, requestRebuild, "Custom GUI", !c.isCustomGuiEnabled(), "Label Text Color");
         }
-
-        widgets.add(onOffButton("Numbers 3-Tier Reveal", () -> cfg().isNumbersThreeTierReveal(), v -> cfg().setNumbersThreeTierReveal(v), () -> cfg().save(),
-                null, contentX, y, 220, 20));
-        y += 24;
-
-        widgets.add(com.killer560.hub.gui.OverlayThemes.button(com.killer560.hub.gui.OverlayThemes.TERMINAL_SOLVER,
-                contentX, y, 220, 20));
-        y += 26;
-
-        y = buildColorSection(widgets, contentX, y, contentWidth, requestRebuild);
 
         y = buildQolSection(widgets, contentX, y, contentWidth, requestRebuild);
 

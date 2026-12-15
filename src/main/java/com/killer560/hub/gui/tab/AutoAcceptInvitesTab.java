@@ -41,6 +41,7 @@ public class AutoAcceptInvitesTab extends BaseTab {
         widgets.add(onOffButton("Only From Guild Members", cfg::isFromGuild, cfg::setFromGuild, cfg::save, null, contentX, y, contentWidth, 20));
         y += 26;
         widgets.add(onOffButton("Only From Best Friends", cfg::isFromBestFriends, cfg::setFromBestFriends, cfg::save, null, contentX, y, contentWidth, 20));
+        dependents(widgets, requestRebuild, "Auto Accept Invites", cfg.isEnabledRaw(), "*");
         return widgets;
     }
 

@@ -170,6 +170,8 @@ public class BloodCampTab extends BaseTab {
             y += 22;
         }
 
+        dependents(widgets, requestRebuild, "Spawn Line", "Spawn Line Width");
+        dependents(widgets, requestRebuild, "Kill Sound", "Kill Sound Type", "Sound Volume");
         return widgets;
     }
 

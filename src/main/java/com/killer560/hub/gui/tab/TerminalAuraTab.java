@@ -75,6 +75,7 @@ public class TerminalAuraTab extends BaseTab {
             y += ROW + GAP;
         }
 
+        dependents(widgets, requestRebuild, "Leap Delay", "Leap Delay Time");
         return widgets;
     }
 

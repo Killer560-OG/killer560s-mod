@@ -90,6 +90,7 @@ public class ScoreWarningTab extends BaseTab {
         if (cfg.isPreBossWarning() || cfg.isCryptReminder()) {
             w.add(onOffButton("Warning Sound", cfg::isScoreWarningSound, cfg::setScoreWarningSound, cfg::save, null, contentX, y, contentWidth, 18));
         }
+        dependents(w, requestRebuild, "Crypt Reminder", "Remind At", "Tell Party");
         return w;
     }
 

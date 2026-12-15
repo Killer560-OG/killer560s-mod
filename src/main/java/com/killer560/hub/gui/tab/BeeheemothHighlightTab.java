@@ -16,5 +16,6 @@ public class BeeheemothHighlightTab extends IslandFeatureTab {
             r.header("Cheat", true);
             r.toggle("ESP (Through Walls)", "esp");
         }
+        r.when(cfg.on("box") || cfg.on("esp"), "Highlight|ESP (Through Walls)", "Color");
     }
 }

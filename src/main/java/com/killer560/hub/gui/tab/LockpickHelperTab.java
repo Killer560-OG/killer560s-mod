@@ -23,6 +23,7 @@ public class LockpickHelperTab extends BaseTab {
         y += MiningQolRows.STEP;
         MiningQolRows.color(w, contentX, y, contentWidth, "Color", cfg::getLockpickColor, cfg::setLockpickColor,
                 PowderMiningConfig.DEFAULT_LOCKPICK_COLOR, cfg::save);
+        dependents(w, requestRebuild, "Lockpick Helper", cfg.isLockpickHelperRaw(), "*");
         return w;
     }
 }

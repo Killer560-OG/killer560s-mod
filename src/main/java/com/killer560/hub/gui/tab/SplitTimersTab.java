@@ -86,6 +86,7 @@ public class SplitTimersTab extends BaseTab {
         y += 26;
 
         hudTextRows(widgets, "split_timers", "", false, contentX, contentWidth);
+        dependents(widgets, requestRebuild, "P5 Dragon Lines|P5 Relic Lines", "P5 Lines Position");
         return widgets;
     }
 

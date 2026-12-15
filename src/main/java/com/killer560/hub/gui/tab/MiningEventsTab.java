@@ -49,6 +49,7 @@ public class MiningEventsTab extends BaseTab {
                 y[0] += 22;
             }
         }
+        dependents(w, requestRebuild, "Event Sound", cfg.isStartSound(), "Event Sound Choice");
         return w;
     }
 }

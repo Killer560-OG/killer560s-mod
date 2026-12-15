@@ -119,6 +119,7 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
 
         com.killer560.hub.gui.ScreenThemes.append(widgets, com.killer560.hub.livemap.InteractiveMapScreen.THEME_ID,
                 contentX, contentWidth, y);
+        dependents(widgets, requestRebuild, "Interactive Map", "*");
         return widgets;
     }
 

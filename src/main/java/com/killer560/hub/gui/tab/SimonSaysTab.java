@@ -142,6 +142,9 @@ public class SimonSaysTab extends BaseTab implements KeyCaptureTab {
         resetMsgField.enterRunsResponder();
         y += 30;
 
+        dependents(widgets, requestRebuild, "Show Highlights", cfg.isSolverEnabled(), "Style");
+        dependents(widgets, requestRebuild, "Show Highlights|Show Numbers", cfg.isSolverEnabled() || cfg.isNumberOverlay(), "1st Color", "2nd Color", "3rd Color");
+        dependents(widgets, requestRebuild, "Auto Message", cfg.isAutoSendResetMessage(), "Reset Message");
         return widgets;
     }
 

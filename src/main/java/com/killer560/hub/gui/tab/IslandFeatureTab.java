@@ -114,6 +114,16 @@ public abstract class IslandFeatureTab extends BaseTab implements KeyCaptureTab 
             this.rebuild = rebuild;
         }
 
+        /** Hides the named rows while {@code parent}'s setting is off (see {@link BaseTab#dependents}). */
+        public void when(boolean on, String parent, String... names) {
+            dependents(w, rebuild, parent, on, names);
+        }
+
+        /** As {@link #when(boolean, String, String...)}, reading the state off the parent rows. */
+        public void when(String parent, String... names) {
+            dependents(w, rebuild, parent, names);
+        }
+
         public void toggle(String label, String key) {
             toggle(label, key, false);
         }

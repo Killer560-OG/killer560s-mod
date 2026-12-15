@@ -116,6 +116,10 @@ public class P3NavTab extends BaseTab {
             widgets.add(onOffButton("Through Walls", cfg::getTerminalThroughWallsRaw, cfg::setTerminalThroughWalls,
                     cfg::save, null, contentX, y, colW, 18));
         }
+        dependents(widgets, requestRebuild, "Gate Highlight", cfg.getGateHighlightRaw(), "Color", "Gate Style", "Gate Line Width", "Hide Once Destroyed");
+        dependents(widgets, requestRebuild, "Terminal Highlight", cfg.getTerminalEspRaw(), "Color");
+        dependents(widgets, requestRebuild, "Device Highlight", cfg.getDeviceEspRaw(), "Color");
+        dependents(widgets, requestRebuild, "Terminal Highlight|Device Highlight", cfg.getTerminalEspRaw() || cfg.getDeviceEspRaw(), "Highlight Style", "Highlight Line Width", "Current Section Only", "Through Walls");
         return widgets;
     }
 

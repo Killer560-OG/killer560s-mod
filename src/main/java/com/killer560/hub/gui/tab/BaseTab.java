@@ -7,8 +7,10 @@ import com.killer560.hub.util.NoLimit;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
@@ -100,6 +102,96 @@ public abstract class BaseTab {
             com.killer560.hub.compat.McCompat.setScreen(client, new com.killer560.hub.gui.ColorPickerScreen(
                     com.killer560.hub.compat.McCompat.screen(client), name, current, defaultColor, setter));
         }).bounds(x, y, width, 18).build();
+    }
+
+    /**
+     * Rows that only mean something while {@code parent} is on: a click on a parent ({@code "A|B"} for several, "" for
+     * none) rebuilds the tab, and while {@code on} is false the {@code names} rows after it are left out and the rows
+     * below move up. A menu search keeps them all. A name is a row's label; a final * matches any label starting so, "*" everything after.
+     */
+    protected static void dependents(List<AbstractWidget> widgets, Runnable rebuild, String parent, boolean on,
+            String... names) {
+        int from = Integer.MAX_VALUE;
+        for (String p : parent.split("\\|")) {
+            for (int i = 0; i < widgets.size(); i++) {
+                if (widgets.get(i) instanceof SettingsButtonWidget b && named(b, p)) {
+                    b.after(rebuild);
+                    from = Math.min(from, i + 1);
+                    break;
+                }
+            }
+        }
+        if (on || isSearchScan()) {
+            return;
+        }
+        from = from == Integer.MAX_VALUE ? 0 : from;
+        List<AbstractWidget> gone = new ArrayList<>();
+        for (String name : names) {
+            int hit = -1;
+            // Below the parent first; a row built above it (the shared solver color rows) only when none is below.
+            for (int start = from; hit < 0 && start >= 0; start = start > 0 && !name.endsWith("*") ? 0 : -1) {
+                for (int i = start; i < (start == from ? widgets.size() : from - 1); i++) {
+                    AbstractWidget w = widgets.get(i);
+                    if (named(w, name)) {
+                        gone.add(w);
+                        hit = i;
+                    } else if (hit >= 0) {
+                        break;
+                    }
+                }
+            }
+        }
+        removeRows(widgets, gone);
+    }
+
+    /** {@link #dependents(List, Runnable, String, boolean, String...)} reading the state off the parent rows: on while any reads ON (or none is in the tab). */
+    protected static void dependents(List<AbstractWidget> widgets, Runnable rebuild, String parent, String... names) {
+        boolean on = false;
+        boolean found = false;
+        for (String p : parent.split("\\|")) {
+            for (AbstractWidget w : widgets) {
+                if (w instanceof SettingsButtonWidget b && b.isSwitch() && named(b, p)) {
+                    found = true;
+                    on |= b.isOn();
+                    break;
+                }
+            }
+        }
+        dependents(widgets, rebuild, parent, on || !found, names);
+    }
+
+    private static boolean named(AbstractWidget w, String name) {
+        String text = w.getMessage().getString().replaceAll("\u00a7.", "").trim();
+        if (name.endsWith("*")) {
+            return text.startsWith(name.substring(0, name.length() - 1));
+        }
+        return !name.isEmpty() && (text.equals(name) || text.startsWith(name + ":"));
+    }
+
+    /** Takes {@code gone} out and closes up every row they leave empty. */
+    private static void removeRows(List<AbstractWidget> widgets, List<AbstractWidget> gone) {
+        TreeSet<Integer> rows = new TreeSet<>();
+        TreeSet<Integer> all = new TreeSet<>();
+        widgets.forEach(w -> all.add(w.getY()));
+        gone.forEach(w -> rows.add(w.getY()));
+        widgets.removeAll(gone);
+        for (int y : rows.descendingSet()) {
+            Integer next = all.higher(y);
+            if (next == null || widgets.stream().anyMatch(w -> w.getY() == y)) {
+                continue;
+            }
+            for (AbstractWidget w : widgets) {
+                if (w.getY() > y) {
+                    w.setY(w.getY() - (next - y));
+                }
+            }
+            all.remove(y);
+            // Rows below have moved up by the same step.
+            TreeSet<Integer> moved = new TreeSet<>();
+            all.forEach(v -> moved.add(v > y ? v - (next - y) : v));
+            all.clear();
+            all.addAll(moved);
+        }
     }
 
     /** The first row of a tab: its ON/OFF switch (20 high, rebuilds the tab). True when the rest of the tab is hidden: the switch is OFF and this is not a menu search scan. */

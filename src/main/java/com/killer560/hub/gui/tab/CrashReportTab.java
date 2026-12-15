@@ -55,6 +55,7 @@ public class CrashReportTab extends BaseTab {
                 y += 11;
             }
         }
+        dependents(widgets, requestRebuild, "Auto Crash Reports", cfg.isEnabled(), "Include My Minecraft Name", "Include My Discord");
         return widgets;
     }
 

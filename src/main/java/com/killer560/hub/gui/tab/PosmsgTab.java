@@ -43,9 +43,13 @@ public class PosmsgTab extends BaseTab {
                     cfg.setEnabled(!cfg.isEnabledRaw());
                     cfg.save();
                     btn.setMessage(masterText());
+                    requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += 24;
 
+        if (!PosmsgConfig.getInstance().isEnabledRaw() && !isSearchScan()) {
+            return widgets;
+        }
         widgets.add(SettingsButtonWidget.builder(Component.literal("+ Add Custom Waypoint"), btn -> {
                     PosmsgConfig.getInstance().addNew();
                     requestRebuild.run();
@@ -122,18 +126,20 @@ public class PosmsgTab extends BaseTab {
                     }
                 }).bounds(col1, y, colW, ROW).build());
 
-        widgets.add(onOffButton("Show Radius", () -> e.showRadius, v -> e.showRadius = v, () -> PosmsgConfig.getInstance().save(), null, col2, y, colW, ROW));
+        widgets.add(onOffButton("Show Radius", () -> e.showRadius, v -> e.showRadius = v, () -> PosmsgConfig.getInstance().save(), requestRebuild, col2, y, colW, ROW));
 
         // A slider, 1.0-10.0 in half-block steps; a wider radius from "/posmsg add" still loads and fires, the handle just pins to the end.
         widgets.add(slider(col3, y, col3W, radiusText(e),
                 PosmsgEntry.MIN_RADIUS, PosmsgEntry.MAX_RADIUS, e.radius, 0.5, v -> e.radius = v, () -> radiusText(e)));
         y += ROW + GAP;
 
-        widgets.add(SettingsButtonWidget.cycling(thicknessText(e), (btn, dir) -> {
-                    e.thickness = SettingsButtonWidget.step(e.thickness, 0.5, 1.0, 6.0, dir);
-                    PosmsgConfig.getInstance().save();
-                    btn.setMessage(thicknessText(e));
-                }).bounds(col1, y, colW, ROW).build());
+        if (e.showRadius || isSearchScan()) {
+            widgets.add(SettingsButtonWidget.cycling(thicknessText(e), (btn, dir) -> {
+                        e.thickness = SettingsButtonWidget.step(e.thickness, 0.5, 1.0, 6.0, dir);
+                        PosmsgConfig.getInstance().save();
+                        btn.setMessage(thicknessText(e));
+                    }).bounds(col1, y, colW, ROW).build());
+        }
 
         // Plain on/off; default off fires every time you walk in.
         widgets.add(onOffButton("Only Send Once Per Run", () -> e.onceOnlyPerRun, v -> e.onceOnlyPerRun = v, () -> PosmsgConfig.getInstance().save(), null, col2, y, colW, ROW));

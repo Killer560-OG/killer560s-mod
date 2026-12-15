@@ -75,6 +75,12 @@ public class BlessingsTab extends BaseTab {
         }
         y += 6;
 
+        dependents(widgets, requestRebuild, "Blessings HUD", cfg.getHudRaw(), "*");
+        dependents(widgets, requestRebuild, "Power", "Power Color");
+        dependents(widgets, requestRebuild, "Time", "Time Color");
+        dependents(widgets, requestRebuild, "Wisdom", "Wisdom Color");
+        dependents(widgets, requestRebuild, "Stone", "Stone Color");
+        dependents(widgets, requestRebuild, "Life", "Life Color");
         return widgets;
     }
 

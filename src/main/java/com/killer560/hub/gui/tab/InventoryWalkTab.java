@@ -120,6 +120,8 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
                 saveOnRelease(() -> cfg.save());
             }
         });
+        dependents(w, requestRebuild, "Arrow Keys Turn", "Arrow Turn Speed");
+        dependents(w, requestRebuild, "Stop To Click", "Pause After Click");
         return w;
     }
 

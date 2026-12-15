@@ -122,6 +122,7 @@ public class BlinkTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(contentX, y, contentWidth, ROW).build());
         y += ROW + 4;
         slider(w, contentX, y, contentWidth, "Hold Ticks", cfg::getHoldTicks, cfg::setHoldTicks, cfg);
+        dependents(w, requestRebuild, "Show HUD", "HUD Style");
         return w;
     }
 

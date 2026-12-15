@@ -79,13 +79,16 @@ public class CapeDesignerScreen extends Screen implements com.killer560.hub.hud.
                     cfg.setCustomPattern(all[SettingsButtonWidget.step(cfg.getCustomPattern().ordinal(), dir, all.length)]);
                     cfg.save();
                     btn.setMessage(patternText());
+                    secondColor.visible = cfg.getCustomPattern() != CapeConfig.Pattern.SOLID;
                 }).bounds(panelX + 10, copyY + 28, panelW - 20, 20).build(),
                 "The pattern drawn on every pixel you did not paint, in Pattern Colors A and B. Left click forward, right click back."));
         // The two colors the pattern is drawn in.
         this.addRenderableWidget(ScreenTip.tip(patternColor("Pattern Color A", cfg::getCustomColourA, cfg::setCustomColourA, 0x2D6CDF,
                 panelX + 10, copyY + 56, half), "The first color of the pattern. Click to open the color picker."));
-        this.addRenderableWidget(ScreenTip.tip(patternColor("Pattern Color B", cfg::getCustomColourB, cfg::setCustomColourB, 0xF2B134,
-                panelX + 20 + half, copyY + 56, half), "The second color of the pattern. Click to open the color picker."));
+        secondColor = patternColor("Pattern Color B", cfg::getCustomColourB, cfg::setCustomColourB, 0xF2B134,
+                panelX + 20 + half, copyY + 56, half);
+        secondColor.visible = cfg.getCustomPattern() != CapeConfig.Pattern.SOLID; // a solid cape has one color
+        this.addRenderableWidget(ScreenTip.tip(secondColor, "The second color of the pattern. Click to open the color picker."));
 
         // Name it and save it; Load steps through the saved designs.
         nameBox = new CommitEditBox(this.font, panelX + 10, copyY + 84, panelW - 20 - 60, 20, Component.literal("Design name"));
@@ -101,6 +104,7 @@ public class CapeDesignerScreen extends Screen implements com.killer560.hub.hud.
                         loadIndex = Math.floorMod(loadIndex + dir, n);
                         cfg.loadDesign(loadIndex);
                         cfg.save();
+                        secondColor.visible = cfg.getCustomPattern() != CapeConfig.Pattern.SOLID;
                     }
                     btn.setMessage(loadText());
                 }).bounds(panelX + 10, copyY + 112, panelW - 20, 20).build(),
@@ -119,6 +123,7 @@ public class CapeDesignerScreen extends Screen implements com.killer560.hub.hud.
     }
 
     private com.killer560.hub.gui.CommitEditBox nameBox;
+    private SettingsButtonWidget secondColor;
     private int loadIndex = -1;
 
     private Component loadText() {

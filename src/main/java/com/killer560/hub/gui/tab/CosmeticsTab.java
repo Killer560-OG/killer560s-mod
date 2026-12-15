@@ -244,6 +244,7 @@ public class CosmeticsTab extends BaseTab {
                     requestRebuild.run();
                 }).bounds(contentX + halfW + gap, y, contentWidth - halfW - gap, 20).build());
 
+        dependents(widgets, requestRebuild, "Play as Mob", com.killer560.hub.supporters.SupportersConfig.getInstance().isPlayAsMob(), "My Mob");
         return widgets;
     }
 

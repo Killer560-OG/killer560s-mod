@@ -188,6 +188,7 @@ public class AutoI4Tab extends BaseTab {
         y += 6;
         y = com.killer560.hub.fastleap.I4LeapSection.build(widgets, contentX, y, contentWidth, requestRebuild);
 
+        dependents(widgets, requestRebuild, "Predictions", "Prefire Lead");
         return widgets;
     }
 

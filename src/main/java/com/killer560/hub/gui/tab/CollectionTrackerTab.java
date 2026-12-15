@@ -123,6 +123,7 @@ public class CollectionTrackerTab extends BaseTab {
             layout.run();
         });
         layout.run();
+        dependents(widgets, requestRebuild, "Only Recent", "Recent Window");
         return widgets;
     }
 

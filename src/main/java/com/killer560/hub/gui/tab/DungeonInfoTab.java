@@ -44,6 +44,7 @@ public class DungeonInfoTab extends BaseTab {
                 }).bounds(contentX, y, 220, 20).build());
 
         hudTextRows(widgets, "dungeon_info", "", false, contentX, contentWidth);
+        dependents(widgets, requestRebuild, "Secrets HUD", cfg.isSecretsHudEnabled(), "*");
         return widgets;
     }
 

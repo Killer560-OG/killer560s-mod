@@ -124,6 +124,7 @@ public class ZoomTab extends BaseTab implements KeyCaptureTab {
                     cfg.save();
                     btn.setMessage(Component.literal("Zoom Style: §6" + (cfg.isSmooth() ? "Smooth" : "Instant")));
                 }).bounds(contentX, y, contentWidth, 18).build());
+        dependents(widgets, requestRebuild, "Scroll While Zoomed", cfg.isScrollWhileZoomed(), "Scroll Step");
         return widgets;
     }
 

@@ -36,6 +36,7 @@ public class TerracottaTimerTab extends BaseTab {
                     cfg.save();
                     btn.setMessage(Component.literal("Show: " + unit(cfg)));
                 }).bounds(contentX, y, contentWidth, 18).build());
+        dependents(w, requestRebuild, "Terracotta Timer", "*");
         return w;
     }
 }

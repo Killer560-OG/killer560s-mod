@@ -117,6 +117,7 @@ public class MaskInvincibilityTab extends BaseTab {
         y += 22;
 
         hudTextRows(widgets, "mask_invincibility", "", false, contentX, contentWidth);
+        dependents(widgets, requestRebuild, "Proc Sound", "Sound", "Test", "Volume", "Pitch");
         return widgets;
     }
 

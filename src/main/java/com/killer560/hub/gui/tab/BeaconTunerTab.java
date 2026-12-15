@@ -14,5 +14,6 @@ public class BeaconTunerTab extends IslandFeatureTab {
             r.toggle("Auto Tune", "autoTune");
             r.slider("Click Delay", "tuneDelay", " ticks");
         }
+        r.when(cfg.on("autoTune"), "Auto Tune", "Click Delay");
     }
 }

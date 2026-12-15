@@ -45,6 +45,7 @@ public class GifPlayerTab extends BaseTab {
                     cfg.setEnabled(!cfg.isEnabled());
                     cfg.save();
                     btn.setMessage(gifEnabledText());
+                    requestRebuild.run();
                 }).bounds(contentX, y, 220, 20).build());
         widgets.add(SettingsButtonWidget.builder(audioEnabledText(), btn -> {
                     GifPlayerConfig cfg = GifPlayerConfig.getInstance();
@@ -52,77 +53,82 @@ public class GifPlayerTab extends BaseTab {
                     cfg.save();
                     GifAudioFeature.setEnabled(cfg.isAudioEnabled());
                     btn.setMessage(audioEnabledText());
+                    requestRebuild.run();
                 }).bounds(contentX + 226, y, contentWidth - 226, 20).build());
         y += 26;
 
-        double speedNormalized = (GifPlayerConfig.getInstance().getSpeedMultiplier() - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
-        widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, speedText(), speedNormalized) {
-            @Override
-            protected void updateMessage() {
-                setMessage(speedText());
-            }
+        if (GifPlayerConfig.getInstance().isEnabled() || isSearchScan()) {
+            double speedNormalized = (GifPlayerConfig.getInstance().getSpeedMultiplier() - MIN_SPEED) / (MAX_SPEED - MIN_SPEED);
+            widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, speedText(), speedNormalized) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(speedText());
+                }
 
-            @Override
-            protected void applyValue() {
+                @Override
+                protected void applyValue() {
+                    GifPlayerConfig cfg = GifPlayerConfig.getInstance();
+                    cfg.setSpeedMultiplier(MIN_SPEED + (float) this.value * (MAX_SPEED - MIN_SPEED));
+                    saveOnRelease(() -> cfg.save());
+                }
+            });
+            exactLabel(widgets, contentX + 166, y, 20);
+            CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
+                    Component.literal("Speed"));
+            speedField.setMaxLength(8);
+            speedField.setValue(String.format(java.util.Locale.US, "%.2f", GifPlayerConfig.getInstance().getSpeedMultiplier()));
+            widgets.add(speedField);
+            speedField.appliesOnFinish(() -> {
+                Float parsed = parseFloat(speedField.getValue());
+                if (parsed == null) {
+                    ModOverlayMessage.show("§c[Killer560's Mod] Invalid speed - enter a number like 1.5", 3000);
+                    speedField.rejected();
+                    return;
+                }
                 GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-                cfg.setSpeedMultiplier(MIN_SPEED + (float) this.value * (MAX_SPEED - MIN_SPEED));
-                saveOnRelease(() -> cfg.save());
-            }
-        });
-        exactLabel(widgets, contentX + 166, y, 20);
-        CommitEditBox speedField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
-                Component.literal("Speed"));
-        speedField.setMaxLength(8);
-        speedField.setValue(String.format(java.util.Locale.US, "%.2f", GifPlayerConfig.getInstance().getSpeedMultiplier()));
-        widgets.add(speedField);
-        speedField.appliesOnFinish(() -> {
-            Float parsed = parseFloat(speedField.getValue());
-            if (parsed == null) {
-                ModOverlayMessage.show("§c[Killer560's Mod] Invalid speed - enter a number like 1.5", 3000);
-                speedField.rejected();
-                return;
-            }
-            GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-            cfg.setSpeedMultiplier(Math.max(MIN_SPEED, Math.min(MAX_SPEED, parsed)));
-            cfg.save();
-            CommitEditBox.rebuildWhenIdle(requestRebuild);
-        });
-        y += 26;
+                cfg.setSpeedMultiplier(Math.max(MIN_SPEED, Math.min(MAX_SPEED, parsed)));
+                cfg.save();
+                CommitEditBox.rebuildWhenIdle(requestRebuild);
+            });
+            y += 26;
+        }
 
-        widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, volumeText(), GifPlayerConfig.getInstance().getVolume()) {
-            @Override
-            protected void updateMessage() {
-                setMessage(volumeText());
-            }
+        if (GifPlayerConfig.getInstance().isAudioEnabled() || isSearchScan()) {
+            widgets.add(new ThemedSliderButton(contentX, y, 160 - exactW(), 20, volumeText(), GifPlayerConfig.getInstance().getVolume()) {
+                @Override
+                protected void updateMessage() {
+                    setMessage(volumeText());
+                }
 
-            @Override
-            protected void applyValue() {
+                @Override
+                protected void applyValue() {
+                    GifPlayerConfig cfg = GifPlayerConfig.getInstance();
+                    cfg.setVolume((float) this.value);
+                    saveOnRelease(() -> cfg.save());
+                    GifAudioFeature.applyVolume();
+                }
+            });
+            exactLabel(widgets, contentX + 166, y, 20);
+            CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
+                    Component.literal("Volume"));
+            volumeField.setMaxLength(8);
+            volumeField.setValue(String.format("%.0f", GifPlayerConfig.getInstance().getVolume() * 100));
+            widgets.add(volumeField);
+            volumeField.appliesOnFinish(() -> {
+                Float parsed = parseFloat(volumeField.getValue());
+                if (parsed == null) {
+                    ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 50", 3000);
+                    volumeField.rejected();
+                    return;
+                }
                 GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-                cfg.setVolume((float) this.value);
-                saveOnRelease(() -> cfg.save());
+                cfg.setVolume(Math.max(0f, Math.min(100f, parsed)) / 100f);
+                cfg.save();
                 GifAudioFeature.applyVolume();
-            }
-        });
-        exactLabel(widgets, contentX + 166, y, 20);
-        CommitEditBox volumeField = new CommitEditBox(Minecraft.getInstance().font, contentX + 166, y, contentWidth - 166, 20,
-                Component.literal("Volume"));
-        volumeField.setMaxLength(8);
-        volumeField.setValue(String.format("%.0f", GifPlayerConfig.getInstance().getVolume() * 100));
-        widgets.add(volumeField);
-        volumeField.appliesOnFinish(() -> {
-            Float parsed = parseFloat(volumeField.getValue());
-            if (parsed == null) {
-                ModOverlayMessage.show("§c[Killer560's Mod] Invalid volume - enter a number like 50", 3000);
-                volumeField.rejected();
-                return;
-            }
-            GifPlayerConfig cfg = GifPlayerConfig.getInstance();
-            cfg.setVolume(Math.max(0f, Math.min(100f, parsed)) / 100f);
-            cfg.save();
-            GifAudioFeature.applyVolume();
-            CommitEditBox.rebuildWhenIdle(requestRebuild);
-        });
-        y += 30;
+                CommitEditBox.rebuildWhenIdle(requestRebuild);
+            });
+            y += 30;
+        }
 
         widgets.add(SettingsButtonWidget.builder(Component.literal("Open GIF / Audio Folder"), btn -> openFolder())
                 .bounds(contentX, y, 220, 20).build());

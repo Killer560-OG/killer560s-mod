@@ -183,6 +183,12 @@ public class SpotifyTab extends BaseTab implements KeyCaptureTab {
                 : SettingTooltips.describe(null, "Show Others' Songs") + " Right now: " + SongShare.receiveScope());
         y += 24;
 
+        dependents(widgets, requestRebuild, "Send Lyrics To Chat", SpotifyLyricsFeature.isSendLyricsToChat(), "Chat Destination", "Lyrics Mode", "Chat Censor");
+        dependents(widgets, requestRebuild, "Spotify HUD", hud().isHudEnabled(), "Spotify HUD", "HUD Lyrics", "Word Highlight", "Hide When Paused",
+                "Smooth Lyric Scroll", "Word-Timed Lyrics", "Always Show Controls", "Hide Lyrics In Dungeons");
+        dependents(widgets, requestRebuild, "HUD Lyrics", hud().isShowLyrics(), "Word Highlight", "Smooth Lyric Scroll");
+        dependents(widgets, requestRebuild, "Share My Song", tag().isShareSong(), "Share What", "Share Current Word");
+        dependents(widgets, requestRebuild, "My Lyrics In F5|Highlight Word In F5|Song In F5|My Name in F5", "F5 Colors");
         return widgets;
     }
 
