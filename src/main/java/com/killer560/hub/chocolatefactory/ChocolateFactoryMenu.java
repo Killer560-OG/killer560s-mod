@@ -40,9 +40,57 @@ public final class ChocolateFactoryMenu {
     public record Upgrade(int slot, String name, long cost, double extraCps, double effectiveCost) {
     }
 
+    /** Anything in the factory with a level or a price: {@code cost} -1 when maxed, {@code next} the name of what the
+     *  price buys. */
+    public record Buyable(int slot, String name, String next, long cost, int level, boolean rabbit, boolean prestige) {
+        public boolean maxed() {
+            return cost < 0;
+        }
+    }
+
+    private static final Pattern EMPLOYEE = Pattern.compile("^(Rabbit [A-Za-z]+) - (?:\\[(\\d+)].*|Unemployed)$");
+    private static final Pattern NEXT = Pattern.compile("(?:UPGRADE|PROMOTE) ➜ (?:\\[(\\d+)] )?(.*)");
+    private static final String[] OTHERS = {"Rabbit Barn", "Hand-Baked Chocolate", "Time Tower", "Rabbit Shrine",
+            "Coach Jackrabbit"};
+
+    public static List<Buyable> buyables(List<ItemStack> slots) {
+        List<Buyable> out = new ArrayList<>();
+        for (int i = 27; i < Math.min(45, slots.size()); i++) {
+            String n = name(slots, i);
+            Matcher e = EMPLOYEE.matcher(n);
+            boolean employee = e.matches();
+            boolean prestige = n.startsWith("Chocolate Factory ");
+            boolean other = false;
+            for (String o : OTHERS) {
+                other |= n.startsWith(o);
+            }
+            if (!employee && !prestige && !other) {
+                continue;
+            }
+            List<String> lore = lore(slots, i);
+            Long cost = parseCost(lore);
+            String next = employee ? e.group(1) : n;
+            for (String line : lore) {
+                Matcher m = NEXT.matcher(line);
+                if (m.find()) {
+                    next = employee ? e.group(1) + " " + m.group(1) : m.group(2).trim();
+                    break;
+                }
+            }
+            int level = employee ? (e.group(2) == null ? 0 : Integer.parseInt(e.group(2))) : romanTier(n);
+            out.add(new Buyable(i, n, next, cost == null ? -1 : cost, level, employee, prestige));
+        }
+        return out;
+    }
+
     /** What the open menu says. {@code slots} is the top container only (54 stacks). */
     public record State(long chocolate, double cps, double multiplier, List<Upgrade> upgrades, Upgrade best,
                         List<Integer> strays, int timeTowerSlot, int timeTowerCharges, boolean timeTowerActive) {
+        /** The Time Tower's slot whether or not its lore was readable. */
+        public int timeTowerSlotAny() {
+            return timeTowerSlot >= 0 ? timeTowerSlot : TIME_TOWER_SLOT;
+        }
+
         public boolean timeTowerReady() {
             return timeTowerSlot >= 0 && timeTowerCharges > 0 && !timeTowerActive;
         }
@@ -140,8 +188,17 @@ public final class ChocolateFactoryMenu {
         return best == null || u.effectiveCost() < best.effectiveCost() ? u : best;
     }
 
+    static int findPrefix(List<ItemStack> slots, String prefix, int fallback) {
+        for (int i = 0; i < Math.min(54, slots.size()); i++) {
+            if (name(slots, i).startsWith(prefix) && romanTier(name(slots, i)) > 0) {
+                return i;
+            }
+        }
+        return fallback;
+    }
+
     /** The slot whose name contains {@code part}, else {@code fallback}. */
-    private static int findByName(List<ItemStack> slots, String part, int fallback) {
+    static int findByName(List<ItemStack> slots, String part, int fallback) {
         for (int i = 0; i < Math.min(54, slots.size()); i++) {
             if (name(slots, i).contains(part)) {
                 return i;

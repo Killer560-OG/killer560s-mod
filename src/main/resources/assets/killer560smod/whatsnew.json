@@ -70,7 +70,8 @@
      "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks right after you land; it now drops a click while your last warp is still on its way, so fast clicking under lag no longer gives Don't move diagonally.",
      "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button.",
      "Pack Disabler: the Autostep Talisman and the other newer accessories that had only a flat picture (Haste, Emerald, Smelting and Spiked Talismans, Bait Talisman and Artifact, Experience, Spiked and Slayen't Rings, Ethologist and Wolf Artifacts, Four-leaf Clover, InfiniPot) now show as player heads like the older talismans, each with its own skin.",
-     "Etherwarp Waypoints comes with no built-in waypoints: only the ones you add or import are shown."
+     "Etherwarp Waypoints comes with no built-in waypoints: only the ones you add or import are shown.",
+     "Chocolate Factory Helper: a stats panel beside the menu, upgrade highlights and tooltips, a goal reminder, barn, Time Tower and stray warnings, shop and Hitman tables and Hoppity extras"
     ]
    }
   ]

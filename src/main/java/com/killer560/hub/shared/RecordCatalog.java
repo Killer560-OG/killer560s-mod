@@ -191,6 +191,16 @@ public final class RecordCatalog {
 
     /** How Lucky Are You: per Skyblock profile, attempts, expected drops and drops got (counters), plus a log of the
      *  drops. Dungeon chests are read from {@link #CROESUS_LOG}. */
+    /** What the Chocolate Factory menu last showed (the newest reading wins) and the strays caught (counters). */
+    public static final Kind CHOCOLATE = new Kind("killer560smod-chocolate-factory-data.json", null, "chocolate.json",
+            Scope.ACCOUNT, new JsonMerge.Policy() {
+        @Override
+        public JsonMerge.NumberMode number(String path) {
+            return path.startsWith("strayCount.") || path.startsWith("strayChoc.") ? JsonMerge.NumberMode.COUNTER
+                    : JsonMerge.NumberMode.STATE;
+        }
+    });
+
     public static final Kind LUCK = new Kind("killer560smod-luck-records.json", null, "luck.json",
             Scope.ACCOUNT, new JsonMerge.Policy() {
         @Override
@@ -360,7 +370,7 @@ public final class RecordCatalog {
     });
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
-            NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
+            NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
             SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */

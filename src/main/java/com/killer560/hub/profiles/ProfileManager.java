@@ -70,6 +70,8 @@ public final class ProfileManager {
             "killer560smod-sharing-defaults-v2.json",
             // Croesus Profit Logger's claim history + totals - real run data, not a setting.
             "killer560smod-croesus-log.json",
+            // Chocolate Factory numbers read off the menu: a record.
+            "killer560smod-chocolate-factory-data.json",
             // Croesus's per-run memory (chests seen, claims), kept with each run until it expires - run data too.
             "killer560smod-croesus-runs.json",
             // Experimentation Table profit tracker's session log + totals - also real run data.

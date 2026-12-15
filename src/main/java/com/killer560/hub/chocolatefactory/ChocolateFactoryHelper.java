@@ -8,7 +8,6 @@ import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -31,15 +30,14 @@ import com.killer560.hub.compat.McCompat;
  * cheat auto buys by) once you can afford it, and keeps that outline on an upgrade you have picked up until the pick-up
  * ends (see updateHeldBest below);</li>
  * <li>outlines stray rabbits gold, and plays a ping with a chat line the moment one appears;</li>
- * <li>outlines the Time Tower aqua while it has a charge and is not running, with one reminder line in the log per menu open;</li>
- * <li>prints one line above the menu: chocolate per second, the best upgrade, its cost and how long until you can
- * afford it.</li>
+ * <li>outlines the Time Tower aqua while it has a charge and is not running, with one reminder line in the log per menu open.</li>
  * </ul>
+ * The stats panel and everything else drawn there is {@link CfOverlay}.
  * The reading is {@link ChocolateFactoryMenu}, shared with the cheat auto.
  */
 public final class ChocolateFactoryHelper {
 
-    private static final Logger LOGGER = ModLog.get("killer560smod-chocolatefactory");
+    static final Logger LOGGER = ModLog.get("killer560smod-chocolatefactory");
     private static final String CHAT = "Chocolate Factory";
     private static final int GREEN = 0xFF55FF55;
     private static final int GOLD = 0xFFFFAA00;
@@ -52,6 +50,8 @@ public final class ChocolateFactoryHelper {
     private static boolean refsValid;
     private static final Set<Integer> strayAlerted = new HashSet<>();
     private static boolean towerReminded;
+    /** Ticks left of a golden stray's repeated ping. */
+    private static int repeats;
     /** The best upgrade as the reader had it on the last tick, so a pick-up has a slot to hold. */
     private static ChocolateFactoryMenu.Upgrade lastBest;
     /** The upgrade the cursor picked up, held as the best until the pick-up ends; null when nothing is held. */
@@ -66,21 +66,10 @@ public final class ChocolateFactoryHelper {
     private ChocolateFactoryHelper() {
     }
 
-    /** The info line's place in Edit HUD: drawn over the factory menu, moved and scaled like any element. */
-    public static final String INFO_LINE_ELEMENT_ID = "chocolate_info_line";
-    private static com.killer560.hub.hud.ContainerOverlayElement infoLineElement;
-    private static ChocolateFactoryMenu.State lineState;
-    private static ChocolateFactoryMenu.Upgrade lineBest;
-    private static String lineCps = "§6123.4/s §7| §fChocolate §61.2B";
-    private static String lineBestText = "§7Best: §aRabbit Sis §7- §61.25M §7(affordable now)";
-
     public static void register() {
         ChocolateFactoryConfig.getInstance();
-        infoLineElement = com.killer560.hub.hud.ContainerOverlayElement.register(INFO_LINE_ELEMENT_ID,
-                "Chocolate Factory Info Line", 236, 22, 10, 20, // no font yet at registration: a guess until drawn
-                () -> ChocolateFactoryConfig.getInstance().isEnabled() && ChocolateFactoryConfig.getInstance().isInfoLine(),
-                ChocolateFactoryHelper::drawInfo)
-                .previewSize(() -> new int[]{infoWidth(), 22});
+        CfOverlay.register();
+        CfAlerts.register();
         ClientTickEvents.END_CLIENT_TICK.register(ChocolateFactoryHelper::tick);
         ScreenEvents.AFTER_INIT.register(ChocolateFactoryHelper::onScreenInit);
         // Hoppity's Hunt egg timers and duplicate values (legit), and the cheat-only Egg ESP it registers itself.
@@ -156,17 +145,29 @@ public final class ChocolateFactoryHelper {
                 }
                 state = ChocolateFactoryMenu.read(top);
                 refsValid = true;
+                CfOverlay.read(top, state);
             }
             updateHeldBest(menu, state);
             if (cfg.isStrayAlert()) {
                 for (int slot : state.strays()) {
+                    boolean golden = ChocolateFactoryMenu.name(java.util.List.of(menu.getSlot(slot).getItem()), 0)
+                            .contains("Golden Rabbit");
+                    if (cfg.is(ChocolateFactoryConfig.Opt.STRAY_GOLDEN_ONLY) && !golden) {
+                        continue;
+                    }
                     if (strayAlerted.add(slot)) {
+                        if (golden && cfg.is(ChocolateFactoryConfig.Opt.STRAY_REPEAT)) {
+                            repeats = 20;
+                        }
                         strayAlerts++;
                         com.killer560.hub.util.Alerts.playSound(com.killer560.hub.util.SoundChoice.PLING.sound(), 1.0f, 1.6f);
                         ModChat.send(CHAT, ModChat.good("A stray rabbit appeared"), ModChat.dim(" - click it!"));
                     }
                 }
                 strayAlerted.retainAll(state.strays());
+                if (repeats > 0 && !state.strays().isEmpty() && --repeats % 2 == 0) {
+                    com.killer560.hub.util.Alerts.playSound(com.killer560.hub.util.SoundChoice.PLING.sound(), 1.0f, 1.6f);
+                }
             }
             if (cfg.isTimeTowerReminder() && state.timeTowerReady() && !towerReminded) {
                 towerReminded = true;
@@ -211,12 +212,12 @@ public final class ChocolateFactoryHelper {
                 heldBest = null;
             }
         }
-        lastBest = st.best();
+        lastBest = CfOverlay.best(st, true);
     }
 
     /** The upgrade the best outline and the info line show: the held one while a pick-up holds it, else the reader's best. */
     private static ChocolateFactoryMenu.Upgrade shownBest(ChocolateFactoryMenu.State st) {
-        return heldBest != null ? heldBest : st.best();
+        return heldBest != null ? heldBest : CfOverlay.best(st, true);
     }
 
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {
@@ -260,71 +261,6 @@ public final class ChocolateFactoryHelper {
         if (cfg.isTimeTowerReminder() && st.timeTowerReady()) {
             outline(graphics, menu, st.timeTowerSlot(), left, top, AQUA, SlotHighlights.Layer.CHOCOLATE_TIME_TOWER);
         }
-        if (cfg.isInfoLine()) {
-            // Two lines above the menu: chocolate per second, then the best upgrade on the line below it.
-            // Built once per reading (the menu updates about once a second), not every frame.
-            ChocolateFactoryMenu.Upgrade shownNow = shownBest(st);
-            if (st != lineState || shownNow != lineBest) {
-                lineState = st;
-                lineBest = shownNow;
-                lineCps = cpsLine(st);
-                lineBestText = bestLine(st);
-            }
-            infoLineElement.draw(graphics, left - 3, top - 24, infoWidth(), 22, ChocolateFactoryHelper::drawInfo);
-        }
-    }
-
-    private static int infoWidth() {
-        Font font = Minecraft.getInstance().font;
-        return Math.max(font.width(lineCps), font.width(lineBestText)) + 6;
-    }
-
-    /** Both lines on a dark backing, so they read on any part of the menu; the backing is the element's box. */
-    private static void drawInfo(GuiGraphicsExtractor g, int x, int y) {
-        Font font = Minecraft.getInstance().font;
-        g.fill(x, y, x + infoWidth(), y + 22, 0xB0000000);
-        g.text(font, lineCps, x + 3, y + 3, 0xFFFFFFFF, true);
-        if (!lineBestText.isEmpty()) {
-            g.text(font, lineBestText, x + 3, y + 13, 0xFFFFFFFF, true);
-        }
-    }
-
-    /**
-     * The first of the two extra-stat lines: chocolate per second, the chocolate you hold, and the multiplier.
-     */
-    public static String cpsLine(ChocolateFactoryMenu.State st) {
-        StringBuilder b = new StringBuilder();
-        b.append("§6").append(String.format(java.util.Locale.US, "%,.1f", st.cps())).append("/s");
-        b.append(" §7| §fChocolate §6").append(ChocolateFactoryMenu.compact(st.chocolate()));
-        if (st.multiplier() > 0) {
-            b.append(" §7| §fx").append(String.format(java.util.Locale.US, "%.2f", st.multiplier()));
-        }
-        return b.toString();
-    }
-
-    /** "| Best: Rabbit Sis - 1.25M (affordable now)" on the line below, or empty when there is no best upgrade. */
-    public static String bestLine(ChocolateFactoryMenu.State st) {
-        ChocolateFactoryMenu.Upgrade best = shownBest(st);
-        if (best == null) {
-            return "";
-        }
-        long secs = st.secondsUntil(best);
-        return "§7Best: §a" + best.name() + " §7- §6" + ChocolateFactoryMenu.compact(best.cost())
-                + " §7(" + (secs == 0 ? "§aaffordable now" : secs < 0 ? "?" : "in " + ChocolateFactoryMenu.duration(secs)) + "§7)";
-    }
-
-    /** "§6123.4/s §7| Best: §aRabbit Sis §7- §61.25M §7(affordable now)". */
-    public static String infoLine(ChocolateFactoryMenu.State st) {
-        StringBuilder b = new StringBuilder();
-        b.append("§6").append(String.format(java.util.Locale.US, "%,.1f", st.cps())).append("/s");
-        ChocolateFactoryMenu.Upgrade best = st.best();
-        if (best != null) {
-            long secs = st.secondsUntil(best);
-            b.append(" §7| Best: §a").append(best.name()).append(" §7- §6").append(ChocolateFactoryMenu.compact(best.cost()))
-                    .append(" §7(").append(secs == 0 ? "§aaffordable now" : secs < 0 ? "?" : "in " + ChocolateFactoryMenu.duration(secs))
-                    .append("§7)");
-        }
-        return b.toString();
     }
 
     private static void outline(GuiGraphicsExtractor graphics, AbstractContainerMenu menu, int index, int left, int top,

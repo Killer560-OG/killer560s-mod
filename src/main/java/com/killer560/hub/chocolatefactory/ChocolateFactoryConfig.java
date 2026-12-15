@@ -43,10 +43,116 @@ public final class ChocolateFactoryConfig {
     private boolean eggEsp = false;
     /** Egg ESP leaves out the meals already found since their last spawn. */
     private boolean eggEspHideFound = true;
+    /** The overlay's and alerts' plain switches. All off until picked, except where noted. */
+    public enum Opt {
+        STACK_SIZES("stackSizes"), EXTRA_TOOLTIP("extraTooltip"), COMPACT_TOOLTIP("compactTooltip"),
+        COMPACT_ALWAYS("compactAlways"), TOOLTIP_MOVE("tooltipMove"), UPGRADE_WARNING("upgradeWarning"),
+        UPGRADE_SOUND("upgradeSound"), INCLUDE_TOWER("includeTower"), REMINDER("reminder"),
+        REMINDER_ALWAYS("reminderAlways"), REMINDER_HIDE_CHAT("reminderHideChat", true), TOWER_FULL("towerFullWarning"),
+        TOWER_EXPIRY("towerExpiry"), BARN_WARNING("barnWarning"), BARN_HOPPITY_ONLY("barnHoppityOnly"),
+        STRAY_FLASH("strayFlash"), STRAY_FLASH_ALL("strayFlashAll"), STRAY_BLOCK_CLOSE("strayBlockClose"),
+        STRAY_REPEAT("strayRepeatSound"), STRAY_GOLDEN_ONLY("strayGoldenOnly"), STRAY_TRACKER("strayTracker"),
+        STRAY_TIME("strayTime"), DUPE_TIME("dupeTime"), DUPE_TOWER_COLOR("dupeTowerColor"),
+        LEADERBOARD_CHANGE("leaderboardChange"), SHOP_PRICES("shopPrices"), HITMAN_COSTS("hitmanCosts"),
+        MENU_SHORTCUT("menuShortcut"), MIDDLE_CLICK("middleClick"), KEYBINDS("keybinds"), STRAY_TIMER("strayTimer"),
+        STRAY_TIMER_BLOCK("strayTimerBlock"), RABBIT_FISH("rabbitFish"), HOPPITY_CALL("hoppityCall"),
+        SHOP_HIGHLIGHT("hoppityShopHighlight");
+
+        final String key;
+        final boolean def;
+
+        Opt(String key) {
+            this(key, false);
+        }
+
+        Opt(String key, boolean def) {
+            this.key = key;
+            this.def = def;
+        }
+    }
+
+    private final java.util.EnumSet<Opt> opts = java.util.EnumSet.noneOf(Opt.class);
+    /** Stats panel: line order, and the lines shown (empty = the defaults). */
+    private String statsOrder = "";
+    private String statsShown = "";
+    private int barnThreshold = 6;
+    private int warnMinutes = 1;
+    private int strayDing = 5;
     /** Chocolate per second as last read in the factory menu, for the duplicate values while the menu is closed. */
     private double lastCps = 0;
 
     private ChocolateFactoryConfig() {
+        for (Opt o : Opt.values()) {
+            if (o.def) {
+                opts.add(o);
+            }
+        }
+    }
+
+    public boolean is(Opt o) {
+        return opts.contains(o);
+    }
+
+    public void set(Opt o, boolean v) {
+        if (v) {
+            opts.add(o);
+        } else {
+            opts.remove(o);
+        }
+    }
+
+    /** The stats panel's lines in order, shown ones only. */
+    public java.util.List<CfStats.Line> statsLines() {
+        return CfStats.order(statsOrder).stream().filter(this::isStatShown).toList();
+    }
+
+    public java.util.List<CfStats.Line> statsOrder() {
+        return CfStats.order(statsOrder);
+    }
+
+    public boolean isStatShown(CfStats.Line l) {
+        return statsShown.isEmpty() ? l.defaultOn() : ("," + statsShown + ",").contains("," + l.name() + ",");
+    }
+
+    public void setStatShown(CfStats.Line line, boolean v) {
+        StringBuilder b = new StringBuilder("-");
+        for (CfStats.Line l : CfStats.Line.values()) {
+            if (l == line ? v : isStatShown(l)) {
+                b.append(',').append(l.name());
+            }
+        }
+        statsShown = b.toString();
+    }
+
+    public void moveStatUp(CfStats.Line line) {
+        java.util.List<CfStats.Line> order = new java.util.ArrayList<>(CfStats.order(statsOrder));
+        int i = order.indexOf(line);
+        java.util.Collections.swap(order, i, i == 0 ? order.size() - 1 : i - 1);
+        statsOrder = String.join(",", order.stream().map(Enum::name).toList());
+    }
+
+    public int barnThreshold() {
+        return barnThreshold;
+    }
+
+    public void setBarnThreshold(int v) {
+        barnThreshold = Math.max(0, Math.min(50, v));
+    }
+
+    public int warnMinutes() {
+        return warnMinutes;
+    }
+
+    public void setWarnMinutes(int v) {
+        warnMinutes = Math.max(1, Math.min(60, v));
+    }
+
+    public int strayDing() {
+        return strayDing;
+    }
+
+    public void setStrayDing(int v) {
+        strayDing = Math.max(0, Math.min(30, v));
     }
 
     public static ChocolateFactoryConfig getInstance() {
@@ -79,6 +185,14 @@ public final class ChocolateFactoryConfig {
             try {
                 JsonObject o = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
                 BOOLS.load(cfg, o);
+                for (Opt opt : Opt.values()) {
+                    cfg.set(opt, ConfigJson.getBool(o, opt.key, opt.def));
+                }
+                cfg.statsOrder = o.has("statsOrder") ? o.get("statsOrder").getAsString() : "";
+                cfg.statsShown = o.has("statsShown") ? o.get("statsShown").getAsString() : "";
+                cfg.setBarnThreshold(o.has("barnThreshold") ? o.get("barnThreshold").getAsInt() : 6);
+                cfg.setWarnMinutes(o.has("warnMinutes") ? o.get("warnMinutes").getAsInt() : 1);
+                cfg.setStrayDing(o.has("strayDing") ? o.get("strayDing").getAsInt() : 5);
                 cfg.eggDupeValues = ConfigJson.getBool(o, "eggDupeValues", true);
                 // No fallback to eggDupeValues (on in every saved file): the default is the six timers alone.
                 if (o.has("lastCps") && o.get("lastCps").isJsonPrimitive()) {
@@ -95,6 +209,14 @@ public final class ChocolateFactoryConfig {
     public void save() {
         JsonObject o = new JsonObject();
         BOOLS.save(this, o);
+        for (Opt opt : Opt.values()) {
+            o.addProperty(opt.key, is(opt));
+        }
+        o.addProperty("statsOrder", statsOrder);
+        o.addProperty("statsShown", statsShown);
+        o.addProperty("barnThreshold", barnThreshold);
+        o.addProperty("warnMinutes", warnMinutes);
+        o.addProperty("strayDing", strayDing);
         o.addProperty("eggDupeValues", eggDupeValues);
         o.addProperty("lastCps", lastCps);
         ConfigJson.write(CONFIG_PATH, o);
