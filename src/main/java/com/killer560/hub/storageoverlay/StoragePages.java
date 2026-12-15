@@ -319,6 +319,11 @@ public final class StoragePages {
         return null;
     }
 
+    /** A Hypixel Ender Chest page or backpack title. */
+    public static boolean isStoragePageTitle(String title) {
+        return ENDER_CHEST_TITLE.matcher(title).matches() || BACKPACK_TITLE.matcher(title).matches();
+    }
+
     /** The composite cache key for an Ender Chest page or Backpack title, else null. */
     public static String storageKeyForTitle(String title) {
         Matcher chest = ENDER_CHEST_TITLE.matcher(title);

@@ -2,14 +2,19 @@ package com.killer560.hub.autoreclaim;
 
 import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.util.ItemNbt;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * What Hypixel's /reclaim (SkyBlock 0.27.3) gives something back for, from the patch text only: a recombobulated
+ * What Hypixel's /reclaim gives something back for: any item whose lore says it can be reclaimed, and, from the patch
+ * text: a recombobulated
  * SPECIAL or VERY SPECIAL accessory (Recombobulator), an item with the old Divine Gift enchantment, an item with the old
  * Chance or Luck enchantment (books included). The patch names no item types for the enchantments, so any item matches.
  * Boosters is not in the patch text: it comes from his own capture (2026-11-22, Fig armor carrying boosters was accepted
@@ -40,7 +45,7 @@ public final class ReclaimRules {
     private static String compute(ItemStack stack) {
         CompoundTag tag = ItemNbt.view(stack);
         if (tag == null) {
-            return "";
+            return saysReclaim(stack) ? "Reclaimable" : "";
         }
         StringBuilder sb = new StringBuilder();
         if (tag.getIntOr("rarity_upgrades", 0) > 0) {
@@ -57,7 +62,20 @@ public final class ReclaimRules {
         if (tag.getListOrEmpty("boosters").size() > 0) {
             sb.append(sb.length() > 0 ? ", " : "").append("Boosters");
         }
-        return sb.toString();
+        return sb.length() == 0 && saysReclaim(stack) ? "Reclaimable" : sb.toString();
+    }
+
+    /** Hypixel's own lore line "This item can be reclaimed! Use /reclaim to take back ...", on any item. */
+    private static boolean saysReclaim(ItemStack stack) {
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) {
+            for (Component line : lore.lines()) {
+                if (ChatFormatting.stripFormatting(line.getString()).contains("This item can be reclaimed")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void add(StringBuilder sb, CompoundTag ench, String id, String label) {
