@@ -59,6 +59,8 @@ public final class SolverEspConfig {
         final int[] colors = new int[COLOR_SLOTS];
         /** Line width override for every line and outline this solver draws; 0 = each call's own width. */
         float lineWidth;
+        /** Precise Outline: a highlighted block is traced in its exact shape. */
+        boolean precise;
     }
 
     public static final int COLOR_SLOTS = 4;
@@ -111,6 +113,7 @@ public final class SolverEspConfig {
                         e.colors[i] = o.has("color" + i) ? o.get("color" + i).getAsInt() : 0;
                     }
                     e.lineWidth = o.has("lineWidth") ? o.get("lineWidth").getAsFloat() : 0f;
+                    e.precise = ConfigJson.getBool(o, "precise", false);
                 } else {
                     e.enabled = sharedEnabled;
                     e.throughWalls = sharedThroughWalls;
@@ -138,6 +141,7 @@ public final class SolverEspConfig {
                     o.addProperty("color" + i, e.colors[i]);
                 }
                 o.addProperty("lineWidth", e.lineWidth);
+                o.addProperty("precise", e.precise);
                 solvers.add(s.name(), o);
             }
             obj.add("solvers", solvers);
@@ -170,6 +174,10 @@ public final class SolverEspConfig {
     public int getColor(Solver solver, int slot) { return slot < 0 ? 0 : entries.get(solver).colors[slot]; }
 
     public void setColor(Solver solver, int slot, int argb) { entries.get(solver).colors[slot] = argb == 0 ? 0 : argb | 0xFF000000; }
+
+    public boolean isPrecise(Solver solver) { return entries.get(solver).precise; }
+
+    public void setPrecise(Solver solver, boolean on) { entries.get(solver).precise = on; }
 
     public float getLineWidth(Solver solver) { return entries.get(solver).lineWidth; }
 

@@ -192,12 +192,6 @@ public final class TestedFeatures {
         JsonArray bug = new JsonArray();
         markedBugged.forEach(bug::add);
         o.add("bugged", bug);
-        Path file = marksFile();
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(o), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            LOGGER.warn("[Testing] could not save {}", file, e);
-        }
+        com.killer560.hub.shared.SharedWriter.writeFile(marksFile(), GSON.toJson(o));
     }
 }

@@ -18,6 +18,12 @@ import java.util.List;
  */
 final class SolverEspRows {
 
+    /** The solvers that highlight real blocks, so a block's exact shape can replace the plain box. */
+    private static final java.util.Set<SolverEspConfig.Solver> PRECISE = java.util.EnumSet.of(
+            SolverEspConfig.Solver.BOULDER, SolverEspConfig.Solver.QUIZ, SolverEspConfig.Solver.ICE_PATH,
+            SolverEspConfig.Solver.WEIRDOS, SolverEspConfig.Solver.WATER, SolverEspConfig.Solver.BEAMS,
+            SolverEspConfig.Solver.TELEPORT_MAZE, SolverEspConfig.Solver.TIC_TAC_TOE);
+
     private SolverEspRows() {
     }
 
@@ -53,6 +59,14 @@ final class SolverEspRows {
                         cfg.setWaypointStyle(solver, SettingsButtonWidget.step(cfg.getWaypointStyle(solver), dir));
                         cfg.save();
                         btn.setMessage(styleText(cfg, solver));
+                    }).bounds(x, y, width, 18).build());
+            y += 22;
+        }
+        if (PRECISE.contains(solver)) {
+            widgets.add(SettingsButtonWidget.builder(BaseTab.onOff("Solver Precise Outline", cfg.isPrecise(solver)), btn -> {
+                        cfg.setPrecise(solver, !cfg.isPrecise(solver));
+                        cfg.save();
+                        btn.setMessage(BaseTab.onOff("Solver Precise Outline", cfg.isPrecise(solver)));
                     }).bounds(x, y, width, 18).build());
             y += 22;
         }

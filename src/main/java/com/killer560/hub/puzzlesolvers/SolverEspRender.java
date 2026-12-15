@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -112,8 +113,18 @@ public final class SolverEspRender {
         if (off(solver)) return;
         int c = SolverEspConfig.getInstance().getColor(solver, slot);
         float cr = ch(c, 16, r), cg = ch(c, 8, g), cb = ch(c, 0, b), w = width(solver, thickness);
+        BlockPos exact = exactBlock(solver, box);
         McRender.inCameraSpace(context, throughWalls(solver) ? ThroughWalls.LINES : Depth.LINES, (pose, buffer) ->
-                com.killer560.hub.util.BoxVerts.lineBox(pose, buffer, box.inflate(Z_FIGHT_NUDGE), cr, cg, cb, a, w));
+                com.killer560.hub.util.BlockOutline.lines(pose, buffer, exact, box.inflate(Z_FIGHT_NUDGE), cr, cg, cb, a, w));
+    }
+
+    /** The block a unit box sits on when the solver's Precise Outline is on, else null (the plain box is drawn). */
+    private static BlockPos exactBlock(SolverEspConfig.Solver solver, AABB box) {
+        if (!SolverEspConfig.getInstance().isPrecise(solver) || box.getXsize() > 1.01 || box.getYsize() > 1.01
+                || box.getZsize() > 1.01) {
+            return null;
+        }
+        return BlockPos.containing(box.getCenter());
     }
 
     /** A solver waypoint in the solver's Waypoint Style - an outline, or a translucent full block. */
@@ -142,8 +153,9 @@ public final class SolverEspRender {
         if (off(solver)) return;
         int c = SolverEspConfig.getInstance().getColor(solver, slot);
         float cr = ch(c, 16, r), cg = ch(c, 8, g), cb = ch(c, 0, b);
+        BlockPos exact = exactBlock(solver, box);
         McRender.inCameraSpace(context, throughWalls(solver) ? ThroughWalls.FILLED : Depth.FILLED, (pose, buffer) ->
-                com.killer560.hub.util.BoxVerts.filledBox(pose.pose(), buffer, box.inflate(Z_FIGHT_NUDGE), cr, cg, cb, a));
+                com.killer560.hub.util.BlockOutline.fill(pose.pose(), buffer, exact, box.inflate(Z_FIGHT_NUDGE), cr, cg, cb, a));
     }
 
     public static void renderLineStrip(SolverEspConfig.Solver solver, LevelRenderContext context, List<Vec3> points,

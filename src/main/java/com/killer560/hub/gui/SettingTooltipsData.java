@@ -1607,6 +1607,7 @@ final class SettingTooltipsData {
         d.put("secret waypoints/prince color", "Color of the prince waypoints.");
         d.put("solver highlight", "Whether this solver draws its boxes, waypoints and lines in the world. Off, it still solves (and its chat and HUD lines stay); only the world drawing stops.");
         d.put("solver highlight through walls", "Draws this solver's highlights through blocks so you can see answers early.");
+        d.put("solver precise outline", "ON traces the exact shape of each block this solver highlights, such as a chest or a lever; OFF draws a plain box.");
         d.put("solver highlight style", "Draws this solver's waypoints as an outline or a see-through fill.");
         d.put("solver highlight line width", "Thickness of this solver's outlines and lines. Left alone, each box and line keeps the width it always had.");
         d.put("solver highlight color", "The color of this solver's highlight.");

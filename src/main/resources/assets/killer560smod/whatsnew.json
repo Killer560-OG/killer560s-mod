@@ -26,7 +26,9 @@
       "removed20": true
      },
      "A nicked teammate is now treated as a teammate: Blood Camp, Iced Mobs and crypt clearing no longer take them for a mob, and class colors, leap counts, core tracking and the maps include them.",
-     "Testkit: the Party Finder Overlay style case now judges the pulsing highlight by hue."
+     "Testkit: the Party Finder Overlay style case now judges the pulsing highlight by hue.",
+     "Solver highlights: new Solver Precise Outline switch (off by default) on the Boulder, Quiz, Ice Path, Weirdos, Water Board, Creeper Beams, Teleport Maze and Tic Tac Toe solvers traces the exact shape of each highlighted block, like Etherwarp Overlay's Precise Outline.",
+     "The game no longer freezes for seconds after you send a command while the disk is busy."
     ]
    }
   ]
