@@ -32,6 +32,8 @@ public final class SbProfile {
     public final boolean selected;
     public final String gameMode;
     public final int memberCount;
+    /** The other players of a co-op who have not left it. */
+    public final List<UUID> coop;
     public final UUID member;
 
     public final long firstJoin;
@@ -163,6 +165,14 @@ public final class SbProfile {
         gameMode = str(profile, "game_mode", "normal");
         JsonObject members = obj(profile, "members");
         memberCount = members == null ? 1 : members.size();
+        List<UUID> others = new ArrayList<>();
+        if (members != null) {
+            for (Map.Entry<String, JsonElement> e : members.entrySet()) {
+                UUID id = ProfileViewerApi.parseUuid(e.getKey());
+                if (id != null && !id.equals(member) && path(asObj(e.getValue()), "profile.deletion_notice") == null) others.add(id);
+            }
+        }
+        coop = List.copyOf(others);
 
         firstJoin = (long) num(path(memberObj, "profile.first_join"));
         int sbXp = (int) num(path(memberObj, "leveling.experience"));

@@ -10,7 +10,8 @@
      "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one.",
      "Map Cycler has a movable Rooms HUD (rooms to Blood and the chance they are within your limit), an Auto Enable On Entering A Run switch, and nothing else moves, turns or warps you while it is working.",
      "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
-     "Carry Tracker redone: /carry now opens its own menu where you add each carry with a floor, required score and optional payment every few runs, and click a player to see every run."
+     "Carry Tracker redone: /carry now opens its own menu where you add each carry with a floor, required score and optional payment every few runs, and click a player to see every run.",
+     "Profile Viewer SkyBlockPV styles: co-op members can be opened from the arrow beside the name box, and Socials also lists the links on the player's Hypixel profile."
     ]
    }
   ]

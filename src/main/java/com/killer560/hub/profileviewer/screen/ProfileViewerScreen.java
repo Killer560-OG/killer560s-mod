@@ -265,8 +265,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
     private ProfileViewerConfig.Style pvStyle = ProfileViewerConfig.Style.DEFAULT;
     /** {x, y, w, h} of the Style button as last drawn (a right click there steps back). */
     private final int[] styleButton = new int[4];
-    /** SkyBlockPV's "Socials" dropdown is open. */
-    private boolean socialsOpen;
+    /** SkyBlockPV's "Socials" dropdown / co-op member list is open. */
+    private boolean socialsOpen, coopOpen;
+    /** The profile to open on the next player loaded (a co-op member is shown on the same one). */
+    private String wantedProfile;
     int contentX, contentY, contentW, contentH;
     /** Scroll offset / sub-view / pager index for the extra pages; reset on page or profile change. */
     int pageScroll = 0;
@@ -343,6 +345,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         subView = 0;
         subPage = 0;
         pageScroll = 0;
+        socialsOpen = false;
+        coopOpen = false;
         load(false);
     }
 
@@ -412,6 +416,10 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
                 return;
             }
             profileIndex = Math.max(0, Math.min(profileIndex, res.profiles().size() - 1));
+            for (int i = 0; i < res.profiles().size(); i++) {
+                if (res.profiles().get(i).profileId.equals(wantedProfile)) profileIndex = i;
+            }
+            wantedProfile = null;
             state = State.READY;
             rebuildSafe();
         }));
@@ -675,18 +683,72 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         }
     }
 
-    /** The socials entries, upward from the button; a link asks before it opens (vanilla's confirm screen). */
+    /** The socials entries, upward from the button: the two stat sites, then the links on the player's Hypixel record.
+     *  A link asks before it opens (vanilla's confirm screen); a Discord name is copied. */
     private void drawSocials(GuiGraphicsExtractor g, int mx, int my) {
-        String[][] links = {{"SkyCrypt", "https://sky.shiiyu.moe/stats/"}, {"EliteSkyBlock", "https://eliteskyblock.com/@"}};
+        List<String[]> links = new ArrayList<>();
+        links.add(new String[]{"SkyCrypt", "https://sky.shiiyu.moe/stats/" + displayName + "/" + profile().cuteName});
+        links.add(new String[]{"EliteSkyBlock", "https://eliteskyblock.com/@" + displayName + "/" + profile().cuteName});
+        CompletableFuture<ProfileViewerApi.AuxResult> record = extraPages.aux(ProfileViewerApi.AuxKind.PLAYER, profile().member.toString());
+        if (record.isDone() && !record.isCompletedExceptionally()) links.addAll(playerLinks(record.getNow(null).data()));
         int x = profileButtonX + Math.max(100, this.font.width(sbpvProfileLabel(profile())) + 10) + 5;
-        for (int i = 0; i < links.length; i++) {
-            int y = profileButtonY - (links.length - i) * profileButtonH;
-            String url = links[i][1] + displayName + "/" + profile().cuteName;
-            PvStyleChrome.button(g, pvStyle, x, y, 100, profileButtonH, links[i][0], inside(mx, my, x, y, 100, profileButtonH), false);
-            overlayHotspots.add(new Hotspot(x, y, 100, profileButtonH, () -> {
-                socialsOpen = false;
-                net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url));
-            }));
+        for (int i = 0; i < links.size(); i++) {
+            int y = profileButtonY - (links.size() - i) * profileButtonH;
+            String name = links.get(i)[0], url = links.get(i)[1];
+            PvStyleChrome.button(g, pvStyle, x, y, 100, profileButtonH, name, inside(mx, my, x, y, 100, profileButtonH), false);
+            overlayHotspots.add(new Hotspot(x, y, 100, profileButtonH, () -> openSocial(name, url)));
+        }
+    }
+
+    private static final String[] SOCIALS = {"YouTube", "Discord", "Twitter", "Hypixel", "Twitch", "TikTok", "Instagram"};
+
+    /** {name, link} for each known network on a Hypixel player record. The text is the player's own, so anything but
+     *  a web address is dropped (Discord is a name, only ever copied). */
+    static List<String[]> playerLinks(com.google.gson.JsonObject player) {
+        List<String[]> out = new ArrayList<>();
+        if (player == null || !(player.get("socialMedia") instanceof com.google.gson.JsonObject media)
+                || !(media.get("links") instanceof com.google.gson.JsonObject links)) return out;
+        for (String name : SOCIALS) {
+            if (!(links.get(name.toUpperCase(Locale.ROOT)) instanceof com.google.gson.JsonPrimitive value)) continue;
+            String link = value.getAsString();
+            if (name.equals("Discord") || link.matches("https?://[\\w.-]+(/[\\w.~:/?#@!$&'()*+,;=%-]*)?")) out.add(new String[]{name, link});
+        }
+        return out;
+    }
+
+    private void openSocial(String name, String url) {
+        socialsOpen = false;
+        if (name.equals("Discord")) {
+            this.minecraft.keyboardHandler.setClipboard(url);
+            ModChat.send("Profile Viewer", Component.literal("Copied " + displayName + "'s Discord: " + url));
+            return;
+        }
+        try {
+            net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(url));
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    /** SkyBlockPV's co-op list: the name box becomes the shown player, the other members under it (above when there is
+     *  no room). A click opens that member on the same profile. */
+    private void drawCoop(GuiGraphicsExtractor g, int mx, int my) {
+        int x = panelX + panelW - 100, y = panelY + panelH;
+        List<UUID> members = profile().coop;
+        PvStyleChrome.button(g, pvStyle, x, y, 100, 20, "\u25C6 " + displayName, false, false);
+        int top = y + 20 + members.size() * 20 > this.height ? y - members.size() * 20 : y + 20;
+        String profileId = profile().profileId;
+        for (int i = 0; i < members.size(); i++) {
+            UUID id = members.get(i);
+            headFor(id); // fetches the name
+            String name = LIVE_NAME_CACHE.get(id);
+            int ry = top + i * 20;
+            PvStyleChrome.button(g, pvStyle, x, ry, 100, 20, "\u25C7 " + (name == null ? "Loading..." : name), inside(mx, my, x, ry, 100, 20), false);
+            if (name != null) {
+                overlayHotspots.add(new Hotspot(x, ry, 100, 20, () -> {
+                    wantedProfile = profileId;
+                    open(new ProfileViewerFeature.Target(name, id));
+                }));
+            }
         }
     }
 
@@ -697,6 +759,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         pageScroll = 0;
         subView = 0;
         subPage = 0;
+        socialsOpen = false;
+        coopOpen = false;
         ProfileViewerConfig cfg = ProfileViewerConfig.getInstance();
         if (cfg.isRememberLastPage()) {
             cfg.setLastPage(page);
@@ -1010,6 +1074,11 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         if (socialsOpen && sbpvStyle() && profileButtonX >= 0) {
             drawSocials(g, mouseX, mouseY);
         }
+        boolean coopShown = coopOpen && sbpvStyle() && !profile().coop.isEmpty();
+        if (switchBox != null) switchBox.visible = !coopShown;
+        if (coopShown) {
+            drawCoop(g, mouseX, mouseY);
+        }
 
         if (dropdownOpen) {
             drawDropdown(g, mouseX, mouseY);
@@ -1111,8 +1180,23 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
             });
         }
         if (sbChrome && profileLabel != null) {
-            int socialsW = Math.max(0, Math.min(100, panelW - 100 - pw - 10));
-            button(g, px + pw + 5, py, socialsW, bh, "Socials", mx, my, socialsOpen, () -> socialsOpen = !socialsOpen);
+            boolean coop = sbpvStyle() && !profile().coop.isEmpty();
+            int socialsW = Math.max(0, Math.min(100, panelW - 100 - pw - 10 - (coop ? 17 : 0)));
+            button(g, px + pw + 5, py, socialsW, bh, "Socials", mx, my, socialsOpen, () -> {
+                socialsOpen = !socialsOpen;
+                coopOpen = false;
+            });
+            if (coop) {
+                // The chevron left of the name box.
+                int cx = panelX + panelW - 117;
+                button(g, cx, panelY + panelH, 12, 20, "^", mx, my, coopOpen, () -> {
+                    coopOpen = !coopOpen;
+                    socialsOpen = false;
+                });
+                if (inside(mx, my, cx, panelY + panelH, 12, 20) && !dropdownOpen) {
+                    pendingTooltip = List.of(Component.literal("Co-op Members").withStyle(style(VALUE)));
+                }
+            }
         }
         // Style: left click the next one, right click the one before; saved at once (the settings tab's Style row).
         styleButton[0] = sx;
@@ -1573,6 +1657,8 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         subPage = 0;
         petScroll = 0;
         pinnedPet = null;
+        socialsOpen = false;
+        coopOpen = false;
         rebuildSafe();
     }
 
