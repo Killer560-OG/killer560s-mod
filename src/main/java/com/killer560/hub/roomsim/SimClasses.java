@@ -88,12 +88,10 @@ public final class SimClasses {
 
     /** A party member's pick by name (any thread): a Sim Teammate, a co-op guest, else his own. */
     public static Pick of(String name) {
-        int mate = SimTeammates.names().indexOf(name);
-        if (mate >= 0) return teammate(mate);
+        DungeonClass mate = mateClass(name); // by name: the placed list is stale for a tick after a class pick
+        if (mate != null) return new Pick(mate, MAX_LEVEL);
         Pick g = guestNames.get(name);
         if (g != null) return g;
-        DungeonClass listed = mateClass(name);
-        if (listed != null) return new Pick(listed, MAX_LEVEL);
         return name.equals(hostName) || hostName.isEmpty() ? self() : new Pick(DungeonClass.MAGE, MAX_LEVEL);
     }
 
