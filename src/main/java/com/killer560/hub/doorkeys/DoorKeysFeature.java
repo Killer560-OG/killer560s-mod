@@ -51,7 +51,8 @@ public final class DoorKeysFeature {
         DungeonKeys.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DoorKeysFeature.tick", com.killer560.hub.util.FeatureBits.register("Door Keys tick", () -> DoorKeysConfig.getInstance().isEnabledRaw()), DoorKeysFeature::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
-                com.killer560.hub.util.FeatureBits.register("Door Keys render", () -> DoorKeysConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, DoorKeysConfig.getInstance().isThroughWalls(), DoorKeysFeature::onWorldRender)));
+                com.killer560.hub.util.FeatureBits.register("Door Keys render", () -> DoorKeysConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, DoorKeysConfig.getInstance().isThroughWalls(), c -> onWorldRender(c, false),
+                        c -> onWorldRender(c, true))));
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Register the no-depth pipeline during client init, before the renderer precompiles its list -
             // same reason MobEsp's own EspRenderer.init() exists.
@@ -191,7 +192,7 @@ public final class DoorKeysFeature {
         return lastDrawn;
     }
 
-    private static void onWorldRender(LevelRenderContext context) {
+    private static void onWorldRender(LevelRenderContext context, boolean legit) {
         DoorKeysConfig cfg = DoorKeysConfig.getInstance();
         if (!cfg.isEnabled() || currentKey == null || currentKey.isRemoved()) {
             return;
@@ -230,7 +231,7 @@ public final class DoorKeysFeature {
             lastDrawn = "radius";
         }
 
-        if (!cfg.isThroughWalls()) {
+        if (legit || !cfg.isThroughWalls()) {
             if (!sphere) {
                 WorldRenderUtils.renderLineStrip(context, points, circleRgba[0], circleRgba[1], circleRgba[2], circleRgba[3], circleWidth);
             }

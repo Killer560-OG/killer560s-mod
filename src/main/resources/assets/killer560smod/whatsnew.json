@@ -16,7 +16,9 @@
      "Auto Reclaim's Pull And Reclaim now takes everything that says it can be reclaimed, as many as fit at a time, and puts each pulled item back where it came from.",
      "The auction flipper is now two cards: AH Advisor (chat alerts and every price filter) and, in the cheat build, AH Flipper (buys for you, with a buy limit slider of 1 to 10 or Infinite). Reserve, Min Profit Per Cycle, Stop At Max Orders and NPC Sales Today moved to Bazaar Advisor, whose tips now follow them; the Bazaar Flipper reads them there.",
      "Dungeon sim: Sim Teammates keep the right class in the tab and for Fast Leap right after you change your own class.",
-     "Auto Livid has a new Ice Spray option (off by default): it casts the Ice Spray Wand at the real Livid once per cooldown and swaps back to your weapon. Ice Spray now reaches its full 7 blocks, in Debuff Only too."
+     "Auto Livid has a new Ice Spray option (off by default): it casts the Ice Spray Wand at the real Livid once per cooldown and swaps back to your weapon. Ice Spray now reaches its full 7 blocks, in Debuff Only too.",
+     "Stream Safe now has All Features or Only Certain Features (with HUD, block and mob group buttons), its hidden boxes stay in place when the camera shakes, and captures keep the normal highlights you would see without cheats.",
+     "The Fairy Soul guide line now follows the walking route again after the island map updates, and no longer cuts through walls."
     ]
    }
   ]

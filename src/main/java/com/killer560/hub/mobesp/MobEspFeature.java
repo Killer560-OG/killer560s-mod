@@ -110,10 +110,14 @@ public final class MobEspFeature {
     /** Stream Safe this tick: boxes, tracers and glow (as outline boxes) go to the capture-hidden overlay. */
     private static volatile boolean streamSafe;
 
+    /** Stream Safe: the targets in sight, which the legit build would show, so they also stay in the frame. */
+    private static volatile Set<Integer> inSight = Set.of();
+    private static final Set<Integer> FOUND_SIGHT = new HashSet<>();
+
     /** Glow mixin hook: whether this entity should get the vanilla glow outline. */
     public static boolean shouldGlow(Entity entity) {
         GlowSet set = glowSet; // per entity per frame: a binary search over ints, no boxed id
-        return entity != null && set.ids.length != 0 && !streamSafe && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0
+        return entity != null && set.ids.length != 0 && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0
                 && !com.killer560.hub.util.HighlightSuppression.iced.test(entity);
     }
 
@@ -242,6 +246,7 @@ public final class MobEspFeature {
         foundBoxes.clear();
         foundGlows.clear();
         foundTracers.clear();
+        FOUND_SIGHT.clear();
         int stars = 0;
         int bats = 0;
         List<ArmorStand> felSkullsSeen = FEL_SKULLS_SEEN;
@@ -344,15 +349,29 @@ public final class MobEspFeature {
         if (!foundBoxes.equals(boxTargets)) {
             boxTargets = Map.copyOf(foundBoxes);
         }
-        if (!foundGlows.equals(glowTargets)) {
+        boolean sightChanged = !FOUND_SIGHT.equals(inSight);
+        if (sightChanged) {
+            inSight = Set.copyOf(FOUND_SIGHT);
+        }
+        // Under Stream Safe only the targets in sight keep the vanilla glow.
+        if (sightChanged || !foundGlows.equals(glowTargets) || streamSafe != glowSafe) {
             Map<Integer, Integer> glows = Map.copyOf(foundGlows);
-            glowSet = glowSetOf(glows);
+            Map<Integer, Integer> inFrame = glows;
+            if (streamSafe) {
+                inFrame = new HashMap<>(glows);
+                inFrame.keySet().retainAll(inSight);
+            }
+            glowSafe = streamSafe;
+            glowSet = glowSetOf(inFrame);
             glowTargets = glows;
         }
         if (!foundTracers.equals(tracerTargets)) {
             tracerTargets = Map.copyOf(foundTracers);
         }
     }
+
+    /** Whether {@link #glowSet} was last built for Stream Safe. Client thread. */
+    private static boolean glowSafe;
 
     /** Client-thread scratch for {@link #tick}. */
     private static final List<ArmorStand> FEL_SKULLS_SEEN = new java.util.ArrayList<>();
@@ -421,6 +440,7 @@ public final class MobEspFeature {
             return false;
         }
         if (!skipRaycast && !hasLineOfSight(client, eye, target)) return false;
+        if (streamSafe && (!noDepth || hasLineOfSight(client, eye, target))) FOUND_SIGHT.add(id);
         if (asGlow) {
             foundGlows.put(id, color);
         } else {
@@ -465,7 +485,8 @@ public final class MobEspFeature {
                     int argb = target.getValue() >>> 24 == 0 ? target.getValue() | 0xFF000000 : target.getValue();
                     com.killer560.hub.util.StreamSafeOverlay.line(eyes.x, eyes.y, eyes.z, centre.x, centre.y, centre.z,
                             argb, thickness);
-                } else {
+                }
+                if (!safe || inSight.contains(target.getKey())) {
                     EspRenderer.tracer(context, eyes, centre, target.getValue(), thickness, true);
                 }
             }
@@ -494,6 +515,14 @@ public final class MobEspFeature {
             }
             (box.throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX + dx, bb.minY + dy, bb.minZ + dz,
                     bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz, r, g, b, a);
+            if (safe && box.throughWalls() && inSight.contains(target.getKey())) {
+                if (box.filled()) {
+                    FILL_DEPTH.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
+                            r, g, b, a * 0.35f);
+                }
+                LINE_DEPTH.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
+                        r, g, b, a);
+            }
         }
         for (ChestBox c : chests) {
             AABB bb = c.box();
@@ -506,6 +535,12 @@ public final class MobEspFeature {
             }
             (c.spec().throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
                     r, g, b, a);
+            if (safe && c.spec().throughWalls() && c.inSight()) {
+                if (c.spec().filled()) {
+                    FILL_DEPTH.add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, r, g, b, a * 0.35f);
+                }
+                LINE_DEPTH.add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ, r, g, b, a);
+            }
         }
         if (safe) {
             // Glow cannot leave the game's frame: a glowing target is outlined on the overlay instead.
@@ -806,7 +841,7 @@ public final class MobEspFeature {
     /** How close to a starred mob a Fel skull is part of its pack: "starred mobs will spawn by each other". */
     static final double FEL_PACK_RADIUS = 6.0;
 
-    private record ChestBox(AABB box, Box spec) {
+    private record ChestBox(AABB box, Box spec, boolean inSight) {
     }
 
     private static volatile List<ChestBox> chestTargets = List.of();
@@ -996,7 +1031,8 @@ public final class MobEspFeature {
                     boolean seen = throughWalls || clearTo(client, eye, c);
                     if (seen) {
                         out.add(new ChestBox(new AABB(p.getX() + 0.0625, p.getY(), p.getZ() + 0.0625, p.getX() + 0.9375,
-                                p.getY() + 0.875, p.getZ() + 0.9375), new Box(color, filled || glow, throughWalls)));
+                                p.getY() + 0.875, p.getZ() + 0.9375), new Box(color, filled || glow, throughWalls),
+                                streamSafe && (!throughWalls || clearTo(client, eye, c))));
                     }
                 }
             }

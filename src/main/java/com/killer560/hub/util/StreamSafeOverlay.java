@@ -32,11 +32,12 @@ public final class StreamSafeOverlay {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-streamsafe");
     public static final boolean SUPPORTED = BuildVariant.CHEAT_FEATURES_ENABLED && Platform.isWindows();
-    /** What a feature draws, for the Stream Safe card's category switches. */
+    /** What a feature draws, for the Stream Safe card's group switches. */
     public enum Category { HUD, BLOCKS, MOBS }
 
-    /** Whether the card's All Features switch or the switch for this category is on; set by the streamer module. */
-    public static volatile java.util.function.Predicate<Category> categorySwitch = c -> false;
+    /** The card's All Features and Only Certain Features switches; set by the streamer module. */
+    public static volatile BooleanSupplier allSwitch = () -> false;
+    public static volatile BooleanSupplier onlySwitch = () -> false;
 
     private static final int WDA_EXCLUDEFROMCAPTURE = 0x11;
     private static final int WS_POPUP = 0x80000000;
@@ -70,9 +71,9 @@ public final class StreamSafeOverlay {
                 .toList();
     }
 
-    /** Whether a feature draws through here: All Features, its category or its own switch {@code featureSwitch}. */
-    public static boolean on(Category category, boolean featureSwitch) {
-        return SUPPORTED && (featureSwitch || categorySwitch.test(category));
+    /** Whether a feature draws through here: All Features, or Only Certain Features with it {@code ticked}. */
+    public static boolean on(boolean ticked) {
+        return SUPPORTED && (allSwitch.getAsBoolean() || ticked && onlySwitch.getAsBoolean());
     }
 
     /** Per-feature switches of {@link #key}, kept by the streamer module. */
@@ -86,7 +87,7 @@ public final class StreamSafeOverlay {
      */
     public record Key(String name, Category category) {
         public boolean on() {
-            return SUPPORTED && StreamSafeOverlay.on(category, nameSwitch.test(name));
+            return SUPPORTED && StreamSafeOverlay.on(nameSwitch.test(name));
         }
 
         public void draw(LevelRenderContext context, boolean cheat, java.util.function.Consumer<LevelRenderContext> body) {
@@ -100,6 +101,18 @@ public final class StreamSafeOverlay {
 
         /** {@link #draw} without a callback: {@code stop(start(..))} around the drawing. The drawing code still runs
          *  when the overlay failed; its shapes are then dropped, never drawn in the game. */
+        /** {@code draw}, then, when that left the frame, what the legit build would draw, into the frame. */
+        public void draw(LevelRenderContext context, boolean cheat, java.util.function.Consumer<LevelRenderContext> body,
+                         java.util.function.Consumer<LevelRenderContext> legit) {
+            boolean safe = start(context, cheat);
+            try {
+                body.accept(context);
+            } finally {
+                stop(safe);
+            }
+            if (safe) legit.accept(context);
+        }
+
         public boolean start(LevelRenderContext context, boolean cheat) {
             if (!cheat || !on()) return false;
             begin(context);
@@ -271,6 +284,8 @@ public final class StreamSafeOverlay {
         return true;
     }
 
+    /** This frame's projection with hurt tilt, view bob and nausea ({@code StreamSafeProjectionMixin}). */
+    public static Matrix4f worldProjection;
     private static final Matrix4f CLIP = new Matrix4f();
     private static double camX, camY, camZ;
     private static float fbW, fbH;
@@ -320,7 +335,7 @@ public final class StreamSafeOverlay {
         camX = p.x;
         camY = p.y;
         camZ = p.z;
-        CLIP.set(cam.projectionMatrix).mul(cam.viewRotationMatrix);
+        CLIP.set(worldProjection != null ? worldProjection : cam.projectionMatrix).mul(cam.viewRotationMatrix);
         RenderTarget main = McRender.mainRenderTarget(Minecraft.getInstance());
         fbW = main.width;
         fbH = main.height;

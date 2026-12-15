@@ -26,7 +26,8 @@
 		"KeyMappingKeyAccessor",
 		"SignEditScreenAccessor",
 		"CommandTreeReloadMixin",
-		"SlotHighlightsFrameMixin"
+		"SlotHighlightsFrameMixin",
+		"StreamSafeProjectionMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

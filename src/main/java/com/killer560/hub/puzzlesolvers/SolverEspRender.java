@@ -77,7 +77,11 @@ public final class SolverEspRender {
                 : (through ? "through walls" : "depth-tested") + ", waypoint style " + style);
     }
 
-    private static boolean throughWalls(SolverEspConfig.Solver solver) {
+    /** True while Stream Safe draws the legit build's version into the frame: depth-tested. */
+    public static boolean legitPass;
+
+    public static boolean throughWalls(SolverEspConfig.Solver solver) {
+        if (legitPass) return false;
         // Livid's through-walls highlight is cheat-only.
         if (solver == SolverEspConfig.Solver.LIVID && !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         return SolverEspConfig.getInstance().isThroughWalls(solver);

@@ -124,6 +124,8 @@ public final class BloodRushHelperFeature {
     private static Set<Integer> beforeFairy;
     private static int nextRoom = -1;
     private static volatile List<Spot> CACHED = List.of();
+    /** Stream Safe: the boxes the legit build would show (current and next room only). */
+    private static volatile List<Spot> legitSpots = List.of();
     private static volatile Map<Integer, double[]> LAST_DOORS = Map.of();
     private static Object level;
     private static int generation = Integer.MIN_VALUE;
@@ -171,7 +173,7 @@ public final class BloodRushHelperFeature {
         com.killer560.hub.util.ChatObserver.subscribe(m -> onChat(com.killer560.hub.util.ChatObserver.strip(m)));
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context,
                 BloodRushConfig.getInstance().isThroughWalls() || BloodRushConfig.getInstance().isWholePath(),
-                BloodRushHelperFeature::render));
+                BloodRushHelperFeature::render, c -> renderBody(c, legitSpots, false)));
         com.killer560.hub.hud.HudElementRegistry.register(HUD);
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "blood_rush_roles"),
@@ -430,6 +432,7 @@ public final class BloodRushHelperFeature {
         }
         trackMobs(client, layout);
         CACHED = build(client, layout, cfg);
+        legitSpots = SAFE.on() ? legitOnly(layout, cfg, CACHED) : List.of();
     }
 
     private static int tileAt(double x, double z) {
@@ -753,6 +756,13 @@ public final class BloodRushHelperFeature {
         return false;
     }
 
+    private static List<Spot> legitOnly(DungeonLayout layout, BloodRushConfig cfg, List<Spot> all) {
+        if (!cfg.isWholePath()) return all;
+        String here = layout.name(layout.currentRoom());
+        String next = nextRoom >= 0 ? layout.name(nextRoom) : null;
+        return all.stream().filter(s -> s.room().equals(here) || s.room().equals(next)).toList();
+    }
+
     private static List<Spot> build(Minecraft client, DungeonLayout layout, BloodRushConfig cfg) {
         List<Spot> out = new ArrayList<>();
         Vec3 me = client.player.position();
@@ -949,22 +959,23 @@ public final class BloodRushHelperFeature {
 
     private static void render(LevelRenderContext context) {
         long a = meterForTest ? meterNow() : 0;
-        renderBody(context);
+        renderBody(context, CACHED, BloodRushConfig.getInstance().isThroughWalls());
         if (meterForTest) {
             meteredForTest += meterNow() - a;
         }
     }
 
-    private static void renderBody(LevelRenderContext context) {
-        List<Spot> spots = CACHED;
+    private static void renderBody(LevelRenderContext context, List<Spot> spots, boolean walls) {
         if (spots.isEmpty()) {
             return;
         }
         BloodRushConfig cfg = BloodRushConfig.getInstance();
-        boolean walls = cfg.isThroughWalls();
         int n = spots.size();
         float base = cfg.isFilled() ? cfg.getFillOpacity() / 100f : 0f;
-        if (spots != drawnFor || base != drawnBase) {
+        // Two slots: Stream Safe draws the shown list and the legit one each frame.
+        int slot = walls ? 0 : 1;
+        Drawn d = DRAWN[slot];
+        if (d == null || spots != d.spots() || base != d.base()) {
             // New arrays, never refilled ones: the frame graph runs the submitted geometry later in the frame.
             AABB[] boxes = new AABB[n];
             float[] line = new float[n * 4];
@@ -980,29 +991,24 @@ public final class BloodRushHelperFeature {
                 fill[i * 4 + 3] = base <= 0f ? 0f : s.next() ? Math.min(1f, Math.max(base * 2f, base + 0.15f)) : base;
                 text[i] = net.minecraft.util.FormattedCharSequence.forward(s.label(), net.minecraft.network.chat.Style.EMPTY);
             }
-            drawBoxes = boxes;
-            drawLine = line;
-            drawFill = fill;
-            drawSeqs = text;
-            drawnFor = spots;
-            drawnBase = base;
+            d = DRAWN[slot] = new Drawn(spots, base, boxes, line, fill, text);
         }
         if (base > 0f) {
-            WorldRenderUtils.renderFilledBoxes(context, drawBoxes, drawFill, n, 1f, walls);
+            WorldRenderUtils.renderFilledBoxes(context, d.boxes(), d.fill(), n, 1f, walls);
         }
-        WorldRenderUtils.renderOutlineBoxes(context, drawBoxes, drawLine, n, cfg.getOutlineWidth(), walls);
-        drawLabels(context, spots, walls);
+        WorldRenderUtils.renderOutlineBoxes(context, d.boxes(), d.line(), n, cfg.getOutlineWidth(), walls);
+        drawLabels(context, spots, d.text(), walls);
     }
 
-    /** What {@link #drawnFor} draws with. */
-    private static List<Spot> drawnFor = List.of();
-    private static float drawnBase = -1f;
-    private static AABB[] drawBoxes;
-    private static float[] drawLine;
-    private static float[] drawFill;
-    private static net.minecraft.util.FormattedCharSequence[] drawSeqs;
+    /** The arrays one spot list draws with. */
+    private record Drawn(List<Spot> spots, float base, AABB[] boxes, float[] line, float[] fill,
+                         net.minecraft.util.FormattedCharSequence[] text) {
+    }
 
-    private static void drawLabels(LevelRenderContext context, List<Spot> spots, boolean walls) {
+    private static final Drawn[] DRAWN = new Drawn[2];
+
+    private static void drawLabels(LevelRenderContext context, List<Spot> spots,
+                                   net.minecraft.util.FormattedCharSequence[] seqs, boolean walls) {
         PoseStack poseStack = context.poseStack();
         if (poseStack == null) {
             return;
@@ -1025,7 +1031,7 @@ public final class BloodRushHelperFeature {
                 poseStack.translate(x, y, z);
                 McRender.rotate(poseStack, McRender.cameraRotation(context));
                 poseStack.scale(sc, -sc, sc);
-                McRender.drawText(context, font, drawSeqs[i], -McRender.textWidth(font, s.label()) / 2f,
+                McRender.drawText(context, font, seqs[i], -McRender.textWidth(font, s.label()) / 2f,
                         -font.lineHeight / 2f, 0xFF000000 | s.argb(), false, poseStack,
                         walls ? net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH
                                 : net.minecraft.client.gui.Font.DisplayMode.NORMAL,

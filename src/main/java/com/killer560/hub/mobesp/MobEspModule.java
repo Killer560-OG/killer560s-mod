@@ -14,7 +14,7 @@ public final class MobEspModule implements ModModule {
         ctx.config(MobEspConfig::load);
         MobEspFeature.register();
         com.killer560.hub.util.StreamSafeOverlay.feature("Mob ESP",
-                com.killer560.hub.util.StreamSafeOverlay.Category.MOBS, MobEspConfig.getInstance()::isStreamSafeRaw,
+                com.killer560.hub.util.StreamSafeOverlay.Category.MOBS, () -> MobEspConfig.getInstance().isStreamSafeRaw(),
                 v -> { MobEspConfig.getInstance().setStreamSafe(v); MobEspConfig.getInstance().save(); });
     }
 }

@@ -55,6 +55,9 @@ public final class WitherDoorsFeature {
     /** The per-tick snapshot the render path walks. Never rebuilt from inside a frame. */
     private static final List<DoorBox> CACHED = new ArrayList<>();
     private static final List<DoorLabel> LABELS = new ArrayList<>();
+    /** Stream Safe with Show All Doors: the held map's doors, which the legit build would show, stay in the frame. */
+    private static final List<DoorBox> LEGIT = new ArrayList<>();
+    private static final List<DoorLabel> LEGIT_LABELS = new ArrayList<>();
     private static long cacheStampMs = 0L;
     /** Matches the scanner's 10-tick (~500ms) rescan cadence. */
     private static final long CACHE_TTL_MS = 500L;
@@ -79,7 +82,7 @@ public final class WitherDoorsFeature {
         // Through ChatObserver, which catches a throw per listener: a raw GAME listener that throws drops the connection.
         com.killer560.hub.util.ChatObserver.subscribe(message -> onChat(com.killer560.hub.util.ChatObserver.strip(message)));
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context, WitherDoorsConfig.getInstance().isShowAllDoors(),
-                WitherDoorsFeature::onWorldRender));
+                WitherDoorsFeature::onWorldRender, WitherDoorsFeature::renderLegit));
         LOGGER.debug("[WitherDoors] Registered (cheatBuild={})", BuildVariant.CHEAT_FEATURES_ENABLED);
     }
 
@@ -203,6 +206,15 @@ public final class WitherDoorsFeature {
         if (!cfg.isShowAllDoors()) {
             rebuildFromMap(client, cfg);
             return;
+        }
+        LEGIT.clear();
+        LEGIT_LABELS.clear();
+        if (SAFE.on() && runStarted()) {
+            rebuildFromMap(client, cfg);
+            LEGIT.addAll(CACHED);
+            LEGIT_LABELS.addAll(LABELS);
+            CACHED.clear();
+            LABELS.clear();
         }
         setStatus("show all doors");
         addFairyDoor(client, cfg);
@@ -421,6 +433,13 @@ public final class WitherDoorsFeature {
                     b.r(), b.g(), b.b()});
         }
         return out;
+    }
+
+    private static void renderLegit(LevelRenderContext context) {
+        WitherDoorsConfig cfg = WitherDoorsConfig.getInstance();
+        if (CACHED.isEmpty() && LABELS.isEmpty()) return;
+        WitherDoorsRenderer.draw(context, LEGIT, cfg.isShowThroughWalls(), cfg.getStyle(), cfg.getFillOpacity() / 100f);
+        WitherDoorsRenderer.drawLabels(context, LEGIT_LABELS);
     }
 
     private static void onWorldRender(LevelRenderContext context) {

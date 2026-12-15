@@ -41,6 +41,8 @@ public final class FairySoulsFeature {
 
     private static final List<IslandGraph.Node> queue = new ArrayList<>();
     private static String queueIsland;
+    private static IslandGraph queueGraph;
+    private static PathfindingConfig.SoulMode queueMode;
     private static boolean routing;
     private static boolean guiding;
     private static String autoStartedIsland;
@@ -179,6 +181,8 @@ public final class FairySoulsFeature {
         }
         queue.clear();
         queueIsland = island;
+        queueGraph = graph;
+        queueMode = mode;
         guiding = true;
         if (mode == PathfindingConfig.SoulMode.NEAREST || missing.size() == 1) {
             Vec3 pos = client.player.position();
@@ -240,7 +244,7 @@ public final class FairySoulsFeature {
         int[] counts = islandCounts();
         String label = counts == null ? "Fairy Soul"
                 : String.format(Locale.US, "Fairy Soul %d/%d", counts[0] + 1, counts[1]);
-        NavigationManager.navigate(label, NavigationManager.centre(soul), soul.index, true, target -> {
+        NavigationManager.navigate(label, NavigationManager.centre(soul), true, target -> {
             if (PathfindingConfig.getInstance().isChatFeedback()) {
                 say(CHAT, ModChat.text("Soul is right here - click it."));
             }
@@ -382,6 +386,10 @@ public final class FairySoulsFeature {
         if (known != null) refineStands(client, island, known);
         if (guiding && !island.equals(queueIsland)) {
             stopGuide(false);
+        }
+        // A newer download replaced the graph: its souls and counts differ, so route again.
+        if (guiding && !routing && known != null && known != queueGraph) {
+            start(queueMode);
         }
         if (guiding && !routing && !NavigationManager.isActive() && !queue.isEmpty()) {
             navigateToCurrent();

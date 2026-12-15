@@ -3,7 +3,9 @@ package com.killer560.hub.testing;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.gui.tab.FolderTab;
+import com.killer560.hub.gui.tab.HomeMainTab;
 import com.killer560.hub.gui.tab.HomeTab;
+import com.killer560.hub.gui.tab.ModulesTab;
 import com.killer560.hub.gui.ModScreen;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -16,7 +18,8 @@ import java.util.Map;
 /**
  * The testing build's menu: an "Untested" category at the top holding every feature tab that
  * is not marked tested, each one taken out of its normal category; a tab marked tested appears in its final category
- * instead. Home (which holds the HUD editor) is never touched. Only compiled into testing jars.
+ * instead. Home's feature cards move the same way; Home itself, Mod &amp; HUD (the HUD editor) and the theme row stay.
+ * Only compiled into testing jars.
  */
 public final class TestingMenu {
 
@@ -48,12 +51,11 @@ public final class TestingMenu {
         List<BaseTab> bugged = new ArrayList<>();
         List<BaseTab> out = new ArrayList<>();
         for (BaseTab top : tabs) {
-            if (top instanceof HomeTab) {
-                out.add(top);
-                continue;
-            }
             record(top, top.name);
-            if (NEVER_UNTESTED.contains(top.name)) {
+            if (top instanceof HomeTab home) {
+                prune(home, untested, bugged);
+                out.add(top);
+            } else if (NEVER_UNTESTED.contains(top.name)) {
                 // Mining cards never go to Untested or Bugged.
                 out.add(top);
             } else if (top instanceof FolderTab folder) {
@@ -90,7 +92,8 @@ public final class TestingMenu {
                 if (prune(inner, untested, bugged)) {
                     keep.add(sub);
                 }
-            } else if (TestedFeatures.isTested(sub)) {
+            } else if (sub instanceof HomeMainTab || sub instanceof ModulesTab || sub.isMenuThemePage()
+                    || TestedFeatures.isTested(sub)) {
                 keep.add(sub);
             } else if (TestedFeatures.isBugged(sub)) {
                 bugged.add(sub);

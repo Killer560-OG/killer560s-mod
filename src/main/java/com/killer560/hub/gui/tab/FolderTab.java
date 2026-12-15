@@ -51,7 +51,7 @@ public abstract class FolderTab extends BaseTab {
      * stay pinned only while they are still the leading ones; open/closed state is reset.
      */
     public void replaceSubTabs(List<BaseTab> sections) {
-        int stillPinned = 0;
+        int stillPinned = pinnedCount == subTabs.size() ? sections.size() : 0;   // all pinned stays all pinned
         while (stillPinned < pinnedCount && stillPinned < sections.size()
                 && stillPinned < subTabs.size() && sections.get(stillPinned) == subTabs.get(stillPinned)) {
             stillPinned++;

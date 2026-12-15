@@ -100,10 +100,11 @@ public final class P3NavFeature {
         if (wantTerminals || wantDevices) {
             boolean safe = SAFE.start(context, cfg.isTerminalThroughWalls());
             try {
-                renderStands(context, client, cfg, section, wantTerminals, wantDevices);
+                renderStands(context, client, cfg, section, wantTerminals, wantDevices, cfg.isTerminalThroughWalls());
             } finally {
                 SAFE.stop(safe);
             }
+            if (safe) renderStands(context, client, cfg, section, wantTerminals, wantDevices, false);
         }
     }
 
@@ -138,10 +139,9 @@ public final class P3NavFeature {
     }
 
     private static void renderStands(LevelRenderContext context, Minecraft client, P3NavConfig cfg, int section,
-                                     boolean wantTerminals, boolean wantDevices) {
+                                     boolean wantTerminals, boolean wantDevices, boolean throughWalls) {
         boolean onlyCurrent = cfg.getTerminalCurrentSectionOnlyRaw();
         if (onlyCurrent && section == 0) return;
-        boolean throughWalls = cfg.isTerminalThroughWalls();
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!(entity instanceof ArmorStand stand)) continue;
             Component custom = stand.getCustomName();

@@ -40,6 +40,9 @@ public final class TeammatesFeature {
     /** Entity id -> ARGB, rebuilt every client tick; read by the render callback. */
     private static volatile Map<Integer, Integer> targets = Map.of();
 
+    /** Stream Safe: the targets the legit build would show (in sight). */
+    private static volatile java.util.Set<Integer> inSight = java.util.Set.of();
+
     private TeammatesFeature() {
     }
 
@@ -47,7 +50,7 @@ public final class TeammatesFeature {
         TeammatesEspRenderer.init();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeammatesFeature", com.killer560.hub.util.FeatureBits.register("Teammates tick", () -> TeammatesConfig.getInstance().isEnabledRaw()), client -> tick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
-                com.killer560.hub.util.FeatureBits.register("Teammates render", () -> TeammatesConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, TeammatesConfig.getInstance().isThroughWalls(), TeammatesFeature::render)));
+                com.killer560.hub.util.FeatureBits.register("Teammates render", () -> TeammatesConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, TeammatesConfig.getInstance().isThroughWalls(), c -> render(c, false), c -> render(c, true))));
     }
 
     private static void tick() {
@@ -58,6 +61,7 @@ public final class TeammatesFeature {
             return;
         }
         boolean throughWalls = cfg.isThroughWalls();
+        java.util.Set<Integer> legit = throughWalls && SAFE.on() ? new java.util.HashSet<>() : null;
         Vec3 eye = client.player.getEyePosition();
         double rangeSq = cfg.getRange() * cfg.getRange();
         List<String> party = PartyTracker.teammates();
@@ -77,12 +81,14 @@ public final class TeammatesFeature {
             }
             if (player.isRemoved() || (!self && player.distanceToSqr(client.player) > rangeSq)) continue;
             if (!self && !throughWalls && !hasLineOfSight(client, eye, player)) continue;
+            if (legit != null && (self || hasLineOfSight(client, eye, player))) legit.add(player.getId());
             DungeonClass clazz = PartyTracker.classOf(name);
             if (found == null) {
                 found = new LinkedHashMap<>(); // never mutated once published
             }
             found.put(player.getId(), clazz != null ? clazz.color() : cfg.getUnknownColor());
         }
+        inSight = legit == null ? java.util.Set.of() : legit;
         targets = found == null ? Map.of() : found;
     }
 
@@ -106,12 +112,12 @@ public final class TeammatesFeature {
         return result.getType() == HitResult.Type.MISS;
     }
 
-    private static void render(LevelRenderContext context) {
+    private static void render(LevelRenderContext context, boolean legit) {
         Map<Integer, Integer> current = targets;
         TeammatesConfig cfg = TeammatesConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         if (current.isEmpty() || client.level == null || client.player == null || !cfg.isEnabled()) return;
-        boolean throughWalls = cfg.isThroughWalls();
+        boolean throughWalls = !legit && cfg.isThroughWalls();
         boolean filled = cfg.getStyle() == TeammatesConfig.Style.FILLED;
         float lineWidth = cfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -122,7 +128,7 @@ public final class TeammatesFeature {
         int labels = 0;
         for (Map.Entry<Integer, Integer> target : current.entrySet()) {
             Entity entity = client.level.getEntity(target.getKey());
-            if (!(entity instanceof Player player) || player.isRemoved()) continue;
+            if (!(entity instanceof Player player) || player.isRemoved() || legit && !inSight.contains(target.getKey())) continue;
             int color = target.getValue();
             double lx = net.minecraft.util.Mth.lerp(partialTick, player.xo, player.getX());
             double ly = net.minecraft.util.Mth.lerp(partialTick, player.yo, player.getY());

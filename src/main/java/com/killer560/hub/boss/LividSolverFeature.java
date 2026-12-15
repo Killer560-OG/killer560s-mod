@@ -136,7 +136,14 @@ public final class LividSolverFeature {
         // drawn there ended up painted over by any water behind/around it (killer560, 2026-09-21).
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectTerrain(
                 com.killer560.hub.util.FeatureBits.register("Livid Solver render", () -> LividSolverConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().isThroughWalls(
-                        com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.LIVID), LividSolverFeature::onWorldRender)));
+                        com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.LIVID), LividSolverFeature::onWorldRender, c -> {
+                    com.killer560.hub.puzzlesolvers.SolverEspRender.legitPass = true;
+                    try {
+                        onWorldRender(c);
+                    } finally {
+                        com.killer560.hub.puzzlesolvers.SolverEspRender.legitPass = false;
+                    }
+                })));
     }
 
     static boolean onFloor5() {
@@ -361,7 +368,7 @@ public final class LividSolverFeature {
         }
         // killer560, 2026-09-20: "add an option to draw a line to the correct livid".
         if (cfg.isShowLine() && client.player != null
-                && (com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().isThroughWalls(solver)
+                && (SolverEspRender.throughWalls(solver)
                 || LIVID_SIGHT.to(client, lividEntity))) {
             lineFrames++;
             Vec3 target = box.getCenter();

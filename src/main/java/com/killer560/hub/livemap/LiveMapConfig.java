@@ -581,7 +581,7 @@ public final class LiveMapConfig {
     /** Stream Safe applies: cheat build, Funny Map on, the switch on. */
     public boolean isStreamSafe() {
         return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && funnyMap
-                && com.killer560.hub.util.StreamSafeOverlay.on(com.killer560.hub.util.StreamSafeOverlay.Category.HUD, streamSafe);
+                && com.killer560.hub.util.StreamSafeOverlay.on(streamSafe);
     }
 
     public boolean isShowMimicRoomRaw() {

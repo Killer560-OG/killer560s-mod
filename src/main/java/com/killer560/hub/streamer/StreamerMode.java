@@ -34,9 +34,12 @@ public final class StreamerMode {
 
     private static volatile boolean active;
     private static volatile Option option = Option.HIDE_CHEAT_UI;
-    /** Stream Safe card: All Features, HUD Elements, Blocks and Waypoints, Mobs. */
-    private static final boolean[] streamSafe = new boolean[4];
-    private static final String[] SAFE_KEYS = {"streamSafe", "streamSafeHud", "streamSafeBlocks", "streamSafeMobs"};
+    /** Stream Safe card: All Features, and Only Certain Features (null until {@link #streamSafeOnly} decides it). */
+    private static volatile boolean streamSafeAll;
+    private static volatile Boolean streamSafeOnly;
+    /** Group switches an older file had on, by category; turned into feature ticks on first use. */
+    private static final boolean[] oldGroups = new boolean[3];
+    private static final String[] GROUP_KEYS = {"streamSafeHud", "streamSafeBlocks", "streamSafeMobs"};
     /** The card's per-feature switches that are on, by {@code StreamSafeOverlay.Key} name. */
     private static final java.util.Set<String> streamSafeNames = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static volatile boolean loaded;
@@ -64,7 +67,9 @@ public final class StreamerMode {
     public static synchronized void reload() {
         active = false;
         option = Option.HIDE_CHEAT_UI;
-        java.util.Arrays.fill(streamSafe, false);
+        streamSafeAll = false;
+        streamSafeOnly = null;
+        java.util.Arrays.fill(oldGroups, false);
         streamSafeNames.clear();
         try {
             readFile();
@@ -79,7 +84,9 @@ public final class StreamerMode {
             JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             active = ConfigJson.getBool(obj, "active", false);
             option = ConfigJson.getEnum(obj, "option", Option.class, Option.HIDE_CHEAT_UI);
-            for (int i = 0; i < SAFE_KEYS.length; i++) streamSafe[i] = ConfigJson.getBool(obj, SAFE_KEYS[i], false);
+            streamSafeAll = ConfigJson.getBool(obj, "streamSafe", false);
+            if (obj.has("streamSafeOnly")) streamSafeOnly = ConfigJson.getBool(obj, "streamSafeOnly", false);
+            for (int i = 0; i < GROUP_KEYS.length; i++) oldGroups[i] = ConfigJson.getBool(obj, GROUP_KEYS[i], false);
             if (obj.has("streamSafeFeatures")) {
                 obj.getAsJsonArray("streamSafeFeatures").forEach(e -> streamSafeNames.add(e.getAsString()));
             }
@@ -92,7 +99,9 @@ public final class StreamerMode {
         JsonObject obj = new JsonObject();
         obj.addProperty("active", active);
         obj.addProperty("option", option.name());
-        for (int i = 0; i < SAFE_KEYS.length; i++) obj.addProperty(SAFE_KEYS[i], streamSafe[i]);
+        obj.addProperty("streamSafe", streamSafeAll);
+        if (streamSafeOnly != null) obj.addProperty("streamSafeOnly", streamSafeOnly);
+        for (int i = 0; i < GROUP_KEYS.length; i++) if (oldGroups[i]) obj.addProperty(GROUP_KEYS[i], true);
         com.google.gson.JsonArray names = new com.google.gson.JsonArray();
         streamSafeNames.stream().sorted().forEach(names::add);
         obj.add("streamSafeFeatures", names);
@@ -122,22 +131,46 @@ public final class StreamerMode {
         save();
     }
 
-    /** Stream Safe card switch {@code i}: 0 All Features, then 1 + {@link StreamSafeOverlay.Category#ordinal()}. */
-    public static boolean streamSafeSwitch(int i) {
+    public static boolean streamSafeAll() {
         if (!BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         ensureLoaded();
-        return streamSafe[i];
+        return streamSafeAll;
     }
 
-    public static void setStreamSafeSwitch(int i, boolean v) {
+    public static boolean streamSafeOnly() {
+        if (!BuildVariant.CHEAT_FEATURES_ENABLED) return false;
         ensureLoaded();
-        streamSafe[i] = v;
+        Boolean only = streamSafeOnly;
+        return only != null ? only : decideOnly();
+    }
+
+    /** A file from before Only Certain Features: its groups become ticks, and any tick without All Features turns it on. */
+    private static synchronized boolean decideOnly() {
+        if (streamSafeOnly != null) return streamSafeOnly;
+        boolean any = false;
+        for (var f : com.killer560.hub.util.StreamSafeOverlay.features()) {
+            if (oldGroups[f.category().ordinal()] && !f.get().getAsBoolean()) f.setAndSave().accept(true);
+            any |= f.get().getAsBoolean();
+        }
+        java.util.Arrays.fill(oldGroups, false);
+        streamSafeOnly = any && !streamSafeAll;
+        if (any) save();
+        return streamSafeOnly;
+    }
+
+    /** All Features and Only Certain Features turn each other off; the ticks are kept either way. */
+    public static void setStreamSafeAll(boolean v) {
+        boolean only = streamSafeOnly();
+        streamSafeAll = v;
+        streamSafeOnly = only && !v;
         save();
     }
 
-    /** All Features or this category's switch is on. */
-    public static boolean streamSafe(com.killer560.hub.util.StreamSafeOverlay.Category c) {
-        return streamSafeSwitch(0) || streamSafeSwitch(1 + c.ordinal());
+    public static void setStreamSafeOnly(boolean v) {
+        streamSafeOnly();
+        streamSafeOnly = v;
+        streamSafeAll &= !v;
+        save();
     }
 
     public static boolean streamSafeFeature(String name) {

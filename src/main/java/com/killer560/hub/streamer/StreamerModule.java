@@ -18,7 +18,8 @@ public final class StreamerModule implements ModModule {
             if (com.killer560.hub.util.StreamSafeOverlay.SUPPORTED) {
                 ctx.homeCard(112, com.killer560.hub.gui.tab.StreamSafeTab::new);
             }
-            com.killer560.hub.util.StreamSafeOverlay.categorySwitch = StreamerMode::streamSafe;
+            com.killer560.hub.util.StreamSafeOverlay.allSwitch = StreamerMode::streamSafeAll;
+            com.killer560.hub.util.StreamSafeOverlay.onlySwitch = StreamerMode::streamSafeOnly;
             com.killer560.hub.util.StreamSafeOverlay.nameSwitch = StreamerMode::streamSafeFeature;
             com.killer560.hub.util.StreamSafeOverlay.setNameSwitch = StreamerMode::setStreamSafeFeature;
         }

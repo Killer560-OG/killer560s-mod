@@ -43,6 +43,7 @@ public final class ThornEspFeature {
 
 
     /** Entity id -> ARGB, rebuilt every client tick. */
+    private static volatile Map<Integer, Integer> inSight = Map.of();
     private static volatile Map<Integer, Integer> targets = Map.of();
     private static volatile Map<Integer, Integer> glowTargets = Map.of();
     /** Ids in {@link #targets} that are Spirit Bow stands (drawn with the ground box). */
@@ -127,11 +128,25 @@ public final class ThornEspFeature {
             }
         }
 
+        // Stream Safe: what the legit build would show stays in the frame (wanted by a highlight switch and in sight).
+        Map<Integer, Integer> legit = new LinkedHashMap<>();
+        boolean safe = SAFE.on() && seesThroughWalls();
+        if (safe) {
+            for (Map.Entry<Integer, Integer> e : found.entrySet()) {
+                Entity entity = client.level.getEntity(e.getKey());
+                if (entity == null) continue;
+                boolean wanted = entity instanceof Player ? wantBear && SpiritBearTracker.isSpiritBear(entity)
+                        : entity instanceof ArmorStand ? bows.contains(e.getKey())
+                        : entity instanceof Ghast ? wantThorn : wantMobs && isKnownSpiritAnimal(entity) && !entity.isInvisible();
+                if (wanted && visible(client, eye, entity, false)) legit.put(e.getKey(), e.getValue());
+            }
+        }
+        inSight = legit;
         Map<Integer, Integer> snapshot = Map.copyOf(found);
         targets = snapshot;
         bowIds = Set.copyOf(bows);
         forcedIds = Set.copyOf(forced);
-        glowTargets = cfg.getStyle() == ThornConfig.Style.GLOW && !(SAFE.on() && seesThroughWalls()) ? snapshot : Map.of();
+        glowTargets = cfg.getStyle() == ThornConfig.Style.GLOW ? safe ? legit : snapshot : Map.of();
     }
 
     /** A living, visible mob that is not a bat, a stand or a player - or the Spirit Bear, which Hypixel makes a player. */
@@ -163,11 +178,11 @@ public final class ThornEspFeature {
         return result.getType() == HitResult.Type.MISS;
     }
 
-    static void render(LevelRenderContext context) {
-        Map<Integer, Integer> current = targets;
+    static void render(LevelRenderContext context, boolean legit) {
+        Map<Integer, Integer> current = legit ? inSight : targets;
         ThornConfig cfg = ThornConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        if (current.isEmpty() || client.level == null || cfg.getStyle() == ThornConfig.Style.GLOW && !(SAFE.on() && seesThroughWalls())
+        if (current.isEmpty() || client.level == null || cfg.getStyle() == ThornConfig.Style.GLOW && (legit || !(SAFE.on() && seesThroughWalls()))
                 || !ThornFeature.inThornBoss()) {
             return;
         }
@@ -187,7 +202,7 @@ public final class ThornEspFeature {
                 Vec3 lerped = entity.getPosition(partialTick);
                 box = entity.getBoundingBox().move(lerped.subtract(entity.position()));
             }
-            boolean walls = throughWalls || forced.contains(entity.getId());
+            boolean walls = !legit && (throughWalls || forced.contains(entity.getId()));
             if (filled) {
                 ThornEspRenderer.filled(context, box, target.getValue(), walls);
             }

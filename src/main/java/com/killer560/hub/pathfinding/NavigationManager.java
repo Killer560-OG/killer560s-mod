@@ -3,6 +3,8 @@ package com.killer560.hub.pathfinding;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -25,17 +27,14 @@ public final class NavigationManager {
     public static final class Target {
         public final String label;
         public final Vec3 pos;
-        /** Graph node index this target came from, or -1 for a raw coordinate. */
-        public final int nodeIndex;
         /** Keep navigating after arriving (fairy souls: you still have to click the soul). */
         public final boolean stayOnArrive;
         final ArrivalListener listener;
         boolean announcedArrival;
 
-        public Target(String label, Vec3 pos, int nodeIndex, boolean stayOnArrive, ArrivalListener listener) {
+        public Target(String label, Vec3 pos, boolean stayOnArrive, ArrivalListener listener) {
             this.label = label;
             this.pos = pos;
-            this.nodeIndex = nodeIndex;
             this.stayOnArrive = stayOnArrive;
             this.listener = listener;
         }
@@ -45,6 +44,9 @@ public final class NavigationManager {
 
     private static Target target;
     private static List<Vec3> path = List.of();
+    /** The graph the path was planned on: a download replaces the cached one, renumbering every node. */
+    private static IslandGraph pathGraph;
+    private static boolean unroutable;
     private static String pathIsland;
     private static long lastPathMs;
     private static int lastStartNode = -1;
@@ -63,8 +65,12 @@ public final class NavigationManager {
     /** Path points (block centers) from the first graph node to the target, or empty. */
     public static List<Vec3> path() { return path; }
 
-    public static void navigate(String label, Vec3 pos, int nodeIndex, boolean stayOnArrive, ArrivalListener listener) {
-        target = new Target(label, pos, nodeIndex, stayOnArrive, listener);
+    /** The graph holds no route to the target, so there is no walkable line to draw. */
+    static boolean unroutable() { return unroutable; }
+
+    /** {@code pos} is the {@link #centre} of the goal node. */
+    public static void navigate(String label, Vec3 pos, boolean stayOnArrive, ArrivalListener listener) {
+        target = new Target(label, pos, stayOnArrive, listener);
         path = List.of();
         lastPathMs = 0;
         lastStartNode = -1;
@@ -156,7 +162,7 @@ public final class NavigationManager {
         }
 
         if (target == null) return;
-        boolean stale = path.isEmpty() || teleported;
+        boolean stale = path.isEmpty() || teleported || GraphRepository.get(island) != pathGraph;
         if (!stale) {
             double offPath = Math.sqrt(distanceSqToPath(pos));
             stale = offPath > cfg.getRecalcDistance();
@@ -183,6 +189,8 @@ public final class NavigationManager {
         lastPathMs = now;
         String island = IslandDetector.graphIsland();
         IslandGraph graph = GraphRepository.get(island);
+        pathGraph = graph;
+        unroutable = false;
         if (graph == null) {
             // no graph (yet): fall back to a straight line so the target is still shown
             path = List.of(player.position(), target.pos);
@@ -190,9 +198,7 @@ public final class NavigationManager {
         }
         Vec3 pos = player.position();
         IslandGraph.Node start = graph.nearest(pos.x, pos.y + 1.0, pos.z);
-        IslandGraph.Node goal = target.nodeIndex >= 0 && target.nodeIndex < graph.nodes.length
-                ? graph.nodes[target.nodeIndex]
-                : graph.nearest(target.pos.x, target.pos.y, target.pos.z);
+        IslandGraph.Node goal = graph.nearest(target.pos.x - 0.5, target.pos.y - 0.5, target.pos.z - 0.5);
         if (start == null || goal == null) {
             path = List.of(pos, target.pos);
             return;
@@ -200,8 +206,9 @@ public final class NavigationManager {
         lastStartNode = start.index;
         GraphPathfinder.Path result = GraphPathfinder.shortestPath(graph, start.index, goal.index);
         List<Vec3> points = new ArrayList<>();
-        if (result.isEmpty()) {
-            // unreachable on the graph (rare: disconnected clusters) - straight line, still better than nothing
+        unroutable = result.isEmpty();
+        if (unroutable) {
+            // disconnected clusters (rare): the walker still heads straight, no line is drawn
             points.add(centre(start));
         } else {
             int[] nodes = result.nodes();
@@ -211,7 +218,7 @@ public final class NavigationManager {
                 double viaFirst = pos.distanceTo(centre(graph.nodes[nodes[0]]))
                         + centre(graph.nodes[nodes[0]]).distanceTo(centre(graph.nodes[nodes[1]]));
                 double direct = pos.distanceTo(centre(graph.nodes[nodes[1]]));
-                if (direct < viaFirst) {
+                if (direct < viaFirst && clear(player, pos, centre(graph.nodes[nodes[1]]))) {
                     from = 1;
                 }
             }
@@ -226,6 +233,12 @@ public final class NavigationManager {
         path = List.copyOf(points);
     }
 
+
+    /** No block between the player and {@code to}, at the height the graph's points sit. */
+    private static boolean clear(LocalPlayer player, Vec3 from, Vec3 to) {
+        return player.level().clip(new ClipContext(from.add(0, 1.5, 0), to, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+    }
 
     /** Feet-level center of a graph node's block (positions in the graph are the block a player stands on). */
     public static Vec3 centre(IslandGraph.Node node) { return new Vec3(node.x + 0.5, node.y + 0.5, node.z + 0.5); }
@@ -274,7 +287,7 @@ public final class NavigationManager {
     /** {@link #distanceSqToPath}, also counting the leg from the graph node the path was planned from to its first point (the shortcut drops that node). */
     static double distanceSqToRoute(Vec3 pos) {
         double best = distanceSqToPath(pos);
-        IslandGraph graph = pathIsland == null || lastStartNode < 0 || path.isEmpty() ? null : GraphRepository.get(pathIsland);
+        IslandGraph graph = lastStartNode < 0 || path.isEmpty() ? null : pathGraph;
         if (graph != null && lastStartNode < graph.nodes.length) {
             best = Math.min(best, pos.distanceToSqr(projectOnSegment(pos, centre(graph.nodes[lastStartNode]), path.get(0))));
         }

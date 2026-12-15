@@ -43,7 +43,7 @@ public final class PathWorldRenderer {
         float[] tc = WorldRenderUtils.argbToFloats(cfg.getTargetColor());
         float thickness = cfg.getLineThickness();
 
-        if (cfg.isShowPath() && !path.isEmpty()) { // one point left (next to the target) still gets its line from the crosshair
+        if (cfg.isShowPath() && !path.isEmpty() && !NavigationManager.unroutable()) { // one point left (next to the target) still gets its line from the crosshair
             Vec3 pos = client.player.position();
             List<Vec3> smoothed = smoothed(path);
             int startIdx = closestIndex(smoothed, pos);

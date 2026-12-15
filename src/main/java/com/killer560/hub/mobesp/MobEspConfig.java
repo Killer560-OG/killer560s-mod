@@ -304,8 +304,7 @@ public final class MobEspConfig {
     public boolean isStreamSafeRaw() { return streamSafe; }
     public void setStreamSafe(boolean v) { streamSafe = v; }
     /** Boxes, glow and tracers go to the capture-hidden overlay (this switch or the global one). */
-    public boolean isStreamSafe() { return com.killer560.hub.util.StreamSafeOverlay.on(
-            com.killer560.hub.util.StreamSafeOverlay.Category.MOBS, streamSafe); }
+    public boolean isStreamSafe() { return com.killer560.hub.util.StreamSafeOverlay.on(streamSafe); }
 
     /** Cheat build only, same as the Cheat Utils Wither ESP it replaces - a legit jar never reports true. */
     public boolean isWithersEnabled() { return cheat() && witherEsp && com.killer560.hub.util.SkyblockGate.allows(); }
