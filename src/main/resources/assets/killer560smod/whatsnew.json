@@ -39,7 +39,8 @@
      "AH Flipper: its card now has a Start button and a Start Key, like the Bazaar Flipper. The switch only arms it: it buys from Start until Stop, Max Buys, three failed buys, Escape or the switch going off, and never starts by itself.",
      "Menu: Streamer Mode and Dungeons Autopilot no longer show the red OFF banner or gray out their settings while off, because their settings are picked while off",
      "Freecam: the world no longer disappears when the camera flies away from you or into a block; every loaded chunk within render distance of the camera keeps drawing.",
-     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead, and Price Tooltip, Chest Value and Auto Sell treat such an item as worth nothing and not sellable), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word."
+     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead, and Price Tooltip, Chest Value and Auto Sell treat such an item as worth nothing and not sellable), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word.",
+     "Storage Overlay no longer shows wardrobe pages: only Ender Chest pages and backpacks are listed, and wardrobe pages an older version saved are removed. Storage Search still finds wardrobe armor."
     ]
    }
   ]

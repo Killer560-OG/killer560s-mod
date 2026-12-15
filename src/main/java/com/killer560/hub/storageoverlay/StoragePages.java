@@ -1,7 +1,6 @@
 package com.killer560.hub.storageoverlay;
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
@@ -15,7 +14,6 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.PlayerScoreEntry;
 import net.minecraft.world.scores.Scoreboard;
 import org.slf4j.Logger;
-import com.killer560.hub.util.MenuTitles;
 import com.killer560.hub.util.ModLog;
 
 import java.util.ArrayList;
@@ -33,9 +31,6 @@ public final class StoragePages {
     /** Hypixel titles: "Ender Chest (3/9)" or "Ender Chest ✦ (3/9)", and "<Backpack Name> (Slot #5)" or "... ✦ (Slot #5)". */
     private static final Pattern ENDER_CHEST_TITLE = Pattern.compile("^Ender Chest (?:✦ )?\\(([1-9])/[1-9]\\)$");
     private static final Pattern BACKPACK_TITLE = Pattern.compile("^.+Backpack (?:✦ )?\\(Slot #([0-9]+)\\)$");
-
-    /** A wardrobe page's armor: slots 0-35, a set per column (helmet to boots). The row under it is only status dyes. */
-    public static final int WARDROBE_ARMOR_SLOTS = 36;
 
     /** The overview menu's title: slots 9-17 hold one icon per Ender Chest page and 27-44 one per Backpack. */
     public static final String OVERVIEW_TITLE = "Storage";
@@ -158,19 +153,6 @@ public final class StoragePages {
                 scanOverview(menu);
                 return;
             }
-            // The Wardrobe is captured into the same cache but kept out of storageKeyForTitle/shouldHideVanilla.
-            String wardrobeKey = wardrobeKeyForTitle(title);
-            if (wardrobeKey != null) {
-                captureWardrobeIfChanged(menu, wardrobeKey);
-                ScreenEvents.afterTick(screen).register(s -> {
-                    try {
-                        captureWardrobeIfChanged(menu, wardrobeKey);
-                    } catch (Exception e) {
-                        LOGGER.error("Failed to re-log wardrobe screen", e);
-                    }
-                });
-                return;
-            }
             String key = storageKeyForTitle(title);
             if (key == null) return;
             captureIfChanged(menu, key);
@@ -218,44 +200,10 @@ public final class StoragePages {
         cache.put(key, contents);
     }
 
-    /** The cache key for a Wardrobe page title, else null; separate from {@link #storageKeyForTitle} on purpose. */
-    private static String wardrobeKeyForTitle(String title) {
-        int[] page = MenuTitles.page(MenuTitles.WARDROBE, title);
-        return page != null ? storageKey("wardrobe_" + page[0]) : null;
-    }
-
-    /** Whether a slot of the armor rows holds a piece: an empty or locked set shows a stained glass pane there. */
-    public static boolean isWardrobeArmor(ItemStack stack) {
-        return !stack.isEmpty()
-                && !BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith("stained_glass_pane");
-    }
-
-    private static ItemStack wardrobeSlot(ChestMenu menu, int i) {
-        ItemStack stack = menu.slots.get(i).getItem();
-        return isWardrobeArmor(stack) ? stack : ItemStack.EMPTY;
-    }
-
-    /**
-     * Records a Wardrobe page's armor into the grid's cache. The Wardrobe screen itself stays vanilla: it has
-     * functional slots (equip, navigation) this overlay has no model for, so hiding and redrawing it would blank them.
-     */
-    private static void captureWardrobeIfChanged(ChestMenu menu, String key) {
-        // The dye row under the armor is never empty once the contents have arrived.
-        if (menu.slots.size() <= WARDROBE_ARMOR_SLOTS || menu.slots.get(WARDROBE_ARMOR_SLOTS).getItem().isEmpty()) {
-            return;
-        }
-        StorageOverlayCache cache = StorageOverlayCache.getInstance();
-        List<ItemStack> cached = cache.peek(key);
-        boolean same = cached != null && cached.size() == WARDROBE_ARMOR_SLOTS;
-        for (int i = 0; same && i < WARDROBE_ARMOR_SLOTS; i++) {
-            same = sameStack(cached.get(i), wardrobeSlot(menu, i));
-        }
-        if (same) return;
-        List<ItemStack> contents = new ArrayList<>(WARDROBE_ARMOR_SLOTS);
-        for (int i = 0; i < WARDROBE_ARMOR_SLOTS; i++) {
-            contents.add(wardrobeSlot(menu, i).copy());
-        }
-        cache.put(key, contents);
+    /** Whether {@code key} is a page the overlay keeps: an Ender Chest page or a backpack, nothing else. */
+    static boolean isStoragePage(String key) {
+        String local = key.substring(key.lastIndexOf('|') + 1);
+        return local.startsWith("enderchest_") || local.startsWith("backpack_");
     }
 
     /** Whether {@code cached} holds, in order, exactly the {@code count} live stacks of {@code menu}'s slots starting at
@@ -379,7 +327,7 @@ public final class StoragePages {
         String local = key.substring(prefix.length() + 1);
         if (local.startsWith("enderchest_")) return "Ender Chest #" + local.substring("enderchest_".length());
         if (local.startsWith("backpack_")) return "Backpack #" + local.substring("backpack_".length());
-        return local.startsWith("wardrobe_") ? "Wardrobe #" + local.substring("wardrobe_".length()) : local;
+        return local;
     }
 
     /** Composite cache key: account UUID, SkyBlock profile and the storage's local id (see {@link StorageOverlayCache}). */

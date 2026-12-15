@@ -474,14 +474,13 @@ public final class StorageOverlayFeature {
         return true;
     }
 
-    /** {@code [type, number]} for ordering the grid: type 0 Ender Chest, 1 Backpack, 2 Wardrobe, then the number as an
+    /** {@code [type, number]} for ordering the grid: type 0 Ender Chest, 1 Backpack, then the number as an
      *  int (not a string compare). Equal keys would be treated as duplicates by the TreeMap, so each page needs its own. */
     private static int[] storageOrderKey(String key, String prefix) {
         String local = key.substring(prefix.length() + 1);
         if (local.startsWith("enderchest_")) return new int[]{0, parseIntSafe(local.substring("enderchest_".length()))};
         if (local.startsWith("backpack_")) return new int[]{1, parseIntSafe(local.substring("backpack_".length()))};
-        if (local.startsWith("wardrobe_")) return new int[]{2, parseIntSafe(local.substring("wardrobe_".length()))};
-        return new int[]{3, 0};
+        return new int[]{2, 0};
     }
 
     private static int parseIntSafe(String s) {
@@ -989,9 +988,6 @@ public final class StorageOverlayFeature {
             client.player.connection.sendCommand("enderchest " + local.substring("enderchest_".length()));
         } else if (local.startsWith("backpack_")) {
             client.player.connection.sendCommand("backpack " + local.substring("backpack_".length()));
-        } else if (local.startsWith("wardrobe_")) {
-            // No "/wardrobe N": only page 1 is directly reachable, so a later page opens the Wardrobe at page 1.
-            client.player.connection.sendCommand("wardrobe");
         }
     }
 

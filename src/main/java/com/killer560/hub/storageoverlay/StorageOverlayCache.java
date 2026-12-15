@@ -76,14 +76,25 @@ public final class StorageOverlayCache {
             try {
                 String json = Files.readString(CACHE_PATH, StandardCharsets.UTF_8);
                 JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
+                // Only storage pages are kept: a page of another kind an older version saved is dropped from the file.
+                boolean dropped = false;
                 for (String key : obj.keySet()) {
                     if (key.equals(KNOWN_ONLY_KEY)) {
                         for (var el : obj.getAsJsonArray(key)) {
-                            cache.knownOnly.add(el.getAsString());
+                            if (StoragePages.isStoragePage(el.getAsString())) {
+                                cache.knownOnly.add(el.getAsString());
+                            } else {
+                                dropped = true;
+                            }
                         }
-                    } else {
+                    } else if (StoragePages.isStoragePage(key)) {
                         cache.encoded.put(key, obj.get(key).getAsString());
+                    } else {
+                        dropped = true;
                     }
+                }
+                if (dropped) {
+                    cache.save();
                 }
             } catch (Exception ignored) {
             }

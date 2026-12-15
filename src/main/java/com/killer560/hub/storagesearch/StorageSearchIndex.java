@@ -34,6 +34,15 @@ public final class StorageSearchIndex {
         public boolean isExtra() { return this == WARDROBE || this == PETS || this == EQUIPMENT; }
     }
 
+    /** A wardrobe page's armor: slots 0-35, a set per column (helmet to boots). The row under it is only status dyes. */
+    private static final int WARDROBE_ARMOR_SLOTS = 36;
+
+    /** Whether a slot of the armor rows holds a piece: an empty or locked set shows a stained glass pane there. */
+    private static boolean isWardrobeArmor(ItemStack stack) {
+        return !net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath()
+                .endsWith("stained_glass_pane");
+    }
+
     /** One searchable stack; storage fields only mean something for storages and extras, {@code chestPos} for island chests. */
     public record Entry(ItemStack stack, String name, String nameLower, String idLower, String loreLower,
                         int rarityRgb, SourceType type, String storageKey, int storageNumber, int contentIndex,
@@ -143,7 +152,7 @@ public final class StorageSearchIndex {
                 if (stack == null || stack.isEmpty() || isMenuChrome(stack)) continue;
                 // Of a wardrobe page only the armor is an item of his: the rest is set dyes and placeholder panes.
                 if (type == SourceType.WARDROBE
-                        && (i >= StoragePages.WARDROBE_ARMOR_SLOTS || !StoragePages.isWardrobeArmor(stack))) continue;
+                        && (i >= WARDROBE_ARMOR_SLOTS || !isWardrobeArmor(stack))) continue;
                 index.entries.add(makeEntry(stack, type, key, pageNumber(local), i, -1,
                         label + " · slot " + (i + 1), updated, false, null));
             }

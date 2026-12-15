@@ -72,7 +72,7 @@ public final class StorageOverlayConfig {
             if (names != null) {
                 for (String key : names.keySet()) {
                     String name = ConfigJson.getString(names, key, null);
-                    if (name != null && !name.isBlank()) {
+                    if (name != null && !name.isBlank() && StoragePages.isStoragePage(key)) {
                         cfg.customNames.put(key, name);
                     }
                 }
