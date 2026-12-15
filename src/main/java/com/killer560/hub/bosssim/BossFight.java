@@ -48,7 +48,7 @@ import java.util.Random;
  * 34 ticks after his laser line; hits on him while he is stunned wear him down; the second
  * stun ends him. Then his floor opens over Storm's.</li>
  * <li><b>P2 Storm</b>: Storm hovers from pillar to pillar; standing on a pillar's pad drops it, and a drop with Storm under
- * it crushes him. Two crushes and he dies; his floor opens over S1.</li>
+ * it crushes him, pinned until a player hits him. Two crushes and hits and he dies; his floor opens over S1.</li>
  * <li><b>P3 Goldor</b>: {@link BossStations} and {@link BossDevices} - every terminal, lever and device, the gates, the
  * core. Goldor is beaten in the core; its floor opens over Necron.</li>
  * <li><b>P4 Necron</b>: his lines, then hits wear him down. On F7 that ends the run; on M7 his platform opens.</li>
@@ -1045,8 +1045,8 @@ public final class BossFight {
 
     // Measured facts (Storm): he appears at (103, 188, 53), flies his opening route at 0.4 a tick, parks, and leaves 99 ticks after
     // his lightning line to chase the closest player at min(0.9, 0.2 + 0.023 d). A crush is Storm in a pillar's square with his
-    // y + 2.975 at or over its bottom and that pillar stepped in the last 60 ticks: crush 1 pins him, then he enrages and takes off;
-    // crush 2 kills him 0-30 ticks later. A crushed pillar goes back up at crush + 20 and hangs at 183-189.
+    // y + 2.975 at or over its bottom and that pillar stepped in the last 60 ticks: a crush pins him until a player hits him; after crush 1's hit he
+    // enrages and takes off, after crush 2's hit he dies. A crushed pillar goes back up at crush + 20 and hangs at 183-189.
 
     private static final Vec3 STORM_AT = new Vec3(103.0, 188.0, 53.0);
     private static final Vec3[] STORM_ROUTE = {new Vec3(73.0, 183.0, 83.0), new Vec3(43.0, 183.0, 53.0),
@@ -1113,7 +1113,6 @@ public final class BossFight {
             if (stormEnrageAt >= 0 && t >= stormEnrageAt && stormTakeoffAt < 0) {
                 BossChat.chat(server, "§c⚠ Storm is enraged! ⚠");
                 stormTakeoffAt = t + (RNG.nextDouble() < 0.6 ? 2 : 3);
-                stormBar = 0.45f;
             }
             if (stormTakeoffAt >= 0 && t >= stormTakeoffAt) {
                 stormPinned = false;
@@ -1131,10 +1130,18 @@ public final class BossFight {
         }
     }
 
-    /** A hit on a pinned Storm is that pin's whole damage: the bar drops to the enrage's 0.45, or to 0 after crush 2. */
+    /** A crush takes no health: the first hit on the pinned Storm takes it and starts his enrage, or his death. */
     private static void hitStorm() {
-        if (stormPinned && stormDeadAt < 0 || crushes >= 2 && stormDeadAt >= 0) {
-            stormBar = crushes >= 2 ? 0f : Math.min(stormBar, 0.45f);
+        if (!stormPinned || stormEnrageAt >= 0 || stormDeadAt >= 0) {
+            return;
+        }
+        // t + 1: this tick's checks may already have run.
+        if (crushes >= 2) {
+            stormDeadAt = t + 1 + stormDeathDelay();
+            stormBar = 0f;
+        } else {
+            stormEnrageAt = t + 1 + stormPinLength();
+            stormBar = 0.45f;
         }
     }
 
@@ -1345,23 +1352,16 @@ public final class BossFight {
         stormToYellow = stormChasing = stormLaterChase = false;
         stormTestHoldUntil = -1;
         stormPinned = true;
-        if (crushes >= 2) {
-            stormDeadAt = t + stormDeathDelay();
-            stormBar = 0.40f;
-            return;
-        }
         stormLastCrush = i;
-        stormTakeoffAt = -1;
-        stormEnrageAt = t + stormPinLength();
-        stormBar = 0.95f;
+        stormTakeoffAt = stormEnrageAt = -1;
     }
 
-    /** Crush 1 to the enrage with no Mage beam: median 10, about 40% at 0-4, a bump at 21-25 (24 most), a tail to 60. */
+    /** First hit after crush 1 to the enrage: median 10, about 40% at 0-4, a bump at 21-25 (24 most), a tail to 60. */
     private static int stormPinLength() {
         return banded(new double[] {0.40, 0.50, 0.72, 0.80, 0.90}, new int[] {0, 5, 10, 24, 21, 26}, new int[] {5, 5, 11, 0, 5, 35});
     }
 
-    /** Crush 2 to the death line: 0-30, median 6. */
+    /** First hit after crush 2 to the death line: 0-30, median 6. */
     private static int stormDeathDelay() {
         return banded(new double[] {0.10, 0.55, 0.70, 0.85, 0.92}, new int[] {0, 3, 8, 11, 22, 25}, new int[] {3, 5, 3, 11, 3, 6});
     }

@@ -9,17 +9,19 @@ import java.nio.file.Path;
 /** Persisted Freecam settings - see {@link FreecamFeature}. Off by default. */
 public final class FreecamConfig {
 
-    public static final float MIN_SPEED = 1f;
-    /** Vanilla spectator flight (flying speed 0.05) and the top of its wheel (0.2), in blocks per second. */
-    public static final float DEFAULT_SPEED = 10.9f;
-    public static final float MAX_SPEED = 43.6f;
+    public static final int MIN_SPEED = 1;
+    /** Vanilla spectator flight (10.9 blocks/s); 100 is the top of its wheel (43.6). */
+    public static final int DEFAULT_SPEED = 25;
+    public static final int MAX_SPEED = 100;
+    private static final float BLOCKS_PER_STEP = 0.436f;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-freecam.json");
 
     private static FreecamConfig instance;
 
     private boolean enabled = false;
-    private float speed = DEFAULT_SPEED;
+    private int speed = DEFAULT_SPEED;
+    private boolean smooth = false;
     private boolean passThroughBlocks = false;
     private boolean startAtPlayer = true;
     private boolean scrollSpeed = false;
@@ -39,7 +41,10 @@ public final class FreecamConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", cfg.enabled);
-            cfg.setSpeed(ConfigJson.getFloat(obj, "flySpeed", cfg.speed));
+            // "flySpeed" is the older save, in blocks per second.
+            float old = ConfigJson.getFloat(obj, "flySpeed", cfg.speed * BLOCKS_PER_STEP);
+            cfg.setSpeed(Math.round(ConfigJson.getFloat(obj, "speedLevel", old / BLOCKS_PER_STEP)));
+            cfg.smooth = ConfigJson.getBool(obj, "smooth", cfg.smooth);
             cfg.passThroughBlocks = ConfigJson.getBool(obj, "passThroughBlocks", cfg.passThroughBlocks);
             cfg.startAtPlayer = ConfigJson.getBool(obj, "startAtPlayer", cfg.startAtPlayer);
             cfg.scrollSpeed = ConfigJson.getBool(obj, "scrollSpeed", cfg.scrollSpeed);
@@ -50,7 +55,8 @@ public final class FreecamConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
-        obj.addProperty("flySpeed", speed);
+        obj.addProperty("speedLevel", speed);
+        obj.addProperty("smooth", smooth);
         obj.addProperty("passThroughBlocks", passThroughBlocks);
         obj.addProperty("startAtPlayer", startAtPlayer);
         obj.addProperty("scrollSpeed", scrollSpeed);
@@ -65,13 +71,26 @@ public final class FreecamConfig {
         this.enabled = enabled;
     }
 
-    /** Camera speed in blocks per second. */
-    public float getSpeed() {
+    /** Camera speed, {@value #MIN_SPEED}..{@value #MAX_SPEED}. */
+    public int getSpeed() {
         return speed;
     }
 
-    public void setSpeed(float speed) {
-        this.speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, Math.round(speed * 10f) / 10f));
+    public void setSpeed(int speed) {
+        this.speed = Math.max(MIN_SPEED, Math.min(MAX_SPEED, speed));
+    }
+
+    public float blocksPerSecond() {
+        return speed * BLOCKS_PER_STEP;
+    }
+
+    /** True: the camera glides to a stop. False: it stops when the key is let go. */
+    public boolean isSmooth() {
+        return smooth;
+    }
+
+    public void setSmooth(boolean smooth) {
+        this.smooth = smooth;
     }
 
     public boolean isPassThroughBlocks() {

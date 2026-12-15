@@ -1,5 +1,6 @@
 package com.killer560.hub.chestvalue;
 
+import com.killer560.hub.hud.SidePanel;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.gui.ThemeAccent;
@@ -45,7 +46,7 @@ public final class ChestValue {
     private static final String ELEMENT_ID = "chest_value_panel";
     /** Ender Chest and backpack pages; starts at the first box's saved spot. */
     private static final String STORAGE_ELEMENT_ID = "chest_value_storage";
-    private static final int PAD = 4, LINE = 10, NAME_PX = 120;
+    private static final int PAD = SidePanel.PAD, LINE = 11, NAME_PX = 120;
     private static final int CHESTS = 0, ENDER = 1, BACKPACK = 2, OTHER = 3, MINION = 4;
 
     /** One merged line: the same item (and the same worth) with the stacks added; slots = their indexes in the stacks. */
@@ -94,7 +95,7 @@ public final class ChestValue {
     }
 
     private static int panelHeight() {
-        return (lines.isEmpty() ? SAMPLE : lines).size() * LINE + PAD * 2;
+        return (lines.isEmpty() ? SAMPLE : lines).size() * LINE + SidePanel.RULE + PAD * 2;
     }
 
     /** The container kind for a screen title, or -1 for a menu this never covers. */
@@ -193,7 +194,7 @@ public final class ChestValue {
         // Minion boxes keep the normal position; Ender Chest and backpack pages (overlay on or off) have their own.
         ContainerOverlayElement box = kind == ENDER || kind == BACKPACK ? storageElement : element;
         box.draw(g, x, acc.killer560smod$getTopPos(), panelWidth, panelHeight(), ChestValue::drawPanel);
-        int row = RowHover.row(box, PAD, LINE, rowSlots.size(), mouseX, mouseY);
+        int row = RowHover.row(box, PAD + SidePanel.RULE, LINE, rowSlots.size(), mouseX, mouseY);
         RowHover.show(screen, g, row < 0 ? List.of() : rowSlots.get(row), StoragePages.overlayHides(screen.getTitle()));
     }
 
@@ -326,11 +327,11 @@ public final class ChestValue {
         Font font = Minecraft.getInstance().font;
         List<String> ls = lines.isEmpty() ? SAMPLE : lines;
         int w = shownWidth();
-        g.fill(x, y, x + w, y + ls.size() * LINE + PAD * 2, 0xC0101010);
-        g.outline(x, y, w, ls.size() * LINE + PAD * 2, ThemeAccent.accent(0xFFCC6600));
+        SidePanel.frame(g, x, y, w, panelHeight());
+        SidePanel.rule(g, x, y + PAD + LINE - 1, w);
         int title = ThemeAccent.onDark(ThemeAccent.light(0xFFFFAA00));
         for (int i = 0; i < ls.size(); i++) {
-            g.text(font, ls.get(i), x + PAD, y + PAD + i * LINE, i == 0 ? title : 0xFFFFFFFF, true);
+            g.text(font, ls.get(i), x + PAD, y + PAD + i * LINE + (i == 0 ? 0 : SidePanel.RULE), i == 0 ? title : 0xFFFFFFFF, true);
         }
     }
 

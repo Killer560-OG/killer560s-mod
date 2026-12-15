@@ -1,5 +1,6 @@
 package com.killer560.hub.craftcost;
 
+import com.killer560.hub.hud.SidePanel;
 import com.killer560.hub.clicksound.ClickSounds;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
@@ -55,7 +56,7 @@ public final class CraftCost {
     private static final int[] GRID = {10, 11, 12, 19, 20, 21, 28, 29, 30};
     private static final Pattern CRAFTS = Pattern.compile("\\((\\d+)x crafts?\\)");
     private static final Pattern NEED = Pattern.compile("\\d+/(\\d+) (.+)$");
-    private static final int PAD = 4, LINE = 11, GAP = 4, COL = 8;
+    private static final int PAD = SidePanel.PAD, LINE = 11, GAP = SidePanel.RULE, COL = 10;
     private static final List<String> SAMPLE = List.of("§lCraft Cost: §r§6120.5k", "§764x §fEnchanted Diamond  §6118k",
             "§71x §fHyperion  §62.5k", "§7Instant Buy: §6125k");
 
@@ -460,8 +461,10 @@ public final class CraftCost {
         int w = shownWidth(), h = panelHeight();
         g.pose().pushMatrix();
         g.pose().scale(fit, fit);
-        g.fill(x, y, x + w, y + h, 0xC0101010);
-        g.outline(x, y, w, h, ThemeAccent.accent(0xFFCC6600));
+        SidePanel.frame(g, x, y, w, h);
+        if (rows.size() > 1) {
+            SidePanel.rule(g, x, y + rows.get(1).y() - GAP, w);
+        }
         int title = ThemeAccent.onDark(ThemeAccent.light(0xFFFFAA00));
         if (rows.isEmpty()) {
             for (int i = 0; i < SAMPLE.size(); i++) {

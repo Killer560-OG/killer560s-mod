@@ -88,7 +88,8 @@ Every boss is a no-AI wither moved by the fight (`BossMob.moveTo(pos, look)`, ya
   then 6-12 ticks) or after 100-199; the second laser hit kills him 8-15 later; his floor goes at kill + 59.
 - **P2 Storm**: flies his opening route at 0.4, parks at (102.375, 183, 52.375), chases from t 647. Pads read on
   t % 20 == 19 queue 5 pillar steps 4 ticks apart; a crush is Storm in the square with y + 2.975 at or over the bottom of a
-  pillar that stepped in the last 60 ticks. Crush 1 pins him (median 10), crush 2 kills him (death line median 6 later).
+  pillar that stepped in the last 60 ticks. A crush takes no health and pins him
+  until a player hits him: after crush 1's hit he enrages (median 10), after crush 2's hit he dies (death line median 6).
   The drop to S1 is under the Red pillar, 24-30 ticks after Goldor's line.
 - **P3 Goldor**: walks his loop round the sections (0.048, then 0.06; a 0.6 sprint to the next corner when a door opens
   with him still in its section), flies into the core (0.8) once everyone is in it; one hit there kills him (that kill is a
@@ -135,7 +136,7 @@ arrow of a player whose path crosses, or starts inside, a part box of the last 6
 One-hit phases (simitems-1105, killer560 2026-11-05: one mage beam or Terminator volley does all of a phase's damage):
 the bars (Maxor's, Storm's, Necron's) are the fight's only health and move ONLY on his hits and on Hypixel's scripted
 steps (laser hits, crushes, enrages, deaths); they used to drain on the clock, which read as damage with no hit. Storm
-pinned: one hit drops him to 0.45 (0 after crush 2). Damage with no player behind it (lava, fire, mobs) goes through
+pinned: a crush alone leaves the bar; one hit drops it to 0.45 (0 after crush 2). Damage with no player behind it (lava, fire, mobs) goes through
 `BossFight.bossDamage`, which refuses it and logs "[BossSim] refused <msgId> damage" at most once a second.
 Lava gives him no hurt tilt: `BossLava`'s bounce is a `SimLaunch.push` and sends no hurt animation. Testkit
 1105-boss-onehit (one case per boss), 1105-boss-nostray, 1101-boss-lava (hurtTime stays 0).

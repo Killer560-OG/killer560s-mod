@@ -93,14 +93,14 @@ public final class FreecamFeature {
 
     /**
      * The mouse wheel: with Scroll Changes Speed on, the camera flying and no screen open, one notch changes the speed by
-     * a tenth. @return true when the wheel was used here, so the hotbar does not move.
+     * 1. @return true when the wheel was used here, so the hotbar does not move.
      */
     public static boolean onScroll(double yOffset) {
         FreecamConfig cfg = FreecamConfig.getInstance();
         if (!isActive() || !cfg.isScrollSpeed() || yOffset == 0.0 || McCompat.screen(Minecraft.getInstance()) != null) {
             return false;
         }
-        cfg.setSpeed(yOffset > 0 ? cfg.getSpeed() * 1.1f : cfg.getSpeed() / 1.1f);
+        cfg.setSpeed(cfg.getSpeed() + (yOffset > 0 ? 1 : -1));
         saveIn = 20;
         return true;
     }
@@ -125,7 +125,12 @@ public final class FreecamFeature {
         double r = (in.right() ? 1 : 0) - (in.left() ? 1 : 0);
         double u = (in.jump() ? 1 : 0) - (in.shift() ? 1 : 0);
         FreecamConfig cfg = FreecamConfig.getInstance();
-        double accel = cfg.getSpeed() / 20.0 * (in.sprint() ? 2 : 1) * (1 - DRAG);
+        boolean smooth = cfg.isSmooth();
+        // Gliding adds a push each tick that drag balances at full speed; without it the keys set the velocity outright.
+        double accel = cfg.blocksPerSecond() / 20.0 * (in.sprint() ? 2 : 1) * (smooth ? 1 - DRAG : 1);
+        if (!smooth) {
+            vx = vy = vz = 0;
+        }
         double yr = Math.toRadians(yaw);
         double flat = f != 0 && r != 0 ? accel * Math.sqrt(0.5) : accel;
         vx += (f * -Math.sin(yr) + r * -Math.cos(yr)) * flat;

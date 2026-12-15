@@ -60,8 +60,9 @@ public final class AccessoryRanker {
         }
     }
 
-    /** The next accessory of a family that would add power but is not for sale, with how it is earned (null: unknown). */
-    public record NotSold(String name, int mpGain, String how) {
+    /** The next accessory of a family that would add power but is not for sale, with how it is earned (null: unknown)
+     *  and what it requires (empty: nothing). */
+    public record NotSold(String name, int mpGain, String how, String needs) {
     }
 
     /** Ranked rows (at most the limit), how many families have nothing for sale and which, and the whole plan's totals
@@ -131,7 +132,10 @@ public final class AccessoryRanker {
                 steps.add(rows);
             }
         });
-        notSold.sort(Comparator.comparingInt(NotSold::mpGain).reversed().thenComparing(NotSold::name));
+        // A known way first, then the most power, then what needs no unlock.
+        notSold.sort(Comparator.<NotSold, Boolean>comparing(u -> u.how() == null)
+                .thenComparing(NotSold::mpGain, Comparator.reverseOrder()).thenComparing(u -> !u.needs().isEmpty())
+                .thenComparing(NotSold::name));
         List<Row> out = new ArrayList<>();
         boolean plan = goal != Goal.OFF;
         if (plan) {
@@ -198,7 +202,7 @@ public final class AccessoryRanker {
                 }
                 int gain = mp(id, a.tier()) - have;
                 if (mine.isEmpty() && gain > 0 && (next == null || gain < next.mpGain())) {
-                    next = new NotSold(name, gain, f.how());
+                    next = new NotSold(name, gain, f.how(), f.needs());
                 }
             }
             if (PULSE.equals(id)) {

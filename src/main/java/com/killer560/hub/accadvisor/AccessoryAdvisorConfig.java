@@ -68,6 +68,7 @@ public final class AccessoryAdvisorConfig {
     private int rows = 8;
     private boolean onlyMaxed = false;
     private boolean recombs = false;
+    private boolean soulbound = false;
     private Goal goal = Goal.OFF;
     /** SkyBlock profile -> coins for one more bag slot, as Jacobus last showed it. */
     private final Map<String, Integer> slotCoins = new HashMap<>();
@@ -91,6 +92,7 @@ public final class AccessoryAdvisorConfig {
             cfg.setRows(ConfigJson.getInt(obj, "rows", 8));
             cfg.onlyMaxed = ConfigJson.getBool(obj, "onlyMaxed", false);
             cfg.recombs = ConfigJson.getBool(obj, "recombs", false);
+            cfg.soulbound = ConfigJson.getBool(obj, "soulbound", false);
             cfg.goal = ConfigJson.getEnum(obj, "goal", Goal.class, Goal.OFF);
             if (obj.get("slotCoins") instanceof JsonObject slots) {
                 slots.keySet().forEach(k -> cfg.slotCoins.put(k, ConfigJson.getInt(slots, k, 0)));
@@ -107,6 +109,7 @@ public final class AccessoryAdvisorConfig {
         obj.addProperty("rows", rows);
         obj.addProperty("onlyMaxed", onlyMaxed);
         obj.addProperty("recombs", recombs);
+        obj.addProperty("soulbound", soulbound);
         obj.addProperty("goal", goal.name());
         JsonObject slots = new JsonObject();
         slotCoins.forEach(slots::addProperty);
@@ -152,6 +155,15 @@ public final class AccessoryAdvisorConfig {
 
     public void setRecombs(boolean recombs) {
         this.recombs = recombs;
+        version++;
+    }
+
+    public boolean isSoulbound() {
+        return soulbound;
+    }
+
+    public void setSoulbound(boolean soulbound) {
+        this.soulbound = soulbound;
         version++;
     }
 

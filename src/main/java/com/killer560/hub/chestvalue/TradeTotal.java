@@ -1,5 +1,6 @@
 package com.killer560.hub.chestvalue;
 
+import com.killer560.hub.hud.SidePanel;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.ContainerOverlayElement;
@@ -42,7 +43,7 @@ public final class TradeTotal {
     private static final String ELEMENT_ID = "trade_total_panel";
     private static final Pattern TITLE = Pattern.compile("You\\s+\\w+");
     private static final Pattern COINS = Pattern.compile("(\\d[\\d,]*(?:\\.\\d+)?)\\s*([kKmMbB])?");
-    private static final int PAD = 4, LINE = 10;
+    private static final int PAD = SidePanel.PAD, LINE = 11;
     private static final List<String> SAMPLE = List.of("§lTrade Total", "§7You give: §61.20M", "§7You get: §61.50M",
             "§7Difference: §a+300.0k");
 
@@ -59,7 +60,7 @@ public final class TradeTotal {
     private static ContainerOverlayElement element;
     private static List<String> lines = List.of();
     private static int panelWidth;
-    private static String builtKey = "";
+    private static long builtKey;
     private static long lastTouchMs;
     private static Result last;
     private static int computes;
@@ -87,7 +88,7 @@ public final class TradeTotal {
     }
 
     private static int panelHeight() {
-        return (lines.isEmpty() ? SAMPLE : lines).size() * LINE + PAD * 2;
+        return (lines.isEmpty() ? SAMPLE : lines).size() * LINE + SidePanel.RULE + PAD * 2;
     }
 
     private static void onScreenInit(Minecraft client, Screen screen, int width, int height) {
@@ -95,7 +96,7 @@ public final class TradeTotal {
                 || !isTradeTitle(screen.getTitle().getString())) {
             return;
         }
-        builtKey = "";
+        builtKey = 0;
         ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, partialTick) -> {
             try {
                 render(client, container, g);
@@ -126,9 +127,11 @@ public final class TradeTotal {
             ItemStack s = menu.slots.get(i).getItem();
             sig = sig * 31 + System.identityHashCode(s) * 3L + s.getCount();
         }
-        String key = sig + "/" + TradeTotalConfig.version() + "/" + PriceData.generation() + "/"
-                + PriceTooltipConfig.getInstance().getValueMode() + "/" + System.identityHashCode(menu);
-        if (!key.equals(builtKey)) {
+        long key = sig * 31 + TradeTotalConfig.version();
+        key = key * 31 + PriceData.generation();
+        key = key * 31 + PriceTooltipConfig.getInstance().getValueMode().ordinal();
+        key = key * 31 + System.identityHashCode(menu);
+        if (key != builtKey) {
             builtKey = key;
             last = compute(menu.slots.subList(0, top).stream().map(sl -> sl.getItem()).toList());
             lines = format(last, cfg.isDifference());
@@ -236,11 +239,11 @@ public final class TradeTotal {
         Font font = Minecraft.getInstance().font;
         List<String> ls = lines.isEmpty() ? SAMPLE : lines;
         int w = shownWidth();
-        g.fill(x, y, x + w, y + ls.size() * LINE + PAD * 2, 0xC0101010);
-        g.outline(x, y, w, ls.size() * LINE + PAD * 2, ThemeAccent.accent(0xFFCC6600));
+        SidePanel.frame(g, x, y, w, panelHeight());
+        SidePanel.rule(g, x, y + PAD + LINE - 1, w);
         int title = ThemeAccent.onDark(ThemeAccent.light(0xFFFFAA00));
         for (int i = 0; i < ls.size(); i++) {
-            g.text(font, ls.get(i), x + PAD, y + PAD + i * LINE, i == 0 ? title : 0xFFFFFFFF, true);
+            g.text(font, ls.get(i), x + PAD, y + PAD + i * LINE + (i == 0 ? 0 : SidePanel.RULE), i == 0 ? title : 0xFFFFFFFF, true);
         }
     }
 
