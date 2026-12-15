@@ -7,7 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Ender Nodes: a node you have found stays marked (box, tracer and path) wherever you look or walk until you mine it or can see that it is gone, and its marker is drawn through blocks, so it no longer flickers or gets cut off as you move.",
+     "Sharp Shooter (i4): the I4 Solved popup now stays on screen (the server's own completion title was wiping it the moment it appeared), is on by default, and also shows for a teammate who finishes i4 out of sight during section 4.",
      "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one.",
      "Map Cycler has a movable Rooms HUD (rooms to Blood and the chance they are within your limit), an Auto Enable On Entering A Run switch, and nothing else moves, turns or warps you while it is working.",
      "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
@@ -31,8 +31,9 @@
      "Solver highlights: new Solver Precise Outline switch (off by default) on the Boulder, Quiz, Ice Path, Weirdos, Water Board, Creeper Beams, Teleport Maze and Tic Tac Toe solvers traces the exact shape of each highlighted block, like Etherwarp Overlay's Precise Outline.",
      "The game no longer freezes for seconds after you send a command while the disk is busy.",
      "Profile Viewer SkyBlockPV styles: the Pets page lists pets by rarity then level and its Info box shows Progress Next and Progress Max, and the status box under the player is a live button that retries on a click.",
-     "Livid Solver: switching it off during the F5 fight now shows the hidden Livids again. Spotify HUD: the cover art no longer goes missing for the first song after the media reader restarts.",
-     "Ender Nodes: a node you have found stays marked (box, tracer and path) wherever you look or walk until you mine it or can see that it is gone, and its marker is drawn through blocks, so it no longer flickers or gets cut off as you move"
+     "How Lucky Are You: the Hide Old Mob Kills option is gone; every tracked mob kill always shows.",
+     "Sharp Shooter (i4): the I4 Solved popup now stays on screen (the server's own completion title was wiping it the moment it appeared), is on by default, and also shows for a teammate who finishes i4 out of sight during section 4",
+     "Menu highlights now follow your menu theme's color like Salvage Helper: Party Finder's joinable parties, Croesus's unclaimed runs and key chest, Order Helper's filled orders, the loadout you have on and the Slot Binds border. A color you picked yourself stays. Party Finder, Croesus, Order Helper and Loadout highlights are steady again, with no pulsing."
     ]
    }
   ]

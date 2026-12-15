@@ -26,8 +26,8 @@ import java.util.regex.Pattern;
 public final class CommissionMenuHighlight {
 
     public static final String TITLE = "Commissions";
-    private static final int FILL = 0x6055FF55;
-    private static final int BORDER = 0xE055FF55;
+    private static final int FILL = 0x60FFAA00;
+    private static final int BORDER = 0xE0FFAA00;
     private static final Pattern COMPLETED = Pattern.compile("(?:^|[^A-Za-z])COMPLETED(?:$|[^A-Za-z])");
     private static final Pattern FULL = Pattern.compile("(?i)^(?:progress:?\\s*)?100(?:\\.0{1,2})?%$");
 
@@ -94,7 +94,7 @@ public final class CommissionMenuHighlight {
 
     public static void drawSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (!highlighted(screen, slot) || !SlotHighlights.claim(SlotHighlights.Layer.COMMISSION, slot)) return;
-        com.killer560.hub.util.SlotBox.draw(graphics, slot.x, slot.y, FILL, BORDER);
+        com.killer560.hub.util.SlotBox.draw(graphics, slot.x, slot.y, com.killer560.hub.gui.ThemeAccent.accent(FILL), com.killer560.hub.gui.ThemeAccent.accent(BORDER));
         drawn++;
     }
 

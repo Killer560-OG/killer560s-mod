@@ -91,7 +91,7 @@ public final class BazaarOrderHelper {
             return 0;
         }
         return switch (classify(o)) {
-            case FILLED -> cfg.isHighlightFilled() ? cfg.getFilledColor() : 0;
+            case FILLED -> cfg.isHighlightFilled() ? cfg.drawnFilledColor() : 0;
             case OUTBID -> cfg.isHighlightOutbid() ? cfg.getOutbidColor() : 0;
             case EXPIRED -> cfg.isHighlightExpired() ? cfg.getExpiredColor() : 0;
             case NONE -> 0;
@@ -141,7 +141,7 @@ public final class BazaarOrderHelper {
             }
             return 0;
         });
-        return state == 1 ? cfg.getFilledColor() : state == 2 ? cfg.getExpiredColor() : 0;
+        return state == 1 ? cfg.drawnFilledColor() : state == 2 ? cfg.getExpiredColor() : 0;
     }
 
     private static BazaarOrderParser.Order orderIn(AbstractContainerScreen<?> screen, Slot slot) {
@@ -177,10 +177,11 @@ public final class BazaarOrderHelper {
             if (argb == 0 || !SlotHighlights.claim(SlotHighlights.Layer.BAZAAR_ORDER, slot)) {
                 return;
             }
+            SlotHighlights.drew(SlotHighlights.Layer.BAZAAR_ORDER, argb);
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill(argb));
-            int edge = com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | argb);
+            graphics.fill(x, y, x + 16, y + 16, argb);
+            int edge = 0xFF000000 | argb;
             graphics.fill(x, y, x + 16, y + 1, edge);
             graphics.fill(x, y + 15, x + 16, y + 16, edge);
             graphics.fill(x, y + 1, x + 1, y + 15, edge);

@@ -56,12 +56,9 @@ public final class LuckStore {
         }
     }
 
-    /**
-     * One profile's counters. Its own maps hold everything but mobs, and the mobs counted before howlucky-1202 (which missed
-     * about two kills in three, on older odds): those stay as they were, and {@link LuckConfig#isHideOldMobs} leaves them out.
-     */
+    /** One profile's counters. Its own maps hold everything but mobs, and the mobs an older file counted there. */
     static final class Bucket extends Counters {
-        /** Mob kills and drops since howlucky-1202. */
+        /** Mob kills and drops. */
         final Counters mobs = new Counters();
         /** Slayer level per boss ("revenant" -> 7), read from Hypixel's "Zombie Slayer LVL 7" line after a kill. */
         final Map<String, Long> levels = new HashMap<>();
@@ -235,23 +232,6 @@ public final class LuckStore {
         return key.startsWith("mob:") ? b.mobs : b;
     }
 
-    /** The counters that show for {@code key}: the old mob numbers only while they are not hidden. */
-    private static List<Counters> shown(Bucket b, String key) {
-        return !key.startsWith("mob:") ? List.of(b) : LuckConfig.getInstance().isHideOldMobs() ? List.of(b.mobs)
-                : List.of(b, b.mobs);
-    }
-
-    /** Adds each entry of {@code from} that shows ({@code old} = a bucket's own maps, whose mobs can be hidden). */
-    private static <N> void addShown(Map<String, N> from, boolean old, Map<String, N> into,
-                                     java.util.function.BinaryOperator<N> sum) {
-        boolean hide = old && LuckConfig.getInstance().isHideOldMobs();
-        from.forEach((k, v) -> {
-            if (!hide || !k.startsWith("mob:")) {
-                into.merge(k, v, sum);
-            }
-        });
-    }
-
     private static Bucket bucket(String profile) {
         return PROFILES.computeIfAbsent(profile == null ? ProfitScope.UNKNOWN : profile, k -> new Bucket());
     }
@@ -298,7 +278,7 @@ public final class LuckStore {
     public static synchronized List<Row> rows(String profile, boolean plainOdds) {
         ensure();
         String cacheKey = profile + "|" + plainOdds + "|" + revision + "|"
-                + LuckConfig.getInstance().isHideOldMobs() + "|" + LuckConfig.getInstance().bonusKey() + "|" + CroesusProfitLog.revision()
+                + LuckConfig.getInstance().bonusKey() + "|" + CroesusProfitLog.revision()
                 + "|" + ProfitScope.currentAccountId();
         if (cacheKey.equals(cachedKey)) {
             return cachedRows;
@@ -337,7 +317,7 @@ public final class LuckStore {
             if (profile != null && !profile.equals(e.getKey())) {
                 continue;
             }
-            for (Counters b : shown(e.getValue(), key)) {
+            for (Counters b : List.of(e.getValue(), e.getValue().mobs)) {
                 attempts += b.attempts.getOrDefault(activity, 0L);
                 got += b.got.getOrDefault(key, 0L);
                 expBase += b.exp.getOrDefault(key, 0.0);
@@ -363,11 +343,10 @@ public final class LuckStore {
                 continue;
             }
             for (Counters b : List.of(e.getValue(), e.getValue().mobs)) {
-                boolean old = b == e.getValue();
-                addShown(b.attempts, old, attempts, Long::sum);
-                addShown(b.exp, old, expBase, Double::sum);
-                addShown(plainOdds ? b.exp : b.expMf, old, exp, Double::sum);
-                addShown(b.got, old, got, Long::sum);
+                b.attempts.forEach((k, v) -> attempts.merge(k, v, Long::sum));
+                b.exp.forEach((k, v) -> expBase.merge(k, v, Double::sum));
+                (plainOdds ? b.exp : b.expMf).forEach((k, v) -> exp.merge(k, v, Double::sum));
+                b.got.forEach((k, v) -> got.merge(k, v, Long::sum));
             }
         }
         addChests(profile, attempts, exp, expBase, got);
@@ -392,8 +371,8 @@ public final class LuckStore {
         Map<String, Long> out = new HashMap<>();
         for (Map.Entry<String, Bucket> e : PROFILES.entrySet()) {
             if (profile == null || profile.equals(e.getKey())) {
-                addShown(e.getValue().attempts, true, out, Long::sum);
-                addShown(e.getValue().mobs.attempts, false, out, Long::sum);
+                e.getValue().attempts.forEach((k, v) -> out.merge(k, v, Long::sum));
+                e.getValue().mobs.attempts.forEach((k, v) -> out.merge(k, v, Long::sum));
             }
         }
         addChests(profile, out, new HashMap<>(), new HashMap<>(), new HashMap<>());

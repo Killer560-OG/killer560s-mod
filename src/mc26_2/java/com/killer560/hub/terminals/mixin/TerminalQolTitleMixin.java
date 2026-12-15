@@ -34,7 +34,7 @@ public abstract class TerminalQolTitleMixin {
     // Both run on the title packet's path (handleSetTitleText): a throw there disconnects him, so fail open.
     private static boolean killer560smod$hide(Component text, boolean subtitle) {
         try {
-            return TerminalQolFeature.shouldHideCompletionTitle(text)
+            return com.killer560.hub.util.Alerts.keepsTitle(text, subtitle) || TerminalQolFeature.shouldHideCompletionTitle(text)
                     || com.killer560.hub.modules.Modules.installed("p3status") && com.killer560.hub.p3status.P3StatusFeature.onTitle(text, subtitle);
         } catch (RuntimeException e) {
             return false;

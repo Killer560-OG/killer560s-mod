@@ -346,7 +346,7 @@ public final class SlotBindsFeature {
         ContainerScreenPositionAccessor pos = (ContainerScreenPositionAccessor) screen;
         int leftPos = pos.killer560smod$getLeftPos();
         int topPos = pos.killer560smod$getTopPos();
-        int color = cfg.getOverlayColor();
+        int color = cfg.drawnOverlayColor();
 
         if (pendingSlot != -1) {
             Slot slot = findSlot(screen, pendingSlot);

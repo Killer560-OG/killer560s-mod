@@ -65,6 +65,18 @@ public final class SlotHighlights {
         return claim(layer, slot.index);
     }
 
+    private static final int[] DREW = new int[LAYERS.length];
+
+    /** Passes {@code argb} through and keeps it as the color {@code layer} last drew, for the testkit. */
+    public static int drew(Layer layer, int argb) {
+        DREW[layer.ordinal()] = argb;
+        return argb;
+    }
+
+    public static int drewForTest(Layer layer) {
+        return DREW[layer.ordinal()];
+    }
+
     /** The highest layer that wanted slot {@code index} in the last frame, or null (testkit, between frames). */
     public static Layer topForTest(int index) {
         return index < 0 || index >= SLOTS || cur[index] == NONE ? null : LAYERS[cur[index]];

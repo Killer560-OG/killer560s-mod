@@ -383,8 +383,8 @@ final class SettingTooltipsData {
         d.put("radius", "Distance in blocks this waypoint or route point covers.");
         d.put("send mel coords on open", "Sends your block position to party chat when a Melody terminal opens (F7/M7 boss).");
         d.put("salvage helper", "Marks cheap dungeon gear in the Salvage Items and Trades menus so you can see what is safe to salvage or sell. Highlight only: it never clicks. Needs item prices, which it loads in the background.");
-        d.put("salvage helper/highlight in salvage menu", "Yellow marks on dungeon gear worth less than the Max Item Value (its lowest BIN) in the Salvage Items menu and your inventory beside it.");
-        d.put("salvage helper/highlight in trades menu", "Green marks on dungeon gear worth less than the Max Item Value in the Trades menu, so you know what to sell.");
+        d.put("salvage helper/highlight in salvage menu", "Marks dungeon gear worth less than the Max Item Value (its lowest BIN) in the Salvage Items menu and your inventory beside it, pulsing in your menu theme's color.");
+        d.put("salvage helper/highlight in trades menu", "Marks dungeon gear worth less than the Max Item Value in the Trades menu, pulsing in your menu theme's color, so you know what to sell.");
         d.put("salvage helper/max item value", "Gear whose lowest BIN is at or above this is never marked; gear with no known price is never marked either. Click to step up, right click to step back.");
         d.put("expected leaps", "How many teammates should leap to you in each Phase 3 section.");
         d.put("s1 leaps", "Teammates expected to leap to you in section 1. 0 turns it off.");
@@ -1523,7 +1523,6 @@ final class SettingTooltipsData {
         d.put("mapping", "Dungeon-map research tools that dump the raw pixels of the map you are holding.");
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
-        d.put("hide old mob kills", "Leaves out mob kills and mob drops counted before the 12-02 fix, which missed about two kills in three and used older odds. Nothing is deleted: turn it off to see them again.");
         d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck and /profit luck). Dungeon chest odds use each run's own score: 300 or more is S+ and gets the S+ bonus, anything lower the base odds (S and A are the same). Your Treasure accessory and Boss Luck raise the odds by themselves; the Box shard is not counted. A run with no known score is left out and the screen says how many. Chests you see in Croesus count from this version on.");
         d.put("drop chat line", "After a tracked drop, prints how many you got against how many the odds expected.");
         d.put("share my luck", "Sends your overall luck and top drops to mod users in your relay room. Needs Show Me As A Mod User on.");

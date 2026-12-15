@@ -336,6 +336,11 @@ public final class CroesusConfig {
         return chestKeyColor;
     }
 
+    /** As drawn: the untouched default follows the menu theme, a picked color stays. */
+    public int drawnChestKeyColor() {
+        return com.killer560.hub.gui.ThemeAccent.orDefault(chestKeyColor, DEFAULT_CHEST_KEY_COLOR);
+    }
+
     public void setChestKeyColor(int rgb) {
         this.chestKeyColor = rgb & 0xFFFFFF;
     }
@@ -350,6 +355,11 @@ public final class CroesusConfig {
 
     public int getRunUnclaimedColor() {
         return runUnclaimedColor;
+    }
+
+    /** As drawn: the untouched default follows the menu theme, a picked color stays. */
+    public int drawnRunUnclaimedColor() {
+        return com.killer560.hub.gui.ThemeAccent.orDefault(runUnclaimedColor, DEFAULT_RUN_UNCLAIMED_COLOR);
     }
 
     public void setRunUnclaimedColor(int rgb) {

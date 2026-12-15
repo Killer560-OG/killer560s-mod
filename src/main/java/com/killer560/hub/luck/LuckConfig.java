@@ -45,8 +45,6 @@ public final class LuckConfig {
     private boolean assumeAllBonuses;
     /** Sends a summary of your luck to the mod users in your relay room. Off until he turns it on (opt-in). */
     private boolean shareMyLuck = false;
-    /** Leaves out the mob kills and drops counted before howlucky-1202, when about two kills in three were missed. */
-    private boolean hideOldMobs = false;
 
     private LuckConfig() {
     }
@@ -79,7 +77,6 @@ public final class LuckConfig {
                 cfg.magicFindMode = ConfigJson.getEnum(o, "magicFindMode", MagicFindMode.class, MagicFindMode.AUTO);
                 cfg.manualMagicFind = clampMf(ConfigJson.getInt(o, "manualMagicFind", 0));
                 cfg.shareMyLuck = ConfigJson.getBool(o, "shareMyLuck", false);
-                cfg.hideOldMobs = ConfigJson.getBool(o, "hideOldMobs", false);
             } catch (Exception e) {
                 ConfigJson.backupBroken(CONFIG_PATH);
             }
@@ -104,7 +101,6 @@ public final class LuckConfig {
         o.addProperty("magicFindMode", magicFindMode.name());
         o.addProperty("manualMagicFind", manualMagicFind);
         o.addProperty("shareMyLuck", shareMyLuck);
-        o.addProperty("hideOldMobs", hideOldMobs);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -178,14 +174,6 @@ public final class LuckConfig {
 
     public void setShareMyLuck(boolean v) {
         shareMyLuck = v;
-    }
-
-    public boolean isHideOldMobs() {
-        return hideOldMobs;
-    }
-
-    public void setHideOldMobs(boolean v) {
-        hideOldMobs = v;
     }
 
 }

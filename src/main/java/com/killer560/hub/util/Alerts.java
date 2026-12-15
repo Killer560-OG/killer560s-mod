@@ -15,6 +15,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Alerts {
 
     private static volatile int soundsPlayed;
+    private static long titleUntilMs;
+    private static long priorityUntilMs;
 
     private Alerts() {
     }
@@ -29,6 +31,30 @@ public final class Alerts {
         McCompat.setTimes(client, fadeIn, stay, fadeOut);
         McCompat.setTitle(client, title);
         McCompat.setSubtitle(client, subtitle);
+        titleShown(fadeIn + stay);
+    }
+
+    /** A title another mod title for the same event gives way to ({@link #priorityTitleUp}). */
+    public static void showPriorityTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
+        showTitle(title, subtitle, fadeIn, stay, fadeOut);
+        priorityUntilMs = titleUntilMs;
+    }
+
+    public static boolean priorityTitleUp() {
+        return System.currentTimeMillis() < priorityUntilMs;
+    }
+
+    /** A mod title went up for {@code ticks}: until then {@link #keepsTitle} guards it. */
+    public static void titleShown(int ticks) {
+        titleUntilMs = System.currentTimeMillis() + ticks * 50L;
+    }
+
+    /**
+     * From the title hook. Hypixel sends a completion as chat and then an EMPTY title carrying a subtitle; that empty
+     * title would wipe a mod title the chat line just raised, so it is dropped while one is up (the subtitle still lands).
+     */
+    public static boolean keepsTitle(Component text, boolean subtitle) {
+        return !subtitle && text != null && System.currentTimeMillis() < titleUntilMs && text.getString().isEmpty();
     }
 
     /** Local UI sound. */

@@ -945,10 +945,10 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             for (int k = 0; k < pairs.size(); k++) {
                 int[] a = slotPos(pairs.get(k)[0] % 36);
                 int[] b = slotPos(pairs.get(k)[1] % 36);
-                graphics.outline(a[0], a[1], SLOT, SLOT, binds.getOverlayColor());
-                graphics.outline(b[0], b[1], SLOT, SLOT, binds.getOverlayColor());
+                graphics.outline(a[0], a[1], SLOT, SLOT, binds.drawnOverlayColor());
+                graphics.outline(b[0], b[1], SLOT, SLOT, binds.drawnOverlayColor());
                 com.killer560.hub.slotbinds.SlotBindsFeature.drawLink(graphics, a[0] + SLOT / 2, a[1] + SLOT / 2,
-                        b[0] + SLOT / 2, b[1] + SLOT / 2, binds.getOverlayColor());
+                        b[0] + SLOT / 2, b[1] + SLOT / 2, binds.drawnOverlayColor());
             }
             if (bindSel != -1) {
                 int[] a = slotPos(bindSel % 36);

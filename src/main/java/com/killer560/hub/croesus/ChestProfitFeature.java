@@ -742,7 +742,7 @@ public final class ChestProfitFeature {
                 || !SlotHighlights.claim(SlotHighlights.Layer.CROESUS_CHEST, slot)) {
             return;
         }
-        int rgb = free ? cfg.getChestFreeColor() : cfg.getChestKeyColor();
+        int rgb = SlotHighlights.drew(SlotHighlights.Layer.CROESUS_CHEST, free ? cfg.getChestFreeColor() : cfg.drawnChestKeyColor());
         int x = slot.x;
         int y = slot.y;
         filledOutline(graphics, x, y, CHEST_MARK_FILL_ALPHA, 0xFF, rgb);
@@ -801,7 +801,8 @@ public final class ChestProfitFeature {
         int y = slot.y;
         switch (state) {
             case RUN_UNCLAIMED -> {
-                filledOutline(graphics, x, y, RUN_UNCLAIMED_FILL_ALPHA, RUN_UNCLAIMED_BORDER_ALPHA, cfg.getRunUnclaimedColor());
+                filledOutline(graphics, x, y, RUN_UNCLAIMED_FILL_ALPHA, RUN_UNCLAIMED_BORDER_ALPHA,
+                        SlotHighlights.drew(SlotHighlights.Layer.CROESUS_RUN, cfg.drawnRunUnclaimedColor()));
             }
             case RUN_NEEDS_KEY -> {
                 // A stronger fill and a 2 px border, plus the key mark over the item (drawRunGlyph), so the hue is not the only cue.
@@ -810,19 +811,18 @@ public final class ChestProfitFeature {
             // Both blue states are solid 2 px outlines with no fill (the fill keeps unclaimed and needs-a-key louder); teal = not looked at, gray-blue = opened.
             case RUN_UNKNOWN -> outline(graphics, x, y, 0xFF000000 | cfg.getRunUnknownColor());
             case RUN_OPENED -> outline(graphics, x, y, 0xFF000000 | cfg.getRunOpenedColor());
-            default -> graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill((RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor()));
+            default -> graphics.fill(x, y, x + 16, y + 16, (RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor());
         }
     }
 
     /** The slot filled at {@code fillAlpha} under a 2 px border at {@code borderAlpha}, both in {@code rgb}. */
     private static void filledOutline(GuiGraphicsExtractor graphics, int x, int y, int fillAlpha, int borderAlpha, int rgb) {
-        graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill((fillAlpha << 24) | rgb));
+        graphics.fill(x, y, x + 16, y + 16, (fillAlpha << 24) | rgb);
         outline(graphics, x, y, (borderAlpha << 24) | rgb);
     }
 
     /** A 2 px solid outline, no fill: the not-looked-at and opened runs. */
-    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int color) {
-        int argb = com.killer560.hub.util.HighlightPulse.edge(color);
+    private static void outline(GuiGraphicsExtractor graphics, int x, int y, int argb) {
         insetBorder(graphics, x, y, argb);
         insetBorder(graphics, x + 1, y + 1, 14, argb);
     }
@@ -950,7 +950,7 @@ public final class ChestProfitFeature {
     /** The color legend: one line, each state's color swatch (or mark) and a word. */
     private static Line legendLine(CroesusConfig cfg) {
         net.minecraft.network.chat.MutableComponent c = Component.empty();
-        legendPart(c, "\u25A0", cfg.getRunUnclaimedColor(), "new  ");
+        legendPart(c, "\u25A0", cfg.drawnRunUnclaimedColor(), "new  ");
         legendPart(c, "\u25A0", cfg.getRunKeyColor(), "key  ");
         legendPart(c, "□", cfg.getRunUnknownColor(), "unchecked  ");
         legendPart(c, "\u25A1", cfg.getRunOpenedColor(), "done  ");

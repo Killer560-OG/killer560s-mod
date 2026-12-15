@@ -21,9 +21,9 @@ import java.util.regex.Pattern;
 public final class DungeonItemHighlighter {
 
     private static final Pattern GEAR = Pattern.compile("DUNGEON(?! ITEM)");
-    /** Translucent full-slot fills: yellow to salvage, green to sell. */
-    private static final int SALVAGE_FILL = 0x90FFDD33;
-    private static final int SELL_FILL = 0x9033DD55;
+    /** For the testkit: the last slot fill drawn (0 = none yet). */
+    public static int lastFill;
+    private static final int AMBER = 0xFFFFAA00;
 
     private enum Mode { NONE, SALVAGE, SELL }
 
@@ -52,7 +52,8 @@ public final class DungeonItemHighlighter {
         }
         if (cheap(stack, cfg) && SlotHighlights.claim(SlotHighlights.Layer.SALVAGE, slot)) {
             marked++;
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(mode == Mode.SALVAGE ? SALVAGE_FILL : SELL_FILL));
+            lastFill = com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | com.killer560.hub.gui.ThemeAccent.accent(AMBER));
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, lastFill);
         }
     }
 

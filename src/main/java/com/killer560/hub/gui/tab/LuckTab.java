@@ -27,7 +27,6 @@ public class LuckTab extends BaseTab {
         List<AbstractWidget> widgets = new ArrayList<>();
         LuckConfig cfg = LuckConfig.getInstance();
         int y = contentY;
-        int half = (contentWidth - GAP) / 2;
 
         widgets.add(onOffButton("How Lucky Are You", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth, 20));
@@ -40,9 +39,7 @@ public class LuckTab extends BaseTab {
             return widgets;
         }
         widgets.add(onOffButton("Drop Chat Line", cfg::isAnnounce, cfg::setAnnounce, cfg::save, null,
-                contentX, y, half, 18));
-        widgets.add(onOffButton("Hide Old Mob Kills", cfg::isHideOldMobs, cfg::setHideOldMobs, cfg::save, null,
-                contentX + half + GAP, y, half, 18));
+                contentX, y, contentWidth, 18));
         y += 22;
         widgets.add(SettingsButtonWidget.cycling(mfModeText(), (btn, dir) -> {
             cfg.setMagicFindMode(SettingsButtonWidget.step(cfg.getMagicFindMode(), dir));

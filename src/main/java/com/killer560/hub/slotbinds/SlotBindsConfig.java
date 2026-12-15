@@ -198,6 +198,9 @@ public final class SlotBindsConfig {
 
     public int getOverlayColor() { return overlayColor; }
 
+    /** As drawn: the untouched default follows the menu theme, a picked color stays. */
+    public int drawnOverlayColor() { return com.killer560.hub.gui.ThemeAccent.orDefault(overlayColor, 0xFFFFAA00); }
+
     public void setOverlayColor(int argb) { this.overlayColor = argb; }
 
     public static boolean isHotbar(int slot) { return slot >= 36 && slot < 45; }

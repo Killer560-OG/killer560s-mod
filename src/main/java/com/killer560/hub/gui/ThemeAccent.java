@@ -26,6 +26,17 @@ public final class ThemeAccent {
         return p == null ? amber : keepAlpha(amber, p.accent());
     }
 
+    /** A color the player can pick, as drawn: still on its default {@code def} it is the theme's accent
+     *  ({@code amber} on Amber); a picked color stays. */
+    public static int orDefault(int color, int def, int amber) {
+        return color == def ? accent(amber) : color;
+    }
+
+    /** {@link #orDefault(int, int, int)} for a default that is amber already. */
+    public static int orDefault(int color, int amberDef) {
+        return orDefault(color, amberDef, amberDef);
+    }
+
     /** The theme's bright accent (amber 0xFFA040 / 0xFFAA00: titles, headers, hovered outlines). */
     public static int light(int amber) {
         OverlayPalette p = themed();

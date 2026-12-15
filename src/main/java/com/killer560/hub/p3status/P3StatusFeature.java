@@ -225,9 +225,13 @@ public final class P3StatusFeature {
     }
 
     private static void bigTitle(String text) {
-        Minecraft client = Minecraft.getInstance();
-        McCompat.setTimes(client, 5, 30, 10);
-        McCompat.setTitle(client, Component.literal(text));
+        // The I4 Solved popup for this same line stays up instead of "Device Done".
+        if (!com.killer560.hub.util.Alerts.priorityTitleUp()) {
+            Minecraft client = Minecraft.getInstance();
+            McCompat.setTimes(client, 5, 30, 10);
+            McCompat.setTitle(client, Component.literal(text));
+            com.killer560.hub.util.Alerts.titleShown(35);
+        }
         bigTitleAtMs = System.currentTimeMillis();
         lastBigTitle = ChatObserver.strip(text);
         LOGGER.info("[P3Status] title: {}", lastBigTitle);

@@ -28,8 +28,8 @@ import java.util.regex.Pattern;
 public final class LoadoutHighlight {
 
     // A strong fill, and a 2 px border on the slot's edge (x-1..x+17), outside the 16 px the item icon covers.
-    private static final int FILL = 0xB055FF55;
-    private static final int BORDER = 0xFF55FF55;
+    private static final int FILL = 0xB0FFAA00;
+    private static final int BORDER = 0xFFFFAA00;
     /** Hypixel's line; anchored with a bounded number, so "[VIP] Bob: You equipped Loadout 3!" never matches. */
     private static final Pattern EQUIPPED = Pattern.compile("^You equipped Loadout (\\d{1,2})!$");
     /** A renamed loadout's line: "You equipped Dwarven Coms!" (anchored and bounded like the numbered one). */
@@ -173,8 +173,8 @@ public final class LoadoutHighlight {
         if (s >= 0 && slot.index == s && SlotHighlights.claim(SlotHighlights.Layer.LOADOUT, slot)) {
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.fill(FILL));
-            int border = com.killer560.hub.util.HighlightPulse.edge(BORDER);
+            graphics.fill(x, y, x + 16, y + 16, SlotHighlights.drew(SlotHighlights.Layer.LOADOUT, com.killer560.hub.gui.ThemeAccent.accent(FILL)));
+            int border = com.killer560.hub.gui.ThemeAccent.accent(BORDER);
             graphics.fill(x - 1, y - 1, x + 17, y + 1, border);
             graphics.fill(x - 1, y + 15, x + 17, y + 17, border);
             graphics.fill(x - 1, y + 1, x + 1, y + 15, border);

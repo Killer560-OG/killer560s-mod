@@ -85,7 +85,7 @@ public final class I4SensorsConfig {
     public static final int DEFAULT_HIT_COLOR = 0xFFFF8000;
     private int solverHitColor = DEFAULT_HIT_COLOR;
     private boolean solverShowPredictions = false;
-    private boolean solvedPopup = false;
+    private boolean solvedPopup = true;
     private boolean solvedPopupBersOnly = false;
     private boolean autoI4Enabled = false;
     // Same Rotate / No Rotate split as Simon Says: Rotate turns the
@@ -149,7 +149,8 @@ public final class I4SensorsConfig {
         }
         cfg.solverHitColor = ConfigJson.getInt(obj, "solverHitColor", DEFAULT_HIT_COLOR);
         cfg.solverShowPredictions = ConfigJson.getBool(obj, "solverShowPredictions", false);
-        cfg.solvedPopup = ConfigJson.getBool(obj, "solvedPopup", false);
+        // A file from when the popup defaulted off holds that default, not a choice: on once, then the player's own.
+        cfg.solvedPopup = !obj.has("solvedPopupOn1215") || ConfigJson.getBool(obj, "solvedPopup", true);
         cfg.solvedPopupBersOnly = ConfigJson.getBool(obj, "solvedPopupBersOnly", false);
         cfg.autoI4Enabled = ConfigJson.getBool(obj, "autoI4Enabled", false);
         cfg.autoI4Rotate = ConfigJson.getBool(obj, "autoI4Rotate", true);
@@ -186,6 +187,7 @@ public final class I4SensorsConfig {
         obj.addProperty("solverHitColor", solverHitColor);
         obj.addProperty("solverShowPredictions", solverShowPredictions);
         obj.addProperty("solvedPopup", solvedPopup);
+        obj.addProperty("solvedPopupOn1215", true);
         obj.addProperty("solvedPopupBersOnly", solvedPopupBersOnly);
         obj.addProperty("autoI4Enabled", autoI4Enabled);
         obj.addProperty("autoI4Rotate", autoI4Rotate);

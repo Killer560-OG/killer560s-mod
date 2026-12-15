@@ -44,7 +44,7 @@ public final class I4SensorsFeature {
     /** Storm's death line to Goldor's (P3's start): 64 server ticks, shared with Tick Timers' Goldor "Start:". */
     static final long STORM_TO_GOLDOR_MS = com.killer560.hub.ticktimers.TickTimersFeature.GOLDOR_START_TICKS * 50L;
 
-    private static final Pattern DEVICE_DONE = Pattern.compile("^([A-Za-z0-9_]{1,16}) completed a device! \\(\\d/\\d\\)(?:\\s.*)?$");
+    private static final Pattern DEVICE_DONE = Pattern.compile("^([A-Za-z0-9_]{1,16}) completed a device! \\((\\d)/(\\d)\\)(?:\\s.*)?$");
     private static int solvedPopups;
     private static boolean near = false;
 
@@ -61,6 +61,7 @@ public final class I4SensorsFeature {
     public static void register() {
         // Fabric's CHAT/GAME events never fire for a line another mod cancels via ALLOW_GAME and re-adds to
         // ChatComponent (Terminal Splits does this to "completed a device!"); ChatObserver sees both paths.
+        com.killer560.hub.leveraura.P3SectionTracker.register();
         ChatObserver.subscribe(message -> onChatMessage(message, false));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("I4SensorsFeature", client -> tick()));
     }
@@ -88,7 +89,8 @@ public final class I4SensorsFeature {
 
     /**
      * A "name completed a device!" line from a player standing on the i4 pad is the i4 device (the other devices are
-     * elsewhere): the Solver stops marking it and the "I4 Solved Popup" shows.
+     * elsewhere): the Solver stops marking it and the "I4 Solved Popup" shows. A finisher too far away to be loaded
+     * counts in section 4, whose only device is i4.
      */
     public static void onDeviceLine(Minecraft client, String plain) {
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
@@ -99,19 +101,23 @@ public final class I4SensorsFeature {
         if (!m.matches()) {
             return;
         }
+        int section = com.killer560.hub.leveraura.P3SectionTracker.section();
+        // The tracker may already have moved on to 5 when this line finished section 4.
+        boolean i4 = section == 4 || section == 5 && m.group(2).equals(m.group(3));
         for (net.minecraft.world.entity.player.Player p : client.level.players()) {
             if (p.getGameProfile().name().equals(m.group(1))) {
-                if (!isOnDevice(p.position())) {
-                    return;
-                }
-                I4SolverFeature.completed();
-                if (cfg.isSolvedPopup() && (!cfg.isSolvedPopupBersOnly()
-                        || com.killer560.hub.leapmenu.PartyTracker.selfClass() == com.killer560.hub.dungeonclass.DungeonClass.BERSERKER)) {
-                    solvedPopups++;
-                    com.killer560.hub.util.Alerts.showTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
-                }
-                return;
+                i4 = isOnDevice(p.position());
+                break;
             }
+        }
+        if (!i4) {
+            return;
+        }
+        I4SolverFeature.completed();
+        if (cfg.isSolvedPopup() && (!cfg.isSolvedPopupBersOnly()
+                || com.killer560.hub.leapmenu.PartyTracker.selfClass() == com.killer560.hub.dungeonclass.DungeonClass.BERSERKER)) {
+            solvedPopups++;
+            com.killer560.hub.util.Alerts.showPriorityTitle("§aI4 Solved", "§7" + m.group(1), 0, 30, 5);
         }
     }
 

@@ -200,6 +200,9 @@ public final class PartyFinderOverlayConfig {
 
     public int getJoinableColor() { return joinableColor; }
 
+    /** As drawn: the untouched default follows the menu theme, a picked color stays. */
+    public int drawnJoinableColor() { return com.killer560.hub.gui.ThemeAccent.orDefault(joinableColor, DEFAULT_JOINABLE_COLOR, 0xFFFFAA00); }
+
     public void setJoinableColor(int argb) { this.joinableColor = argb; }
 
     public int getBlockedColor() { return blockedColor; }
