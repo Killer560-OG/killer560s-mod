@@ -107,6 +107,10 @@ public final class I4SensorsConfig {
     private int shotAccuracyPercent = 100;
     // Hand-like aim motion, 0-100: 0 is the exact, still aim.
     private int aimShakePercent = 40;
+    // Auto Stun Goldor: a Last Breath shot from the i4 plate that lands as Goldor spawns. Offset moves the release, in ticks.
+    private boolean stunGoldor = false;
+    public static final int MAX_STUN_OFFSET = 5;
+    private int stunOffsetTicks = 0;
     // Shot delay range in ms picked per i4 start; the Terminator's cooldown swallows shots closer than ~180 ms.
     // Old cpsMin/cpsMax keys convert on load.
     public static final int MIN_DELAY = 67;
@@ -164,6 +168,8 @@ public final class I4SensorsConfig {
         cfg.setMaskOrderIndex(readMaskOrderIndex(obj));
         cfg.setShotAccuracyPercent(ConfigJson.getInt(obj, "shotAccuracyPercent", 100));
         cfg.setAimShakePercent(ConfigJson.getInt(obj, "aimShakePercent", 40));
+        cfg.stunGoldor = ConfigJson.getBool(obj, "stunGoldor", false);
+        cfg.setStunOffsetTicks(ConfigJson.getInt(obj, "stunOffsetTicks", 0));
         cfg.setDelayRange(RateMs.read(obj, "delayMin", "cpsMax", 167), RateMs.read(obj, "delayMax", "cpsMin", 250));
         instance = cfg;
     }
@@ -202,6 +208,8 @@ public final class I4SensorsConfig {
         obj.addProperty("maskOrderVersion", MASK_ORDER_VERSION);
         obj.addProperty("shotAccuracyPercent", shotAccuracyPercent);
         obj.addProperty("aimShakePercent", aimShakePercent);
+        obj.addProperty("stunGoldor", stunGoldor);
+        obj.addProperty("stunOffsetTicks", stunOffsetTicks);
         obj.addProperty("delayMin", delayMin);
         obj.addProperty("delayMax", delayMax);
         ConfigJson.write(CONFIG_PATH, obj);
@@ -237,6 +245,22 @@ public final class I4SensorsConfig {
 
     public void setAimShakePercent(int percent) {
         this.aimShakePercent = Math.max(0, Math.min(100, percent));
+    }
+
+    public boolean isStunGoldor() {
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && stunGoldor;
+    }
+
+    public void setStunGoldor(boolean on) {
+        this.stunGoldor = on;
+    }
+
+    public int getStunOffsetTicks() {
+        return stunOffsetTicks;
+    }
+
+    public void setStunOffsetTicks(int ticks) {
+        this.stunOffsetTicks = Math.max(-MAX_STUN_OFFSET, Math.min(MAX_STUN_OFFSET, ticks));
     }
 
     public boolean isSolverEnabled() {

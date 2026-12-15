@@ -200,6 +200,9 @@ public final class ActionGate {
         /** Storm Bow (cheat build, stormm5-1111): the Last Breath release at its charge tick, then the Terminator swap. */
         STORM_BOW(Kind.WORLD, "stormbow"),
         STORM_BOW_HOTBAR(Kind.HOTBAR, "stormbow"),
+        /** Auto Stun Goldor (cheat build): the Last Breath draw and release from the i4 plate, and its swaps. */
+        AUTO_I4_STUN(Kind.WORLD, "autoi4stun"),
+        AUTO_I4_STUN_HOTBAR(Kind.HOTBAR, "autoi4stun"),
         /** Auto M5 (cheat build, stormm5-1111): the Ragnarock cast with its swaps, and the hits on the real Livid. */
         M5_HOTBAR(Kind.HOTBAR, "m5"),
         M5_WORLD(Kind.WORLD, "m5"),

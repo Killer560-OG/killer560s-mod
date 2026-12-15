@@ -11,7 +11,7 @@ import java.util.List;
 
 /** Auto i4 - the cheat half of Sharp Shooter (i4), split out of {@link I4SensorsTab} on 2026-12-02 (killer560:
  *  "split the I4 solver and the auto I4 cheat related things into two different tabs"): Auto i4 (Mode, Weapon,
- *  Rotation Time, Predictions, Prefire Lead, Auto Swap To Bow, Terror Aim, Delay, Shot Accuracy, Aim Shake, Auto Mask + Order)
+ *  Rotation Time, Predictions, Prefire Lead, Auto Swap To Bow, Terror Aim, Delay, Shot Accuracy, Aim Shake, Auto Mask + Order, Auto Stun Goldor + Stun Release Offset)
  *  and I4 Leap. Cheat build only; same config files and keys as before the split. See
  *  {@link com.killer560.hub.i4sensors.AutoI4Feature}. */
 public class AutoI4Tab extends BaseTab {
@@ -161,6 +161,27 @@ public class AutoI4Tab extends BaseTab {
                         }).bounds(col2bX, y, col2W, 18).build());
             }
             y += 22;
+
+            widgets.add(onOffButton("Auto Stun Goldor", cfg::isStunGoldor, cfg::setStunGoldor, cfg::save, requestRebuild,
+                    contentX, y, contentWidth, 18));
+            y += 22;
+            if (cfg.isStunGoldor()) {
+                int max = I4SensorsConfig.MAX_STUN_OFFSET;
+                widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, Component.literal(stunOffsetLabel(cfg)),
+                        (cfg.getStunOffsetTicks() + max) / (2.0 * max)) {
+                    @Override
+                    protected void updateMessage() {
+                        setMessage(Component.literal(stunOffsetLabel(cfg)));
+                    }
+
+                    @Override
+                    protected void applyValue() {
+                        cfg.setStunOffsetTicks((int) Math.round(this.value * 2 * max) - max);
+                        saveOnRelease(() -> cfg.save());
+                    }
+                });
+                y += 22;
+            }
         }
 
         // i4 Leap Out (2026-09-15): its own section, independent of the general auto leaps (the reference AutoLeap port).
@@ -172,6 +193,11 @@ public class AutoI4Tab extends BaseTab {
 
     private static String accuracyLabel(I4SensorsConfig cfg) {
         return "Shot Accuracy: " + cfg.getShotAccuracyPercent() + "%";
+    }
+
+    private static String stunOffsetLabel(I4SensorsConfig cfg) {
+        int t = cfg.getStunOffsetTicks();
+        return "Stun Release Offset: " + (t > 0 ? "+" : "") + t + " ticks";
     }
 
     private static String shakeLabel(I4SensorsConfig cfg) {

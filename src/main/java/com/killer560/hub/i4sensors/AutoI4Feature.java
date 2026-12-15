@@ -1,5 +1,6 @@
 package com.killer560.hub.i4sensors;
 
+import com.killer560.hub.islands.Islands;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.i4sensors.I4SensorsConfig.Weapon;
 import com.killer560.hub.util.ChatObserver;
@@ -60,6 +61,7 @@ public final class AutoI4Feature {
     private static final Pattern DEVICE_DONE = Pattern.compile("^(\\w{3,16}) completed a device! \\(\\d/\\d\\)");
     private static final AABB STAND_BOX = new AABB(56, 118, 40, 76, 140, 58);
     private static final String NOT_HOLDING_BOW = "not holding a bow";
+    private static final String STUNNING = "stunning Goldor";
     private static final long RESHOOT_AFTER_MS = 1000L;
     private static final float ALREADY_AIMED_TOLERANCE_DEG = 1f;
     // A shot ends when the client SEES its arrow leave along the aim, because Hypixel drops a use that lands inside the
@@ -184,10 +186,12 @@ public final class AutoI4Feature {
     public static void register() {
         I4SolverFeature.register();
         I4AutoMask.register();
+        GoldorStun.register();
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature", client -> tick()));
         // Shots go out at the start of the tick after tick() planned them (a use sent from a frame follows the movement packet: GrimAC Post).
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature.fire", client -> {
-            if (!com.killer560.hub.macrostop.MacroStop.automationHeld()) {
+            // The release is never held back (automation hold included), and no new use goes out ahead of it.
+            if (!releaseShot(client) && !com.killer560.hub.macrostop.MacroStop.automationHeld()) {
                 fire();
             }
         }));
@@ -240,7 +244,7 @@ public final class AutoI4Feature {
             gate = gateReason(client, cfg, player);
         }
         boolean running = gate.isEmpty();
-        boolean pauseOnly = !running && (NOT_HOLDING_BOW.equals(gate) || gate.equals("a screen is open"));
+        boolean pauseOnly = !running && (NOT_HOLDING_BOW.equals(gate) || STUNNING.equals(gate) || gate.equals("a screen is open"));
         if (!running && !pauseOnly) {
             if (wasRunning) {
                 // Left the device, leapt, disconnected, or turned it off - the next attempt starts clean.
@@ -311,6 +315,9 @@ public final class AutoI4Feature {
         }
         if (!I4SensorsFeature.isOnDevice(player.position())) {
             return "not on device";
+        }
+        if (GoldorStun.busy()) {
+            return STUNNING;
         }
         if (!player.getMainHandItem().is(Items.BOW)) {
             return NOT_HOLDING_BOW; // constant: avoids rebuilding the held stack's name every tick
@@ -675,7 +682,7 @@ public final class AutoI4Feature {
     private static void frame() {
         Minecraft client = Minecraft.getInstance();
         Shot shot = currentShot;
-        if (!wasRunning || completed || client.player == null || !I4SensorsConfig.getInstance().isAutoI4Rotate()) {
+        if (!wasRunning || completed || client.player == null || !I4SensorsConfig.getInstance().isAutoI4Rotate() || GoldorStun.busy()) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -714,7 +721,7 @@ public final class AutoI4Feature {
         I4SensorsConfig cfg = I4SensorsConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         TURN.tick(client.player); // first: gives back a body turned for a No Rotate shot
-        if (!wasRunning || completed || client.player == null || client.gameMode == null) {
+        if (!wasRunning || completed || client.player == null || client.gameMode == null || GoldorStun.busy()) {
             return;
         }
         LocalPlayer player = client.player;
@@ -759,14 +766,37 @@ public final class AutoI4Feature {
                 // A block click unpaired on the server gets vanilla's block half first (util/RightClick).
                 com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
                 markAimed(client, shot);
-                client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+                use(client, player);
                 onFired(shot);
             }
             // The shot stays current (No Rotate marked it in fireNoRotate): the next one starts above, once its arrow is out.
         } else if (cfg.isAutoI4Rotate()) {
             // Mid-turn (or nothing to aim at yet): a plain click wherever the camera is pointing.
             com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
-            client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+            use(client, player);
+        }
+    }
+
+    private static boolean shotHeld;
+
+    /** Gives the use key back after a shot's tick, so vanilla releases the bow later in this one; true when it did. */
+    private static boolean releaseShot(Minecraft client) {
+        if (!shotHeld) {
+            return false;
+        }
+        shotHeld = false;
+        client.options.keyUse.setDown(Islands.physical(client, client.options.keyUse));
+        TURN.tick(client.player);
+        return true;
+    }
+
+    /** A shot's use. A bow starts drawing, and vanilla would release it in this same tick (experimental GrimAC
+     *  PacketOrderI), so the use key is held until the next tick, as a real click does. */
+    private static void use(Minecraft client, LocalPlayer player) {
+        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        if (player.isUsingItem()) {
+            client.options.keyUse.setDown(true);
+            shotHeld = true;
         }
     }
 
@@ -786,7 +816,7 @@ public final class AutoI4Feature {
         }
         com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[AutoI4] Shot");
         markAimed(client, shot);
-        client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
+        use(client, player);
         onFired(shot);
         return true;
     }

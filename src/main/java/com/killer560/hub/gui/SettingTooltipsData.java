@@ -1514,6 +1514,8 @@ final class SettingTooltipsData {
         d.put("auto i4/predictions", "Also fires at the likely next target so the arrow is already in flight (cheat build only).");
         d.put("auto i4/delay", "Auto i4 time between shots, a fresh value between the two ends each session, 67-1000 ms (cheat build only).");
         d.put("auto i4/aim shake", "How much the aim moves like a hand: a varied spot inside each target and, in Rotate, turns of varied speed that swing past and settle and a small sway between shots; every shot still lands on its target. 0% is the exact, still aim (cheat build only).");
+        d.put("auto i4/auto stun goldor", "Berserk at i4: draws a Last Breath from the i4 plate and releases it so the arrow reaches Goldor as he spawns at the start of P3, timed from Storm's death line and your ping, then swaps back to your bow. Needs a Last Breath in the hotbar; Auto i4 waits while it shoots (cheat build only).");
+        d.put("auto i4/stun release offset", "Moves the Auto Stun Goldor release earlier (minus) or later (plus), in ticks, if the arrow arrives before or after Goldor on your connection. 0 is the computed tick.");
         d.put("auto i4/shot accuracy", "Chance that each Auto i4 shot is aimed correctly, 0-100% (cheat build only).");
         d.put("auto i4/order", "Which mask Auto Mask tries after Phoenix.");
         d.put("auto i4/auto", "Leaps to the i4 target as soon as the device is completed (cheat build only).");

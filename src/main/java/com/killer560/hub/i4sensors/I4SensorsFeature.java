@@ -160,6 +160,11 @@ public final class I4SensorsFeature {
         return goldorLineClientTick >= 0 ? true : (clientTick - stormDeathClientTick) * 50L >= STORM_TO_GOLDOR_MS - leadMs;
     }
 
+    /** Client ticks since Storm's death line, or -1 with none in this world. */
+    static int ticksSinceStormDeath() {
+        return stormDeathClientTick < 0 ? -1 : clientTick - stormDeathClientTick;
+    }
+
     /** Wall-clock ms of the last Storm death line (0 = none) - changes when a new timeline starts. */
     static long stormDeathAtMs() {
         return stormDeathAtMs;

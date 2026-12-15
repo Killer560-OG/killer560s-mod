@@ -2181,6 +2181,9 @@ public final class BossFight {
         } else if (storm != null && target == storm.wither) {
             hitStorm();
         } else if (goldor != null && target == goldor.wither) {
+            if (!goldorFlying) {
+                LOGGER.info("[BossSim] Goldor hit at P3 t {}", t);
+            }
             hitGoldor();
         } else if (necron != null && target == necron.wither) {
             hitNecron();
