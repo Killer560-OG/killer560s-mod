@@ -10,6 +10,7 @@ import com.killer560.hub.auction.BazaarProduct;
 import com.killer560.hub.auction.BoosterCookie;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.TabStrip;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.ServerCommands;
@@ -40,12 +41,12 @@ import java.util.regex.Pattern;
 /**
  * The Bazaar screen: one layout for browsing and for Hypixel's real menus.
  * <pre>
- *  ┌ Bazaar  ‹ Back   Farming › Wheat &amp; Seeds › Wheat                    2,201 products · 1m ago [Hypixel menu] ┐
- *  │ [Farming] [Mining] [Combat] [Woods &amp; Fishes] [Oddities]                          [ Search products...   ] │
+ *  ┌ Bazaar  ‹ Back   Farming › Wheat &amp; Seeds › Wheat               [ Search products...   ] [Hypixel menu] ┐
+ *  │ / Farming  \/ Mining  \/ Combat  \/ Woods &amp; Fishes \/ Oddities \  (folder tabs, the full width)          │
  *  │ Recent        │ content: the product list (API), a product with its four trade buttons, a step of an order,   │
  *  │  Wheat        │          Manage Orders ...                                                                    │
  *  │  Enchanted... │                                                                                               │
- *  │ [Sell Inventory Now] [Sell Sacks Now] [Manage Orders]                              Hold Left Alt: Hypixel's menu │
+ *  │      [   Sell Inventory Now   ]      [   Sell Sacks Now   ]      [   Manage Orders   ]                        │
  *  └──────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
  * </pre>
  * Browsing (tabs, search, groups, prices, volumes, margins) is drawn from the public Bazaar API and needs no menu. A
@@ -401,7 +402,7 @@ public final class BazaarView {
     }
 
     private static void drawHeader(int x, int y, int w, BazaarReskin.State cp, Mode shown) {
-        region("header", x, y - 1, w, 13);
+        region("header", x, y - 1, w, 14);
         String brand = "§lBazaar";
         text("header", brand, x, y + 2, t.accentBright());
         int bx = x + font.width(brand) + 8;
@@ -423,14 +424,14 @@ public final class BazaarView {
         int labelMax = Math.max(30, Math.min(100, w / 3 / Math.max(1, backs.size()) - 14));
         for (BazaarPages.Item goBack : backs) {
             String label = fit(goBack != null ? backLabel(goBack) : "‹ Back", labelMax);
-            int bw = font.width(label) + 10;
-            boolean hover = in(bx, y, bw, 12);
-            control(bx, y, bw, 12, hover, false);
-            text("header", label, bx + 5, y + 2, hover ? t.accentBright() : t.text());
+            int bw = font.width(label) + 12;
+            boolean hover = in(bx, y - 1, bw, 14);
+            control(bx, y - 1, bw, 14, hover, false);
+            text("header", label, bx + 6, y + 2, hover ? t.accentBright() : t.text());
             if (goBack != null) {
-                slotHot("back", bx, y, bw, 12, goBack, cp.stackAt(goBack.slot()));
+                slotHot("back", bx, y - 1, bw, 14, goBack, cp.stackAt(goBack.slot()));
             } else {
-                actionHot("back", bx, y, bw, 12, "Back", () -> {
+                actionHot("back", bx, y - 1, bw, 14, "Back", () -> {
                     mode = Mode.BROWSE;
                     listScroll = 0;
                 });
@@ -442,46 +443,30 @@ public final class BazaarView {
         int right = x + w;
         if (cp != null) {
             String label = "Hypixel menu";
-            int bw = font.width(label) + 10;
+            int bw = font.width(label) + 12;
             int bxr = right - bw;
-            boolean hover = in(bxr, y, bw, 12);
-            control(bxr, y, bw, 12, hover, false);
-            text("header", label, bxr + 5, y + 2, hover ? t.accentBright() : t.dim());
+            boolean hover = in(bxr, y - 1, bw, 14);
+            control(bxr, y - 1, bw, 14, hover, false);
+            text("header", label, bxr + 6, y + 2, hover ? t.accentBright() : t.dim());
             BazaarReskin.State host = cp;
-            actionHot("hypixel-menu", bxr, y, bw, 12, label, () -> BazaarReskin.showHypixelMenu(host));
-            right = bxr - 8;
+            actionHot("hypixel-menu", bxr, y - 1, bw, 14, label, () -> BazaarReskin.showHypixelMenu(host));
+            String hint = vanillaHint();
+            if (hover && !hint.isEmpty()) {
+                hoveredLines = List.of(Component.literal(label), Component.literal("§7" + hint));
+            }
+            right = bxr - 6;
         }
-        String info = !status.isEmpty() ? status : infoLine();
-        int infoColor = !status.isEmpty() ? t.accentBright() : t.faint();
-        String crumb = breadcrumb(cp, shown);
-        int crumbW = font.width(crumb);
-        int infoMax = Math.max(0, right - bx - Math.min(crumbW, 120) - 12);
-        String infoFit = fit(info, infoMax);
-        int infoW = font.width(infoFit);
-        if (infoW > 0) {
-            text("header", infoFit, right - infoW, y + 2, infoColor);
-        }
-        text("header", fit(crumb, right - infoW - 10 - bx), bx, y + 2, t.text());
-    }
-
-    private static int productsLabelN = -1;
-    private static String productsLabel = "";
-
-    private static String infoLine() {
-        int n = BazaarApi.getProducts().size();
-        if (n == 0) {
-            return BazaarApi.isRefreshing() ? "Fetching prices..." : "No price data yet";
-        }
-        if (n != productsLabelN) { // drawn every frame: formatted once per count
-            productsLabelN = n;
-            productsLabel = String.format(Locale.US, "%,d products", n);
-        }
-        String base = productsLabel;
-        if (BazaarApi.isRefreshing()) {
-            return base + " · refreshing...";
-        }
-        long fetched = BazaarApi.getLastFetchedMs();
-        return fetched == 0 ? base : base + " · " + BazaarFormat.ago(fetched);
+        searchW = Math.max(80, Math.min(180, w * 28 / 100));
+        searchH = 14;
+        searchX = right - searchW;
+        searchY = y - 1;
+        drawSearch();
+        right = searchX - 8;
+        // A message he caused (or the running flipper) takes the breadcrumb's place while it lasts.
+        boolean flipping = Activities.isRunning("bazaarflip");
+        String line = !status.isEmpty() ? status : flipping ? "Bazaar Flipper running - Escape stops it" : breadcrumb(cp, shown);
+        int color = !status.isEmpty() || flipping ? t.accentBright() : t.text();
+        text("header", fit(line, right - bx), bx, y + 2, color);
     }
 
     private static String breadcrumb(BazaarReskin.State cp, Mode shown) {
@@ -512,64 +497,50 @@ public final class BazaarView {
         });
     }
 
+    /** The category tabs: folder tabs spread across the whole width, the chosen one open into the list under it. */
     private static void drawTabs(int x, int y, int w, int h, Mode shown) {
         region("tabs", x, y, w, h);
-        searchW = Math.max(80, Math.min(190, w * 30 / 100));
-        searchH = h;
-        searchX = x + w - searchW;
-        searchY = y;
-        int avail = searchX - 6 - x;
         int gap = 3;
-        int[] widths = new int[CATEGORIES.size()];
-        int total = gap * (CATEGORIES.size() - 1);
-        boolean icons = true;
-        for (int i = 0; i < CATEGORIES.size(); i++) {
-            widths[i] = 20 + font.width(CATEGORIES.get(i)) + 8;
-            total += widths[i];
+        int[] widths = TabStrip.widths(w, CATEGORIES.size(), gap);
+        int widest = 0;
+        for (String cat : CATEGORIES) {
+            widest = Math.max(widest, font.width(cat));
         }
-        if (total > avail) {
-            icons = false;
-            total = gap * (CATEGORIES.size() - 1);
-            for (int i = 0; i < CATEGORIES.size(); i++) {
-                widths[i] = font.width(CATEGORIES.get(i)) + 10;
-                total += widths[i];
-            }
-        }
-        if (total > avail) {
-            int each = (avail - gap * (CATEGORIES.size() - 1)) / CATEGORIES.size();
-            java.util.Arrays.fill(widths, Math.max(12, each));
-        }
+        int tw0 = widths.length == 0 ? 0 : widths[widths.length - 1];
+        boolean icons = tw0 >= widest + 34;
         boolean active = shown == Mode.BROWSE && query.isBlank();
+        TabStrip.Colors colors = new TabStrip.Colors(t.control(), t.controlHover(), t.border(),
+                active ? t.accent() : t.border(), active ? t.accent() : t.border());
+        int selX = 0;
+        int selW = 0;
         int tx = x;
         for (int i = 0; i < CATEGORIES.size(); i++) {
             String cat = CATEGORIES.get(i);
             int tw = widths[i];
             boolean sel = cat.equals(tab);
             boolean hover = in(tx, y, tw, h);
-            if (t.bevel()) {
-                control(tx, y, tw, h, hover, sel);
-                if (sel && active) {
-                    g.fill(tx + 2, y + h - 3, tx + tw - 2, y + h - 2, t.accent());
-                }
-            } else {
-                int bg = sel ? (active ? t.selectedBg() : t.controlHover()) : hover ? t.controlHover() : t.control();
-                g.fill(tx, y, tx + tw, y + h, bg);
-                g.outline(tx, y, tw, h, sel && active ? t.accent() : hover ? t.accent() : t.border());
-                if (sel && active) {
-                    g.fill(tx + 1, y + h - 2, tx + tw - 1, y + h - 1, t.accent());
-                }
+            TabStrip.tab(g, tx, y, tw, h, sel, hover, colors);
+            if (sel) {
+                selX = tx;
+                selW = tw;
             }
-            int lx = tx + 5;
+            String label = fit(cat, tw - 8 - (icons ? 16 : 0));
+            int lw = font.width(label) + (icons ? 16 : 0);
+            int lx = tx + (tw - lw) / 2;
+            int ly = y + (sel ? 6 : 7);
             if (icons) {
-                g.item(categoryIcon(cat), tx + 2, y + 1);
-                lx = tx + 20;
+                g.pose().pushMatrix();
+                g.pose().translate(lx, ly - 2);
+                g.pose().scale(0.75f, 0.75f);
+                g.item(categoryIcon(cat), 0, 0);
+                g.pose().popMatrix();
+                lx += 16;
             }
-            String label = fit(cat, tx + tw - 4 - lx);
-            text("tabs", label, lx, y + 5, sel ? t.accentBright() : t.text());
+            text("tabs", label, lx, ly, sel ? t.accentBright() : hover ? t.text() : t.dim());
             actionHot("tab:" + cat, tx, y, tw, h, cat, () -> selectTab(cat));
             tx += tw + gap;
         }
-        drawSearch();
+        TabStrip.baseline(g, lastPanelX + 4, lastPanelX + lastPanelW - 4, y + h, selX, selW, t.bevel(), t.border());
     }
 
     private static void selectTab(String cat) {
@@ -601,16 +572,16 @@ public final class BazaarView {
         int tx = searchX + 5;
         int room = searchW - 10;
         if (query.isEmpty() && !searchFocused) {
-            g.text(font, fit("Search products...", room), tx, searchY + 5, t.faint(), false);
+            g.text(font, fit("Search products...", room), tx, searchY + (searchH - 7) / 2, t.faint(), false);
         } else {
             String shownText = query;
             while (font.width(shownText) > room - 4 && !shownText.isEmpty()) {
                 shownText = shownText.substring(1); // keep the end (the caret) in view
             }
-            g.text(font, shownText, tx, searchY + 5, t.text(), false);
+            g.text(font, shownText, tx, searchY + (searchH - 7) / 2, t.text(), false);
             if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) {
                 int cx = tx + font.width(shownText) + 1;
-                g.fill(cx, searchY + 4, cx + 1, searchY + 13, t.text());
+                g.fill(cx, searchY + 2, cx + 1, searchY + searchH - 2, t.text());
             }
         }
         actionHot("search", searchX, searchY, searchW, searchH, "Search", () -> focusSearch(true));
@@ -795,11 +766,11 @@ public final class BazaarView {
 
     private static void drawBottom(int x, int y, int w, int h, BazaarReskin.State cp) {
         region("bottom", x, y, w, h);
-        int gap = 4;
-        int bw = Math.min(150, (w - 2 * gap) / 3);
+        int gap = 6;
+        int bw = (w - gap * (BOTTOM.size() - 1)) / BOTTOM.size();
         boolean live = cp != null && cp.page != null;
         boolean narrow = bw < 24 + font.width("Sell Inventory Now");
-        int bx = x;
+        int bx = x + (w - bw * BOTTOM.size() - gap * (BOTTOM.size() - 1)) / 2;
         for (String name : BOTTOM) {
             BazaarPages.Item item = live ? anyItem(cp.page, name) : null;
             boolean canCommand = cp == null || cookie() == BoosterCookie.State.ACTIVE;
@@ -811,10 +782,10 @@ public final class BazaarView {
                 case "Sell Sacks Now" -> Items.CAULDRON;
                 default -> Items.BOOK;
             });
-            g.item(icon, bx + 2, y + 2);
-            String label = narrow ? fit(name.replace(" Now", ""), bw - 24) : name;
-            text("bottom", fit(label, bw - 24), bx + 20, y + 6, !available ? t.faint()
-                    : hover ? t.accentBright() : t.text());
+            String label = fit(narrow ? name.replace(" Now", "") : name, bw - 26);
+            int lx = bx + (bw - 18 - font.width(label)) / 2;
+            g.item(icon, lx, y + 2);
+            text("bottom", label, lx + 18, y + 6, !available ? t.faint() : hover ? t.accentBright() : t.text());
             if (item != null) {
                 slotHot("bottom:" + name, bx, y, bw, h, item, icon);
                 if (hover) {
@@ -829,13 +800,6 @@ public final class BazaarView {
                 }
             }
             bx += bw + gap;
-        }
-        // While the cheat build's Bazaar flipper drives the real menu under this view, say so where the hint goes.
-        boolean flipping = Activities.isRunning("bazaarflip");
-        String hint = flipping ? "Bazaar Flipper running - Escape stops it" : cp != null ? vanillaHint() : "";
-        int hw = font.width(hint);
-        if (!hint.isEmpty() && x + w - hw > bx + 6) {
-            text("bottom", hint, x + w - hw, y + 6, flipping ? t.accent() : t.faint());
         }
     }
 
@@ -1017,6 +981,7 @@ public final class BazaarView {
             }
         }
         int slot = text + gap;
+        numMax = text;
         boolean margin = shown >= 3;
         boolean vol = shown >= 4;
         int volR = right;
@@ -1875,9 +1840,14 @@ public final class BazaarView {
         }
     }
 
+    /** A number right-aligned in its column, cut to the column so it can never run into the next. */
     private static void rightText(boolean record, String region, String s, int right, int y, int color) {
-        maybeText(record, region, s, right - font.width(s), y, color);
+        String v = fit(s, numMax);
+        maybeText(record, region, v, right - font.width(v), y, color);
     }
+
+    /** The widest number a column holds, set by {@link #columns}. */
+    private static int numMax = 60;
 
     private static void text(String region, String s, int x, int y, int color) {
         if (s.isEmpty()) {

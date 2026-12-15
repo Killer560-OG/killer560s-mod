@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
  * The AH Flipper's Main mode (cheat build only, off by default): buys each flip itself.
  *
  * <p>One flip at a time, only while no screen is open and outside a dungeon, so it never takes a menu out from under him:
- * {@code /viewauction <id>}, then "Buy Item Right Now" on Hypixel's "BIN Auction View", then "Confirm" on "Confirm Purchase"
- * (names matches them; the slots are found by name, never by number), and it waits for Hypixel's
+ * {@code /viewauction <id>}, then "Buy Item Right Now" on Hypixel's "BIN Auction View", then the "Confirm Purchase" button on
+ * "Confirm Purchase" (names matches them; the slots are found by name, never by number), and it waits for Hypixel's
  * "You purchased NAME for N coins!". A page it does not know, a missing button or a timeout
  * closes the menu and drops that flip. Every command and click goes through {@link ActionGate} on START_CLIENT_TICK, with a
  * random 250-500 ms between steps. It stops buying after Max Buys Per Session, after three failed buys in a row, and when
@@ -45,7 +45,7 @@ public final class AhFlipMacro {
     public static final String VIEW_TITLE = "BIN Auction View";
     public static final String CONFIRM_TITLE = "Confirm Purchase";
     public static final String BUY_BUTTON = "Buy Item Right Now";
-    public static final String CONFIRM_BUTTON = "Confirm";
+    public static final String CONFIRM_BUTTON = "Confirm Purchase";
     /** "You purchased Travel Scroll to the Dwarven Forge for 450,000 coins!". Anchored; bounded. */
     public static final Pattern PURCHASED_LINE = Pattern.compile("^You purchased (.{1,80}) for ([\\d,]{1,15}) coins!$");
     static final long STEP_TIMEOUT_MS = 5_000L;
@@ -119,8 +119,8 @@ public final class AhFlipMacro {
         Screen screen = McCompat.screen(client);
         switch (step) {
             case IDLE -> start(client, cfg, screen, now);
-            case VIEW -> onPage(client, screen, VIEW_TITLE, BUY_BUTTON, Step.CONFIRM, now);
-            case CONFIRM -> onPage(client, screen, CONFIRM_TITLE, CONFIRM_BUTTON, Step.RESULT, now);
+            case VIEW -> onPage(client, screen, VIEW_TITLE, BUY_BUTTON, BUY_BUTTON, Step.CONFIRM, now);
+            case CONFIRM -> onPage(client, screen, CONFIRM_TITLE, CONFIRM_BUTTON, "Confirm", Step.RESULT, now);
             case RESULT -> awaitResult(client, cfg, now);
         }
     }
@@ -155,8 +155,9 @@ public final class AhFlipMacro {
         LOGGER.info("[AhFlip] Macro: /viewauction {} ({} for {})", id, f.flip().name(), f.flip().price());
     }
 
-    /** On {@code title}, settled: click the slot named {@code button}, then wait for {@code next}. */
-    private static void onPage(Minecraft client, Screen screen, String title, String button, Step next, long now) {
+    /** On {@code title}, settled: click the slot named exactly {@code button} or {@code alt}, then wait for {@code next}. */
+    private static void onPage(Minecraft client, Screen screen, String title, String button, String alt, Step next,
+            long now) {
         if (now - stepSinceMs > STEP_TIMEOUT_MS) {
             fail(client, "\"" + title + "\" never came up");
             return;
@@ -177,7 +178,8 @@ public final class AhFlipMacro {
         }
         Slot target = null;
         for (Slot slot : BazaarFlipMenus.menuSlots(c.getMenu())) {
-            if (button.equals(BazaarFlipMenus.nameOf(slot.getItem()))) {
+            String name = BazaarFlipMenus.nameOf(slot.getItem());
+            if (button.equals(name) || alt.equals(name)) {
                 target = slot;
                 break;
             }

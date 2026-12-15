@@ -152,7 +152,7 @@ public final class AhReskin {
             if (!hiding(state)) {
                 return true;
             }
-            state.scroll = Math.max(0, state.scroll - (int) Math.signum(sy) * 41);
+            onScroll(state, sy);
             return false;
         });
         ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) -> {
@@ -230,7 +230,69 @@ public final class AhReskin {
         if (old == null || old.kind() != st.page.kind()) {
             st.scroll = 0;
         }
+        if (st.page.kind() == AhPages.Kind.BROWSER) {
+            AhFeed.onSettle(st.page, st.stacks);
+        }
         recordRecents(st);
+    }
+
+    /** The wheel. On the browser's list, a scroll down at its end loads the next Hypixel page (one click, see {@link #loadNext}). */
+    private static void onScroll(State st, double sy) {
+        AhPages.Page shown = st.page != null ? st.page : st.carriedPage;
+        if (shown == null || shown.kind() != AhPages.Kind.BROWSER || AhFeed.pages().isEmpty()) {
+            st.scroll = Math.max(0, st.scroll - (int) Math.signum(sy) * 41);
+            return;
+        }
+        int before = AhFeed.scroll;
+        AhFeed.scroll = Math.max(0, Math.min(AhFeed.maxScroll, before - (int) Math.signum(sy) * 41));
+        if (sy < 0 && before >= AhFeed.maxScroll) {
+            loadNext(st);
+        }
+    }
+
+    /** One Next Page click, only on a settled browser page and only once the last page turn was answered; never queued. */
+    private static void loadNext(State st) {
+        if (st.page == null || st.pending || st.page.kind() != AhPages.Kind.BROWSER || AhFeed.turning()) {
+            return;
+        }
+        if (st.page.next() == null) {
+            AhFeed.say("That was the last page");
+            return;
+        }
+        arrowClick(st, st.page.next());
+    }
+
+    /** A press on a listing of a loaded page Hypixel does not have open: one page turn towards it, then it is marked. */
+    private static void goTowards(State st, int target, AhPages.Item listing) {
+        if (st.page == null || st.pending || st.page.kind() != AhPages.Kind.BROWSER || AhFeed.turning()) {
+            AhFeed.say("Wait for the page to load");
+            return;
+        }
+        int dir = Integer.signum(target - AhFeed.live());
+        AhPages.Item arrow = dir < 0 ? st.page.prev() : dir > 0 ? st.page.next() : null;
+        if (arrow == null) {
+            AhFeed.say("Can't reach that page from here");
+            return;
+        }
+        AhFeed.aim(target, listing);
+        if (arrowClick(st, arrow)) {
+            AhFeed.say((dir < 0 ? "Going back" : "Going forward") + " to page " + (target + 1) + "...");
+        }
+    }
+
+    private static boolean arrowClick(State st, AhPages.Item arrow) {
+        int before = st.clicksSent;
+        sendClick(st, new AhUi.Hotspot(0, 0, 0, 0, arrow.slot(), stack(st.stacks, arrow.slot()).copy(), null,
+                arrow.name()), 0, false);
+        return st.clicksSent > before;
+    }
+
+    /** -1 / +1 when {@code slot} is the browser's Previous / Next Page arrow, else 0. */
+    private static int turnOf(AhPages.Page page, int slot) {
+        if (page == null || page.kind() != AhPages.Kind.BROWSER) {
+            return 0;
+        }
+        return page.prev() != null && page.prev().slot() == slot ? -1 : page.next() != null && page.next().slot() == slot ? 1 : 0;
     }
 
     private static List<AhPages.Item> describe(AbstractContainerMenu menu) {
@@ -311,6 +373,10 @@ public final class AhReskin {
                 || !ItemStack.matches(menu.slots.get(h.slot()).getItem(), h.stack())) {
             return;
         }
+        int turn = turnOf(st.page, h.slot());
+        if (turn != 0 && AhFeed.turning()) {
+            return; // the last page turn is not answered yet
+        }
         ContainerInput input = shift ? ContainerInput.QUICK_MOVE : ContainerInput.PICKUP;
         Slot slot = menu.slots.get(h.slot());
         if (com.killer560.hub.itemprotect.ItemProtect.isPlayerInventorySlot(slot)
@@ -319,6 +385,9 @@ public final class AhReskin {
         }
         mc.gameMode.handleContainerInput(menu.containerId, h.slot(), button, input, mc.player);
         st.clicksSent++;
+        if (turn != 0) {
+            AhFeed.turned(turn);
+        }
         st.lastClick = h.slot() + " " + button + " " + input.name() + " " + h.label();
     }
 
@@ -420,16 +489,15 @@ public final class AhReskin {
             AhPages.Item search = page.search();
             ui.toolbar(page.filter(), "Search (Hypixel's sign)", false, null, null,
                     search == null ? -1 : search.slot(), search == null ? ItemStack.EMPTY : stack(stacks, search.slot()).copy(),
-                    buttons, page.heading());
+                    buttons, "");
         } else {
-            String heading = page != null ? page.heading() : st.opening != null ? "Opening auction..." : "Loading...";
             if (page != null && page.kind() == AhPages.Kind.CREATE
                     && com.killer560.hub.ahflip.AhPriceButtons.isCreateBinTitle(page.title())
                     && com.killer560.hub.ahflip.AhFlipConfig.getInstance().isPriceButtonsEnabled()) {
                 priceButtons(buttons, stack(stacks, com.killer560.hub.ahflip.AhPriceCopier.ITEM_SLOT));
             }
             ui.toolbar("", "Search the Auction House", false, b -> AhNav.toBrowser(null, "", true), "search", -1,
-                    ItemStack.EMPTY, buttons, heading);
+                    ItemStack.EMPTY, buttons, "");
         }
 
         ui.recentsRail(q -> AhNav.toBrowser("", q, false), v -> AhNav.toBrowser("", com.killer560.hub.auction.screen.AuctionHouseScreen.viewedQuery(v), false), () -> {
@@ -455,6 +523,8 @@ public final class AhReskin {
         int maxScroll;
         if (page.kind().grid()) {
             maxScroll = drawGrid(st, ui, page, stacks, x, y, cw, bottom);
+        } else if (page.kind() == AhPages.Kind.MAIN) {
+            maxScroll = drawTiles(st, ui, page, stacks, x, y, cw, bottom);
         } else {
             maxScroll = drawCards(st, ui, page, stacks, x, y, cw, bottom);
         }
@@ -479,7 +549,8 @@ public final class AhReskin {
             right.add(new AhUi.Button("Next" + (p[1] > 0 ? " (" + p[0] + "/" + p[1] + ")" : "") + " ›", "›", null, false,
                     page.next().slot(), stack.copy(), null, "next"));
         }
-        String status = page.kind().grid() ? page.listings().size() + (page.listings().size() == 1 ? " listing" : " listings") : "";
+        String status = page.kind() == AhPages.Kind.BROWSER ? feedStatus(page)
+                : page.kind().grid() ? page.listings().size() + (page.listings().size() == 1 ? " listing" : " listings") : "";
         ui.bottomBar(bar, status, right);
     }
 
@@ -535,11 +606,31 @@ public final class AhReskin {
         return new ItemStack(item);
     }
 
-    /** Listing cards for Auctions Browser / Manage Auctions / Your Bids; returns the max scroll. */
+    private record Cell(int page, AhPages.Item item, List<ItemStack> stacks) {
+    }
+
+    /**
+     * Listing cards for Auctions Browser / Manage Auctions / Your Bids, sized so one Hypixel page fills the view; the
+     * browser shows every loaded page ({@link AhFeed}). Returns the max scroll.
+     */
     private static int drawGrid(State st, AhUi ui, AhPages.Page page, List<ItemStack> stacks, int x, int y, int cw,
             int bottom) {
-        List<AhPages.Item> rows = page.listings();
-        if (rows.isEmpty()) {
+        boolean feed = page.kind() == AhPages.Kind.BROWSER && !AhFeed.pages().isEmpty();
+        List<Cell> cells = new ArrayList<>();
+        if (feed) {
+            List<AhFeed.Loaded> loaded = AhFeed.pages();
+            for (int i = 0; i < loaded.size(); i++) {
+                for (AhPages.Item it : loaded.get(i).page().listings()) {
+                    cells.add(new Cell(i, it, loaded.get(i).stacks()));
+                }
+            }
+            AhFeed.touch();
+        } else {
+            for (AhPages.Item it : page.listings()) {
+                cells.add(new Cell(-1, it, stacks));
+            }
+        }
+        if (cells.isEmpty()) {
             String msg = switch (page.kind()) {
                 case MANAGE -> "You have no auctions right now.";
                 case BIDS -> "You have no active bids.";
@@ -550,20 +641,42 @@ public final class AhReskin {
         }
         int[] grid = ui.gridColumns(cw - 6, 150);
         int cols = grid[0], cardW = grid[1], gap = grid[2];
-        int cardH = 36;
-        int total = ((rows.size() + cols - 1) / cols) * (cardH + gap) - gap;
         int top = y + 3;
-        int maxScroll = Math.max(0, total - (bottom - top - 3));
+        int view = bottom - top;
+        int perView = Math.max(1, (24 + cols - 1) / cols);
+        int cardH = Math.max(36, Math.min(64, (view - 3 - gap * (perView - 1)) / perView));
+        int rows = (cells.size() + cols - 1) / cols;
+        int footH = feed ? 18 : 0;
+        int total = rows * (cardH + gap) - gap + footH;
+        int maxScroll = Math.max(0, total - view);
+        int scroll = feed ? AhFeed.scroll : st.scroll;
+        if (feed && AhFeed.scrollToMark) {
+            AhFeed.scrollToMark = false;
+            for (int i = 0; i < cells.size(); i++) {
+                if (cells.get(i).page() == AhFeed.live() && cells.get(i).item().slot() == AhFeed.markSlot) {
+                    scroll = (i / cols) * (cardH + gap) - (view - cardH) / 2;
+                }
+            }
+        }
+        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        if (feed) {
+            AhFeed.scroll = scroll;
+            AhFeed.maxScroll = maxScroll;
+        } else {
+            st.scroll = scroll;
+        }
         ui.beginClip(x, top, cw, bottom);
         try {
-            for (int i = 0; i < rows.size(); i++) {
-                AhPages.Item it = rows.get(i);
+            for (int i = 0; i < cells.size(); i++) {
+                Cell cell = cells.get(i);
+                AhPages.Item it = cell.item();
                 int cx = x + 3 + (i % cols) * (cardW + gap);
-                int cy = top + (i / cols) * (cardH + gap) - st.scroll;
+                int cy = top + (i / cols) * (cardH + gap) - scroll;
                 if (cy + cardH <= top || cy >= bottom) {
                     continue;
                 }
-                ItemStack stack = stack(stacks, it.slot());
+                boolean open = !feed || cell.page() == AhFeed.live();
+                ItemStack stack = stack(cell.stacks(), it.slot());
                 AhLore.Listing l = st.parse(it.lore());
                 String price = l.price() < 0 ? "" : l.isBin() ? AhUi.coins(l.price()) + " coins"
                         : l.priceLabel() + " " + AhUi.coins(l.price());
@@ -593,16 +706,87 @@ public final class AhReskin {
                 if (lb > 0) {
                     extra.add(Component.literal("§8Lowest BIN now: §6" + AhUi.coins(lb)));
                 }
+                if (!open) {
+                    extra.add(Component.literal("§8On page " + (cell.page() + 1) + ": a press turns one page towards it"));
+                }
                 AhMarket.Stats market = AhMarket.stats(id);
                 boolean cheapest = l.isBin() && lb > 0 && l.bin() <= lb && market != null && market.binCount() > 1;
                 int edge = AhUi.tierColor(l.tier(), ui.t.border());
+                int target = cell.page();
                 ui.listingCard(cx, cy, cardW, cardH, stack, stack.getHoverName(), price, ui.t.cardGold(), badge, badgeColor,
-                        String.join(" · ", sub), edge, cheapest, it.slot(), null, String.valueOf(it.slot()), true, extra);
+                        String.join(" · ", sub), edge, cheapest, open ? it.slot() : -1,
+                        open ? null : b -> goTowards(st, target, it),
+                        open ? String.valueOf(it.slot()) : "feed:" + target + ":" + it.slot(), true, extra);
+                if (feed && open && it.slot() == AhFeed.markSlot) {
+                    ui.g.outline(cx - 1, cy - 1, cardW + 2, cardH + 2, ui.t.accentBright());
+                    ui.g.outline(cx, cy, cardW, cardH, ui.t.accentBright());
+                    ui.layout.add("marked " + it.slot());
+                }
+            }
+            if (feed) {
+                int fy = top + rows * (cardH + gap) - scroll + 3;
+                String foot = AhFeed.turnDir() > 0 ? "Loading the next page..."
+                        : lastLoaded().next() != null ? "Scroll down for the next page" : "End of the results";
+                ui.text("content", foot, x + (cw - ui.font.width(foot)) / 2, fy, ui.t.faint());
             }
         } finally {
             ui.endClip();
         }
-        scrollbar(ui, x + cw - 3, top, bottom, total, st.scroll, maxScroll);
+        scrollbar(ui, x + cw - 3, top, bottom, total, scroll, maxScroll);
+        return maxScroll;
+    }
+
+    private static AhPages.Page lastLoaded() {
+        List<AhFeed.Loaded> p = AhFeed.pages();
+        return p.get(p.size() - 1).page();
+    }
+
+    /** The browser's bottom-bar line: a page-turn note while one is fresh, else what is loaded. */
+    private static String feedStatus(AhPages.Page page) {
+        String note = AhFeed.note();
+        if (!note.isEmpty()) {
+            return note;
+        }
+        int n = 0;
+        for (AhFeed.Loaded l : AhFeed.pages()) {
+            n += l.page().listings().size();
+        }
+        if (AhFeed.pages().isEmpty()) {
+            n = page.listings().size();
+        }
+        int pages = Math.max(1, AhFeed.pages().size());
+        int all = Math.max(AhPages.arrowPage(page.next())[1], AhPages.arrowPage(page.prev())[1]);
+        return n + (n == 1 ? " listing" : " listings") + " · " + pages + (pages == 1 ? " page" : " pages") + " loaded"
+                + (all > 0 ? " of " + all : "");
+    }
+
+    /** The Auction House's main menu: one large tile per button, icon and name only (the tooltip has the rest). */
+    private static int drawTiles(State st, AhUi ui, AhPages.Page page, List<ItemStack> stacks, int x, int y, int cw,
+            int bottom) {
+        List<AhPages.Item> actions = page.actions();
+        int pad = 8;
+        int inner = cw - 2 * pad;
+        int gap = 8;
+        int cols = Math.max(1, Math.min(actions.size(), (inner + gap) / (96 + gap)));
+        int rows = (actions.size() + cols - 1) / cols;
+        int tileW = (inner - gap * (cols - 1)) / cols;
+        int room = bottom - y - 2 * pad;
+        int tileH = Math.max(64, Math.min(tileW * 4 / 5, (room - gap * (rows - 1)) / rows));
+        int total = rows * tileH + gap * (rows - 1);
+        int top = y + pad + Math.max(0, (room - total) / 2);
+        int maxScroll = Math.max(0, total - room);
+        st.scroll = Math.max(0, Math.min(st.scroll, maxScroll));
+        ui.beginClip(x, y + 2, cw, bottom);
+        try {
+            for (int i = 0; i < actions.size(); i++) {
+                AhPages.Item it = actions.get(i);
+                int tx = x + pad + (i % cols) * (tileW + gap);
+                int ty = top + (i / cols) * (tileH + gap) - st.scroll;
+                ui.tile(tx, ty, tileW, tileH, stack(stacks, it.slot()), it.slot());
+            }
+        } finally {
+            ui.endClip();
+        }
         return maxScroll;
     }
 
@@ -774,7 +958,17 @@ public final class AhReskin {
         State st = active;
         if (st != null) {
             st.scroll = Math.max(0, px);
+            AhFeed.scroll = Math.max(0, px);
         }
+    }
+
+    /** "pages=N live=L listings=M turning=D mark=S scroll=Y max=Z note=..." of the browser's loaded pages. */
+    public static String feedForTest() {
+        return AhFeed.reportForTest();
+    }
+
+    public static void resetFeedForTest() {
+        AhFeed.resetForTest();
     }
 
     public static float factorForTest() {

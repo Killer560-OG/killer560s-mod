@@ -3,6 +3,7 @@ package com.killer560.hub.auction.ah;
 import com.killer560.hub.auction.AuctionHouseConfig;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
+import com.killer560.hub.gui.TabStrip;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.itembrowser.SkyblockItemEntry;
 import com.killer560.hub.itembrowser.SkyblockItemRepository;
@@ -63,6 +64,7 @@ public final class AhUi {
     public static final int HEADER_H = 16;
     public static final int TOOLBAR_H = 16;
     public static final int BAR_H = 20;
+    public static final int CLEAR_H = 14;
 
     public final GuiGraphicsExtractor g;
     public final Font font;
@@ -120,64 +122,56 @@ public final class AhUi {
     public void frame() {
         layout.add("frame " + w + " " + h);
         g.fill(0, 0, w, h, t.backdrop());
+        // The line under the header is the tabs' baseline, drawn by header().
         if (t.bevel()) {
-            // The menu's beveled panel and a separator under the header.
             ScreenChrome.frameTight(g, panelX, panelY, panelW, panelH);
-            ScreenChrome.separator(g, panelX + 4, panelX + panelW - 4, toolbarY - 3);
         } else {
             g.fill(panelX, panelY, panelX + panelW, panelY + panelH, t.panel());
             g.outline(panelX, panelY, panelW, panelH, t.border());
-            // A thin accent line under the header, the look's one strong stroke.
-            g.fill(panelX + 1, toolbarY - 3, panelX + panelW - 1, toolbarY - 2, t.borderStrong());
         }
         region("panel", panelX, panelY, panelW, panelH);
     }
 
+    /** The tab colors: idle tabs on the raised surface, the selected one open into the panel. */
+    public TabStrip.Colors tabColors() {
+        return new TabStrip.Colors(t.surfaceAlt(), t.hover(), t.border(), t.borderStrong(), t.accent());
+    }
+
     /**
-     * Header: brand, tabs, and the right-hand button. Tabs fall back to icons (label in the tooltip) and then the brand
-     * goes, so nothing ever overlaps at a small size.
+     * Header: brand, folder tabs spread evenly across the middle, and the right-hand button. The tabs stand on the line
+     * under the header and the selected one opens into the page. Narrow: icons only (label in the tooltip), then no brand.
      */
     public void header(List<Tab> tabs, String rightLabel, IntConsumer rightAction, String rightId, boolean busy) {
         int y = headerY;
+        int tabH = toolbarY - 3 - y;
         region("header", panelX + 4, y, panelW - 8, HEADER_H);
         int right = panelX + panelW - 5;
-        int bw = rightLabel == null ? 0 : font.width(rightLabel) + 10;
         int rightEdge = right;
         if (rightLabel != null) {
+            int bw = font.width(rightLabel) + 12;
             int bx = right - bw;
             pill(bx, y + 1, bw, HEADER_H - 2, false, rightLabel, t.dim(), "header");
             addHotspot(new Hotspot(bx, y + 1, bw, HEADER_H - 2, -1, ItemStack.EMPTY, rightAction, rightLabel));
             hotspot(rightId, bx, y + 1, bw, HEADER_H - 2, rightLabel);
-            rightEdge = bx - 6;
+            rightEdge = bx - 8;
         }
         String brand = "Auction House";
         int brandW = 18 + font.width(brand);
         int left = panelX + 6;
-        int full = 0;
+        int gap = 3;
+        int widest = 0;
         for (Tab tab : tabs) {
-            full += font.width(tab.label()) + 12 + 2;
+            widest = Math.max(widest, font.width(tab.label()));
         }
-        int icons = tabs.size() * 20;
-        boolean showBrand;
-        boolean labels;
-        if (left + brandW + 10 + full <= rightEdge) {
-            showBrand = true;
-            labels = true;
-        } else if (left + full <= rightEdge) {
-            showBrand = false;
-            labels = true;
-        } else if (left + brandW + 10 + icons <= rightEdge) {
-            showBrand = true;
-            labels = false;
-        } else {
-            showBrand = false;
-            labels = false;
-        }
-        int x = left;
+        boolean showBrand = !tabs.isEmpty() && (rightEdge - left - brandW - 12) / tabs.size() >= 22 || tabs.isEmpty();
+        int x0 = showBrand ? left + brandW + 12 : left;
+        int[] widths = TabStrip.widths(rightEdge - x0, tabs.size(), gap);
+        int tw0 = widths.length == 0 ? 0 : widths[widths.length - 1];
+        boolean labels = tw0 >= widest + 12;
+        boolean withIcons = tw0 >= widest + 34;
         if (showBrand) {
-            g.item(new ItemStack(Items.GOLD_INGOT), x, y);
-            text("header", brand, x + 18, y + 4, t.accentBright());
-            x += brandW + 10;
+            g.item(new ItemStack(Items.GOLD_INGOT), left, y);
+            text("header", brand, left + 18, y + 4, t.accentBright());
         }
         if (busy) {
             // A small pulsing bar under the brand: the next menu is on its way.
@@ -190,39 +184,61 @@ public final class AhUi {
                 g.fill(bx0, y + HEADER_H - 1, bx1, y + HEADER_H, t.accent());
             }
         }
-        for (Tab tab : tabs) {
-            int tw = labels ? font.width(tab.label()) + 12 : 18;
-            if (x + tw > rightEdge) {
-                break;
-            }
-            boolean hover = in(x, y, tw, HEADER_H);
-            int bg = tab.selected() ? t.selected() : hover ? t.hover() : 0;
-            if (bg != 0) {
-                g.fill(x, y, x + tw, y + HEADER_H, bg);
-            }
+        TabStrip.Colors colors = tabColors();
+        int selX = 0;
+        int selW = 0;
+        int x = x0;
+        for (int i = 0; i < tabs.size(); i++) {
+            Tab tab = tabs.get(i);
+            int tw = widths[i];
+            boolean hover = in(x, y, tw, tabH);
+            TabStrip.tab(g, x, y, tw, tabH, tab.selected(), hover, colors);
             if (tab.selected()) {
-                g.fill(x, y + HEADER_H - 2, x + tw, y + HEADER_H, t.accent());
+                selX = x;
+                selW = tw;
             }
+            int ty = y + (tab.selected() ? 5 : 6);
+            int color = tab.selected() ? t.accentBright() : hover ? t.text() : t.dim();
             if (labels) {
-                text("header", tab.label(), x + 6, y + 4, tab.selected() ? t.accentBright() : hover ? t.text() : t.dim());
+                int lw = font.width(tab.label()) + (withIcons ? 18 : 0);
+                int lx = x + (tw - lw) / 2;
+                if (withIcons) {
+                    drawSmallIcon(tab.icon(), lx, ty - 1);
+                    lx += 18;
+                }
+                text("header", tab.label(), lx, ty, color);
             } else {
-                g.item(tab.icon(), x + 1, y);
+                drawSmallIcon(tab.icon(), x + (tw - 12) / 2, ty - 1);
                 if (hover) {
                     hoverLines = List.of(Component.literal(tab.label()));
                 }
             }
+            region("tab", x, y, tw, tabH);
             if (tab.slot() >= 0) {
-                addHotspot(new Hotspot(x, y, tw, HEADER_H, tab.slot(), tab.slotStack(), null, tab.label()));
-                hotspot(String.valueOf(tab.slot()), x, y, tw, HEADER_H, tab.label());
+                addHotspot(new Hotspot(x, y, tw, tabH, tab.slot(), tab.slotStack(), null, tab.label()));
+                hotspot(String.valueOf(tab.slot()), x, y, tw, tabH, tab.label());
                 if (hover && labels) {
                     hoverStack = tab.slotStack();
                 }
             } else {
-                addHotspot(new Hotspot(x, y, tw, HEADER_H, -1, ItemStack.EMPTY, tab.action(), tab.label()));
-                hotspot("tab:" + tab.label(), x, y, tw, HEADER_H, tab.label());
+                addHotspot(new Hotspot(x, y, tw, tabH, -1, ItemStack.EMPTY, tab.action(), tab.label()));
+                hotspot("tab:" + tab.label(), x, y, tw, tabH, tab.label());
             }
-            x += tw + 2;
+            x += tw + gap;
         }
+        TabStrip.baseline(g, panelX + 4, panelX + panelW - 4, y + tabH, selX, selW, t.bevel(), t.borderStrong());
+    }
+
+    /** An item at 12x12 (tab icons): a full-size item would crowd a 17-unit tab. */
+    private void drawSmallIcon(ItemStack stack, int x, int y) {
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
+        g.pose().pushMatrix();
+        g.pose().translate(x, y);
+        g.pose().scale(0.75f, 0.75f);
+        g.item(stack, 0, 0);
+        g.pose().popMatrix();
     }
 
     /**
@@ -331,7 +347,7 @@ public final class AhUi {
             g.fill(x, y, x + bw, y + bh, bg);
             g.outline(x, y, bw, bh, hover || b.on() ? t.accent() : t.border());
         }
-        int textX = x + 5;
+        int textX = x + Math.max(5, (bw - font.width(label)) / 2);
         if (b.icon() != null && !b.icon().isEmpty() && bh >= 18) {
             g.item(b.icon(), x + 2, y + (bh - 16) / 2);
             textX = x + 20;
@@ -409,7 +425,7 @@ public final class AhUi {
         List<String> searches = cfg.getRecentSearches();
         List<AuctionHouseConfig.Viewed> viewed = cfg.getRecentViewed();
         int ry = y + 4;
-        int bottom = y + hgt - 3;
+        int bottom = y + hgt - 3 - (searches.isEmpty() && viewed.isEmpty() ? 0 : CLEAR_H + 4);
         text("rail", fit("RECENT SEARCHES", railW - 8), x + 5, ry, t.faint());
         ry += 11;
         if (searches.isEmpty()) {
@@ -460,14 +476,10 @@ public final class AhUi {
             ry += 21;
         }
         if (!searches.isEmpty() || !viewed.isEmpty()) {
-            String clear = "Clear";
-            int cw = font.width(clear) + 6;
-            int cy = y + hgt - 13;
-            if (cy > ry) {
-                boolean hover = in(x + railW - cw - 3, cy, cw, 11);
-                text("rail", clear, x + railW - cw, cy + 2, hover ? t.accentBright() : t.faint());
-                addHotspot(new Hotspot(x + railW - cw - 3, cy, cw, 11, -1, ItemStack.EMPTY, b -> onClear.run(), clear));
-                hotspot("recent-clear", x + railW - cw - 3, cy, cw, 11, clear);
+            int by = y + hgt - 4 - CLEAR_H;
+            if (by > ry) {
+                button(new Button("Clear recents", "Clear", null, false, -1, ItemStack.EMPTY, b -> onClear.run(),
+                        "recent-clear"), "Clear recents", x + 4, by, railW - 8, CLEAR_H, "rail");
             }
         }
     }
@@ -499,21 +511,35 @@ public final class AhUi {
         g.fill(x, y, x + cw, y + ch, hover ? t.cardHover() : t.card());
         g.outline(x, y, cw, ch, hover ? com.killer560.hub.util.HighlightPulse.edge(t.accent()) : marked ? t.cardGreen() : t.border());
         g.fill(x + 1, y + 1, x + 3, y + ch - 1, edgeColor);
-        g.item(icon, x + 6, y + (ch - 16) / 2);
-        g.itemDecorations(font, icon, x + 6, y + (ch - 16) / 2);
-        int tx = x + 26;
+        // A taller card (a grid sized to fill the page) gets a 32px icon and its three lines centered.
+        boolean big = ch >= 46;
+        int size = big ? 32 : 16;
+        int iy = y + (ch - size) / 2;
+        if (big) {
+            g.pose().pushMatrix();
+            g.pose().translate(x + 7, iy);
+            g.pose().scale(2f, 2f);
+            g.item(icon, 0, 0);
+            g.itemDecorations(font, icon, 0, 0);
+            g.pose().popMatrix();
+        } else {
+            g.item(icon, x + 6, iy);
+            g.itemDecorations(font, icon, x + 6, iy);
+        }
+        int tx = x + (big ? 46 : 26);
+        int ty = y + Math.max(0, (ch - 34) / 2);
         int right = x + cw - 5;
         int badgeW = badge == null || badge.isEmpty() ? 0 : font.width(badge) + 6;
-        FormattedCharSequence n = fitComponent(name, right - tx - (badgeW > 0 ? badgeW + 4 : 0));
-        componentText(whole, "card", n, tx, y + 4);
+        // The badge sits on the price line so the name gets the full width.
+        componentText(whole, "card", fitComponent(name, right - tx), tx, ty + 4);
         if (badgeW > 0) {
             int bx = right - badgeW;
-            g.fill(bx, y + 3, bx + badgeW, y + 13, AhTheme.mix(badgeColor, t.card(), 0.70f));
-            plain(whole, "card", badge, bx + 3, y + 4, badgeColor);
+            g.fill(bx, ty + 14, bx + badgeW, ty + 24, AhTheme.mix(badgeColor, t.card(), 0.70f));
+            plain(whole, "card", badge, bx + 3, ty + 15, badgeColor);
         }
-        plain(whole, "card", fit(price, right - tx), tx, y + 15, priceColor);
+        plain(whole, "card", fit(price, right - tx - (badgeW > 0 ? badgeW + 4 : 0)), tx, ty + 15, priceColor);
         if (ch >= 34 && sub != null && !sub.isEmpty()) {
-            plain(whole, "card", fit(sub, right - tx), tx, y + 25, t.cardFaint());
+            plain(whole, "card", fit(sub, right - tx), tx, ty + 25, t.cardFaint());
         }
         if (whole) {
             region("card", x, y, cw, ch);
@@ -603,6 +629,32 @@ public final class AhUi {
         }
         addHotspot(new Hotspot(x, y, cw, ch, slot, stack.copy(), null, stack.getHoverName().getString()));
         hotspot(String.valueOf(slot), x, y, cw, ch, stack.getHoverName().getString());
+        if (hover) {
+            hoverStack = stack;
+        }
+    }
+
+    /** A large menu tile: the item big and centered over its name, nothing else (the tooltip has the lore). */
+    public void tile(int x, int y, int tw, int th, ItemStack stack, int slot) {
+        boolean hover = in(x, y, tw, th);
+        boolean whole = inClip(y, th);
+        g.fill(x, y, x + tw, y + th, hover ? t.cardHover() : t.card());
+        g.outline(x, y, tw, th, hover ? t.accent() : t.border());
+        g.fill(x + 1, y + 1, x + tw - 1, y + 3, hover ? t.accent() : AhTheme.mix(t.border(), t.card(), 0.3f));
+        int icon = Math.min(tw, th) >= 110 ? 48 : 32;
+        int iy = y + (th - icon - 16) / 2;
+        g.pose().pushMatrix();
+        g.pose().translate(x + (tw - icon) / 2f, iy);
+        g.pose().scale(icon / 16f, icon / 16f);
+        g.item(stack, 0, 0);
+        g.pose().popMatrix();
+        FormattedCharSequence name = fitComponent(stack.getHoverName(), tw - 12);
+        componentText(whole, "tile", name, x + (tw - font.width(name)) / 2, iy + icon + 8);
+        if (whole) {
+            region("tile", x, y, tw, th);
+        }
+        addHotspot(new Hotspot(x, y, tw, th, slot, stack.copy(), null, stack.getHoverName().getString()));
+        hotspot(String.valueOf(slot), x, y, tw, th, stack.getHoverName().getString());
         if (hover) {
             hoverStack = stack;
         }

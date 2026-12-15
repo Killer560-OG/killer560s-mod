@@ -135,7 +135,25 @@ final class BazaarFormat {
     }
 
     static String percent(double v) {
-        return PERCENTS.computeIfAbsent(Double.doubleToLongBits(v), k -> String.format(Locale.US, "%.1f%%", v));
+        return PERCENTS.computeIfAbsent(Double.doubleToLongBits(v), k -> formatPercent(v));
+    }
+
+    /** "12.3%" up to 9999.9%, then "16.0k%", "16.0M%", "1.6B%", so a margin always fits its column. */
+    private static String formatPercent(double v) {
+        double a = Math.abs(v);
+        if (!Double.isFinite(v)) {
+            return "-";
+        }
+        if (a >= 1e12) {
+            return v > 0 ? ">999B%" : "<-999B%";
+        }
+        if (a >= 1e9) {
+            return String.format(Locale.US, "%.1fB%%", v / 1e9);
+        }
+        if (a >= 1e6) {
+            return String.format(Locale.US, "%.1fM%%", v / 1e6);
+        }
+        return a >= 1e4 ? String.format(Locale.US, "%.1fk%%", v / 1e3) : String.format(Locale.US, "%.1f%%", v);
     }
 
     static String standingText(BazaarOrderParser.Order o, BazaarProduct live) {
