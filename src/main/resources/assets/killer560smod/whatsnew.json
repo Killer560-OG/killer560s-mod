@@ -25,7 +25,8 @@
       "text": "Waypoint Routes is held until after 2.0 and is no longer in the menu; saved routes are kept.",
       "removed20": true
      },
-     "A nicked teammate is now treated as a teammate: Blood Camp, Iced Mobs and crypt clearing no longer take them for a mob, and class colors, leap counts, core tracking and the maps include them."
+     "A nicked teammate is now treated as a teammate: Blood Camp, Iced Mobs and crypt clearing no longer take them for a mob, and class colors, leap counts, core tracking and the maps include them.",
+     "Testkit: the Party Finder Overlay style case now judges the pulsing highlight by hue."
     ]
    }
   ]
