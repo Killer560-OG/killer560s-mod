@@ -231,7 +231,7 @@ final class SettingTooltipsData {
         d.put("pacing", "How Auto Solve times its clicks: fixed delay or a target total time (cheat build only).");
         d.put("dungeon/click delay", "Milliseconds (0-3000) Auto Solve waits between clicks (cheat build only).");
         d.put("click delay", "Minimum time in milliseconds between clicks for this feature.");
-        d.put("timer target", "Total time (8-11 s) Auto Solve aims to take for the whole device; Rotate needs about 10 s or more (cheat build only).");
+        d.put("timer target", "SS time (8-11 s) Auto Solve aims for, from S1 start (or your first start click) to completion; Rotate needs about 10 s or more (cheat build only).");
         d.put("variance", "Random jitter up to 250 ms added to the target time (cheat build only).");
         d.put("auto restart ss", "Clicks the start button again when the device breaks (cheat build only).");
         d.put("restart key", "Keybind that restarts Simon Says by clicking the start button (cheat build only).");

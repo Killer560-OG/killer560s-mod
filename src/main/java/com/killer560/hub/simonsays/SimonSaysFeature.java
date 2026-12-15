@@ -179,9 +179,33 @@ public final class SimonSaysFeature {
     // This attempt's measured round transitions ("2->3 2148, 3->4 2398"), for the completion log line.
     private static final StringBuilder attemptTransitionsLog = new StringBuilder();
 
-    private static double[] transitionEstimates() {
+    private static String serverKey() {
         Minecraft client = Minecraft.getInstance();
-        String server = client.getCurrentServer() != null ? client.getCurrentServer().ip.toLowerCase(Locale.ROOT) : "local";
+        return client.getCurrentServer() != null ? client.getCurrentServer().ip.toLowerCase(Locale.ROOT) : "local";
+    }
+
+    private static long finishLagMs() {
+        Long learned = learnedFinishLagMs.get(serverKey());
+        if (learned != null) return learned;
+        // Before the first learned one: the round trip plus half a server tick.
+        int ping = com.killer560.hub.util.PingTracker.bestMs();
+        return ping < 0 ? 100L : ping + 25L;
+    }
+
+    /** Prints the waiting completion message with {@code endMs} as the device's end, and learns the finish lag. */
+    private static void settlePendingDone(long endMs) {
+        java.util.function.LongConsumer done = pendingDone;
+        if (done == null) return;
+        pendingDone = null;
+        long lag = endMs - pendingDoneClickAtMs;
+        if (endMs == ownLineAtMs && pendingDoneClickAtMs > 0 && lag >= 0 && lag <= 1000) {
+            learnedFinishLagMs.put(serverKey(), (finishLagMs() + lag) / 2);
+        }
+        done.accept(endMs);
+    }
+
+    private static double[] transitionEstimates() {
+        String server = serverKey();
         return learnedTransitionMs.computeIfAbsent(server, key -> {
             long[] seed = key.contains("p3sim") ? P3SIM_TRANSITION_MS : TRANSITION_OVERHEAD_MS;
             double[] initial = new double[seed.length];
@@ -334,8 +358,9 @@ public final class SimonSaysFeature {
     private static boolean wasBlockedByReveal = false;
     private static long lastRoundCompletedAtMs = 0L;
 
-    // --- Start-click anchor: Hypixel times Simon Says from the first START-BUTTON click, so Timer Target and the "Whole device
-    // solved" message start there too. Set by the first start-button click of an attempt (real or Auto Start, see
+    // --- Start anchor: an SS time runs from S1's start (the Goldor line, when the start clicks follow it at once, which is what
+    // Hypixel's own "completed a device!" time counts) or else the first start-button click, to the server's completion line.
+    // Timer Target and the "Whole device solved" message both use it. Set by the first start-button click of an attempt (real or Auto Start, see
     // noteStartButtonClick); cleared with the other attempt state except in tickStartButton's press-edge reset. ---
     private static long startClickAnchorMs = 0L;
     private static long lastStartButtonClickAtMs = 0L;
@@ -343,14 +368,23 @@ public final class SimonSaysFeature {
     private static final long START_BURST_MAX_GAP_MS = 1500L;
     // A first grid click this long after the anchor is not the same start; anchor on the grid click instead.
     private static final long START_ANCHOR_MAX_AGE_MS = 10_000L;
-    // See the deadline arming in bookAutoSolveClick.
-    private static final long SERVER_TIMER_COMPENSATION_MS = 330L;
+    private static final long S1_START_WINDOW_MS = 1500L;
+    private static long goldorLineAtMs = 0L;
+    private static boolean anchoredOnS1 = false;
+    // Last grid click to this player's completion line, per server: Timer Target aims the last click that much early.
+    private static final Map<String, Long> learnedFinishLagMs = new HashMap<>();
+    private static long ownLineAtMs = 0L;
+    /** A finished device's message, waiting for the completion line that ends its time. */
+    private static java.util.function.LongConsumer pendingDone = null;
+    private static long pendingDoneAtMs = 0L;
+    private static long pendingDoneClickAtMs = 0L;
 
     private static void noteStartButtonClick(long atMs, String source) {
         boolean freshStart = startClickAnchorMs == 0L || totalClicksThisAttempt > 0
                 || atMs - lastStartButtonClickAtMs > START_BURST_MAX_GAP_MS;
         if (freshStart) {
-            startClickAnchorMs = atMs;
+            anchoredOnS1 = goldorLineAtMs > 0 && atMs >= goldorLineAtMs && atMs - goldorLineAtMs <= S1_START_WINDOW_MS;
+            startClickAnchorMs = anchoredOnS1 ? goldorLineAtMs : atMs;
         }
         lastStartButtonClickAtMs = atMs;
     }
@@ -388,6 +422,8 @@ public final class SimonSaysFeature {
     }
 
     public static void register() {
+        com.killer560.hub.util.PingTracker.register();
+        com.killer560.hub.util.PingTracker.addDemand(() -> SimonSaysConfig.getInstance().isMachineryRaw());
         ClientReceiveMessageEvents.CHAT.register(
                 (message, signedMessage, sender, params, receptionTimestamp) -> onChatMessage(message));
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> onChatMessage(message));
@@ -399,10 +435,16 @@ public final class SimonSaysFeature {
             if (!DungeonState.isF7OrM7()) return;
             String plain = com.killer560.hub.util.ChatObserver.strip(message);
             if (DEVICE_COMPLETE_PATTERN.matcher(plain).matches()) {
+                net.minecraft.client.player.LocalPlayer self = Minecraft.getInstance().player;
+                if (self != null && plain.startsWith(self.getGameProfile().name() + " ")) {
+                    ownLineAtMs = System.currentTimeMillis();
+                    settlePendingDone(ownLineAtMs);
+                }
                 onDeviceCompleteLine();
             }
             if (AUTO_START_TRIGGER_PATTERN.matcher(plain).find()) {
                 goldorLineSeenThisPhase = true;
+                goldorLineAtMs = System.currentTimeMillis();
                 SimonSaysConfig c = SimonSaysConfig.getInstance();
                 if (c.isAutoStartEnabled()) {
                     beginAutoStart(c);
@@ -559,6 +601,7 @@ public final class SimonSaysFeature {
     private static final com.killer560.hub.util.TurnFirst TURN = new com.killer560.hub.util.TurnFirst();
 
     private static void tick() {
+        if (pendingDone != null && System.currentTimeMillis() - pendingDoneAtMs > 1000) settlePendingDone(pendingDoneAtMs);
         SimonSaysConfig cfg = SimonSaysConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         TURN.tick(client.player); // first, always: a body turned for a click is given back the tick after
@@ -1099,16 +1142,33 @@ public final class SimonSaysFeature {
 
     // Auto-start - real trigger + settings
 
-    /** The whole device is done: the client-side completion message (Terminal Timers' Simon Says time), and idle
-     *  look / break detection stand down. {@code completedAtMs} is when the last click landed. */
+    /** The whole device is done: idle look / break detection stand down, and the completion message (Terminal Timers'
+     *  Simon Says time) goes out once the completion line has ended the time. {@code completedAtMs} is when the last
+     *  click landed. */
     private static void announceWholeDeviceCompleted(long completedAtMs) {
-        long deviceTookMs = deviceStartedAtMs > 0 ? completedAtMs - deviceStartedAtMs : 0;
-        // Counts from the first start-button click like Hypixel's timer; -1 if none was seen (entered range mid-device).
-        long fromStartMs = startClickAnchorMs > 0 && startClickAnchorMs <= completedAtMs
-                ? completedAtMs - startClickAnchorMs : -1L;
-        LOGGER.info("[SimonSays] Whole device completed in {} ms from first start-button click, {} ms from first grid click ({} ms of that was real reveal/transition delay; transitions {}; {} rounds).",
-                fromStartMs, deviceTookMs, autoSolveBlockedMsThisAttempt,
-                attemptTransitionsLog.length() == 0 ? "none" : attemptTransitionsLog, TerminalLayouts.simonRounds());
+        long startedAt = deviceStartedAtMs;
+        long anchor = startClickAnchorMs;
+        boolean fromS1 = anchoredOnS1;
+        long blocked = autoSolveBlockedMsThisAttempt;
+        String transitions = attemptTransitionsLog.length() == 0 ? "none" : attemptTransitionsLog.toString();
+        pendingDone = endMs -> sendDoneMessage(endMs, startedAt, anchor, fromS1, blocked, transitions);
+        pendingDoneAtMs = completedAtMs;
+        pendingDoneClickAtMs = lastAutoClickAtMs >= startedAt && startedAt > 0 ? lastAutoClickAtMs : 0L;
+        // The line can be handled just before the press edge is.
+        if (ownLineAtMs >= completedAtMs - 500) settlePendingDone(ownLineAtMs);
+        // Suppresses idle only after the whole device finishes, not after each round.
+        idleSuppressedAfterCompletion = true;
+        breakArmed = false; // a finished device goes blank for good - that's not a break
+    }
+
+    private static void sendDoneMessage(long endMs, long startedAt, long anchor, boolean fromS1, long blockedMs,
+                                        String transitions) {
+        long deviceTookMs = startedAt > 0 ? endMs - startedAt : 0;
+        // -1 if neither S1's start nor a start click was seen (entered range mid-device).
+        long fromStartMs = anchor > 0 && anchor <= endMs ? endMs - anchor : -1L;
+        LOGGER.info("[SimonSays] Whole device completed in {} ms from {}, {} ms from first grid click ({} ms of that was real reveal/transition delay; transitions {}; {} rounds).",
+                fromStartMs, fromS1 ? "S1 start" : "first start-button click", deviceTookMs, blockedMs, transitions,
+                TerminalLayouts.simonRounds());
         // Client-side only. The reveal delay is shown only when Auto Solve's Target/Variance mode measured one.
         if (!(com.killer560.hub.modules.Modules.installed("splittimers")
                 && com.killer560.hub.splittimers.TerminalTimersConfig.getInstance().isSimonSaysTime())) {
@@ -1117,26 +1177,23 @@ public final class SimonSaysFeature {
             com.killer560.hub.util.ModChat.send("Simon Says",
                     com.killer560.hub.util.ModChat.text("Whole device solved in "),
                     com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", fromStartMs / 1000.0)),
-                    com.killer560.hub.util.ModChat.dim(" from start click ("),
+                    com.killer560.hub.util.ModChat.dim(fromS1 ? " from S1 start (" : " from start click ("),
                     com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", deviceTookMs / 1000.0)),
                     com.killer560.hub.util.ModChat.dim(" from first grid click, "),
-                    com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", autoSolveBlockedMsThisAttempt / 1000.0)),
+                    com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", blockedMs / 1000.0)),
                     com.killer560.hub.util.ModChat.dim(" reveal delay)"));
-        } else if (autoSolveBlockedMsThisAttempt > 0) {
+        } else if (blockedMs > 0) {
             com.killer560.hub.util.ModChat.send("Simon Says",
                     com.killer560.hub.util.ModChat.text("Whole device solved in "),
                     com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", deviceTookMs / 1000.0)),
                     com.killer560.hub.util.ModChat.dim(" ("),
-                    com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", autoSolveBlockedMsThisAttempt / 1000.0)),
+                    com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", blockedMs / 1000.0)),
                     com.killer560.hub.util.ModChat.dim(" reveal delay)"));
         } else {
             com.killer560.hub.util.ModChat.send("Simon Says",
                     com.killer560.hub.util.ModChat.text("Whole device solved in "),
                     com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", deviceTookMs / 1000.0)));
         }
-        // Suppresses idle only after the whole device finishes, not after each round.
-        idleSuppressedAfterCompletion = true;
-        breakArmed = false; // a finished device goes blank for good - that's not a break
     }
 
     /** Per-attempt bookkeeping after a whole device completes, so the next attempt starts clean. */
@@ -1590,8 +1647,8 @@ public final class SimonSaysFeature {
             boolean anchoredOnStart = startClickAnchorMs > 0 && startClickAnchorMs <= clickedAtMs
                     && clickedAtMs - startClickAnchorMs <= START_ANCHOR_MAX_AGE_MS;
             long anchorMs = anchoredOnStart ? startClickAnchorMs : clickedAtMs;
-            // Hypixel's device timer runs ~330 ms longer than this client-side clock (packet latency plus completion processing), so aim that much earlier.
-            autoSolveDeadlineMs = anchorMs + cfg.getClickTimerTargetMs() + jitter - SERVER_TIMER_COMPENSATION_MS;
+            // The target is the whole SS time, which ends at the completion line: the last click goes that lag earlier.
+            autoSolveDeadlineMs = anchorMs + cfg.getClickTimerTargetMs() + jitter - finishLagMs();
             autoSolveArmed = true;
         } else if (lastScheduledDelayMs > 0 && clickedIndex > 0) {
             // Approach overhead is sampled only between clicks of the same round: the gap before a round's first click is its reveal, reserved separately.

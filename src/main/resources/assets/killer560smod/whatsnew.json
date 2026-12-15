@@ -37,7 +37,8 @@
      "Auto SS: Auto Start now presses the start button when Goldor's line came before you reached the Simon Says device (the first S1 after starting the game was never started); it does not press when a teammate's attempt is already running.",
      "Saving over a profile no longer keeps old values for settings now at their default, renaming a profile with only different capitals works, a plain click in the HUD editor no longer pins an element, and a toggle key that closes a screen no longer fires.",
      "Lever Aura and Secret Aura no longer hold up Breaker Aura on ticks where they wait to click and send nothing",
-     "Auto Livid: the Set Mid Here button is gone; Walk To Mid now walks to the middle of Livid's room by itself on F5 and M5, with nothing to set up."
+     "Auto Livid: the Set Mid Here button is gone; Walk To Mid now walks to the middle of Livid's room by itself on F5 and M5, with nothing to set up.",
+     "Auto Simon Says: the Timer Target and the Whole device solved time now count from the start of S1 (the Goldor line, else the first start click) to the completion, so a set target no longer comes out about half a second slow, and the first timed run no longer ends early before the lag is learned."
     ]
    }
   ]
