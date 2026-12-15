@@ -38,9 +38,8 @@ public final class AutoDialogueFeature {
     private static final Identifier DIALOGUE_RESPONSE = Identifier.fromNamespaceAndPath("skyblock", "dialogue_response");
     private static final long NPC_CONTEXT_MS = 10_000L;
     private static final long SAME_CLICK_GUARD_MS = 3_000L;
-    /** A command waits this long at most for the player to stand still (experimental Grim's ChatC), then is dropped. */
-    private static final int STILL_WAIT_TICKS = 200;
-    // Applied only to the picked option, its answer key, its hover and the NPC's question: never to the other options.
+    // Applied to the picked option, its answer key and its hover, and for a real choice to the NPC's question: never to
+    // the other options, and never to the NPC's talk before a lone option (nothing is decided there).
     private static final Pattern UNSAFE = Pattern.compile("\\b(buy|buying|purchase|pay|paying|sell|selling|trade|trading|spend"
             + "|cost|costs|price|fee|faction|coins?|bits|gems|motes|copper|confirm|donate|sacrifice|salvage|delete|reset|destroy)\\b"
             + "|\\b\\d+(?:\\.\\d+)?[kmb]\\b|\\b\\d{1,3}(?:,\\d{3})+\\b");
@@ -59,7 +58,7 @@ public final class AutoDialogueFeature {
     private static ClickEvent pendingClick;
     private static String pendingNpc;
     private static int pendingTicks;
-    private static int stillWait;
+    private static Object pendingLevel;
     private static ClickEvent lastSentClick;
     private static long lastSentAtMs;
 
@@ -114,7 +113,8 @@ public final class AutoDialogueFeature {
         String npcName = recentNpc ? lastNpcName : null;
         String q = String.join(" ", question);
         question.clear();
-        Matcher unsafe = UNSAFE.matcher((pick.text() + " " + describe(pick.click()) + " " + pick.hover() + " " + q).toLowerCase(Locale.US));
+        String judged = pick.text() + " " + describe(pick.click()) + " " + pick.hover() + (options.size() > 1 ? " " + q : "");
+        Matcher unsafe = UNSAFE.matcher(judged.toLowerCase(Locale.US));
         if (unsafe.find()) {
             LOGGER.info("[DungeonExtras] Auto Dialogue left '{}' to you: '{}' (npc='{}').", pick.text(), unsafe.group(), npcName);
             return;
@@ -123,7 +123,7 @@ public final class AutoDialogueFeature {
         pendingClick = pick.click();
         pendingNpc = npcName;
         pendingTicks = delay + ThreadLocalRandom.current().nextInt(delay / 2 + 3);
-        stillWait = STILL_WAIT_TICKS;
+        pendingLevel = Minecraft.getInstance().level;
     }
 
     /**
@@ -236,7 +236,8 @@ public final class AutoDialogueFeature {
         if (pendingClick == null) {
             return;
         }
-        if (client.player == null || client.getConnection() == null || !DungeonExtrasConfig.getInstance().isAutoDialogueEnabled()) {
+        if (client.player == null || client.getConnection() == null || client.level != pendingLevel
+                || !DungeonExtrasConfig.getInstance().isAutoDialogueEnabled()) {
             pendingClick = null;
             return;
         }
@@ -246,8 +247,9 @@ public final class AutoDialogueFeature {
         }
         ClickEvent click = pendingClick;
         boolean command = click instanceof ClickEvent.RunCommand;
+        // A command waits for him to stand still (experimental Grim's ChatC): until then the options stay live, and
+        // only the NPC going on, newer options or a world change take them away.
         if (command && !OutgoingChat.standingStill()) {
-            if (--stillWait <= 0) pendingClick = null;
             return;
         }
         pendingClick = null;

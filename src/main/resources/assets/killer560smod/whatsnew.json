@@ -33,7 +33,8 @@
      "Collection Tracker: the collection picker now has one tab per category (All, Farming, Mining, Combat, Foraging, Fishing, Rift); a search still looks through every tab",
      "Bazaar Flipper Autopilot waits for the sidebar purse to show its last sale before sizing the next buy (it had bought about 15m with a 40m purse), counts every NPC sale line so it never buys past today's NPC sell limit, and the AH Flipper's Auto Relist lists every copy of an item it bought instead of one.",
      "Stream Safe now also covers Clear Wither Doors, I Hate Diorite, the Auto Clear Status HUD and the Map Cycler HUD. The two HUDs move to the hidden window; glass in the world cannot be kept out of a recording, so while Stream Safe covers them the doors and Storm's pillars show as their real blocks for you too and turn back to glass when it stops.",
-     "Carry Tracker: an arrow beside the Player Name box lists your current party members to pick from (typing a name still works) and the floor is picked from a drop-down list; the Run Log and the dungeon sim's Previous Runs floor filters are drop-down lists too."
+     "Carry Tracker: an arrow beside the Player Name box lists your current party members to pick from (typing a name still works) and the floor is picked from a drop-down list; the Run Log and the dungeon sim's Previous Runs floor filters are drop-down lists too.",
+     "Auto Dialogue no longer gets stuck on a lone answer when the NPC's earlier lines mention paying or coins (Brigette's safety briefing), and a command answer now waits for you to stand still however long that takes instead of giving up after 10 seconds."
     ]
    }
   ]
