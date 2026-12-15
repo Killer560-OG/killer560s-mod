@@ -256,12 +256,24 @@ public final class ProfileManager {
             Path dir = PROFILES_DIR.resolve(name);
             Files.createDirectories(dir);
             int count = 0;
+            // Saving over a profile: a setting that is at its default now has no live file, so the old copy goes.
+            java.util.Set<String> stale = new java.util.HashSet<>();
+            try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, "*.json")) {
+                for (Path old : stream) {
+                    String fileName = old.getFileName().toString();
+                    if (isProfileSettingFile(fileName) && !SECRET_FIELDS.containsKey(fileName)) stale.add(fileName);
+                }
+            }
             for (Path file : liveConfigFiles()) {
+                stale.remove(file.getFileName().toString());
                 Path target = dir.resolve(file.getFileName());
                 if (!copyWithSecretsStripped(file, target)) {
                     Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
                 }
                 count++;
+            }
+            for (String fileName : stale) {
+                Files.deleteIfExists(dir.resolve(fileName));
             }
             int data = ProfileData.snapshot(dir);
             return new Result(true, "§a[Profiles] Saved " + count + " setting file(s)"
@@ -585,7 +597,14 @@ public final class ProfileManager {
         syncActiveProfile();
         try {
             boolean wasActive = oldName.equals(getActiveProfile());
-            Files.move(from, to);
+            if (newName.equalsIgnoreCase(oldName)) {
+                // Windows treats both spellings as one folder and a direct move does nothing: go through another name.
+                Path between = PROFILES_DIR.resolve(oldName + " renaming");
+                Files.move(from, between);
+                Files.move(between, to);
+            } else {
+                Files.move(from, to);
+            }
             if (wasActive) {
                 Files.writeString(ModPaths.forWrite(ACTIVE_MARKER), newName, StandardCharsets.UTF_8);
                 lastSyncedProfile = newName;

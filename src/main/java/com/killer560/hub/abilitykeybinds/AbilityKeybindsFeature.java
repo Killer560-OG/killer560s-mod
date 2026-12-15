@@ -55,20 +55,22 @@ public final class AbilityKeybindsFeature {
 
     private static void tick(Minecraft client) {
         AbilityKeybindsConfig cfg = AbilityKeybindsConfig.getInstance();
-        if (!cfg.isEnabled() || McCompat.screen(client) != null || !DungeonState.isInDungeon() || client.player == null) {
+        if (!cfg.isEnabled() || !DungeonState.isInDungeon() || client.player == null) {
             abilityKeyWasDown = false;
             ultimateKeyWasDown = false;
             return;
         }
+        // Held state is tracked under a screen too: a key that closed it must not read as a fresh press.
+        boolean fire = McCompat.screen(client) == null;
 
         boolean abilityDown = isBindDown(client, cfg.getAbilityKeyCode());
-        if (abilityDown && !abilityKeyWasDown) {
+        if (fire && abilityDown && !abilityKeyWasDown) {
             useAbility(client, false);
         }
         abilityKeyWasDown = abilityDown;
 
         boolean ultimateDown = isBindDown(client, cfg.getUltimateKeyCode());
-        if (ultimateDown && !ultimateKeyWasDown) {
+        if (fire && ultimateDown && !ultimateKeyWasDown) {
             useAbility(client, true);
         }
         ultimateKeyWasDown = ultimateDown;

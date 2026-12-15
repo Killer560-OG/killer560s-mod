@@ -72,10 +72,6 @@ public final class LividSolverConfig {
     public static final int MAX_SMOOTHING = 10;
     private boolean autoM5 = false;
     private boolean m5Mid = true;
-    private boolean m5MidSet = false;
-    private int m5MidX;
-    private int m5MidY;
-    private int m5MidZ;
     private boolean m5ArmorSwap = false;
     private int m5Loadout = 1;
     private boolean m5Buff = true;
@@ -91,7 +87,6 @@ public final class LividSolverConfig {
             new com.killer560.hub.util.BoolFields<LividSolverConfig>()
                     .add("autoM5", false, c -> c.autoM5, (c, v) -> c.autoM5 = v)
                     .add("m5Mid", true, c -> c.m5Mid, (c, v) -> c.m5Mid = v)
-                    .add("m5MidSet", false, c -> c.m5MidSet, (c, v) -> c.m5MidSet = v)
                     .add("m5ArmorSwap", false, c -> c.m5ArmorSwap, (c, v) -> c.m5ArmorSwap = v)
                     .add("m5Buff", true, c -> c.m5Buff, (c, v) -> c.m5Buff = v)
                     .add("m5Aim", true, c -> c.m5Aim, (c, v) -> c.m5Aim = v)
@@ -136,9 +131,6 @@ public final class LividSolverConfig {
             cfg.iceSprayAlert = ConfigJson.getBool(obj, "iceSprayAlert", false);
             cfg.announceColor = ConfigJson.getBool(obj, "announceColor", false);
             M5_BOOLS.load(cfg, obj);
-            cfg.m5MidX = ConfigJson.getInt(obj, "m5MidX", 0);
-            cfg.m5MidY = ConfigJson.getInt(obj, "m5MidY", 0);
-            cfg.m5MidZ = ConfigJson.getInt(obj, "m5MidZ", 0);
             cfg.setM5Loadout(ConfigJson.getInt(obj, "m5Loadout", 1));
             cfg.setM5Smoothing(ConfigJson.getInt(obj, "m5Smoothing", 3));
             cfg.setM5Mode(ConfigJson.getEnum(obj, "m5Mode", M5Mode.class, M5Mode.FULL_AUTO));
@@ -161,9 +153,6 @@ public final class LividSolverConfig {
         obj.addProperty("iceSprayAlert", iceSprayAlert);
         obj.addProperty("announceColor", announceColor);
         M5_BOOLS.save(this, obj);
-        obj.addProperty("m5MidX", m5MidX);
-        obj.addProperty("m5MidY", m5MidY);
-        obj.addProperty("m5MidZ", m5MidZ);
         obj.addProperty("m5Loadout", m5Loadout);
         obj.addProperty("m5Smoothing", m5Smoothing);
         obj.addProperty("m5Mode", m5Mode.name());
@@ -265,16 +254,6 @@ public final class LividSolverConfig {
     public void setAutoM5(boolean v) { autoM5 = v; com.killer560.hub.util.FeatureBits.changed(); }
     public boolean isM5Mid() { return m5Mid; }
     public void setM5Mid(boolean v) { m5Mid = v; }
-    /** The saved mid spot (block his feet stand in), or null before Set Mid Here was pressed. */
-    public net.minecraft.core.BlockPos getM5MidSpot() { return m5MidSet ? new net.minecraft.core.BlockPos(m5MidX, m5MidY, m5MidZ) : null; }
-    public void setM5MidSpot(net.minecraft.core.BlockPos p) {
-        m5MidSet = p != null;
-        if (p != null) {
-            m5MidX = p.getX();
-            m5MidY = p.getY();
-            m5MidZ = p.getZ();
-        }
-    }
     public boolean isM5ArmorSwap() { return m5ArmorSwap; }
     public void setM5ArmorSwap(boolean v) { m5ArmorSwap = v; }
     public int getM5Loadout() { return m5Loadout; }

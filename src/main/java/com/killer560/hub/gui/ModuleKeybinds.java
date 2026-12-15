@@ -259,13 +259,14 @@ public final class ModuleKeybinds {
         if (m.isEmpty()) {
             return;
         }
-        boolean free = McCompat.screen(client) == null && client.getWindow() != null;
+        // Held state is tracked under a screen too: a key that closed it (a bind on E) must not read as a fresh press.
+        boolean free = McCompat.screen(client) == null;
         for (Map.Entry<String, Integer> e : m.entrySet()) {
             Integer held = heldForTest;
-            boolean down = free && ((held != null && held.intValue() == e.getValue())
+            boolean down = client.getWindow() != null && ((held != null && held.intValue() == e.getValue())
                     || KeyUtil.isBindDown(client.getWindow(), e.getValue()));
             Boolean was = wasDown.put(e.getKey(), down);
-            if (down && (was == null || !was)) {
+            if (free && down && (was == null || !was)) {
                 press(e.getKey());
             }
         }

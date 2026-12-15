@@ -72,12 +72,7 @@ public class AutoLividTab extends BaseTab {
 
     /** The Full Auto only rows: the walk, the armor swap, the Ragnarock and the aim switch. */
     private static int fullAutoRows(List<AbstractWidget> widgets, LividSolverConfig cfg, int x, int y, int w, Runnable rebuild) {
-        int half = (w - 6) / 2;
-        widgets.add(onOffButton("Walk To Mid", cfg::isM5Mid, cfg::setM5Mid, cfg::save, null, x, y, half, 18));
-        widgets.add(SettingsButtonWidget.builder(midText(cfg), btn -> {
-                    com.killer560.hub.boss.AutoM5Feature.setMidHere();
-                    btn.setMessage(midText(cfg));
-                }).bounds(x + half + 6, y, w - half - 6, 18).build());
+        widgets.add(onOffButton("Walk To Mid", cfg::isM5Mid, cfg::setM5Mid, cfg::save, null, x, y, w, 18));
         y += 24;
         widgets.add(onOffButton("Armor Swap", cfg::isM5ArmorSwap, cfg::setM5ArmorSwap, cfg::save, rebuild, x, y, w, 18));
         y += 24;
@@ -99,11 +94,6 @@ public class AutoLividTab extends BaseTab {
 
     private static Component modeText(LividSolverConfig cfg) {
         return Component.literal("Mode: §6" + cfg.getM5Mode().label);
-    }
-
-    private static Component midText(LividSolverConfig cfg) {
-        net.minecraft.core.BlockPos p = cfg.getM5MidSpot();
-        return Component.literal(p == null ? "Set Mid Here: §7not set" : "Set Mid Here: §6" + p.getX() + ", " + p.getY() + ", " + p.getZ());
     }
 
     private static Component loadoutText(LividSolverConfig cfg) {

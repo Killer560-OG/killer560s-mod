@@ -67,6 +67,8 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
     private double dragOffsetY;
     /** Which box edges a resize drags ({@link #LEFT} | {@link #RIGHT} | {@link #TOP} | {@link #BOTTOM}); 0 = a move. */
     private int resizeEdges = 0;
+    /** Whether the held box was dragged at all: a plain click must not pin a default position. */
+    private boolean moved;
     /** At the press: the drawn box (screen), the cursor, the element's own scale and its resizable size. */
     private int[] pressBox;
     private double pressX;
@@ -723,6 +725,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
                 int[] pos = livePositions.get(element.id());
                 draggingId = element.id();
                 resizeEdges = edges;
+                moved = false;
                 dragOffsetX = event.x() - pos[0];
                 dragOffsetY = event.y() - pos[1];
                 HudSnap.Box b = box(element);
@@ -750,6 +753,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             if (element == null) {
                 return true;
             }
+            moved = true;
             if (resizeEdges != 0) {
                 resize(element, event);
                 return true;
@@ -890,6 +894,12 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
             if (e != null) {
                 livePositions.put(draggingId, HudElementRegistry.resolvePosition(e));
             }
+            draggingId = null;
+            resizeEdges = 0;
+            guides.clear();
+            return true;
+        }
+        if (draggingId != null && !moved) {
             draggingId = null;
             resizeEdges = 0;
             guides.clear();

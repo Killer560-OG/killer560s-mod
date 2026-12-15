@@ -515,6 +515,7 @@ public final class SecretAuraFeature {
                 : com.killer560.hub.util.BlockHits.surface(client.level, bestPos, client.player.getEyePosition());
         if (node && hit == null) {
             logHeld("noFace", "Redstone block has no face open to air from here pos=" + xyz(bestPos));
+            com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
             return; // no exposed face from here: never click a face against another block
         }
         // The click's look must also enter the block's full cube within the interaction range (TurnFirst.readyBlock). The
@@ -526,6 +527,7 @@ public final class SecretAuraFeature {
             if (hit == null || com.killer560.hub.util.BlockHits.entry(bestPos, client.player.getEyePosition(), hit) > reachCap) {
                 noteStuck(bestPos);
                 logHeld("entry", "no look enters the block within " + fmt(reachCap) + " target=" + bestKind + "@" + xyz(bestPos));
+                com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
                 return;
             }
         }
@@ -545,6 +547,10 @@ public final class SecretAuraFeature {
             noteStuck(bestPos);
             logHeld("turn", "body turning first (reported look does not reach) target=" + bestKind + "@" + xyz(bestPos)
                     + " yaw=" + fmt(client.player.getYRot()) + " pitch=" + fmt(client.player.getXRot()));
+            if (TURN.clickHeld()) {
+                // A held click moved no look and sent nothing: the tick goes to the next actor (Breaker Aura).
+                com.killer560.hub.util.ActionGate.unclaim(com.killer560.hub.util.ActionGate.Actor.SECRET_AURA);
+            }
             return;
         }
         // A skull or the key's redstone block is no vanilla interaction, so Hypixel fires the held item's right click

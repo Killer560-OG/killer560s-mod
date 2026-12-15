@@ -289,6 +289,7 @@ public final class LeverAuraFeature {
             // Skip the tick rather than send a hit no ray could produce; the lever is not marked done, so the next
             // tick tries again once the geometry allows a real hit.
             logHeld("noHit", "no surface hit on lever " + pos.toShortString() + " from here");
+            ActionGate.unclaim(ActionGate.Actor.LEVER_AURA); // nothing went out and no look moved: the tick is free
             return false;
         }
         // A lever the look the server was told about does not reach (behind him) gets the BODY turned to it first, the
@@ -320,6 +321,9 @@ public final class LeverAuraFeature {
                 } else {
                     LOGGER.info("[LeverAura] turning body to lever {} first (reported look does not reach it) tick={}",
                             pos.toShortString(), ActionGate.currentTick());
+                }
+                if (TURN.clickHeld()) {
+                    ActionGate.unclaim(ActionGate.Actor.LEVER_AURA); // a held no-look click moved no look: the tick is free
                 }
                 return false;
             }

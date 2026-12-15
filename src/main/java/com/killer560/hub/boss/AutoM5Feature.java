@@ -35,8 +35,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Auto Livid (was Auto M5; cheat build, default OFF; Livid Solver tab). From Livid's welcome line it runs one fight: walk to the saved mid
- * spot by keys ({@link ShortWalk}), select the chosen loadout ({@link LoadoutSwapper}), cast the Ragnarock so its 3 s channel
+ * Auto Livid (was Auto M5; cheat build, default OFF; Livid Solver tab). From Livid's welcome line it runs one fight: walk to the middle
+ * of his room by keys ({@link ShortWalk}), select the chosen loadout ({@link LoadoutSwapper}), cast the Ragnarock so its 3 s channel
  * ends as the invulnerability does, then turn to the real Livid with the Blood Camp aura's human aim and hit it when the
  * crosshair is on it, in reach and the weapon is charged.
  * <p>
@@ -68,6 +68,8 @@ public final class AutoM5Feature {
     private static final int ICE_COOLDOWN_TICKS = 100;
     /** The spray's cone reaches 7 blocks; measured to Livid's hitbox edge. */
     private static final double ICE_RANGE = 7.0;
+    /** The floor block at the center of the ring Livid's clones spawn in; the F5 and M5 boss room never moves. */
+    static final BlockPos MID = new BlockPos(5, 70, 42);
 
     private static final BodyAim BODY = new BodyAim(() -> { });
     private static final BloodCampAim AIM = new BloodCampAim();
@@ -189,9 +191,9 @@ public final class AutoM5Feature {
             phase = Phase.FIGHT;
             return;
         }
-        midGoal = cfg.isM5Mid() ? cfg.getM5MidSpot() : null;
+        midGoal = cfg.isM5Mid() ? MID : null;
         if (midGoal == null) {
-            ModChat.log("[Auto Livid] no mid spot to walk to, fighting from here");
+            ModChat.log("[Auto Livid] walk to mid is off, skipped");
             phase = Phase.LOADOUT;
         } else if (!startWalk(client, player)) {
             planning = true;
@@ -199,7 +201,7 @@ public final class AutoM5Feature {
         }
     }
 
-    /** Plans and starts the walk to the mid spot; the wide search box only when the normal one finds no way. */
+    /** Plans and starts the walk to mid; the wide search box only when the normal one finds no way. */
     private static boolean startWalk(Minecraft client, LocalPlayer player) {
         if (midGoal == null) {
             return false;
@@ -525,15 +527,6 @@ public final class AutoM5Feature {
         BODY.tick(player, false);
         AIM.reset(player);
         phase = Phase.DONE;
-    }
-
-    /** Called by the Set Mid Here button: the block his feet stand in now. */
-    public static void setMidHere() {
-        LocalPlayer player = Minecraft.getInstance().player;
-        if (player != null) {
-            LividSolverConfig.getInstance().setM5MidSpot(player.blockPosition());
-            LividSolverConfig.getInstance().save();
-        }
     }
 
     public static String phaseName() { return phase.name(); }
