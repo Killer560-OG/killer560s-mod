@@ -24,7 +24,6 @@ public final class WitherDragonsModule implements ModModule {
         HudElementRegistry.register(new com.killer560.hub.witherdragons.WitherDragonsFeature.DragonTimersHudElement());
         HudElementRegistry.register(new com.killer560.hub.witherdragons.KingRelicsFeature.RelicTimerHudElement());
         com.killer560.hub.witherdragons.RelicHelpersFeature.register();
-        com.killer560.hub.witherdragons.P5State.classOverride(() -> com.killer560.hub.witherdragons.WitherDragonsConfig.getInstance().getClassOverride().clazz);
         com.killer560.hub.witherdragons.WitherDragon.typeNames(() -> com.killer560.hub.witherdragons.WitherDragonsConfig.getInstance().getNameStyle()
                 == com.killer560.hub.witherdragons.WitherDragonsConfig.NameStyle.TYPE);
     }

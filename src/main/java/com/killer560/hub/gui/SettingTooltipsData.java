@@ -1012,7 +1012,6 @@ final class SettingTooltipsData {
         d.put("dragon priority", "Your priority dragon is always the one that spawns first. With this on, the Solo Priority class takes the one that spawns second instead.");
         d.put("first dragon only", "Sends the Solo Priority class to the second dragon only for the first two dragons; after them it goes with the team.");
         d.put("solo priority", "Which class takes the second of two spawning dragons, Tank or Healer.");
-        d.put("your class", "Auto reads your class from the tab list; pick one manually if it can't be read.");
         d.put("king relics", "Helpers for the M7 Phase 5 relics: spawn countdown, cauldron highlight and placement times.");
         d.put("relic spawn timer", "Shows the countdown until the relics spawn on the HUD, started when Necron goes down.");
         d.put("relic spawn ticks", "Server ticks from Necron going down (his boss bar empties) to the relics spawning, 0-100.");

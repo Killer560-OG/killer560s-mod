@@ -98,8 +98,6 @@ public final class CheatUtilsConfig {
     private boolean autoUltEnabled = false;
     private boolean ultMaxorEnraged = true;
     private boolean ultGoldorFactory = true;
-    /** "AUTO" = read own class from the tab list; otherwise a {@link com.killer560.hub.dungeonclass.DungeonClass} name. */
-    private String ultClassOverride = "AUTO";
     /** Which of your classes Auto Ult fires for; Healer and Tank by default. */
     private final java.util.EnumSet<com.killer560.hub.dungeonclass.DungeonClass> ultClasses = java.util.EnumSet.of(
             com.killer560.hub.dungeonclass.DungeonClass.HEALER, com.killer560.hub.dungeonclass.DungeonClass.TANK);
@@ -172,7 +170,6 @@ public final class CheatUtilsConfig {
                 cfg.autoUltEnabled = bool(o, "autoUltEnabled", false);
                 cfg.ultMaxorEnraged = bool(o, "ultMaxorEnraged", true);
                 cfg.ultGoldorFactory = bool(o, "ultGoldorFactory", true);
-                cfg.ultClassOverride = normalizeUltClass(str(o, "ultClassOverride", "AUTO"));
                 cfg.wishOnClear = bool(o, "wishOnClear", false);
                 if (o.has("ultClasses")) {
                     cfg.ultClasses.clear();
@@ -231,7 +228,6 @@ public final class CheatUtilsConfig {
         o.addProperty("autoUltEnabled", autoUltEnabled);
         o.addProperty("ultMaxorEnraged", ultMaxorEnraged);
         o.addProperty("ultGoldorFactory", ultGoldorFactory);
-        o.addProperty("ultClassOverride", ultClassOverride);
         o.addProperty("wishOnClear", wishOnClear);
         o.addProperty("ultClasses", String.join(",", ultClasses.stream().map(Enum::name).toList()));
 
@@ -261,20 +257,6 @@ public final class CheatUtilsConfig {
 
     private static int clamp(int v, int min, int max) {
         return Math.max(min, Math.min(max, v));
-    }
-
-    private static final String[] ULT_CLASS_ORDER = {"AUTO", "HEALER", "TANK", "MAGE", "ARCHER", "BERSERKER"};
-
-    /** Unknown/blank values (hand-edit) fall back to AUTO. */
-    private static String normalizeUltClass(String s) {
-        if (s != null) {
-            for (String c : ULT_CLASS_ORDER) {
-                if (c.equalsIgnoreCase(s.trim())) {
-                    return c;
-                }
-            }
-        }
-        return "AUTO";
     }
 
     private static boolean cheat() {
@@ -342,7 +324,6 @@ public final class CheatUtilsConfig {
     public void setUltMaxorEnraged(boolean v) { ultMaxorEnraged = v; }
     public boolean isUltGoldorFactory() { return ultGoldorFactory; }
     public void setUltGoldorFactory(boolean v) { ultGoldorFactory = v; }
-    public String getUltClassOverride() { return ultClassOverride; }
     public boolean isUltClass(com.killer560.hub.dungeonclass.DungeonClass c) { return c != null && ultClasses.contains(c); }
     public void setUltClass(com.killer560.hub.dungeonclass.DungeonClass c, boolean on) {
         if (c == null) {
@@ -356,20 +337,6 @@ public final class CheatUtilsConfig {
     }
     public boolean isWishOnClear() { return wishOnClear; }
     public void setWishOnClear(boolean v) { wishOnClear = v; }
-    public void cycleUltClassOverride() {
-        cycleUltClassOverride(1);
-    }
-
-    public void cycleUltClassOverride(int dir) {
-        String[] order = ULT_CLASS_ORDER;
-        int idx = 0;
-        for (int i = 0; i < order.length; i++) {
-            if (order[i].equalsIgnoreCase(ultClassOverride)) {
-                idx = i;
-            }
-        }
-        ultClassOverride = order[Math.floorMod(idx + dir, order.length)];
-    }
 
     public boolean isChocolateEnabled() { return cheat() && chocolateEnabled && com.killer560.hub.util.SkyblockGate.allows(); }
     public void setChocolateEnabled(boolean v) { chocolateEnabled = v; }

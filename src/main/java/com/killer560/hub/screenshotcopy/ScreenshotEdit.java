@@ -1,5 +1,8 @@
 package com.killer560.hub.screenshotcopy;
 
+import java.util.Map;
+import com.killer560.hub.util.Platform;
+import com.killer560.hub.util.HiddenProcess;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 
@@ -359,4 +362,35 @@ public final class ScreenshotEdit {
         Path file = dir.resolve(name).normalize();
         return file.getParent() != null && file.getParent().equals(dir) && Files.isRegularFile(file) ? file : null;
     }
+    /** Moves {@code file} to the Recycle Bin (blocking: never on the render thread); false leaves it where it is. AWT is
+     *  headless in the game, so the OS is asked. With {@code killer560smod.test.trashdir} set the file moves there. */
+    static boolean trash(Path file) {
+        String fake = System.getProperty("killer560smod.test.trashdir");
+        try {
+            if (fake != null) {
+                Files.createDirectories(Path.of(fake));
+                Files.move(file, Path.of(fake).resolve(file.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                return true;
+            }
+            List<String> command = Platform.isWindows() ? List.of("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                    "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("
+                            + "$env:KILLER560SMOD_SCREENSHOT_PATH, 'OnlyErrorDialogs', 'SendToRecycleBin')")
+                    : Platform.isMac() ? List.of("osascript", "-e",
+                            "tell application \"Finder\" to delete (POSIX file (system attribute \"KILLER560SMOD_SCREENSHOT_PATH\"))")
+                    : List.of("sh", "-c", Platform.tool("gio") + " trash \"$KILLER560SMOD_SCREENSHOT_PATH\"");
+            Path log = Files.createTempFile("killer560smod-screenshot-", ".log");
+            try {
+                HiddenProcess.run(command, Map.of("KILLER560SMOD_SCREENSHOT_PATH", file.toAbsolutePath().toString()), log, 15_000L);
+            } finally {
+                Files.deleteIfExists(log);
+            }
+            return Files.notExists(file);
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
 }

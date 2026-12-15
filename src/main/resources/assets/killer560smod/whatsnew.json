@@ -74,7 +74,9 @@
      "Chocolate Factory Helper: a stats panel beside the menu, upgrade highlights and tooltips, a goal reminder, barn, Time Tower and stray warnings, shop and Hitman tables and Hoppity extras",
      "Auto Ice Fill no longer stops on the first tile of floors 2 and 3, which Hypixel never turns to packed ice.",
      "Auto Trap now works with Auto Routes switched off: one Interactive Map press on New Trap or Old Trap warps onto the trap route's start node and plays it, and its nodes show in the room.",
-     "Wiki Lookup opens the independent wiki only; Reset Totals moved to the bottom right of the profit screens; Reset Position buttons are gone (right-click a box in Edit HUD to put it back); Clear Design and Leap Order's Reset All now ask twice."
+     "Wiki Lookup opens the independent wiki only; Reset Totals moved to the bottom right of the profit screens; Reset Position buttons are gone (right-click a box in Edit HUD to put it back); Clear Design and Leap Order's Reset All now ask twice.",
+     "Screenshot Editor: nothing draws over it any more, its toolbar is drawn icons in groups, and it has Copy and Delete and Delete buttons (deleted pictures go to the Recycle Bin).",
+     "The Your Class selector is gone from Wither Dragons and the Class selector from Auto Ult: your class now comes from the dungeon tab list, or your Leap Order pick when the tab does not show it."
     ]
    }
   ]

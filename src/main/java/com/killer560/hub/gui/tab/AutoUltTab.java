@@ -40,13 +40,6 @@ public class AutoUltTab extends BaseTab {
             return w;
         }
 
-        w.add(SettingsButtonWidget.cycling(classText(cfg), (btn, dir) -> {
-            cfg.cycleUltClassOverride(dir);
-            cfg.save();
-            btn.setMessage(classText(cfg));
-        }).bounds(contentX, y[0], BTN_W, 20).build());
-        y[0] += 28;
-
         w.add(com.killer560.hub.gui.SectionHeaders.row(contentX, y[0], BTN_W, "Ult When", true));
         y[0] += 16;
         toggle(w, contentX, y, "Wish On Clear", cfg::isWishOnClear, cfg::setWishOnClear, null);
@@ -54,7 +47,7 @@ public class AutoUltTab extends BaseTab {
         toggle(w, contentX, y, "On Goldor Factory Destroyed", cfg::isUltGoldorFactory, cfg::setUltGoldorFactory, null);
         y[0] += 4;
 
-        // Which of your classes it ults for; "Class" above only says how your class is found.
+        // Which of your classes it ults for.
         w.add(com.killer560.hub.gui.SectionHeaders.row(contentX, y[0], BTN_W, "Ult For", true));
         y[0] += 16;
         for (com.killer560.hub.dungeonclass.DungeonClass c : com.killer560.hub.dungeonclass.DungeonClass.values()) {
@@ -62,11 +55,6 @@ public class AutoUltTab extends BaseTab {
         }
 
         return w;
-    }
-
-    private static Component classText(CheatUtilsConfig cfg) {
-        String c = cfg.getUltClassOverride();
-        return Component.literal("Class: §b" + ("AUTO".equalsIgnoreCase(c) ? "Auto (tab list)" : c.charAt(0) + c.substring(1).toLowerCase(java.util.Locale.ROOT)));
     }
 
     /** ON/OFF toggle button; a non-null {@code rebuild} rebuilds the tab (used by master toggles). */

@@ -10,7 +10,8 @@
 		"RecipeBookSearchAccessor",
 		"CreativeSearchAccessor",
 		"BossHealthOverlayAccessor",
-		"BossHealthOverlayHideMixin"
+		"BossHealthOverlayHideMixin",
+		"CoversHudGuiMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

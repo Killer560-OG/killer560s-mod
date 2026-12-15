@@ -3,11 +3,11 @@ package com.killer560.hub.cheatutils;
 import com.killer560.hub.dungeonalerts.LowHealthAlert;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.dungeon.DungeonModel;
+import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.ActionGate;
 import com.killer560.hub.util.ModChat;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
  * <li>Triggers (exact plain-text match, floor 7, Healer/Tank only): "⚠ Maxor is enraged! ⚠" and
  * "[BOSS] Goldor: You have done it, you destroyed the factory…".
  * <li>Action: {@code ServerboundPlayerActionPacket(DROP_ITEM, BlockPos.ZERO, Direction.DOWN)}, the Drop (Q) key.
- * <li>Own class: tab list ({@code [lvl] name... (Class L)}) or a manual override. Each trigger fires at most once per world.
+ * <li>Own class: {@link PartyTracker#selfClass} (tab list, else the Leap Order). Each trigger fires at most once per world.
  * </ul>
  */
 public final class AutoUltFeature {
@@ -40,7 +40,6 @@ public final class AutoUltFeature {
     /** No line came back at all: treat the Wish as used and wait the Healer's base cooldown before trying again. */
     private static final long WISH_FALLBACK_COOLDOWN_MS = 120_000L;
     private static final int WISH_POLL_TICKS = 5;
-    private static final Pattern TABLIST = Pattern.compile("^\\[(\\d+)] (?:\\[\\w+] )*(\\w+) .*?\\((\\w+)(?: (\\w+))*\\)$");
 
     /** Ticks a queued ult keeps asking {@link ActionGate} before it is given up on: past the gate's longest stand-down
      *  ({@code WORLD_SETTLE_TICKS} = 20) but short enough not to fire into a fight it no longer belongs to. */
@@ -48,8 +47,6 @@ public final class AutoUltFeature {
 
     private static final Set<String> firedThisWorld = new HashSet<>();
     private static Object lastLevel = null;
-    private static DungeonClass tabClass = null;
-    private static int classScanCooldown = 0;
     private static String pendingUltTrigger = null;
     private static int pendingUltTicksLeft = 0;
     /** Wish on Clear: no Wish is sent before this (cooldown known from Hypixel's lines, or the fallback). */
@@ -69,7 +66,6 @@ public final class AutoUltFeature {
             }
             lastLevel = client.level;
             firedThisWorld.clear();
-            tabClass = null;
             pendingUltTrigger = null;
             wishBlockedUntilMs = 0L;
             wishSentAtMs = -1L;
@@ -82,21 +78,6 @@ public final class AutoUltFeature {
         }
         firePendingUlt(client);
         tickWishOnClear(client, cfg);
-        // With a class override set the tab list is never read (effectiveClass returns the override first).
-        if ("AUTO".equalsIgnoreCase(cfg.getUltClassOverride())) {
-            rescanTabClass(client);
-        }
-    }
-
-    private static void rescanTabClass(Minecraft client) {
-        if (--classScanCooldown <= 0) {
-            classScanCooldown = 40;
-            DungeonClass found = scanTabClass(client);
-            if (found != null && found != tabClass) {
-                CheatUtils.LOGGER.info("[AutoUlt] tab class: {} -> {}", tabClass, found);
-                tabClass = found;
-            }
-        }
     }
 
     static void onChat(String plain) {
@@ -124,7 +105,7 @@ public final class AutoUltFeature {
                     trigger, DungeonState.getFloor());
             return;
         }
-        DungeonClass clazz = effectiveClass(cfg);
+        DungeonClass clazz = PartyTracker.selfClass();
         if (clazz == null || !cfg.isUltClass(clazz)) {
             CheatUtils.LOGGER.info("[CheatUtils] AutoUlt '{}' skipped: class={} (not a selected class)", trigger, clazz);
             return;
@@ -133,8 +114,8 @@ public final class AutoUltFeature {
             CheatUtils.LOGGER.info("[AutoUlt] '{}' skipped: already fired this world", trigger);
             return;
         }
-        CheatUtils.LOGGER.info("[AutoUlt] '{}' queued: class={} (override={}) gateBudgetTicks={} tick={}", trigger, clazz,
-                cfg.getUltClassOverride(), ULT_GATE_BUDGET_TICKS, com.killer560.hub.util.SessionRecorderSink.tick());
+        CheatUtils.LOGGER.info("[AutoUlt] '{}' queued: class={} gateBudgetTicks={} tick={}", trigger, clazz,
+                ULT_GATE_BUDGET_TICKS, com.killer560.hub.util.SessionRecorderSink.tick());
         // A one-shot chat line cannot give up on an ActionGate refusal, so the tick loop re-asks until it lets the ult through.
         pendingUltTrigger = trigger;
         pendingUltTicksLeft = ULT_GATE_BUDGET_TICKS;
@@ -216,7 +197,7 @@ public final class AutoUltFeature {
         if (DungeonModel.isInBoss() || !CheatUtils.isOnDungeonServer(client)) {
             return;
         }
-        DungeonClass clazz = effectiveClass(cfg);
+        DungeonClass clazz = PartyTracker.selfClass();
         if (clazz != DungeonClass.HEALER || !cfg.isUltClass(DungeonClass.HEALER)) {
             return;
         }
@@ -258,36 +239,4 @@ public final class AutoUltFeature {
         return wishesSent;
     }
 
-    private static DungeonClass effectiveClass(CheatUtilsConfig cfg) {
-        String override = cfg.getUltClassOverride();
-        if (override != null && !"AUTO".equalsIgnoreCase(override)) {
-            return DungeonClass.byName(override);
-        }
-        if (tabClass == null) {
-            tabClass = scanTabClass(Minecraft.getInstance());
-            if (tabClass != null) {
-                CheatUtils.LOGGER.info("[AutoUlt] tab class: null -> {}", tabClass);
-            }
-        }
-        return tabClass;
-    }
-
-    private static DungeonClass scanTabClass(Minecraft client) {
-        if (client.player == null || client.getConnection() == null) {
-            return null;
-        }
-        String self = client.player.getGameProfile().name();
-        for (PlayerInfo info : client.getConnection().getListedOnlinePlayers()) {
-            String plain = com.killer560.hub.util.TabText.plain(info);
-            if (plain == null) {
-                continue;
-            }
-            Matcher m = TABLIST.matcher(plain.trim());
-            if (m.find() && m.group(2).equals(self)) {
-                String name = m.group(3);
-                return "Berserk".equalsIgnoreCase(name) ? DungeonClass.BERSERKER : DungeonClass.byName(name);
-            }
-        }
-        return null;
-    }
 }

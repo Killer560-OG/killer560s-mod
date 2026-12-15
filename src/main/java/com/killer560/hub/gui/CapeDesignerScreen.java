@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
  * Copy and Paste move a design as text: 16 rows of 10 entries, each a {@code RRGGBB} color or {@code -} for a pixel that takes
  * the pattern color, so a design can be shared or kept in a message.
  */
-public class CapeDesignerScreen extends Screen {
+public class CapeDesignerScreen extends Screen implements com.killer560.hub.hud.CoversHud {
 
     private static final int[] PALETTE = {
             0xFFFFFF, 0x000000, 0xFF3333, 0xFF8800, 0xFFFF33, 0x33CC33, 0x2D6CDF, 0xAA33FF};

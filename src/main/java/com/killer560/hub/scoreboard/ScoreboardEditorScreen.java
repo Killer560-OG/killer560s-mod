@@ -42,7 +42,7 @@ import java.util.function.Supplier;
  * Right, two pages: Board (the selected line's settings, then "Not Active": click one to add it at the bottom, or drag it onto the board) and Settings (the common ones,
  * then a closed "Advanced" section). The panel scrolls with the wheel.
  */
-public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
+public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, com.killer560.hub.hud.CoversHud {
 
     // No Theme of its own: the editor always draws in the mod menu's theme (a saved ScreenThemes "scoreboard" entry is still read and written but does nothing here).
 

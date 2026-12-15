@@ -23,7 +23,7 @@ import net.minecraft.network.chat.Component;
  * its colors (each opens the color picker), Reset to Real Map, Delete (a second click confirms) and Done. Every
  * change is saved at once to {@code killer560smod-livemap.json}.
  */
-public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen {
+public class MapSchemeEditorScreen extends Screen implements MenuThemedScreen, com.killer560.hub.hud.CoversHud {
 
     private final Screen parent;
     private int scheme;

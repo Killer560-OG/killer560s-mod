@@ -85,11 +85,6 @@ public class WitherDragonsTab extends BaseTab {
                         btn.setMessage(cycleLabel("Solo Priority", cfg.getSoloDebuff().label));
                     }).bounds(contentX, y[0], half, 18).build());
 
-            w.add(SettingsButtonWidget.cycling(cycleLabel("Your Class", cfg.getClassOverride().label), (btn, dir) -> {
-                        cfg.setClassOverride(dir > 0 ? cfg.getClassOverride().next() : cfg.getClassOverride().previous());
-                        cfg.save();
-                        btn.setMessage(cycleLabel("Your Class", cfg.getClassOverride().label));
-                    }).bounds(colB, y[0], half, 18).build());
             y[0] += 24;
         }
 

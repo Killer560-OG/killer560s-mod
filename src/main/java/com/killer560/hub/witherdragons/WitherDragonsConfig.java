@@ -3,7 +3,6 @@ package com.killer560.hub.witherdragons;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.BoolFields;
 import com.google.gson.JsonObject;
-import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.util.ConfigJson;
 import com.killer560.hub.util.SkyblockGate;
 
@@ -68,26 +67,6 @@ public final class WitherDragonsConfig {
         public SoloDebuff previous() { return values()[(values().length + ordinal() - 1) % values().length]; }
     }
 
-    public enum ClassOverride {
-        AUTO("Auto (Tab List)", null),
-        ARCHER("Archer", DungeonClass.ARCHER),
-        BERSERKER("Berserker", DungeonClass.BERSERKER),
-        MAGE("Mage", DungeonClass.MAGE),
-        HEALER("Healer", DungeonClass.HEALER),
-        TANK("Tank", DungeonClass.TANK);
-        public final String label;
-        public final DungeonClass clazz;
-
-        ClassOverride(String label, DungeonClass clazz) {
-            this.label = label;
-            this.clazz = clazz;
-        }
-
-        public ClassOverride next() { return values()[(ordinal() + 1) % values().length]; }
-
-        public ClassOverride previous() { return values()[(values().length + ordinal() - 1) % values().length]; }
-    }
-
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-witherdragons.json");
 
@@ -113,7 +92,6 @@ public final class WitherDragonsConfig {
     private boolean dragonPriority = true;
     private SoloDebuff soloDebuff = SoloDebuff.TANK;
     private boolean firstDragonOnly = true;
-    private ClassOverride classOverride = ClassOverride.AUTO;
 
     // ---- King Relics ----
     private boolean relicsEnabled = false;
@@ -185,7 +163,6 @@ public final class WitherDragonsConfig {
             cfg.titleMode = ConfigJson.getEnum(o, "titleMode", TitleMode.class, TitleMode.PRIORITY);
             cfg.nameStyle = ConfigJson.getEnum(o, "nameStyle", NameStyle.class, NameStyle.COLOUR);
             cfg.soloDebuff = ConfigJson.getEnum(o, "soloDebuff", SoloDebuff.class, SoloDebuff.TANK);
-            cfg.classOverride = ConfigJson.getEnum(o, "classOverride", ClassOverride.class, ClassOverride.AUTO);
             cfg.relicSpawnTicks = Math.max(0, Math.min(100, ConfigJson.getInt(o, "relicSpawnTicks", 38)));
         }
         instance = cfg;
@@ -198,7 +175,6 @@ public final class WitherDragonsConfig {
         o.addProperty("titleMode", titleMode.name());
         o.addProperty("nameStyle", nameStyle.name());
         o.addProperty("soloDebuff", soloDebuff.name());
-        o.addProperty("classOverride", classOverride.name());
         o.addProperty("relicSpawnTicks", relicSpawnTicks);
         ConfigJson.write(CONFIG_PATH, o);
     }
@@ -255,8 +231,6 @@ public final class WitherDragonsConfig {
     public void setSoloDebuff(SoloDebuff v) { soloDebuff = v == null ? SoloDebuff.TANK : v; }
     public boolean isFirstDragonOnly() { return firstDragonOnly; }
     public void setFirstDragonOnly(boolean v) { firstDragonOnly = v; }
-    public ClassOverride getClassOverride() { return classOverride; }
-    public void setClassOverride(ClassOverride v) { classOverride = v == null ? ClassOverride.AUTO : v; }
 
 
     public boolean isRelicSpawnTimer() { return relicSpawnTimer; }

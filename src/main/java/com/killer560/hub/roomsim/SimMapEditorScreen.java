@@ -25,7 +25,7 @@ import com.killer560.hub.compat.McCompat;
  * {@link SimFloorGen#buildExplicit}, the same path the random generator ends in. Only
  * {@link RoomLibrary.Room#usable()} rooms are listed (an old-footprint capture would paste over its neighbor).
  */
-public class SimMapEditorScreen extends Screen implements MenuThemedScreen {
+public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.killer560.hub.hud.CoversHud {
 
     public static final String THEME_ID = "sim";
 

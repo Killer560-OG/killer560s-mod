@@ -192,7 +192,7 @@ public final class HudElementRegistry {
      * from the element is swallowed so one broken element never takes the HUD frame down.
      */
     public static void drawAt(net.minecraft.client.gui.GuiGraphicsExtractor graphics, HudElement element) {
-        if (element == null) {
+        if (element == null || CoversHud.active()) {
             return;
         }
         if (com.killer560.hub.perfprobe.PerfProbe.ENABLED) {

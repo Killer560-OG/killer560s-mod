@@ -36,17 +36,8 @@ public final class P5State {
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("p3sim");
     }
 
-    /** Wither Dragons' class override, or null (set by that feature). */
-    private static java.util.function.Supplier<DungeonClass> classOverride = () -> null;
-
-    public static void classOverride(java.util.function.Supplier<DungeonClass> override) {
-        classOverride = override;
-    }
-
-    /** Your class: the config override if set, else Hypixel's dungeon tab list (via {@link PartyTracker}). */
+    /** Your class: Hypixel's dungeon tab list, else your Leap Order pick (via {@link PartyTracker}). */
     public static DungeonClass selfClass() {
-        DungeonClass override = classOverride.get();
-        if (override != null) return override;
         return PartyTracker.selfClass();
     }
 }
