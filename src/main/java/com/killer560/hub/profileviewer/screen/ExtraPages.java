@@ -76,7 +76,7 @@ final class ExtraPages {
     private final Map<JsonObject, CompletableFuture<MuseumView>> museumViews = new IdentityHashMap<>();
     private final Map<SbProfile, CompletableFuture<RiftInventory>> riftInventories = new IdentityHashMap<>();
 
-    private record MuseumView(double value, boolean appraised, Map<String, List<ItemStack>> items, Set<String> borrowing,
+    record MuseumView(double value, boolean appraised, Map<String, List<ItemStack>> items, Set<String> borrowing,
                               List<ItemStack> special) {
         List<ItemStack> allOwned() {
             List<ItemStack> out = new ArrayList<>();
@@ -96,6 +96,7 @@ final class ExtraPages {
 
     ExtraPages(ProfileViewerScreen screen) {
         this.s = screen;
+        this.sbpvMuseum = new SbpvMuseum(screen);
     }
 
     /** Called on every (re)load; a forced refresh also bypasses the museum/garden/player caches once. */
@@ -1720,8 +1721,31 @@ final class ExtraPages {
     private String[] museumCatLabels = new String[0];
     private final Map<String, List<ItemStack>> museumStacks = new HashMap<>();
 
+    private static final MuseumView NO_MUSEUM = new MuseumView(0, false, Map.of(), Set.of(), List.of());
+    private final SbpvMuseum sbpvMuseum;
+
+    /** The SkyBlockPV styles' Museum: it draws its own loading and error cells; a museum nobody may read is an empty one. */
+    private void drawSbpvMuseum(GuiGraphicsExtractor g, SbProfile p, CompletableFuture<ProfileViewerApi.AuxResult> fut, int mx, int my) {
+        MuseumView view = null;
+        int state = SbpvMuseum.LOADING;
+        if (fut.isCompletedExceptionally()) {
+            state = SbpvMuseum.ERROR;
+        } else if (fut.isDone()) {
+            ProfileViewerApi.AuxResult res = fut.getNow(null);
+            JsonObject member = res == null || res.data() == null ? null : SbProfile.asObj(res.data().get(ProfileViewerApi.dashless(p.member)));
+            CompletableFuture<MuseumView> vf = member == null ? null : museumView(member);
+            view = vf == null ? NO_MUSEUM : ExtraTables.now(vf);
+            state = view != null ? SbpvMuseum.READY : vf.isDone() ? SbpvMuseum.ERROR : SbpvMuseum.LOADING;
+        }
+        sbpvMuseum.draw(g, state, view, mx, my);
+    }
+
     private void drawMuseum(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         CompletableFuture<ProfileViewerApi.AuxResult> fut = aux(ProfileViewerApi.AuxKind.MUSEUM, p.profileId);
+        if (s.sbpvStyle()) {
+            drawSbpvMuseum(g, p, fut, mx, my);
+            return;
+        }
         if (!fut.isDone()) {
             center(g, "Loading museum" + s.dots(), s.contentX, s.contentW, VALUE);
             return;

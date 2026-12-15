@@ -297,7 +297,7 @@ public final class PriceData {
 
     /** Hypixel's raw items array (or the cache's copy of the fields kept) to {@link ItemInfo}s. */
     static Map<String, ItemInfo> parseItems(JsonArray array) {
-        Map<String, ItemInfo> out = new HashMap<>();
+        Map<String, ItemInfo> out = new java.util.LinkedHashMap<>(); // Hypixel's order: the Profile Viewer's Museum lists by it
         for (JsonElement el : array) {
             if (!el.isJsonObject()) continue;
             JsonObject it = el.getAsJsonObject();

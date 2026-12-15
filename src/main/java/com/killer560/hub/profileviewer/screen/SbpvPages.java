@@ -1551,27 +1551,32 @@ final class SbpvPages {
         return out;
     }
 
-    /** GroupedScreen: a 100 px search box and a 100 px Filter button (left click next, right click back) 20 below the top,
-     *  then the matching slots grouped by rarity (rarest last, none at the end), width / 24 to a row, 4 between groups,
-     *  centered in the area 45 below the top and 5 above the bottom, scrolled when taller. {@code kind} 0 visitors, 1 mutations. */
-    @SuppressWarnings("unchecked")
-    private void drawGrouped(GuiGraphicsExtractor g, List<GCell> cells, int kind, int mx, int my) {
-        int bx = s.panelX, by = s.contentY, bw = s.panelW, bh = s.panelY + s.panelH - s.contentY;
-        int rx = bx + (bw - 205) / 2, ry = by + 20;
+    /** FilterScreen's header: a 100 px search box and a 100 px Filter button (left click next, right click back) 20 below
+     *  the content top, centered. {@code sel[k]} is the filter picked. @return the search text, lower case. */
+    static String filterHeader(ProfileViewerScreen s, GuiGraphicsExtractor g, String[] names, int[] sel, int k, int mx, int my) {
+        int rx = s.panelX + (s.panelW - 205) / 2, ry = s.contentY + 20, fx = rx + 105;
         String query = s.pageSearch(rx, ry);
-        int fx = rx + 105, filter = groupFilter[kind];
-        boolean onFilter = hover(mx, my, fx, ry, 100, 20);
+        boolean onFilter = inside(mx, my, fx, ry, 100, 20) && !s.dropdownOpen;
         PvStyleChrome.button(g, s.pvStyle(), fx, ry, 100, 20, "Filter", onFilter, false);
-        String[] names = GROUP_FILTERS[kind];
-        s.hotspots.add(new ProfileViewerScreen.Hotspot(fx, ry, 100, 20, () -> { groupFilter[kind] = (groupFilter[kind] + 1) % names.length; s.pageScroll = 0; }));
+        s.hotspots.add(new ProfileViewerScreen.Hotspot(fx, ry, 100, 20, () -> { sel[k] = (sel[k] + 1) % names.length; s.pageScroll = 0; }));
         s.rightHotspots.add(new ProfileViewerScreen.Hotspot(fx, ry, 100, 20,
-                () -> { groupFilter[kind] = (groupFilter[kind] + names.length - 1) % names.length; s.pageScroll = 0; }));
+                () -> { sel[k] = (sel[k] + names.length - 1) % names.length; s.pageScroll = 0; }));
         if (onFilter) {
             List<Component> tip = new ArrayList<>(List.of(Component.literal("§7Click to cycle through the filters!"),
                     Component.literal("§8Left Click / Right Click"), Component.empty()));
-            for (int i = 0; i < names.length; i++) tip.add(Component.literal(i == filter ? "§7> §a" + names[i] : " §c" + names[i]));
+            for (int i = 0; i < names.length; i++) tip.add(Component.literal(i == sel[k] ? "§7> §a" + names[i] : " §c" + names[i]));
             s.pendingTooltip = tip;
         }
+        return query;
+    }
+
+    /** GroupedScreen: the filter header, then the matching slots grouped by rarity (rarest last, none at the end), width / 24
+     *  to a row, 4 between groups, centered in the area 45 below the top and 5 above the bottom, scrolled when taller.
+     *  {@code kind} 0 visitors, 1 mutations. */
+    private void drawGrouped(GuiGraphicsExtractor g, List<GCell> cells, int kind, int mx, int my) {
+        int bx = s.panelX, by = s.contentY, bw = s.panelW, bh = s.panelY + s.panelH - s.contentY;
+        String query = filterHeader(s, g, GROUP_FILTERS[kind], groupFilter, kind, mx, my);
+        int filter = groupFilter[kind];
         int perRow = Math.max(1, bw / 24), fy = by + 45, fh = bh - 50;
         List<List<GCell>> groups = new ArrayList<>();
         for (int gi = 0; gi <= GROUP_ORDER.size(); gi++) {
@@ -1638,7 +1643,7 @@ final class SbpvPages {
     }
 
     /** An item's name in its rarity color (the original's lazy item stack name), "Unknown Item" when the catalog lacks it. */
-    private static String itemName(String id, boolean colored) {
+    static String itemName(String id, boolean colored) {
         SkyblockItemEntry e = SkyblockItemRepository.findById(id);
         return e == null ? "Unknown Item" : (colored ? SkyblockItemStackFactory.tierColorCode(e.tier()) : "") + e.name();
     }
