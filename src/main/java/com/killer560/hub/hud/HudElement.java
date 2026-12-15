@@ -71,4 +71,9 @@ public interface HudElement {
     default boolean storeEditorPosition(int x, int y, int w, int h, int screenW, int screenH) {
         return false;
     }
+
+    /** Puts the element back at its default spot (right-click in Edit HUD, a card's Reset); the caller saves HudConfig. */
+    default void resetEditorPosition() {
+        HudConfig.getInstance().clearPosition(id());
+    }
 }

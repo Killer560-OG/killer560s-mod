@@ -157,7 +157,7 @@ public final class AccessoryAdvisor {
     private static final Component COPY = Component.literal("§eClick to copy");
     private static final List<Component> TIP_DRAG = List.of(Component.literal("Drag to move"));
     private static final int OUT = -1, BODY = -2, HEADER = -3, BUTTON = -10;
-    private static final String ELEMENT_ID = "accessory_advisor_panel";
+    public static final String ELEMENT_ID = "accessory_advisor_panel";
     private static ContainerOverlayElement element;
     private static boolean dragging;
     private static boolean pressTaken;
@@ -184,12 +184,6 @@ public final class AccessoryAdvisor {
             out.add(Component.literal(t));
         }
         return List.copyOf(out);
-    }
-
-    /** Puts the panel back beside the bag (forgets a dragged or Edit HUD spot). */
-    public static void resetPosition() {
-        HudConfig.getInstance().clearPosition(ELEMENT_ID);
-        HudConfig.getInstance().save();
     }
 
     private static int panelHeight() {

@@ -120,6 +120,19 @@ public final class SettingsButtonWidget extends AbstractWidget implements MenuAn
      * Every cycling setting is built through this, so
      * {@link #isCycling()} names them all (the testkit's 806 walks the menu by it).
      */
+    /** A destructive button: the first press asks "Sure?", a second within 3 s runs {@code action}. */
+    public static Builder confirming(String label, Runnable action) {
+        long[] armedAt = {0L};
+        return builder(Component.literal(label), btn -> {
+            boolean go = System.currentTimeMillis() - armedAt[0] < 3000L;
+            armedAt[0] = go ? 0L : System.currentTimeMillis();
+            btn.setMessage(Component.literal(go ? label : "§cSure? " + label));
+            if (go) {
+                action.run();
+            }
+        });
+    }
+
     public static Builder cycling(Component message, OnStep onStep) {
         Builder b = new Builder(message, w -> onStep.onStep(w, 1)).secondaryPress(w -> onStep.onStep(w, -1));
         b.cycling = true;

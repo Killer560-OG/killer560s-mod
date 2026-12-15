@@ -18,6 +18,11 @@ import java.util.function.Supplier;
 public abstract class BaseTab {
     public final String name;
 
+    /** Edit HUD boxes this card's Reset puts back at their default spot (positions live outside the card's config). */
+    public java.util.List<String> hudElementIds() {
+        return java.util.List.of();
+    }
+
     protected BaseTab(String name) {
         this.name = name;
     }

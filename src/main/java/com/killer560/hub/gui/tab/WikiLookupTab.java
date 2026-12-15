@@ -55,13 +55,7 @@ public class WikiLookupTab extends BaseTab implements KeyCaptureTab {
                     capturing = true;
                     btn.setMessage(Component.literal("Press any key..."));
                 }).bounds(contentX, y, half, 18).build());
-        w.add(SettingsButtonWidget.cycling(Component.literal("Wiki: " + cfg.getWiki().label), (btn, dir) -> {
-            cfg.setWiki(SettingsButtonWidget.step(cfg.getWiki(), dir));
-            cfg.save();
-            btn.setMessage(Component.literal("Wiki: " + cfg.getWiki().label));
-        }).bounds(colB, y, half, 18).build());
-        y += 22;
-        w.add(onOffButton("Chat Line", cfg::isChatLine, cfg::setChatLine, cfg::save, null, contentX, y, half, 18));
+        w.add(onOffButton("Chat Line", cfg::isChatLine, cfg::setChatLine, cfg::save, null, colB, y, half, 18));
         return w;
     }
 }

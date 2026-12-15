@@ -428,9 +428,9 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
 
     private static final int RESET_W = 110;
 
-    /** The header's reset sits left of Back (or at the right edge without one). */
+    /** The header's reset always leaves Back's slot free, with or without a Back button. */
     private int resetX() {
-        return panelX + panelW - (parent != null ? 66 : 6) - RESET_W;
+        return panelX + panelW - 66 - RESET_W;
     }
 
     @Override

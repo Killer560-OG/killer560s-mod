@@ -97,7 +97,8 @@ public abstract class ProfitTrackerScreen extends Screen implements MenuThemedSc
                     resetArmedAt[0] = 0L;
                     rebuildWidgets();
                 });
-        addRenderableWidget(ProfitScopeBar.resetButton(panelX + 6, panelY + panelH - 26, 150, 18, resetArmedAt,
+        // Bottom right: bottom left is where a Back button is expected.
+        addRenderableWidget(ProfitScopeBar.resetButton(panelX + panelW - 116, panelY + panelH - 26, 110, 18, resetArmedAt,
                 filter(), () -> reset(ProfitScope.resolve(filter())), this::rebuildWidgets));
     }
 

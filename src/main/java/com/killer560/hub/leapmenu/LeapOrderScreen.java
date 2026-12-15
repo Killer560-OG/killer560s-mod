@@ -161,13 +161,13 @@ public class LeapOrderScreen extends Screen implements MenuThemedScreen {
                 x += cardW + cardGap;
             }
             // Reset All: every class pick on the party and every saved class layout, in one go.
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Reset All"), btn -> {
+            addRenderableWidget(SettingsButtonWidget.confirming("Reset All", () -> {
                 LeapMenuConfig cfg = LeapMenuConfig.getInstance();
                 ClassOverrides.clearAll();
                 cfg.clearAllPins();
                 cfg.save();
                 rebuild();
-            }).bounds(cx - 186, height - 30, 120, 20).build());
+            }).bounds(cx + 66, height - 30, 120, 20).build());
             addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
                     .bounds(cx - 60, height - 30, 120, 20).build());
             return;

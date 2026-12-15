@@ -1,5 +1,8 @@
 package com.killer560.hub.gui;
 
+import com.killer560.hub.hud.HudConfig;
+import com.killer560.hub.hud.HudElement;
+import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.gui.tab.BaseTab;
 import com.killer560.hub.gui.tab.FolderTab;
 import com.killer560.hub.leapmenu.LeapMenuConfig;
@@ -107,6 +110,13 @@ public final class CardReset {
             }
         }
         restore(tab, switches);
+        for (String id : tab.hudElementIds()) {
+            HudElement e = HudElementRegistry.byId(id);
+            if (e != null) {
+                e.resetEditorPosition();
+                HudConfig.getInstance().save();
+            }
+        }
         ProfileManager.syncActiveProfile();
         return true;
     }

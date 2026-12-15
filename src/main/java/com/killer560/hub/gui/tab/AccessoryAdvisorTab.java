@@ -36,10 +36,11 @@ public class AccessoryAdvisorTab extends BaseTab {
                     cfg.save();
                     btn.setMessage(Component.literal("Rows: " + cfg.getRows()));
                 }).bounds(contentX, y, contentWidth, 18).build());
-        y += 22;
-
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Reset Position"), btn -> AccessoryAdvisor.resetPosition())
-                .bounds(contentX, y, contentWidth, 18).build());
         return widgets;
+    }
+
+    @Override
+    public List<String> hudElementIds() {
+        return List.of(AccessoryAdvisor.ELEMENT_ID);
     }
 }

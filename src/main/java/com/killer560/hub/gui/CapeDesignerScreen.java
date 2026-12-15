@@ -61,12 +61,13 @@ public class CapeDesignerScreen extends Screen {
 
         int btnY = paletteY + SWATCH + 10;
         int half = (panelW - 30) / 2;
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Clear Design"), btn -> {
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
+                .bounds(panelX + 10, btnY, half, 20).build(), "Closes the designer and goes back. Your design is already saved."));
+        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.confirming("Clear Design", () -> {
                     cfg.clearPixels();
                     cfg.save();
-                }).bounds(panelX + 10, btnY, half, 20).build(), "Erases every painted pixel, so the whole cape shows the pattern."));
-        this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Done"), btn -> onClose())
-                .bounds(panelX + 20 + half, btnY, half, 20).build(), "Closes the designer and goes back. Your design is already saved."));
+                }).bounds(panelX + 20 + half, btnY, half, 20).build(),
+                "Erases every painted pixel, so the whole cape shows the pattern. Press twice."));
         int copyY = btnY + 28;
         this.addRenderableWidget(ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("Copy"), btn -> copyDesign())
                 .bounds(panelX + 10, copyY, half, 20).build(), "Copies the painted design to your clipboard as text, to share or keep."));

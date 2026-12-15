@@ -272,8 +272,8 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         return barsMode
                 ? new String[]{"§7Drag: move. Edge/corner: resize. Scroll: scale. Esc: done.",
                         "§7Drag: move. Edge: resize. Scroll: scale. Esc: done.", "§7Drag: move. Esc: done."}
-                : new String[]{"§7Drag: move. Corner: resize. Scroll: scale. Alt: no snap. Esc: done.",
-                        "§7Drag: move. Corner: resize. Scroll: scale. Esc: done.", "§7Drag: move. Esc: done."};
+                : new String[]{"§7Drag: move. Corner: resize. Scroll: scale. Right-click: reset spot. Alt: no snap. Esc: done.",
+                        "§7Drag: move. Scroll: scale. Right-click: reset spot. Esc: done.", "§7Drag: move. Esc: done."};
     }
 
     /** The hint line drawn last frame (the testkit reads it): "" when none was drawn. */
@@ -700,6 +700,18 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
         if (inPanel(event.x(), event.y())) {
             return true;
+        }
+        if (com.killer560.hub.compat.McInput.button(event) == 1) {
+            for (int i = shown.size() - 1; i >= 0; i--) {
+                HudElement element = shown.get(i);
+                if (!st.manages(element) && insideBox(element, event.x(), event.y())) {
+                    element.resetEditorPosition();
+                    HudConfig.getInstance().save();
+                    rebuildList();
+                    layoutPanel();
+                    return true;
+                }
+            }
         }
         if (com.killer560.hub.compat.McInput.button(event) == 0) {
             for (int i = shown.size() - 1; i >= 0; i--) {

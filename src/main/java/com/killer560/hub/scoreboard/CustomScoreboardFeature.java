@@ -1135,6 +1135,12 @@ public final class CustomScoreboardFeature {
         }
 
         @Override
+        public void resetEditorPosition() {
+            CustomScoreboardConfig.getInstance().resetAnchor();
+            CustomScoreboardConfig.getInstance().save();
+        }
+
+        @Override
         public int width() {
             return Math.max(20, boxWidth(Minecraft.getInstance().font, previewLines(), CustomScoreboardConfig.getInstance()));
         }

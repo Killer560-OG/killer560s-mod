@@ -384,10 +384,6 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen {
                 cfg::getOutsideSkyblockMode, cfg::setOutsideSkyblockMode, colBX, y, colW));
         y += STEP;
         out.add(toggle("Clickable Lines", cfg::isLineActions, cfg::setLineActions, x, y, colW));
-        out.add(SettingsButtonWidget.builder(Component.literal("Reset Position"), btn -> {
-                    cfg.resetAnchor();
-                    cfg.save();
-                }).bounds(colBX, y, colW, ROW).build());
         y += STEP;
 
         boolean open = cfg.isEditorAdvancedOpen();

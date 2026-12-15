@@ -24,7 +24,7 @@ import java.util.regex.Pattern;
 
 /**
  * Wiki Lookup: with any menu or your inventory open, the Wiki Lookup key over an item opens the wiki's page for it in your
- * browser - the independent wiki (hypixelskyblock.minecraft.wiki) by default, or the official one. The page is found by
+ * browser - the independent wiki (hypixelskyblock.minecraft.wiki). The page is found by
  * the wiki's own search, which jumps straight to a page whose title matches: the item's shown name without its reforge,
  * stars or pet level, an enchanted book's enchantment, a pet's name with "Pet". The key does nothing over an empty slot
  * or an item with no Skyblock id, and is then passed on as usual. The page opens through {@link ExternalOpen}.
@@ -69,14 +69,11 @@ public final class WikiLookupFeature {
             return false;
         }
         String q = URLEncoder.encode(term, StandardCharsets.UTF_8);
-        String url = cfg.getWiki() == WikiLookupConfig.Wiki.OFFICIAL
-                ? "https://wiki.hypixel.net/index.php?search=" + q
-                : "https://hypixelskyblock.minecraft.wiki/w/Special:Search?search=" + q;
+        String url = "https://hypixelskyblock.minecraft.wiki/w/Special:Search?search=" + q;
         lastUrl = url;
         opened++;
         if (cfg.isChatLine()) {
-            ModChat.send(FEATURE, ModChat.text("Opening the "), ModChat.value(cfg.getWiki().label),
-                    ModChat.text(" wiki for "), ModChat.value(term), ModChat.text("."));
+            ModChat.send(FEATURE, ModChat.text("Opening the wiki for "), ModChat.value(term), ModChat.text("."));
         }
         ExternalOpen.uri(url);
         return true;
