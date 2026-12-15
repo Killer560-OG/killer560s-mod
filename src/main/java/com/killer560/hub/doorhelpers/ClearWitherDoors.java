@@ -42,11 +42,15 @@ public final class ClearWitherDoors {
     /** The block the player is digging and the tick of its last dig call: a dig is computed from the REAL block, never the glass. */
     private static BlockPos digPos;
 
+    /** Glass in the world cannot be kept out of a capture: while Stream Safe covers this, the doors stay real. */
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE = com.killer560.hub.util.StreamSafeOverlay.key(
+            "Clear Wither Doors", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
     private ClearWitherDoors() {
     }
 
     public static boolean wanted() {
-        return BuildVariant.CHEAT_FEATURES_ENABLED && CFG.isEnabledRaw();
+        return BuildVariant.CHEAT_FEATURES_ENABLED && CFG.isEnabledRaw() && !SAFE.on();
     }
 
     /** Hide Door Break Particles: its own switch, on with or without the glass. */

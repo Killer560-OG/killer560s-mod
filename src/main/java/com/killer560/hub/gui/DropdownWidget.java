@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * A drop-down you pick from, not a button you toggle between.
@@ -47,7 +48,9 @@ public final class DropdownWidget<T> extends AbstractWidget {
     /** The one open drop-down, or null. */
     private static DropdownWidget<?> open;
 
-    private final List<Option<T>> options;
+    private List<Option<T>> options;
+    /** When set, the choices are read again each time the list opens. */
+    private Supplier<List<Option<T>>> source;
     private final Consumer<T> onSelect;
     private int selected;
     /** The screen's size the list must stay inside (0: the window's GUI-scaled size). */
@@ -95,6 +98,12 @@ public final class DropdownWidget<T> extends AbstractWidget {
         return this;
     }
 
+    /** Reads the choices from {@code source} each time the list opens (an empty answer keeps the old ones). */
+    public DropdownWidget<T> refreshOnOpen(Supplier<List<Option<T>>> source) {
+        this.source = source;
+        return this;
+    }
+
     public T selected() {
         return options.get(selected).value();
     }
@@ -120,6 +129,12 @@ public final class DropdownWidget<T> extends AbstractWidget {
     public void openList() {
         if (open != null && open != this) {
             open.closeList();
+        }
+        List<Option<T>> fresh = source == null ? List.of() : source.get();
+        if (!fresh.isEmpty()) {
+            options = List.copyOf(fresh);
+            selected = Math.min(selected, options.size() - 1);
+            updateMessage();
         }
         layout();
         open = this;

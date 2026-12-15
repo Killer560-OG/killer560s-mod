@@ -2,6 +2,7 @@ package com.killer560.hub.carrytracker;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.compat.McInput;
+import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.MenuThemedScreen;
 import com.killer560.hub.gui.ScreenChrome;
@@ -32,6 +33,7 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
 
     private static final int ROW_H = 22;
     private static final int GAP = 4;
+    private static final int PICK_W = 18;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d h:mm a", Locale.US);
 
     private final Screen parent;
@@ -62,6 +64,7 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
+        DropdownWidget.closeAll();
         panelW = Math.min(this.width - 12, 460);
         panelH = Math.min(this.height - 12, 320);
         panelX = (this.width - panelW) / 2;
@@ -77,15 +80,21 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         if (edit) {
             button(x, y, nameW, "< Back", () -> open(null));
         } else {
-            box(x, y, nameW, "Player Name", name, v -> name = v, 16, commit);
+            box(x, y, nameW - PICK_W - 2, "Player Name", name, v -> name = v, 16, commit);
+            // Picking a party member fills the name box; the first row is only the list's heading.
+            addRenderableWidget(DropdownWidget.of(x + nameW - PICK_W, y, PICK_W, 18, partyOptions(), "", v -> {
+                name = v;
+                rebuildWidgets();
+            }).refreshOnOpen(CarryScreen::partyOptions).within(this.width, this.height));
         }
         int bx = x + nameW + GAP;
         box(bx, y, share(12), "Runs", runs, v -> runs = v, 3, commit);
         bx = floorX();
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(CarryTracker.floorName(floor)), (btn, dir) -> {
-            floor = CarryTracker.FLOORS.get(SettingsButtonWidget.step(CarryTracker.FLOORS.indexOf(floor), dir, CarryTracker.FLOORS.size()));
-            btn.setMessage(Component.literal(CarryTracker.floorName(floor)));
-        }).bounds(bx, y, share(20), 18).build());
+        List<DropdownWidget.Option<String>> floors = new ArrayList<>();
+        for (String f : CarryTracker.FLOORS) {
+            floors.add(DropdownWidget.Option.of(f, CarryTracker.floorName(f)));
+        }
+        addRenderableWidget(DropdownWidget.of(bx, y, share(20), 18, floors, floor, v -> floor = v).within(this.width, this.height));
         bx += share(20) + GAP;
         box(bx, y, share(16), "Pay Every", every, v -> every = v, 3, commit);
         bx += share(16) + GAP;
@@ -122,6 +131,17 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
         listY = y + (edit ? 78 : 58);
         listH = Math.max(ROW_H, panelY + panelH - 8 - listY);
         scroll = Math.max(0, Math.min(maxScroll(), scroll));
+    }
+
+    /** The party picker's rows: a heading, then everyone in the party but you. */
+    private static List<DropdownWidget.Option<String>> partyOptions() {
+        List<String> party = PartyTracker.teammates();
+        List<DropdownWidget.Option<String>> out = new ArrayList<>();
+        out.add(new DropdownWidget.Option<>("", party.isEmpty() ? "No party" : "Party members", ""));
+        for (String mate : party) {
+            out.add(new DropdownWidget.Option<>(mate, mate, ""));
+        }
+        return out;
     }
 
     /** {@code percent} of the field row's width. */
@@ -271,6 +291,9 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (DropdownWidget.clickOpen(event)) {
+            return true;
+        }
         CarryTracker.Carry hit = McInput.button(event) == 0 ? rowAt(event.x(), event.y()) : null;
         if (hit != null) {
             open(hit.name());
@@ -281,6 +304,9 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (DropdownWidget.scrollOpen(mouseX, mouseY, scrollY)) {
+            return true;
+        }
         if (mouseY >= listY && mouseY <= listY + listH) {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H)));
             return true;
@@ -338,6 +364,12 @@ public class CarryScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.scrollbar(g, x + w - 5, listY, listH, scroll, maxScroll(), listH);
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+        DropdownWidget.extractOpen(g, mouseX, mouseY);
+    }
+
+    @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return DropdownWidget.keyOpen(event) || super.keyPressed(event);
     }
 
     private void drawPage(GuiGraphicsExtractor g, int x, int w) {

@@ -39,6 +39,14 @@ public final class DioriteGlassFeature {
             new Pillar(new BlockPos(100, 169, 41), McBlocks.RED_STAINED_GLASS.defaultBlockState()),
     };
 
+    /** Glass in the world cannot be kept out of a capture: while Stream Safe covers this, the pillars stay diorite. */
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE = com.killer560.hub.util.StreamSafeOverlay.key(
+            "I Hate Diorite", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+    /** Real state of every pillar block swapped to glass (at most four pillars), emptied with the level. */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<BlockState> SAVED =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static net.minecraft.world.level.Level savedLevel;
+
     private static boolean stormPhaseActive = false;
     private static boolean wasInDungeon = false;
     private static int tickCounter = 0;
@@ -79,7 +87,29 @@ public final class DioriteGlassFeature {
             return null;
         }
         Pillar pillar = pillarAt(pos);
-        return pillar == null ? null : pillar.glass();
+        if (pillar == null) {
+            return null;
+        }
+        SAVED.put(pos.asLong(), state);
+        return pillar.glass();
+    }
+
+    /** Test hook: how many pillar blocks are shown as glass now. */
+    public static int swapped() {
+        return SAVED.size();
+    }
+
+    /** Puts the diorite back where the glass still stands (switched off, or Stream Safe now covers it). */
+    private static void restore(Minecraft client) {
+        if (client.level != null && client.level == savedLevel) {
+            for (var e : SAVED.long2ObjectEntrySet()) {
+                BlockPos pos = BlockPos.of(e.getLongKey());
+                if (isPillarGlass(pos, client.level.getBlockState(pos))) {
+                    client.level.setBlock(pos, e.getValue(), 19);
+                }
+            }
+        }
+        SAVED.clear();
     }
 
     /** Whether {@code state} at {@code pos} is this feature's glass standing in for a pillar's diorite (any build). */
@@ -101,7 +131,8 @@ public final class DioriteGlassFeature {
 
     /** In the F7/M7 boss with the setting on - the whole boss, not only Storm's phase. */
     public static boolean active() {
-        return DioriteGlassConfig.getInstance().isEnabled() && DungeonState.isF7OrM7() && DungeonState.isBossPhaseActive();
+        return DioriteGlassConfig.getInstance().isEnabled() && DungeonState.isF7OrM7() && DungeonState.isBossPhaseActive()
+                && !SAFE.on();
     }
 
     private static void tick(Minecraft client) {
@@ -111,9 +142,14 @@ public final class DioriteGlassFeature {
         }
         wasInDungeon = inDungeon;
 
-        DioriteGlassConfig cfg = DioriteGlassConfig.getInstance();
-        if (!cfg.isEnabled() || !active()
-                || client.level == null || client.player == null) {
+        if (client.level != savedLevel) {
+            SAVED.clear();
+            savedLevel = client.level;
+        }
+        if (!active() || client.level == null || client.player == null) {
+            if (!SAVED.isEmpty()) {
+                restore(client);
+            }
             return;
         }
         // The per-block scan is cheap but not free: throttled to every 10 ticks (0.5s).

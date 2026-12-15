@@ -1,5 +1,6 @@
 package com.killer560.hub.runsummary;
 
+import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -54,6 +55,7 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
+        DropdownWidget.closeAll();
         panelW = Math.min(this.width - 20, Math.max(380, Math.min((int) (this.width * 0.8), 620)));
         panelH = Math.min(this.height - 20, Math.max(220, Math.min((int) (this.height * 0.85), 440)));
         panelX = (this.width - panelW) / 2;
@@ -84,12 +86,15 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
 
         if (mode == Mode.DUNGEONS) {
             if (selected == null) {
-                addRenderableWidget(SettingsButtonWidget.cycling(Component.literal("Floor: " + floorFilter), (btn, dir) -> {
-                    int i = floors.indexOf(floorFilter);
-                    floorFilter = floors.get(SettingsButtonWidget.step(i, dir, floors.size()));
+                List<DropdownWidget.Option<String>> options = new ArrayList<>();
+                for (String f : floors) {
+                    options.add(new DropdownWidget.Option<>(f, f, "Floor: " + f));
+                }
+                addRenderableWidget(DropdownWidget.of(panelX + panelW - bw - 6, panelY + 34, bw, 18, options, floorFilter, f -> {
+                    floorFilter = f;
                     scroll = 0;
                     rebuildWidgets();
-                }).bounds(panelX + panelW - bw - 6, panelY + 34, bw, 18).build());
+                }).within(this.width, this.height));
             } else {
                 addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> {
                     selected = null;
@@ -123,6 +128,9 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (DropdownWidget.clickOpen(event)) {
+            return true;
+        }
         if (mode == Mode.DUNGEONS && selected == null && com.killer560.hub.compat.McInput.button(event) == 0) {
             RunRecord hit = runAt(event.x(), event.y());
             if (hit != null) {
@@ -153,7 +161,15 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
     private int maxScroll() { return Math.max(0, contentHeight() - listH); }
 
     @Override
+    public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        return DropdownWidget.keyOpen(event) || super.keyPressed(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (DropdownWidget.scrollOpen(mouseX, mouseY, scrollY)) {
+            return true;
+        }
         if (mouseX >= listX && mouseX <= listX + listW && mouseY >= listY && mouseY <= listY + listH) {
             scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.round(scrollY * ROW_H * 2)));
             return true;
@@ -190,6 +206,7 @@ public class RunLogScreen extends Screen implements MenuThemedScreen {
             ScreenChrome.scrollbar(graphics, listX + listW - 5, listY, listH, scroll, maxScroll(), listH);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        DropdownWidget.extractOpen(graphics, mouseX, mouseY);
     }
 
     private void drawList(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {

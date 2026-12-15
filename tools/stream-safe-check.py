@@ -1,7 +1,7 @@
 """Fails on a world or HUD draw that skips Stream Safe without saying why.
 
 Usage: python -I tools/stream-safe-check.py   (exit 1)
-A file that draws in the world must be listed in tools/stream-safe-map.txt: `<path under hub/> safe <file>` (that file,
+A file that draws in the world, or a HUD file with cheat-build code that draws with graphics.* itself, must be listed in tools/stream-safe-map.txt: `<path under hub/> safe <file>` (that file,
 often the same one, holds the StreamSafeOverlay key or call that covers the draw) or `<path> legit <reason>`.
 """
 import re
@@ -14,6 +14,8 @@ MAP = ROOT / "tools/stream-safe-map.txt"
 DRAW = re.compile(
     r"WorldRenderUtils\.render|StyledBoxes\.\w+\(|BlockOutline\.render|\.drawFilled\(|\.drawOutlines\(|inCameraSpace\(|"
     r"McRender\.drawText|McRender\.submitNameTag|SolverEspRender\.render|submitCustomGeometry")
+HUD_DRAW = re.compile(r"graphics\.(text|fill|outline|centeredText)\(")
+HUD_FILE = re.compile(r"HudElement|BasicHud")
 SKIP = {"util/WorldRenderUtils.java", "util/BoxBatch.java", "util/BlockOutline.java", "util/StyledBoxes.java",
         "util/StreamSafeOverlay.java"}
 OFF = ("mining/", "miningqol/", "powdermining/", "mineshaft/", "foraging/")  # Remove for 2.0
@@ -25,8 +27,12 @@ def main():
         rel = f.relative_to(SRC).as_posix()
         if rel in SKIP or rel.startswith(OFF):
             continue
-        for line in f.read_text(encoding="utf-8").splitlines():
-            if not line.lstrip().startswith(("*", "//", "/*", "import ")) and DRAW.search(line):
+        text = f.read_text(encoding="utf-8")
+        draw = DRAW
+        if not rel.startswith("gui/") and "CHEAT_FEATURES_ENABLED" in text and HUD_FILE.search(text):
+            draw = re.compile(DRAW.pattern + "|" + HUD_DRAW.pattern)
+        for line in text.splitlines():
+            if not line.lstrip().startswith(("*", "//", "/*", "import ")) and draw.search(line):
                 found.add(rel)
                 break
     entries = {}

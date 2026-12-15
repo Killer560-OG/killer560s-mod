@@ -1,4 +1,4 @@
-# World draws and Stream Safe (tools/stream-safe-check.py). safe <file holding the key> | legit <reason>.
+# World draws, cheat HUDs and Stream Safe (tools/stream-safe-check.py). safe <file holding the key> | legit <reason>.
 ap3/Ap3Renderer.java safe ap3/Ap3Feature.java
 arrowalign/ArrowAlignFeature.java legit highlight of both builds, drawn with depth or legit options only
 autoroutes/AutoRoutesRenderer.java safe autoroutes/AutoRoutesFeature.java
@@ -6,6 +6,7 @@ blink/BlinkRender.java safe blink/BlinkRender.java
 bloodcamp/BloodCampFeature.java legit highlight of both builds, drawn with depth or legit options only
 bloodrush/BloodRushHelperFeature.java safe bloodrush/BloodRushHelperFeature.java
 boss/LividSolverFeature.java safe boss/LividSolverFeature.java
+croesus/AutoCroesusFeature.java legit Start Croesus button, drawn only inside the open Croesus menu
 chocolatefactory/egg/EggEsp.java safe chocolatefactory/egg/EggEsp.java
 chocolatefactory/egg/LocatorGuessRenderer.java legit Egg Locator guess, both builds
 doorkeys/DoorKeysFeature.java safe doorkeys/DoorKeysFeature.java
@@ -18,6 +19,7 @@ dungeonqol/IcedMobsFeature.java legit highlight of both builds, drawn with depth
 endernodes/EnderNodes.java legit Ender Nodes, both builds
 etherwarp/EtherwarpFeature.java legit etherwarp waypoints and labels, both builds
 etherwarp/EtherwarpWaypointsRenderer.java legit etherwarp waypoints and labels, both builds
+experiments/ExperimentsFeature.java legit Experiments HUD, both builds
 f7spots/F7SpotsRenderer.java legit highlight of both builds, drawn with depth or legit options only
 gyrooverlay/GyroOverlayFeature.java legit highlight of both builds, drawn with depth or legit options only
 i4sensors/I4SolverFeature.java legit highlight of both builds, drawn with depth or legit options only
@@ -28,8 +30,10 @@ mobesp/EspRenderer.java safe mobesp/MobEspFeature.java
 mobesp/MobEspFeature.java safe mobesp/MobEspFeature.java
 p3nav/P3NavRenderer.java safe p3nav/P3NavFeature.java
 p4platform/P4PlatformHighlightFeature.java legit highlight of both builds, drawn with depth or legit options only
+pathfinding/PathfindingFeature.java legit Fairy Souls HUD, both builds
 pathfinding/PathWorldRenderer.java legit highlight of both builds, drawn with depth or legit options only
 posmsg/PosmsgRenderer.java legit highlight of both builds, drawn with depth or legit options only
+puzzlehud/PuzzleHudFeature.java legit Puzzle HUD, both builds
 puzzlesolvers/BeamsSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
 puzzlesolvers/BlazeSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
 puzzlesolvers/BoulderSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)

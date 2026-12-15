@@ -1914,8 +1914,8 @@ final class SettingTooltipsData {
         d.put("stream safe", "Cheat build, Windows: the chosen features draw in a window over the game that screen capture skips, so OBS, Discord, ShadowPlay, the Windows recorder and F2 screenshots show your game without them while you still see them. A phone filming your screen sees everything, and what the cheats do (aim, clicks, movement) is still seen.");
         d.put("stream safe/all features", "Every feature that supports Stream Safe draws hidden from capture. Turns Only Certain Features off and keeps what you ticked there. Never hidden: chat lines, the mod menu, slot highlights inside open menus, changed views of the world (Freecam, X-Ray style views) and what the cheats do.");
         d.put("stream safe/only certain features", "Only the features you tick below draw hidden from capture. Turns All Features off.");
-        d.put("stream safe/hud elements", "Ticks or unticks every cheat HUD below: the Blink bars, the Auto Routes progress list, the AP3 stopwatch and reminder and the Funny Map. ON while all of them are ticked.");
-        d.put("stream safe/blocks and waypoints", "Ticks or unticks every block highlight below, with its labels and lines: AP3, Auto Routes, Blink, Breaker Aura, Blood Rush, Wither Doors and P3 terminal boxes. ON while all of them are ticked.");
+        d.put("stream safe/hud elements", "Ticks or unticks every cheat HUD below: the Blink bars, the Auto Routes progress list, the AP3 stopwatch and reminder, the Auto Clear Status box, the Map Cycler lines and the Funny Map. ON while all of them are ticked.");
+        d.put("stream safe/blocks and waypoints", "Ticks or unticks every block highlight below, with its labels and lines: AP3, Auto Routes, Blink, Breaker Aura, Blood Rush, Wither Doors and P3 terminal boxes, and the glass of Clear Wither Doors and I Hate Diorite. ON while all of them are ticked.");
         d.put("stream safe/mobs", "Ticks or unticks every mob, player and item highlight below, with its names: Mob ESP, Teammates, Livid, Thorn ESP, Door Keys and Egg ESP. ON while all of them are ticked.");
         d.put("stream safe/mob esp", "Mob ESP's through-walls boxes and the tracers go to the hidden window; Glow shows there as an outline box. The legit boxes on mobs you can see stay in the game. In exclusive fullscreen Windows may not show them: use borderless.");
         d.put("stream safe/ap3", "AP3 node boxes, lines and labels go to the hidden window.");
@@ -1933,6 +1933,10 @@ final class SettingTooltipsData {
         d.put("stream safe/teammates", "While Through Walls is on, teammate boxes and names go to the hidden window. Teammates in sight keep the legit box in the game.");
         d.put("stream safe/thorn esp", "Thorn ESP boxes go to the hidden window while anything shows through walls; Glow shows there as an outline box. Targets in sight keep the legit highlight in the game.");
         d.put("stream safe/wither doors", "While Show All Doors is on, the door boxes, lines and labels go to the hidden window. The held map's doors stay in the game.");
+        d.put("stream safe/auto clear status hud", "The Auto Clear and Autopilot status box goes to the hidden window.");
+        d.put("stream safe/map cycler hud", "The Map Cycler rooms lines go to the hidden window.");
+        d.put("stream safe/clear wither doors", "The doors are shown as their real blocks: glass in the world cannot be kept out of a recording, so while this is covered the doors stay solid for you too.");
+        d.put("stream safe/i hate diorite", "Storm's pillars are shown as diorite: glass in the world cannot be kept out of a recording, so while this is covered the pillars stay solid for you too.");
         d.put("stream safe/funny map", "Viewers see the normal Dungeon Map (no mimic room) while you see the Funny Map, on the HUD map only: the Interactive Map and other Funny Map extras stay visible. In exclusive fullscreen you see the normal map too.");
         d.put("streamer mode/option", "What Streamer Mode does while it is on: Disable cheats refuses every automated action, Hide cheat UI only hides them.");
         d.put("zoom", "Hold the zoom key to narrow the view. While it is held, the mouse wheel changes the zoom.");

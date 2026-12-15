@@ -9,6 +9,7 @@ import com.killer560.hub.gui.OverlayThemes;
 import com.killer560.hub.hud.HudAvoid;
 import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
+import com.killer560.hub.util.StreamSafeOverlay;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.HudVisibility;
@@ -524,6 +525,8 @@ public final class AutoStatusHud {
     private static long avoidAtMs;
     private static int[] avoided;
 
+    private static final StreamSafeOverlay.Key SAFE = StreamSafeOverlay.key("Auto Clear Status HUD", StreamSafeOverlay.Category.HUD);
+
     static final HudElement ELEMENT = new HudElement() {
         @Override
         public String id() {
@@ -588,8 +591,8 @@ public final class AutoStatusHud {
             HudSeen.markDrawn(id());
             OverlayPalette p = OverlayThemes.menu();
             Font font = Minecraft.getInstance().font;
-            graphics.fill(x, y, x + l.width, y + l.height, OverlayPalette.alpha(p.panel(), 0xC8));
-            graphics.outline(x, y, l.width, l.height, OverlayPalette.alpha(p.border(), 0xFF));
+            StreamSafeOverlay.fill(graphics, SAFE, x, y, x + l.width, y + l.height, OverlayPalette.alpha(p.panel(), 0xC8));
+            StreamSafeOverlay.outline(graphics, SAFE, x, y, l.width, l.height, OverlayPalette.alpha(p.border(), 0xFF));
             int tx = x + PAD;
             int ty = y + PAD;
             if (l.left != null) {
@@ -598,13 +601,13 @@ public final class AutoStatusHud {
             if (l.right != null) {
                 int rx = tx + l.leftW + GAP;
                 int lines = Math.max(l.left.length, l.right.length);
-                graphics.fill(rx - (GAP + 1) / 2, ty, rx - (GAP + 1) / 2 + 1, ty + HudText.height(lines, PITCH),
+                StreamSafeOverlay.fill(graphics, SAFE, rx - (GAP + 1) / 2, ty, rx - (GAP + 1) / 2 + 1, ty + HudText.height(lines, PITCH),
                         OverlayPalette.alpha(p.border(), 0xFF));
                 column(graphics, font, p, l.right, l.rightRgb, rx, ty);
             }
             if (l.footer != null) {
                 int rows = Math.max(l.left == null ? 0 : l.left.length, l.right == null ? 0 : l.right.length);
-                graphics.text(font, l.footer, tx, ty + rows * PITCH, 0xFF000000 | (l.footerGood ? p.accent() : 0xE05555),
+                StreamSafeOverlay.text(graphics, SAFE, font, l.footer, tx, ty + rows * PITCH, 0xFF000000 | (l.footerGood ? p.accent() : 0xE05555),
                         !p.light());
             }
         }
@@ -619,7 +622,7 @@ public final class AutoStatusHud {
                     case BAD -> 0xFFE05555;
                     default -> p.text();
                 };
-                graphics.text(font, lines[i], x, y + i * PITCH, 0xFF000000 | c, shadow);
+                StreamSafeOverlay.text(graphics, SAFE, font, lines[i], x, y + i * PITCH, 0xFF000000 | c, shadow);
             }
         }
     };

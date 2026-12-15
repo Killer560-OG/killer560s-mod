@@ -1,5 +1,6 @@
 package com.killer560.hub.roomsim;
 
+import com.killer560.hub.gui.DropdownWidget;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.gui.SettingsButtonWidget;
@@ -77,6 +78,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     @Override
     protected void init() {
+        DropdownWidget.closeAll();
         nav = new SimMenuNav(this.width, this.height);
         panelX = nav.panelX;
         panelY = nav.panelY;
@@ -185,6 +187,9 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+        if (DropdownWidget.keyOpen(event)) {
+            return true;
+        }
         if (mode == SimMenuNav.Page.CYCLE && capturing != 0) {
             // Escape, Backspace and Delete clear the bind, anything else binds (every key row).
             applyCapture(com.killer560.hub.util.KeyUtil.captured(com.killer560.hub.compat.McInput.key(event)));
@@ -526,6 +531,9 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (DropdownWidget.scrollOpen(mouseX, mouseY, scrollY)) {
+            return true;
+        }
         int step = (int) Math.round(scrollY * ROW_H * 2);
         if (mode == SimMenuNav.Page.PREVIOUS && detail != null) {
             detailScroll = Math.max(0, Math.min(detailMaxScroll(), detailScroll - step));
@@ -539,6 +547,9 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (DropdownWidget.clickOpen(event)) {
+            return true;
+        }
         // A key row waiting for a bind takes the next mouse press as the bind, as the settings tabs do.
         if (mode == SimMenuNav.Page.CYCLE && capturing != 0) {
             applyCapture(com.killer560.hub.util.KeyUtil.codeForMouseButton(com.killer560.hub.compat.McInput.button(event)));
@@ -590,6 +601,7 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             case PREVIOUS -> drawRunList(g, mouseX, mouseY);
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+        DropdownWidget.extractOpen(g, mouseX, mouseY);
     }
 
     private void drawRoomList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -712,14 +724,16 @@ public class SimMenuScreen extends Screen implements MenuThemedScreen {
             rebuildWidgets();
         }).bounds(contentX, contentY, sw, 18).build());
         int fw = runFloorWidth();
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal("Floor: " + prefs.runFloor), (b, dir) -> {
-            List<String> all = SimRunHistory.floors();
-            int i = Math.max(0, all.indexOf(prefs.runFloor));
-            prefs.runFloor = all.get(SettingsButtonWidget.step(i, dir, all.size()));
+        List<DropdownWidget.Option<String>> floorChoices = new ArrayList<>();
+        for (String f : SimRunHistory.floors()) {
+            floorChoices.add(new DropdownWidget.Option<>(f, f, "Floor: " + f));
+        }
+        addRenderableWidget(DropdownWidget.of(contentX + sw + 4, contentY, fw, 18, floorChoices, prefs.runFloor, f -> {
+            prefs.runFloor = f;
             prefs.save();
             scroll = 0;
             rebuildWidgets();
-        }).bounds(contentX + sw + 4, contentY, fw, 18).build());
+        }).within(this.width, this.height));
     }
 
     private int runSortWidth() { return this.font.width("Sort: Best Score") + 14; }

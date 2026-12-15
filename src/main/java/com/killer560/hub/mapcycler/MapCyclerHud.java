@@ -13,6 +13,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 /** Map Cycler's Rooms HUD: rooms to Blood, the chance within Max Rooms, and whether it is cycling. Theme colors. */
 final class MapCyclerHud extends BasicHud {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE = com.killer560.hub.util.StreamSafeOverlay.key(
+            "Map Cycler HUD", com.killer560.hub.util.StreamSafeOverlay.Category.HUD);
     private static int[] shown;
     private static int shownMax;
     private static boolean shownRunning;
@@ -74,9 +76,9 @@ final class MapCyclerHud extends BasicHud {
         text(editor);
         OverlayPalette p = OverlayThemes.menu();
         Font font = Minecraft.getInstance().font;
-        graphics.text(font, rooms, x, y, p.accentHover(), true);
-        graphics.text(font, odds, x, y + 10, p.text(), true);
-        graphics.text(font, state, x, y + 20, shownRunning ? p.accent() : p.text(), true);
+        com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, rooms, x, y, p.accentHover(), true);
+        com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, odds, x, y + 10, p.text(), true);
+        com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, state, x, y + 20, shownRunning ? p.accent() : p.text(), true);
         if (!editor) {
             HudSeen.markDrawn(id());
             lastDrawn = rooms + " | " + odds + " | " + state;

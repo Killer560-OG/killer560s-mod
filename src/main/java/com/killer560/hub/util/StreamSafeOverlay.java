@@ -27,6 +27,9 @@ import java.util.concurrent.locks.LockSupport;
  * a click-through layered window over the game that {@code WDA_EXCLUDEFROMCAPTURE} keeps out of screen capture (GDI,
  * Desktop Duplication, Windows.Graphics.Capture), and pushes only the changed rectangle. Without depth, a box on the
  * overlay is never cut by walls. If the window cannot be made nothing is drawn at all (never the game's own copy).
+ *
+ * <p>A feature that changes the world itself (blocks shown as glass) has nothing to move: it asks {@link Key#on()} and
+ * shows the real blocks while that is true, to the player too.
  */
 public final class StreamSafeOverlay {
 
@@ -249,6 +252,19 @@ public final class StreamSafeOverlay {
         graphics.pose().transformPosition(x, y, P0);
         graphics.pose().transformPosition(x, y + 9, P1);
         putText(hud, P0.x * scale, P0.y * scale, P0.distance(P1) * scale, false, text, argb);
+    }
+
+    /** {@code graphics.outline}, or the same frame on the overlay while {@code key} is Stream Safe. */
+    public static void outline(net.minecraft.client.gui.GuiGraphicsExtractor graphics, Key key, int x, int y, int w, int h,
+                               int argb) {
+        if (onScreen(key)) {
+            graphics.outline(x, y, w, h, argb);
+            return;
+        }
+        fill(graphics, key, x, y, x + w, y + 1, argb);
+        fill(graphics, key, x, y + h - 1, x + w, y + h, argb);
+        fill(graphics, key, x, y + 1, x + 1, y + h - 1, argb);
+        fill(graphics, key, x + w - 1, y + 1, x + w, y + h - 1, argb);
     }
 
     /** {@code graphics.fill}, or the same rectangle on the overlay while {@code key} is Stream Safe. */
