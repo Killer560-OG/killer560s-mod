@@ -102,6 +102,8 @@ public final class AhRelistMacro {
     private static Phase phase = Phase.BIDS;
     /** key -> plain name: the items it is to relist (bought flips, expired listings claimed back). */
     private static final Map<String, String> TO_LIST = new LinkedHashMap<>();
+    /** key -> listings still owed: two buys of one item are two listings. */
+    private static final Map<String, Integer> OWED = new java.util.HashMap<>();
     private static boolean requested;
     private static volatile boolean claimHint;
     private static volatile String startedLine;
@@ -168,7 +170,16 @@ public final class AhRelistMacro {
             return;
         }
         TO_LIST.put(key, name == null ? key : name);
+        OWED.merge(key, 1, Integer::sum);
         claimHint = true;
+    }
+
+    private static int owed() {
+        int n = 0;
+        for (int v : OWED.values()) {
+            n += v;
+        }
+        return Math.max(n, TO_LIST.size());
     }
 
     /** Relist Now: one cycle as soon as nothing else is open, cooldown and halt aside. */
@@ -266,9 +277,9 @@ public final class AhRelistMacro {
         boolean byHand = requested;
         requested = false;
         claimHint = false;
-        LOGGER.info("[AhRelist] cycle start ({}), to relist: {}", byHand ? "Relist Now" : "auto", TO_LIST.keySet());
+        LOGGER.info("[AhRelist] cycle start ({}), to relist: {}", byHand ? "Relist Now" : "auto", OWED);
         ModChat.send(CHAT, ModChat.text("Claiming and relisting"),
-                ModChat.dim(TO_LIST.isEmpty() ? "." : " (" + TO_LIST.size() + " to relist)."));
+                ModChat.dim(TO_LIST.isEmpty() ? "." : " (" + owed() + " to relist)."));
         reopen(client, now);
     }
 
@@ -287,7 +298,7 @@ public final class AhRelistMacro {
     }
 
     private static void reopen(Minecraft client, long now) {
-        int cap = 6 + 3 * Math.max(1, TO_LIST.size()) + claimClicks;
+        int cap = 6 + 3 * Math.max(1, owed()) + claimClicks;
         if (reopens >= cap) {
             fail(client, "the Auction House was opened " + reopens + " times without finishing");
             return;
@@ -408,6 +419,8 @@ public final class AhRelistMacro {
     private static boolean claim(Minecraft client, AbstractContainerScreen<?> c, long now) {
         int all = find(c, CLAIM_ALL);
         Slot first = null;
+        // Per page read, not added up: the page is read again after every claim click.
+        Map<String, Integer> expiredHere = new java.util.HashMap<>();
         for (Slot slot : BazaarFlipMenus.menuSlots(c.getMenu())) {
             ItemStack s = slot.getItem();
             if (s.isEmpty() || BazaarFlipMenus.nameOf(s).toLowerCase(Locale.ROOT).contains(CLAIM_ALL)) {
@@ -423,6 +436,7 @@ public final class AhRelistMacro {
                 String key = AhItemKey.of(s, name);
                 if (!key.isEmpty() && !AhItemKey.isPet(key)) {
                     TO_LIST.put(key, name);
+                    expiredHere.merge(key, 1, Integer::sum);
                     AhPriceCopier.forget(key);
                     LOGGER.info("[AhRelist] expired listing {} ({}) will be relisted at the lowest BIN", name, key);
                 }
@@ -431,6 +445,7 @@ public final class AhRelistMacro {
                 first = slot;
             }
         }
+        expiredHere.forEach((k, n) -> OWED.merge(k, n, Math::max));
         if (all >= 0) {
             claimClicks++;
             claimedThisCycle++;
@@ -524,6 +539,7 @@ public final class AhRelistMacro {
             long price = AhPriceCopier.relistPrice(key, s.getCount(), cfg);
             if (price <= 0 || price < cfg.getMinSellPrice()) {
                 TO_LIST.remove(key);
+                OWED.remove(key);
                 LOGGER.info("[AhRelist] not relisting {} ({}): price {}{}", name, key, price,
                         price <= 0 ? " unknown" : " is under Min Sell Price");
                 ModChat.log(CHAT, ModChat.dim("Not relisting " + name + ": "
@@ -540,6 +556,7 @@ public final class AhRelistMacro {
         }
         // Nothing (left) to list in the inventory.
         TO_LIST.keySet().removeIf(k -> !inMenuInventory(c, k));
+        OWED.keySet().retainAll(TO_LIST.keySet());
         finish(client, now);
     }
 
@@ -676,7 +693,10 @@ public final class AhRelistMacro {
         awaitStarted = false;
         listedThisCycle++;
         listedTotal++;
-        TO_LIST.remove(currentKey);
+        if (OWED.merge(currentKey, -1, Integer::sum) <= 0) {
+            OWED.remove(currentKey);
+            TO_LIST.remove(currentKey);
+        }
         AhPriceCopier.remember(currentKey, Math.max(1, currentPrice / Math.max(1, currentCount)));
         LOGGER.info("[AhRelist] listed {} x{} at {} ({})", currentName, currentCount, currentPrice, line);
         ModChat.log(CHAT, ModChat.text("Listed "), ModChat.value(currentName),
@@ -837,6 +857,7 @@ public final class AhRelistMacro {
 
     public static void resetForTest() {
         TO_LIST.clear();
+        OWED.clear();
         requested = false;
         claimHint = false;
         halted = false;

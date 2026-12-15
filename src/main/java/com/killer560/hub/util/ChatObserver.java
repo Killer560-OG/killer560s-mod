@@ -18,7 +18,8 @@ import java.util.function.Consumer;
  * hook on {@code ChatComponent}'s private {@code addMessage} (every public add path goes through it). A normal line
  * fires Fabric first, then reaches ChatComponent and is dropped as a duplicate; a canceled-and-re-added line arrives
  * only via ChatComponent. De-dup: identical stripped text (or a prefix of the other, covering suffix rewrites) within
- * {@link #DEDUPE_WINDOW_MS}.
+ * {@link #DEDUPE_WINDOW_MS}. A line on a Fabric event is never a duplicate, and its ChatComponent copy uses it up: the
+ * server saying the same line twice in a row ("You sold ... x64 for ... Coins!" per stack) is two lines.
  * <p>
  * The mod's own client-side messages also reach subscribers through the ChatComponent path, so subscribers must match
  * anchored, server-format-specific patterns.
@@ -61,7 +62,8 @@ public final class ChatObserver {
             net.minecraft.resources.Identifier.fromNamespaceAndPath("killer560smod", "chat_text_scope_close");
     private static boolean scopesRegistered;
 
-    private record Recent(String plain, long atMs) {
+    /** {@code fabric}: seen on a Fabric event, its ChatComponent copy still to come. */
+    private record Recent(String plain, long atMs, boolean fabric) {
     }
 
     /** Test hook: every listener or rewriter throw caught here, so a harness can assert none happened. */
@@ -229,7 +231,7 @@ public final class ChatObserver {
             if (plain.isBlank()) return;
             boolean duplicate;
             synchronized (ChatObserver.class) {
-                duplicate = isRecentDuplicate(plain, System.currentTimeMillis());
+                duplicate = isRecentDuplicate(plain, System.currentTimeMillis(), source.startsWith("fabric"));
             }
             if (duplicate) return;
             for (Consumer<Component> listener : listeners) {
@@ -274,21 +276,28 @@ public final class ChatObserver {
     }
 
     /** Must hold the class lock. Records {@code plain} when it is not a duplicate. */
-    private static boolean isRecentDuplicate(String plain, long now) {
+    private static boolean isRecentDuplicate(String plain, long now, boolean fabric) {
         Iterator<Recent> it = RECENT.iterator();
         while (it.hasNext()) {
             if (now - it.next().atMs() > DEDUPE_WINDOW_MS) {
                 it.remove();
             }
         }
-        for (Recent r : RECENT) {
-            if (r.plain().equals(plain)) return true;
-            boolean recentIsShorter = r.plain().length() <= plain.length();
-            String shorter = recentIsShorter ? r.plain() : plain;
-            String longer = recentIsShorter ? plain : r.plain();
-            if (shorter.length() >= MIN_PREFIX_DEDUPE_LENGTH && longer.startsWith(shorter)) return true;
+        if (!fabric) {
+            for (Iterator<Recent> rs = RECENT.iterator(); rs.hasNext(); ) {
+                Recent r = rs.next();
+                boolean recentIsShorter = r.plain().length() <= plain.length();
+                String shorter = recentIsShorter ? r.plain() : plain;
+                String longer = recentIsShorter ? plain : r.plain();
+                if (r.plain().equals(plain) || (shorter.length() >= MIN_PREFIX_DEDUPE_LENGTH && longer.startsWith(shorter))) {
+                    if (r.fabric()) {
+                        rs.remove();
+                    }
+                    return true;
+                }
+            }
         }
-        RECENT.addLast(new Recent(plain, now));
+        RECENT.addLast(new Recent(plain, now, fabric));
         while (RECENT.size() > 64) {
             RECENT.removeFirst();
         }

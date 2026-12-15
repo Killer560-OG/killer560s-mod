@@ -89,6 +89,15 @@ public final class BazaarFlipNpcLimit {
         save();
     }
 
+    /** Today's count is at least {@code coins}: what a finished sale proves by the units that left the inventory. */
+    public static synchronized void atLeast(double coins) {
+        roll();
+        if (coins > soldToday) {
+            soldToday = coins;
+            save();
+        }
+    }
+
     /** Hypixel said the limit is reached: nothing more today, whatever the count says. */
     public static synchronized void markReached() {
         roll();

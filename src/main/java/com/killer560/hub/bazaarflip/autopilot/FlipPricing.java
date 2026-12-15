@@ -192,14 +192,16 @@ public final class FlipPricing {
                 capNote = "capped by your inventory space";
             }
         }
-        if (purse != null) {
-            cap = Math.min(cap, (long) Math.floor(purse / buy));
+        if (purse != null && (long) Math.floor(purse / buy) < cap) {
+            cap = (long) Math.floor(purse / buy);
+            capNote = "capped by your purse";
         }
         if (!a.instaBuy()) {
             cap = Math.min(cap, look.orderLimit(p.productId())); // one buy order's limit (256 for an unstackable item)
         }
-        if (a.npc()) {
-            cap = Math.min(cap, (long) Math.floor(look.npcRemaining() / sell));
+        if (a.npc() && (long) Math.floor(look.npcRemaining() / sell) < cap) {
+            cap = (long) Math.floor(look.npcRemaining() / sell);
+            capNote = "capped by today's NPC sell limit";
         }
         if (cap < 1) {
             return null;

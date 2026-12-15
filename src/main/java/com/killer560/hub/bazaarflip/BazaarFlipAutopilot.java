@@ -178,6 +178,29 @@ final class BazaarFlipAutopilot {
     static final int MAX_RESIZES = 4;
     /** Rounds started this session with Stop At Max Orders off (1 = the first). */
     private static int round = 1;
+    /**
+     * The purse as the session's own trades leave it, and until when the sidebar is given time to show it: Hypixel
+     * redraws the Purse line up to a second after a trade, and a buy sized in that gap spends a fraction of the coins.
+     */
+    private static double pursePlan;
+    private static long purseSettleUntilMs;
+    static final long PURSE_SETTLE_MS = 2_500L;
+
+    /** A trade of the session moved the purse by {@code coins} (a sale adds, a Bought line takes). */
+    private static void purseMoved(double coins) {
+        pursePlan += coins;
+        purseSettleUntilMs = System.currentTimeMillis() + PURSE_SETTLE_MS;
+    }
+
+    /** True while the sidebar still lacks the session's last trade; past the wait the sidebar is taken as it reads. */
+    private static boolean purseSettling(double sidebar, long now) {
+        if (now < purseSettleUntilMs && Math.abs(sidebar - pursePlan) > Math.max(2.0, Math.abs(pursePlan) * 0.001)) {
+            return true;
+        }
+        pursePlan = sidebar;
+        purseSettleUntilMs = 0L;
+        return false;
+    }
 
     private BazaarFlipAutopilot() {
     }
@@ -191,6 +214,8 @@ final class BazaarFlipAutopilot {
             return String.format(Locale.US, "your purse (%,.0f) is not above the autopilot's reserve (%,.0f).", purse, reserve);
         }
         int orderCap = cfg.isAutopilotMaxOrdersOn() ? cfg.getAutopilotMaxOrders() : Integer.MAX_VALUE;
+        pursePlan = purse;
+        purseSettleUntilMs = 0L;
         limits = FlipAutopilot.Limits.defaults().withReserve(reserve).withMaxOrdersPerSession(orderCap)
                 .withMinCycleProfit(cfg.getMinProfitPerCycle());
         // Every Skyblock item he already carries is his: never flipped, so no sale ever takes his own units.
@@ -383,6 +408,7 @@ final class BazaarFlipAutopilot {
      */
     private static void takeBoughtLines() {
         for (Bought b; (b = boughtLines.poll()) != null; ) {
+            purseMoved(-b.coins());
             if (action instanceof FlipAction.InstaBuy ib && b.name().equalsIgnoreCase(ib.name())) {
                 boughtCoins += b.coins();
                 boughtUnits += b.units();
@@ -632,6 +658,9 @@ final class BazaarFlipAutopilot {
             fail("lost the Purse line off the scoreboard");
             return;
         }
+        if (now >= purseSettleUntilMs) {
+            pursePlan = purse;
+        }
         BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
         if (endingWhy == null && cfg.getTargetPurse() > 0 && purse >= cfg.getTargetPurse()) {
             end(String.format(Locale.US, "target purse reached (%,.0f of %,d)", purse, cfg.getTargetPurse()), false);
@@ -661,6 +690,10 @@ final class BazaarFlipAutopilot {
                 answers, look, limits, placed, avoid));
         if (endingWhy != null && !isSale(next)) {
             end(endingWhy, endingIsStop); // nothing more it can sell: what is left is named
+            return;
+        }
+        if ((next instanceof FlipAction.InstaBuy || next instanceof FlipAction.PlaceBuyOrder) && purseSettling(purse, now)) {
+            idleUntilMs = now + 100L; // sized again once the sidebar shows the last trade's coins
             return;
         }
         if (next instanceof FlipAction.Wait w) {
@@ -1735,6 +1768,7 @@ final class BazaarFlipAutopilot {
         if (sale == null) {
             sale = new NpcSale(s.productId(), s.name(), s.amount());
             saleCarriedAtStart = carried(client, s.productId());
+            saleNpcSoldAtStart = BazaarFlipNpcLimit.soldToday();
         }
         boolean limit = BazaarFlipNpcLimit.remaining() <= 0;
         NpcSale.Result r = sale.tick(client, screen, !limit && (sale.started() || BazaarFlipFeature.paced()), now);
@@ -1753,10 +1787,13 @@ final class BazaarFlipAutopilot {
 
     /** What the player carried of the product when its NPC sale began. */
     private static int saleCarriedAtStart;
+    /** Today's counted NPC coins when the sale began: the units that left the inventory count even if a line was missed. */
+    private static double saleNpcSoldAtStart;
 
     private static void finishNpcSell(Minecraft client, FlipAction.SellToNpc s, String why) {
         long sold = sale == null ? 0 : Math.max(sale.sold(), saleCarriedAtStart - carried(client, s.productId()));
         if (sold > 0) {
+            BazaarFlipNpcLimit.atLeast(saleNpcSoldAtStart + sold * s.npcEach());
             logSale(s.productId(), s.name(), sold, s.npcEach());
             takeHolding(s.productId(), sold);
         }
@@ -1883,6 +1920,7 @@ final class BazaarFlipAutopilot {
     private static void logSale(String id, String name, long units, double receivedEach) {
         double cost = costBasis.getOrDefault(id, 0.0);
         boolean estimated = estimatedCost.contains(id);
+        purseMoved(units * receivedEach);
         BazaarFlipProfitLog.record(id, name, (int) units, (int) units, units * cost, units * receivedEach, 0, Double.NaN);
         ModChat.log(CHAT, ModChat.text(String.format(Locale.US, "Sold %,d %s: spent %,.0f, received %,.0f, net %,.0f",
                         units, name, units * cost, units * receivedEach, units * (receivedEach - cost))),
