@@ -4,9 +4,7 @@ import com.killer560.hub.util.ModChat;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
 /**
@@ -75,14 +73,10 @@ public final class SimArchitect {
                 return;
             }
             MutableComponent link = Component.literal("[Click to get an Architect's First Draft]")
-                    .withStyle(s -> s.withColor(ChatFormatting.GOLD).withUnderlined(true)
-                            // The sim's own give command, not /gfs: there is no sack here, and a click that ran
-                            // a command the world cannot answer would look like the feature was broken.
-                            .withClickEvent(new ClickEvent.RunCommand("/simitem architect_first_draft"))
-                            .withHoverEvent(new HoverEvent.ShowText(
-                                    Component.literal("/simitem architect_first_draft"))));
+                    .withStyle(s -> s.withColor(ChatFormatting.GOLD).withUnderlined(true));
             ModChat.send("Architect", ModChat.text(label + " failed. "));
-            ModChat.send("Architect", link);
+            // The sim's own give command: there is no sack here for /gfs.
+            ModChat.sendBare(ModChat.runs(ModChat.line("Architect", link), "/simitem architect_first_draft"));
         });
     }
 }

@@ -8,9 +8,7 @@ import com.killer560.hub.util.ModLog;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import org.slf4j.Logger;
 
@@ -31,10 +29,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>How it finds flips: the full Auction House scan ({@code AuctionHouseApi}, Hypixel's keyless
  * {@code /v2/skyblock/auctions}, every five minutes) gives each item's cheapest BINs ({@link AhMarketIndex}); between scans
- * this polls page 0 (the newest listings) every {@link #POLL_MS} and judges each BIN it has not seen with
+ * this polls page 0 (the newest listings) as each rebuild lands ({@link AhPollTimer}) and judges each BIN it has not seen with
  * {@link AhFlipPricing#evaluate}. The API needs no key, so nothing goes through the relay.
  *
- * <p>What it does with one: in <b>Background</b> (legit) it says so in chat with a clickable [Open] that runs
+ * <p>What it does with one: in <b>Background</b> (legit) it says so in chat; a click anywhere on the line runs
  * {@code /viewauction <id>} - your click, your purchase. In <b>Main</b> (cheat build) it hands the flip to
  * {@link AhFlipMacro}, which buys it.
  */
@@ -42,8 +40,6 @@ public final class AhFlipper {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ahflip");
     static final String CHAT = "AH Flipper";
-    /** Page 0 poll interval. Hypixel rebuilds the snapshot about once a minute; an unchanged one is skipped. */
-    public static final long POLL_MS = 15_000L;
     /** A flip older than this is not offered (somebody else has bought it by then). */
     public static final long FLIP_MAX_AGE_MS = 90_000L;
     private static final int SEEN_CAP = 50_000;
@@ -63,8 +59,9 @@ public final class AhFlipper {
         }
     };
 
-    private static volatile long lastPollMs;
+    private static volatile AhPollTimer timer = new AhPollTimer();
     private static volatile long lastUpdated;
+    private static volatile String lastModified;
     private static volatile UUID self;
     private static volatile long purse;
     private static volatile int found;
@@ -87,6 +84,10 @@ public final class AhFlipper {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         boolean copier = cfg.isPriceButtonsEnabled();
         boolean flipper = cfg.isFlipperEnabled();
+        if (!flipper && lastModified != null) {
+            timer = new AhPollTimer();
+            lastModified = null;
+        }
         if (!copier && !flipper) {
             FOUND.clear();
             return;
@@ -105,19 +106,27 @@ public final class AhFlipper {
         Double p = com.killer560.hub.bazaarflip.BazaarFlipFeature.readPurse();
         purse = p == null ? 0L : (long) Math.floor(p);
         long now = System.currentTimeMillis();
-        if (now - lastPollMs >= POLL_MS && AhMarketIndex.size() > 0 && polling.compareAndSet(false, true)) {
-            lastPollMs = now;
+        AhPollTimer t = timer;
+        if (t.due(now) && AhMarketIndex.size() > 0 && polling.compareAndSet(false, true)) {
             AhFlipPricing.Settings s = AhFlipPricing.Settings.of(cfg);
             WORKER.execute(() -> {
+                AhPollTimer.Answer answer = AhPollTimer.Answer.FAILED;
                 try {
-                    AuctionHouseApi.PageZero page = AuctionHouseApi.fetchPageZero();
-                    if (page != null && page.lastUpdated() != lastUpdated) {
-                        lastUpdated = page.lastUpdated();
-                        judge(page.listings(), s, purse, self, System.currentTimeMillis());
+                    AuctionHouseApi.PageZero page = AuctionHouseApi.fetchPageZero(lastModified);
+                    if (page != null) {
+                        answer = AhPollTimer.Answer.SAME;
+                        // Older than what was judged: another of the API's caches, not a new rebuild.
+                        if (page.lastUpdated() > lastUpdated) {
+                            answer = AhPollTimer.Answer.CHANGED;
+                            lastUpdated = page.lastUpdated();
+                            judge(page.listings(), s, purse, self, System.currentTimeMillis());
+                        }
+                        lastModified = page.modified();
                     }
                 } catch (Exception e) {
                     LOGGER.warn("[AhFlip] Page 0 poll failed: {}", e.toString());
                 } finally {
+                    t.answered(System.currentTimeMillis(), answer);
                     polling.set(false);
                 }
             });
@@ -171,19 +180,17 @@ public final class AhFlipper {
         }
     }
 
-    /** The chat line: the item, its price, the sale it should make, and a clickable [Open] that runs /viewauction. */
+    /** The chat line: the item, its price, the sale it should make, and a [Open] marker; a click anywhere on it runs /viewauction. */
     static void announce(AhFlipPricing.Flip flip) {
         String command = "/viewauction " + undashed(flip.uuid());
-        MutableComponent open = Component.literal("[Open]").withStyle(st -> st.withColor(ChatFormatting.GOLD)
-                .withUnderlined(true)
-                .withClickEvent(new ClickEvent.RunCommand(command))
-                .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
-        lastOpen = open;
-        ModChat.send(CHAT, ModChat.value(flip.name()), ModChat.text(" for "),
+        MutableComponent open = Component.literal("[Open]")
+                .withStyle(st -> st.withColor(ChatFormatting.GOLD).withUnderlined(true));
+        lastOpen = ModChat.runs(ModChat.line(CHAT, ModChat.value(flip.name()), ModChat.text(" for "),
                 ModChat.value(DungeonChestValuer.formatCoins(flip.price())),
                 ModChat.dim(String.format(Locale.US, " - sells ~%s, +%s (%.1f%%), %d listed ",
                         DungeonChestValuer.formatCoins(flip.sellAt()), DungeonChestValuer.formatCoins(flip.profit()),
-                        flip.percent(), flip.listings())), open);
+                        flip.percent(), flip.listings())), open), command);
+        ModChat.sendBare(lastOpen);
     }
 
     /** Hypixel's auction id form (32 hex digits, no dashes), as the API gives it and /viewauction takes it. */
@@ -207,9 +214,12 @@ public final class AhFlipper {
         FOUND.clear();
         found = 0;
         lastOpen = null;
+        timer = new AhPollTimer();
+        lastUpdated = 0;
+        lastModified = null;
     }
 
-    /** The [Open] part of the last flip announced (testkit: its click event). */
+    /** The last flip line announced (testkit: its click event). */
     private static volatile Component lastOpen;
 
     public static Component lastOpenForTest() {

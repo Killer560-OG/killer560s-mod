@@ -313,7 +313,7 @@ public final class AutoSoulRunner {
 
     /**
      * A point on the stand's box the eye sees with nothing in between: the head first (what a player clicks), then the
-     * box center, then the nearest point; null when every one is behind a block.
+     * box center, the nearest point and the top (all that shows of a stand sunk in blocks); null when all are hidden.
      */
     private static Vec3 aimPoint(net.minecraft.world.level.Level level, Vec3 eye, AABB box) {
         Vec3 c = box.getCenter();
@@ -324,7 +324,8 @@ public final class AutoSoulRunner {
         }
         Vec3 near = new Vec3(Mth.clamp(eye.x, box.minX + 0.05, box.maxX - 0.05),
                 Mth.clamp(eye.y, box.minY + 0.05, box.maxY - 0.05), Mth.clamp(eye.z, box.minZ + 0.05, box.maxZ - 0.05));
-        for (Vec3 p : new Vec3[]{new Vec3(c.x, box.maxY - 0.25, c.z), c, near}) {
+        Vec3 top = new Vec3(near.x, box.maxY - 0.05, near.z);
+        for (Vec3 p : new Vec3[]{new Vec3(c.x, box.maxY - 0.25, c.z), c, near, top}) {
             Optional<Vec3> onBox = box.clip(eye, eye.add(p.subtract(eye).normalize().scale(eye.distanceTo(p) + 1.0)));
             if (onBox.isEmpty() || onBox.get().distanceTo(eye) > REACH - 0.05) continue;
             net.minecraft.world.phys.HitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, onBox.get(),
@@ -408,16 +409,16 @@ public final class AutoSoulRunner {
             // The hop's done-callback set IDLE before tickEther/tickPearl saw it land: clear "needs an escape" too, or the next tick escapes again.
             endEscape();
         }
-        boolean standInReach = false;
-        if (distance > COLLECT_DISTANCE && distance < 9.0 && player.onGround()) {
-            ArmorStand s = findSoulEntity(Minecraft.getInstance(), soulCentre);
-            standInReach = s != null && inReach(player, s); // on the ledge above its node: click from here
+        // The stand itself decides: in reach and in sight from solid ground or water -> click, whatever the walker wanted.
+        ArmorStand stand = distance < 9.0 ? findSoulEntity(Minecraft.getInstance(), soulCentre) : null;
+        boolean clickable = stand != null && (player.onGround() || player.isInWater()) && inReach(player, stand);
+        if (clickable && AutoWalker.needsEscape()) {
+            AutoWalker.escaped();
         }
-        if ((distance <= COLLECT_DISTANCE || standInReach) && !AutoWalker.needsEscape()) {
-            // At the node. The stand itself decides: in reach and in sight -> click, else walk the last blocks to it.
-            ArmorStand stand = findSoulEntity(Minecraft.getInstance(), soulCentre);
+        if (clickable || (distance <= COLLECT_DISTANCE && !AutoWalker.needsEscape())) {
             AutoWalker.setWalking(false);
-            state = stand != null && !inReach(player, stand) && cfg.isAutoWalk() ? State.APPROACH : State.COLLECTING;
+            // At the node with the stand out of reach or sight: walk the last blocks to it.
+            state = !clickable && stand != null && !inReach(player, stand) && cfg.isAutoWalk() ? State.APPROACH : State.COLLECTING;
             noStandTicks = 0;
             lockedTicks = 0;
             return;

@@ -2,7 +2,9 @@ package com.killer560.hub.util;
 
 import com.killer560.hub.gui.ThemeAccent;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
@@ -47,6 +49,12 @@ public final class ModChat {
             out.append(part);
         }
         return out;
+    }
+
+    /** Makes a click anywhere on {@code line} run {@code command}, hovering it on every part. */
+    public static MutableComponent runs(MutableComponent line, String command) {
+        return line.withStyle(s -> s.withClickEvent(new ClickEvent.RunCommand(command))
+                .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
     }
 
     /**

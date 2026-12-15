@@ -5,6 +5,7 @@ import com.killer560.hub.collectiontracker.CollectionTrackerConfig;
 import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.RowLayout;
 import com.killer560.hub.gui.SectionHeaders;
+import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.SettingTooltips;
 import com.killer560.hub.profileviewer.data.ExtraTables.CollectionCategory;
 import com.killer560.hub.profileviewer.data.ExtraTables.CollectionItem;
@@ -18,8 +19,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Misc's Collection Tracker card ({@link CollectionTracker}): the switch, Show Rate, then a search box and one switch per
- * collection, grouped by Hypixel's categories. Typing in the search hides non-matching rows without a rebuild, so the box keeps the cursor.
+ * Misc's Collection Tracker card ({@link CollectionTracker}): the switch, Mode, Show Rate, then in Specific mode a search
+ * box and one switch per collection, grouped by Hypixel's categories. Typing in the search hides non-matching rows without a rebuild, so the box keeps the cursor.
  */
 public class CollectionTrackerTab extends BaseTab {
 
@@ -39,6 +40,12 @@ public class CollectionTrackerTab extends BaseTab {
             return widgets;
         }
         y += RowLayout.ROW_H + RowLayout.ROW_GAP;
+        widgets.add(SettingsButtonWidget.cycling(modeText(), (btn, dir) -> {
+            cfg().setAnything(!cfg().isAnything());
+            cfg().save();
+            requestRebuild.run();
+        }).bounds(contentX, y, contentWidth, 20).build());
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         widgets.add(onOffButton("Show Rate", () -> cfg().isShowRate(), v -> cfg().setShowRate(v), () -> cfg().save(), null,
                 contentX, y, contentWidth, 20));
         y += RowLayout.ROW_H + RowLayout.ROW_GAP;
@@ -52,6 +59,9 @@ public class CollectionTrackerTab extends BaseTab {
             y += RowLayout.ROW_H + RowLayout.ROW_GAP;
         }
         y += 4;
+        if (cfg().isAnything() && !isSearchScan()) {
+            return widgets;
+        }
 
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Collections", false));
         y += 16;
@@ -100,6 +110,10 @@ public class CollectionTrackerTab extends BaseTab {
         });
         layout.run();
         return widgets;
+    }
+
+    private static Component modeText() {
+        return Component.literal("Mode: " + (cfg().isAnything() ? "Anything" : "Specific"));
     }
 
     private static Component recentText() {

@@ -1,6 +1,8 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.util.ModNet;
+import java.io.InputStreamReader;
+import java.io.InputStream;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -55,7 +57,7 @@ public final class AuctionHouseApi {
     private static final Logger LOGGER = ModLog.get("killer560smod-auctionhouse");
 
     /** The documented v2 path (keyless). */
-    private static final String AUCTIONS_URL = ModNet.url("hypixel", "https://api.hypixel.net/v2/skyblock/auctions");
+    private static final String AUCTIONS_URL = "https://api.hypixel.net/v2/skyblock/auctions";
     private static final Path CACHE_PATH = ModPaths.config("killer560smod-auction-cache.json");
     private static final long AUTO_RESCAN_MINUTES = 5;
     /** Pause between page fetches during a scan. */
@@ -381,7 +383,7 @@ public final class AuctionHouseApi {
     }
 
     private static String pageUrl(int page) {
-        return AUCTIONS_URL + "?page=" + page;
+        return ModNet.url("hypixel", AUCTIONS_URL) + "?page=" + page;
     }
 
     private static JsonObject getJson(String url) {
@@ -498,15 +500,43 @@ public final class AuctionHouseApi {
     /**
      * Page 0 of {@code /v2/skyblock/auctions} decoded (the newest listings come first; the AH Flipper polls it between full
      * scans), or null when the fetch failed. Blocking: call it off the render thread. Listings the last full scan already
-     * decoded reuse that decode.
+     * decoded reuse that decode. {@code since} is the last answer's {@code modified}: an unchanged page then comes back
+     * empty with {@code lastUpdated} 0 and no body is downloaded.
      */
-    public static PageZero fetchPageZero() {
-        JsonObject page = getJson(pageUrl(0));
-        return page == null || !page.has("success") || !page.get("success").getAsBoolean() ? null : decodePage(page);
+    public static PageZero fetchPageZero(String since) {
+        try {
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(pageUrl(0)))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("User-Agent", "Killer560sMod-AuctionHouse/1.0")
+                    .header("Accept-Encoding", "gzip");
+            if (since != null) {
+                request.header("If-Modified-Since", since);
+            }
+            HttpResponse<byte[]> response = ModNet.send(HTTP, request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 304) {
+                return new PageZero(0L, List.of(), since);
+            }
+            if (response.statusCode() != 200) {
+                return null;
+            }
+            InputStream body = new ByteArrayInputStream(response.body());
+            if (response.headers().firstValue("Content-Encoding").orElse("").equals("gzip")) {
+                body = new GZIPInputStream(body);
+            }
+            JsonObject page = JsonParser.parseReader(new InputStreamReader(body, StandardCharsets.UTF_8)).getAsJsonObject();
+            if (!page.has("success") || !page.get("success").getAsBoolean()) {
+                return null;
+            }
+            PageZero decoded = decodePage(page);
+            return new PageZero(decoded.lastUpdated(), decoded.listings(),
+                    response.headers().firstValue("Last-Modified").orElse(null));
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** {@link #fetchPageZero}'s answer: Hypixel's snapshot time and the listings on the page. */
-    public record PageZero(long lastUpdated, List<AuctionListing> listings) {
+    public record PageZero(long lastUpdated, List<AuctionListing> listings, String modified) {
     }
 
     /** One API page body decoded the way a scan decodes it (the testkit feeds pages through here). */
@@ -514,7 +544,7 @@ public final class AuctionHouseApi {
         List<AuctionListing> out = new ArrayList<>();
         collectPage(page, out, byUuid);
         long updated = page.has("lastUpdated") ? page.get("lastUpdated").getAsLong() : 0L;
-        return new PageZero(updated, out);
+        return new PageZero(updated, out, null);
     }
 
     /**

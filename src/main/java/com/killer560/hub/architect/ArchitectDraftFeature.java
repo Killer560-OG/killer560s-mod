@@ -5,9 +5,7 @@ import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.SackCommands;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 
 import java.util.List;
@@ -116,10 +114,8 @@ public final class ArchitectDraftFeature {
             }
             if (cfg.isClickMessage()) {
                 MutableComponent link = Component.literal("[Click to get an Architect's First Draft]")
-                        .withStyle(s -> s.withColor(ChatFormatting.GOLD).withUnderlined(true)
-                                .withClickEvent(new ClickEvent.RunCommand("/" + COMMAND))
-                                .withHoverEvent(new HoverEvent.ShowText(Component.literal("/" + COMMAND))));
-                ModChat.send("Architect", link);
+                        .withStyle(s -> s.withColor(ChatFormatting.GOLD).withUnderlined(true));
+                ModChat.sendBare(ModChat.runs(ModChat.line("Architect", link), "/" + COMMAND));
             }
         });
     }

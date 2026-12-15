@@ -397,7 +397,7 @@ public final class FairySoulsFeature {
     }
 
     private static void onChat(Component message) {
-        if (!soulsWanted()) return;
+        // Recorded with the finder off too: a soul he clicks by hand must not be routed to again.
         String plain = ChatObserver.strip(message).trim();
         if (plain.equals("SOUL! You found a Fairy Soul!") || plain.equals("You have already found that Fairy Soul!")) {
             Minecraft.getInstance().execute(FairySoulsFeature::markClosestFound);

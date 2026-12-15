@@ -10,7 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Collection Tracker settings ({@code killer560smod-collectiontracker.json}): the switch, up to {@link #MAX_SELECTED} picked collection ids in pick order, and Show Rate. */
+/** Collection Tracker settings ({@code killer560smod-collectiontracker.json}): the switch, the mode, up to {@link #MAX_SELECTED} picked collection ids in pick order, and Show Rate. */
 public final class CollectionTrackerConfig {
 
     public static final int MAX_SELECTED = 30;
@@ -23,6 +23,8 @@ public final class CollectionTrackerConfig {
     private boolean showRate = true;
     private boolean onlyRecent = false;
     private int recentSeconds = 60;
+    /** Null until chosen: anything collected while nothing is picked, else the picks. */
+    private Boolean anything;
     private final List<String> selected = new ArrayList<>();
 
     private CollectionTrackerConfig() {
@@ -53,6 +55,11 @@ public final class CollectionTrackerConfig {
                     }
                 }
             }
+            if (obj.has("anything")) {
+                cfg.anything = ConfigJson.getBool(obj, "anything", false);
+            } else if (!cfg.selected.isEmpty()) {
+                cfg.anything = false;
+            }
         }
         instance = cfg;
         CollectionTracker.selectionChanged();
@@ -67,6 +74,7 @@ public final class CollectionTrackerConfig {
         JsonArray arr = new JsonArray();
         selected.forEach(arr::add);
         obj.add("selected", arr);
+        if (anything != null) obj.addProperty("anything", anything);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -97,12 +105,21 @@ public final class CollectionTrackerConfig {
         CollectionTracker.selectionChanged();
     }
 
+    /** True: track every collection item gained. False: only the picks. */
+    public boolean isAnything() { return anything == null ? selected.isEmpty() : anything; }
+
+    public void setAnything(boolean anything) {
+        this.anything = anything;
+        CollectionTracker.selectionChanged();
+    }
+
     public List<String> getSelected() { return selected; }
 
     public boolean isSelected(String id) { return selected.contains(id); }
 
     public void setSelected(String id, boolean on) {
         if (id == null || id.isBlank()) return;
+        if (anything == null) anything = false;
         if (!on) {
             selected.remove(id);
         } else if (!selected.contains(id) && selected.size() < MAX_SELECTED) {

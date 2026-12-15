@@ -34,19 +34,21 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Collection Tracker: a movable HUD element showing, per picked Skyblock collection, the amount, tier, progress and
- * gain per hour this session.
+ * Collection Tracker: a movable HUD element showing, per Skyblock collection (every one gained, or only the picks), the
+ * amount, tier, progress and gain per hour this session.
  *
  * <p>The list is Hypixel's keyless collections resource ({@link ExtraTables#collections()}) with a bundled fallback.
  * Amounts come from the player's profile through {@link ProfileViewerApi#fetchProfiles} every {@link #API_REFRESH_MS};
@@ -70,6 +72,10 @@ public final class CollectionTracker {
     private static final Pattern TOTAL = Pattern.compile("^Total [Cc]ollected: ([\\d,]{1,15})$");
     private static final Pattern MENU_TITLE = Pattern.compile("^[A-Za-z ]{1,30} Collections?$");
     private static final Pattern TIER_SUFFIX = Pattern.compile(" [IVXLC]{1,7}$");
+    private static final Pattern GEMSTONE = Pattern.compile("(?:^|_)(ROUGH|FLAWED|FINE|FLAWLESS)_[A-Z]+_GEM(?:STONE)?$");
+    private static final String GEMS = "GEMSTONE_COLLECTION";
+    /** Anything mode lists only the latest gains. */
+    static final int ANYTHING_LINES = 10;
 
     /** The collection list with its lookups, built once per list off the client thread. */
     public record Catalog(List<CollectionCategory> categories, Map<String, CollectionItem> byId, Map<String, String> idByName,
@@ -105,14 +111,14 @@ public final class CollectionTracker {
     private static final long MIN_RATE_MS = 30_000L;
     private static final int RATE_WINDOW_SEC = 300;
 
-    /** A picked collection's id and how many of it one item stands for: Enchanted Gold is 160 Gold Ingot, its block 25,600. */
+    /** A tracked collection's id and how many of it one item stands for: Enchanted Gold is 160 Gold Ingot, its block 25,600. */
     private record Form(String base, long mult) {
     }
 
     private static final Form NONE = new Form(null, 0);
     private static final String[] BASE_SUFFIX = {"", "_INGOT", "_ORE", "_ITEM"};
     private static final int FORMS_MAX = 256;
-    /** Item id -> its picked base form (NONE when it is no picked collection); cleared on a new pick and bounded. */
+    /** Item id -> its tracked base form (NONE when it is none); cleared on a new pick or mode and bounded. */
     private static final Map<String, Form> FORMS = new HashMap<>();
 
     private static volatile Catalog catalog;
@@ -127,6 +133,8 @@ public final class CollectionTracker {
     private static long apiAt, apiTriedAt;
     private static volatile boolean apiInFlight;
     private static volatile Map<String, Long> apiPending;
+    /** The last applied profile amounts, or null. */
+    private static Map<String, Long> apiLast;
     private static boolean menuLoreLogged;
     private static int version;
 
@@ -195,23 +203,53 @@ public final class CollectionTracker {
 
 
     public static void selectionChanged() {
-        List<String> sel = CollectionTrackerConfig.getInstance().getSelected();
-        TRACKS.keySet().retainAll(sel);
-        for (String id : sel) {
-            TRACKS.computeIfAbsent(id, k -> new Track());
+        CollectionTrackerConfig cfg = CollectionTrackerConfig.getInstance();
+        if (!cfg.isAnything()) {
+            List<String> sel = cfg.getSelected();
+            TRACKS.keySet().retainAll(sel);
+            for (String id : sel) {
+                TRACKS.computeIfAbsent(id, k -> new Track());
+            }
         }
         haveSnap = false;
         FORMS.clear();
         version++;
     }
 
-    /** The picked collection {@code id} counts toward (itself, or the base of an enchanted form), or null. */
+    private static boolean tracked(String id) {
+        if (!CollectionTrackerConfig.getInstance().isAnything()) return TRACKS.containsKey(id);
+        Catalog c = catalog;
+        return c != null && c.byId().containsKey(id);
+    }
+
+    /** The track for a collection id; Anything mode makes it on first sight, else null when not picked. */
+    private static Track track(String id) {
+        Track t = TRACKS.get(id);
+        if (t == null && CollectionTrackerConfig.getInstance().isAnything()) {
+            t = new Track();
+            if (apiLast != null) t.amount = apiLast.getOrDefault(id, 0L);
+            TRACKS.put(id, t);
+        }
+        return t;
+    }
+
+    /** The tracked collection {@code id} counts toward (itself, a gemstone tier, or the base of an enchanted form), or null. */
     private static Form form(String id) {
         Form f = FORMS.get(id);
         if (f != null) return f.base == null ? null : f;
         f = NONE;
-        if (TRACKS.containsKey(id)) {
+        Matcher gem = GEMSTONE.matcher(id);
+        if (tracked(id)) {
             f = new Form(id, 1);
+        } else if (gem.find()) {
+            // 80 of a tier make one of the next.
+            long m = switch (gem.group(1)) {
+                case "ROUGH" -> 1;
+                case "FLAWED" -> 80;
+                case "FINE" -> 6400;
+                default -> 512_000;
+            };
+            if (tracked(GEMS)) f = new Form(GEMS, m);
         } else if (id.startsWith("ENCHANTED_")) {
             String s = id.substring(10);
             long m = 160;
@@ -220,11 +258,11 @@ public final class CollectionTracker {
                 m = 160 * 160;
             }
             String special = s.equals("LAPIS_LAZULI") ? "INK_SACK:4" : s.equals("COCOA_BEANS") ? "INK_SACK:3" : null;
-            if (special != null && TRACKS.containsKey(special)) {
+            if (special != null && tracked(special)) {
                 f = new Form(special, m);
             } else {
                 for (String suf : BASE_SUFFIX) {
-                    if (TRACKS.containsKey(s + suf)) {
+                    if (tracked(s + suf)) {
                         f = new Form(s + suf, m);
                         break;
                     }
@@ -284,12 +322,12 @@ public final class CollectionTracker {
 
     private static boolean active() {
         CollectionTrackerConfig cfg = CollectionTrackerConfig.getInstance();
-        return cfg.isEnabled() && !cfg.getSelected().isEmpty();
+        return cfg.isEnabled() && (cfg.isAnything() || !cfg.getSelected().isEmpty());
     }
 
     private static void add(String id, long n) {
-        Track t = TRACKS.get(id);
-        if (t == null || n == 0) return;
+        Track t = n == 0 ? null : track(id);
+        if (t == null) return;
         if (t.amount >= 0) {
             t.amount = Math.max(0, t.amount + n);
         }
@@ -317,6 +355,16 @@ public final class CollectionTracker {
         Map<String, Long> api = apiPending;
         if (api != null) {
             apiPending = null;
+            Map<String, Long> before = apiLast;
+            apiLast = api;
+            Catalog cat = catalog;
+            // Anything mode: a collection the profile says rose was gained, even if no item or sack line showed it.
+            if (before != null && cat != null && CollectionTrackerConfig.getInstance().isAnything()) {
+                for (String id : cat.byId().keySet()) {
+                    long was = before.getOrDefault(id, 0L);
+                    if (api.getOrDefault(id, 0L) > was && !TRACKS.containsKey(id)) track(id).amount = was;
+                }
+            }
             for (String id : TRACKS.keySet()) {
                 Long v = api.get(id);
                 setAmount(id, v == null ? 0 : v, false);
@@ -420,12 +468,19 @@ public final class CollectionTracker {
         haveSnap = true;
         if (!had) return;
         long t = System.currentTimeMillis();
-        for (Map.Entry<String, Track> e : TRACKS.entrySet()) {
-            String id = e.getKey();
+        Set<String> ids = TRACKS.keySet();
+        if (CollectionTrackerConfig.getInstance().isAnything()) {
+            ids = new HashSet<>(invCur.keySet());
+            ids.addAll(invPrev.keySet());
+            ids.addAll(contCur.keySet());
+            ids.addAll(contPrev.keySet());
+        }
+        for (String id : ids) {
             long dInv = invCur.getOrDefault(id, 0L) - invPrev.getOrDefault(id, 0L);
             long dCont = contCur.getOrDefault(id, 0L) - contPrev.getOrDefault(id, 0L);
             long d = dInv + Math.min(dCont, 0);
-            Track tr = e.getValue();
+            Track tr = d > 0 || dInv + dCont < 0 ? track(id) : null;
+            if (tr == null) continue;
             if (d > 0) {
                 tr.invGain = (t - tr.invGainAt < PAIR_MS ? tr.invGain : 0) + d;
                 tr.invGainAt = t;
@@ -493,7 +548,7 @@ public final class CollectionTracker {
                 String sid = cat.idByName().get(name.toLowerCase(Locale.ROOT));
                 // An enchanted form is not in the list: its id is its name, counted as the base it is made of.
                 Form f = form(sid != null ? sid : name.toUpperCase(Locale.ROOT).replace(' ', '_'));
-                Track tr = f == null ? null : TRACKS.get(f.base());
+                Track tr = f == null ? null : track(f.base());
                 if (tr == null) continue;
                 String id = f.base();
                 long n = parse(m.group(1).substring(1)) * f.mult();
@@ -548,16 +603,22 @@ public final class CollectionTracker {
         List<String> out = new ArrayList<>(TRACKS.size() + 1);
         out.add("§6§lCollections");
         boolean editor = HudVisibility.editorOpen();
-        if (TRACKS.isEmpty() && editor) {
-            out.add("§7Pick collections in the menu");
+        boolean anything = cfg.isAnything();
+        List<Map.Entry<String, Track>> shown = new ArrayList<>(TRACKS.entrySet());
+        if (anything) {
+            shown.removeIf(e -> e.getValue().lastGain == 0);
+            shown.sort((a, b) -> Long.compare(b.getValue().lastGain, a.getValue().lastGain));
         }
-        for (Map.Entry<String, Track> e : TRACKS.entrySet()) {
+        for (Map.Entry<String, Track> e : shown) {
             if (recent && e.getValue().lastGain < cutoff) continue;
+            if (anything && out.size() > ANYTHING_LINES) break;
             CollectionItem it = cat == null ? null : cat.byId().get(e.getKey());
             out.add(line(it == null ? e.getKey() : it.name(), it == null ? new long[0] : it.tiers(), e.getValue(), rate, now, window));
         }
-        if (out.size() == 1 && !editor) {
-            out.clear(); // in game an empty tracker draws nothing, not even the title
+        if (out.size() == 1) {
+            if (!editor) out.clear(); // in game an empty tracker draws nothing, not even the title
+            else if (anything) out.add("§7Nothing collected yet");
+            else if (TRACKS.isEmpty()) out.add("§7Pick collections in the menu");
         }
         lines = Collections.unmodifiableList(out);
         var font = Minecraft.getInstance().font;
@@ -652,6 +713,7 @@ public final class CollectionTracker {
 
     public static void resetForTest() {
         TRACKS.clear();
+        apiLast = null;
         apiAt = System.currentTimeMillis();
         apiPending = null;
         selectionChanged();

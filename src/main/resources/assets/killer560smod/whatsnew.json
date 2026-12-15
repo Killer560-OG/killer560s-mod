@@ -63,7 +63,10 @@
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
      "Rag Axe and Ability Cooldowns now work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and the Rag Axe prompts are split into M7 and M5 sections.",
      "New Stream Safe card (cheat build, Windows, off by default): cheat highlights, routes and HUDs can be hidden from screen capture, all at once, by group or per feature. Fixed: through-walls boxes could be invisible for a whole game session.",
-     "Quick Drop tries a refused drop again (sorter too) and leaves items Hypixel wants a double tap for."
+     "Quick Drop tries a refused drop again (sorter too) and leaves items Hypixel wants a double tap for.",
+     "Collection Tracker has a new Mode setting: Anything shows every collection you gain items for, newest first; Specific shows only the ones you pick.",
+     "AH Flipper: clicking anywhere on a flip message now opens the auction (the Architect First Draft click messages too), and new flips are announced as soon as each auction update reaches the Hypixel API instead of up to 15 seconds later.",
+     "Auto Fairy Souls now clicks a soul that is mostly buried in blocks instead of etherwarping over and over, and a soul you already found is logged even with the finder off."
     ]
    }
   ]
