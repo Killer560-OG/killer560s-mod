@@ -1,162 +1,228 @@
 package com.killer560.hub.dungeonextras;
 
+import com.killer560.hub.util.ChatColors;
 import com.killer560.hub.util.ChatObserver;
+import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.OutgoingChat;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
-import com.killer560.hub.util.ModLog;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Auto Dialogue (cheat build): when a chat line's plain text starts with {@code "Select an option: "} and does not contain
- * {@code "[BARBARIANS] [MAGES]"}, clicks its first option (a command, or Hypixel's dialogue response packet). Safety: a
- * configurable delay, a purchase/trade keyword block-list checked against the option line, the command or response key and
- * the preceding NPC line, and a 3s same-click guard.
+ * Auto Dialogue (cheat build). Hypixel's NPC dialogue is one system message: a question lead ending in ':' or '?'
+ * ("Select an option: ", "...?\nClick an option: ") followed by bracketed options, each clickable through an answer
+ * channel (the skyblock:dialogue_response custom click, /selectnpcoption, /chatprompt). Options are colored by meaning:
+ * green goes ahead, gold asks for more, red declines. It clicks the green option, the only option, or (uncolored
+ * options) the first; a colored choice with no green option is a real decision and is left to the player.
  */
 public final class AutoDialogueFeature {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-dungeonextras");
-    private static final String OPTION_PREFIX = "Select an option: ";
-    private static final String FACTION_CHOICE = "[BARBARIANS] [MAGES]";
     private static final Pattern NPC_LINE = Pattern.compile("^\\[NPC] ([^:]+): (.*)$");
-    /** The only commands ever sent, from the real captures: a numbered NPC option, or the YES/NO prompt of an NPC that just spoke. */
     private static final Pattern NPC_OPTION_COMMAND = Pattern.compile("^/selectnpcoption \\S+ \\S+$");
     private static final Pattern PROMPT_COMMAND = Pattern.compile("^/chatprompt [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \\w+$");
     private static final Identifier DIALOGUE_RESPONSE = Identifier.fromNamespaceAndPath("skyblock", "dialogue_response");
-    private static final String PROMPT_MARK = "Click an option: ";
     private static final long NPC_CONTEXT_MS = 10_000L;
-    private static final long SAME_COMMAND_GUARD_MS = 3_000L;
-    private static final List<String> UNSAFE_KEYWORDS = List.of(
-            "buy", "buying", "bought", "purchase", "confirm", "coins", "coin", "sell", "selling", "pay", "paying",
-            "trade", "trading", "bits", "gems", "cost", "costs", "price", "spend", "upgrade", "unlock", "faction",
-            "reforge", "auction", "bank", "deposit", "withdraw", "give", "giving", "donate", "exchange", "swap",
-            "sacrifice", "salvage", "recombobulate", "bid", "offer", "motes", "mote", "copper", "essence",
-            "tokens", "token", "pelts", "gold", "fee", "rent", "reset", "delete", "remove", "destroy");
-    // One precompiled pattern instead of compiling 18+ regexes per chat line.
-    private static final Pattern UNSAFE_PATTERN = Pattern.compile(
-            "\\b(" + String.join("|", UNSAFE_KEYWORDS.stream().map(Pattern::quote).toList()) + ")\\b");
-    // Costs are often only numbers ("for 5k", "1,250", "x64", "64x") with no keyword.
-    private static final Pattern COST_NUMBER = Pattern.compile(
-            "\\b\\d+(?:\\.\\d+)?[kmb]\\b|\\b\\d{1,3}(?:,\\d{3})+\\b|\\bx\\d+\\b|\\b\\d+x\\b");
+    private static final long SAME_CLICK_GUARD_MS = 3_000L;
+    /** A command waits this long at most for the player to stand still (experimental Grim's ChatC), then is dropped. */
+    private static final int STILL_WAIT_TICKS = 200;
+    // Applied only to the picked option, its answer key, its hover and the NPC's question: never to the other options.
+    private static final Pattern UNSAFE = Pattern.compile("\\b(buy|buying|purchase|pay|paying|sell|selling|trade|trading|spend"
+            + "|cost|costs|price|fee|faction|coins?|bits|gems|motes|copper|confirm|donate|sacrifice|salvage|delete|reset|destroy)\\b"
+            + "|\\b\\d+(?:\\.\\d+)?[kmb]\\b|\\b\\d{1,3}(?:,\\d{3})+\\b");
 
-    private static String lastNpcName = null;
-    private static long lastNpcAtMs = 0;
-    /** Every [NPC] line from the last {@link #NPC_CONTEXT_MS} - a price is often said 2-3 lines before the options. */
-    private static final java.util.ArrayDeque<String> recentNpcTexts = new java.util.ArrayDeque<>();
-    private static final java.util.ArrayDeque<Long> recentNpcTimes = new java.util.ArrayDeque<>();
+    private static final Pattern TRAILING_LAYOUT = Pattern.compile("[^\\p{L}\\p{N}:?]+$");
 
-    private static ClickEvent pendingClick = null;
-    private static int pendingTicks = 0;
-    private static ClickEvent lastSentClick = null;
-    private static long lastSentAtMs = 0;
+    enum Tone { GO, PLAIN, MORE, DECLINE }
+
+    record Option(ClickEvent click, String text, Tone tone, String hover) { }
+
+    private static String lastNpcName;
+    private static long lastNpcAtMs;
+    /** The NPC's lines since its last options (at most 8, 10 s): the question an option answers. */
+    private static final java.util.ArrayDeque<String> question = new java.util.ArrayDeque<>();
+
+    private static ClickEvent pendingClick;
+    private static String pendingNpc;
+    private static int pendingTicks;
+    private static int stillWait;
+    private static ClickEvent lastSentClick;
+    private static long lastSentAtMs;
 
     private AutoDialogueFeature() {
     }
 
     static void register() {
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            return; // legit jar: the feature cannot act, so it listens to nothing
+            return;
         }
         ChatObserver.subscribe(AutoDialogueFeature::onChat);
     }
 
     private static void onChat(Component message) {
-        // Switched off: no NPC bookkeeping, no regex, no string work for any chat line.
         if (!DungeonExtrasConfig.getInstance().isAutoDialogueEnabledRaw()) {
             return;
         }
         String plain = ChatObserver.strip(message).trim();
-        Matcher npc = plain.startsWith("[NPC] ") ? NPC_LINE.matcher(plain) : null; // anchored on it (fps-idle-1015)
         long nowMs = System.currentTimeMillis();
-        while (!recentNpcTimes.isEmpty() && nowMs - recentNpcTimes.peekFirst() > NPC_CONTEXT_MS) {
-            recentNpcTimes.pollFirst();
-            recentNpcTexts.pollFirst();
+        if (nowMs - lastNpcAtMs > NPC_CONTEXT_MS) {
+            question.clear();
         }
-        if (npc != null && npc.matches()) {
-            lastNpcName = npc.group(1).trim();
-            lastNpcAtMs = nowMs;
-            recentNpcTexts.addLast(npc.group(2));
-            recentNpcTimes.addLast(nowMs);
-            while (recentNpcTexts.size() > 8) {
-                recentNpcTexts.pollFirst();
-                recentNpcTimes.pollFirst();
+        if (plain.startsWith("[NPC] ")) {
+            Matcher npc = NPC_LINE.matcher(plain);
+            if (npc.matches()) {
+                String name = npc.group(1).trim();
+                // The NPC went on: the dialogue moved past the options still waiting (he clicked one himself).
+                if (pendingClick != null && name.equals(pendingNpc)) {
+                    pendingClick = null;
+                }
+                lastNpcName = name;
+                lastNpcAtMs = nowMs;
+                question.addLast(npc.group(2));
+                if (question.size() > 8) question.pollFirst();
             }
             return;
         }
-        DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        boolean select = plain.startsWith(OPTION_PREFIX);
-        if (!cfg.isAutoDialogueEnabled() || !(select || plain.contains(PROMPT_MARK)) || plain.contains(FACTION_CHOICE)) {
+        if (!DungeonExtrasConfig.getInstance().isAutoDialogueEnabled() || plain.indexOf('[') < 0) {
             return;
         }
-        // Carnival NPCs belong to the "Carnival Games" row (AutoAcceptGame); this feature never answers them.
-        if (nowMs - lastNpcAtMs <= NPC_CONTEXT_MS && lastNpcName != null && lastNpcName.startsWith("Carnival ")) {
-            return;
-        }
-        // Hypixel nests the clickable option under plain siblings (a prefix, an arrow, then the option): search depth first.
-        ClickEvent click = firstClick(message);
         boolean recentNpc = nowMs - lastNpcAtMs <= NPC_CONTEXT_MS;
-        if (click == null || !isDialogueClick(click, select, recentNpc, plain)) {
+        if (recentNpc && lastNpcName != null && lastNpcName.startsWith("Carnival ")) {
+            return; // the Carnival Games row answers those
+        }
+        StringBuilder lead = new StringBuilder();
+        List<Option> options = new ArrayList<>();
+        collect(message, lead, options);
+        Option pick = choose(lead.toString(), options, recentNpc);
+        if (pick == null) {
             return;
         }
         String npcName = recentNpc ? lastNpcName : null;
-        String npcText = String.join(" ", recentNpcTexts);
-        String command = describe(click);
-        // The cost of an option is frequently only in its hover tooltip.
-        StringBuilder hover = new StringBuilder();
-        collectHover(message, hover);
-
-        String unsafe = findUnsafeKeyword(plain + " " + command + " " + npcText + hover);
-        if (unsafe != null) {
-            LOGGER.info("[DungeonExtras] Auto Dialogue skipped: blocked keyword '{}' (npc='{}', command='{}').", unsafe, npcName, command);
+        String q = String.join(" ", question);
+        question.clear();
+        Matcher unsafe = UNSAFE.matcher((pick.text() + " " + describe(pick.click()) + " " + pick.hover() + " " + q).toLowerCase(Locale.US));
+        if (unsafe.find()) {
+            LOGGER.info("[DungeonExtras] Auto Dialogue left '{}' to you: '{}' (npc='{}').", pick.text(), unsafe.group(), npcName);
             return;
         }
-        pendingClick = click;
-        pendingTicks = cfg.getAutoDialogueDelayTicks();
+        int delay = DungeonExtrasConfig.getInstance().getAutoDialogueDelayTicks();
+        pendingClick = pick.click();
+        pendingNpc = npcName;
+        pendingTicks = delay + ThreadLocalRandom.current().nextInt(delay / 2 + 3);
+        stillWait = STILL_WAIT_TICKS;
     }
 
     /**
-     * Allow rule: "Select an option:" answers with /selectnpcoption or the dialogue response custom click; a "Click an option:"
-     * question (the Trapper's YES/NO) answers with /chatprompt only right after an [NPC] line and when its first line is a bare
-     * question. Every other command and custom click (the [GIVE ITEM] button is not on a "Select an option:" line) is never sent.
+     * The option to click, or null. A dialogue message is a question lead (its text before the first option, ending in
+     * ':' or '?', with no "Name: text" speech in it) and bracketed options on an answer channel; a command channel also
+     * needs the NPC to have just spoken. A standalone button such as [GIVE ITEM] has no lead and is never a choice.
      */
-    private static boolean isDialogueClick(ClickEvent click, boolean select, boolean recentNpc, String plain) {
-        if (click instanceof ClickEvent.Custom custom) {
-            return select && DIALOGUE_RESPONSE.equals(custom.id());
+    static Option choose(String lead, List<Option> options, boolean recentNpc) {
+        if (options.isEmpty()) return null;
+        // Trailing arrows and bullets ("Select an option: ▶ ") are layout, not part of the question.
+        String l = TRAILING_LAYOUT.matcher(ChatObserver.stripCodes(lead)).replaceAll("");
+        if (!(l.endsWith(":") || l.endsWith("?"))) return null;
+        for (String line : l.split("\n")) {
+            if (line.strip().contains(": ")) return null;
         }
-        String command = ((ClickEvent.RunCommand) click).command();
-        if (select) {
-            return NPC_OPTION_COMMAND.matcher(command).matches();
+        for (Option o : options) {
+            if (o.click() instanceof ClickEvent.RunCommand && !recentNpc) return null;
         }
-        String first = plain.strip().lines().findFirst().orElse("");
-        return recentNpc && PROMPT_COMMAND.matcher(command).matches() && !first.startsWith("[") && !first.contains(": ");
+        Option first = options.get(0);
+        if (options.size() == 1 || options.stream().allMatch(o -> o.tone() == Tone.PLAIN)) return first;
+        return options.stream().filter(o -> o.tone() == Tone.GO).findFirst().orElse(null);
     }
 
-    /** The first run-command or server custom click event in {@code c}, depth first (our own custom clicks are skipped). */
-    private static ClickEvent firstClick(Component c) {
-        ClickEvent event = c.getStyle().getClickEvent();
-        if (event instanceof ClickEvent.RunCommand
-                || event instanceof ClickEvent.Custom custom && !custom.id().getNamespace().equals("killer560smod")) {
-            return event;
-        }
-        for (Component sibling : c.getSiblings()) {
-            ClickEvent found = firstClick(sibling);
-            if (found != null) {
-                return found;
+    /** Depth first: text before the first option goes in {@code lead}, each bracketed answer-channel node is an option. */
+    private static void collect(Component c, StringBuilder lead, List<Option> out) {
+        TextColor own = c.getStyle().getColor();
+        String text = textOf(c);
+        ClickEvent click = c.getStyle().getClickEvent();
+        if (click != null && isAnswer(click)) {
+            String label = c.getString();
+            String bare = ChatObserver.stripCodes(label).strip();
+            if (bare.startsWith("[") && bare.endsWith("]")) {
+                out.add(new Option(click, bare, tone(own != null ? own : colorIn(c), label), hoverOf(c)));
             }
+            return;
+        }
+        if (out.isEmpty()) lead.append(text);
+        for (Component s : c.getSiblings()) {
+            collect(s, lead, out);
+        }
+    }
+
+    private static String textOf(Component c) {
+        StringBuilder sb = new StringBuilder();
+        c.getContents().visit(s -> {
+            sb.append(s);
+            return java.util.Optional.empty();
+        });
+        return sb.toString();
+    }
+
+    private static boolean isAnswer(ClickEvent click) {
+        if (click instanceof ClickEvent.Custom custom) return DIALOGUE_RESPONSE.equals(custom.id());
+        if (click instanceof ClickEvent.RunCommand run) {
+            return NPC_OPTION_COMMAND.matcher(run.command()).matches() || PROMPT_COMMAND.matcher(run.command()).matches();
+        }
+        return false;
+    }
+
+    /** The option's own color: its style, a child's style, else the first legacy color code in its text. */
+    private static TextColor colorIn(Component c) {
+        for (Component s : c.getSiblings()) {
+            if (s.getStyle().getColor() != null) return s.getStyle().getColor();
         }
         return null;
     }
 
-    /** The command, or the custom click's response key spelled as words so the block-list can read it. */
+    static Tone tone(TextColor color, String label) {
+        ChatFormatting f = null;
+        if (color != null) {
+            for (ChatFormatting c : ChatFormatting.values()) {
+                if (ChatColors.isColor(c) && ChatColors.RGB[c.ordinal()] == color.getValue()) {
+                    f = c;
+                    break;
+                }
+            }
+        } else {
+            for (int i = 0; i + 1 < label.length(); i++) {
+                ChatFormatting code = label.charAt(i) == '§' ? ChatFormatting.getByCode(label.charAt(i + 1)) : null;
+                if (code != null && ChatColors.isColor(code)) {
+                    f = code;
+                    break;
+                }
+            }
+        }
+        if (f == null) return Tone.PLAIN;
+        return switch (f) {
+            case GREEN, DARK_GREEN -> Tone.GO;
+            case GOLD, YELLOW -> Tone.MORE;
+            case RED, DARK_RED -> Tone.DECLINE;
+            default -> Tone.PLAIN;
+        };
+    }
+
+    private static String hoverOf(Component c) {
+        return c.getStyle().getHoverEvent() instanceof HoverEvent.ShowText t && t.value() != null ? t.value().getString() : "";
+    }
+
+    /** The command, or the custom click's answer key spelled as words. */
     private static String describe(ClickEvent click) {
         if (click instanceof ClickEvent.RunCommand run) {
             return run.command();
@@ -166,31 +232,11 @@ public final class AutoDialogueFeature {
                 .orElse("").replace('_', ' ');
     }
 
-    private static void collectHover(Component c, StringBuilder out) {
-        if (c.getStyle().getHoverEvent() instanceof HoverEvent.ShowText showText && showText.value() != null) {
-            out.append(' ').append(showText.value().getString());
-        }
-        for (Component sibling : c.getSiblings()) {
-            collectHover(sibling, out);
-        }
-    }
-
-    private static String findUnsafeKeyword(String text) {
-        String lower = text.toLowerCase(Locale.US);
-        Matcher keyword = UNSAFE_PATTERN.matcher(lower);
-        if (keyword.find()) {
-            return keyword.group(1);
-        }
-        Matcher cost = COST_NUMBER.matcher(lower);
-        return cost.find() ? cost.group() : null;
-    }
-
     static void onClientTick(Minecraft client) {
         if (pendingClick == null) {
             return;
         }
-        DungeonExtrasConfig cfg = DungeonExtrasConfig.getInstance();
-        if (client.player == null || client.getConnection() == null || !cfg.isAutoDialogueEnabled()) {
+        if (client.player == null || client.getConnection() == null || !DungeonExtrasConfig.getInstance().isAutoDialogueEnabled()) {
             pendingClick = null;
             return;
         }
@@ -199,20 +245,24 @@ public final class AutoDialogueFeature {
             return;
         }
         ClickEvent click = pendingClick;
+        boolean command = click instanceof ClickEvent.RunCommand;
+        if (command && !OutgoingChat.standingStill()) {
+            if (--stillWait <= 0) pendingClick = null;
+            return;
+        }
         pendingClick = null;
         long now = System.currentTimeMillis();
-        if (click.equals(lastSentClick) && now - lastSentAtMs < SAME_COMMAND_GUARD_MS) {
+        if (click.equals(lastSentClick) && now - lastSentAtMs < SAME_CLICK_GUARD_MS) {
             return;
         }
         lastSentClick = click;
         lastSentAtMs = now;
-        if (click instanceof ClickEvent.Custom custom) {
-            // What vanilla's own chat click sends.
-            client.getConnection().send(new ServerboundCustomClickActionPacket(custom.id(), custom.payload()));
+        if (command) {
+            OutgoingChat.command(((ClickEvent.RunCommand) click).command().substring(1));
         } else {
-            String command = ((ClickEvent.RunCommand) click).command();
-            client.getConnection().sendCommand(command.startsWith("/") ? command.substring(1) : command);
+            ClickEvent.Custom custom = (ClickEvent.Custom) click;
+            client.getConnection().send(new ServerboundCustomClickActionPacket(custom.id(), custom.payload()));
         }
-        LOGGER.info("[DungeonExtras] Auto Dialogue chose '{}' (npc='{}').", describe(click), lastNpcName);
+        LOGGER.info("[DungeonExtras] Auto Dialogue chose '{}' (npc='{}').", describe(click), pendingNpc);
     }
 }

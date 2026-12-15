@@ -91,7 +91,8 @@
       "removed20": true
      },
      "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
-     "Water Board Solver never tells you to reset the board: after any mistake (a late, early, extra or wrong click) it works out new clicks from how the doors, levers and water stand, and every solution leaves each timed click a few tenths of a second of leeway. Auto Water Board follows the new clicks and no longer resets."
+     "Water Board Solver never tells you to reset the board: after any mistake (a late, early, extra or wrong click) it works out new clicks from how the doors, levers and water stand, and every solution leaves each timed click a few tenths of a second of leeway. Auto Water Board follows the new clicks and no longer resets.",
+     "Auto Dialogue now reads how a dialogue is built (the question, its answer buttons and their green, gold or red color) and clicks the green answer, so Susan and other NPCs are answered even when another option mentions giving or paying."
     ]
    }
   ]
