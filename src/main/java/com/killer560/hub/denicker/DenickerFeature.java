@@ -97,7 +97,7 @@ public final class DenickerFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DenickerFeature.tick", DenickerFeature::tick));
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("denick")
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("denick")
                         .executes(ctx -> {
                             report(null);
                             return 1;
@@ -105,7 +105,7 @@ public final class DenickerFeature {
                         .then(ClientCommands.argument("nick", StringArgumentType.word()).executes(ctx -> {
                             report(StringArgumentType.getString(ctx, "nick"));
                             return 1;
-                        }))));
+                        })), () -> DenickerConfig.getInstance().isEnabled())));
         PlayerNameDisplay.nickTag = DenickerFeature::tagFor;
     }
 

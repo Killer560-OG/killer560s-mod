@@ -32,7 +32,7 @@ public final class BazaarFeature {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             // /killer560bz is not registered; the keybind and the settings buttons open the screen without a menu.
              // /bz is always Hypixel's own command; bare or with arguments the line is forwarded whole (without the argument node the client dispatcher rejected argued lines).
-            dispatcher.register(ClientCommands.literal("bz").executes(ctx -> {
+            dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("bz").executes(ctx -> {
                 forwardToServer("bz");
                 return 1;
             }).then(ClientCommands.argument("args", StringArgumentType.greedyString()).executes(ctx -> {
@@ -41,7 +41,7 @@ public final class BazaarFeature {
                     forwardToServer(line);
                 }
                 return 1;
-            })));
+            })), () -> AuctionConfig.getInstance().isBazaarEnabled()));
         });
     }
 

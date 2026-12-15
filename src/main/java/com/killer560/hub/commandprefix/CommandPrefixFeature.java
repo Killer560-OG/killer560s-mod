@@ -27,8 +27,8 @@ import java.util.Locale;
 import java.util.function.Function;
 
 /**
- * Registers the whole command tree once per chosen name behind {@code requires(switch on)}; a name switched on later
- * is re-merged into tab completion by {@link CommandTreeRefresh}. Also runs what is typed with the Custom Open Command
+ * Registers the whole command tree once per chosen name behind {@code requires(switch on)}; a flipped switch
+ * rebuilds tab completion through {@link CommandTreeRefresh}. Also runs what is typed with the Custom Open Command
  * or the Alternate Prefix.
  */
 public final class CommandPrefixFeature {
@@ -54,12 +54,10 @@ public final class CommandPrefixFeature {
                     LOGGER.warn("[CommandPrefixes] /{} is already another command's root; not registered", name);
                     continue;
                 }
-                dispatcher.register(existing != null ? tree.apply(name) : tree.apply(name).requires(src -> on(name)));
+                if (existing != null) CommandTreeRefresh.watch("prefix " + name, () -> on(name));
+                dispatcher.register(existing != null ? tree.apply(name) : CommandTreeRefresh.gated(tree.apply(name), () -> on(name)));
             }
         });
-        for (String name : CommandPrefixConfig.NAMES) {
-            CommandTreeRefresh.watch(() -> CommandPrefixConfig.getInstance().isNameOn(name));
-        }
         SUBCOMMANDS.register(tree.apply(OWN));
         ClientSendMessageEvents.ALLOW_CHAT.register(message -> allow(message, false));
         ClientSendMessageEvents.ALLOW_COMMAND.register(command -> allow("/" + command, true));

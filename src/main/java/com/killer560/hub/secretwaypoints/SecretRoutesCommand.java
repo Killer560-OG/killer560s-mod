@@ -27,8 +27,7 @@ public final class SecretRoutesCommand {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-                ClientCommands.literal("route")
-                        .requires(src -> SecretWaypointsConfig.getInstance().isCommunityRoutes())
+                com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("route")
                         .executes(c -> run(() -> help()))
                         .then(ClientCommands.literal("add")
                                 .executes(c -> run(() -> add("")))
@@ -40,7 +39,7 @@ public final class SecretRoutesCommand {
                                 .then(ClientCommands.argument("n", IntegerArgumentType.integer(1))
                                         .executes(c -> run(() -> remove(IntegerArgumentType.getInteger(c, "n") - 1)))))
                         .then(ClientCommands.literal("list").executes(c -> run(() -> list())))
-                        .then(ClientCommands.literal("clear").executes(c -> run(() -> clear())))));
+                        .then(ClientCommands.literal("clear").executes(c -> run(() -> clear()))), () -> SecretWaypointsConfig.getInstance().isCommunityRoutes())));
     }
 
     private static int run(Runnable r) {

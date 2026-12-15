@@ -167,9 +167,8 @@ public final class AutoRoutesCommands {
 
     /** The whole command tree under {@code name} - {@code ar} or {@code autoroutes}, identical in every branch. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> root(String name) {
-        return ClientCommands.literal(name)
-                        // Hidden from tab-completion when Auto Routes is off; the refusal below covers it being turned off mid-command.
-                        .requires(src -> AutoRoutesConfig.getInstance().isEnabledRaw())
+        return com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal(name)
+                        // The refusal below covers it being turned off mid-command.
                         .executes(context -> {
                             help();
                             return 1;
@@ -219,7 +218,7 @@ public final class AutoRoutesCommands {
                         .then(ClientCommands.literal("redo").executes(context -> exec(Action.REDO)))
                         // "/ar delete [n]" and "/ar remove [n]" are the same: <n> is the 1-based number "/ar list" shows; none deletes the node you stand nearest.
                         .then(deleteBranch("delete"))
-                        .then(deleteBranch("remove"));
+                        .then(deleteBranch("remove")), () -> AutoRoutesConfig.getInstance().isEnabledRaw());
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<FabricClientCommandSource> deleteBranch(String word) {

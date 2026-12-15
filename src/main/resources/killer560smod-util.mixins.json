@@ -25,6 +25,7 @@
 		"AbstractContainerScreenAccessor",
 		"KeyMappingKeyAccessor",
 		"SignEditScreenAccessor",
+		"CommandTreeReloadMixin",
 		"SlotHighlightsFrameMixin"
 	],
 	"injectors": {

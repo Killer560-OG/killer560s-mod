@@ -55,10 +55,10 @@ public final class RepartyFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RepartyFeature", c -> step(System.currentTimeMillis())));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[]{"rp", "reparty"}) {
-                dispatcher.register(ClientCommands.literal(name).executes(ctx -> {
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal(name).executes(ctx -> {
                     start();
                     return 1;
-                }));
+                }), () -> RepartyConfig.getInstance().isEnabled()));
             }
         });
     }

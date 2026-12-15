@@ -1,5 +1,8 @@
 package com.killer560.hub.commandshortcuts;
 
+import com.killer560.hub.util.CommandTreeRefresh;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import java.util.function.BooleanSupplier;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ServerCommands;
 import com.killer560.hub.util.SkyblockGate;
@@ -30,9 +33,9 @@ import java.util.stream.Collectors;
  * {@code catacombs_floor_entrance}, which is unverified; the fallback is {@code catacombs_entrance} via {@code /joindungeon}.
  * Master Mode has no floor 0.
  * <p>
- * Every alias is a generic word another mod could register too, so a switched-off alias is never added to the
- * dispatcher (see {@link #register()}), which frees the literal; a toggle flipped mid-session takes effect on the
- * next join. The settings live in the shortcuts section of Chat Keybinds' file ({@code CommandKeybindsConfig}).
+ * Every alias is a generic word, so a switched-off one is gated (see {@link CommandTreeRefresh}) and
+ * another mod's or the server's command of that name works. The settings live in the shortcuts section of
+ * Chat Keybinds' file ({@code CommandKeybindsConfig}).
  */
 public final class CommandShortcutsFeature {
 
@@ -173,42 +176,43 @@ public final class CommandShortcutsFeature {
     public static void register() {
         CommandShortcutsConfig.getInstance();
         registerCustom();
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
-            if (!cfg.isEnabledRaw()) {
-                // Master switch off: register nothing, so every word is free for vanilla or another mod.
-                return;
-            }
-            for (Shortcut s : Shortcut.values()) {
-                if (!cfg.isOn(s)) {
-                    // This alias is off: skip only its literal, so a collision can be resolved per shortcut.
-                    continue;
-                }
-                dispatcher.register(ClientCommands.literal(s.literal).executes(ctx -> exec(s)));
-            }
-            // "/kuudra <tier>": registered while the master switch and at least one Kuudra tier are on; each tier's
-            // toggle is still honored inside exec().
-            if (!anyKuudraOn(cfg)) {
-                return;
-            }
-            dispatcher.register(ClientCommands.literal("kuudra")
-                    .executes(ctx -> {
-                        ModChat.send(FEATURE, ModChat.text("Usage: "), ModChat.value("/kuudra <basic|hot|burning|fiery|infernal>"));
-                        return 1;
-                    })
-                    .then(ClientCommands.argument("tier", StringArgumentType.word())
-                            .suggests(KUUDRA_TIER_SUGGEST)
-                            .executes(ctx -> {
-                                String tier = StringArgumentType.getString(ctx, "tier");
-                                Shortcut s = kuudraTierFor(tier);
-                                if (s == null) {
-                                    ModChat.send(FEATURE, ModChat.bad("Unknown Kuudra tier "), ModChat.value(tier),
-                                            ModChat.text(" - basic, hot, burning, fiery, infernal."));
-                                    return 0;
-                                }
-                                return exec(s);
-                            })));
-        });
+    }
+
+    /** Each alias exists only while it is on. A literal another mod owns is left alone unless the alias is on. */
+    private static void registerAliases(CommandDispatcher<FabricClientCommandSource> dispatcher) {
+        CommandShortcutsConfig cfg = CommandShortcutsConfig.getInstance();
+        for (Shortcut s : Shortcut.values()) {
+            alias(dispatcher, ClientCommands.literal(s.literal).executes(ctx -> exec(s)),
+                    () -> cfg.isEnabledRaw() && cfg.isOn(s));
+        }
+        // "/kuudra <tier>": while the master switch and at least one Kuudra tier are on; exec() honors each tier's toggle.
+        alias(dispatcher, ClientCommands.literal("kuudra")
+                .executes(ctx -> {
+                    ModChat.send(FEATURE, ModChat.text("Usage: "), ModChat.value("/kuudra <basic|hot|burning|fiery|infernal>"));
+                    return 1;
+                })
+                .then(ClientCommands.argument("tier", StringArgumentType.word())
+                        .suggests(KUUDRA_TIER_SUGGEST)
+                        .executes(ctx -> {
+                            String tier = StringArgumentType.getString(ctx, "tier");
+                            Shortcut s = kuudraTierFor(tier);
+                            if (s == null) {
+                                ModChat.send(FEATURE, ModChat.bad("Unknown Kuudra tier "), ModChat.value(tier),
+                                        ModChat.text(" - basic, hot, burning, fiery, infernal."));
+                                return 0;
+                            }
+                            return exec(s);
+                        })),
+                () -> cfg.isEnabledRaw() && anyKuudraOn(cfg));
+    }
+
+    private static void alias(CommandDispatcher<FabricClientCommandSource> d,
+            LiteralArgumentBuilder<FabricClientCommandSource> root, BooleanSupplier on) {
+        if (d.getRoot().getChild(root.getLiteral()) == null) {
+            d.register(CommandTreeRefresh.gated(root, on));
+        } else if (on.getAsBoolean()) {
+            d.register(root);
+        }
     }
 
     private static boolean anyKuudraOn(CommandShortcutsConfig cfg) {
@@ -244,6 +248,7 @@ public final class CommandShortcutsFeature {
         ClientCommandRegistrationCallback.EVENT.register(CUSTOM_PHASE, (dispatcher, registryAccess) -> {
             registeredIn = dispatcher;
             REGISTERED.clear();
+            registerAliases(dispatcher);
             syncInto(dispatcher);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -299,9 +304,8 @@ public final class CommandShortcutsFeature {
                 LOGGER.warn("[CommandShortcuts] custom /{} not registered: {}", name, problem);
                 continue;
             }
-            d.register(ClientCommands.literal(name)
-                    .requires(src -> isLive(CommandShortcutsConfig.getInstance().customNamed(name)))
-                    .executes(ctx -> execCustom(name)));
+            d.register(CommandTreeRefresh.gated(ClientCommands.literal(name).executes(ctx -> execCustom(name)),
+                    () -> isLive(CommandShortcutsConfig.getInstance().customNamed(name))));
             REGISTERED.add(name);
             added = true;
         }

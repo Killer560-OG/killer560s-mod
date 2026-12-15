@@ -24,7 +24,7 @@ public final class ChWaypointRender {
                 FeatureBits.register("Crystal Hollows waypoints", () -> CrystalHollowsMapConfig.getInstance().isEnabled()),
                 ChWaypointRender::render));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("chmap").executes(ctx -> {
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("chmap").executes(ctx -> {
                     if (!CrystalHollowsMapConfig.getInstance().isEnabled()) {
                         ModChat.send("Crystal Hollows Map", ModChat.text("Switch the Crystal Hollows Map on in the menu first."));
                         return 0;
@@ -32,7 +32,7 @@ public final class ChWaypointRender {
                     var mc = net.minecraft.client.Minecraft.getInstance();
                     mc.execute(() -> com.killer560.hub.compat.McCompat.setScreen(mc, new CrystalHollowsMapScreen()));
                     return 1;
-                })));
+                }), () -> CrystalHollowsMapConfig.getInstance().isEnabled())));
     }
 
     private static void render(LevelRenderContext context) {

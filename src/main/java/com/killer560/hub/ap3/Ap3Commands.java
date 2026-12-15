@@ -203,12 +203,11 @@ public final class Ap3Commands {
         // /freezestate and /rewind were removed (killer560, 2026-11-01): Freeze State runs from its three keys.
         com.killer560.hub.util.OffCommands.gate("ap3", FEATURE, () -> Ap3Config.getInstance().isEnabledRaw());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("ap3")
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("ap3")
                         // killer560 (2026-09-28): "make it so the commands do not show or try to do anything if
-                        // the setting is off". requires() is the right lever rather than an early return: it
+                        // the setting is off". A gate on the root is the right lever rather than an early return: it
                         // removes the command from tab-completion as well as refusing it, so a feature that is
                         // off does not advertise itself.
-                        .requires(src -> Ap3Config.getInstance().isEnabledRaw())
                         .executes(context -> {
                             help();
                             return 1;
@@ -427,7 +426,7 @@ public final class Ap3Commands {
                                                         com.killer560.hub.util.ExceptWords.of(StringArgumentType.word(), "reset"))
                                                         .executes(context -> setColour(
                                                                 IntegerArgumentType.getInteger(context, "n") - 1,
-                                                                StringArgumentType.getString(context, "hex")) ? 1 : 0)))))));
+                                                                StringArgumentType.getString(context, "hex")) ? 1 : 0))))), () -> Ap3Config.getInstance().isEnabledRaw())));
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> deleteBranch(String word) {

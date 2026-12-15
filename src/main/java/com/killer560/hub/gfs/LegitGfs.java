@@ -77,13 +77,14 @@ public final class LegitGfs {
     public static void register() {
         ClientTickEvents.END_CLIENT_TICK.register(LegitGfs::tick);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("k")
-                        .then(ClientCommands.literal("gfs")
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("k")
+                        .then(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("gfs")
                                 .then(ClientCommands.argument("item", com.mojang.brigadier.arguments.StringArgumentType.word())
                                         .executes(context -> {
                                             request(com.mojang.brigadier.arguments.StringArgumentType.getString(context, "item"));
                                             return 1;
-                                        })))));
+                                        })), LegitGfs::isEnabled)), () -> isEnabled() || (com.killer560.hub.modules.Modules.installed("commandprefix")
+                        && com.killer560.hub.commandprefix.CommandPrefixFeature.on("k")))));
     }
 
     /**

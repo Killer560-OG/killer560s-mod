@@ -76,7 +76,8 @@
      "Auto Trap now works with Auto Routes switched off: one Interactive Map press on New Trap or Old Trap warps onto the trap route's start node and plays it, and its nodes show in the room.",
      "Wiki Lookup opens the independent wiki only; Reset Totals moved to the bottom right of the profit screens; Reset Position buttons are gone (right-click a box in Edit HUD to put it back); Clear Design and Leap Order's Reset All now ask twice.",
      "Screenshot Editor: nothing draws over it any more, its toolbar is drawn icons in groups, and it has Copy and Delete and Delete buttons (deleted pictures go to the Recycle Bin).",
-     "The Your Class selector is gone from Wither Dragons and the Class selector from Auto Ult: your class now comes from the dungeon tab list, or your Leap Order pick when the tab does not show it."
+     "The Your Class selector is gone from Wither Dragons and the Class selector from Auto Ult: your class now comes from the dungeon tab list, or your Leap Order pick when the tab does not show it.",
+     "A command whose feature is switched off (like /calc) is no longer tab-completed, and typing it goes to the server as usual; switching it on or off takes effect at once."
     ]
    }
   ]

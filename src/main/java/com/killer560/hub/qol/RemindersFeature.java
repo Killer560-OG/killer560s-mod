@@ -48,9 +48,9 @@ public final class RemindersFeature {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-                ClientCommands.literal("remind").executes(c -> openCommand(""))
+                com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("remind").executes(c -> openCommand(""))
                         .then(ClientCommands.argument("typed", StringArgumentType.greedyString())
-                                .executes(c -> openCommand(StringArgumentType.getString(c, "typed"))))));
+                                .executes(c -> openCommand(StringArgumentType.getString(c, "typed")))), () -> RemindersConfig.getInstance().isEnabled())));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("RemindersFeature.tick",
                 FeatureBits.register("Reminders tick", () -> RemindersConfig.getInstance().isEnabled()),
                 RemindersFeature::tick));

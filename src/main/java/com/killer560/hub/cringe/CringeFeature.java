@@ -57,7 +57,7 @@ public final class CringeFeature {
                 }
                 return builder.buildFuture();
             };
-            dispatcher.register(ClientCommands.literal("cringe")
+            dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("cringe")
                     .executes(context -> {
                         if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
                         sendRandom();
@@ -75,7 +75,7 @@ public final class CringeFeature {
                                 }
                                 sendRandom(channel);
                                 return 1;
-                            })));
+                            })), () -> CringeConfig.getInstance().isEnabled()));
         });
     }
 

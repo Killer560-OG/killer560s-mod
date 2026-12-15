@@ -180,14 +180,13 @@ public final class ScreenshotCopyFeature {
     public static void register() {
         com.killer560.hub.util.OffCommands.gate(COMMAND, "Screenshot Editor", () -> ScreenshotCopyConfig.getInstance().isEditorEnabled());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal(COMMAND)
-                        .requires(src -> ScreenshotCopyConfig.getInstance().isEditorEnabled())
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal(COMMAND)
                         .then(ClientCommands.literal("edit")
                                 .then(ClientCommands.argument("file", StringArgumentType.greedyString())
                                         .executes(ctx -> {
                                             openEditor(StringArgumentType.getString(ctx, "file"));
                                             return 1;
-                                        })))));
+                                        }))), () -> ScreenshotCopyConfig.getInstance().isEditorEnabled())));
     }
 
     private static void openEditor(String name) {

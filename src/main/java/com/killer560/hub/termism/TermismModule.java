@@ -23,13 +23,12 @@ public final class TermismModule implements ModModule {
         // Termism: the command half; TermismTab is the settings half.
         com.killer560.hub.util.OffCommands.gate("termism", "Termism", TermismConfig::isEnabled);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("termism")
-                        .requires(src -> com.killer560.hub.termism.TermismConfig.isEnabled())
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("termism")
                         .executes(context -> {
                             if (com.killer560.hub.util.SkyblockGate.blocksCommand()) return 0;
                             Minecraft client = Minecraft.getInstance();
                             client.execute(() -> client.setScreenAndShow(new TermismMenuScreen(McCompat.screen(client))));
                             return 1;
-                        })));
+                        }), com.killer560.hub.termism.TermismConfig::isEnabled)));
     }
 }

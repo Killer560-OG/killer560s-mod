@@ -15,7 +15,7 @@ public final class LfgCommands {
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             for (String name : new String[] {"pf", "partyfinder"}) {
-                dispatcher.register(ClientCommands.literal(name)
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal(name)
                         .executes(context -> open())
                         .then(ClientCommands.literal("unlist").executes(context -> {
                             if (!LfgFeature.isListed()) {
@@ -25,7 +25,7 @@ public final class LfgCommands {
                             LfgFeature.unlist("unlisted");
                             ModChat.send(LfgFeature.CHAT, ModChat.text("Listing removed."));
                             return 1;
-                        })));
+                        })), () -> LfgConfig.getInstance().isEnabledRaw()));
             }
         });
     }

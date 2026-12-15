@@ -45,6 +45,10 @@ public final class ProfileViewerFeature {
             active = dispatcher;
             // Off: no node at all, so another mod's /pv (or the server's) is not merged into ours.
             if (ProfileViewerConfig.getInstance().isEnabled()) dispatcher.register(command("pv"));
+            com.killer560.hub.util.CommandTreeRefresh.watch("pv", () -> {
+                syncCommand();
+                return ProfileViewerConfig.getInstance().isEnabled();
+            });
         });
     }
 

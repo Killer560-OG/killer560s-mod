@@ -33,7 +33,7 @@ public final class ModChatChannel {
         });
         com.killer560.hub.util.ChatObserver.subscribe(m -> onServerLine(com.killer560.hub.util.ChatObserver.strip(m)));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-                ClientCommands.literal("kc")
+                com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("kc")
                         .executes(context -> {
                             ModChat.send("ModChat", ModChat.dim("/kc <message>  |  /kc msg <name> <message>  |  /kc r <message>"));
                             return 1;
@@ -56,7 +56,7 @@ public final class ModChatChannel {
                                 .executes(context -> {
                                     sendLine(StringArgumentType.getString(context, "message"));
                                     return 1;
-                                }))));
+                                })), () -> ModChatConfig.getInstance().isEnabled())));
     }
 
     /** Fabric's ALLOW_CHAT: an all-chat line while Hypixel has him muted and the muted switch is on goes to Mod Chat. */

@@ -28,20 +28,17 @@ public final class FriendsListCommands {
     /** Call once from {@code ModBoot#onInitializeClient}. */
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("fl")
-                    .executes(context -> handleFl(""))
+            dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("fl")
+                    .executes(context -> customSubcommand(""))
                     .then(ClientCommands.argument("args", StringArgumentType.greedyString())
-                            .executes(context -> handleFl(StringArgumentType.getString(context, "args")))));
+                            .executes(context -> customSubcommand(StringArgumentType.getString(context, "args")))),
+                    () -> FriendsListConfig.getInstance().isEnabled()));
 
             dispatcher.register(ClientCommands.literal("flcustom")
                     .executes(context -> customSubcommand(""))
                     .then(ClientCommands.argument("args", StringArgumentType.greedyString())
                             .executes(context -> customSubcommand(StringArgumentType.getString(context, "args")))));
         });
-    }
-
-    private static int handleFl(String args) {
-        return FriendsListConfig.getInstance().isEnabled() ? customSubcommand(args) : forwardToHypixel(args);
     }
 
     /** Blank opens the menu. {@code add <name>} / {@code remove <name>} are chat shortcuts for the menu's Add box and Remove button. */
@@ -83,15 +80,6 @@ public final class FriendsListCommands {
         Minecraft client = Minecraft.getInstance();
         // Deferred: the chat screen closing after the command would replace this screen on the same tick.
         client.execute(() -> client.setScreenAndShow(new FriendsListScreen(null)));
-        return 1;
-    }
-
-    private static int forwardToHypixel(String args) {
-        Minecraft client = Minecraft.getInstance();
-        if (client.player == null || client.player.connection == null) return 0;
-        String trimmed = args == null ? "" : args.trim();
-        // Below the client dispatcher (see ServerCommands), or "fl" feeds straight back into this handler.
-        com.killer560.hub.util.ServerCommands.toServer(trimmed.isEmpty() ? "fl" : "fl " + trimmed);
         return 1;
     }
 }

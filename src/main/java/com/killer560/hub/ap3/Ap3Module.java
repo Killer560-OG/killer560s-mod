@@ -12,7 +12,6 @@ import com.killer560.hub.pathfinding.MoveHooks;
 import com.killer560.hub.pathfinding.TrapWalk;
 import com.killer560.hub.profiles.ProfileManager;
 import com.killer560.hub.bugreport.ReportSnapshot;
-import com.killer560.hub.util.CommandTreeRefresh;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -36,8 +35,6 @@ public final class Ap3Module implements ModModule {
         HudElementRegistry.register(Ap3Feature.STOPWATCH_HUD);
         Ap3EditInput.register();
         Ap3Commands.register();
-        // /ap3 is gated on its feature; re-add it to tab completion when it is switched on in game.
-        CommandTreeRefresh.watch(() -> Ap3Config.getInstance().isEnabledRaw());
         Ap3Keybinds.register();
 
         Activities.register("ap3", Ap3Executor::isRunning, Ap3Executor::isDriving, () -> "AP3", Ap3Executor::stop);

@@ -27,7 +27,7 @@ public final class BazaarFlipCommands {
             return;
         }
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
-                dispatcher.register(ClientCommands.literal("bazaarflip")
+                dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("bazaarflip")
                         .executes(context -> {
                             help();
                             return 1;
@@ -47,7 +47,7 @@ public final class BazaarFlipCommands {
                             }
                             return 1;
                         }))
-                        ));
+                        , () -> BazaarFlipConfig.getInstance().isEnabled())));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("bzscan")
                         .executes(context -> {

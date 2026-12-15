@@ -4,7 +4,6 @@ import com.killer560.hub.util.mixin.SignEditScreenAccessor;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.util.ServerCommands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -18,7 +17,7 @@ import org.slf4j.Logger;
  * Calculator: {@code /calc <expression>} answers in chat, and while a sign is being edited (Hypixel's Bazaar, Auction House
  * and amount prompts are signs) an expression on a line - "2.5m*3", "64*1,250", "(1b-250m)/4" - shows its value above the
  * sign. What you typed is sent exactly as typed; the preview only reads it. With the feature or its Command switch off,
- * {@code /calc} goes to the server as typed. The sign preview is only drawn while a sign screen is open.
+ * there is no {@code /calc} command. The sign preview is only drawn while a sign screen is open.
  */
 public final class CalculatorFeature {
 
@@ -33,10 +32,13 @@ public final class CalculatorFeature {
 
     public static void register() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> dispatcher.register(
-                ClientCommands.literal("calc")
+                com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("calc")
                         .executes(c -> run(null))
                         .then(ClientCommands.argument("expression", StringArgumentType.greedyString())
-                                .executes(c -> run(StringArgumentType.getString(c, "expression"))))));
+                                .executes(c -> run(StringArgumentType.getString(c, "expression")))), () -> {
+                    CalculatorConfig cfg = CalculatorConfig.getInstance();
+                    return cfg.isEnabled() && cfg.isCommand();
+                })));
         ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
             if (screen instanceof AbstractSignEditScreen sign) {
                 ScreenEvents.afterExtract(screen).register((s, g, mx, my, pt) -> {
@@ -51,11 +53,6 @@ public final class CalculatorFeature {
     }
 
     private static int run(String expression) {
-        CalculatorConfig cfg = CalculatorConfig.getInstance();
-        if (!cfg.isEnabled() || !cfg.isCommand()) {
-            ServerCommands.toServer(expression == null ? "calc" : "calc " + expression);
-            return 1;
-        }
         if (expression == null || expression.isBlank()) {
             ModChat.send(FEATURE, ModChat.text("Usage: "), ModChat.value("/calc <expression>"),
                     ModChat.dim(" (+ - * / ^, brackets, k m b t)"));

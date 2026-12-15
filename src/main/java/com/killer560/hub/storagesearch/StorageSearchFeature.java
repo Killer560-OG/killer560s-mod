@@ -101,7 +101,7 @@ public final class StorageSearchFeature {
     }
 
     private static LiteralArgumentBuilder<FabricClientCommandSource> searchCommand(String name) {
-        return ClientCommands.literal(name)
+        return com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal(name)
                 .executes(ctx -> {
                     openDeferred("");
                     return 1;
@@ -110,7 +110,7 @@ public final class StorageSearchFeature {
                         .executes(ctx -> {
                             openDeferred(StringArgumentType.getString(ctx, "text"));
                             return 1;
-                        }));
+                        })), () -> StorageSearchConfig.getInstance().isEnabled());
     }
 
     private static void openDeferred(String query) {

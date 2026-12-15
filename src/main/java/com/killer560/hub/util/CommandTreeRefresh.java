@@ -1,54 +1,59 @@
 package com.killer560.hub.util;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
-import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.impl.command.client.ClientCommandInternals;
 import net.minecraft.client.Minecraft;
 
 /**
- * Re-adds the mod's client commands to the tab-completion tree when a setting that gates them turns on.
- * <p>
- * Fabric copies client commands into the client's command tree once, when the server's command list arrives, and only
- * those whose {@code requires()} passes then. So /ap3 and /ar, gated on their feature, never auto-filled when switched
- * on after joining (they still ran: execution re-checks against Fabric's own dispatcher). Turning one off leaves its
- * completions until the next join; running it is still refused.
+ * Switch-gated client commands. While the switch is off the root is not tab-completed and a typed line goes to the server,
+ * as if the mod had no such command. Fabric copies client commands into the completion tree only when the server's command
+ * list arrives (and Brigadier's suggestions ignore {@code requires}), so a flipped switch replays that list.
  */
 public final class CommandTreeRefresh {
 
-    private static final List<BooleanSupplier> GATES = new ArrayList<>();
-    private static boolean[] last = new boolean[0];
+    private static final Map<Object, BooleanSupplier> GATES = new LinkedHashMap<>();
+    private static final Map<Object, Boolean> LAST = new LinkedHashMap<>();
     private static boolean registered;
 
     private CommandTreeRefresh() {
     }
 
-    /** Watch {@code gate}; whenever it goes from false to true while connected, re-merge the command tree. */
-    public static synchronized void watch(BooleanSupplier gate) {
-        GATES.add(gate);
-        last = java.util.Arrays.copyOf(last, GATES.size());
-        last[last.length - 1] = gate.getAsBoolean();
+    /** {@code root}, existing only while {@code on}. */
+    public static LiteralArgumentBuilder<FabricClientCommandSource> gated(
+            LiteralArgumentBuilder<FabricClientCommandSource> root, BooleanSupplier on) {
+        watch(root.getLiteral(), on);
+        return root.requires(src -> on.getAsBoolean());
+    }
+
+    /** Rebuild tab completion whenever {@code gate} changes while connected. */
+    public static void watch(BooleanSupplier gate) {
+        watch(gate, gate);
+    }
+
+    /** {@link #watch(BooleanSupplier)} under a key, so registering again on the next join replaces the entry. */
+    public static synchronized void watch(Object key, BooleanSupplier gate) {
+        GATES.put(key, gate);
+        LAST.put(key, gate.getAsBoolean());
         if (!registered) {
             registered = true;
             ClientTickEvents.END_CLIENT_TICK.register(CommandTreeRefresh::tick);
         }
     }
 
-    private static void tick(Minecraft mc) {
-        boolean turnedOn = false;
-        for (int i = 0; i < GATES.size(); i++) {
-            boolean now = GATES.get(i).getAsBoolean();
-            turnedOn |= now && !last[i];
-            last[i] = now;
+    private static synchronized void tick(Minecraft mc) {
+        boolean changed = false;
+        for (Map.Entry<Object, BooleanSupplier> e : GATES.entrySet()) {
+            boolean now = e.getValue().getAsBoolean();
+            changed |= LAST.put(e.getKey(), now) != now;
         }
-        if (!turnedOn || mc.getConnection() == null || ClientCommandInternals.getActiveDispatcher() == null) return;
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        CommandDispatcher<FabricClientCommandSource> target = (CommandDispatcher) mc.getConnection().getCommands();
-        ClientCommandInternals.addCommands(target, (FabricClientCommandSource) mc.getConnection().getSuggestionsProvider());
+        if (changed && mc.getConnection() != null) {
+            ((CommandTreeReload) mc.getConnection()).killer560smod$reloadCommands();
+        }
     }
 }

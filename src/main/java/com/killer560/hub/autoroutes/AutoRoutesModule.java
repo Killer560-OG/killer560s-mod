@@ -8,7 +8,6 @@ import com.killer560.hub.gui.tab.AutoTrapTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 import com.killer560.hub.profiles.BlankProfile;
-import com.killer560.hub.util.CommandTreeRefresh;
 import com.killer560.hub.bugreport.ReportSnapshot;
 
 /**
@@ -44,7 +43,6 @@ public final class AutoRoutesModule implements ModModule {
         AutoRoutesCommands.register();
         AutoRoutesKeybinds.register();
         AutoRoutesEditInput.register();
-        CommandTreeRefresh.watch(() -> AutoRoutesConfig.getInstance().isEnabledRaw());
     }
 
     @Override

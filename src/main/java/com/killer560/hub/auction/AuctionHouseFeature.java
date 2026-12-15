@@ -35,7 +35,7 @@ public final class AuctionHouseFeature {
             // Real /ah is intercepted only while the browser is enabled AND the override is on; otherwise the same "/ah" goes
             // straight to Hypixel. Anything after it ("/ah rec") is always forwarded whole as Hypixel's own search: without this
             // argument node the client dispatcher rejected such lines.
-            dispatcher.register(ClientCommands.literal("ah").executes(ctx -> {
+            dispatcher.register(com.killer560.hub.util.CommandTreeRefresh.gated(ClientCommands.literal("ah").executes(ctx -> {
                 if (shouldOverrideAh()) {
                     openDeferred();
                 } else {
@@ -49,7 +49,7 @@ public final class AuctionHouseFeature {
                     forwardToServer(line);
                 }
                 return 1;
-            })));
+            })), () -> AuctionConfig.getInstance().isAhEnabled()));
             // The browser opens from /ah (with Override /ah on), its key and the Items tab.
         });
     }
