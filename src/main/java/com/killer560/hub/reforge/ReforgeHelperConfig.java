@@ -20,8 +20,8 @@ import java.util.Set;
 public final class ReforgeHelperConfig {
 
     public static final int DEFAULT_COLOR = 0xFF55FF55;
-    public static final int MAX_WANTED_LENGTH = 200;
-    static final int MAX_WANTED = 24;
+    private static final int MAX_WANTED_LENGTH = 1000;
+    private static final int MAX_WANTED = 64;
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-reforge-helper.json");
 
@@ -29,7 +29,6 @@ public final class ReforgeHelperConfig {
 
     private boolean enabled = false;
     private String wanted = "";
-    private boolean blockWanted = true;
     private int color = DEFAULT_COLOR;
     private Set<String> wantedKeys = Set.of();
     /** Goes up on every change of the wanted list, so the panel rebuilds its rows. */
@@ -52,7 +51,6 @@ public final class ReforgeHelperConfig {
                 JsonObject obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8))
                         .getAsJsonObject();
                 cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
-                cfg.blockWanted = ConfigJson.getBool(obj, "blockWanted", true);
                 cfg.color = ConfigJson.getInt(obj, "color", DEFAULT_COLOR);
                 cfg.setWanted(ConfigJson.getString(obj, "wanted", ""));
             }
@@ -67,7 +65,6 @@ public final class ReforgeHelperConfig {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("wanted", wanted);
-        obj.addProperty("blockWanted", blockWanted);
         obj.addProperty("color", color);
         ConfigJson.write(CONFIG_PATH, obj);
     }
@@ -136,14 +133,6 @@ public final class ReforgeHelperConfig {
 
     int version() {
         return version;
-    }
-
-    public boolean isBlockWanted() {
-        return blockWanted;
-    }
-
-    public void setBlockWanted(boolean v) {
-        blockWanted = v;
     }
 
     public int getColor() {

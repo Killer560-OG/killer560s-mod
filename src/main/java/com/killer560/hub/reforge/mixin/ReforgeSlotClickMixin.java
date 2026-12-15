@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Block When Wanted: cancels the player's slot click at HEAD, before any packet is built. */
+/** Cancels the player's Reforge click while the item has a wanted reforge, at HEAD, before any packet is built. */
 @Mixin(AbstractContainerScreen.class)
 public abstract class ReforgeSlotClickMixin {
 

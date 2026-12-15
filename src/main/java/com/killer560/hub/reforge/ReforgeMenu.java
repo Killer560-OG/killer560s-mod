@@ -2,7 +2,6 @@ package com.killer560.hub.reforge;
 
 import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.util.ItemNbt;
-import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +11,7 @@ import java.util.Set;
 
 /**
  * The Blacksmith's "Reforge Item" menu: the item is in slot 13, the Reforge button in slot 22. An item's reforge is its
- * {@code modifier} custom data, else the first word of its name.
+ * {@code modifier} custom data only: a name's first word is often not one ("Aspect of the Void").
  */
 public final class ReforgeMenu {
 
@@ -31,29 +30,13 @@ public final class ReforgeMenu {
         return menu.slots.size() > ITEM_SLOT ? menu.slots.get(ITEM_SLOT).getItem() : ItemStack.EMPTY;
     }
 
-    /** The item's reforge in lower case ("fabled"), or "" when it has none that can be read. */
+    /** The item's reforge in lower case ("fabled"), or "" when it has none. */
     public static String reforge(ItemStack stack) {
         if (stack == null || stack.isEmpty()) {
             return "";
         }
         CompoundTag tag = ItemNbt.view(stack);
-        if (tag != null) {
-            String m = tag.getStringOr("modifier", "");
-            if (!m.isEmpty()) {
-                return m.toLowerCase(Locale.ROOT);
-            }
-        }
-        String name = ChatFormatting.stripFormatting(stack.getHoverName().getString());
-        if (name == null) {
-            return "";
-        }
-        name = name.trim();
-        // Skip a leading star mark.
-        while (!name.isEmpty() && !Character.isLetter(name.charAt(0))) {
-            name = name.substring(1).trim();
-        }
-        int space = name.indexOf(' ');
-        return space <= 0 ? "" : name.substring(0, space).toLowerCase(Locale.ROOT);
+        return tag == null ? "" : tag.getStringOr("modifier", "").toLowerCase(Locale.ROOT);
     }
 
     /** {rarity, item type} from the rarity line ("LEGENDARY DUNGEON SWORD" -> {"LEGENDARY", "SWORD"}); null without one. */

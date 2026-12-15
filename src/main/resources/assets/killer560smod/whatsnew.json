@@ -68,7 +68,8 @@
      "AH Flipper: clicking anywhere on a flip message now opens the auction (the Architect First Draft click messages too), and new flips are announced as soon as each auction update reaches the Hypixel API instead of up to 15 seconds later.",
      "Auto Fairy Souls now clicks a soul that is mostly buried in blocks instead of etherwarping over and over, and a soul you already found is logged even with the finder off.",
      "Auction House and Bazaar menus look finished: the tabs are real folder tabs spread across the top, the Auction House home page has three large buttons, the Auctions Browser fills the screen and scrolling past the end loads the next page under it (one page per scroll, never on its own), Clear is a real button, the gray page label is gone, and the Bazaar drops its product count and timer, spreads its bottom buttons and never lets a huge margin run into the next column.",
-     "Fixed: the AH Flipper macro now presses the Confirm Purchase button instead of skipping the flip"
+     "Fixed: the AH Flipper macro now presses the Confirm Purchase button instead of skipping the flip",
+     "Reforge Helper: pick wanted reforges by clicking them in the menu panel, now grouped by what they boost; no reforge label on items that have none."
     ]
    }
   ]

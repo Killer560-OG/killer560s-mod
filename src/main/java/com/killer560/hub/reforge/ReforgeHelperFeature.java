@@ -27,8 +27,8 @@ import java.util.Set;
 
 /**
  * Reforge Helper: in the Blacksmith's "Reforge Item" menu, a left panel lists the reforges the item can roll (with stats);
- * a click on a row toggles it in the wanted list. Block When Wanted cancels the player's Reforge click while the item has
- * a wanted one. Rows are cached ({@link #rebuild}); a frame only draws them.
+ * grouped by what they boost; a click on a row toggles it wanted. The player's Reforge click is canceled while the item
+ * has a wanted one. Rows are cached ({@link #rebuild}); a frame only draws them.
  */
 public final class ReforgeHelperFeature {
 
@@ -37,27 +37,33 @@ public final class ReforgeHelperFeature {
     private static final int ROW_H = 11;
     private static final int PAD = 4;
     private static final int HEAD_H = 24;
+    private static final int GUTTER = 16; // current arrow and wanted check, so names line up
+    private static final int COL_GAP = 4;
     private static final int PANEL_BG = 0xD0141008;
     private static final int PANEL_BORDER = 0xFF663D1A;
     private static final int TITLE_COLOR = 0xFFFF9A2E;
     private static final int HOVER_BG = 0x40FF9A2E;
+    private static final int HINT_COLOR = 0xFF999999;
+    private static final int NAME_COLOR = 0xFFCCCCCC;
 
-    /** Color code, icon and tooltip name by stat key. */
-    private static final Map<String, String[]> STATS = Map.ofEntries(
-            Map.entry("strength", new String[]{"§c", "❁", "Strength"}),
-            Map.entry("crit_chance", new String[]{"§9", "☣", "Crit Chance"}),
-            Map.entry("crit_damage", new String[]{"§9", "☠", "Crit Damage"}),
-            Map.entry("defense", new String[]{"§a", "❈", "Defense"}),
-            Map.entry("health", new String[]{"§c", "❤", "Health"}),
-            Map.entry("intelligence", new String[]{"§b", "✎", "Intelligence"}),
-            Map.entry("speed", new String[]{"§f", "✦", "Speed"}),
-            Map.entry("attack_speed", new String[]{"§e", "⚔", "Bonus Attack Speed"}),
-            Map.entry("mining_speed", new String[]{"§6", "⸕", "Mining Speed"}),
-            Map.entry("mining_fortune", new String[]{"§6", "☘", "Mining Fortune"}),
-            Map.entry("farming_fortune", new String[]{"§6", "☘", "Farming Fortune"}),
-            Map.entry("foraging_fortune", new String[]{"§6", "☘", "Foraging Fortune"}));
+    /** Stat key, color code, icon and tooltip name, in column order. */
+    private static final String[][] STATS = {
+            {"strength", "§c", "❁", "Strength"},
+            {"crit_chance", "§9", "☣", "Crit Chance"},
+            {"crit_damage", "§9", "☠", "Crit Damage"},
+            {"attack_speed", "§e", "⚔", "Bonus Attack Speed"},
+            {"intelligence", "§b", "✎", "Intelligence"},
+            {"health", "§c", "❤", "Health"},
+            {"defense", "§a", "❈", "Defense"},
+            {"mining_speed", "§6", "⸕", "Mining Speed"},
+            {"mining_fortune", "§6", "☘", "Mining Fortune"},
+            {"farming_fortune", "§6", "☘", "Farming Fortune"},
+            {"foraging_fortune", "§6", "☘", "Foraging Fortune"},
+            {"speed", "§f", "✦", "Speed"}};
 
-    private record Row(String name, String modifier, String label, String stats, List<Component> tip) {
+    /** A category heading ({@code name} null, {@code label} the category) or a reforge; {@code cells} is one per column. */
+    private record Row(String name, String modifier, String label, List<String> cells, List<Component> tip,
+                       boolean wanted, boolean current) {
     }
 
     private static int blocked;
@@ -67,10 +73,11 @@ public final class ReforgeHelperFeature {
     private static ItemStack builtFor;
     private static int builtVersion = -1;
     private static List<Row> rows = List.of();
-    private static String header = "";
+    private static String hint = "";
     private static String slotText = "";
     private static boolean itemWanted;
     private static int nameW;
+    private static int[] colW = new int[0];
     private static int fullW;
     private static int namesW;
     private static int panelW;
@@ -124,7 +131,7 @@ public final class ReforgeHelperFeature {
             return null;
         }
         int i = (int) Math.floor((y - panelY - HEAD_H) / ROW_H);
-        return y >= panelY + HEAD_H && i < rows.size() ? rows.get(i) : null;
+        return y >= panelY + HEAD_H && i < rows.size() && rows.get(i).name != null ? rows.get(i) : null;
     }
 
     private static void rebuild(ItemStack item, ReforgeHelperConfig cfg) {
@@ -137,57 +144,65 @@ public final class ReforgeHelperFeature {
         String shown = known != null ? known.name()
                 : current.isEmpty() ? "" : Character.toUpperCase(current.charAt(0)) + current.substring(1).replace('_', ' ');
         slotText = shown.isEmpty() ? "" : (itemWanted ? "§a" : "§e") + shown;
-        Font font = Minecraft.getInstance().font;
-        List<Row> out = new ArrayList<>();
         String[] rt = item.isEmpty() ? null : ReforgeMenu.rarityAndType(item);
-        if (item.isEmpty()) {
-            header = "§7Put an item in";
-        } else if (rt == null || ReforgeTable.typesFor(rt[1]).isEmpty()) {
-            header = "§7No reforges for it";
-        } else {
-            header = "§7" + title(rt[0]) + " " + title(rt[1]);
-            for (ReforgeTable.Reforge r : ReforgeTable.forCategory(rt[1])) {
-                boolean isCurrent = r == known;
-                boolean isWanted = wanted.contains(r.modifier()) || wanted.contains(ReforgeHelperConfig.key(r.name()));
-                String label = (isCurrent ? "§6▸ " : "  ") + (isWanted ? "§a✔ " : isCurrent ? "§6" : "§7") + r.name();
-                StringBuilder stats = new StringBuilder();
-                List<Component> tip = new ArrayList<>();
-                tip.add(Component.literal("§6" + r.name() + (isCurrent ? " §7(current)" : "")));
-                Map<String, Double> s = r.stats().getOrDefault(rt[0], Map.of());
-                for (Map.Entry<String, Double> e : s.entrySet()) {
-                    String[] st = STATS.getOrDefault(e.getKey(), new String[]{"§7", "", title(e.getKey())});
-                    String v = number(e.getValue());
-                    stats.append(st[0]).append(v).append(st[1]).append(' ');
-                    tip.add(Component.literal(st[0] + v + " " + st[2]));
+        List<Row> out = new ArrayList<>();
+        if (rt != null) {
+            // Only the stat columns some reforge of this item has.
+            Map<String, List<ReforgeTable.Reforge>> groups = ReforgeTable.grouped(rt[1]);
+            List<String[]> cols = new ArrayList<>();
+            for (String[] st : STATS) {
+                if (groups.values().stream().flatMap(List::stream)
+                        .anyMatch(r -> r.stats().getOrDefault(rt[0], Map.of()).containsKey(st[0]))) {
+                    cols.add(st);
                 }
-                if (s.isEmpty()) {
-                    stats.append("§8no stats at this rarity");
+            }
+            groups.forEach((group, reforges) -> {
+                out.add(new Row(null, null, group, List.of(), List.of(), false, false));
+                for (ReforgeTable.Reforge r : reforges) {
+                    boolean isCurrent = r == known;
+                    boolean isWanted = wanted.contains(r.modifier()) || wanted.contains(ReforgeHelperConfig.key(r.name()));
+                    Map<String, Double> s = r.stats().getOrDefault(rt[0], Map.of());
+                    List<String> cells = new ArrayList<>();
+                    List<Component> tip = new ArrayList<>();
+                    tip.add(Component.literal("§6" + r.name() + (isCurrent ? " §7(current)" : "")));
+                    for (String[] st : cols) {
+                        Double v = s.get(st[0]);
+                        cells.add(v == null ? "" : st[1] + number(v) + st[2]);
+                        if (v != null) {
+                            tip.add(Component.literal(st[1] + number(v) + " " + st[3]));
+                        }
+                    }
+                    if (s.isEmpty()) {
+                        tip.add(Component.literal("§8No stats at this rarity"));
+                    }
+                    tip.add(Component.literal(isWanted ? "§eClick to stop wanting it" : "§eClick to want it"));
+                    out.add(new Row(r.name(), r.modifier(), r.name(), cells, List.copyOf(tip), isWanted, isCurrent));
                 }
-                tip.add(Component.literal(isWanted ? "§eClick to stop wanting it" : "§eClick to want it"));
-                out.add(new Row(r.name(), r.modifier(), label, stats.toString().trim(), List.copyOf(tip)));
+            });
+        }
+        hint = item.isEmpty() ? "Put an item in" : out.isEmpty() ? "No reforges for it" : "Click one to want it";
+        rows = List.copyOf(out);
+        Font font = Minecraft.getInstance().font;
+        nameW = 0;
+        int headW = Math.max(font.width("Reforges"), font.width(hint));
+        colW = new int[rows.isEmpty() ? 0 : rows.stream().mapToInt(r -> r.cells.size()).max().orElse(0)];
+        for (Row r : rows) {
+            if (r.name == null) {
+                headW = Math.max(headW, font.width(r.label));
+                continue;
+            }
+            nameW = Math.max(nameW, GUTTER + font.width(r.label));
+            for (int c = 0; c < r.cells.size(); c++) {
+                colW[c] = Math.max(colW[c], font.width(r.cells.get(c)));
             }
         }
-        rows = List.copyOf(out);
-        nameW = 0;
         int statW = 0;
-        for (Row r : rows) {
-            nameW = Math.max(nameW, font.width(r.label));
-            statW = Math.max(statW, font.width(r.stats));
+        for (int w : colW) {
+            statW += w + COL_GAP;
         }
-        int headW = Math.max(font.width("Reforges"), font.width(header));
-        fullW = Math.max(headW, nameW + 8 + statW) + 2 * PAD;
+        fullW = Math.max(headW, nameW + COL_GAP + statW) + 2 * PAD;
         namesW = Math.max(headW, nameW) + 2 * PAD;
         panelH = HEAD_H + rows.size() * ROW_H + PAD;
-    }
-
-    private static String title(String upper) {
-        StringBuilder sb = new StringBuilder();
-        for (String w : upper.toLowerCase(Locale.ROOT).split("[_ ]")) {
-            if (!w.isEmpty()) {
-                sb.append(sb.isEmpty() ? "" : " ").append(Character.toUpperCase(w.charAt(0))).append(w.substring(1));
-            }
-        }
-        return sb.toString();
     }
 
     private static String number(double v) {
@@ -223,24 +238,46 @@ public final class ReforgeHelperFeature {
         showStats = left - 8 >= fullW;
         panelW = showStats ? fullW : namesW;
         int x = Math.max(2, left - panelW - 6);
-        int y = Math.max(2, top);
+        // A long list starts higher instead of running off the bottom.
+        int y = Math.max(2, Math.min(top, screen.height - panelH - 2));
         panelX = x;
         panelY = y;
         ContainerCover.coverRect(screen, COVER, x, y, x + panelW, y + panelH);
         graphics.fill(x, y, x + panelW, y + panelH, PANEL_BG);
         graphics.outline(x, y, panelW, panelH, ThemeAccent.dim(PANEL_BORDER));
-        graphics.text(font, "Reforges", x + PAD, y + PAD, TITLE_COLOR, true);
-        graphics.text(font, header, x + PAD, y + PAD + 10, 0xFFFFFFFF, true);
+        graphics.text(font, "Reforges", x + PAD, y + PAD, ThemeAccent.light(TITLE_COLOR), true);
+        graphics.text(font, hint, x + PAD, y + PAD + 10, HINT_COLOR, true);
         Row hovered = rowAt(mouseX, mouseY);
+        int wantedColor = cfg.getColor() | 0xFF000000;
         for (int i = 0; i < rows.size(); i++) {
             Row r = rows.get(i);
             int ry = y + HEAD_H + i * ROW_H;
-            if (r == hovered) {
-                graphics.fill(x + 1, ry - 1, x + panelW - 1, ry + ROW_H - 1, HOVER_BG);
+            if (r.name == null) {
+                graphics.text(font, r.label, x + PAD, ry + 1, ThemeAccent.light(TITLE_COLOR), true);
+                graphics.fill(x + PAD + font.width(r.label) + 4, ry + 5, x + panelW - PAD, ry + 6,
+                        ThemeAccent.dim(PANEL_BORDER));
+                continue;
             }
-            graphics.text(font, r.label, x + PAD, ry, 0xFFFFFFFF, true);
+            if (r.wanted) {
+                graphics.fill(x + 1, ry - 1, x + panelW - 1, ry + ROW_H - 1, (wantedColor & 0xFFFFFF) | 0x38000000);
+                graphics.text(font, "✔", x + PAD + 7, ry, wantedColor, true);
+            }
+            if (r == hovered) {
+                graphics.fill(x + 1, ry - 1, x + panelW - 1, ry + ROW_H - 1, ThemeAccent.accent(HOVER_BG));
+                graphics.outline(x + 1, ry - 1, panelW - 2, ROW_H, ThemeAccent.accent(TITLE_COLOR));
+            }
+            if (r.current) {
+                graphics.text(font, "▸", x + PAD, ry, ThemeAccent.light(TITLE_COLOR), true);
+            }
+            graphics.text(font, r.label, x + PAD + GUTTER, ry,
+                    r.wanted ? wantedColor : r.current ? ThemeAccent.light(TITLE_COLOR) : NAME_COLOR, true);
             if (showStats) {
-                graphics.text(font, r.stats, x + PAD + nameW + 8, ry, 0xFFFFFFFF, true);
+                int cx = x + PAD + nameW + COL_GAP;
+                for (int c = 0; c < r.cells.size(); c++) {
+                    cx += colW[c] + COL_GAP;
+                    String cell = r.cells.get(c);
+                    graphics.text(font, cell, cx - COL_GAP - font.width(cell), ry, 0xFFFFFFFF, true);
+                }
             }
         }
         if (hovered != null) {
@@ -250,8 +287,7 @@ public final class ReforgeHelperFeature {
 
     /** Whether the slot click must be cancelled (called from the slot click mixin). */
     public static boolean shouldBlock(AbstractContainerScreen<?> screen, int slotId) {
-        if (slotId != ReforgeMenu.BUTTON_SLOT || !active() || !ReforgeHelperConfig.getInstance().isBlockWanted()
-                || !ReforgeMenu.isTitle(screen.getTitle().getString())) {
+        if (slotId != ReforgeMenu.BUTTON_SLOT || !active() || !ReforgeMenu.isTitle(screen.getTitle().getString())) {
             return false;
         }
         ItemStack item = ReforgeMenu.item(screen.getMenu());
@@ -273,23 +309,31 @@ public final class ReforgeHelperFeature {
         return blocked;
     }
 
-    /** Harness: rows as "name|stats" without color codes. */
+    /** Harness: reforge rows as "name|stats" without color codes. */
     public static List<String> rowsForTest() {
         List<String> out = new ArrayList<>();
         for (Row r : rows) {
-            out.add(r.name + "|" + net.minecraft.ChatFormatting.stripFormatting(r.stats));
+            if (r.name != null) {
+                out.add(r.name + "|" + net.minecraft.ChatFormatting.stripFormatting(
+                        String.join(" ", r.cells.stream().filter(c -> !c.isEmpty()).toList())));
+            }
         }
         return out;
     }
 
-    public static String headerForTest() {
-        return net.minecraft.ChatFormatting.stripFormatting(header);
+    /** Harness: category headings in order. */
+    public static List<String> categoriesForTest() {
+        return rows.stream().filter(r -> r.name == null).map(Row::label).toList();
+    }
+
+    public static String hintForTest() {
+        return hint;
     }
 
     /** Harness: GUI-space center of {@code name}'s row, or null. */
     public static double[] rowCenterForTest(String name) {
         for (int i = 0; i < rows.size(); i++) {
-            if (rows.get(i).name.equals(name) && panelX != Integer.MIN_VALUE) {
+            if (name.equals(rows.get(i).name) && panelX != Integer.MIN_VALUE) {
                 return new double[]{panelX + panelW / 2.0, panelY + HEAD_H + i * ROW_H + ROW_H / 2.0 - 1};
             }
         }

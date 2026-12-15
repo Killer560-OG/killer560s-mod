@@ -21,6 +21,17 @@ public final class ReforgeTable {
     public record Reforge(String name, String modifier, String type, Map<String, Map<String, Double>> stats) {
     }
 
+    /** Panel categories per reforge group, in display order, by what each reforge mainly boosts. */
+    private static final Map<String, String> CATEGORIES = Map.of(
+            "SWORD/ROD", "Damage:Epic;Critical:Sharp,Spicy,Odd;Attack Speed:Fast,Gentle;Mana:Heroic;All-Round:Fair,Legendary",
+            "BOW", "Strength:Grand,Fine;Crit Damage:Deadly,Rapid,Unreal;Crit Chance:Hasty,Awkward;Crit and Mana:Neat,Rich",
+            "ARMOR", "Damage:Fierce;Health and Defense:Titanic,Heavy,Clean;Mana:Wise,Smart;All-Round:Pure,Mythic,Light",
+            "EQUIPMENT", "Critical:Menacing;Health and Defense:Colossal,Hefty,Stained;Mana:Brilliant,Astute;"
+                    + "All-Round:Blended,Honored,Soft",
+            "AXE", "Strength and Crit:Great,Rugged;Foraging Fortune:Double-Bit,Lush;Movement Speed:Lumberjack's",
+            "PICKAXE", "Mining Speed:Excellent,Sturdy;Mining Fortune:Fortunate,Unyielding;Movement Speed:Prospector's",
+            "FARMING_TOOL", "Farming Fortune:Robust,Green Thumb;Movement Speed:Zooming,Peasant's");
+
     private static List<Reforge> all;
 
     private ReforgeTable() {
@@ -74,12 +85,22 @@ public final class ReforgeTable {
         };
     }
 
-    public static List<Reforge> forCategory(String category) {
-        List<String> types = typesFor(category);
-        List<Reforge> out = new ArrayList<>();
-        for (Reforge r : all()) {
-            if (types.contains(r.type)) {
-                out.add(r);
+    /** The reforges an item of lore type {@code category} rolls, by panel category; unlisted ones go under "Other". */
+    static Map<String, List<Reforge>> grouped(String category) {
+        Map<String, List<Reforge>> out = new LinkedHashMap<>();
+        for (String type : typesFor(category)) {
+            List<Reforge> left = new ArrayList<>(all().stream().filter(r -> r.type.equals(type)).toList());
+            for (String group : CATEGORIES.getOrDefault(type, "").split(";")) {
+                String[] parts = group.split(":");
+                for (String name : parts.length < 2 ? new String[0] : parts[1].split(",")) {
+                    left.stream().filter(r -> r.name.equals(name)).findFirst().ifPresent(r -> {
+                        left.remove(r);
+                        out.computeIfAbsent(parts[0], k -> new ArrayList<>()).add(r);
+                    });
+                }
+            }
+            if (!left.isEmpty()) {
+                out.computeIfAbsent("Other", k -> new ArrayList<>()).addAll(left);
             }
         }
         return out;
