@@ -61,7 +61,6 @@ public final class SimLeap {
     private static final Map<UUID, Integer> IMMUNE_UNTIL = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<UUID, Integer> LAST_TELEPORT = new java.util.concurrent.ConcurrentHashMap<>();
     private static volatile int leaps;
-    private static volatile int menus;
     private static volatile int wrongLeaps;
     private static volatile double[] lastLanding;
 
@@ -104,7 +103,6 @@ public final class SimLeap {
             bySlot[slots[i]] = t;
         }
         sp.openMenu(new SimpleMenuProvider((cid, inv, p) -> new Menu(cid, inv, box, bySlot, infinite), Component.literal(TITLE)));
-        menus++;
         return true;
     }
 
@@ -254,8 +252,6 @@ public final class SimLeap {
 
     /** Leaps and leap menus since the game started, for tests. */
     public static int leapsForTest() { return leaps; }
-
-    public static int menusForTest() { return menus; }
 
     /** Wrong leaps (a class with no boss spot in the stage) since the game started, for tests. */
     public static int wrongLeapsForTest() { return wrongLeaps; }

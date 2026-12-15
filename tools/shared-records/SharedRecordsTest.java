@@ -30,6 +30,7 @@ public final class SharedRecordsTest {
         mergeRules();
         importDedupe(tmp.resolve("import"));
         concurrent(tmp.resolve("concurrent"));
+        corruptKept(tmp.resolve("corrupt"));
         System.out.println("ALL PASSED: " + checks + " checks");
     }
 
@@ -200,6 +201,21 @@ public final class SharedRecordsTest {
 
     static JsonObject json(String s) {
         return JsonParser.parseString(s).getAsJsonObject();
+    }
+
+    /** A garbage file is read as empty and copied aside, only the newest 3 copies stay. */
+    static void corruptKept(Path dir) throws Exception {
+        Files.createDirectories(dir);
+        Path file = dir.resolve("experiments-profit.json");
+        SharedFile f = new SharedFile(file, RecordCatalog.EXPERIMENTS.policy());
+        for (int i = 0; i < 6; i++) {
+            Files.writeString(file, "{not json " + i);
+            eq(0, f.load().size(), "garbage reads as empty");
+            Thread.sleep(3);
+        }
+        try (var s = Files.list(dir)) {
+            eq(3L, s.filter(c -> c.getFileName().toString().contains(".corrupt-")).count(), "newest 3 corrupt copies kept");
+        }
     }
 
     static byte[] bytes(String lenient) {

@@ -20,7 +20,6 @@ import java.util.Random;
  */
 public final class TeleportMazeLinks {
 
-    public static final int CHAMBERS = 7;
     public static final int PADS_PER_CHAMBER = 4;
     public static final int END = 28;
     public static final int START = 29;

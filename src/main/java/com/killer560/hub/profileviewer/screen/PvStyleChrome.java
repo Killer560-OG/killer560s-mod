@@ -152,9 +152,6 @@ final class PvStyleChrome {
 
     static int iconDy(Style s, boolean selected) { return s == Style.NEU ? 9 : selected ? 4 : 5; }
 
-    /** NEU draws its unpressed tabs behind the panel (only the pressed one in front); SkyBlockPv draws every tab over it. */
-    static boolean tabBehindPanel(Style s, boolean selected) { return s == Style.NEU && !selected; }
-
     static void frame(GuiGraphicsExtractor g, Style s, int x, int y, int w, int h) {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, of(s).panel, x, y, w, h);
     }

@@ -76,8 +76,6 @@ public final class SimHelpScreen extends Screen implements MenuThemedScreen {
 
     public int pageCount() { return pages.size(); }
     public int page() { return page; }
-    /** {rightmost page-list text pixel, the list's right edge}: the column's entries ellipsize, so the edge bounds them. */
-    public int[] textExtent() { return new int[]{nav.sideX + nav.sideW - 4, nav.sideX + nav.sideW - 4}; }
     /** {rightmost content text pixel, the text area's right edge}. */
     public int[] contentExtent() { return new int[]{contentRight, tx + tw}; }
     /** Scroll range of the current page (0 = fits). */

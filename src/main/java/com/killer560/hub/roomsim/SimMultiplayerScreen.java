@@ -562,9 +562,6 @@ public final class SimMultiplayerScreen extends Screen {
         }));
     }
 
-    /** Invites sent from this page, for tests. */
-    public static java.util.Set<String> invitedForTest() { return java.util.Set.copyOf(INVITED); }
-
     public static List<String> reachableForTest() { return reachable; }
 
     static String disconnectWarning(int n) {

@@ -71,13 +71,9 @@ public final class SimClassAbilities {
     }
 
     private static final Map<UUID, State> STATES = new HashMap<>();
-    private static volatile int casts;
 
     private SimClassAbilities() {
     }
-
-    /** Casts so far (abilities and ultimates), for tests. */
-    public static int castsForTest() { return casts; }
 
     private static State state(ServerPlayer sp) {
         return STATES.computeIfAbsent(sp.getUUID(), k -> new State());
@@ -110,7 +106,6 @@ public final class SimClassAbilities {
             s.abilityReadyAt = now + cooldown;
             s.abilityPending = true;
         }
-        casts++;
         String name = ultimate ? ultimateName(pick.cls()) : abilityName(pick.cls());
         LOGGER.info("[SimClass] {} used {} ({} {}), cooldown {} ticks", sp.getGameProfile().name(), name,
                 SimClasses.name(pick.cls()), pick.level(), cooldown);

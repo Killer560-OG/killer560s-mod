@@ -436,7 +436,8 @@ public final class SpotifyHud implements HudElement {
     }
 
     // Cover texture: render thread only.
-    private static int coverSeq = -1;
+    // By object, not seq(): a restarted reader counts from 1 again and would keep the old picture.
+    private static SpotifyMediaSession.Cover coverShown;
     private static boolean coverRegistered;
     private static String coverKey = "";
     private static int coverW = 64;
@@ -446,8 +447,8 @@ public final class SpotifyHud implements HudElement {
     private static Identifier coverTexture(LyricsEngine.Snapshot snap) {
         SpotifyMediaSession.Cover c = SpotifyLyricsFeature.cover();
         if (c == null) return null;
-        if (c.seq() != coverSeq) {
-            coverSeq = c.seq();
+        if (c != coverShown) {
+            coverShown = c;
             try {
                 NativeImage image = NativeImage.read(new ByteArrayInputStream(c.png()));
                 coverW = image.getWidth();

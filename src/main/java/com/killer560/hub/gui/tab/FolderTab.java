@@ -21,9 +21,6 @@ public abstract class FolderTab extends BaseTab {
     private final Set<Integer> expanded = new HashSet<>();
     /** When true, sub-tab 0 renders inline at the top with no accordion header and cannot be collapsed. */
     private int pinnedCount;
-    // Set by ModScreen right before buildWidgets: a FolderTab cannot otherwise see the menu's search text, so its accordion
-    // would list every sub-tab regardless of the query.
-    private String activeSearchQuery = "";
 
     /** Marks sub-tab 0 as always-open and header-less. Call from the subclass constructor. */
     protected void pinFirstSection() {
@@ -70,16 +67,11 @@ public abstract class FolderTab extends BaseTab {
         return y;
     }
 
-    public void setSearchQuery(String query) {
-        this.activeSearchQuery = query == null ? "" : query;
-    }
-
     @Override
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
-        boolean searching = !activeSearchQuery.isBlank();
-        int pinned = searching ? 0 : Math.min(pinnedCount, subTabs.size());
+        int pinned = Math.min(pinnedCount, subTabs.size());
         for (int p = 0; p < pinned; p++) {
             if (com.killer560.hub.BuildVariant.TESTING) {
                 y = markRow(subTabs.get(p), contentX, y, contentWidth, widgets);
@@ -96,9 +88,6 @@ public abstract class FolderTab extends BaseTab {
             y = bottom + SECTION_GAP;
         }
         for (int i = pinned; i < subTabs.size(); i++) {
-            if (searching && !subTabs.get(i).matchesSearch(activeSearchQuery)) {
-                continue;
-            }
             int index = i;
             boolean isExpanded = expanded.contains(index);
             String arrow = isExpanded ? "▼ " : "▶ ";

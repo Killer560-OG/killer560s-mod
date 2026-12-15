@@ -319,7 +319,8 @@ public final class LividSolverFeature {
      * Called from the entity render hook ({@code ObjectHiderRenderMixin}) for every entity every frame.
      */
     public static boolean shouldHideEntity(Entity entity) {
-        if (!hideActive) {
+        // The config is asked here too: with the solver switched off the tick stops and hideActive stays set.
+        if (!hideActive || !LividSolverConfig.getInstance().isEnabled() || !LividSolverConfig.getInstance().isHideWrong()) {
             return false;
         }
         Entity real = lividEntity;

@@ -7,7 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word.",
+     "Ender Nodes: a node you have found stays marked (box, tracer and path) wherever you look or walk until you mine it or can see that it is gone, and its marker is drawn through blocks, so it no longer flickers or gets cut off as you move.",
      "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one.",
      "Map Cycler has a movable Rooms HUD (rooms to Blood and the chance they are within your limit), an Auto Enable On Entering A Run switch, and nothing else moves, turns or warps you while it is working.",
      "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
@@ -31,16 +31,8 @@
      "Solver highlights: new Solver Precise Outline switch (off by default) on the Boulder, Quiz, Ice Path, Weirdos, Water Board, Creeper Beams, Teleport Maze and Tic Tac Toe solvers traces the exact shape of each highlighted block, like Etherwarp Overlay's Precise Outline.",
      "The game no longer freezes for seconds after you send a command while the disk is busy.",
      "Profile Viewer SkyBlockPV styles: the Pets page lists pets by rarity then level and its Info box shows Progress Next and Progress Max, and the status box under the player is a live button that retries on a click.",
-     "Collection Tracker: the collection picker now has one tab per category (All, Farming, Mining, Combat, Foraging, Fishing, Rift); a search still looks through every tab",
-     "Bazaar Flipper Autopilot waits for the sidebar purse to show its last sale before sizing the next buy (it had bought about 15m with a 40m purse), counts every NPC sale line so it never buys past today's NPC sell limit, and the AH Flipper's Auto Relist lists every copy of an item it bought instead of one.",
-     "Stream Safe now also covers Clear Wither Doors, I Hate Diorite, the Auto Clear Status HUD and the Map Cycler HUD. The two HUDs move to the hidden window; glass in the world cannot be kept out of a recording, so while Stream Safe covers them the doors and Storm's pillars show as their real blocks for you too and turn back to glass when it stops.",
-     "Carry Tracker: an arrow beside the Player Name box lists your current party members to pick from (typing a name still works) and the floor is picked from a drop-down list; the Run Log and the dungeon sim's Previous Runs floor filters are drop-down lists too.",
-     "Auto Dialogue no longer gets stuck on a lone answer when the NPC's earlier lines mention paying or coins (Brigette's safety briefing), and a command answer now waits for you to stand still however long that takes instead of giving up after 10 seconds.",
-     "AH Flipper: its card now has a Start button and a Start Key, like the Bazaar Flipper. The switch only arms it: it buys from Start until Stop, Max Buys, three failed buys, Escape or the switch going off, and never starts by itself.",
-     "Menu: Streamer Mode and Dungeons Autopilot no longer show the red OFF banner or gray out their settings while off, because their settings are picked while off",
-     "Freecam: the world no longer disappears when the camera flies away from you or into a block; every loaded chunk within render distance of the camera keeps drawing.",
-     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead, and Price Tooltip, Chest Value and Auto Sell treat such an item as worth nothing and not sellable), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word.",
-     "Storage Overlay no longer shows wardrobe pages: only Ender Chest pages and backpacks are listed, and wardrobe pages an older version saved are removed. Storage Search still finds wardrobe armor."
+     "Livid Solver: switching it off during the F5 fight now shows the hidden Livids again. Spotify HUD: the cover art no longer goes missing for the first song after the media reader restarts.",
+     "Ender Nodes: a node you have found stays marked (box, tracer and path) wherever you look or walk until you mine it or can see that it is gone, and its marker is drawn through blocks, so it no longer flickers or gets cut off as you move"
     ]
    }
   ]

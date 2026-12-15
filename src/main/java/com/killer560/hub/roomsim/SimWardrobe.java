@@ -55,7 +55,6 @@ public final class SimWardrobe {
     private static DungeonClass pickedClass;
     static final net.minecraft.world.entity.EquipmentSlot[] WORN = {net.minecraft.world.entity.EquipmentSlot.HEAD,
             net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET};
-    private static volatile int opened;
 
     private SimWardrobe() {
     }
@@ -125,7 +124,6 @@ public final class SimWardrobe {
                     case CLASSES -> "Dungeon Classes";
                     default -> "(1/2) Armor Sets";
                 })));
-        opened++;
     }
 
     /** Menu items for the current state: the wardrobe columns, the stats armor column or the loadout spots. */
@@ -192,9 +190,6 @@ public final class SimWardrobe {
                 .withStyle(st -> st.withItalic(false)))));
         return s;
     }
-
-    /** Wardrobe and stats menus opened since the game started, for tests. */
-    public static int openedForTest() { return opened; }
 
 
     /** The armor slot index (0 helmet .. 3 boots) an item goes in, or -1: a mask or helmet id, else the item's own equippable slot. */

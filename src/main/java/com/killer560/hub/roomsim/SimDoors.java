@@ -15,12 +15,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -423,18 +421,6 @@ public final class SimDoors {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         SimItems.applySkyblockTooltip(stack, WITHER_KEY_ID);
         return stack;
-    }
-
-    /** Drops a wither key item entity at {@code pos}, on the server (unused since the last-starred-death drop was removed, see docs/SIM.md). */
-    public static void dropKeyAt(Minecraft client, Vec3 pos) {
-        if (!SimState.canAct(client) || pos == null) return;
-        var server = client.getSingleplayerServer();
-        if (server == null) return;
-        server.execute(() -> {
-            ServerLevel level = server.overworld();
-            ItemEntity entity = new ItemEntity(level, pos.x, pos.y, pos.z, createWitherKey());
-            level.addFreshEntity(entity);
-        });
     }
 
     /** Doors still registered and shut, for the sim's sidebar. */

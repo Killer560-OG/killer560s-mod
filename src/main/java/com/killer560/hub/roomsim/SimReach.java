@@ -57,7 +57,7 @@ public final class SimReach {
     private static volatile int generation;
     private static long nextTryMs, backoffMs = MIN_BACKOFF_MS, lastPingMs;
     private static String account = "";
-    private static int ticks, nextId = 1, received, connects;
+    private static int ticks, nextId = 1, received;
     private static final List<Invite> PENDING = new ArrayList<>();
 
     private SimReach() {
@@ -174,7 +174,6 @@ public final class SimReach {
                 return;
             }
             socket = ws; // before any message can arrive (the buildAsync callback can come after the first one)
-            connects++;
             backoffMs = MIN_BACKOFF_MS;
             blocksDirty = true;
             lastPingMs = System.currentTimeMillis();
@@ -316,14 +315,10 @@ public final class SimReach {
 
     public static int receivedForTest() { return received; }
 
-    public static int connectsForTest() { return connects; }
-
     /** Drops the socket and connects again on the next tick (a test pointed the relay at a local one). */
     public static void reconnectForTest() {
         close();
         settingsChanged();
     }
 
-    /** Joins, declines or blocks invite {@code id} as the chat links do (render thread). */
-    public static void actForTest(String what, int id) { act(Minecraft.getInstance(), what, id); }
 }

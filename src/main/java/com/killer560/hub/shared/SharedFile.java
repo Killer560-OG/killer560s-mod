@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -115,20 +116,37 @@ public final class SharedFile {
 
     private Path ledgerDir() { return file.resolveSibling(".imported"); }
 
-    private JsonObject read() { return readJson(file); }
+    private JsonObject read() throws IOException { return readJson(file); }
 
-    private static JsonObject readJson(Path p) {
+    /** An IOException (a scanner or another game holding the file) is not corruption: it propagates and nothing is overwritten. */
+    private static JsonObject readJson(Path p) throws IOException {
+        if (!Files.exists(p)) return new JsonObject();
+        String text;
         try {
-            if (!Files.exists(p)) return new JsonObject();
-            JsonElement e = JsonParser.parseString(Files.readString(p, StandardCharsets.UTF_8));
-            return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
-        } catch (Exception unreadable) {
-            // Keep the bytes before the next write replaces them.
-            try {
-                Files.copy(p, p.resolveSibling(p.getFileName() + ".corrupt-" + System.currentTimeMillis()));
-            } catch (IOException ignored) {
-            }
+            text = Files.readString(p, StandardCharsets.UTF_8);
+        } catch (CharacterCodingException badBytes) {
+            keepCorrupt(p);
             return new JsonObject();
+        }
+        try {
+            JsonElement e = JsonParser.parseString(text);
+            return e != null && e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
+        } catch (RuntimeException unreadable) {
+            keepCorrupt(p);
+            return new JsonObject();
+        }
+    }
+
+    /** Keeps the bytes before the next write replaces them; only the newest 3 copies stay. */
+    private static void keepCorrupt(Path p) {
+        String prefix = p.getFileName() + ".corrupt-";
+        try {
+            Files.copy(p, p.resolveSibling(prefix + System.currentTimeMillis()));
+            try (var copies = Files.list(p.getParent())) {
+                var old = copies.filter(c -> c.getFileName().toString().startsWith(prefix)).sorted().toList();
+                for (int i = 0; i < old.size() - 3; i++) Files.deleteIfExists(old.get(i));
+            }
+        } catch (IOException ignored) {
         }
     }
 

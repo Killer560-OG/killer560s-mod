@@ -815,12 +815,6 @@ public final class BazaarView {
         }
     }
 
-    static void bottomActionFromSettings(String name) {
-        BazaarFollowUp.armButton(name);
-        ServerCommands.toServer("bz");
-        say("Opening " + name + "...");
-    }
-
     private static String drawContent(BazaarReskin.State cp, Mode shown) {
         int x = contentX;
         int y = contentY;

@@ -160,10 +160,6 @@ public final class SimCoopConfig {
         }
     }
 
-    public void setStartAt(com.killer560.hub.bosssim.BossFight.Start s) {
-        setStartName(s.name());
-    }
-
     /** The saved start: {@link #CLEAR} or a Start name (an unknown saved value reads as P1). */
     public String startName() {
         return CLEAR.equals(startAt) ? CLEAR : startAt().name();

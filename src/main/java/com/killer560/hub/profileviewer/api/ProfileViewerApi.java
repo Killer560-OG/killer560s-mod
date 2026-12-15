@@ -438,15 +438,11 @@ public final class ProfileViewerApi {
     private static final Map<UUID, CompletableFuture<StatusResult>> STATUS_IN_FLIGHT = new ConcurrentHashMap<>();
     /** The testkit's stand-in for the network: the raw status JSON for a uuid (null = no route). */
     private static volatile java.util.function.Function<UUID, CompletableFuture<JsonObject>> statusSourceForTest;
-    private static final java.util.concurrent.atomic.AtomicInteger STATUS_REQUESTS = new java.util.concurrent.atomic.AtomicInteger();
 
     public static void setStatusSourceForTest(java.util.function.Function<UUID, CompletableFuture<JsonObject>> source) {
         statusSourceForTest = source;
         STATUS_CACHE.clear();
     }
-
-    /** How many status requests have gone out since start (the testkit's "no request before the click"). */
-    public static int statusRequests() { return STATUS_REQUESTS.get(); }
 
     public static StatusResult getCachedStatus(UUID uuid) {
         StatusResult r = STATUS_CACHE.get(uuid);
@@ -462,7 +458,6 @@ public final class ProfileViewerApi {
         CompletableFuture<StatusResult> promise = new CompletableFuture<>();
         CompletableFuture<StatusResult> existing = STATUS_IN_FLIGHT.putIfAbsent(uuid, promise);
         if (existing != null) return existing;
-        STATUS_REQUESTS.incrementAndGet();
         CompletableFuture<JsonObject> raw;
         try {
             var fake = statusSourceForTest;
