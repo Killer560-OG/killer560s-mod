@@ -99,7 +99,7 @@ public final class WitherDragonsFeature {
     static boolean trackingActive() {
         WitherDragonsConfig cfg = WitherDragonsConfig.getInstance();
         return cfg.isEnabled() || cfg.isRelicsEnabled()
-                || (BuildVariant.CHEAT_FEATURES_ENABLED && AutoDebuffConfig.getInstance().isEnabled()) || (SPLIT_TIMERS
+                || (com.killer560.hub.autodebuff.AutoDebuffFeature.AVAILABLE && AutoDebuffConfig.getInstance().isEnabled()) || (SPLIT_TIMERS
                 && SplitTimersConfig.getInstance().isEnabled() && SplitTimersConfig.getInstance().isP5DragonLines());
     }
 

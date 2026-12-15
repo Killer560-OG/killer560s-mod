@@ -3,6 +3,7 @@ package com.killer560.hub.autodebuff;
 import com.killer560.hub.autoroutes.ItemIdentity;
 
 import com.killer560.hub.BuildVariant;
+import com.killer560.hub.util.RemoveFor20;
 import com.killer560.hub.autopuzzles.AutoPuzzleUtil;
 import com.killer560.hub.dungeonclass.DungeonClass;
 import com.killer560.hub.secrets.DungeonState;
@@ -56,11 +57,14 @@ public final class AutoDebuffFeature {
     private static int lastActionTick;
     private static int tickCounter;
 
+    /** Remove for 2.0: no card, tick or ping demand until then; the saved settings are left alone. */
+    public static final boolean AVAILABLE = RemoveFor20.ACTIVE && BuildVariant.CHEAT_FEATURES_ENABLED;
+
     private AutoDebuffFeature() {
     }
 
     public static void register() {
-        if (!BuildVariant.CHEAT_FEATURES_ENABLED) {
+        if (!AVAILABLE) {
             return;
         }
         com.killer560.hub.util.PingTracker.register();

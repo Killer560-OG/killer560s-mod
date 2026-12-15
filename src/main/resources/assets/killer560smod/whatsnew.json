@@ -47,7 +47,10 @@
      "AP3: your own Instant Transmission or etherwarp while AP3 moves you no longer sounds the server correction alarm, and a Use or Block node whose click lands on a block now waits a tick after your own right click in the air instead of drawing an anticheat flag.",
      "New Hide Lyrics In Dungeons switch in Spotify Lyrics (off by default): no lyric lines while in a dungeon, the song cover, title and time stay.",
      "Slot highlights no longer stack into a mix of colors: each slot shows only its most important highlight, solvers first and Item Rarity last.",
-     "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
+     {
+      "text": "Auto Debuff is now its own card in Dungeons (cheat build) and works with Wither Dragons off; its Auto Pathing switch, which did nothing, is gone.",
+      "removed20": true
+     },
      "Item tooltips and icons that use another resource pack, such as a SkyBlock item viewed in Storage Search outside SkyBlock, now show the normal tooltip and item instead of a pink and black missing texture.",
      "Command Prefixes has a new Custom Open Command (off by default): type your own text, like .hi, to open the menu or run any mod command (.hi bugreport). It replaces the typed custom prefix character.",
      "Mod Chat is now one channel for everyone with the mod: /kc <message> reaches all of them wherever they are, and /kc msg <name> <message> reaches one player anywhere (/kc r replies). The Party/Lobby setting and /chat k are gone. Leaving a party inside a dungeon now drops the party at once. Party Commands sent over Mod Chat only run for your own party. Auto Meow no longer answers another Auto Meow. New When Muted Send To Mod Chat switch (off by default).",
@@ -82,7 +85,11 @@
      "Bazaar Flipper: everything it buys is sold - Confirm Instant Buy is clicked once per buy even when Hypixel shows it again, units are counted from the Bought line, and a stop or finish sells the stock first (what cannot be sold is named once; the next start sells what is left). NPC sales go at Auto Sell's tick pace without waiting on each sale line. Max New Orders Per Session is a slider: 1 to 10, Infinite at the far right.",
      "The Accessory Advisor panel is roomier, with separators and aligned columns, and fits beside the bag; the not-for-sale line is gone and a Soulbound button lists how to earn what cannot be bought. The Chest Value, Trade Total and Craft Cost panels use the same spacing.",
      "Freecam speed now goes from 1 to 100 with one wheel notch being 1 (your saved speed flies the same), and a new Smooth Freecam switch, off by default, keeps the glide; without it the camera stops as soon as you let go.",
-     "Dungeon Sim: a pillar crush no longer damages Storm by itself. He stays stunned until you hit him, on Floor 7 and Master Mode."
+     "Dungeon Sim: a pillar crush no longer damages Storm by itself. He stays stunned until you hit him, on Floor 7 and Master Mode.",
+     {
+      "text": "Auto Debuff is held until after 2.0 and is no longer in the menu; your saved settings are kept.",
+      "removed20": true
+     }
     ]
    }
   ]
@@ -746,7 +753,10 @@
      "Dungeons Autopilot walks out of a fence post's block it cannot etherwarp from and plans again once he stands still; a room whose trip fails before it starts is retried as that room, so a mob room it meant to clear is no longer dropped before blood; Auto Clear counts a room's starred mob standing anywhere in a neighbor already done on the map (a solved Ice Fill) and looks from more spots before giving up on a room",
      "Auto Clear and Mob ESP no longer show or hunt the miniboss of Layers, Waterfall, Small Waterfall, Wizard, Balcony, Pit, Chambers, Atlas, Duncan, Perch, Golden Oasis, Long Hall and Mirror, because Hypixel clears those rooms with it alive; a miniboss that walks in from another room still counts.",
      "Auto Clear: a warp trip now gives your hotbar slot back after its hops, so your right clicks during a warp no longer go out with the Aspect of the Void in hand.",
-     "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
+     {
+      "text": "Wither Dragons settings: the Dragon Timers and King Relic Timer HUD text sections now sit above the cheat-only Auto Debuff section.",
+      "removed20": true
+     },
      "Automation no longer closes the Interactive Map or the settings menu you have open: a Spirit Leap menu stays hidden over it, and a mask, pet or chest window that opens over it hands it back when it closes (closing such a window yourself with Escape or your inventory key still leaves it closed).",
      "AH Price Buttons now has an auto copy toggle to the left of each button (all off by default): with Copy LBIN, Copy Average or Copy Estimated Value toggled on (only one at a time), that price is copied to your clipboard as soon as Create BIN Auction shows the item and again when the item changes; Copy My Last Price can be on with any of them and overrides it for the exact same item you listed in the last 6 hours.",
      "Score Warning's Color Portal now tints the Watcher's portal on F7: it no longer picks up the boss arena's own portal blocks before the Watcher's portal appears.",

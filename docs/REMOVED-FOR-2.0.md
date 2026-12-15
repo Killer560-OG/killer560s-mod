@@ -4,6 +4,20 @@ Text taken out of README.md and docs/FEATURES.md while `util/RemoveFor20.ACTIVE`
 Menu, Farming, Anti Macro Check). The code stays in the repo. To restore after the 2.0 push: set ACTIVE to `true`, put each block back in
 front of its "restore before" line, and undo the README replacements. Look Command (lookcmd-1128) never reached 26.3.
 
+## Auto Debuff (killer560, 2026-12-14: "Keep auto debuff saved as a whole, but I no longer want it in the mod")
+
+Held by `AutoDebuffFeature.AVAILABLE` (tick, ping demand, card, Wither Dragons detection demand); the `autodebuff` package
+and saved settings stay. `LibAutoModule` stays loaded: it also registers the other automation engines. Auto Livid's
+Debuff Only mode and Wither Dragons' Solo Priority are separate and stay. Restore: `RemoveFor20.ACTIVE`; put the README
+name and the FEATURES line back; drop "Auto Debuff" from tools/whatsnew_removed20.py and the removed20 marks on its lines;
+testkit skips follow Mod.removedFor20().
+
+README replaced: `Auto Debuff (M7 dragons), ` -> ``
+
+docs/FEATURES.md, restore before `- Auto Update — keeps the mod up to date`:
+
+- Auto Debuff — **cheat build only.** Its own card in the Dungeons cheat block; it works with Wither Dragons off (the dragon it takes still follows that card's Solo Priority, Dragon Priority and Your Class settings). The M7 dragon debuff, on the dragon the split says is yours: prefire Last Breath at the spawn box, stop in time to get the Ice Spray Wand in hand, jump ~300ms out, spray on the spawn tick, then swap and hit it. Healer and Tank use Flay (Soul Whip or Flaming Flay, either tier) at its real 0.5s cooldown; Mage melees instead, preferring Dark Claymore, then Midas' Sword, then a Hyperion with Chimera, then one with Ultimate Wise, with its own Mage Melee After toggle. Separate on/off per class for Mage, Healer and Tank - Archer and Berserker are never touched and have no setting. Stops once the dragon leaves the killbox. M7 only, since F7 has no Phase 5. The jump and spray have no slack between them, so the lead is ping-aware by default. **Walking is not implemented yet**: it does not path to the split, does not chase the dragon for the melee classes, and does not walk back on a death - so today you position yourself and it does the timed sequence
+
 ## README.md
 
 **Foraging** - Agatha Contest Overlay, Beacon Ready Alert, Beacon Tuner, Beeheemoth Highlight (ESP in the cheat build), Highlight Optimal Blocks, Invisibug Highlight, Regenerating Trees, Sweep Overlay, Tree Gift Messages
