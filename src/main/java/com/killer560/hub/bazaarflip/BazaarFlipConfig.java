@@ -184,9 +184,6 @@ public final class BazaarFlipConfig {
         return Math.max(0L, Math.min(MAX_TARGET_PURSE, v));
     }
 
-    private static final java.util.regex.Pattern COINS_TEXT =
-            java.util.regex.Pattern.compile("^(\\d{1,15}(?:\\.\\d{1,6})?)([kmb]?)$");
-
     /**
      * The Target Purse box's text as coins: digits with optional commas, or a number with a k / m / b suffix ("2.5m").
      * Empty or 0 is 0 (no target); above {@link #MAX_TARGET_PURSE} is clamped; a fraction of a coin is dropped.
@@ -194,26 +191,7 @@ public final class BazaarFlipConfig {
      * @return the coins, or null when the text is not a number of that shape (the box then leaves the setting alone)
      */
     public static Long parseCoins(String text) {
-        if (text == null) {
-            return null;
-        }
-        String t = text.replace(",", "").replace(" ", "").replace("_", "").toLowerCase(java.util.Locale.ROOT);
-        if (t.isEmpty()) {
-            return 0L;
-        }
-        java.util.regex.Matcher m = COINS_TEXT.matcher(t);
-        if (!m.matches()) {
-            return null;
-        }
-        java.math.BigDecimal v = new java.math.BigDecimal(m.group(1));
-        switch (m.group(2)) {
-            case "k" -> v = v.movePointRight(3);
-            case "m" -> v = v.movePointRight(6);
-            case "b" -> v = v.movePointRight(9);
-            default -> {
-            }
-        }
-        return v.compareTo(java.math.BigDecimal.valueOf(MAX_TARGET_PURSE)) > 0 ? MAX_TARGET_PURSE : v.longValue();
+        return com.killer560.hub.util.CoinText.parse(text, MAX_TARGET_PURSE);
     }
 
     public int getSpeed() {

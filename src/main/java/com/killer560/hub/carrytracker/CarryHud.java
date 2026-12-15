@@ -2,6 +2,7 @@ package com.killer560.hub.carrytracker;
 
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
+import com.killer560.hub.gui.profit.ProfitPanels;
 import com.killer560.hub.hud.BasicHud;
 import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.HudSeen;
@@ -17,16 +18,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Carry Tracker HUD: one row per client, "name  done/total runs". Shown in dungeons and the Dungeon Hub; rows are
+ * The Carry Tracker HUD: one row per carry, "name floor  done/total runs", with the coins due. Shown in dungeons and the Dungeon Hub; rows are
  * rebuilt only when the list, the switch or a count changed.
  */
 public final class CarryHud extends BasicHud {
 
     public static final String ID = "carry_tracker";
+    private static final int THEME = 0;
     private static final int DONE_GREEN = 0xFF55FF55;
-    private static final List<Row> SAMPLE = List.of(new Row("Steve  3/5 runs", false), new Row("Alex  5/5 runs", true));
+    private static final int DUE_RED = 0xFFFF5555;
+    private static final List<Row> SAMPLE = List.of(new Row("Steve F7  3/5 runs", THEME), new Row("Alex M5  5/5 runs  pay 5.00M", DUE_RED));
 
-    private record Row(String text, boolean done) {
+    /** {@code color} {@link #THEME}: the menu theme's. */
+    private record Row(String text, int color) {
     }
 
     private List<Row> rows = List.of();
@@ -56,9 +60,11 @@ public final class CarryHud extends BasicHud {
             key = k;
             CarryTracker.warm(null);
             List<Row> out = new ArrayList<>();
-            for (CarryTrackerConfig.Client c : cfg.getTracked()) {
-                long done = CarryTracker.count(c.name());
-                out.add(new Row(c.name() + "  " + done + "/" + c.runs() + " runs", done >= c.runs()));
+            for (CarryTracker.Carry c : CarryTracker.carries()) {
+                long owed = c.owed();
+                out.add(new Row(c.name() + " " + CarryTracker.floorName(c.floor()) + "  " + c.progress() + " runs"
+                        + (owed > 0 ? "  pay " + ProfitPanels.coins(owed) : ""),
+                        owed > 0 ? DUE_RED : c.complete() ? DONE_GREEN : THEME));
             }
             rows = out;
         }
@@ -92,7 +98,7 @@ public final class CarryHud extends BasicHud {
         var font = Minecraft.getInstance().font;
         List<String> drawn = new ArrayList<>(r.size());
         for (Row row : r) {
-            graphics.text(font, row.text(), x, y, row.done() ? DONE_GREEN : accent, true);
+            graphics.text(font, row.text(), x, y, row.color() == THEME ? accent : row.color(), true);
             y += HudText.ROW;
             drawn.add(row.text());
         }

@@ -1410,10 +1410,9 @@ final class SettingTooltipsData {
         d.put("rejoin after kick", "Accepts the invite when you are kicked from a party, or leave it with !reinv, and the leader or a member of that party invites you back within the Rejoin Window.");
         d.put("reinv delay", "Seconds the leader waits before inviting a member back after their !reinv (1 to 15). Used by the Reinvite party command.");
         d.put("rejoin window", "How many seconds after the disband an invite from a former member is accepted.");
-        d.put("carry tracker", "Counts every finished dungeon run that a client on your list was in and shows them in a HUD with done/total runs. Alerts once when a client reaches the runs you set. Counts are saved for your account and shared by every instance.");
-        d.put("carry tracker/add party", "Adds everyone in your party except you to the list, with the Default Runs target.");
-        d.put("carry tracker/default runs", "How many runs a client is carried for when you add them (1-50). Change one client with the - and + buttons.");
-        d.put("carry tracker/remove when done", "Removes a client from the list when they reach their runs target and you have been told to stop carrying them. Off by default.");
+        d.put("carry tracker", "Tracks the players you carry: runs done on their floor, payments due, and each run's score, time and deaths. Open the menu with /carry. Alerts you only; nothing is sent to them.");
+        d.put("carry tracker/open carry menu", "Opens the same menu as /carry: add, edit and remove carries and see each player's runs.");
+        d.put("carry tracker/remove when done", "Removes a carry once its runs are done and nothing is left to collect. Off by default.");
         d.put("watcher speed title", "Shows Vroom, Watcher, Yawn or Zzz when the Watcher finishes speaking (under 14.5, 15.5 and 16.5 seconds).");
         d.put("watcher breakdown", "Prints one chat line with the speak, move, kill and total time when the blood room ends.");
         d.put("send to party chat", "Once per run, when the Watcher is done, sends the speak time to party chat with /pc (only while others are in your dungeon party).");
@@ -1528,7 +1527,7 @@ final class SettingTooltipsData {
         d.put("object hider/object hider", "Object Hider as a whole - off, nothing here hides anything (Hide Fire Overlay included), whatever the switches below say.");
         d.put("player stats", "HUD line with your health, mana and defense, read off the action bar.");
         d.put("hide old mob kills", "Leaves out mob kills and mob drops counted before the 12-02 fix, which missed about two kills in three and used older odds. Nothing is deleted: turn it off to see them again.");
-        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck and /profit luck). Dungeon chest odds use each run's own score: 300 or more is S+ and gets the S+ bonus, anything lower the base odds (S and A are the same). Treasure accessories, Boss Luck and the Box shard are not counted. A run with no known score is left out and the screen says how many. Chests you see in Croesus count from this version on.");
+        d.put("open how lucky are you", "Opens the How Lucky Are You screen (also /luck and /profit luck). Dungeon chest odds use each run's own score: 300 or more is S+ and gets the S+ bonus, anything lower the base odds (S and A are the same). Your Treasure accessory and Boss Luck raise the odds by themselves; the Box shard is not counted. A run with no known score is left out and the screen says how many. Chests you see in Croesus count from this version on.");
         d.put("drop chat line", "After a tracked drop, prints how many you got against how many the odds expected.");
         d.put("share my luck", "Sends your overall luck and top drops to mod users in your relay room. Needs Show Me As A Mod User on.");
         d.put("leap order class", "Cycles this player's class override (None, Mage, Tank, Healer, Archer, Berserker). Right click goes back.");

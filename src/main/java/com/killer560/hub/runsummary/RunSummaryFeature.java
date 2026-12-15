@@ -128,13 +128,18 @@ public final class RunSummaryFeature {
     }
 
 
+    /** Run Summary or the Carry Tracker wants the whole record, not only what sharing needs. */
+    private static boolean tracked() {
+        return RunSummaryConfig.getInstance().isEnabled() || com.killer560.hub.carrytracker.CarryTracker.tracking();
+    }
+
     private static void tick(Minecraft client) {
         if (finishDelayTicks >= 0 && --finishDelayTicks < 0) {
             finishRun();
             return;
         }
         // Share To Website needs only the run's floor, time and end lines, not the polls below.
-        boolean full = RunSummaryConfig.getInstance().isEnabled();
+        boolean full = tracked();
         if (!full && !ShareToWebsite.active()) return;
         if (RUN.newRun(client.level)) {
             if (active) {
@@ -431,7 +436,7 @@ public final class RunSummaryFeature {
 
 
     private static void onChat(Component message) {
-        if (!RunSummaryConfig.getInstance().isEnabled() && !ShareToWebsite.active()) return;
+        if (!tracked() && !ShareToWebsite.active()) return;
         String raw = ChatObserver.strip(message);
         String trimmed = raw.trim();
 
@@ -593,12 +598,12 @@ public final class RunSummaryFeature {
                 mapSnapshot,
                 new RunRecord.Share(runStartMs > 0L ? tickMs(end - runStartMs, SPLIT_TIMERS ? SplitTimersFeature.getRunStartLagMs() : -1L, endLag) : RunRecord.UNKNOWN_LONG,
                         partyFirst, partyLast, partyChanged));
-        // Run History, the carry tracker and the chat summary are Run Summary's own; sharing alone only uploads.
+        // Run History and the chat summary are Run Summary's own; sharing alone only uploads.
         if (RunSummaryConfig.getInstance().isEnabled()) {
             RunHistoryStore.BestFlags flags = RunHistoryStore.add(record);
-            com.killer560.hub.carrytracker.CarryTracker.onRun(record);
             announce(RunHistoryStore.latest(), flags);
         }
+        com.killer560.hub.carrytracker.CarryTracker.onRun(record);
         ShareToWebsite.onRun(record, ownSecrets);
         resetRun();
     }
