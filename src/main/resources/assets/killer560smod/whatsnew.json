@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-15",
+  "summary": "The How Lucky Are You buttons and the Chocolate Factory rows",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-14",
   "summary": "Terminal Aura's Delay and Leap Delay Time are now sliders.",
   "sections": [

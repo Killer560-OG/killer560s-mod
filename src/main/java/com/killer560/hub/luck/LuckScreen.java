@@ -142,25 +142,25 @@ public class LuckScreen extends Screen implements MenuThemedScreen {
         int x = panelX + 6;
         int y = panelY + 30;
         int w4 = (panelW - 12 - 3 * 4) / 4;
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
+        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(scopeLabel()), (btn, dir) -> {
             scope = SettingsButtonWidget.step(scope, dir);
             scroll = 0;
             selected = null;
             selectedOther = -1;
             rebuildWidgets();
-        }).bounds(x, y, w4, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
+        }).bounds(x, y, w4, 16).build(), "Whose drops the list shows: this profile, all your profiles or other mod users. Left click forward, right click back."));
+        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(group.label), (btn, dir) -> {
             group = SettingsButtonWidget.step(group, dir);
             scroll = 0;
             rebuildWidgets();
-        }).bounds(x + (w4 + 4), y, w4, 16).build());
-        addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
+        }).bounds(x + (w4 + 4), y, w4, 16).build(), "Which kind of drop the list shows, such as dungeon chests or slayers. Left click forward, right click back."));
+        addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.cycling(Component.literal(sort.label), (btn, dir) -> {
             sort = SettingsButtonWidget.step(sort, dir);
             rebuildWidgets();
-        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build());
+        }).bounds(x + 2 * (w4 + 4), y, w4, 16).build(), "The order of the list, such as rarest or luckiest first. Left click forward, right click back."));
         if (parent != null) {
-            addRenderableWidget(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
-                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build());
+            addRenderableWidget(com.killer560.hub.gui.ScreenTip.tip(SettingsButtonWidget.builder(Component.literal("< Back"), btn -> onClose())
+                    .bounds(panelX + panelW - 62, panelY + 4, 56, 16).build(), "Goes back to the previous screen."));
         }
 
         cardsY = y + 20;
