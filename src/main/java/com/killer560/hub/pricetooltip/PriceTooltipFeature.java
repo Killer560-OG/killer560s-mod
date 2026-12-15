@@ -116,6 +116,9 @@ public final class PriceTooltipFeature {
         if (cfg.isNpcPrice() && info != null && info.npcPrice() != null && info.npcPrice() > 0) {
             out.add(price("NPC Sell Price", info.npcPrice(), mult));
         }
+        if (com.killer560.hub.util.LegacyTrade.is(stack)) {
+            return out; // no market takes it: only /legacytrades does
+        }
         boolean bazaar = PriceData.isBazaarProduct(key);
         if (cfg.isBazaar() && bazaar) {
             Double buy = PriceData.bazaarBuy(key);

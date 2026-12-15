@@ -7,6 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
+     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word.",
      "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one.",
      "Map Cycler has a movable Rooms HUD (rooms to Blood and the chance they are within your limit), an Auto Enable On Entering A Run switch, and nothing else moves, turns or warps you while it is working.",
      "How Lucky Are You: the drop chat line is off by default, dye pickups are always counted, your Treasure accessory and Boss Luck raise dungeon chest odds by themselves, mob kills you only loot share or only see a drop line for are counted, and the Mob Kills setting is gone.",
@@ -37,7 +38,8 @@
      "Auto Dialogue no longer gets stuck on a lone answer when the NPC's earlier lines mention paying or coins (Brigette's safety briefing), and a command answer now waits for you to stand still however long that takes instead of giving up after 10 seconds.",
      "AH Flipper: its card now has a Start button and a Start Key, like the Bazaar Flipper. The switch only arms it: it buys from Start until Stop, Max Buys, three failed buys, Escape or the switch going off, and never starts by itself.",
      "Menu: Streamer Mode and Dungeons Autopilot no longer show the red OFF banner or gray out their settings while off, because their settings are picked while off",
-     "Freecam: the world no longer disappears when the camera flies away from you or into a block; every loaded chunk within render distance of the camera keeps drawing."
+     "Freecam: the world no longer disappears when the camera flies away from you or into a block; every loaded chunk within render distance of the camera keeps drawing.",
+     "Auto Reclaim no longer pulls an Enchanted Book that /reclaim refuses because its enchantment is exchanged in /legacytrades (it says so in chat instead, and Price Tooltip, Chest Value and Auto Sell treat such an item as worth nothing and not sellable), and it now reclaims items Item Protect covers, such as a starred bow, which it used to skip without a word."
     ]
    }
   ]

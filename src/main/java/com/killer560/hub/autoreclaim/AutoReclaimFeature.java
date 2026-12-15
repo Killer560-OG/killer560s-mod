@@ -5,6 +5,7 @@ import com.killer560.hub.accadvisor.AccessoryAdvisor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.storageoverlay.StoragePageSlots;
 import com.killer560.hub.storagesearch.StorageSearchIndex;
+import com.killer560.hub.util.LegacyTrade;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -202,9 +203,30 @@ public final class AutoReclaimFeature {
         ModChat.send(CHAT, ModChat.value((found + bag) + " item(s) to reclaim"
                 + (found > MAX_LINES ? " (first " + MAX_LINES + " listed)" : "")),
                 ModChat.dim(unopened > 0 ? "; " + unopened + " storage page(s) never opened" : ""));
+        legacyNotice(index);
         if (AutoReclaimConfig.getInstance().isPullAndReclaim()) {
             ReclaimMenu.start(pullCommands(index));
         }
+    }
+
+    /** Says which items /reclaim refuses because Hypixel exchanges them in /legacytrades; they are never pulled or clicked. */
+    private static void legacyNotice(StorageSearchIndex index) {
+        int n = 0;
+        for (StorageSearchIndex.Entry e : index.entries()) {
+            if (LegacyTrade.is(e.stack()) && n++ < MAX_LINES) {
+                ModChat.send(CHAT, ModChat.text(e.name() + " "), ModChat.dim("(Legacy Trades) " + e.location()));
+            }
+        }
+        if (n > 0) {
+            ModChat.send(CHAT, ModChat.value(n + " item(s) left alone: /reclaim does not take them, exchange them in "
+                    + LegacyTrade.COMMAND));
+        }
+    }
+
+    /** For the testkit: how many items the notice would list. */
+    public static int legacyCount() {
+        return !com.killer560.hub.modules.Modules.installed("storagesearch") ? 0
+                : (int) StorageSearchIndex.build(true).entries().stream().filter(e -> LegacyTrade.is(e.stack())).count();
     }
 
     /** The storage commands that open every page holding a match ("enderchest 3", "backpack 2", "accessories"). */
@@ -229,9 +251,11 @@ public final class AutoReclaimFeature {
         if (!com.killer560.hub.modules.Modules.installed("storagesearch")) {
             return;
         }
-        List<String> pulls = pullCommands(StorageSearchIndex.build(true));
+        StorageSearchIndex index = StorageSearchIndex.build(true);
+        List<String> pulls = pullCommands(index);
         net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.player != null && !ReclaimMenu.isRunning()) {
+            legacyNotice(index);
             mc.player.closeContainer();
             ReclaimMenu.start(pulls);
         }

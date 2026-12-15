@@ -289,7 +289,7 @@ public final class ChestValue {
     static double unitValue(ItemStack s) {
         CompoundTag tag = s.isEmpty() ? null : ItemNbt.view(s);
         String name = s.getHoverName().getString();
-        return tag == null || ItemKeys.id(tag) == null ? 0
+        return tag == null || ItemKeys.id(tag) == null || com.killer560.hub.util.LegacyTrade.is(s) ? 0
                 : ItemValueCalc.compute(tag, ItemKeys.priceKey(tag, name), PriceTooltipConfig.getInstance().getValueMode()).total();
     }
 

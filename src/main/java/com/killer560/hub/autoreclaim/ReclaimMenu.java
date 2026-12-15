@@ -106,7 +106,7 @@ public final class ReclaimMenu {
             nextPage();
         } else {
             st = St.PULL_OPEN; // so stop() reports
-            stop("nothing in your inventory that /reclaim takes" + protectedNote(mc.player.getInventory()));
+            stop("nothing in your inventory that /reclaim takes");
         }
     }
 
@@ -125,20 +125,9 @@ public final class ReclaimMenu {
                 + (borrowed.isEmpty() ? "" : ", " + borrowed.size() + " pulled item(s) still in your inventory") + "."));
     }
 
-    private static String protectedNote(Inventory inv) {
-        int n = 0;
-        for (int i = 0; i < 36; i++) {
-            if (ReclaimRules.reason(inv.getItem(i)) != null
-                    && com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(inv.getItem(i))) {
-                n++;
-            }
-        }
-        return n > 0 ? "; " + n + " protected item(s) left alone" : "";
-    }
-
+    /** Item Protect does not exclude an item: /reclaim hands it back, so a protected (or starred) item is reclaimed too. */
     private static boolean wanted(net.minecraft.world.item.ItemStack stack) {
-        return ReclaimRules.reason(stack) != null && !handled.contains(key(stack))
-                && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(stack);
+        return ReclaimRules.reason(stack) != null && !handled.contains(key(stack));
     }
 
     /** The item's SkyBlock uuid, else its id, else its name. */
@@ -165,7 +154,7 @@ public final class ReclaimMenu {
         borrowed.clear();
         mine.clear();
         if (pulls.isEmpty()) {
-            stop("done" + protectedNote(Minecraft.getInstance().player.getInventory()));
+            stop("done");
             return;
         }
         String next = pulls.remove(0);

@@ -2,6 +2,7 @@ package com.killer560.hub.autoreclaim;
 
 import com.killer560.hub.itemrarity.ItemRarityFeature;
 import com.killer560.hub.util.ItemNbt;
+import com.killer560.hub.util.LegacyTrade;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -16,7 +17,8 @@ import java.util.WeakHashMap;
  * What Hypixel's /reclaim gives something back for: any item whose lore says it can be reclaimed, and, from the patch
  * text: a recombobulated
  * SPECIAL or VERY SPECIAL accessory (Recombobulator), an item with the old Divine Gift enchantment, an item with the old
- * Chance or Luck enchantment (books included). The patch names no item types for the enchantments, so any item matches.
+ * Chance or Luck enchantment (books included). The patch names no item types for the enchantments, so any item matches,
+ * except one whose lore sends it to /legacytrades ({@link LegacyTrade}): /reclaim does not accept those.
  * Boosters is not in the patch text: it comes from his own capture (2026-11-22, Fig armor carrying boosters was accepted
  * with the claim "Boosters") and the owner's answer
  * (2026-11-23: "every possible item you can reclaim"): ANY item with a non-empty {@code boosters} list matches, whatever its type.
@@ -43,6 +45,9 @@ public final class ReclaimRules {
     }
 
     private static String compute(ItemStack stack) {
+        if (LegacyTrade.is(stack)) {
+            return ""; // /reclaim refuses it: Hypixel sends it to /legacytrades
+        }
         CompoundTag tag = ItemNbt.view(stack);
         if (tag == null) {
             return saysReclaim(stack) ? "Reclaimable" : "";

@@ -430,6 +430,9 @@ public final class AutoSellFeature {
             String named = ItemIdentity.fromName(stack.getHoverName().getString());
             id = named == null ? id : named;
         }
+        if (com.killer560.hub.util.LegacyTrade.is(stack)) {
+            return "LEGACY_TRADE_ITEM"; // on no list, so never sold: only /legacytrades takes it
+        }
         if ("ENCHANTED_BOOK".equals(id)) {
             // Every book shares the id ENCHANTED_BOOK: a one-enchant book goes by its Bazaar product (ENCHANTMENT_ULTIMATE_WISE_5), a
             // several-enchant book stays ENCHANTED_BOOK. An old ENCHANTED_BOOK entry therefore now matches only the latter.
