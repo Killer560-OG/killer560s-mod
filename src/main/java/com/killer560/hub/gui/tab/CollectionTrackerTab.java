@@ -26,6 +26,8 @@ public class CollectionTrackerTab extends BaseTab {
 
     /** Search text: transient, kept across rebuilds of this tab. */
     private String search = "";
+    /** Selected category tab, lower case; empty is All. Kept across rebuilds like the search. */
+    private String tab = "";
 
     public CollectionTrackerTab() {
         super("Collection Tracker");
@@ -82,6 +84,18 @@ public class CollectionTrackerTab extends BaseTab {
         box.setValue(search);
         widgets.add(box);
         y += RowLayout.ROW_H + RowLayout.ROW_GAP;
+        int tabs = cat.categories().size() + 1;
+        int tabGap = 2;
+        int tabW = (contentWidth - tabGap * (tabs - 1)) / tabs;
+        for (int i = 0; i < tabs; i++) {
+            String name = i == 0 ? "All" : cat.categories().get(i - 1).name();
+            String key = i == 0 ? "" : name.toLowerCase(Locale.ROOT);
+            widgets.add(SettingsButtonWidget.builder(Component.literal(name), btn -> {
+                tab = key;
+                requestRebuild.run();
+            }).bounds(contentX + i * (tabW + tabGap), y, tabW, 20).toggle(key.equals(tab)).build());
+        }
+        y += RowLayout.ROW_H + RowLayout.ROW_GAP;
 
         List<AbstractWidget> rows = new ArrayList<>();
         List<String[]> keys = new ArrayList<>();
@@ -103,7 +117,7 @@ public class CollectionTrackerTab extends BaseTab {
                 keys.add(new String[]{it.name().toLowerCase(Locale.ROOT), c.name().toLowerCase(Locale.ROOT)});
             }
         }
-        Runnable layout = () -> place(rows, keys, search, contentX, box, colW + gap);
+        Runnable layout = () -> place(rows, keys, search, tab, contentX, box, colW + gap);
         box.setResponder(text -> {
             search = text;
             layout.run();
@@ -120,10 +134,10 @@ public class CollectionTrackerTab extends BaseTab {
         return Component.literal("Recent Window: " + cfg().getRecentSeconds() + " s");
     }
 
-    /** Shows the headers and switches matching {@code query} (a category name shows all of it), two switches a row. */
-    private static void place(List<AbstractWidget> rows, List<String[]> keys, String query, int x, AbstractWidget box, int colStep) {
+    /** Shows the headers and switches matching {@code query} (a category name shows all of it; a search covers every tab), else those of {@code tab}, two switches a row. */
+    private static void place(List<AbstractWidget> rows, List<String[]> keys, String query, String tab, int x, AbstractWidget box, int colStep) {
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        int top = box.getY() + RowLayout.ROW_H + RowLayout.ROW_GAP;
+        int top = box.getY() + 2 * (RowLayout.ROW_H + RowLayout.ROW_GAP);
         int y = top;
         int col = 0;
         boolean catHit = false;
@@ -138,10 +152,10 @@ public class CollectionTrackerTab extends BaseTab {
                 }
                 header.visible = false;
                 pendingHeader = header;
-                catHit = q.isEmpty() || k[0].contains(q);
+                catHit = q.isEmpty() ? tab.isEmpty() || k[0].equals(tab) : k[0].contains(q);
                 continue;
             }
-            boolean show = catHit || k[0].contains(q);
+            boolean show = catHit || !q.isEmpty() && k[0].contains(q);
             w.visible = show;
             if (!show) continue;
             if (pendingHeader != null) {
