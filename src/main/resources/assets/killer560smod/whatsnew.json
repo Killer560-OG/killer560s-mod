@@ -36,7 +36,8 @@
      "Carry Tracker: an arrow beside the Player Name box lists your current party members to pick from (typing a name still works) and the floor is picked from a drop-down list; the Run Log and the dungeon sim's Previous Runs floor filters are drop-down lists too.",
      "Auto Dialogue no longer gets stuck on a lone answer when the NPC's earlier lines mention paying or coins (Brigette's safety briefing), and a command answer now waits for you to stand still however long that takes instead of giving up after 10 seconds.",
      "AH Flipper: its card now has a Start button and a Start Key, like the Bazaar Flipper. The switch only arms it: it buys from Start until Stop, Max Buys, three failed buys, Escape or the switch going off, and never starts by itself.",
-     "Menu: Streamer Mode and Dungeons Autopilot no longer show the red OFF banner or gray out their settings while off, because their settings are picked while off"
+     "Menu: Streamer Mode and Dungeons Autopilot no longer show the red OFF banner or gray out their settings while off, because their settings are picked while off",
+     "Freecam: the world no longer disappears when the camera flies away from you or into a block; every loaded chunk within render distance of the camera keeps drawing."
     ]
    }
   ]

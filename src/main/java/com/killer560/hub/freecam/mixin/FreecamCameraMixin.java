@@ -1,7 +1,10 @@
 package com.killer560.hub.freecam.mixin;
 
 import com.killer560.hub.freecam.FreecamFeature;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,5 +34,15 @@ public abstract class FreecamCameraMixin {
             setRotation(FreecamFeature.yaw(), FreecamFeature.pitch());
             detached = true;
         }
+    }
+
+    /**
+     * Face-to-face section culling needs compiled sections all the way from the camera, which the chunks the server
+     * never sent (and a camera inside a block) cannot give: off while Freecam flies, the frustum still culls.
+     */
+    @WrapOperation(method = "extractRenderState",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;smartCull:Z"), require = 0)
+    private boolean killer560smod$freecamNoSmartCull(Minecraft mc, Operation<Boolean> original) {
+        return original.call(mc) && !FreecamFeature.isActive();
     }
 }

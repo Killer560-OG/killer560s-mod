@@ -5,6 +5,7 @@
 	"package": "com.killer560.hub.freecam.mixin",
 	"client": [
 		"FreecamCameraMixin",
+		"FreecamCullMixin",
 		"FreecamInputMixin",
 		"FreecamMouseMixin"
 	],

@@ -25,7 +25,8 @@ public final class FreecamFeature {
     /** Test hook: stands in for the held movement keys. Null in play. */
     public static volatile Input inputForTest;
 
-    private static boolean active;
+    /** Volatile: the section visibility worker reads it ({@code mixin/FreecamCullMixin}). */
+    private static volatile boolean active;
     private static boolean placed;
     private static double x, y, z, px, py, pz;
     private static double vx, vy, vz;
