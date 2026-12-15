@@ -166,10 +166,9 @@ public abstract class IslandFeatureTab extends BaseTab implements KeyCaptureTab 
             y[0] += 22;
         }
 
-        /** A color row whose 0 is "Auto" ({@code resolved} gives what Auto draws): left click opens the picker (Set Default = Auto), right click = Auto. */
+        /** A color row showing the color drawn ({@code resolved}); 0 stored = the normal one. Left click opens the picker, right click resets. */
         public void autoColor(String label, String key, java.util.function.IntSupplier resolved) {
-            java.util.function.Supplier<Component> text = () -> com.killer560.hub.gui.ColorSwatch.label(label, resolved.getAsInt())
-                    .append(cfg.num(key) == 0 ? " Auto" : "");
+            java.util.function.Supplier<Component> text = () -> com.killer560.hub.gui.ColorSwatch.label(label, resolved.getAsInt());
             w.add(SettingsButtonWidget.builder(text.get(), b -> {
                 Minecraft mc = Minecraft.getInstance();
                 com.killer560.hub.compat.McCompat.setScreen(mc, new com.killer560.hub.gui.ColorPickerScreen(
@@ -181,6 +180,16 @@ public abstract class IslandFeatureTab extends BaseTab implements KeyCaptureTab 
                 cfg.set(key, 0);
                 cfg.save();
                 b.setMessage(text.get());
+            }).bounds(x, y[0], width, 18).build());
+            y[0] += 22;
+        }
+
+        /** A button putting color rows back to their normal colors. */
+        public void resetColors(String label, String... keys) {
+            w.add(SettingsButtonWidget.builder(Component.literal(label), b -> {
+                for (String key : keys) cfg.set(key, 0);
+                cfg.save();
+                rebuild.run();
             }).bounds(x, y[0], width, 18).build());
             y[0] += 22;
         }

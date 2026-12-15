@@ -143,6 +143,8 @@ public final class DungeonExtrasConfig {
 
     private BreakerDisplay breakerAuraDisplay = BreakerDisplay.HIGHLIGHT;
     private BreakerStyle breakerAuraStyle = BreakerStyle.OUTLINE;
+    /** Draw each picked block's own shape instead of a full box (Auto Routes' breaker blocks too). */
+    private boolean breakerAuraPrecise = false;
 
     // Shared automation gate (global; lives here because this config is already in ProfileManager.reloadAllConfigs).
 
@@ -231,6 +233,7 @@ public final class DungeonExtrasConfig {
                 cfg.breakerAuraSwapBackIdleTicks = clampInt(o.has("breakerAuraSwapBackIdleTicks") ? o.get("breakerAuraSwapBackIdleTicks").getAsInt() : cfg.breakerAuraSwapBackIdleTicks, 5, 100);
                 cfg.breakerAuraDisplay = enumOr(o, "breakerAuraDisplay", BreakerDisplay.class, cfg.breakerAuraDisplay);
                 cfg.breakerAuraStyle = enumOr(o, "breakerAuraStyle", BreakerStyle.class, cfg.breakerAuraStyle);
+                cfg.breakerAuraPrecise = bool(o, "breakerAuraPrecise", cfg.breakerAuraPrecise);
                 cfg.setBreakerAuraConfigFile(o.has("breakerAuraConfigFile") && o.get("breakerAuraConfigFile").isJsonPrimitive()
                         ? o.get("breakerAuraConfigFile").getAsString() : cfg.breakerAuraConfigFile);
             } catch (Exception e) {
@@ -279,6 +282,7 @@ public final class DungeonExtrasConfig {
             o.addProperty("breakerAuraConfigFile", breakerAuraConfigFile);
             o.addProperty("breakerAuraDisplay", breakerAuraDisplay.name());
             o.addProperty("breakerAuraStyle", breakerAuraStyle.name());
+            o.addProperty("breakerAuraPrecise", breakerAuraPrecise);
             Files.writeString(CONFIG_PATH, GSON.toJson(o), StandardCharsets.UTF_8);
         } catch (Exception ignored) {
         }
@@ -404,6 +408,8 @@ public final class DungeonExtrasConfig {
     public void setBreakerAuraSwapBackIdleTicks(int v) { breakerAuraSwapBackIdleTicks = clampInt(v, 5, 100); }
     public BreakerDisplay getBreakerAuraDisplay() { return breakerAuraDisplay; }
     public void setBreakerAuraDisplay(BreakerDisplay v) { breakerAuraDisplay = v == null ? BreakerDisplay.HIGHLIGHT : v; }
+    public boolean isBreakerAuraPrecise() { return breakerAuraPrecise; }
+    public void setBreakerAuraPrecise(boolean v) { breakerAuraPrecise = v; }
     public BreakerStyle getBreakerAuraStyle() { return breakerAuraStyle; }
     public void setBreakerAuraStyle(BreakerStyle v) { breakerAuraStyle = v == null ? BreakerStyle.OUTLINE : v; }
 

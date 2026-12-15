@@ -392,8 +392,27 @@ def checkNoFingerprint = tasks.register('checkNoFingerprint') {
 	}
 }
 
+// Hypixel lists a NICKED player under a version-1 UUID, so "version() == 4" as a player test misses him.
+// Use util/PlayerKind.isPersonId; a site that truly needs a Mojang account says why after "// v4 only:".
+def checkPersonIds = tasks.register('checkPersonIds') {
+	description = 'Fails on a raw version() == 4 player test.'
+	def src = fileTree('src/main/java') { include '**/*.java'; exclude '**/util/PlayerKind.java' }
+	inputs.files(src)
+	doLast {
+		def bad = []
+		src.each { f ->
+			f.readLines('UTF-8').eachWithIndex { line, i ->
+				if (line =~ /version\(\)\s*[!=]=\s*4\b/ && !line.contains('// v4 only:')) bad << "${f.name}:${i + 1}: ${line.trim()}"
+			}
+		}
+		if (!bad.isEmpty()) {
+			throw new GradleException("checkPersonIds: use PlayerKind.isPersonId (nicks are version 1):\n  " + bad.join('\n  '))
+		}
+	}
+}
+
 jar {
-	dependsOn nettyMatchesMinecraft, checkNoFingerprint
+	dependsOn nettyMatchesMinecraft, checkNoFingerprint, checkPersonIds
 	// The Minecraft version is in the name of all four jars on purpose. With a legit and a cheat jar for each
 	// of two Minecraft versions, two files both called "-legit.jar" is how somebody installs the wrong one -
 	// and .github/workflows/dev-build.yml collects them with a `*-legit.jar` glob, which would silently pick

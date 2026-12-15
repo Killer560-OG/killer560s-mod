@@ -88,7 +88,7 @@ public final class MaxorAggroSphere {
         PLAYERS.clear();
         if (best == null) return;
         for (Player p : mc.level.players()) {
-            if (p == mc.player || p.getUUID().version() == 4 && p.isAlive() && !PartyTracker.isDead(p.getGameProfile().name())) {
+            if (p == mc.player || com.killer560.hub.util.PlayerKind.isPersonId(p.getUUID()) && p.isAlive() && !PartyTracker.isDead(p.getGameProfile().name())) {
                 PLAYERS.add(p);
             }
         }

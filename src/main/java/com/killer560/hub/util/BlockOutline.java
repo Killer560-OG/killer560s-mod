@@ -22,7 +22,8 @@ import java.util.Map;
  */
 public final class BlockOutline {
 
-    private static final int CACHE_MAX = 256;
+    /** Room for a screenful of Breaker Aura picks, or they would be rebuilt every frame. */
+    private static final int CACHE_MAX = 4096;
     private static final Map<BlockPos, BlockOutline> CACHE = new HashMap<>();
 
     private final BlockState state;
@@ -62,6 +63,10 @@ public final class BlockOutline {
             CACHE.put(pos.immutable(), o);
         }
         return o.boxes.length == 0 ? null : o;
+    }
+
+    public AABB[] boxes() {
+        return boxes;
     }
 
     public void drawLines(PoseStack.Pose pose, VertexConsumer buf, float r, float g, float b, float a, float width) {

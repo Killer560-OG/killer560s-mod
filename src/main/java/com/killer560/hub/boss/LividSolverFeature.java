@@ -354,7 +354,7 @@ public final class LividSolverFeature {
         // colors set in the menu, each on its own.
         boolean match = cfg.getColourMode() == LividSolverConfig.ColourMode.MATCH;
         float[] hc = match ? currentLivid.color : WorldRenderUtils.argbToFloats(cfg.getHighlightColour());
-        float[] tc = match ? currentLivid.color : WorldRenderUtils.argbToFloats(cfg.getTracerColour());
+        float[] tc = hc;
         com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver solver = com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.LIVID;
         AABB box = lividEntity.getBoundingBox();
         // The solver's Waypoint Style: an outline, or a see-through full block (SolverEspRender does the drawing).

@@ -1247,7 +1247,7 @@ final class SettingTooltipsData {
         d.put("outline next stop", "Outlines where the silverfish should stop next on the ice path.");
         d.put("silverfish hitbox style", "Draws the silverfish hitbox as an outline, a see-through fill or both.");
         d.put("hide silverfish", "Stops drawing the silverfish itself so only its hitbox shows. Needs Show Silverfish Hitbox; the silverfish is still there.");
-        d.put("tracer to best pad", "Draws a line to the teleport pad you should try next.");
+        d.put("tracer to best pad", "Draws a line to the teleport pad you should try next, in that pad's highlight color.");
 
         // ---- Thorn (F4/M4) ----
         d.put("spirit bear counter", "Shows how many Spirit Bears are left on your HUD.");
@@ -1593,6 +1593,9 @@ final class SettingTooltipsData {
         d.put("current room", "Highlight color over the room you are standing in; alpha 0 turns it off.");
         d.put("sure? reset best time", "Click once more to wipe your best crystal placement time for good.");
         d.put("secret waypoints/precise outline", "ON traces the exact shape of chests, levers and essence skulls; OFF draws a plain box.");
+        d.put("breaker aura/precise outline", "ON traces each picked block's own shape; OFF draws a full box.");
+        d.put("ender nodes/reset colors to default", "Puts the box and path colors back to the normal ones.");
+        d.put("beacon ready alert/reset color to default", "Puts the color back to the normal one.");
         d.put("secret waypoints/through walls", "Draws the waypoints through walls.");
         d.put("secret waypoints/chest color", "Color of the chest waypoints.");
         d.put("secret waypoints/item color", "Color of the item waypoints.");
@@ -1633,7 +1636,7 @@ final class SettingTooltipsData {
         d.put("thrown items", "Also shows the predicted flight of a held Snowball or Egg.");
         d.put("ice spray", "Auto Livid swaps to the Ice Spray Wand in your hotbar and casts it at the real Livid once per 5 second cooldown, when he is within 7 blocks and under your look, then swaps back to your weapon.");
         d.put("kill only as mage", "Auto Livid only does the hitting while you are playing Mage. The walk, swaps, Ragnarock and aim run on any class.");
-        d.put("livid color", "Livid Solver: Match Livid draws the highlight and the tracer in the Livid's own wool color. Custom uses the Highlight Color and Tracer Color you set below.");
+        d.put("livid color", "Livid Solver: Match Livid draws the highlight and the tracer in the Livid's own wool color. Custom uses the Highlight Color you set below for both.");
         d.put("tracer color", "Livid Solver, Custom color mode: the color of the line from you to Livid.");
         d.put("tracer thickness", "How thick the line from you to Livid is drawn, in units from 1 to 10.");
         d.put("party interop/party interop", "Shares and receives dungeon run info with your party; turn off to stop both.");

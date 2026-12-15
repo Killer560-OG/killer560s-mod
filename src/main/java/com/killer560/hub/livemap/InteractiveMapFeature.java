@@ -604,12 +604,12 @@ public final class InteractiveMapFeature {
     }
 
     /** Same rule as {@code teammates.TeammatesFeature.isTeammate} (that class is not mine to import from - it's
-     *  {@code private} there too, so this is a deliberate mirror, not a copy-paste accident): a real (v4-UUID)
+     *  {@code private} there too, so this is a deliberate mirror, not a copy-paste accident): a real
      *  player the party tracker can vouch for. Rejects disguised-mob {@code Player} entities outright (a
-     *  non-v4 UUID), which is exactly what let mobs onto the map before - {@link PartyTracker#teammates()}
+     *  non-person UUID), which is exactly what let mobs onto the map before - {@link PartyTracker#teammates()}
      *  only ever lists real IGNs, so a mob could only get in via the raw {@code level.players()} scan. */
     private static boolean isTeammate(Player player, List<String> party) {
-        if (player.getUUID().version() != 4) {
+        if (!com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())) {
             return false;
         }
         String name = player.getGameProfile().name();

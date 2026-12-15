@@ -1,5 +1,6 @@
 package com.killer560.hub.partyfinder;
 
+import net.minecraft.network.chat.MutableComponent;
 import com.killer560.hub.util.SlotHighlights;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonObject;
@@ -323,7 +324,7 @@ public final class PartyFinderOverlay {
             keys.put("RoleName", role.displayName);
             keys.put("NameColor", nameColor);
             keys.put("Name", name);
-            keys.put("RoleLevel", roleLevel);
+            keys.put("RoleLevel", PartyFinderStatsApi.classLevel(roleLevel, role, stats));
             keys.put("Cata", cata);
             keys.put("Secrets", secrets);
             keys.put("SecretsShort", secretsShort);
@@ -343,10 +344,33 @@ public final class PartyFinderOverlay {
                 } else {
                     suffix += " &8[" + pbCell + "&8]";
                 }
-                yield original.copy().append(literal(suffix));
+                yield withLevel(original, roleLevel, PartyFinderStatsApi.classLevel(roleLevel, role, stats)).append(literal(suffix));
             }
             default -> throw new IllegalStateException("templated style handled above");
         };
+    }
+
+    /** A copy of the line with the last {@code from} in it (the class level) written as {@code to}, each piece keeping its style. */
+    private static MutableComponent withLevel(Component line, String from, String to) {
+        if (from.equals(to)) return line.copy();
+        List<String> texts = new ArrayList<>();
+        List<Style> styles = new ArrayList<>();
+        line.visit((style, text) -> {
+            styles.add(style);
+            texts.add(text);
+            return Optional.empty();
+        }, Style.EMPTY);
+        for (int i = texts.size() - 1; i >= 0; i--) {
+            int at = texts.get(i).lastIndexOf(from);
+            if (at < 0) continue;
+            texts.set(i, texts.get(i).substring(0, at) + to + texts.get(i).substring(at + from.length()));
+            break;
+        }
+        MutableComponent out = Component.empty();
+        for (int i = 0; i < texts.size(); i++) {
+            out.append(Component.literal(texts.get(i)).withStyle(styles.get(i)));
+        }
+        return out;
     }
 
     /** The placeholders a style template may use, in the order the Custom editor offers them. */
@@ -452,7 +476,7 @@ public final class PartyFinderOverlay {
     }
 
     private static PlayerStats previewStats(double level, int secrets, double avg, JsonObject pbMaster) {
-        return new PlayerStats(level, secrets, avg, pbMaster, pbMaster, System.currentTimeMillis());
+        return new PlayerStats(level, secrets, avg, pbMaster, pbMaster, null, System.currentTimeMillis());
     }
 
     private static final List<PreviewPlayer> PREVIEW_PLAYERS = List.of(

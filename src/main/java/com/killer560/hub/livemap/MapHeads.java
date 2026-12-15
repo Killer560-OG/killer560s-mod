@@ -84,7 +84,7 @@ final class MapHeads {
     private static PlayerInfo resolve(ClientPacketListener connection, String name) {
         PlayerInfo direct = connection.getPlayerInfo(name);
         if (direct != null && direct.getProfile() != null && direct.getProfile().id() != null
-                && direct.getProfile().id().version() == 4) {
+                && com.killer560.hub.util.PlayerKind.isPersonId(direct.getProfile().id())) {
             return direct;
         }
         for (PlayerInfo info : connection.getListedOnlinePlayers()) {

@@ -6,7 +6,7 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Watcher Helper (see {@link com.killer560.hub.splittimers.WatcherHelper}): the switch, the speed title, the chat breakdown and the end-of-camp prediction. */
+/** Watcher Helper (see {@link com.killer560.hub.splittimers.WatcherHelper}): the switch, the speed title, the chat breakdown and its party-chat copy. */
 public class WatcherHelperTab extends BaseTab {
 
     public WatcherHelperTab() {

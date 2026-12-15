@@ -115,7 +115,7 @@ public final class ProfileViewerFeature {
 
     /** Hypixel NPCs / tab-list filler entries use non-v4 UUIDs and odd names. */
     private static boolean isRealPlayer(UUID uuid, String name) {
-        return uuid != null && uuid.version() == 4 && ProfileViewerApi.isValidName(name);
+        return uuid != null && uuid.version() == 4 && ProfileViewerApi.isValidName(name); // v4 only: a nick has no profile to look up
     }
 
     public static Target self() {

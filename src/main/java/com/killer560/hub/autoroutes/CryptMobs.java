@@ -54,8 +54,8 @@ public final class CryptMobs {
                 || com.killer560.hub.modules.Modules.installed("mobesp") && com.killer560.hub.mobesp.GhostMobs.hidden(e)) {
             return false;
         }
-        // A real player has a version-4 UUID; Hypixel's NPC-style mobs are version 2.
-        return !(e instanceof Player p) || p.getUUID().version() != 4;
+        // Hypixel's NPC-style mobs are players too, but with no person's id.
+        return !(e instanceof Player p) || !com.killer560.hub.util.PlayerKind.isPersonId(p.getUUID());
     }
 
     /**

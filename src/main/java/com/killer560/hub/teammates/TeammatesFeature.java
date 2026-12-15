@@ -92,9 +92,9 @@ public final class TeammatesFeature {
         targets = found == null ? Map.of() : found;
     }
 
-    /** A real (v4-UUID, i.e. not a Hypixel NPC) player the party tracker lists. */
+    /** A real (not a Hypixel NPC) player the party tracker lists. */
     private static boolean isTeammate(Player player, List<String> party) {
-        if (player.getUUID().version() != 4) return false;
+        if (!com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())) return false;
         String name = player.getGameProfile().name();
         for (String member : party) {
             if (member.equalsIgnoreCase(name)) return true;

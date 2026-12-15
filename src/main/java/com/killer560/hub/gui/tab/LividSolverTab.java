@@ -69,7 +69,7 @@ public class LividSolverTab extends BaseTab {
                 null, contentX, py, contentWidth, 18));
         y = below(widgets, y);
 
-        // The color of the highlight and the tracer: the Livid's own, or the two set here.
+        // The color of the highlight and the tracer: the Livid's own, or the one set here.
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Livid Color", false));
         y += 16;
         widgets.add(SettingsButtonWidget.cycling(colourModeText(cfg), (btn, dir) -> {
@@ -79,7 +79,6 @@ public class LividSolverTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
         if (cfg.getColourMode() == LividSolverConfig.ColourMode.CUSTOM) {
-            int half = (contentWidth - 6) / 2;
             widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Highlight Color", cfg.getHighlightColour()), btn -> {
                         Minecraft client = Minecraft.getInstance();
                         McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Highlight Color",
@@ -87,15 +86,7 @@ public class LividSolverTab extends BaseTab {
                             cfg.setHighlightColour(argb);
                             cfg.save();
                         }));
-                    }).bounds(contentX, y, half, 18).build());
-            widgets.add(SettingsButtonWidget.builder(ColorSwatch.label("Tracer Color", cfg.getTracerColour()), btn -> {
-                        Minecraft client = Minecraft.getInstance();
-                        McCompat.setScreen(client, new ColorPickerScreen(McCompat.screen(client), "Tracer Color",
-                                cfg.getTracerColour(), LividSolverConfig.DEFAULT_CUSTOM_COLOUR, argb -> {
-                            cfg.setTracerColour(argb);
-                            cfg.save();
-                        }));
-                    }).bounds(contentX + half + 6, y, contentWidth - half - 6, 18).build());
+                    }).bounds(contentX, y, contentWidth, 18).build());
             y += 22;
         }
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, thicknessText(cfg),

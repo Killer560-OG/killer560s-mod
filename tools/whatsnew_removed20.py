@@ -9,7 +9,8 @@ DOC = pathlib.Path(__file__).resolve().parent.parent / "docs/REMOVED-FOR-2.0.md"
 
 EXTRA = ["Auto Debuff", "Mining", "Foraging", "Farming", "Garden", "Crystal Hollows", "Dwarven Mines", "Glacite", "Mineshaft",
          "Look Command", "/look", "Drill Fuel", "Powder mining", "Structure Scanner", "Corpse Locator",
-         "Swap To Drill On Pigeon", "Anti Macro Check"]
+         "Swap To Drill On Pigeon", "Anti Macro Check",
+         "Waypoint Routes"]
 
 
 def names():

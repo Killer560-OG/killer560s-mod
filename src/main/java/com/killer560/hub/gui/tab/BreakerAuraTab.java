@@ -196,6 +196,9 @@ public class BreakerAuraTab extends BaseTab implements KeyCaptureTab {
         widgets.add(SettingsButtonWidget.cycleEnum(() -> displayText(cfg), cfg::getBreakerAuraDisplay, cfg::setBreakerAuraDisplay, cfg::save).bounds(contentX, y, col2W, 18).build());
         widgets.add(SettingsButtonWidget.cycleEnum(() -> styleText(cfg), cfg::getBreakerAuraStyle, cfg::setBreakerAuraStyle, cfg::save).bounds(col2bX, y, col2W, 18).build());
         y += 20;
+        widgets.add(onOffButton("Precise Outline", cfg::isBreakerAuraPrecise, cfg::setBreakerAuraPrecise, cfg::save,
+                null, contentX, y, contentWidth, 18));
+        y += 20;
 
         widgets.add(onOffButton("Auto Swap", cfg::isBreakerAuraAutoSwap, cfg::setBreakerAuraAutoSwap, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 18));

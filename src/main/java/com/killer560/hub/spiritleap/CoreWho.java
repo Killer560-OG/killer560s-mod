@@ -103,7 +103,7 @@ public final class CoreWho {
         }
         for (Player p : LeapMenuFeature.currentPartyMembers()) {
             String name = p.getGameProfile().name();
-            if (p.getUUID().version() == 4 && !PartyTracker.isDead(name) && CoreArea.contains(p.position())) {
+            if (com.killer560.hub.util.PlayerKind.isPersonId(p.getUUID()) && !PartyTracker.isDead(name) && CoreArea.contains(p.position())) {
                 now.add(name.toLowerCase(Locale.ROOT));
             }
         }

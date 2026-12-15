@@ -389,7 +389,7 @@ public final class RunSummaryFeature {
         if (client.getConnection() == null) return null;
         for (PlayerInfo info : client.getConnection().getOnlinePlayers()) {
             java.util.UUID id = info.getProfile().id();
-            if (id != null && id.version() == 4 && name.equalsIgnoreCase(info.getProfile().name())) return id.toString();
+            if (id != null && id.version() == 4 && name.equalsIgnoreCase(info.getProfile().name())) return id.toString(); // v4 only: stored to find the account after a rename
         }
         return null;
     }

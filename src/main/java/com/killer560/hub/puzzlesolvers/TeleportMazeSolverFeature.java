@@ -302,27 +302,26 @@ public final class TeleportMazeSolverFeature {
         for (BlockPos pad : padsToDraw(client.player.position())) {
             VoxelShape shape = client.level.getBlockState(pad).getShape(client.level, pad);
             AABB box = shape.isEmpty() ? new AABB(pad) : shape.bounds().move(pad);
-            if (correctPortals.contains(pad)) {
-                if (correctPortals.size() == 1) {
-                    SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, box, 0.33f, 1.0f, 0.33f, 2f);
-                } else {
-                    SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, box, 1.0f, 0.67f, 0.0f, 2f);
-                }
-            } else if (visited.contains(pad)) {
-                SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, box, 1.0f, 0.33f, 0.33f, 2f);
-            } else {
-                SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, box, 1.0f, 1.0f, 1.0f, 2f);
-            }
+            float[] c = padColor(pad);
+            SolverEspRender.renderWaypoint(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, box, c[0], c[1], c[2], 2f);
         }
         BlockPos target = best;
         if (cfg.isShowTracer() && target != null) {
             // Start half a block in front of the camera: a line beginning exactly at the camera collapses to a dot.
             Vec3 start = WorldRenderUtils.tracerOrigin(context);
+            float[] c = padColor(target);
             SolverEspRender.renderLineStrip(com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.TELEPORT_MAZE, context, List.of(start,
-                    new Vec3(target.getX() + 0.5, target.getY() + 0.8, target.getZ() + 0.5)),
-                    ((cfg.getTracerColor() >> 16) & 0xFF) / 255f, ((cfg.getTracerColor() >> 8) & 0xFF) / 255f,
-                    (cfg.getTracerColor() & 0xFF) / 255f, 1f, 3f);
+                    new Vec3(target.getX() + 0.5, target.getY() + 0.8, target.getZ() + 0.5)), c[0], c[1], c[2], 1f, 3f);
         }
+    }
+
+    private static final float[] EXIT = {0.33f, 1.0f, 0.33f}, CANDIDATE = {1.0f, 0.67f, 0.0f},
+            VISITED = {1.0f, 0.33f, 0.33f}, UNKNOWN = {1.0f, 1.0f, 1.0f};
+
+    /** The color a pad is highlighted in; the tracer to it is drawn in the same one. */
+    public static float[] padColor(BlockPos pad) {
+        if (correctPortals.contains(pad)) return correctPortals.size() == 1 ? EXIT : CANDIDATE;
+        return visited.contains(pad) ? VISITED : UNKNOWN;
     }
 
     /**

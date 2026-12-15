@@ -206,7 +206,7 @@ public final class BridgeFeature {
                 return null;
             }
             UUID id = info.getProfile().id();
-            if (id == null || id.version() != 4 || members.contains(id)) {
+            if (id == null || id.version() != 4 || members.contains(id)) { // v4 only: Devonian's hash takes Mojang account ids
                 return null;
             }
             members.add(id);

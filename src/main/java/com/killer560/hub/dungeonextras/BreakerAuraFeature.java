@@ -453,17 +453,19 @@ public final class BreakerAuraFeature {
         // rebuilt the pick cache (docs/LESSONS.md, the inCameraSpace live-list entry). Exactly-sized, once a frame.
         AABB[] boxes = new AABB[count];
         float[] rgba = new float[count * 4];
+        BlockPos[] precise = cfg.isBreakerAuraPrecise() ? new BlockPos[count] : null;
         for (int j = 0; j < count; j++) {
             int v = vis[j];
             boolean inReach = v >= 0;
             boxes[j] = allBoxes[inReach ? v : ~v];
+            if (precise != null) precise[j] = picks.get(inReach ? v : ~v);
             int c = j * 4;
             rgba[c] = 1.0f;
             rgba[c + 1] = inReach ? 0.55f : 0.30f;
             rgba[c + 2] = 0.0f;
             rgba[c + 3] = inReach ? 0.95f : 0.55f;
         }
-        drawPickBoxes(context, boxes, rgba, count, waypoint, style);
+        drawPickBoxes(context, boxes, precise, rgba, count, waypoint, style);
     }
 
     /**
@@ -471,17 +473,50 @@ public final class BreakerAuraFeature {
      * then outline - two flat passes, never interleaved per box (SecretWaypointsRenderer's crash note). A fill alone is
      * stronger than one under an outline, so the block stays readable either way. {@code waypoint} draws through walls.
      * The arrays must be fresh for this frame (see {@link WorldRenderUtils#renderOutlineBoxes}).
+     * {@code precise}: each box's block for Precise Outline, or null for the plain boxes.
      */
     public static void drawPickBoxes(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context,
-                                     AABB[] boxes, float[] rgba, int count, boolean waypoint,
+                                     AABB[] boxes, BlockPos[] precise, float[] rgba, int count, boolean waypoint,
                                      DungeonExtrasConfig.BreakerStyle style) {
         if (style != DungeonExtrasConfig.BreakerStyle.OUTLINE) {
-            WorldRenderUtils.renderFilledBoxes(context, boxes, rgba, count,
-                    style == DungeonExtrasConfig.BreakerStyle.FILL ? 0.45f : 0.30f, waypoint);
+            float alpha = style == DungeonExtrasConfig.BreakerStyle.FILL ? 0.45f : 0.30f;
+            if (precise == null) {
+                WorldRenderUtils.renderFilledBoxes(context, boxes, rgba, count, alpha, waypoint);
+            } else {
+                fillShapes(context, boxes, precise, rgba, count, alpha, waypoint);
+            }
         }
-        if (style != DungeonExtrasConfig.BreakerStyle.FILL) {
+        if (style == DungeonExtrasConfig.BreakerStyle.FILL) {
+            return;
+        }
+        if (precise == null) {
             WorldRenderUtils.renderOutlineBoxes(context, boxes, rgba, count, 2.0f, waypoint);
+            return;
         }
+        com.killer560.hub.compat.McRender.inCameraSpace(context,
+                waypoint ? com.killer560.hub.util.EspTypes.LINES_THRU : com.killer560.hub.util.EspTypes.LINES, (pose, buf) -> {
+                    for (int i = 0; i < count; i++) {
+                        com.killer560.hub.util.BlockOutline.lines(pose, buf, precise[i], boxes[i],
+                                rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3], 2.0f);
+                    }
+                });
+    }
+
+    /** The fill over each block's own shape: one box per part of it, in the block's color. */
+    private static void fillShapes(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context,
+                                   AABB[] boxes, BlockPos[] precise, float[] rgba, int count, float alpha, boolean waypoint) {
+        ClientLevel level = Minecraft.getInstance().level;
+        List<AABB> parts = new ArrayList<>(count);
+        float[] colors = new float[count * 4];
+        for (int i = 0; i < count; i++) {
+            com.killer560.hub.util.BlockOutline shape = com.killer560.hub.util.BlockOutline.of(level, precise[i]);
+            for (AABB part : shape == null ? new AABB[]{boxes[i]} : shape.boxes()) {
+                if (colors.length < (parts.size() + 1) * 4) colors = java.util.Arrays.copyOf(colors, colors.length * 2);
+                System.arraycopy(rgba, i * 4, colors, parts.size() * 4, 4);
+                parts.add(part);
+            }
+        }
+        WorldRenderUtils.renderFilledBoxes(context, parts.toArray(new AABB[0]), colors, parts.size(), alpha, waypoint);
     }
 
     /** Render-thread scratch for the indices that survive the cull (negative = out of reach); reused, not per frame. */

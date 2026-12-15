@@ -19,7 +19,13 @@
      "Auto Livid has a new Ice Spray option (off by default): it casts the Ice Spray Wand at the real Livid once per cooldown and swaps back to your weapon. Ice Spray now reaches its full 7 blocks, in Debuff Only too.",
      "Stream Safe now has All Features or Only Certain Features (with HUD, block and mob group buttons), its hidden boxes stay in place when the camera shakes, and captures keep the normal highlights you would see without cheats.",
      "The Fairy Soul guide line now follows the walking route again after the island map updates, and no longer cuts through walls.",
-     "Item list: dyes, logs, wool, glass panes, skulls and many newer items no longer show as blank paper or Steve heads; each draws its own look."
+     "Item list: dyes, logs, wool, glass panes, skulls and many newer items no longer show as blank paper or Steve heads; each draws its own look.",
+     "Party Finder Overlay now shows class levels past 50 from class XP. Ender Nodes and Beacon Ready Alert color rows show their real color and have a reset button, the Livid and Teleport Maze tracers use the highlight color, and Breaker Aura picks have a new Precise Outline switch (off by default).",
+     {
+      "text": "Waypoint Routes is held until after 2.0 and is no longer in the menu; saved routes are kept.",
+      "removed20": true
+     },
+     "A nicked teammate is now treated as a teammate: Blood Camp, Iced Mobs and crypt clearing no longer take them for a mob, and class colors, leap counts, core tracking and the maps include them."
     ]
    }
   ]
@@ -168,6 +174,10 @@
     "items": [
      "New Trade Total card in Items (off by default): in the player trade window a panel adds up what each side offers, items at their Est. Item Value plus the coins, and shows what you get minus what you give.",
      "New QoL Visuals card in HUDs & Helpers (off by default): Name Tag Range and Armor Stand Range stop drawing name tags and armor stands beyond a distance, plus switches to hide explosion, potion swirl, firework, portal and enchant glyph and splash particles, damage camera tilt, the underwater tint and the dark overlay inside blocks.",
+     "Party Finder Overlay shows class levels past 50, worked out from the class XP.",
+     "Ender Nodes and Beacon Ready Alert color rows show the actual color instead of Auto, with a reset to default button.",
+     "Livid Solver and Teleport Maze Solver tracers now use the highlight color; the separate Tracer Color rows are gone.",
+     "Breaker Aura: new Precise Outline switch (off by default) draws each picked block's own shape.",
      "Every feature card with settings of its own now has a Reset word in its drawer (click, then Sure?) that puts only that feature's settings back to their defaults, and a small accent dot on the card and drawer title while any of them differs from the default.",
      "AP3 and Blink Charge movement predictions now use your live step height, so they stay right while the Autostep Talisman lets you walk up a full block (off while sneaking).",
      "Trajectories has a new Thrown Items switch (off by default) that shows the flight of a held Snowball or Egg like a pearl, and its arc and landing box now follow the menu theme color until you pick one.",

@@ -117,9 +117,18 @@ public final class PartyFinderStatsApi {
     private static final long DISK_SAVE_DELAY_MS = 10_000L;
 
     /** {@code pbNormal}/{@code pbMaster}: {@code {"s": {"floor_7": "4:12"}, "s_plus": {...}, "any": {...}}}, may be
-     *  null. {@code any} is the floor's fastest clear at any score. */
+     *  null. {@code any} is the floor's fastest clear at any score. {@code classXp}: class name in lower case to XP, may be null. */
     public record PlayerStats(double level, int secrets, double averageSecrets, JsonObject pbNormal,
-                              JsonObject pbMaster, long fetchedAtMs) {
+                              JsonObject pbMaster, JsonObject classXp, long fetchedAtMs) {
+    }
+
+    /** The party lore's class level, which Hypixel caps at 50; past that, the level the class XP makes (overflow as Catacombs). */
+    static String classLevel(String lore, DungeonClass role, PlayerStats stats) {
+        if (stats == null || stats.classXp() == null || lore.length() < 2) return lore;
+        JsonElement xp = stats.classXp().get(role.displayName.toLowerCase(Locale.ROOT));
+        if (xp == null) return lore;
+        int shown = Integer.parseInt(lore);
+        return shown < 50 ? lore : String.valueOf(Math.max(shown, LevelTables.catacombsLevel(xp.getAsLong(), true).level()));
     }
 
     enum Tier { HOT, VISIBLE, BACKGROUND }
@@ -469,7 +478,7 @@ public final class PartyFinderStatsApi {
         CompletableFuture<ProfileViewerApi.ProfilesResult> f = ProfileViewerApi.resolve(name).thenCompose(player -> {
             shown.set(player.name() == null || player.name().isEmpty() ? name : player.name());
             LOOKUP_THREADS.add(Thread.currentThread().getName());
-            return ProfileViewerApi.fetchProfiles(player.uuid(), false);
+            return afterPause().thenCompose(ok -> ProfileViewerApi.fetchProfiles(player.uuid(), false));
         });
         f.orTimeout(LOOKUP_TIMEOUT_S, TimeUnit.SECONDS).whenComplete((result, t) -> {
             try {
@@ -494,6 +503,14 @@ public final class PartyFinderStatsApi {
                 directDone(w);
             }
         });
+    }
+
+    /** A 429 may land while a name is still being resolved: its profile request waits out the pause too. */
+    private static CompletableFuture<Void> afterPause() {
+        long pause = Math.max(directPausedUntil, ProfileViewerApi.backendRetryAtMs()) - System.currentTimeMillis();
+        if (pause <= 0) return CompletableFuture.completedFuture(null);
+        return CompletableFuture.runAsync(() -> { }, CompletableFuture.delayedExecutor(pause, TimeUnit.MILLISECONDS))
+                .thenCompose(ok -> afterPause());
     }
 
     /** A 429: the direct path pauses for the source's wait; the name stays wanted. */
@@ -810,7 +827,8 @@ public final class PartyFinderStatsApi {
                             CACHE.put(name, new PlayerStats(s.get("level").getAsDouble(), s.get("secrets").getAsInt(),
                                     s.get("avg").getAsDouble(),
                                     s.get("pbNormal") instanceof JsonObject n ? n : null,
-                                    s.get("pbMaster") instanceof JsonObject m ? m : null, at));
+                                    s.get("pbMaster") instanceof JsonObject m ? m : null,
+                                    s.get("classXp") instanceof JsonObject x ? x : null, at));
                             loaded++;
                         } catch (RuntimeException ignored) {
                             // one bad entry
@@ -859,6 +877,9 @@ public final class PartyFinderStatsApi {
                 if (s.pbMaster() != null) {
                     o.add("pbMaster", s.pbMaster());
                 }
+                if (s.classXp() != null) {
+                    o.add("classXp", s.classXp());
+                }
                 players.add(rows.get(i).getKey(), o);
             }
             JsonObject root = new JsonObject();
@@ -897,7 +918,8 @@ public final class PartyFinderStatsApi {
         JsonObject pb = s.has("pb") && s.get("pb").isJsonObject() ? s.getAsJsonObject("pb") : null;
         return new PlayerStats(level, (int) Math.max(0, Math.min(Integer.MAX_VALUE, secrets)), average,
                 relayPbs(pb == null ? null : pb.getAsJsonObject("normal")),
-                relayPbs(pb == null ? null : pb.getAsJsonObject("master")), now);
+                relayPbs(pb == null ? null : pb.getAsJsonObject("master")),
+                s.get("classXp") instanceof JsonObject x ? x : null, now);
     }
 
     /** {@code {"floor_7": {"splus": ms, "s": ms, "any": ms}}} -> the {@link #personalBests} shape. */
@@ -945,8 +967,10 @@ public final class PartyFinderStatsApi {
         }
         double level = LevelTables.catacombsLevel(chosen.dungeons.catacombsXp(), true).fractional();
         double average = runs > 0 ? (double) secrets / runs : 0.0;
+        JsonObject classXp = new JsonObject();
+        chosen.dungeons.classXp().forEach(classXp::addProperty);
         return new PlayerStats(level, (int) Math.min(Integer.MAX_VALUE, secrets), average,
-                personalBests(chosen.dungeons.normal()), personalBests(chosen.dungeons.master()), now);
+                personalBests(chosen.dungeons.normal()), personalBests(chosen.dungeons.master()), classXp, now);
     }
 
     /** {@code {"s": {"floor_N": "m:ss"}, "s_plus": {...}, "any": {...}}} from Hypixel's millisecond fastest times. */

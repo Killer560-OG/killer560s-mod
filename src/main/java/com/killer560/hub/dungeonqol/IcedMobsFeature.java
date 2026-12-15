@@ -56,8 +56,8 @@ public final class IcedMobsFeature {
     }
 
     private static boolean mob(Entity e) {
-        // Player-model mobs (Livid, minibosses) are not version 4 UUIDs; real players are.
-        return e instanceof LivingEntity && !(e instanceof LocalPlayer) && !(e instanceof Player p && p.getUUID().version() == 4)
+        // Player-model mobs (Livid, minibosses) carry no person's id.
+        return e instanceof LivingEntity && !(e instanceof LocalPlayer) && !(e instanceof Player p && com.killer560.hub.util.PlayerKind.isPersonId(p.getUUID()))
                 && !(e instanceof ArmorStand) && e.isAlive();
     }
 

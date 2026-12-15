@@ -362,11 +362,11 @@ public final class LeapTracker {
         return alive <= 0 ? configured : Math.min(alive, configured);
     }
 
-    /** {@code teammates/TeammatesFeature.isTeammate}: a real (v4-UUID, not a Hypixel NPC) player the party tracker
+    /** {@code teammates/TeammatesFeature.isTeammate}: a real (not a Hypixel NPC) player the party tracker
      *  lists, or one the dungeon tab-list class parse knows; with nothing known at all (p3sim.net) every real player
      *  counts, since in a real dungeon the only other real players are your party. */
     private static boolean isTeammate(Player player, List<String> party) {
-        if (player.getUUID().version() != 4) {
+        if (!com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())) {
             return false;
         }
         String name = player.getGameProfile().name();

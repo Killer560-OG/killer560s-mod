@@ -201,7 +201,7 @@ public final class ClassColors {
         }
         String name = player.getGameProfile().name();
         return name != null && !name.equals(client.player.getGameProfile().name())
-                && player.getUUID().version() == 4
+                && com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())
                 && ClassOverrides.classOf(name, CLASSES.get(name)) != null
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
@@ -220,7 +220,7 @@ public final class ClassColors {
             String name = player.getGameProfile().name();
             // The two cheap tests first: the class lookup goes through the leap-menu picks and the name cache, and the
             // local player and every NPC were paying it each frame only to be skipped.
-            if (name == null || name.equals(selfName) || player.getUUID().version() != 4) {
+            if (name == null || name.equals(selfName) || !com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())) {
                 continue;
             }
             DungeonClass clazz = ClassOverrides.classOf(name, CLASSES.get(name));

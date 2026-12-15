@@ -51,7 +51,6 @@ public final class LividSolverConfig {
     private float tracerThickness = DEFAULT_TRACER_THICKNESS;
     private ColourMode colourMode = ColourMode.MATCH;
     private int highlightColour = DEFAULT_CUSTOM_COLOUR;
-    private int tracerColour = DEFAULT_CUSTOM_COLOUR;
     // Extras, all OFF: Hide Wrong Livids, the Ice Spray title, the party color announcement.
     private boolean hideWrong = false;
     private boolean iceSprayAlert = false;
@@ -133,7 +132,6 @@ public final class LividSolverConfig {
             cfg.tracerThickness = clampThickness(ConfigJson.getFloat(obj, "tracerThickness", DEFAULT_TRACER_THICKNESS));
             cfg.colourMode = ConfigJson.getEnum(obj, "colourMode", ColourMode.class, ColourMode.MATCH);
             cfg.highlightColour = ConfigJson.getInt(obj, "highlightColour", DEFAULT_CUSTOM_COLOUR);
-            cfg.tracerColour = ConfigJson.getInt(obj, "tracerColour", DEFAULT_CUSTOM_COLOUR);
             cfg.hideWrong = ConfigJson.getBool(obj, "hideWrong", false);
             cfg.iceSprayAlert = ConfigJson.getBool(obj, "iceSprayAlert", false);
             cfg.announceColor = ConfigJson.getBool(obj, "announceColor", false);
@@ -159,7 +157,6 @@ public final class LividSolverConfig {
         obj.addProperty("tracerThickness", tracerThickness);
         obj.addProperty("colourMode", colourMode.name());
         obj.addProperty("highlightColour", highlightColour);
-        obj.addProperty("tracerColour", tracerColour);
         obj.addProperty("hideWrong", hideWrong);
         obj.addProperty("iceSprayAlert", iceSprayAlert);
         obj.addProperty("announceColor", announceColor);
@@ -233,14 +230,6 @@ public final class LividSolverConfig {
 
     public void setHighlightColour(int argb) {
         this.highlightColour = argb;
-    }
-
-    public int getTracerColour() {
-        return tracerColour;
-    }
-
-    public void setTracerColour(int argb) {
-        this.tracerColour = argb;
     }
 
     public boolean isHideWrong() {

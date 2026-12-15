@@ -90,8 +90,8 @@ public final class BlockInstaClear {
         var conn = client.getConnection();
         for (AbstractClientPlayer p : client.level.players()) {
             // Dungeon mobs with a player model (Lost Adventurer...) DO get tab entries, with a version 2 UUID (acrun-1204-insta:
-            // the Well's counted as someone standing in its tile, so its neighbor's mobs were taken as made); real players are version 4.
-            if (p != client.player && p.getUUID().version() == 4 && conn != null && conn.getPlayerInfo(p.getUUID()) != null) {
+            // the Well's counted as someone standing in its tile, so its neighbor's mobs were taken as made); see PlayerKind.
+            if (p != client.player && com.killer560.hub.util.PlayerKind.isPersonId(p.getUUID()) && conn != null && conn.getPlayerInfo(p.getUUID()) != null) {
                 mark(p.getX(), p.getZ());
             }
         }

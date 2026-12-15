@@ -5108,7 +5108,7 @@ public final class Ap3Executor {
             UUID id = p.getUUID();
             Vec3 now = p.position();
             Vec3 prev = lastPositions.put(id, now);
-            if (p == player || counted.contains(id) || (id.version() != 4 && !leapCountAnyPlayer)) {
+            if (p == player || counted.contains(id) || (!com.killer560.hub.util.PlayerKind.isPersonId(id) && !leapCountAnyPlayer)) {
                 continue;
             }
             String name = ChatObserver.strip(p.getGameProfile().name());

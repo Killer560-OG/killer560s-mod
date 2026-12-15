@@ -104,8 +104,8 @@ final class CoreEntryTimes {
     private static void recordAll(Minecraft client, long now) {
         record(client.player, now);
         for (Player player : com.killer560.hub.leapmenu.PartyTracker.playersHere()) {
-            if (player.getUUID().version() != 4) {
-                continue; // Hypixel NPCs / display entities are v2 UUIDs - same filter Class Colors uses.
+            if (!com.killer560.hub.util.PlayerKind.isPersonId(player.getUUID())) {
+                continue; // Hypixel NPCs / display entities.
             }
             record(player, now);
         }

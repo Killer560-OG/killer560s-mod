@@ -935,6 +935,8 @@ public final class AutoRoutesRenderer {
             rgba = breakerScratchRgba;
         }
         int count = 0;
+        BlockPos[] precise = com.killer560.hub.dungeonextras.DungeonExtrasConfig.getInstance().isBreakerAuraPrecise()
+                ? new BlockPos[total] : null;
         for (int j = 0; j < total; j++) {
             BlockPos real = breakerReal[j];
             if (waypoint) {
@@ -946,6 +948,7 @@ public final class AutoRoutesRenderer {
             }
             boolean air = client.level.getBlockState(real).isAir();
             boxes[count] = breakerBoxes[j];
+            if (precise != null) precise[count] = real;
             int c = count * 4;
             rgba[c] = 1f;
             rgba[c + 1] = air ? 0.2f : 1f;
@@ -955,7 +958,7 @@ public final class AutoRoutesRenderer {
         }
         noteBreakerDraw(waypoint, style, count);
         if (com.killer560.hub.modules.Modules.installed("dungeonextras")) {
-            com.killer560.hub.dungeonextras.BreakerAuraFeature.drawPickBoxes(ctx, boxes, rgba, count, waypoint, style);
+            com.killer560.hub.dungeonextras.BreakerAuraFeature.drawPickBoxes(ctx, boxes, precise, rgba, count, waypoint, style);
         }
     }
 

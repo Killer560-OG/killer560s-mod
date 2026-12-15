@@ -14,5 +14,6 @@ public class BeaconReadyAlertTab extends IslandFeatureTab {
         r.toggle("Cooldown Timer", "cooldownHud");
         r.slider("Repeat After", "repeat", " min");
         r.autoColor("Color", "color", com.killer560.hub.foraging.BeaconReadyAlert::color);
+        r.resetColors("Reset Color to Default", "color");
     }
 }

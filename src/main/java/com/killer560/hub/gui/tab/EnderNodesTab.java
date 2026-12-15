@@ -27,5 +27,6 @@ public class EnderNodesTab extends IslandFeatureTab {
             r.header("Cheat", true);
             r.toggle("Through Walls", "throughWalls");
         }
+        r.resetColors("Reset Colors to Default", "color", "pathColor");
     }
 }

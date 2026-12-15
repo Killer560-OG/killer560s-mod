@@ -15,9 +15,6 @@ public final class TeleportMazeSolverConfig extends SolverConfigBase {
     private static TeleportMazeSolverConfig instance;
 
     private boolean showTracer = true;
-    /** The tracer's color; the cyan it always drew. */
-    public static final int DEFAULT_TRACER_COLOR = 0xFF55FFFF;
-    private int tracerColor = DEFAULT_TRACER_COLOR;
     /** Draw only the pads of the cell he stands in. */
     private boolean currentCellOnly = false;
     /** Draw only the pad he should take next. */
@@ -39,7 +36,6 @@ public final class TeleportMazeSolverConfig extends SolverConfigBase {
         if (obj != null) {
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.showTracer = ConfigJson.getBool(obj, "showTracer", true);
-            cfg.tracerColor = obj.has("tracerColor") ? (int) obj.get("tracerColor").getAsLong() : DEFAULT_TRACER_COLOR;
             cfg.currentCellOnly = ConfigJson.getBool(obj, "currentCellOnly", false);
             cfg.bestPadOnly = ConfigJson.getBool(obj, "bestPadOnly", false);
         }
@@ -51,15 +47,10 @@ public final class TeleportMazeSolverConfig extends SolverConfigBase {
         JsonObject obj = new JsonObject();
         obj.addProperty("enabled", enabled);
         obj.addProperty("showTracer", showTracer);
-        obj.addProperty("tracerColor", tracerColor);
         obj.addProperty("currentCellOnly", currentCellOnly);
         obj.addProperty("bestPadOnly", bestPadOnly);
         ConfigJson.write(CONFIG_PATH, obj);
     }
-
-    public int getTracerColor() { return tracerColor; }
-
-    public void setTracerColor(int tracerColor) { this.tracerColor = tracerColor; }
 
     public boolean isCurrentCellOnly() { return currentCellOnly; }
 

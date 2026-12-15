@@ -1592,7 +1592,7 @@ public final class BloodCampFeature {
                         .orElse(target.getBoundingBox().getCenter().distanceTo(eye));
         for (Entity e : client.level.getEntities(client.player, new AABB(eye, end).inflate(1.0),
                 x -> x instanceof LivingEntity && !(x instanceof ArmorStand) && x.isAlive()
-                        && !(x instanceof Player && x.getUUID().version() == 4) && !isPlayerSummon(x))) {
+                        && !(x instanceof Player && com.killer560.hub.util.PlayerKind.isPersonId(x.getUUID())) && !isPlayerSummon(x))) {
             if (e == target) {
                 continue;
             }
@@ -2381,7 +2381,7 @@ public final class BloodCampFeature {
             AABB search = new AABB(data.endVector, data.endVector).inflate(TARGET_SEARCH_RADIUS);
             for (Entity candidate : client.level.getEntities(client.player, search,
                     e -> e instanceof LivingEntity && !(e instanceof ArmorStand)
-                            && !(e instanceof Player && e.getUUID().version() == 4) && !isPlayerSummon(e))) {
+                            && !(e instanceof Player && com.killer560.hub.util.PlayerKind.isPersonId(e.getUUID())) && !isPlayerSummon(e))) {
                 LivingEntity living = (LivingEntity) candidate;
                 if (living.hurtTime > 0 || !living.isAlive()) {
                     data.confirmed = true;
@@ -2785,7 +2785,7 @@ public final class BloodCampFeature {
         return entity instanceof LivingEntity && entity.isAlive() && !entity.isRemoved()
                 && !DEAD_IDS.contains(idOrNone(entity))
                 && !(entity instanceof ArmorStand)
-                && !(entity instanceof Player && entity.getUUID().version() == 4)
+                && !(entity instanceof Player && com.killer560.hub.util.PlayerKind.isPersonId(entity.getUUID()))
                 && !isPlayerSummon(entity)
                 && entity != Minecraft.getInstance().player
                 && !excluded(Minecraft.getInstance(), entity);
