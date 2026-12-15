@@ -187,7 +187,7 @@ public final class AutoI4Feature {
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature", client -> tick()));
         // Shots go out at the start of the tick after tick() planned them (a use sent from a frame follows the movement packet: GrimAC Post).
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoI4Feature.fire", client -> {
-            if (!com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
+            if (!com.killer560.hub.macrostop.MacroStop.automationHeld()) {
                 fire();
             }
         }));

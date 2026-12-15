@@ -340,6 +340,10 @@ public final class AutoSecretFeature {
             return false;
         }
         pilot = withPilot;
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+            say(ModChat.bad("Waits while Map Cycler is working."));
+            return false;
+        }
         if (!AutoSecretConfig.allowed()) {
             say(ModChat.bad("Cheat build and Skyblock only."));
             return false;

@@ -255,6 +255,7 @@ public final class TurnFirst {
      * {@code aimPoint} (a point on the block, e.g. {@link BlockHits#surface}'s) and returns false: ask again next tick.
      */
     public boolean readyBlock(LocalPlayer player, BlockGetter level, BlockPos pos, Vec3 aimPoint, double reach) {
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) return false;
         VoxelShape shape = level.getBlockState(pos).getShape(level, pos);
         Vec3 eye = player.getEyePosition();
         Vec3 end = eye.add(look(player).scale(reach));
@@ -304,6 +305,7 @@ public final class TurnFirst {
 
     /** As {@link #readyBlock}, for an entity (or any) box. */
     public boolean readyBox(LocalPlayer player, AABB box, Vec3 aimPoint, double reach) {
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) return false;
         Vec3 eye = player.getEyePosition();
         boolean hits = box.contains(eye) || box.clip(eye, eye.add(look(player).scale(reach))).isPresent();
         java.util.function.BiPredicate<Vec3, Vec3> ray = (a, b) -> box.contains(a) || box.clip(a, b).isPresent();

@@ -273,8 +273,8 @@ public final class AutoPuzzlesFeature {
             quizSolverClearedThisLevel = true;
         }
         AutoWeirdos.observeSolver();
-        if (com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
-            logDispatch("held - the Emergency Cancel Key");
+        if (com.killer560.hub.macrostop.MacroStop.automationHeld()) {
+            logDispatch("held - the Emergency Cancel Key or Map Cycler");
             return;
         }
         if (client.player == null || client.level == null || client.gameMode == null) {

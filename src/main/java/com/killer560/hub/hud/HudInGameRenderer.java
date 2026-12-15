@@ -24,7 +24,7 @@ public final class HudInGameRenderer {
             "ability_cooldowns", "lag_display", "speed_meter",
             "blessings", "room_drill_timer", "melody_lost", "chat_channel", "puzzle_hud", "maxor_crystals", "milestone",
             "advanced_position",
-            "spotify_hud",
+            "spotify_hud", "mapcycler",
             "blink",
             "bottle_full_alert", "runebook_rarity_alert",
             "boss_health",

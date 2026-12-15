@@ -172,6 +172,9 @@ public final class DungeonsAutopilot {
 
     private static void tick(Minecraft client) {
         autoEnable(client);
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+            return;
+        }
         // Hide When Low: only while a part runs in this world; any other answer ends a hide, and the checks below then run.
         boolean live = on && next == null && client.level == level;
         if (HideWhenLow.tick(client, live && phase == Phase.RUSH ? HideWhenLow.Part.RUSH : live && phase == Phase.SECRETS

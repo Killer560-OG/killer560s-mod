@@ -160,6 +160,12 @@ public final class GreenRoomStart {
             return;
         }
         LocalPlayer p = client.player;
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+            if (walking || warping) {
+                end(p, "Map Cycler is working");
+            }
+            return;
+        }
         if (p == null || client.level == null || !armed() || com.killer560.hub.autoclear.ClearHooks.runStarted() || DungeonModel.isInBoss()) {
             end(p, armed() ? "the run started" : "switched off");
             return;

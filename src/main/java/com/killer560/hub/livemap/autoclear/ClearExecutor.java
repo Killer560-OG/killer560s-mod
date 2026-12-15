@@ -1770,6 +1770,12 @@ public final class ClearExecutor {
     }
 
     private static void startQueue(List<ClearNode> path, Runnable complete) {
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+            LOGGER.info("[Path] {} warp(s) not run: Map Cycler is working", path.size());
+            setExternalOwner(false);
+            cancel();
+            return;
+        }
         cachedRun = null;
         lastPressTick = clientTicks;
         if (!holdingAny(AOTV)) {

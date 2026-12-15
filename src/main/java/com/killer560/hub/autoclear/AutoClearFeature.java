@@ -707,6 +707,10 @@ public final class AutoClearFeature {
             say(ModChat.bad("Switch Dungeons Autopilot on first"));
             return;
         }
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) {
+            say(ModChat.bad("Waits while Map Cycler is working"));
+            return;
+        }
         if (!DungeonState.isInDungeon() || DungeonModel.isInBoss()) {
             say(ModChat.bad("Only in a dungeon's clear (not outside one, not in the boss)"));
             return;

@@ -27,6 +27,9 @@ public final class MapCyclerConfig {
     private int maxRooms = 5;
     private int maxRerolls = 20;
     private int keepChance = DEFAULT_KEEP_CHANCE;
+    private boolean showHud = false;
+    private boolean hudGreenOnly = false;
+    private boolean autoEnable = false;
 
     private MapCyclerConfig() {
     }
@@ -45,6 +48,9 @@ public final class MapCyclerConfig {
             cfg.maxRooms = clamp(ConfigJson.getInt(obj, "maxRooms", 5), MIN_ROOMS, MAX_ROOMS);
             cfg.maxRerolls = NoLimit.of(ConfigJson.getInt(obj, "maxRerolls", 20), MAX_REROLLS_CAP);
             cfg.keepChance = clamp(ConfigJson.getInt(obj, "keepChance", DEFAULT_KEEP_CHANCE), MIN_KEEP_CHANCE, MAX_KEEP_CHANCE);
+            cfg.showHud = ConfigJson.getBool(obj, "showHud", false);
+            cfg.hudGreenOnly = ConfigJson.getBool(obj, "hudGreenOnly", false);
+            cfg.autoEnable = ConfigJson.getBool(obj, "autoEnable", false);
         }
         instance = cfg;
     }
@@ -55,6 +61,9 @@ public final class MapCyclerConfig {
         obj.addProperty("maxRooms", maxRooms);
         obj.addProperty("maxRerolls", maxRerolls);
         obj.addProperty("keepChance", keepChance);
+        obj.addProperty("showHud", showHud);
+        obj.addProperty("hudGreenOnly", hudGreenOnly);
+        obj.addProperty("autoEnable", autoEnable);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -90,6 +99,30 @@ public final class MapCyclerConfig {
             enabled = false;
             save();
         }
+    }
+
+    public boolean isShowHud() {
+        return showHud;
+    }
+
+    public void setShowHud(boolean value) {
+        showHud = value;
+    }
+
+    public boolean isHudGreenOnly() {
+        return hudGreenOnly;
+    }
+
+    public void setHudGreenOnly(boolean value) {
+        hudGreenOnly = value;
+    }
+
+    public boolean isAutoEnable() {
+        return autoEnable;
+    }
+
+    public void setAutoEnable(boolean value) {
+        autoEnable = value;
     }
 
     public int getMaxRooms() {

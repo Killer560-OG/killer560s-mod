@@ -140,7 +140,8 @@ public final class EnderPearlHopper {
     public static boolean hop(Vec3 target, Runnable onDone) {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        if (player == null || busy || hotbarSlot() < 0) return false;
+        if (player == null || busy || hotbarSlot() < 0
+                || com.killer560.hub.macrostop.MacroStop.movementHeld()) return false;
         Result result = solve(player.getEyePosition(), target);
         if (result == null) return false;
         busy = true;

@@ -127,6 +127,29 @@ public final class MacroStop {
     /** True while the Emergency Cancel Key's hold is on: automation acting by itself must not act. */
     public static boolean emergencyHeld() { return emergencyHold; }
 
+    private static BooleanSupplier movementHold = () -> false;
+
+    /** A feature that holds off all automated movement, turning and warping while it works (Map Cycler). */
+    public static void setMovementHold(BooleanSupplier held) { movementHold = held; }
+
+    /** True while such a feature works: automation must not start moving him. His own input is never held. */
+    public static boolean movementHeld() { return movementHold.getAsBoolean(); }
+
+    /** {@link #emergencyHeld} or {@link #movementHeld}: what automation that moves or turns him asks. */
+    public static boolean automationHeld() { return emergencyHold || movementHeld(); }
+
+    /** Stops every running macro that moves him, but {@code except}. */
+    public static void stopMovement(String why, String except) {
+        ON_EMERGENCY.forEach(Runnable::run); // automation with no macro of its own (puzzles, extra warps) lets go too
+        for (Macro m : MACROS) {
+            if (m.kind() != Kind.CLICK && !m.name().equals(except) && running(m)) {
+                lastStop = m.name() + ": " + why;
+                stops++;
+                m.stop().accept(why);
+            }
+        }
+    }
+
     /** Emergency Cancel Key presses that started a hold (testkit). */
     public static int emergencies() { return emergencies; }
 

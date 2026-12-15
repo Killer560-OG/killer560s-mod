@@ -79,6 +79,7 @@ public final class MimicKiller {
 
     /** From {@link AwaitEvents}: we just clicked a trapped chest. */
     static void onTrappedChestClicked(Minecraft client, BlockPos chest) {
+        if (com.killer560.hub.macrostop.MacroStop.movementHeld()) return;
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
         AutoRoutesConfig.KillMimic m = cfg.getKillMimic();
         LocalPlayer player = client.player;

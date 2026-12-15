@@ -7,7 +7,8 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one."
+     "The How Lucky Are You buttons and the Chocolate Factory rows that had no hover text now have one.",
+     "Map Cycler has a movable Rooms HUD (rooms to Blood and the chance they are within your limit), an Auto Enable On Entering A Run switch, and nothing else moves, turns or warps you while it is working."
     ]
    }
   ]

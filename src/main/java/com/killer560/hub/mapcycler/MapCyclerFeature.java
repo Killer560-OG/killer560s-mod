@@ -3,6 +3,7 @@ package com.killer560.hub.mapcycler;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.creationcooldown.CreationCooldownFeature;
 import com.killer560.hub.doorkeys.DungeonKeys;
+import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.instaclearwarning.InstaClearWarningFeature;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.dungeon.DungeonModel;
@@ -49,6 +50,9 @@ import java.util.regex.Pattern;
  * instance (the name in its "entered" line): anyone else gets "Only the instance creator can re-queue!". It acts only in
  * the Entrance room before the run starts ("it should only work in the green room while the run hasnt started yet"):
  * Mort's run-start line stops it for that dungeon, quietly. Evidence: killer560s-mod-logs/roomcycle-1118.md.
+ *
+ * <p>While it works nothing else may move, turn or warp him ({@code MacroStop.movementHeld}). The Rooms HUD
+ * ({@link MapCyclerHud}) reads the same bounds with the cycler off.
  */
 public final class MapCyclerFeature {
 
@@ -100,6 +104,12 @@ public final class MapCyclerFeature {
     private static long backoffUntilMs;
     private static long awayMs;
     private static String floor;
+    /** The map generation {@link #bounds} were measured for. */
+    private static int boundsGen = -1;
+    /** The world the cycler last ran or was switched in: Auto Enable never starts it there again. */
+    private static Object handledLevel;
+    /** Whether the Rooms HUD has something to show this tick. */
+    static boolean hudVisible;
     /** Testkit: the last command sent, how many went, and the last line said. */
     static String lastCommand;
     static int sent;
@@ -115,6 +125,9 @@ public final class MapCyclerFeature {
     public static void register() {
         MapCyclerConfig.getInstance();
         ChatObserver.subscribe(m -> onChat(ChatObserver.strip(m)));
+        HudElementRegistry.register(new MapCyclerHud());
+        // A run already going and left for a new one (stale) stays held; a fresh run's start releases at once.
+        MacroStop.setMovementHold(() -> running && (stale || !runBegun));
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("MapCyclerFeature", MapCyclerFeature::tick));
         MacroStop.register(FEATURE, MacroStop.Kind.EMERGENCY, () -> running, why -> stop("Stopped (you pressed " + why + ")."));
         ClientCommandRegistrationCallback.EVENT.register((d, a) -> d.register(ClientCommands.literal("roomcycle")
@@ -135,6 +148,7 @@ public final class MapCyclerFeature {
 
     /** The switch: ON is cycling (it turns itself OFF when it finds a map), saved at once. */
     public static void setRunning(boolean on) {
+        handledLevel = Minecraft.getInstance().level;
         MapCyclerConfig cfg = MapCyclerConfig.getInstance();
         cfg.setEnabled(on);
         cfg.save();
@@ -155,6 +169,8 @@ public final class MapCyclerFeature {
         awayMs = 0;
         lastLayout = null;
         runGen = -1;
+        handledLevel = Minecraft.getInstance().level;
+        MacroStop.stopMovement("Map Cycler's toggle", FEATURE);
         judgedFromMs = System.currentTimeMillis();
         LOGGER.info("[MapCycler] started: max {} room(s) before Blood, unsure -> {}", MapCyclerConfig.getInstance().getMaxRooms(),
                 "re-roll");
@@ -168,6 +184,7 @@ public final class MapCyclerFeature {
             return;
         }
         running = false;
+        handledLevel = Minecraft.getInstance().level;
         MapCyclerConfig.getInstance().finish();
         LOGGER.info("[MapCycler] stopped after {} re-roll(s): {}", rerolls, why);
         if (why != null) {
@@ -233,7 +250,13 @@ public final class MapCyclerFeature {
             seenGen = gen;
             genAtMs = now;
         }
-        if (!running || client.player == null) {
+        if (client.player == null) {
+            hudVisible = false;
+            return;
+        }
+        autoEnable(client, cfg);
+        hud(client, cfg, gen);
+        if (!running) {
             return;
         }
         if (McCompat.screen(client) instanceof AbstractContainerScreen<?> screen && undersized(screen)) {
@@ -289,10 +312,46 @@ public final class MapCyclerFeature {
             stop(null);
             return;
         }
-        if (!(entranceForTest != null ? entranceForTest : CreationCooldownFeature.inEntrance())) {
+        if (!entrance()) {
             return;
         }
-        // Recounted only when the layout object changes (the map learned something, or he moved rooms): 36 slots.
+        measure(cfg);
+        decide(cfg, now);
+    }
+
+    /** Turns itself on once in each new dungeon run he enters, before the run starts. */
+    private static void autoEnable(Minecraft client, MapCyclerConfig cfg) {
+        if (running || !cfg.isAutoEnable() || client.level == null || client.level == handledLevel
+                || !DungeonState.isInDungeon() || DungeonState.isRoomSim() || DungeonState.isBossPhaseActive()
+                || runBegun || ScoreCalculatorFeature.secondsElapsed() > 0 || MacroStop.emergencyHeld() || !entrance()) {
+            return;
+        }
+        LOGGER.info("[MapCycler] Auto Enable On Entering A Run: switching on");
+        setRunning(true);
+    }
+
+    /** The Rooms HUD's gate, and its measuring while the cycler is off. */
+    private static void hud(Minecraft client, MapCyclerConfig cfg, int gen) {
+        hudVisible = cfg.isShowHud() && DungeonState.isInDungeon() && !DungeonState.isBossPhaseActive()
+                && (!cfg.isHudGreenOnly() || !runBegun && entrance());
+        if (hudVisible && !running) {
+            if (gen != boundsGen) {
+                floor = DungeonState.getFloor();
+                lastLayout = null;
+                bounds = new int[]{0, RushBounds.NO_MAX};
+                boundsGen = gen;
+            }
+            floor = floor == null ? DungeonState.getFloor() : floor;
+            measure(cfg);
+        }
+    }
+
+    private static boolean entrance() {
+        return entranceForTest != null ? entranceForTest : CreationCooldownFeature.inEntrance();
+    }
+
+    /** Recounted only when the layout object changes (the map learned something, or he moved rooms): 36 slots. */
+    private static void measure(MapCyclerConfig cfg) {
         DungeonLayout layout = DungeonLayout.current();
         if (layout != null && layout != lastLayout || boundsForTest != null) {
             lastLayout = layout;
@@ -304,10 +363,18 @@ public final class MapCyclerFeature {
             }
             bounds = b;
         }
-        decide(cfg, now);
+    }
+
+    /** {least, most ({@link RushBounds#NO_MAX}: unknown), percent within Max Rooms (100 and 0 proven, -1 none)}. */
+    static int[] hudState() {
+        MapCyclerConfig cfg = MapCyclerConfig.getInstance();
+        int n = cfg.getMaxRooms();
+        int pct = bounds[1] <= n ? 100 : bounds[0] > n ? 0 : chance(cfg);
+        return new int[]{bounds[0], bounds[1], pct};
     }
 
     private static void newRun(int gen, long startMs) {
+        boundsGen = gen;
         runGen = gen;
         runStartMs = startMs;
         judgedFromMs = System.currentTimeMillis();
@@ -369,6 +436,7 @@ public final class MapCyclerFeature {
 
     private static void found(String what, int rooms, String tail) {
         running = false;
+        handledLevel = Minecraft.getInstance().level;
         MapCyclerConfig.getInstance().finish();
         LOGGER.info("[MapCycler] {}{}{} after {} re-roll(s)", what, rooms, tail, rerolls);
         say(ModChat.good(what), ModChat.value(String.valueOf(rooms)), ModChat.text(tail));

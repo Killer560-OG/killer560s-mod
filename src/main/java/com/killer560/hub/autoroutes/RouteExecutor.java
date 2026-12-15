@@ -1027,10 +1027,10 @@ public final class RouteExecutor {
         justFinished = false;
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        if (com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
+        if (com.killer560.hub.macrostop.MacroStop.automationHeld()) {
             if (!emergencyRefusalLogged) { // asked every tick he stands in a node: once per hold
                 emergencyRefusalLogged = true;
-                LOGGER.info("[AutoRoutes] start refused: the Emergency Cancel Key hold is on");
+                LOGGER.info("[AutoRoutes] start refused: automation is held (Emergency Cancel Key or Map Cycler)");
             }
             return false;
         }

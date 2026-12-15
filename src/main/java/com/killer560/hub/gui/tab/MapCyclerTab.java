@@ -28,7 +28,7 @@ public class MapCyclerTab extends BaseTab {
 
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, NAME);
+        return switchRows(built, NAME, "Rooms HUD", "Auto Enable On Entering A Run");
     }
 
     @Override
@@ -38,18 +38,30 @@ public class MapCyclerTab extends BaseTab {
             return w;
         }
         MapCyclerConfig cfg = MapCyclerConfig.getInstance();
-        if (masterClosed(w, NAME, cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild, contentX, contentY, contentWidth)) {
-            return w;
-        }
+        boolean closed = masterClosed(w, NAME, cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild, contentX, contentY, contentWidth);
+        // The HUD and Auto Enable work with the cycler off, so their rows are always there.
         int y = contentY + 26;
-        w.add(valueSlider(contentX, y, contentWidth, "Max Rooms Before Blood", " rooms", MapCyclerConfig.MIN_ROOMS,
-                MapCyclerConfig.MAX_ROOMS, 1, 0, cfg::getMaxRooms, v -> cfg.setMaxRooms((int) Math.round(v)), cfg::save));
+        if (!closed || cfg.isShowHud() || cfg.isAutoEnable()) {
+            w.add(valueSlider(contentX, y, contentWidth, "Max Rooms Before Blood", " rooms", MapCyclerConfig.MIN_ROOMS,
+                    MapCyclerConfig.MAX_ROOMS, 1, 0, cfg::getMaxRooms, v -> cfg.setMaxRooms((int) Math.round(v)), cfg::save));
+            y += 22;
+            w.add(valueSlider(contentX, y, contentWidth, "Keep Chance (F7)", "%", MapCyclerConfig.MIN_KEEP_CHANCE,
+                    MapCyclerConfig.MAX_KEEP_CHANCE, 1, 0, cfg::getKeepChance, v -> cfg.setKeepChance((int) Math.round(v)), cfg::save));
+            y += 22;
+            w.add(limitSlider(contentX, y, contentWidth, "Max Re-rolls", MapCyclerConfig.MAX_REROLLS_CAP,
+                    cfg::getMaxRerolls, cfg::setMaxRerolls, cfg::save));
+            y += 22;
+        }
+        w.add(onOffButton("Auto Enable On Entering A Run", cfg::isAutoEnable, cfg::setAutoEnable, cfg::save, requestRebuild,
+                contentX, y, contentWidth, 20));
         y += 22;
-        w.add(valueSlider(contentX, y, contentWidth, "Keep Chance (F7)", "%", MapCyclerConfig.MIN_KEEP_CHANCE,
-                MapCyclerConfig.MAX_KEEP_CHANCE, 1, 0, cfg::getKeepChance, v -> cfg.setKeepChance((int) Math.round(v)), cfg::save));
+        w.add(onOffButton("Rooms HUD", cfg::isShowHud, cfg::setShowHud, cfg::save, requestRebuild, contentX, y, contentWidth, 20));
         y += 22;
-        w.add(limitSlider(contentX, y, contentWidth, "Max Re-rolls", MapCyclerConfig.MAX_REROLLS_CAP,
-                cfg::getMaxRerolls, cfg::setMaxRerolls, cfg::save));
+        if (cfg.isShowHud() || isSearchScan()) {
+            w.add(onOffButton("Only In Green Room", cfg::isHudGreenOnly, cfg::setHudGreenOnly, cfg::save, requestRebuild,
+                    contentX, y, contentWidth, 20));
+            y += 22;
+        }
         return w;
     }
 }

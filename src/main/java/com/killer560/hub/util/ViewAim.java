@@ -111,7 +111,7 @@ public final class ViewAim {
             return;
         }
         // The Emergency Cancel Key holds everything automatic (MacroStop); ActionGate already holds the clicks.
-        if (com.killer560.hub.macrostop.MacroStop.emergencyHeld()) {
+        if (com.killer560.hub.macrostop.MacroStop.automationHeld()) {
             release(owner);
             return;
         }
