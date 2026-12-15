@@ -83,7 +83,8 @@ public final class AutoRoutesFeature {
                 why -> MimicKiller.cancel(net.minecraft.client.Minecraft.getInstance(), "the Emergency Cancel Key"));
         // A boom's settle waits out the measured round trip (RouteExecutor.boomSettleTicks).
         com.killer560.hub.util.PingTracker.register();
-        com.killer560.hub.util.PingTracker.addDemand(() -> AutoRoutesConfig.getInstance().isEnabled());
+        com.killer560.hub.util.PingTracker.addDemand(() -> AutoRoutesConfig.getInstance().isEnabled()
+                || com.killer560.hub.autotrap.AutoTrap.isEnabled());
         // START, not END (docs/AP3.md): a node's held-item / use / break packets go out ahead of this tick's input and movement packets.
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoRoutesFeature.tick", AutoRoutesFeature::tick));
         // Breaker Block Display "Waypoint" draws through walls; the pipelines must exist before the first frame.
@@ -626,6 +627,10 @@ public final class AutoRoutesFeature {
      * ({@code ClearExecutor.etherPath}) instead of the map's generic room spot. @return true when consumed (the caller skips its own pathing).
      */
     public static boolean onMapRoomClicked(DungeonLayout layout, int room) {
+        // A trap's one way in is Auto Trap's warp onto its start node: the map's own spot is outside the door.
+        if (layout != null && room >= 0 && room != layout.currentRoom() && trapPlays(layout.name(room))) {
+            return warpToStartNode(layout, room);
+        }
         if (layout == null || room < 0 || room != layout.currentRoom()) {
             LOGGER.info("[AutoRoutes] Map click on room {}: not the room you are in (current {}) - map handles it", room,
                     layout == null ? -1 : layout.currentRoom());
@@ -686,7 +691,7 @@ public final class AutoRoutesFeature {
     public static boolean walkOntoTrapStart(DungeonLayout layout, int room) {
         LocalPlayer player = Minecraft.getInstance().player;
         RoomRoute rr = roomRoute(layout, room);
-        if (player == null || rr == null || RouteExecutor.isRunning() || !AutoRoutesConfig.getInstance().isEnabled()
+        if (player == null || rr == null || RouteExecutor.isRunning() || !roomPlays(rr.frame().roomName())
                 || !com.killer560.hub.autotrap.AutoTrap.isTrapRoom(rr.frame().roomName()) || !player.onGround()) {
             return false;
         }
@@ -705,9 +710,9 @@ public final class AutoRoutesFeature {
         // Asking to be taken to the start node is as deliberate as /ar start: an earlier stop must not make the route refuse to arm.
         RouteExecutor.clearStoppedByUser();
         AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
-        if (!cfg.isEnabled() || layout == null || room < 0) {
-            LOGGER.info("[AutoRoutes] Start-node warp to room {} not taken: enabled={} layout null={}", room,
-                    cfg.isEnabled(), layout == null);
+        if (layout == null || room < 0 || !roomPlays(layout.name(room))) {
+            LOGGER.info("[AutoRoutes] Start-node warp to room {} not taken: enabled={} autoTrap={} layout null={}", room,
+                    cfg.isEnabled(), com.killer560.hub.autotrap.AutoTrap.isEnabled(), layout == null);
             return false;
         }
         String name = layout.name(room);
@@ -955,7 +960,7 @@ public final class AutoRoutesFeature {
      * arm, so that is cleared here as {@code onMapRoomClicked} does.
      */
     public static void cancelForInteractiveMap(String why) {
-        if (!AutoRoutesConfig.getInstance().isEnabled()) {
+        if (!plays(AutoRoutesConfig.getInstance())) {
             return;
         }
         LOGGER.info("[AutoRoutes] Interactive Map press ({}): stopping route={}, clearing stoppedByUser={} justFinished={},"
@@ -1053,6 +1058,23 @@ public final class AutoRoutesFeature {
         }
     }
 
+    /** Auto Trap is on and plays {@code room}, a trap room: with Auto Routes off too. */
+    static boolean trapPlays(String room) {
+        return com.killer560.hub.autotrap.AutoTrap.isEnabled() && com.killer560.hub.autotrap.AutoTrap.isTrapRoom(room);
+    }
+
+    /** Routes play in {@code room}: Auto Routes is on, or Auto Trap plays it. */
+    public static boolean roomPlays(String room) {
+        return AutoRoutesConfig.getInstance().isEnabled() || trapPlays(room);
+    }
+
+    /** The tick and render run: Auto Routes is on, or Auto Trap has a trap room in hand (he is in one, its route runs, or the map warps him onto its start). */
+    private static boolean plays(AutoRoutesConfig cfg) {
+        return cfg.isEnabled() || com.killer560.hub.autotrap.AutoTrap.isEnabled()
+                && (com.killer560.hub.autotrap.AutoTrap.inTrapRoom() != null || startTrip != null
+                || com.killer560.hub.autotrap.AutoTrap.isTrapRoom(RouteExecutor.runningRoom()));
+    }
+
     /** True while nodes must not render (Interactive Map open). */
     static boolean isRenderHidden() {
         return hidden;
@@ -1085,7 +1107,7 @@ public final class AutoRoutesFeature {
             lastMapGeneration = mapGeneration;
             resetForRun();
         }
-        if (!cfg.isEnabled()) {
+        if (!plays(cfg)) {
             gate("Auto Routes is off");
             if (RouteExecutor.isRunning() || RouteRecorder.isRecording() || editMode) {
                 resetForWorld("Auto Routes turned off");
@@ -1173,6 +1195,11 @@ public final class AutoRoutesFeature {
 
         boolean inClear = DungeonState.isInDungeon() && !DungeonModel.isInBoss();
         RouteCoords.Frame frame = inClear ? RouteCoords.Frame.current() : null;
+        if (frame != null && !roomPlays(frame.roomName()) && !RouteExecutor.isRunning()) {
+            gate("Auto Routes is off (Auto Trap plays only trap rooms)");
+            lastRoom = null;
+            return;
+        }
         if (frame == null) {
             gate(inClear ? "room not identified (no Frame from the live map)"
                     : notInClearGate(DungeonState.isInDungeon(), DungeonModel.isInBoss()));
@@ -1559,7 +1586,7 @@ public final class AutoRoutesFeature {
         }
         try {
             AutoRoutesConfig cfg = AutoRoutesConfig.getInstance();
-            if (!cfg.isEnabled()) {
+            if (!plays(cfg)) {
                 return;
             }
             RouteExecutor.tickFrame();
@@ -1567,7 +1594,7 @@ public final class AutoRoutesFeature {
                 return;
             }
             RouteCoords.Frame frame = RouteRecorder.isRecording() ? RouteRecorder.recordingFrame() : RouteCoords.Frame.current();
-            if (frame == null) {
+            if (frame == null || !roomPlays(frame.roomName())) {
                 return;
             }
             Route route = RouteRecorder.isRecording() ? RouteRecorder.recordingRoute()

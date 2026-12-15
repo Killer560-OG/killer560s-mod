@@ -167,11 +167,11 @@ public final class AutoTrap {
     }
 
     /**
-     * What Auto Trap hands Auto Routes for this room: his capture, else the bundled route only while he has no Auto Routes route of his own there.
+     * What Auto Trap hands Auto Routes for this room: his capture, else the bundled route only while he has no Auto Routes route of his own there (or Auto Routes is off).
      */
     static Route overlayFor(String room) {
         Entry e = entry(room, modeNow(room));
-        if (e == null || "bundled".equals(e.source()) && RouteStore.getInstance().ownRoute(room) != null) {
+        if (e == null || "bundled".equals(e.source()) && ownPlays(room)) {
             return null;
         }
         return e.route();
@@ -184,7 +184,7 @@ public final class AutoTrap {
         if (e == null || p == null) {
             return null;
         }
-        Route own = "bundled".equals(e.source()) ? RouteStore.getInstance().ownRoute(room) : null;
+        Route own = "bundled".equals(e.source()) && ownPlays(room) ? RouteStore.getInstance().ownRoute(room) : null;
         for (RouteNode n : (own != null ? own : e.route()).nodes()) {
             if (n.type() == RouteNode.Type.USE_ITEM && n.item != null
                     && com.killer560.hub.autoroutes.ItemIdentity.findHotbarSlot(p, n.item) < 0) {
@@ -192,6 +192,12 @@ public final class AutoTrap {
             }
         }
         return null;
+    }
+
+    /** His own Auto Routes route for the room plays instead of a bundled one: only while Auto Routes is on. */
+    private static boolean ownPlays(String room) {
+        return com.killer560.hub.autoroutes.AutoRoutesConfig.getInstance().isEnabled()
+                && RouteStore.getInstance().ownRoute(room) != null;
     }
 
     public static boolean hasRoute(String room, Mode mode) {

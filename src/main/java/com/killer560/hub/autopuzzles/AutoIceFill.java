@@ -247,16 +247,20 @@ final class AutoIceFill {
         double floor = com.killer560.hub.livemap.DungeonLayout.simYOffset();
         // Back after a stop between sections (holdAfterSection): straight onto the next section's first tile, not over
         // the finished ones' packed ice again.
+        int resume = lastIndex < 0 ? resumeSection(client) : -1;
         if (cfg.isEtherwarpReposition() && (player.getY() < 69.5 + floor || player.getY() > 72.5 + floor
-                || lastIndex < 0 && resumeSection(client) > 0)) {
+                || resume > 0 && !onPoint(player, path.get(sectionStart[resume])))) {
             if (AutoPuzzleUtil.isMoving(player)) {
                 note("reposmoving", "off the ice band at y {} - waiting for him to stop moving before a reposition",
                         player.getY());
                 return;
             }
-            for (Vec3 vec : path) {
-                BlockPos below = BlockPos.containing(vec).below();
-                if (client.level.getBlockState(below).is(Blocks.ICE)) {
+            for (int i = 0; i < path.size(); i++) {
+                BlockPos below = BlockPos.containing(path.get(i)).below();
+                int s = sectionOf[i];
+                // An upper sheet's first tile stays plain ice once walked: it is the way on only while the sheet is unwalked.
+                boolean walkedEntry = below.equals(entryTile(s)) && freshTiles(client, s) != fillCount(s);
+                if (!walkedEntry && client.level.getBlockState(below).is(Blocks.ICE)) {
                     note("repos" + below, "off the ice band at y {} (band {}..{}) - etherwarp reposition onto {}",
                             player.getY(), 69.5 + floor, 72.5 + floor, below);
                     boolean started = REPOSITION.start(client, below, false, true, true);
@@ -305,6 +309,10 @@ final class AutoIceFill {
             lastIndex = -1;
             return;
         }
+        if (index != lastStood) {
+            standTick = client.level.getGameTime();
+            standLag = com.killer560.hub.util.ServerLag.mark();
+        }
         lastStood = index;
         if (lastIndex == -1 || index > lastIndex) {
             lastIndex = index;
@@ -327,7 +335,7 @@ final class AutoIceFill {
             // The landing is the server position packet that sets the gate's 1-tick teleport settle; one arriving after the hop's
             // 3-tick waiver ran out would deny the next hop and cost ~3 ticks.
             com.killer560.hub.util.ActionGate.expectSelfTeleport(com.killer560.hub.util.ActionGate.Actor.PUZZLE_WORLD, 2);
-            if (!chainsHops(index)) {
+            if (!chainsHops(client, index)) {
                 note("landing" + lastIndex, "waiting: hop to point {} not landed yet (standing on point {})",
                         lastIndex, index);
                 return;
@@ -340,7 +348,8 @@ final class AutoIceFill {
             return;
         }
         // Each section's first tile is waited for, adaptive or not: it turns packed ice when the server has him on it, and the
-        // hop goes that tick. Asked to stop between sections, it stops only on a finished section's last registered tile.
+        // hop goes that tick; Hypixel never turns the first tile of the upper sheets, so a few ticks after landing it goes anyway.
+        // Asked to stop between sections, it stops only on a finished section's last registered tile.
         if (holdAfterSection && endsSection(lastIndex)) {
             int done = sectionOf[lastIndex];
             if (freshTiles(client, done) == 0 && heldAfter == 0) {
@@ -354,7 +363,9 @@ final class AutoIceFill {
             return;
         }
         int section = sectionStartOf(lastIndex);
-        if (section >= 0 && client.level.getBlockState(BlockPos.containing(path.get(lastIndex)).below())
+        boolean settled = section > 0 && index == lastIndex && client.level.getGameTime() - standTick
+                >= SETTLE_TICKS + com.killer560.hub.util.ServerLag.ticksSince(standLag);
+        if (section >= 0 && !settled && client.level.getBlockState(BlockPos.containing(path.get(lastIndex)).below())
                 .is(Blocks.ICE)) {
             ticks = Math.min(ticks + 1, Integer.MAX_VALUE - 1);
             note("first" + lastIndex, "section {}: waiting for its first tile (point {}) to register before hopping on",
@@ -367,7 +378,7 @@ final class AutoIceFill {
             // Adaptive: no fixed delay, the next hop goes once the server has taken the tile he stands on (plain ice turns packed),
             // so lag cannot make it fail. Start and stair points are not ice and go at once.
             Vec3 here = path.get(lastIndex);
-            if (client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
+            if (!settled && client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
                 note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", lastIndex);
                 return;
             }
@@ -410,6 +421,11 @@ final class AutoIceFill {
         }
     }
 
+    /** Ticks (plus any server stall) on an upper sheet's first tile, which may stay plain ice, before the next hop goes. */
+    private static final int SETTLE_TICKS = 6;
+    private static long standTick = 0L;
+    private static long standLag = 0L;
+
     /** Hops sent ahead of the last landing at most, while {@link #chainsHops} chains them. */
     private static final int CHAIN_MAX = 4;
 
@@ -417,13 +433,16 @@ final class AutoIceFill {
      * The next hop may go before the last one landed, only with Zero Ping Etherwarp working for Auto Puzzles. Every hop is
      * aimed from its own path point, and he is never moved here. A section's first tile and Adaptive still wait for the
      * server, at most {@link #CHAIN_MAX} hops are out, and none goes ahead while the server stalls (two uses in one server
-     * tick are the two-tile move that breaks a section).
+     * tick are the two-tile move that breaks a section). Nothing chains from a first tile still plain ice: no turn has
+     * shown the server has him there.
      */
-    private static boolean chainsHops(int standing) {
+    private static boolean chainsHops(Minecraft client, int standing) {
         com.killer560.hub.zpew.ZeroPingEtherwarpConfig z = com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance();
         return standing < lastIndex && lastIndex - standing < CHAIN_MAX && z.isActiveHere()
                 && z.worksFor(com.killer560.hub.zpew.ZpewSource.AUTO_PUZZLES)
-                && com.killer560.hub.util.ServerLag.ticksSince(hopLag) == 0;
+                && com.killer560.hub.util.ServerLag.ticksSince(hopLag) == 0
+                && !(sectionStartOf(standing) >= 0 && client.level.getBlockState(BlockPos.containing(path.get(standing)).below())
+                        .is(Blocks.ICE));
     }
 
     /**
@@ -473,7 +492,7 @@ final class AutoIceFill {
         for (int s = 0; s < sectionTiles.size(); s++) {
             int fresh = freshTiles(client, s);
             if (fresh > 0) {
-                return fresh == sectionTiles.get(s).size() ? s : -1;
+                return fresh == fillCount(s) ? s : -1;
             }
         }
         return -1;
@@ -526,18 +545,30 @@ final class AutoIceFill {
             return -1;
         }
         List<BlockPos> last = sectionTiles.get(sectionTiles.size() - 1);
-        return 1.0 - freshTiles(client, sectionTiles.size() - 1) / (double) last.size();
+        return 1.0 - freshTiles(client, sectionTiles.size() - 1) / (double) fillCount(sectionTiles.size() - 1);
     }
 
-    /** How many of a section's tiles are fresh (unwalked) ice. All of them is "regenerated". */
+    /** Tiles of section {@code s} still plain ice, leaving out an upper sheet's first tile (Hypixel never turns it). */
     private static int freshTiles(Minecraft client, int s) {
         int fresh = 0;
+        BlockPos entry = entryTile(s);
         for (BlockPos t : sectionTiles.get(s)) {
-            if (client.level.getBlockState(t).is(Blocks.ICE)) {
+            if (!t.equals(entry) && client.level.getBlockState(t).is(Blocks.ICE)) {
                 fresh++;
             }
         }
         return fresh;
+    }
+
+    /** The tile of section {@code s}'s first point when it is an upper sheet, else null. */
+    private static BlockPos entryTile(int s) {
+        return s > 0 && s < sectionStart.length ? BlockPos.containing(path.get(sectionStart[s])).below() : null;
+    }
+
+    /** How many tiles of section {@code s} {@link #freshTiles} counts. */
+    private static int fillCount(int s) {
+        BlockPos entry = entryTile(s);
+        return sectionTiles.get(s).size() - (entry != null && sectionTiles.get(s).contains(entry) ? 1 : 0);
     }
 
     /** The section he was last standing on, if his feet are now well under it - "on the floor below it". */
@@ -631,7 +662,7 @@ final class AutoIceFill {
         }
         if (awaitingRegen) {
             int fresh = freshTiles(client, s);
-            int total = sectionTiles.get(s).size();
+            int total = fillCount(s);
             if (fresh < total) {
                 if (recoveryTicks >= REGEN_TIMEOUT_TICKS + com.killer560.hub.util.ServerLag.ticksSince(recoveryLag)) {
                     giveUp(client, "section " + (s + 1) + " did not regenerate in " + REGEN_TIMEOUT_TICKS / 20

@@ -52,7 +52,7 @@ public class AutoTrapTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 20).build());
         y += ROW;
         w.add(new StringWidget(contentX, y, contentWidth, 12, Component.literal(
-                "§7Plays through Auto Routes (switch it on). One warp onto the start node, none inside."), font));
+                "§7Works with Auto Routes off too. One warp onto the start node, none inside."), font));
         y += 16;
         SimpleDateFormat when = new SimpleDateFormat("MM-dd HH:mm");
         for (String trap : AutoTrap.TRAPS) {

@@ -71,7 +71,9 @@
      "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button.",
      "Pack Disabler: the Autostep Talisman and the other newer accessories that had only a flat picture (Haste, Emerald, Smelting and Spiked Talismans, Bait Talisman and Artifact, Experience, Spiked and Slayen't Rings, Ethologist and Wolf Artifacts, Four-leaf Clover, InfiniPot) now show as player heads like the older talismans, each with its own skin.",
      "Etherwarp Waypoints comes with no built-in waypoints: only the ones you add or import are shown.",
-     "Chocolate Factory Helper: a stats panel beside the menu, upgrade highlights and tooltips, a goal reminder, barn, Time Tower and stray warnings, shop and Hitman tables and Hoppity extras"
+     "Chocolate Factory Helper: a stats panel beside the menu, upgrade highlights and tooltips, a goal reminder, barn, Time Tower and stray warnings, shop and Hitman tables and Hoppity extras",
+     "Auto Ice Fill no longer stops on the first tile of floors 2 and 3, which Hypixel never turns to packed ice.",
+     "Auto Trap now works with Auto Routes switched off: one Interactive Map press on New Trap or Old Trap warps onto the trap route's start node and plays it, and its nodes show in the room."
     ]
    }
   ]
