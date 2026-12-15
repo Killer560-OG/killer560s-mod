@@ -24,22 +24,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * AH Flipper: scans the full AH, finds flips and either buys them with a macro (Main mode, cheat build) or sends a chat
- * message with a click to open the listing and buy it manually (not a cheat).
+ * The AH flip scan behind both cards: finds flips, puts them in chat for the AH Advisor (legit, you buy them) and hands
+ * them to the AH Flipper's macro (cheat build), each on its own switch.
  *
  * <p>How it finds flips: the full Auction House scan ({@code AuctionHouseApi}, Hypixel's keyless
  * {@code /v2/skyblock/auctions}, every five minutes) gives each item's cheapest BINs ({@link AhMarketIndex}); between scans
  * this polls page 0 (the newest listings) as each rebuild lands ({@link AhPollTimer}) and judges each BIN it has not seen with
  * {@link AhFlipPricing#evaluate}. The API needs no key, so nothing goes through the relay.
  *
- * <p>What it does with one: in <b>Background</b> (legit) it says so in chat; a click anywhere on the line runs
- * {@code /viewauction <id>} - your click, your purchase. In <b>Main</b> (cheat build) it hands the flip to
- * {@link AhFlipMacro}, which buys it.
+ * <p>A click anywhere on the chat line runs {@code /viewauction <id>}.
  */
 public final class AhFlipper {
 
     private static final Logger LOGGER = ModLog.get("killer560smod-ahflip");
-    static final String CHAT = "AH Flipper";
+    static final String CHAT = "AH Advisor";
     /** A flip older than this is not offered (somebody else has bought it by then). */
     public static final long FLIP_MAX_AGE_MS = 90_000L;
     private static final int SEEN_CAP = 50_000;
@@ -83,22 +81,22 @@ public final class AhFlipper {
     private static void tick(Minecraft client) {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
         boolean copier = cfg.isPriceButtonsEnabled();
-        boolean flipper = cfg.isFlipperEnabled();
-        if (!flipper && lastModified != null) {
+        boolean scan = cfg.isAdvisorEnabled() || cfg.isFlipperEnabled();
+        if (!scan && lastModified != null) {
             timer = new AhPollTimer();
             lastModified = null;
         }
-        if (!copier && !flipper) {
+        if (!copier && !scan && !cfg.isRelistActive()) {
             FOUND.clear();
             return;
         }
         if (client.player == null) {
             return;
         }
-        // Both read the full scan: make sure it runs even with the Auction House browser off.
+        // All of them read the full scan: make sure it runs even with the Auction House browser off.
         AuctionHouseApi.ensureAutoScanStarted();
         AhMarketIndex.refreshIfStale();
-        if (!flipper) {
+        if (!scan) {
             FOUND.clear();
             return;
         }
@@ -173,8 +171,10 @@ public final class AhFlipper {
             if (now - f.atMs() > FLIP_MAX_AGE_MS) {
                 continue;
             }
-            announce(f.flip());
-            if (cfg.isMacroActive()) {
+            if (cfg.isAdvisorEnabled()) {
+                announce(f.flip());
+            }
+            if (cfg.isFlipperEnabled()) {
                 AhFlipMacro.offer(f);
             }
         }

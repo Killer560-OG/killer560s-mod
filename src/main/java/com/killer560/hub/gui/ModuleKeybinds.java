@@ -170,6 +170,17 @@ public final class ModuleKeybinds {
         save();
     }
 
+    /** Carries a toggle key over to another card, unless that card has one. */
+    public static void move(String from, String to) {
+        int code = get(from);
+        if (code != KeyUtil.NONE) {
+            if (get(to) == KeyUtil.NONE) {
+                set(to, code);
+            }
+            set(from, KeyUtil.NONE);
+        }
+    }
+
     public static int toggles() {
         return toggles;
     }

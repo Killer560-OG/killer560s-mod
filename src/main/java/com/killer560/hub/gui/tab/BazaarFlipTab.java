@@ -118,36 +118,8 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 .bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
-        // Reserve: a slider from 0 to 100, the share of the purse the autopilot keeps back (default 10).
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, reserveText(cfg),
-                cfg.getAutopilotReservePercent() / 100.0) {
-            @Override
-            protected void updateMessage() {
-                setMessage(reserveText(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                cfg.setAutopilotReservePercent((int) Math.round(this.value * 100));
-                saveOnRelease(() -> cfg.save());
-            }
-        });
-        y += 22;
-
-        // Min Profit Per Cycle: Off (0) takes any flip that pays after fees.
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, minProfitText(cfg), cfg.minProfitSliderValue()) {
-            @Override
-            protected void updateMessage() {
-                setMessage(minProfitText(cfg));
-            }
-
-            @Override
-            protected void applyValue() {
-                cfg.setMinProfitFromSlider(this.value);
-                saveOnRelease(() -> cfg.save());
-            }
-        });
-        y += 22;
+        widgets.add(inertLabel(contentX, y, contentWidth, "Reserve and profit settings: Bazaar Advisor"));
+        y += 20;
 
         // Max New Orders Per Session: 1 to 10, Infinite at the far right.
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, orderCapText(cfg), cfg.orderCapSliderValue()) {
@@ -163,18 +135,6 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
             }
         });
         y += 22;
-        widgets.add(onOffButton("Stop At Max Orders", cfg::isStopAtMaxOrders, cfg::setStopAtMaxOrders,
-                cfg::save, requestRebuild, contentX, y, contentWidth, 18));
-        y += 22;
-
-        // What the NPCs have paid today against Hypixel's daily cap.
-        widgets.add(inertLabel(contentX, y, contentWidth, String.format(Locale.US,
-                "NPC Sales Today: §6%,.0f§7 of %,.0f, resets in %s",
-                com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.soldToday(),
-                com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.DAILY_LIMIT,
-                com.killer560.hub.bazaarflip.BazaarFlipNpcLimit.resetsIn())));
-        y += 20;
-
         // The best flip by Rank By is taken whenever its profit after fees is above 0.
 
         // Target Purse is typed: digits with or without commas, or 750k / 5m / 2.5m / 1b (BazaarFlipConfig.parseCoins).
@@ -232,16 +192,6 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 : String.format(Locale.US, "Target Purse: §6%,d", coins));
     }
 
-    private static Component reserveText(BazaarFlipConfig cfg) {
-        return Component.literal("Reserve: §6" + cfg.getAutopilotReservePercent() + "% of purse");
-    }
-
-    private static Component minProfitText(BazaarFlipConfig cfg) {
-        long v = cfg.getMinProfitPerCycle();
-        return Component.literal(v <= 0 ? "Min Profit Per Cycle: §6Off"
-                : String.format(Locale.US, "Min Profit Per Cycle: §6%,d coins", v));
-    }
-
     private static Component orderCapText(BazaarFlipConfig cfg) {
         return Component.literal("Max New Orders Per Session: §6"
                 + (cfg.isAutopilotMaxOrdersOn() ? String.valueOf(cfg.getAutopilotMaxOrders()) : "Infinite"));
@@ -252,7 +202,7 @@ public class BazaarFlipTab extends BaseTab implements KeyCaptureTab {
                 cfg.getSpeed(), cfg.getActionDelayMinMs(), cfg.getActionDelayMaxMs()));
     }
 
-    private static AbstractWidget inertLabel(int x, int y, int width, String text) {
+    static AbstractWidget inertLabel(int x, int y, int width, String text) {
         SettingsButtonWidget w = SettingsButtonWidget.builder(Component.literal("§7" + text), btn -> {
         }).bounds(x, y, width, 16).build();
         w.active = false;

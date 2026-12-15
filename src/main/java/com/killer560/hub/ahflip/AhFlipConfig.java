@@ -7,32 +7,14 @@ import com.killer560.hub.util.ModPaths;
 import java.nio.file.Path;
 
 /**
- * Settings of the AH Flipper (Background or Main running, profit percent, undercut, minimum sell price) and the AH Price
- * Buttons.
+ * Settings of the AH Advisor (the scan and its chat lines), the AH Flipper (cheat build: the buying macro, and Auto
+ * Relist) and the AH Price Buttons. The scan filters are shared by the Advisor and the Flipper.
  *
- * <p>The flipper ships OFF; the AH Price Buttons ship ON (they only copy when clicked). The old copier's
- * {@code copierEnabled} key is no longer read or written: it said nothing about whether buttons are wanted.
- * {@code copierUndercut} and {@code copierOwnPrice} keep their keys. The flipper's Main mode (the buying macro) is cheat-only: {@link #getRunMode()} reads Background in a
- * legit build whatever the file says, and {@link #isMacroActive()} is folded away there. Every field is loaded, saved and
- * has a getter and a setter.
+ * <p>Everything but the Price Buttons ships OFF. Every field is loaded, saved and has a getter and a setter.
  */
 public final class AhFlipConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-ahflip.json");
-
-    /** How the flipper runs. */
-    public enum RunMode {
-        /** Legit: watches new listings while you play and puts each flip in chat; clicking it opens the auction. */
-        BACKGROUND("Background (chat)"),
-        /** Cheat build: the macro buys each flip itself. */
-        MAIN("Main (macro)");
-
-        public final String display;
-
-        RunMode(String display) {
-            this.display = display;
-        }
-    }
 
     /** Stops the Min Profit % row steps through. */
     public static final int[] PROFIT_PERCENT_STEPS = {2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100};
@@ -43,8 +25,8 @@ public final class AhFlipConfig {
             10_000_000L, 25_000_000L, 50_000_000L, 100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L};
     /** Min Listings stops: how many other BINs an item needs before its lowest is trusted as a sale price. */
     public static final int[] MIN_LISTINGS_STEPS = {1, 2, 3, 5, 10, 20};
-    /** Max Buys Per Session stops (the macro). */
-    public static final int[] MAX_BUYS_STEPS = {1, 2, 3, 5, 10, 20, 50};
+    /** Highest numbered Max Buys Per Session; 0 means no limit. */
+    public static final int MAX_BUYS = 10;
 
     private static AhFlipConfig instance;
 
@@ -58,8 +40,9 @@ public final class AhFlipConfig {
     /** Auto copy per AhPriceButtons.Kind (LBIN, Average, Value exclusive; Last on top of any), all off by default. */
     private final boolean[] autoCopy = new boolean[AhPriceButtons.Kind.values().length];
 
+    private boolean advisorEnabled = false;
+    /** The buying macro. */
     private boolean flipperEnabled = false;
-    private RunMode runMode = RunMode.BACKGROUND;
     private int minProfitPercent = 10;
     /** Tenths of a percent the relist undercuts the cheapest other BIN by (10 = 1.0%). */
     private int undercutTenths = 10;
@@ -93,17 +76,34 @@ public final class AhFlipConfig {
                 cfg.setAutoCopy(k, ConfigJson.getBool(o, "autoCopy-" + k.id, false));
             }
             cfg.flipperEnabled = ConfigJson.getBool(o, "flipperEnabled", cfg.flipperEnabled);
-            cfg.runMode = ConfigJson.getEnum(o, "runMode", RunMode.class, cfg.runMode);
+            cfg.advisorEnabled = ConfigJson.getBool(o, "advisorEnabled", cfg.advisorEnabled);
             cfg.minProfitPercent = clamp(ConfigJson.getInt(o, "minProfitPercent", cfg.minProfitPercent), 1, 1000);
             cfg.undercutTenths = clamp(ConfigJson.getInt(o, "undercutTenths", cfg.undercutTenths), 0, 500);
             cfg.minSellPrice = clampCoins(ConfigJson.getLong(o, "minSellPrice", cfg.minSellPrice));
             cfg.minProfit = clampCoins(ConfigJson.getLong(o, "minProfit", cfg.minProfit));
             cfg.maxBuyPrice = clampCoins(ConfigJson.getLong(o, "maxBuyPrice", cfg.maxBuyPrice));
             cfg.minListings = clamp(ConfigJson.getInt(o, "minListings", cfg.minListings), 1, 1000);
-            cfg.macroMaxBuys = clamp(ConfigJson.getInt(o, "macroMaxBuys", cfg.macroMaxBuys), 1, 1000);
+            cfg.macroMaxBuys = clamp(ConfigJson.getInt(o, "macroMaxBuys", cfg.macroMaxBuys), 0, MAX_BUYS);
             cfg.autoRelist = ConfigJson.getBool(o, "autoRelist", cfg.autoRelist);
         }
         instance = cfg;
+        if (o != null && !o.has("advisorEnabled")) {
+            cfg.migrate(o);
+        }
+    }
+
+    /** The one-card file: the flipper's switch ran the scan, its Run Mode said whether it bought, and Auto Relist sat
+     *  under it. Nothing that buys or lists comes on that was not already running. */
+    private void migrate(JsonObject o) {
+        boolean macro = "MAIN".equals(o.has("runMode") ? o.get("runMode").getAsString() : "");
+        advisorEnabled = flipperEnabled;
+        autoRelist &= flipperEnabled;
+        flipperEnabled &= macro;
+        if (!macro || !com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
+            // A toggle key that only ran the chat scan must not start buying.
+            com.killer560.hub.gui.ModuleKeybinds.move("AhFlipperTab", "AhAdvisorTab");
+        }
+        save();
     }
 
     public void save() {
@@ -114,8 +114,8 @@ public final class AhFlipConfig {
         for (AhPriceButtons.Kind k : AhPriceButtons.Kind.values()) {
             o.addProperty("autoCopy-" + k.id, autoCopy[k.ordinal()]);
         }
+        o.addProperty("advisorEnabled", advisorEnabled);
         o.addProperty("flipperEnabled", flipperEnabled);
-        o.addProperty("runMode", runMode.name());
         o.addProperty("minProfitPercent", minProfitPercent);
         o.addProperty("undercutTenths", undercutTenths);
         o.addProperty("minSellPrice", minSellPrice);
@@ -208,8 +208,22 @@ public final class AhFlipConfig {
         this.copierOwnPrice = on;
     }
 
+    public boolean isAdvisorEnabled() {
+        return advisorEnabled && com.killer560.hub.util.SkyblockGate.allows();
+    }
+
+    public boolean isAdvisorEnabledRaw() {
+        return advisorEnabled;
+    }
+
+    public void setAdvisorEnabled(boolean on) {
+        this.advisorEnabled = on;
+    }
+
+    /** The macro may buy: cheat build and the AH Flipper on. */
     public boolean isFlipperEnabled() {
-        return flipperEnabled && com.killer560.hub.util.SkyblockGate.allows();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && flipperEnabled
+                && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     public boolean isFlipperEnabledRaw() {
@@ -218,29 +232,6 @@ public final class AhFlipConfig {
 
     public void setFlipperEnabled(boolean on) {
         this.flipperEnabled = on;
-    }
-
-    /** Background in a legit build whatever the file says: Main is the macro, cheat build only. */
-    public RunMode getRunMode() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED ? runMode : RunMode.BACKGROUND;
-    }
-
-    public void setRunMode(RunMode mode) {
-        this.runMode = mode == null ? RunMode.BACKGROUND : mode;
-    }
-
-    public void stepRunMode(int dir) {
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
-            runMode = RunMode.BACKGROUND;
-            return;
-        }
-        RunMode[] all = RunMode.values();
-        runMode = all[Math.floorMod(runMode.ordinal() + dir, all.length)];
-    }
-
-    /** The macro may act: cheat build, flipper on, Main mode. */
-    public boolean isMacroActive() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && isFlipperEnabled() && runMode == RunMode.MAIN;
     }
 
     public int getMinProfitPercent() {
@@ -320,11 +311,7 @@ public final class AhFlipConfig {
     }
 
     public void setMacroMaxBuys(int n) {
-        this.macroMaxBuys = clamp(n, 1, 1000);
-    }
-
-    public void stepMacroMaxBuys(int dir) {
-        macroMaxBuys = stepInt(MAX_BUYS_STEPS, macroMaxBuys, dir);
+        this.macroMaxBuys = clamp(n, 0, MAX_BUYS);
     }
 
     public boolean isAutoRelist() {
@@ -335,9 +322,9 @@ public final class AhFlipConfig {
         this.autoRelist = on;
     }
 
-    /** Auto Relist may act: cheat build, the AH Flipper on (its rows sit under the flipper's switch) and Auto Relist on.
-     *  Either Run Mode: in Background it still claims and relists what he bought and listed. */
+    /** Auto Relist may act: cheat build and its own switch. */
     public boolean isRelistActive() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoRelist && isFlipperEnabled();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoRelist
+                && com.killer560.hub.util.SkyblockGate.allows();
     }
 }

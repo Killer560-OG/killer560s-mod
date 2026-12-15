@@ -1,6 +1,7 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.BuildVariant;
+import com.killer560.hub.gui.tab.AhAdvisorTab;
 import com.killer560.hub.gui.tab.AhFlipperTab;
 import com.killer560.hub.gui.tab.AhPriceButtonsTab;
 import com.killer560.hub.gui.tab.AuctionHouseTab;
@@ -11,7 +12,7 @@ import com.killer560.hub.gui.tab.BazaarTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 
-/** Auction House, Bazaar, Bazaar Advisor, AH Flipper and Bazaar Flipper: they open and price through each other. */
+/** Auction House, Bazaar, the Bazaar and AH Advisors and Flippers: they open and price through each other. */
 public final class TradingModule implements ModModule {
 
     @Override
@@ -21,9 +22,10 @@ public final class TradingModule implements ModModule {
         ctx.card("Items", BazaarTab::new);
         ctx.card("Items", BazaarOrderHelperTab::new);
         ctx.card("Items", BazaarAdvisorTab::new);
-        ctx.card("Items", AhFlipperTab::new);
+        ctx.card("Items", AhAdvisorTab::new);
         ctx.card("Items", AhPriceButtonsTab::new);
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
+            ctx.card("Items", AhFlipperTab::new);
             ctx.card("Items", BazaarFlipTab::new);
         }
         ctx.config(com.killer560.hub.auction.AuctionConfig::load);

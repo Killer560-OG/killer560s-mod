@@ -82,7 +82,11 @@ public final class BazaarAdvisorFeature {
      * The best product for these answers, or null when nothing is profitable under them.
      */
     public static Recommendation recommend(List<BazaarProduct> products, BazaarAdvisorConfig cfg, AbstractContainerMenu menu, Double purse) {
-        FlipPricing.Pick p = FlipPricing.best(products, answers(cfg), lookups(menu), purse, null);
+        // The Reserve and Min Profit Per Cycle rows of the Advisor's card, kept in the Flipper's file.
+        com.killer560.hub.bazaarflip.BazaarFlipConfig limits = com.killer560.hub.bazaarflip.BazaarFlipConfig.getInstance();
+        Double budget = purse == null ? null : purse * (100 - limits.getAutopilotReservePercent()) / 100.0;
+        FlipPricing.Pick p = FlipPricing.best(products, answers(cfg), lookups(menu), budget, null,
+                limits.getMinProfitPerCycle());
         if (p == null) {
             return null;
         }

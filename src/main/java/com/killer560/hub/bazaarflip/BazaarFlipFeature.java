@@ -216,6 +216,15 @@ public final class BazaarFlipFeature {
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             com.killer560.hub.util.ChatObserver.subscribe(message ->
                     onChatLine(com.killer560.hub.util.ChatObserver.strip(message).trim()));
+        } else {
+            // The Bazaar Advisor's NPC Sales Today and daily room.
+            com.killer560.hub.util.ChatObserver.subscribe(message -> {
+                Matcher m = BazaarFlipNpcLimit.SOLD_LINE.matcher(
+                        com.killer560.hub.util.ChatObserver.strip(message).trim());
+                if (m.matches()) {
+                    BazaarFlipNpcLimit.onSold(parseCoins(m.group(3)));
+                }
+            });
         }
     }
 

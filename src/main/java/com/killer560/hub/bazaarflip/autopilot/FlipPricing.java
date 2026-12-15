@@ -134,13 +134,19 @@ public final class FlipPricing {
     /** The best product for these answers, or null when nothing pays. {@code skip} names product ids to leave out. */
     public static Pick best(List<BazaarProduct> products, Answers a, Lookups look, Double purse,
                             java.util.function.Predicate<String> skip) {
+        return best(products, a, look, purse, skip, 0);
+    }
+
+    /** {@link #best} among the picks expected to make at least {@code minProfit}. */
+    public static Pick best(List<BazaarProduct> products, Answers a, Lookups look, Double purse,
+                            java.util.function.Predicate<String> skip, double minProfit) {
         Pick best = null;
         for (BazaarProduct p : products) {
             if (skip != null && skip.test(p.productId())) {
                 continue;
             }
             Pick r = price(p, a, look, purse);
-            if (r != null && (best == null || beats(a, r, best))) {
+            if (r != null && r.expectedProfit() >= minProfit && (best == null || beats(a, r, best))) {
                 best = r;
             }
         }

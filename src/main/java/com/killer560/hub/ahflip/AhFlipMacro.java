@@ -22,7 +22,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The AH Flipper's Main mode (cheat build only, off by default): buys each flip itself.
+ * The AH Flipper (cheat build only, off by default): buys each flip itself.
  *
  * <p>One flip at a time, only while no screen is open and outside a dungeon, so it never takes a menu out from under him:
  * {@code /viewauction <id>}, then "Buy Item Right Now" on Hypixel's "BIN Auction View", then the "Confirm Purchase" button on
@@ -30,12 +30,12 @@ import java.util.regex.Pattern;
  * "You purchased NAME for N coins!". A page it does not know, a missing button or a timeout
  * closes the menu and drops that flip. Every command and click goes through {@link ActionGate} on START_CLIENT_TICK, with a
  * random 250-500 ms between steps. It stops buying after Max Buys Per Session, after three failed buys in a row, and when
- * Main mode or the flipper is turned off.
+ * AH Flipper is turned off.
  *
  * <p>After a buy, the relist price is remembered for the AH Price Buttons, so putting the item up by hand offers it as Copy My Last Price, and the
  * item is handed to {@link AhRelistMacro} (Auto Relist, off by default), which claims it from View Bids and lists it.
  * Registered with {@link com.killer560.hub.macrostop.MacroStop} as a click macro: Escape or the Emergency Cancel Key ends
- * the buy in progress and stops buying until Run Mode is switched off Main and back.
+ * the buy in progress and stops buying until AH Flipper is turned off and on.
  */
 public final class AhFlipMacro {
 
@@ -92,7 +92,7 @@ public final class AhFlipMacro {
         });
     }
 
-    /** A flip for the macro (the flipper calls it only while {@link AhFlipConfig#isMacroActive}). */
+    /** A flip for the macro (the flipper calls it only while {@link AhFlipConfig#isFlipperEnabled}). */
     static void offer(AhFlipper.Found f) {
         if (halted || QUEUE.size() >= 10) {
             return;
@@ -102,9 +102,9 @@ public final class AhFlipMacro {
 
     private static void tick(Minecraft client) {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
-        if (!cfg.isMacroActive() || client.player == null) {
+        if (!cfg.isFlipperEnabled() || client.player == null) {
             if (step != Step.IDLE) {
-                drop(client, "Main mode was turned off");
+                drop(client, "AH Flipper was turned off");
             }
             QUEUE.clear();
             halted = false;
@@ -218,14 +218,15 @@ public final class AhFlipMacro {
             AhFlipPricing.Flip f = current.flip();
             AhPriceCopier.remember(f.key(), f.sellAt());
             AhRelistMacro.noteBought(f.key(), f.name());
+            int max = cfg.getMacroMaxBuys();
             ModChat.send(CHAT, ModChat.good("Bought "), ModChat.value(f.name()), ModChat.text(" for "),
                     ModChat.value(DungeonChestValuer.formatCoins(paid)),
-                    ModChat.dim(String.format(Locale.US, " - relist at %s (Copy My Last Price has it). Buy %d of %d.",
-                            DungeonChestValuer.formatCoins(f.sellAt()), buys, cfg.getMacroMaxBuys())));
+                    ModChat.dim(String.format(Locale.US, " - relist at %s (Copy My Last Price has it). Buy %d%s.",
+                            DungeonChestValuer.formatCoins(f.sellAt()), buys, max == 0 ? "" : " of " + max)));
             LOGGER.info("[AhFlip] Macro bought {} for {} (relist at {})", f.name(), paid, f.sellAt());
             closeIfOpen(client);
             reset();
-            if (buys >= cfg.getMacroMaxBuys()) {
+            if (max > 0 && buys >= max) {
                 halt("bought " + buys + " (Max Buys Per Session)");
             }
             return;
@@ -278,7 +279,7 @@ public final class AhFlipMacro {
         haltReason = why;
         QUEUE.clear();
         ModChat.send(CHAT, ModChat.text("Macro stopped buying: " + why + ". "),
-                ModChat.dim("Flips still show in chat; switch Run Mode off Main and back to buy again."));
+                ModChat.dim("Turn AH Flipper off and on to buy again."));
     }
 
     private static void closeIfOpen(Minecraft client) {
