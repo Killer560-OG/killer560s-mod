@@ -6,7 +6,7 @@ node: clear of the walls where one is about as quick, no overshoot (it stays ins
 count in all four rotations. At run time `autotrap/TrapPrePlans` picks the walk by `TrapPrePlans.speedOf(player)`; any
 other speed or a moved node plans live as before.
 
-A pair whose second node lies past the room's edge (`TrapPrePlans.isWayOut`, New Trap's #8 past its south door, the room's
+A pair whose second node lies past the room's edge (`TrapPrePlans.isWayOut`, New Trap's #8 past its north door, the room's
 only door) is a pass-through: the walk keeps full speed across the gate and the route ends when Auto Trap sees him leave
 the room. A pair with a crossing (`TrapPrePlans.via`) is searched in two legs through a crossed waypoint (New Trap's pit
 exit: one search from the pit floor cannot see the walkway above the lower pit). Searches charge `WALL_COST` per tick

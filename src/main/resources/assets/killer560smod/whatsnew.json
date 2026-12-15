@@ -45,7 +45,8 @@
      "Every box highlight in the world now has a Box Style choice (Outline, Fill or Fill + Outline) with Fill Opacity, and Mob ESP, Teammates, Thorn ESP, the puzzle solver highlights and Auto Routes gain a Fill option; Iced Mob Boxes now has a Box Style setting",
      "Auto i4 has a new Auto Stun Goldor option (off by default): a full-power Last Breath shot from the i4 plate that reaches Goldor as he spawns, with a release offset slider. Auto i4 no longer draws an experimental anticheat flag from its own bow release.",
      "Profile Viewer SkyBlockPV styles: the Museum page now follows the original layout, with a tab for each museum category and the special items, a search box and Filter button, and one grid showing each item and armor set as donated, covered by a donated upgrade, or missing.",
-     "Menu: a color, style, amount or text row now stays hidden until the switch it belongs to is on, on every tab; the menu search still finds hidden rows"
+     "Menu: a color, style, amount or text row now stays hidden until the switch it belongs to is on, on every tab; the menu search still finds hidden rows",
+     "Auto Trap: in New Trap the bundled route now leaves by the room's door right after the chest and the drop, instead of running back through the trap toward its start node."
     ]
    }
   ]

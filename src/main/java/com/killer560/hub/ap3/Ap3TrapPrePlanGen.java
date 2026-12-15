@@ -479,8 +479,11 @@ public final class Ap3TrapPrePlanGen {
                 }
             }
             if (at < 0) {
-                pairs.add(o);
-                sum.append(o.room()).append(" pair kept; ");
+                boolean live = inRoute(o);
+                if (live) {
+                    pairs.add(o);
+                }
+                sum.append(o.room()).append(live ? " pair kept; " : " pair no longer in the route - dropped; ");
                 continue;
             }
             TrapPrePlans.Pair n = pairs.get(at);
@@ -519,6 +522,22 @@ public final class Ap3TrapPrePlanGen {
                     o.room(), o.dx(), o.dz(), lo, hi, fromNew, none));
         }
         return sum.toString();
+    }
+
+    /** The trap route still has a PATH pair between this bundled pair's two nodes. */
+    private static boolean inRoute(TrapPrePlans.Pair o) {
+        Route r = com.killer560.hub.autotrap.AutoTrap.routeFor(o.room());
+        if (r == null) {
+            return false;
+        }
+        for (RouteNode n : r.nodes()) {
+            RouteNode d = n.type == RouteNode.Type.PATH && r.isPathSource(n) ? r.pathDestination(n) : null;
+            if (d != null && same(n.x, o.sx()) && same(n.y, o.sy()) && same(n.z, o.sz()) && same(d.x, o.dx())
+                    && same(d.y, o.dy()) && same(d.z, o.dz())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<TrapPrePlans.Step> planAt(TrapPrePlans.Pair p, int speed) {

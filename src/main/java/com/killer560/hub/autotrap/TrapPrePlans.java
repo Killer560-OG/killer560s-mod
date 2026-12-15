@@ -123,14 +123,14 @@ public final class TrapPrePlans {
 
     /**
      * The crossings a pair is walked through, in order ({x, y, z, half x, half z} each, room-relative), or null: New
-     * Trap's pit exit climbs the pit stairs, runs the y 69 walkway over the lower pit and leaves by the south door. One
-     * search cannot find that at every speed (the walk snapshot keeps one surface per column, so the walkway near the pit
-     * reads as the pit floor 5 below, and at speed 100 the stairs top to door search never finished), but each leg between
-     * two crossings plans quickly: the stairs top, the walkway's north end, its south end (Ap3TrapWalk, Ap3TrapPrePlanGen).
+     * Trap's pit exit climbs the pit stairs and leaves by the room's one door, in its north wall. One search cannot find
+     * that at every speed (the walk snapshot keeps one surface per column, so ground near the pit reads as the pit floor
+     * 5 below), but each leg between two crossings plans quickly: the stairs top, then the doorway (Ap3TrapWalk,
+     * Ap3TrapPrePlanGen). Never south: that end has no door and the walkway to it runs through the live crushers.
      */
     public static double[][] crossings(String room, double dx, double dy, double dz) {
-        return room.equals("New Trap") && near(dx, 15.5) && near(dy, 69.0) && near(dz, 35.0)
-                ? new double[][]{{26.5, 69.0, 8.5, 2.5, 1.0}, {15.5, 69.0, 8.5, 1.25, 1.0}, {15.5, 69.0, 26.5, 1.25, 1.0}}
+        return room.equals("New Trap") && near(dx, 15.5) && near(dy, 69.0) && near(dz, -4.0)
+                ? new double[][]{{26.5, 69.0, 8.5, 2.5, 1.0}, {15.5, 69.0, 3.5, 1.0, 1.0}}
                 : null;
     }
 
