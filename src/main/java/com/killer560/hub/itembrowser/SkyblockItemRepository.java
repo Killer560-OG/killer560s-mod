@@ -47,8 +47,8 @@ public final class SkyblockItemRepository {
             ModPaths.config("killer560smod-itembrowser-items-cache.json");
     private static final long CACHE_TTL_MS = 12L * 60 * 60 * 1000;
     /** Bump when the cache gains a field. An older cache is still served but treated as stale, so one refresh rewrites it
-     *  (schema 2 added leather {@code color}, 3 added {@code unstackable}). */
-    private static final int CACHE_SCHEMA = 3;
+     *  (schema 2 added leather {@code color}, 3 added {@code unstackable}, 4 {@code durability}). */
+    private static final int CACHE_SCHEMA = 4;
     private static final long SCHEMA_RETRY_MS = 5L * 60 * 1000;
 
     private static final HttpClient HTTP = HttpClient.newBuilder()
@@ -232,7 +232,8 @@ public final class SkyblockItemRepository {
             result.add(new SkyblockItemEntry(id, name, material, itemModel, skinValue, skinSignature,
                     tier, category, npcSellPrice, description,
                     recipe == null ? null : recipe.ingredients, recipe == null ? null : recipe.outputId,
-                    recipe == null ? 0 : recipe.outputCount, obtainLines, dyeColor));
+                    recipe == null ? 0 : recipe.outputCount, obtainLines, dyeColor,
+                    item.has("durability") ? item.get("durability").getAsInt() : 0));
         }
         return result;
     }
@@ -469,6 +470,9 @@ public final class SkyblockItemRepository {
                 obj.addProperty("id", entry.id());
                 obj.addProperty("name", entry.name());
                 obj.addProperty("material", entry.material());
+                if (entry.durability() != 0) {
+                    obj.addProperty("durability", entry.durability());
+                }
                 if (entry.itemModel() != null) {
                     obj.addProperty("item_model", entry.itemModel());
                 }

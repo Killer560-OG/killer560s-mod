@@ -12,6 +12,7 @@ import java.util.List;
  *   <li>{@code obtainLines} - pre-formatted lines built from {@code requirements}/{@code catacombs_requirements}/
  *   {@code npc_sell_price}/{@code generator}/{@code museum}/{@code salvage}/{@code salvages}; empty (never null) when none.</li>
  *   <li>{@code description} - Hypixel's flavor-text field with {@code %%color%%} tokens converted to section-sign codes.</li>
+ *   <li>{@code durability} - the 1.8 damage value beside {@code material} (which dye, log, skull...); 0 when absent.</li>
  *   <li>{@code dyeColor} - packed {@code 0xRRGGBB} from the leather armor {@code "color":"r,g,b"} field, null when absent
  *   or unparseable. See {@link DyeColors}.</li>
  * </ul>
@@ -31,6 +32,7 @@ public record SkyblockItemEntry(
         String recipeOutputId,
         int recipeOutputCount,
         List<String> obtainLines,
-        Integer dyeColor
+        Integer dyeColor,
+        int durability
 ) {
 }

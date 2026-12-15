@@ -15,6 +15,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.item.component.ResolvableProfile;
 
+import com.killer560.hub.profileviewer.item.ItemIcons;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -26,63 +27,11 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>A {@code skin} (player-head cosmetics, ~2800 items) becomes a {@link ResolvableProfile} from the item's texture blob.</li>
  *   <li>An {@code item_model} (Hypixel's per-item model override) is set via the {@code minecraft:item_model} component; it
  *   renders only while Hypixel's own resource pack is loaded.</li>
- *   <li>Otherwise a vanilla item from the legacy Bukkit {@code material} id, through {@link #LEGACY_MATERIAL_REMAP} or a
- *   lowercase registry lookup, or {@code minecraft:paper} if nothing resolves.</li>
+ *   <li>Otherwise the vanilla item of the legacy Bukkit {@code material} and damage value
+ *   ({@link ItemIcons#bukkitItem}), or {@code minecraft:paper} if nothing resolves.</li>
  * </ul>
  */
 public final class SkyblockItemStackFactory {
-
-    /** Legacy Bukkit {@code Material} names (what Hypixel's resource reports) that don't match this version's registry id;
-     *  anything not listed is tried as a direct lowercase lookup. */
-    private static final Map<String, String> LEGACY_MATERIAL_REMAP = Map.ofEntries(
-            Map.entry("GOLD_SWORD", "golden_sword"),
-            Map.entry("GOLD_AXE", "golden_axe"),
-            Map.entry("GOLD_PICKAXE", "golden_pickaxe"),
-            Map.entry("GOLD_HOE", "golden_hoe"),
-            Map.entry("GOLD_SPADE", "golden_shovel"),
-            Map.entry("GOLD_BOOTS", "golden_boots"),
-            Map.entry("GOLD_CHESTPLATE", "golden_chestplate"),
-            Map.entry("GOLD_LEGGINGS", "golden_leggings"),
-            Map.entry("GOLD_HELMET", "golden_helmet"),
-            Map.entry("WOOD_SWORD", "wooden_sword"),
-            Map.entry("WOOD_AXE", "wooden_axe"),
-            Map.entry("WOOD_PICKAXE", "wooden_pickaxe"),
-            Map.entry("WOOD_HOE", "wooden_hoe"),
-            Map.entry("WOOD_SPADE", "wooden_shovel"),
-            Map.entry("EMPTY_MAP", "map"),
-            Map.entry("MAP", "filled_map"),
-            Map.entry("RAW_FISH", "cod"),
-            Map.entry("COOKED_FISH", "cooked_cod"),
-            Map.entry("INK_SACK", "black_dye"),
-            Map.entry("SULPHUR", "gunpowder"),
-            Map.entry("WATCH", "clock"),
-            Map.entry("BOAT", "oak_boat"),
-            Map.entry("GRILLED_PORK", "cooked_porkchop"),
-            Map.entry("PORK", "porkchop"),
-            Map.entry("HUGE_MUSHROOM_1", "red_mushroom_block"),
-            Map.entry("HUGE_MUSHROOM_2", "brown_mushroom_block"),
-            Map.entry("STORAGE_MINECART", "chest_minecart"),
-            Map.entry("EXPLOSIVE_MINECART", "tnt_minecart"),
-            Map.entry("SNOW_BALL", "snowball"),
-            Map.entry("GLASS_BOTTLE", "glass_bottle"),
-            Map.entry("SPECKLED_MELON", "glistering_melon_slice"),
-            Map.entry("MELON", "melon_slice"),
-            Map.entry("MAGMA_CREAM", "magma_cream"),
-            Map.entry("EYE_OF_ENDER", "ender_eye"),
-            Map.entry("BREWING_STAND_ITEM", "brewing_stand"),
-            Map.entry("CAULDRON_ITEM", "cauldron"),
-            Map.entry("FIREWORK", "firework_rocket"),
-            Map.entry("FIREWORK_CHARGE", "firework_star"),
-            Map.entry("NETHER_STALK", "nether_wart"),
-            Map.entry("SUGAR_CANE", "sugar_cane"),
-            Map.entry("CARROT_STICK", "carrot_on_a_stick"),
-            Map.entry("QUARTZ", "quartz"),
-            Map.entry("IRON_FENCE", "iron_bars"),
-            Map.entry("THIN_GLASS", "glass_pane"),
-            Map.entry("WOOD_STEP", "oak_slab"),
-            Map.entry("STEP", "stone_slab"),
-            Map.entry("BURNING_FURNACE", "furnace")
-    );
 
     private SkyblockItemStackFactory() {
     }
@@ -90,7 +39,7 @@ public final class SkyblockItemStackFactory {
     /** Only the fields {@link #build} reads: the cache key, so a catalog refresh that changes an item's skin or material
      *  invalidates correctly even though {@code entry.id()} did not change. */
     private record VisualKey(String skinValue, String skinSignature, String material, String itemModel,
-            boolean packDisabled, Integer dyeColor) {
+            boolean packDisabled, Integer dyeColor, int durability) {
     }
 
     /** Called once per visible grid cell every frame; the built stack is a pure function of the entry's visual fields, so it
@@ -111,7 +60,7 @@ public final class SkyblockItemStackFactory {
     public static ItemStack build(SkyblockItemEntry entry) {
         VisualKey key = new VisualKey(entry.skinValue(), entry.skinSignature(), entry.material(), entry.itemModel(),
                 entry.itemModel() != null && packsOff.getAsBoolean(),
-                entry.dyeColor());
+                entry.dyeColor(), entry.durability());
         ItemStack cached = BUILD_CACHE.get(key);
         if (cached != null) {
             return cached;
@@ -144,7 +93,7 @@ public final class SkyblockItemStackFactory {
         if (named != Items.AIR) {
             return new ItemStack(named);
         }
-        Item base = resolveMaterialItem(entry.material());
+        Item base = resolveMaterialItem(entry.material(), entry.durability());
         ItemStack stack = new ItemStack(base);
 
         // With a pack disabler active Hypixel's pack never loads, so tagging item_model would show a broken model; skip
@@ -156,6 +105,11 @@ public final class SkyblockItemStackFactory {
             if (modelId != null) {
                 stack.set(DataComponents.ITEM_MODEL, modelId);
             }
+        }
+
+        // A head Hypixel sends without its skin would draw as Steve.
+        if (base == Items.PLAYER_HEAD) {
+            ItemLooks.applyLook(stack, entry.id());
         }
 
         // Leather armor: Hypixel's "color" (see DyeColors); without DYED_COLOR the leather layer draws the default brown.
@@ -177,20 +131,15 @@ public final class SkyblockItemStackFactory {
             return 64;
         }
         try {
-            return Math.max(1, Math.min(64, resolveMaterialItem(material).getDefaultMaxStackSize()));
+            return Math.max(1, Math.min(64, resolveMaterialItem(material, 0).getDefaultMaxStackSize()));
         } catch (Exception e) {
             return 64;
         }
     }
 
-    private static Item resolveMaterialItem(String material) {
-        if ("SKULL_ITEM".equals(material) || "SKELETON_SKULL_ITEM".equals(material)) {
-            return Items.PLAYER_HEAD;
-        }
-        String remapped = LEGACY_MATERIAL_REMAP.get(material);
-        String path = remapped != null ? remapped : material.toLowerCase(Locale.ROOT);
-        Item item = BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(path));
-        return item != Items.AIR ? item : Items.PAPER;
+    private static Item resolveMaterialItem(String material, int durability) {
+        Item item = ItemIcons.bukkitItem(material, durability);
+        return item != null ? item : Items.PAPER;
     }
 
     /** Hypixel Skyblock rarity color for a {@code tier} value (shared by the hover tooltip and the craft popup). */

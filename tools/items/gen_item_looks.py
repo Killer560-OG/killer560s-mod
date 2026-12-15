@@ -39,6 +39,7 @@ MISSING_OUT = os.path.join(HERE, 'no_prepack_look.txt')
 
 # NEU-REPO snapshots, newest first: the parent of each commit that moved items onto Hypixel's pack models.
 SNAPSHOTS = [
+    'neu-29201a658f.zip',  # parent of "0.28 (#3329)" (2026-12-08: haste, emerald and wolf accessories)
     'neu-da962218a5.zip',  # parent of "0.27.2 More texture changes" (2026-10-07: reforge stones, power stones, equipment)
     'neu-f2e2f23aec.zip',  # parent of "Rods missing new Hypixel models" (2026-09-03)
     'neu-14c3bec39b.zip',  # parent of "More Resourcepack Item updates" (2026-07-09)
@@ -121,6 +122,10 @@ for k, d in neu.items():
 for k, c in catalog.items():
     if L.is_pack_model(c.get('item_model')):
         ids.add(k)
+# A head item Hypixel's resource sends without its skin would draw as Steve: NEU has the skin.
+ids |= {k for k, c in catalog.items()
+        if c.get('material') == 'SKULL_ITEM' and c.get('durability') == 3 and 'skin' not in c and ':' not in k}
+
 skipped_semicolon = sum(1 for k, d in neu.items() if ';' in k and L.is_pack_model(L.neu_model(d)))
 
 # Items Hypixel's pack draws although neither source lists them on a pack model yet (2026-11-03: the Bingo tools,
@@ -230,6 +235,8 @@ for r in rows.values():
         r.pop('o', None)
         r['k'] = out['models'][r['m']]
 missing = [m for m in missing if not (L.has_look(rows[m]) or rows[m].get("k"))]
+# A row with nothing to draw is left out; missing still lists it.
+out['items'] = {k: r for k, r in out['items'].items() if 'k' in r or L.has_look(r)}
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
 with open(MISSING_OUT, 'w', encoding='utf-8', newline='\n') as f:

@@ -18,7 +18,8 @@
      "Dungeon sim: Sim Teammates keep the right class in the tab and for Fast Leap right after you change your own class.",
      "Auto Livid has a new Ice Spray option (off by default): it casts the Ice Spray Wand at the real Livid once per cooldown and swaps back to your weapon. Ice Spray now reaches its full 7 blocks, in Debuff Only too.",
      "Stream Safe now has All Features or Only Certain Features (with HUD, block and mob group buttons), its hidden boxes stay in place when the camera shakes, and captures keep the normal highlights you would see without cheats.",
-     "The Fairy Soul guide line now follows the walking route again after the island map updates, and no longer cuts through walls."
+     "The Fairy Soul guide line now follows the walking route again after the island map updates, and no longer cuts through walls.",
+     "Item list: dyes, logs, wool, glass panes, skulls and many newer items no longer show as blank paper or Steve heads; each draws its own look."
     ]
    }
   ]
