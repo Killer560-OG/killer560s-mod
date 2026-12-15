@@ -50,7 +50,7 @@ public final class ThornFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("ThornFeature.tick", ThornFeature::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             if (!SkyblockGate.allows()) return;
-            ThornEspFeature.render(context);
+            ThornEspFeature.SAFE.draw(context, ThornEspFeature.seesThroughWalls(), ThornEspFeature::render);
             StunSpotWaypoints.render(context);
         });
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(

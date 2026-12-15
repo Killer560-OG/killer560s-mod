@@ -78,6 +78,7 @@ public final class MobEspConfig {
     private int mimicColor = DEFAULT_MIMIC_COLOR;
     /** Hide Ghost Mobs: mobs the server stopped updating are not drawn, highlighted or targeted ({@link GhostMobs}). Works with every highlight off. */
     private boolean hideGhostMobs = false;
+    private boolean streamSafe = false;
     /** Cheat build only (was Cheat Utils' Wither ESP) - see {@link #isWithersEnabled()}. */
     private boolean withers = false;
     /** Tracer line to withers. One setting for both modes: with the cheat ESP on it goes to every wither through walls,
@@ -151,6 +152,7 @@ public final class MobEspConfig {
             cfg.mimic = ConfigJson.getBool(obj, "mimic", false);
             cfg.mimicColor = ConfigJson.getInt(obj, "mimicColor", DEFAULT_MIMIC_COLOR);
             cfg.hideGhostMobs = ConfigJson.getBool(obj, "hideGhostMobs", false);
+            cfg.streamSafe = ConfigJson.getBool(obj, "streamSafe", false);
 
             if (obj.has("starredColor")) {
                 cfg.starredColor = ConfigJson.getInt(obj, "starredColor", DEFAULT_STARRED_COLOR);
@@ -249,6 +251,7 @@ public final class MobEspConfig {
         obj.addProperty("mimic", mimic);
         obj.addProperty("mimicColor", mimicColor);
         obj.addProperty("hideGhostMobs", hideGhostMobs);
+        obj.addProperty("streamSafe", streamSafe);
         obj.addProperty("withers", withers);
         obj.addProperty("witherTracer", witherTracer);
         obj.addProperty("witherTracerThickness", witherTracerThickness);
@@ -298,6 +301,11 @@ public final class MobEspConfig {
     public void setMimicColor(int v) { mimicColor = v; }
     public boolean isHideGhostMobs() { return hideGhostMobs; }
     public void setHideGhostMobs(boolean v) { hideGhostMobs = v; }
+    public boolean isStreamSafeRaw() { return streamSafe; }
+    public void setStreamSafe(boolean v) { streamSafe = v; }
+    /** Boxes, glow and tracers go to the capture-hidden overlay (this switch or the global one). */
+    public boolean isStreamSafe() { return com.killer560.hub.util.StreamSafeOverlay.on(
+            com.killer560.hub.util.StreamSafeOverlay.Category.MOBS, streamSafe); }
 
     /** Cheat build only, same as the Cheat Utils Wither ESP it replaces - a legit jar never reports true. */
     public boolean isWithersEnabled() { return cheat() && witherEsp && com.killer560.hub.util.SkyblockGate.allows(); }

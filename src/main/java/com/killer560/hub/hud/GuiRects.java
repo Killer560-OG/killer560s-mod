@@ -121,7 +121,14 @@ public final class GuiRects {
     }
 
     /** As {@code GuiGraphicsExtractor.fill(x0, y0, x1, y1, color)}. */
+    /** Set by a cheat HUD: its fills go to the Stream Safe overlay while that key is on. */
+    public com.killer560.hub.util.StreamSafeOverlay.Key safe;
+
     public GuiRects fill(int x0, int y0, int x1, int y1, int color) {
+        if (safe != null && safe.on()) {
+            com.killer560.hub.util.StreamSafeOverlay.fill(graphics, safe, x0, y0, x1, y1, color);
+            return this;
+        }
         if (com.killer560.hub.gui.MenuAnim.fade < 1f) {
             color = com.killer560.hub.gui.MenuAnim.faded(color); // the mod menu fading (gui/MenuAnim)
         }
@@ -142,6 +149,7 @@ public final class GuiRects {
     /** As {@code GuiGraphicsExtractor.fillGradient(x0, y0, x1, y1, top, bottom)}: a vertical gradient; the corners are
      *  ordered first, so {@code top} is always the upper color. */
     public GuiRects gradient(int x0, int y0, int x1, int y1, int top, int bottom) {
+        if (safe != null && safe.on()) return fill(x0, y0, x1, y1, top);
         if (x0 > x1) {
             int t = x0;
             x0 = x1;

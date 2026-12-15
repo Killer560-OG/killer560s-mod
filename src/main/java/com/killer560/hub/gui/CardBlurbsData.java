@@ -71,5 +71,6 @@ final class CardBlurbsData {
         d.put("ProfilesTab", "Save, switch and share settings.");
         // Two-line card names leave two short lines (testkit 1060, 2026-10-22: these four were cut mid-sentence).
         d.put("StreamerModeTab", "/streamer hides cheat parts.");
+        d.put("StreamSafeTab", "Hide highlights from screen capture.");
     }
 }

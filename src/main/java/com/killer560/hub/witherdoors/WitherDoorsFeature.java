@@ -25,6 +25,10 @@ import java.util.List;
  */
 public final class WitherDoorsFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Wither Doors", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+
     /** One ready-to-draw box. {@code fr/fg/fb} is the fill color: the outline's own unless a custom Fill Color is set. */
     record DoorBox(AABB box, float r, float g, float b, float fr, float fg, float fb) {
     }
@@ -74,7 +78,8 @@ public final class WitherDoorsFeature {
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("WitherDoorsFeature.tick", WitherDoorsFeature::tick));
         // Through ChatObserver, which catches a throw per listener: a raw GAME listener that throws drops the connection.
         com.killer560.hub.util.ChatObserver.subscribe(message -> onChat(com.killer560.hub.util.ChatObserver.strip(message)));
-        LevelRenderEvents.COLLECT_SUBMITS.register(WitherDoorsFeature::onWorldRender);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context, WitherDoorsConfig.getInstance().isShowAllDoors(),
+                WitherDoorsFeature::onWorldRender));
         LOGGER.debug("[WitherDoors] Registered (cheatBuild={})", BuildVariant.CHEAT_FEATURES_ENABLED);
     }
 

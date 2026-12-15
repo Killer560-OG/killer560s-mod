@@ -32,6 +32,10 @@ import java.util.Map;
  */
 public final class P3NavFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("P3 Terminal ESP", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+
     private static final Logger LOGGER = ModLog.get("killer560smod-p3nav");
 
     /** Gate probe block and box per section. */
@@ -94,7 +98,12 @@ public final class P3NavFeature {
             renderGate(context, client, cfg, section);
         }
         if (wantTerminals || wantDevices) {
-            renderStands(context, client, cfg, section, wantTerminals, wantDevices);
+            boolean safe = SAFE.start(context, cfg.isTerminalThroughWalls());
+            try {
+                renderStands(context, client, cfg, section, wantTerminals, wantDevices);
+            } finally {
+                SAFE.stop(safe);
+            }
         }
     }
 

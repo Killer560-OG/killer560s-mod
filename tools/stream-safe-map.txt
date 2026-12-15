@@ -1,0 +1,63 @@
+# World draws and Stream Safe (tools/stream-safe-check.py). safe <file holding the key> | legit <reason>.
+ap3/Ap3Renderer.java safe ap3/Ap3Feature.java
+arrowalign/ArrowAlignFeature.java legit highlight of both builds, drawn with depth or legit options only
+autoroutes/AutoRoutesRenderer.java safe autoroutes/AutoRoutesFeature.java
+blink/BlinkRender.java safe blink/BlinkRender.java
+bloodcamp/BloodCampFeature.java legit highlight of both builds, drawn with depth or legit options only
+bloodrush/BloodRushHelperFeature.java safe bloodrush/BloodRushHelperFeature.java
+boss/LividSolverFeature.java safe boss/LividSolverFeature.java
+chocolatefactory/egg/EggEsp.java safe chocolatefactory/egg/EggEsp.java
+chocolatefactory/egg/LocatorGuessRenderer.java legit Egg Locator guess, both builds
+doorkeys/DoorKeysFeature.java safe doorkeys/DoorKeysFeature.java
+dungeonalerts/SecretClicked.java legit alert highlight, both builds
+dungeonalerts/SpringBootsOverlay.java legit alert highlight, both builds
+dungeonalerts/WitherKingAlerts.java legit alert highlight, both builds
+dungeonextras/BreakerAuraFeature.java safe dungeonextras/DungeonExtrasFeature.java
+dungeonextras/MageBeamFeature.java legit cosmetic mage beam
+dungeonqol/IcedMobsFeature.java legit highlight of both builds, drawn with depth or legit options only
+endernodes/EnderNodes.java legit Ender Nodes, both builds
+etherwarp/EtherwarpFeature.java legit etherwarp waypoints and labels, both builds
+etherwarp/EtherwarpWaypointsRenderer.java legit etherwarp waypoints and labels, both builds
+f7spots/F7SpotsRenderer.java legit highlight of both builds, drawn with depth or legit options only
+gyrooverlay/GyroOverlayFeature.java legit highlight of both builds, drawn with depth or legit options only
+i4sensors/I4SolverFeature.java legit highlight of both builds, drawn with depth or legit options only
+islands/IslandRender.java legit island helpers, both builds
+maxor/MaxorAggroSphere.java legit highlight of both builds, drawn with depth or legit options only
+maxor/MaxorCrystalsRenderer.java legit highlight of both builds, drawn with depth or legit options only
+mobesp/EspRenderer.java safe mobesp/MobEspFeature.java
+mobesp/MobEspFeature.java safe mobesp/MobEspFeature.java
+p3nav/P3NavRenderer.java safe p3nav/P3NavFeature.java
+p4platform/P4PlatformHighlightFeature.java legit highlight of both builds, drawn with depth or legit options only
+pathfinding/PathWorldRenderer.java legit highlight of both builds, drawn with depth or legit options only
+posmsg/PosmsgRenderer.java legit highlight of both builds, drawn with depth or legit options only
+puzzlesolvers/BeamsSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/BlazeSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/BoulderSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/IceFillSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/IcePathSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/QuizSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/SolverEspRender.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/TeleportMazeSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/TicTacToeSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/WaterSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+puzzlesolvers/WeirdosSolverFeature.java legit puzzle solver highlight, both builds (its through-walls option too)
+roomsim/puzzles/SimCreeperPuzzle.java legit singleplayer sim puzzle
+routes/WaypointRoutesFeature.java legit Waypoint Routes, out of every build until after 2.0
+scorecalc/ScoreWarnings.java legit highlight of both builds, drawn with depth or legit options only
+secretwaypoints/SecretWaypointsFeature.java legit secret waypoints, both builds (Through Walls is not a cheat option)
+secretwaypoints/SecretWaypointsRenderer.java legit secret waypoints, both builds (Through Walls is not a cheat option)
+simonsays/SimonSaysFeature.java legit highlight of both builds, drawn with depth or legit options only
+spotify/SongTagDraw.java legit song tag
+storagesearch/StorageSearchEsp.java legit highlight of both builds, drawn with depth or legit options only
+teammates/TeammatesFeature.java safe teammates/TeammatesFeature.java
+thorn/StunSpotWaypoints.java legit highlight of both builds, drawn with depth or legit options only
+thorn/ThornEspRenderer.java safe thorn/ThornEspFeature.java
+ticktimers/CrushTimer.java legit highlight of both builds, drawn with depth or legit options only
+trail/RibbonTrail.java legit cosmetic trail
+trail/SquareTrail.java legit cosmetic trail
+trajectories/TrajectoriesFeature.java legit highlight of both builds, drawn with depth or legit options only
+util/Alerts.java legit floating alert text, both builds
+util/EspDepthTestHook.java legit test hook
+witherdoors/WitherDoorsRenderer.java safe witherdoors/WitherDoorsFeature.java
+witherdragons/KingRelicsFeature.java legit highlight of both builds, drawn with depth or legit options only
+witherdragons/WitherDragonsFeature.java legit highlight of both builds, drawn with depth or legit options only

@@ -27,6 +27,10 @@ import com.killer560.hub.compat.McRender;
  */
 public final class DoorKeysFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Door Keys", com.killer560.hub.util.StreamSafeOverlay.Category.MOBS);
+
+
     private static Entity currentKey = null;
     private static final com.killer560.hub.util.Sight KEY_SIGHT = new com.killer560.hub.util.Sight();
     private static int tracerFrames;
@@ -47,7 +51,7 @@ public final class DoorKeysFeature {
         DungeonKeys.register();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("DoorKeysFeature.tick", com.killer560.hub.util.FeatureBits.register("Door Keys tick", () -> DoorKeysConfig.getInstance().isEnabledRaw()), DoorKeysFeature::tick));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
-                com.killer560.hub.util.FeatureBits.register("Door Keys render", () -> DoorKeysConfig.getInstance().isEnabledRaw()), DoorKeysFeature::onWorldRender));
+                com.killer560.hub.util.FeatureBits.register("Door Keys render", () -> DoorKeysConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, DoorKeysConfig.getInstance().isThroughWalls(), DoorKeysFeature::onWorldRender)));
         if (com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED) {
             // Register the no-depth pipeline during client init, before the renderer precompiles its list -
             // same reason MobEsp's own EspRenderer.init() exists.

@@ -218,10 +218,12 @@ public final class SearchAliases {
             // colltrack-1104: the Collection Tracker card by its short names.
             Map.entry("coll tracker", "collection tracker"),
             Map.entry("colltracker", "collection tracker"),
-            // streamsafemap-1118: the Dungeon Map's Stream Safe row (in its Funny Map section) by the names he may type.
-            Map.entry("streamer map", "funny map"),
-            Map.entry("hide funny map", "funny map"),
-            Map.entry("stream safe map", "funny map"),
+            // Stream Safe card (streamsafe-1214; the Funny Map's row moved there) by the names he may type.
+            Map.entry("streamer map", "stream safe"),
+            Map.entry("hide funny map", "stream safe"),
+            Map.entry("stream safe map", "stream safe"),
+            Map.entry("screen share", "stream safe"),
+            Map.entry("hide esp", "stream safe"),
             Map.entry("hide mage beam", "custom mage beam"),
             Map.entry("mage beam off", "custom mage beam"));
 

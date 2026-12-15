@@ -44,6 +44,10 @@ import java.util.Optional;
  */
 public final class EggEsp {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Egg ESP", com.killer560.hub.util.StreamSafeOverlay.Category.MOBS);
+
+
     private static final Logger LOGGER = ModLog.get("killer560smod-chocolatefactory");
 
     private static final Map<String, Meal> TEXTURE_IDS = Map.of(
@@ -71,7 +75,7 @@ public final class EggEsp {
         }
         RenderType unused = ThroughWalls.LINES;
         ClientTickEvents.END_CLIENT_TICK.register(EggEsp::tick);
-        LevelRenderEvents.COLLECT_SUBMITS.register(EggEsp::onWorldRender);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context, true, EggEsp::onWorldRender));
     }
 
     /** The ESP is on: cheat build, helper on, Egg ESP on, in Skyblock, during the hunt. */

@@ -19,6 +19,10 @@ import net.minecraft.network.chat.Component;
  * frame it allocates nothing: the batch is reused, count strings are cached, the text line is rebuilt only on change.
  */
 final class BlinkHud extends BasicHud {
+
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Blink HUD", com.killer560.hub.util.StreamSafeOverlay.Category.HUD);
+
     BlinkHud() {
         super("blink", "Blink", 10, 400);
     }
@@ -141,7 +145,7 @@ final class BlinkHud extends BasicHud {
             if (line == null) {
                 return;
             }
-            graphics.text(Minecraft.getInstance().font, line, x, y, 0xFFFFFFFF, true);
+            com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, Minecraft.getInstance().font, line.getVisualOrderText(), x, y, 0xFFFFFFFF, true);
             markDrawn(editor);
             return;
         }
@@ -197,6 +201,7 @@ final class BlinkHud extends BasicHud {
         float blink = (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 3.0));
 
         GuiRects r = RECTS.start(graphics);
+        r.safe = SAFE;
         int row = 0;
         int chargeRowY = 0;
         int holdRowY = 0;
@@ -238,12 +243,12 @@ final class BlinkHud extends BasicHud {
         if (both) {
             if (charging) {
                 int c = armed ? ARMED_TOP : p.accentHover();
-                graphics.text(font, armed ? "Armed" : "Charge", x, chargeRowY, c, true);
-                graphics.text(font, count(bank, cap), barX1 + 4, chargeRowY, full ? 0xFFFFFFFF : p.text(), true);
+                com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, armed ? "Armed" : "Charge", x, chargeRowY, c, true);
+                com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, count(bank, cap), barX1 + 4, chargeRowY, full ? 0xFFFFFFFF : p.text(), true);
             }
             if (holding) {
-                graphics.text(font, "Hold", x, holdRowY, HOLD_TOP, true);
-                graphics.text(font, count(held, holdCap), barX1 + 4, holdRowY, p.text(), true);
+                com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, "Hold", x, holdRowY, HOLD_TOP, true);
+                com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, count(held, holdCap), barX1 + 4, holdRowY, p.text(), true);
             }
         }
         markDrawn(editor);

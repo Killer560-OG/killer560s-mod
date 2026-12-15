@@ -52,6 +52,13 @@ import java.util.regex.Pattern;
  */
 public final class Ap3Feature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("AP3", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE_HUD =
+            com.killer560.hub.util.StreamSafeOverlay.key("AP3 HUD", com.killer560.hub.util.StreamSafeOverlay.Category.HUD);
+
+
     private static final Logger LOGGER = ModLog.get("killer560smod-ap3");
     private static final String CHAT = "AP3";
     /** Hypixel's own line, the same regex {@code Floor7Tracker.Stage} parses (kept private there), with the optional
@@ -136,7 +143,7 @@ public final class Ap3Feature {
         // with the mod driving nothing at all, which is the whole point of it.
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("Ap3Trajectory.onClientTick", Ap3Trajectory::onClientTick));
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(com.killer560.hub.util.FeatureGuard.afterFeatures(
-                com.killer560.hub.util.FeatureBits.register("AP3 render", () -> Ap3Config.getInstance().isEnabledRaw()), Ap3Feature::onRenderFrame));
+                com.killer560.hub.util.FeatureBits.register("AP3 render", () -> Ap3Config.getInstance().isEnabledRaw()), context -> SAFE.draw(context, true, Ap3Feature::onRenderFrame)));
         ChatObserver.subscribe(Ap3Feature::onChat);
         // The "ss" modifier reads whether Simon Says is done from the shared P3 tracker (idempotent; Lever Aura and the
         // Lights Device register it too, but AP3 must not depend on either being on).
@@ -1008,8 +1015,8 @@ public final class Ap3Feature {
             var font = Minecraft.getInstance().font;
             String label = "Stopwatch: ";
             HudSeen.markDrawn(id());
-            graphics.text(font, label, x + 1, y + 1, ThemeAccent.onDark(ThemeAccent.accent(0xFF000000 | ModChat.ORANGE)), true);
-            graphics.text(font, value, x + 1 + font.width(label), y + 1, running >= 0 ? 0xFFFFFFFF : (0xFF000000 | ModChat.GOOD), true);
+            com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE_HUD, font, label, x + 1, y + 1, ThemeAccent.onDark(ThemeAccent.accent(0xFF000000 | ModChat.ORANGE)), true);
+            com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE_HUD, font, value, x + 1 + font.width(label), y + 1, running >= 0 ? 0xFFFFFFFF : (0xFF000000 | ModChat.GOOD), true);
         }
     };
 
@@ -1043,7 +1050,7 @@ public final class Ap3Feature {
             var font = client.font;
             String text = "AP3 FORCE DUNGEON - " + (isForcedOnly() ? "forced" : "real boss");
             int x = client.getWindow().getGuiScaledWidth() / 2;
-            graphics.centeredText(font, text, x, 4, 0xFF000000 | ModChat.BAD);
+            com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE_HUD, font, text, x - font.width(text) / 2, 4, 0xFF000000 | ModChat.BAD, true);
         } catch (RuntimeException e) {
             // never take the HUD frame down over a reminder
         }

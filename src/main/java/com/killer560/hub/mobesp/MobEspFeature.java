@@ -107,10 +107,13 @@ public final class MobEspFeature {
         return out;
     }
 
+    /** Stream Safe this tick: boxes, tracers and glow (as outline boxes) go to the capture-hidden overlay. */
+    private static volatile boolean streamSafe;
+
     /** Glow mixin hook: whether this entity should get the vanilla glow outline. */
     public static boolean shouldGlow(Entity entity) {
         GlowSet set = glowSet; // per entity per frame: a binary search over ints, no boxed id
-        return entity != null && set.ids.length != 0 && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0
+        return entity != null && set.ids.length != 0 && !streamSafe && java.util.Arrays.binarySearch(set.ids, entity.getId()) >= 0
                 && !com.killer560.hub.util.HighlightSuppression.iced.test(entity);
     }
 
@@ -149,6 +152,7 @@ public final class MobEspFeature {
         MobEspConfig cfg = MobEspConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
         tickCounter++;
+        streamSafe = cfg.isStreamSafe();
         if (client.level != lastLevel) {
             // Entity ids restart on a new server, so a dungeon -> dungeon warp would otherwise keep stale ids.
             lastLevel = client.level;
@@ -437,7 +441,11 @@ public final class MobEspFeature {
         Map<Integer, Integer> tracers = tracerTargets;
         List<ChestBox> chests = chestTargets;
         Minecraft client = Minecraft.getInstance();
-        if ((current.isEmpty() && tracers.isEmpty() && chests.isEmpty()) || client.level == null || client.player == null) return;
+        boolean safe = streamSafe;
+        Map<Integer, Integer> glows = safe ? glowTargets : Map.of();
+        if ((current.isEmpty() && tracers.isEmpty() && chests.isEmpty() && glows.isEmpty()) || client.level == null
+                || client.player == null) return;
+        if (safe && !com.killer560.hub.util.StreamSafeOverlay.begin(context)) return;
         MobEspConfig renderCfg = MobEspConfig.getInstance();
         float lineWidth = renderCfg.getLineWidth();
         float partialTick = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -453,7 +461,13 @@ public final class MobEspFeature {
                 // its origin reads as pointing at the floor underneath it.
                 Vec3 lerped = entity.getPosition(partialTick);
                 Vec3 centre = entity.getBoundingBox().move(lerped.subtract(entity.position())).getCenter();
-                EspRenderer.tracer(context, eyes, centre, target.getValue(), thickness, true);
+                if (safe) {
+                    int argb = target.getValue() >>> 24 == 0 ? target.getValue() | 0xFF000000 : target.getValue();
+                    com.killer560.hub.util.StreamSafeOverlay.line(eyes.x, eyes.y, eyes.z, centre.x, centre.y, centre.z,
+                            argb, thickness);
+                } else {
+                    EspRenderer.tracer(context, eyes, centre, target.getValue(), thickness, true);
+                }
             }
         }
         // Every box into four reusable lists (fill / outline x depth-tested / through walls), each drawn with ONE call.
@@ -492,6 +506,27 @@ public final class MobEspFeature {
             }
             (c.spec().throughWalls() ? LINE_WALLS : LINE_DEPTH).add(bb.minX, bb.minY, bb.minZ, bb.maxX, bb.maxY, bb.maxZ,
                     r, g, b, a);
+        }
+        if (safe) {
+            // Glow cannot leave the game's frame: a glowing target is outlined on the overlay instead.
+            for (Map.Entry<Integer, Integer> target : glows.entrySet()) {
+                Entity entity = client.level.getEntity(target.getKey());
+                if (!WorldRenderUtils.boxable(entity) || com.killer560.hub.util.HighlightSuppression.iced.test(entity)) continue;
+                double dx = net.minecraft.util.Mth.lerp(partialTick, entity.xo, entity.getX()) - entity.getX();
+                double dy = net.minecraft.util.Mth.lerp(partialTick, entity.yo, entity.getY()) - entity.getY();
+                double dz = net.minecraft.util.Mth.lerp(partialTick, entity.zo, entity.getZ()) - entity.getZ();
+                AABB bb = entity.getBoundingBox();
+                int argb = target.getValue();
+                LINE_WALLS.add(bb.minX + dx, bb.minY + dy, bb.minZ + dz, bb.maxX + dx, bb.maxY + dy, bb.maxZ + dz,
+                        ((argb >> 16) & 0xFF) / 255f, ((argb >> 8) & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                        EspRenderer.alpha(argb));
+            }
+            // Only the cheat part (through walls) leaves the frame; the legit seen-mob boxes stay in it.
+            FILL_WALLS.drawStreamSafe(false, 0f, 1f);
+            LINE_WALLS.drawStreamSafe(true, lineWidth, 1f);
+            FILL_DEPTH.drawFilled(context, EspRenderer.fillType(false));
+            LINE_DEPTH.drawOutlines(context, EspRenderer.lineType(false), lineWidth);
+            return;
         }
         FILL_DEPTH.drawFilled(context, EspRenderer.fillType(false));
         FILL_WALLS.drawFilled(context, EspRenderer.fillType(true));

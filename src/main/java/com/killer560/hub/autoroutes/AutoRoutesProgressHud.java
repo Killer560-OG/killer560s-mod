@@ -25,6 +25,10 @@ import java.util.function.Function;
  */
 public final class AutoRoutesProgressHud {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Auto Routes HUD", com.killer560.hub.util.StreamSafeOverlay.Category.HUD);
+
+
     /** One drawn row: its text and 0xRRGGBB color. */
     record Line(String text, int rgb) {
     }
@@ -177,9 +181,9 @@ public final class AutoRoutesProgressHud {
             }
             var font = Minecraft.getInstance().font;
             HudSeen.markDrawn(id());
-            graphics.fill(x - 1, y - 1, x + width() + 1, y + height() + 1, 0x66000000);
+            com.killer560.hub.util.StreamSafeOverlay.fill(graphics, SAFE, x - 1, y - 1, x + width() + 1, y + height() + 1, 0x66000000);
             for (int i = 0; i < l.size(); i++) {
-                graphics.text(font, l.get(i).text(), x, y + i * PITCH, 0xFF000000 | l.get(i).rgb(), true);
+                com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, l.get(i).text(), x, y + i * PITCH, 0xFF000000 | l.get(i).rgb(), true);
             }
         }
     };

@@ -61,13 +61,14 @@ public final class BoxBatch {
         int n;
         float width;
         boolean outline;
-        boolean held;
+        /** Callbacks still to come: a through-walls type draws twice (color, then depth). */
+        int passes;
 
         @Override
         public void draw(PoseStack.Pose pose, VertexConsumer buf) {
-            if (!held) return;
+            if (passes == 0) return;
             if (outline) emitOutlines(pose, buf, d, n, width); else emitFilled(pose, buf, d, n);
-            held = false;
+            if (--passes != 0) return;
             synchronized (POOL) {
                 if (POOL.size() < POOL_MAX) POOL.push(this);
             }
@@ -86,7 +87,7 @@ public final class BoxBatch {
         s.n = count;
         s.width = width;
         s.outline = outline;
-        s.held = true;
+        s.passes = McRender.passes(type);
         McRender.inCameraSpace(context, type, s);
     }
 
@@ -98,6 +99,18 @@ public final class BoxBatch {
     /** Every box outlined, {@code width} wide, in one call. */
     public void drawOutlines(LevelRenderContext context, RenderType type, float width) {
         if (count != 0) submit(context, type, true, width);
+    }
+
+    /** Every box to the Stream Safe overlay instead of the game's frame ({@link StreamSafeOverlay#begin} first): its
+     *  outline {@code width} wide, or its filled silhouette with alpha times {@code alphaScale}. */
+    public void drawStreamSafe(boolean outline, float width, float alphaScale) {
+        float[] d = data;
+        for (int i = 0, o = 0; i < count; i++, o += STRIDE) {
+            int argb = (int) (Math.min(1f, d[o + 9] * (outline ? 1f : alphaScale)) * 255f) << 24
+                    | (int) (d[o + 6] * 255f) << 16 | (int) (d[o + 7] * 255f) << 8 | (int) (d[o + 8] * 255f);
+            StreamSafeOverlay.box(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5],
+                    outline ? argb : 0, width, outline ? 0 : argb);
+        }
     }
 
     /** The six faces, WorldRenderUtils.addChainedFilledBoxVertices' corner order. */

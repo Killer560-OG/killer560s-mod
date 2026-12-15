@@ -222,6 +222,10 @@ public final class McRender {
     /** Runs {@code geometry} with the pose translated into camera space and a consumer for {@code type}. */
     public static void inCameraSpace(LevelRenderContext context, RenderType type, Geometry geometry) {
         if (com.killer560.hub.util.HighlightSuppression.hides()) return;
+        if (com.killer560.hub.util.StreamSafeOverlay.capturing) {
+            com.killer560.hub.util.StreamSafeOverlay.capture(context, geometry);
+            return;
+        }
         PoseStack poseStack = context.poseStack();
         Vec3 cam = cameraPos(context);
         poseStack.pushPose();
@@ -229,6 +233,12 @@ public final class McRender {
         // submitCustomGeometry captures the pose at submit time, so popping at once is correct although the callback runs later.
         submitGeometry(context.submitNodeCollector(), poseStack, type, geometry);
         poseStack.popPose();
+    }
+
+    /** How many times {@link #submitGeometry} calls a geometry of this type back. */
+    public static int passes(RenderType type) {
+        return com.killer560.hub.util.EspTypes.depthPass(type) != null
+                && !net.minecraft.client.Minecraft.getInstance().options.improvedTransparency().get() ? 2 : 1;
     }
 
     /** Submits world geometry; a through-walls type gets its depth-only draw too ({@code EspTypes.depthPass}). */
@@ -270,6 +280,10 @@ public final class McRender {
                                 boolean shadow, PoseStack poseStack,
                                 net.minecraft.client.gui.Font.DisplayMode mode, int background, int light) {
         if (com.killer560.hub.util.HighlightSuppression.hides()) return;
+        if (com.killer560.hub.util.StreamSafeOverlay.capturing) {
+            com.killer560.hub.util.StreamSafeOverlay.worldText(poseStack, font, text, x, y, colour);
+            return;
+        }
         context.submitNodeCollector().order(0).submitText(poseStack, x, y, text, shadow, mode, light, colour,
                 background, 0);
     }

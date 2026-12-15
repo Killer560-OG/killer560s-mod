@@ -7,6 +7,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 /** Registers Custom Mage Beam, Auto Dialogue and Breaker Aura. */
 public final class DungeonExtrasFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key BREAKER_SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Breaker Aura", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+
     private DungeonExtrasFeature() {
     }
 
@@ -35,6 +39,6 @@ public final class DungeonExtrasFeature {
                 com.killer560.hub.util.FeatureBits.register("Mage Beam render", () -> DungeonExtrasConfig.getInstance().isMageBeamEnabledRaw()), MageBeamFeature::onWorldRender));
         // Breaker Aura's Waypoint display draws through walls; the pipelines must exist before the first frame.
         com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
-        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(BreakerAuraFeature::onWorldRender);
+        LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(context -> BREAKER_SAFE.draw(context, true, BreakerAuraFeature::onWorldRender));
     }
 }

@@ -61,7 +61,8 @@
      "Profile Viewer: the classic style has its Sacks page, and the dark, light and see-through styles now match the original layout: the same tabs, category tabs on the left, the name box under the panel, the ender chest and backpacks as a side-scrolling stack, and a Socials button.",
      "Item Compare has been removed.",
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
-     "Rag Axe and Ability Cooldowns now work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and the Rag Axe prompts are split into M7 and M5 sections."
+     "Rag Axe and Ability Cooldowns now work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and the Rag Axe prompts are split into M7 and M5 sections.",
+     "New Stream Safe card (cheat build, Windows, off by default): cheat highlights, routes and HUDs can be hidden from screen capture, all at once, by group or per feature. Fixed: through-walls boxes could be invisible for a whole game session."
     ]
    }
   ]

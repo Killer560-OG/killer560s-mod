@@ -34,6 +34,10 @@ import com.killer560.hub.compat.McCompat;
  */
 public final class AutoRoutesFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Auto Routes", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+
     private static final Logger LOGGER = ModLog.get("killer560smod-autoroutes");
     private static final String CHAT = "Auto Routes";
     /** DB editor: a block further than this (squared) from his eye, to the box, is refused - the measured block reach. */
@@ -86,7 +90,7 @@ public final class AutoRoutesFeature {
         com.killer560.hub.util.WorldRenderUtils.initThroughWalls();
         LevelRenderEvents.AFTER_TRANSLUCENT_FEATURES.register(com.killer560.hub.util.FeatureGuard.afterFeatures(
                 com.killer560.hub.util.FeatureBits.register("Auto Routes render", () -> AutoRoutesConfig.getInstance().isEnabledRaw()),
-                AutoRoutesFeature::onRenderFrame));
+                context -> SAFE.draw(context, true, AutoRoutesFeature::onRenderFrame)));
         AwaitEvents.register();
         AutoRoutesProgressHud.register();
         LOGGER.debug("[AutoRoutes] Registered (cheatBuild={})", com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED);

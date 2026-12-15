@@ -202,11 +202,6 @@ public class LiveMapTab extends BaseTab {
                         colW));
                 y += 20;
             }
-            // Viewers of a stream or recording see the normal map; only he sees the Funny Map.
-            if ((cfg.isFunnyMapRaw() || isSearchScan()) && com.killer560.hub.livemap.StreamSafeMap.SUPPORTED) {
-                widgets.add(toggle("Stream Safe", cfg::isStreamSafeRaw, cfg::setStreamSafe, cfg, contentX, y, colW));
-                y += 20;
-            }
         }
         return widgets;
     }

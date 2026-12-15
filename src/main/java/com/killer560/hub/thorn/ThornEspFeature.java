@@ -31,6 +31,17 @@ import java.util.Set;
  */
 public final class ThornEspFeature {
 
+    static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Thorn ESP", com.killer560.hub.util.StreamSafeOverlay.Category.MOBS);
+
+    /** Whether anything it draws shows through walls (cheat build options, and the glow style's outline). */
+    static boolean seesThroughWalls() {
+        ThornConfig cfg = ThornConfig.getInstance();
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && (cfg.isThroughWalls() || cfg.isAllMobsThroughWalls()
+                || cfg.isBatsThroughWalls() || cfg.getStyle() == ThornConfig.Style.GLOW);
+    }
+
+
     /** Entity id -> ARGB, rebuilt every client tick. */
     private static volatile Map<Integer, Integer> targets = Map.of();
     private static volatile Map<Integer, Integer> glowTargets = Map.of();
@@ -120,7 +131,7 @@ public final class ThornEspFeature {
         targets = snapshot;
         bowIds = Set.copyOf(bows);
         forcedIds = Set.copyOf(forced);
-        glowTargets = cfg.getStyle() == ThornConfig.Style.GLOW ? snapshot : Map.of();
+        glowTargets = cfg.getStyle() == ThornConfig.Style.GLOW && !(SAFE.on() && seesThroughWalls()) ? snapshot : Map.of();
     }
 
     /** A living, visible mob that is not a bat, a stand or a player - or the Spirit Bear, which Hypixel makes a player. */
@@ -156,7 +167,7 @@ public final class ThornEspFeature {
         Map<Integer, Integer> current = targets;
         ThornConfig cfg = ThornConfig.getInstance();
         Minecraft client = Minecraft.getInstance();
-        if (current.isEmpty() || client.level == null || cfg.getStyle() == ThornConfig.Style.GLOW
+        if (current.isEmpty() || client.level == null || cfg.getStyle() == ThornConfig.Style.GLOW && !(SAFE.on() && seesThroughWalls())
                 || !ThornFeature.inThornBoss()) {
             return;
         }

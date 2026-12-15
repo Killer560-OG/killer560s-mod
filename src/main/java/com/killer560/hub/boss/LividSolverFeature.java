@@ -40,6 +40,10 @@ import com.killer560.hub.compat.McBlocks;
  */
 public final class LividSolverFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Livid Solver", com.killer560.hub.util.StreamSafeOverlay.Category.MOBS);
+
+
     private enum Livid {
         // Box/line color is the Livid's own wool color, so "which one did it pick?" is answerable at a
         // glance - killer560, 2026-09-20: "the color changes at some point and ours stays red the whole time".
@@ -131,7 +135,8 @@ public final class LividSolverFeature {
         // After translucent TERRAIN, not features: water is drawn after the features pass, so a highlight
         // drawn there ended up painted over by any water behind/around it (killer560, 2026-09-21).
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectTerrain(
-                com.killer560.hub.util.FeatureBits.register("Livid Solver render", () -> LividSolverConfig.getInstance().isEnabledRaw()), LividSolverFeature::onWorldRender));
+                com.killer560.hub.util.FeatureBits.register("Livid Solver render", () -> LividSolverConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, com.killer560.hub.puzzlesolvers.SolverEspConfig.getInstance().isThroughWalls(
+                        com.killer560.hub.puzzlesolvers.SolverEspConfig.Solver.LIVID), LividSolverFeature::onWorldRender)));
     }
 
     static boolean onFloor5() {

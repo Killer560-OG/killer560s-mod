@@ -110,6 +110,13 @@ public final class Win32 {
         boolean UpdateLayeredWindow(long hwnd, long hdcDst, int[] ptDst, int[] size, long hdcSrc, int[] ptSrc,
                                     int colorKey, int[] blend, int flags);
 
+        /** {@code info} is an UPDATELAYEREDWINDOWINFO (64-bit layout, see {@code StreamSafeOverlay}). */
+        boolean UpdateLayeredWindowIndirect(long hwnd, com.sun.jna.Pointer info);
+
+        boolean PeekMessageW(com.sun.jna.Pointer msg, long hwnd, int filterMin, int filterMax, int remove);
+
+        long DispatchMessageW(com.sun.jna.Pointer msg);
+
         long GetDC(long hwnd);
 
         int ReleaseDC(long hwnd, long hdc);

@@ -12,11 +12,15 @@ import net.minecraft.world.phys.Vec3;
  */
 final class BlinkRender {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Blink", com.killer560.hub.util.StreamSafeOverlay.Category.BLOCKS);
+
+
     private BlinkRender() {
     }
 
     static void register() {
-        LevelRenderEvents.COLLECT_SUBMITS.register(BlinkRender::onWorldRender);
+        LevelRenderEvents.COLLECT_SUBMITS.register(context -> SAFE.draw(context, true, BlinkRender::onWorldRender));
     }
 
     private static void onWorldRender(LevelRenderContext context) {

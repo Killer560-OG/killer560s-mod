@@ -33,6 +33,10 @@ import com.killer560.hub.compat.McRender;
  */
 public final class TeammatesFeature {
 
+    private static final com.killer560.hub.util.StreamSafeOverlay.Key SAFE =
+            com.killer560.hub.util.StreamSafeOverlay.key("Teammates", com.killer560.hub.util.StreamSafeOverlay.Category.MOBS);
+
+
     /** Entity id -> ARGB, rebuilt every client tick; read by the render callback. */
     private static volatile Map<Integer, Integer> targets = Map.of();
 
@@ -43,7 +47,7 @@ public final class TeammatesFeature {
         TeammatesEspRenderer.init();
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("TeammatesFeature", com.killer560.hub.util.FeatureBits.register("Teammates tick", () -> TeammatesConfig.getInstance().isEnabledRaw()), client -> tick()));
         LevelRenderEvents.COLLECT_SUBMITS.register(com.killer560.hub.util.FeatureGuard.collectFeatures(
-                com.killer560.hub.util.FeatureBits.register("Teammates render", () -> TeammatesConfig.getInstance().isEnabledRaw()), TeammatesFeature::render));
+                com.killer560.hub.util.FeatureBits.register("Teammates render", () -> TeammatesConfig.getInstance().isEnabledRaw()), context -> SAFE.draw(context, TeammatesConfig.getInstance().isThroughWalls(), TeammatesFeature::render)));
     }
 
     private static void tick() {
