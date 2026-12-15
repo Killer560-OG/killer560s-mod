@@ -26,7 +26,6 @@ import com.killer560.hub.compat.McRender;
  * {@link com.killer560.hub.posmsg.PosmsgFeature}'s wire format (its {@code addAndSend} broadcasts to Party Chat). Storage is
  * room-relative (room TEMPLATE plus a position in its own frame, as {@code RoomEntry.Pos}), so a spot resolves to the right block
  * however the room is rotated or placed; shown and cleared only for the room you are in. It never performs the Etherwarp.
- * The Default set instead draws the bundled waypoints ({@link OdinWaypoints#defaults}), read-only.
  */
 public final class EtherwarpFeature {
 
@@ -71,8 +70,7 @@ public final class EtherwarpFeature {
         // Highlight Blocks is this feature's own switch and ships ON, so with no waypoint saved anywhere skip the room lookup.
         drawn = List.of();
         numberedCount = 0;
-        boolean builtIn = cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT;
-        if (client.player == null || !builtIn && EtherwarpWaypointsStore.all().isEmpty() || !DungeonState.isInDungeon()) {
+        if (client.player == null || EtherwarpWaypointsStore.all().isEmpty() || !DungeonState.isInDungeon()) {
             return;
         }
         // Waypoints only appear in their own room.
@@ -102,9 +100,7 @@ public final class EtherwarpFeature {
         }
         drawn = entries;
         EtherwarpWaypointsRenderer.draw(context, entries);
-        if (!builtIn || cfg.isNumbered()) {
-            drawNumbers(context, room, n);
-        }
+        drawNumbers(context, room, n);
     }
 
     private static List<EtherwarpWaypointsRenderer.Entry> drawn = List.of();
@@ -129,7 +125,6 @@ public final class EtherwarpFeature {
     /** What {@link #onWorldRender} draws for one room, built by {@link #roomCache}. Render thread. */
     private static final class RoomCache {
         final int version;
-        final boolean builtIn;
         final String room;
         final int clayX;
         final int clayZ;
@@ -146,10 +141,9 @@ public final class EtherwarpFeature {
         final String[] labels;
         final int[] visible;
 
-        RoomCache(int version, boolean builtIn, String room, int clayX, int clayZ, int rotation,
+        RoomCache(int version, String room, int clayX, int clayZ, int rotation,
                   EtherwarpWaypointsConfig cfg) {
             this.version = version;
-            this.builtIn = builtIn;
             this.room = room;
             this.clayX = clayX;
             this.clayZ = clayZ;
@@ -158,7 +152,7 @@ public final class EtherwarpFeature {
             this.style = cfg.getStyle();
             this.throughWalls = cfg.isThroughWalls();
             this.yOffset = com.killer560.hub.livemap.DungeonLayout.simYOffset();
-            List<EtherwarpWaypoint> saved = builtIn ? OdinWaypoints.defaults(room) : EtherwarpWaypointsStore.forRoom(room);
+            List<EtherwarpWaypoint> saved = EtherwarpWaypointsStore.forRoom(room);
             int n = saved.size();
             blocks = new BlockPos[n];
             boxes = new AABB[n];
@@ -197,14 +191,13 @@ public final class EtherwarpFeature {
 
     private static RoomCache roomCache(RoomContext ctx, EtherwarpWaypointsConfig cfg) {
         int version = EtherwarpWaypointsStore.version();
-        boolean builtIn = cfg.getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT;
         String name = ctx.room().name;
         RoomCache c = roomCache;
-        if (c == null || c.version != version || c.builtIn != builtIn || c.argb != cfg.getColor() || c.style != cfg.getStyle()
+        if (c == null || c.version != version || c.argb != cfg.getColor() || c.style != cfg.getStyle()
                 || c.throughWalls != cfg.isThroughWalls() || c.clayX != ctx.clayX() || c.clayZ != ctx.clayZ()
                 || c.rotation != ctx.rotation() || !c.room.equals(name)
                 || c.yOffset != com.killer560.hub.livemap.DungeonLayout.simYOffset()) {
-            c = new RoomCache(version, builtIn, name, ctx.clayX(), ctx.clayZ(), ctx.rotation(), cfg);
+            c = new RoomCache(version, name, ctx.clayX(), ctx.clayZ(), ctx.rotation(), cfg);
             roomCache = c;
         }
         return c;
@@ -262,8 +255,8 @@ public final class EtherwarpFeature {
     }
 
     /**
-     * {@code /ew import [file]} and the tab's button: merges an Odin waypoint export into the player's own set and switches
-     * to it. {@code source} is the export itself or the path of a file holding it. @return the line also said in chat.
+     * {@code /ew import [file]} and the tab's button: merges an Odin waypoint export into the player's saved waypoints.
+     * {@code source} is the export itself or the path of a file holding it. @return the line also said in chat.
      */
     public static String importOdin(String source) {
         try {
@@ -297,9 +290,6 @@ public final class EtherwarpFeature {
             }
             int added = EtherwarpWaypointsStore.addAll(rooms).size();
             EtherwarpWaypointsStore.save();
-            EtherwarpWaypointsConfig cfg = EtherwarpWaypointsConfig.getInstance();
-            cfg.setSet(EtherwarpWaypointsConfig.WaypointSet.CUSTOM);
-            cfg.save();
             Imported in = new Imported(rooms.size(), added, total - added, unknown);
             LOGGER.info("[Etherwarp] Odin import: {}", in);
             String line = "Imported " + in.added() + " waypoints in " + in.rooms() + " rooms"
@@ -348,10 +338,6 @@ public final class EtherwarpFeature {
     /** Shared by {@link #addAtFeet} and {@link #addAtLookTarget}: converts the real block you picked into a
      *  room-relative position for the room you're currently standing in, and saves it. */
     private static String addAt(String name, BlockPos real) {
-        if (defaultSet()) {
-            ModChat.send(CHAT, ModChat.bad(READ_ONLY));
-            return "§c[Etherwarp] " + READ_ONLY;
-        }
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {
             return "§c[Etherwarp] Stand in an identified dungeon room before adding a waypoint.";
@@ -376,9 +362,6 @@ public final class EtherwarpFeature {
 
     /** {@code /ew waypoint remove} - the waypoint closest to you among the ones saved for the room you're in. */
     public static String removeClosest() {
-        if (defaultSet()) {
-            return "§c[Etherwarp] " + READ_ONLY;
-        }
         Minecraft client = Minecraft.getInstance();
         RoomContext ctx = currentRoomContext();
         if (client.player == null || ctx == null) {
@@ -405,19 +388,6 @@ public final class EtherwarpFeature {
     }
 
     private static final String CHAT = "Etherwarp";
-    private static final String READ_ONLY = "The Default set can't be changed - switch Set to Custom on the Etherwarp Waypoints tab.";
-
-    private static boolean defaultSet() {
-        return EtherwarpWaypointsConfig.getInstance().getSet() == EtherwarpWaypointsConfig.WaypointSet.DEFAULT;
-    }
-
-    private static boolean refuseOnDefault() {
-        if (!defaultSet()) {
-            return false;
-        }
-        ModChat.send(CHAT, ModChat.bad(READ_ONLY));
-        return true;
-    }
     /** {@code /ew delete} with no number takes the waypoint within this many blocks of your feet... */
     private static final double NEAREST_MAX = 3.0;
     /** ... and only when every other one in the room is at least this much further, as {@code /ap3 delete} does. */
@@ -433,9 +403,6 @@ public final class EtherwarpFeature {
      * always did, as {@code /ap3 undo} does: deletes the last waypoint of the room you stand in (redo puts it back).
      */
     public static boolean undo() {
-        if (refuseOnDefault()) {
-            return false;
-        }
         EtherwarpWaypointsStore.Change c = EtherwarpWaypointsStore.undo();
         if (c != null) {
             EtherwarpWaypointsStore.save();
@@ -458,9 +425,6 @@ public final class EtherwarpFeature {
 
     /** {@code /ew redo}: re-applies the change the last undo reverted. Any new change empties the redo history. */
     public static boolean redo() {
-        if (refuseOnDefault()) {
-            return false;
-        }
         EtherwarpWaypointsStore.Change c = EtherwarpWaypointsStore.redo();
         if (c == null) {
             ModChat.send(CHAT, ModChat.bad("Nothing to redo."));
@@ -488,9 +452,6 @@ public final class EtherwarpFeature {
 
     /** {@code /ew delete|remove <n>}: the waypoint numbered {@code n} (its on-screen #) in the room you stand in. */
     public static boolean deleteNumber(int number) {
-        if (refuseOnDefault()) {
-            return false;
-        }
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {
             ModChat.send(CHAT, ModChat.bad("Stand in an identified dungeon room first."));
@@ -511,9 +472,6 @@ public final class EtherwarpFeature {
      * else it says so and deletes nothing. Distance is from your feet to the top center of the waypoint's block.
      */
     public static boolean deleteNearest() {
-        if (refuseOnDefault()) {
-            return false;
-        }
         Minecraft client = Minecraft.getInstance();
         RoomContext ctx = currentRoomContext();
         if (client.player == null || ctx == null) {
@@ -594,9 +552,6 @@ public final class EtherwarpFeature {
 
     /** {@code /ew clear}: clears only the waypoints of the room you are in. Says in chat how many went; {@code /ew undo} puts them all back. */
     public static boolean clearCurrentRoom() {
-        if (refuseOnDefault()) {
-            return false;
-        }
         RoomContext ctx = currentRoomContext();
         if (ctx == null) {
             ModChat.send(CHAT, ModChat.bad("Stand in an identified dungeon room first."));

@@ -343,18 +343,6 @@ def morning_dew():
     return c.grid(), palette(b='#9FE0F5', v='#5DB040', n='#3A7A2A')
 
 
-@item('INFINIPOT')
-def infinipot():
-    c = bottle('e', 8)
-    c.stamp([
-        ".ggg..ggg.",
-        "g...gg...g",
-        "g...gg...g",
-        ".ggg..ggg.",
-    ], 3, 9)
-    return c.grid(), palette(e='#6A1A2A', g=Material('#FFD84A', flat=True), q=Material('#D8F0F6'))
-
-
 # ---- sprayonators and nozzles -------------------------------------------------------------------------------------
 
 def sprayer(body, tank):

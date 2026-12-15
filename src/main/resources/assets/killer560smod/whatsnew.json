@@ -7,7 +7,7 @@
     "title": "More",
     "blurb": "Changes in this update.",
     "items": [
-     "Rag Axe and Ability Cooldowns work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and Rag Axe's prompts are split into M7 and M5 sections.",
+     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks after you land; it now drops a click while your last warp is still on its way instead, so fast clicking under lag no longer gives Don't move diagonally.",
      "Terminal Aura's Delay and Leap Delay Time are now sliders.",
      "Creeper Beams Solver: Hide Completed Beams now also hides the bubbles floating along a hidden beam.",
      "Ender Nodes: Tracer Lines and Path Line are now in the legit build too. The legit build marks a node only once it has been on your screen (in view and not behind a block) and keeps it marked after you look away.",
@@ -19,6 +19,7 @@
      "Chat In Menus now shows the real chat over an open menu, in its usual place and size, with scrolling, clickable links, hover text, history and tab completion.",
      "Freecam now flies like spectator mode (10.9 blocks per second by default, Sprint doubles it, up as fast as forward, gentle glide) and the mouse wheel no longer shows a speed message.",
      "Auto i4 now stops shooting once the device is done, also when an early arrow hit a target before it lit (it kept firing after 9/9 in the sim's practice)",
+     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled \"Aim:\" in the Aim Spot Color, beside its \"Stand:\" box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
      "F7 Spots now shows built-in Last Breath aim spots: Storm's crush on the purple pillar for Tank and Archer, Goldor's P3 spawn from the i4 spot for Berserker and a Mage beam spot in F7. Stand in the box and put your crosshair on the marker. The P5 dragon Last Breath spots now show for Mage, Healer and Tank and the arrow stack spots for Berserker and Archer. New Only Show On M7 and Show i4 Spot In F7 options. Walk-to waypoints have one built-in spot, draw no beam, and can fit the block's shape; your old saved walk-to spots were cleared once and backed up to killer560smod-f7spots-walk-backup.json.",
      "Dungeon sim i4 practice: the Restart button now sits beside you facing you with a lower label, finishing the device shows the I4 Solved popup, and old I4 Solver marks no longer stay after a completion or /start.",
      "How Lucky Are You: counts far more of your mob kills (starred, runic and player-model dungeon mobs, shortbow left clicks) and your claimed chest books, uses the SkyBlock 0.28 wiki odds with each mob's own Magic Find, gives each dungeon chest the odds of its run's score, and Overall Luck is now a real percentile. Hide Old Mob Kills (off) hides the old undercounted records.",
@@ -26,7 +27,7 @@
      "Clear Wither Doors has a new Hide Door Break Particles switch (off by default, works with the glass off too): no block particles when you dig or break wither, blood or green room doors.",
      "Pack Disabler draws over 100 more items that came onto the resource pack with no older look (the new fishing bait, bait boxes, hooks and dolphin charms, wolf slayer drops, Golemforge engines, andesite chunks and blueprint scraps, and new talismans) with new original textures; pocket lightning rods are lightning rods by oxidation stage and starred slayer items look like the item they came from.",
      "Dungeon Map Mini Boss is now a setting on the Dungeon Map card (it was on Blood Rush Helper) and works with the helper off.",
-     "Etherwarp Waypoints: new Set option with a built-in Default set of etherwarp spots for each room, and you can import your own waypoint exports from a file or the clipboard without losing what you saved.",
+     "Etherwarp Waypoints: you can import your own waypoint exports from a file or the clipboard without losing what you saved.",
      "Runebook Rarity Alert only alerts when the Runebook becomes Legendary.",
      "/remind now opens a Reminders menu: add a note for a time from now or a clock time (7:30 PM), see each reminder's time left counting down, and edit, delete or clear them; it is also on the Reminders card as Open Reminders. A new Reminders HUD (off by default) lists every reminder or only the ones you mark Show on HUD.",
      "The Livid color is now only used once your blindness is over and the Livids are moving, so the party message, highlight and Auto Livid no longer act on the early ceiling color.",
@@ -61,15 +62,15 @@
      "Profile Viewer: the classic style has its Sacks page, and the dark, light and see-through styles now match the original layout: the same tabs, category tabs on the left, the name box under the panel, the ender chest and backpacks as a side-scrolling stack, and a Socials button.",
      "Item Compare has been removed.",
      "Auto Blaze no longer stands for several seconds when the only spot with a shot needs two warps.",
-     "Rag Axe and Ability Cooldowns now work out your Mage cooldown reduction themselves (the Cooldown, Mage Reduction and Mage Cut settings are gone), and the Rag Axe prompts are split into M7 and M5 sections.",
-     "New Stream Safe card (cheat build, Windows, off by default): cheat highlights, routes and HUDs can be hidden from screen capture, all at once, by group or per feature. Fixed: through-walls boxes could be invisible for a whole game session.",
-     "Quick Drop tries a refused drop again (sorter too) and leaves items Hypixel wants a double tap for.",
-     "Collection Tracker has a new Mode setting: Anything shows every collection you gain items for, newest first; Specific shows only the ones you pick.",
-     "AH Flipper: clicking anywhere on a flip message now opens the auction (the Architect First Draft click messages too), and new flips are announced as soon as each auction update reaches the Hypixel API instead of up to 15 seconds later.",
-     "Auto Fairy Souls now clicks a soul that is mostly buried in blocks instead of etherwarping over and over, and a soul you already found is logged even with the finder off.",
-     "Auction House and Bazaar menus look finished: the tabs are real folder tabs spread across the top, the Auction House home page has three large buttons, the Auctions Browser fills the screen and scrolling past the end loads the next page under it (one page per scroll, never on its own), Clear is a real button, the gray page label is gone, and the Bazaar drops its product count and timer, spreads its bottom buttons and never lets a huge margin run into the next column.",
-     "Fixed: the AH Flipper macro now presses the Confirm Purchase button instead of skipping the flip",
-     "Reforge Helper: pick wanted reforges by clicking them in the menu panel, now grouped by what they boost; no reforge label on items that have none."
+     "F7 Spots: every built-in Last Breath shot now always draws its aim marker, labeled Aim: in the Aim Spot Color, beside its Stand: box in the Waypoint Color, and Storm's high crush is aimed where Hypixel really holds him (higher, at the purple pillar's north edge).",
+     "Spotify's Hide In Dungeons switch (was Hide Lyrics In Dungeons) now hides the whole Spotify HUD while you are in a dungeon.",
+     "Hovering an item someone shows in chat now has your Price Tooltip lines too, and with Scrollable Tooltips on the wheel moves that tooltip instead of scrolling chat.",
+     "Wardrobe Keybinds work again after Hypixel renamed the wardrobe menu to Armor Sets; Storage Search also reads the new wardrobe and pets titles.",
+     "Every custom build includes Auto Update, and custom builds keep their features when they update: Auto Update downloads the signed full jar and keeps only your picks, and a new Change Features screen in the Auto Update card adds or removes features after a restart, with an optional prompt when an update brings new ones. Custom builds are also much smaller: they carry only the libraries, pictures and sounds their features use.",
+     "Ice Fill Etherwarp Protection no longer holds you on the first tile of floors 2 and 3, on packed ice off the line or below the puzzle, or for clicks right after you land; it now drops a click while your last warp is still on its way, so fast clicking under lag no longer gives Don't move diagonally.",
+     "Dungeon sim: Auto Start and Auto Solve run Simon Says again, and the practice Restart buttons face the same way as the start button.",
+     "Pack Disabler: the Autostep Talisman and the other newer accessories that had only a flat picture (Haste, Emerald, Smelting and Spiked Talismans, Bait Talisman and Artifact, Experience, Spiked and Slayen't Rings, Ethologist and Wolf Artifacts, Four-leaf Clover, InfiniPot) now show as player heads like the older talismans, each with its own skin.",
+     "Etherwarp Waypoints comes with no built-in waypoints: only the ones you add or import are shown."
     ]
    }
   ]

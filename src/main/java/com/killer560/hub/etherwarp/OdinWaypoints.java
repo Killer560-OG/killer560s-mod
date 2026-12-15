@@ -3,8 +3,6 @@ package com.killer560.hub.etherwarp;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.killer560.hub.util.ModLog;
-import org.slf4j.Logger;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -19,30 +17,13 @@ import java.util.zip.GZIPInputStream;
 
 /**
  * Reads Odin's dungeon waypoint export: room name to a list of {@code x, y, z, color "#RRGGBBAA", filled, depth, aabb,
- * title}, as JSON or as that JSON gzipped and Base64'd. Its room frame is ours (clay corner, absolute y). The bundled
- * Default set is a file of the same shape.
+ * title}, as JSON or as that JSON gzipped and Base64'd. Its room frame is ours (clay corner, absolute y).
  */
 public final class OdinWaypoints {
 
-    private static final Logger LOGGER = ModLog.get("killer560smod-etherwarp");
     static final int MAX_CHARS = 2 * 1024 * 1024;
 
-    private static Map<String, List<EtherwarpWaypoint>> defaults;
-
     private OdinWaypoints() {
-    }
-
-    /** The built-in set for a room, read from the jar on first use. */
-    public static List<EtherwarpWaypoint> defaults(String room) {
-        if (defaults == null) {
-            try (InputStream in = OdinWaypoints.class.getResourceAsStream("/assets/killer560smod/etherwarp/default-waypoints.json")) {
-                defaults = parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-            } catch (Exception e) {
-                LOGGER.error("[Etherwarp] The built-in waypoints could not be read", e);
-                defaults = Map.of();
-            }
-        }
-        return defaults.getOrDefault(room, List.of());
     }
 
     /** @throws IllegalArgumentException when {@code text} is not an export. */

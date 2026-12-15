@@ -1,6 +1,6 @@
 """Textures for items that arrived on Hypixel's pack models with no older look: SkyBlock 0.28 fishing (bait, boxes,
 hooks, charms), wolf slayer drops, Golemforge, engines and the rest. Original art."""
-from art_accessories import ARTIFACT, BELT, FLAME, RING, TALISMAN, tier
+from art_accessories import BELT
 from art_items import book, bottle
 from canvas import Canvas
 from engine import Material
@@ -461,45 +461,6 @@ def bowl_of_fresh_air():
     return c.grid(), palette(w='#9C6B3C', d='#6A4426', z=Material('#CFF4FF', alpha=200, flat=True))
 
 
-PAW = ["........", "..p..p..", ".pp..pp.", "........", "..pppp..", ".pppppp.", ".pppppp.", "..p..p.."]
-WOLF = ["z......z", "zz....zz", "zzzzzzzz", "z#zzzz#z", "zzzzzzzz", ".zz##zz.", "..zzzz..", "...zz..."]
-SPIKES = ["...x....", "..xxx...", "x.xxx.x.", "xxxxxxx.", ".xxxxx..", "xxxxxxx.", "x.xxx.x.", "...x...."]
-STAIRS = ["......aa", "......aa", "....aaaa", "....aaaa", "..aaaaaa", "..aaaaaa", "aaaaaaaa", "aaaaaaaa"]
-BAIT_MARK = ["........", "...ss...", "...ss...", "..eeee..", ".eeExee.", ".eexeee.", "..eeee..", "........"]
-EMERALD = ["...ee...", "..eEee..", ".eEeeee.", "eeeeeeee", ".eeeeee.", "..eeee..", "...ee...", "........"]
-PICK = ["aaaaaa..", ".a..wa..", ".....aw.", "....w.a.", "...w..a.", "..w.....", ".w......", "w......."]
-XP = [".eeeee..", "eeEeeee.", "eeeeeee.", "eeexeee.", "eeeeeee.", ".eeeee..", "........", "........"]
-
-
-def accessory(template, face, emblem, pal, gem=None):
-    def draw():
-        grid = tier(template, face, emblem, gem, oy=5 if template is TALISMAN else 4)
-        p = dict(pal)
-        if template is RING:
-            p['g'] = Material(p.get('g', '#E0AE38'), outer=True)
-        return grid, palette(**p)
-    return draw
-
-
-ITEMS.update({
-    'AUTOSTEP_TALISMAN': accessory(TALISMAN, 't', STAIRS, dict(a='#A8A8AA')),
-    'BAIT_TALISMAN': accessory(TALISMAN, 'b', BAIT_MARK, dict(e='#B87A4A', s='#D8CFBC')),
-    'BAIT_ARTIFACT': accessory(ARTIFACT, 'b', BAIT_MARK, dict(e='#B87A4A', s='#D8CFBC')),
-    'EMERALD_TALISMAN': accessory(TALISMAN, 'k', EMERALD, dict(e='#2FCF6A', k='#1E3A2A')),
-    'HASTE_TALISMAN': accessory(TALISMAN, 'y', PICK, dict(a='#7FD8E0', w='#6A4426')),
-    'SMELTING_TALISMAN': accessory(TALISMAN, 'x', FLAME, dict(x='#3A3A3E')),
-    'SPIKED_TALISMAN': accessory(TALISMAN, 't', SPIKES, dict(x='#E8E0D0')),
-    'SPIKED_RING': accessory(RING, 't', None, dict(e='#2BB3A3', g='#C3C9D0'),
-                             gem=["..x...", ".xxx..", "xxxxx.", ".xxx.."]),
-    'EXPERIENCE_RING': accessory(RING, 'v', None, dict(e='#7CE040'),
-                                 gem=["..ee..", ".eEee.", ".eeee.", "..ee.."]),
-    'SLAYENT_RING': accessory(RING, 'r', None, dict(e='#C9342A', g='#5A5A60'),
-                              gem=["r....r", ".r..r.", "..rr..", ".r..r."]),
-    'ETHOLOGIST_ARTIFACT': accessory(ARTIFACT, 'f', PAW, dict(p='#6A4426')),
-    'WOLF_ARTIFACT': accessory(ARTIFACT, 'k', WOLF, dict(z='#D0D0D8', k='#2E2E3A')),
-})
-
-
 @item('POINTY_EYE')
 def pointy_eye():
     c = Canvas()
@@ -840,15 +801,3 @@ def trade_token():
     c.stamp(["..x...", ".xxxxx", "..x...", "...x..", "xxxxx.", "...x.."], 5, 5)
     c.set(5, 4, 'Y')
     return c.grid(), palette(x=Material('#7A4A10', flat=True))
-
-
-@item('FOUR_LEAF_CLOVER')
-def four_leaf_clover():
-    c = Canvas()
-    for cx, cy in ((5.5, 5.5), (10.5, 5.5), (5.5, 10.5), (10.5, 10.5)):
-        c.ellipse(cx, cy, 3, 3, 'v')
-    c.line(8, 8, 13, 15, 'n')
-    c.set(4, 4, 'V')
-    c.line(7, 7, 8, 8, 'n')
-    return c.grid(), palette()
-

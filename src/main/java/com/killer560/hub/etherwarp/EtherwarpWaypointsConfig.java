@@ -34,17 +34,6 @@ public final class EtherwarpWaypointsConfig {
         }
     }
 
-    /** Which waypoints are drawn: the built-in read-only set, or the player's own. */
-    public enum WaypointSet {
-        DEFAULT("Default"), CUSTOM("Custom");
-
-        public final String label;
-
-        WaypointSet(String label) {
-            this.label = label;
-        }
-    }
-
     /** Default highlight color: purple. */
     public static final int DEFAULT_COLOR = 0xFFAA00FF;
 
@@ -61,12 +50,8 @@ public final class EtherwarpWaypointsConfig {
     /** Draw through walls. Off by default: these boxes mark a spot you are already standing next to, so the depth-tested look is kept. */
     private boolean throughWalls = false;
     private boolean preciseOutline = false;
-    /** Numbers on the Default set; your own waypoints are always numbered. */
-    private boolean numbered = false;
     private double highlightDistance = 64.0;
     private float lineWidth = 2f;
-    /** Null until first asked, when the file has none: see {@link #getSet}. */
-    private WaypointSet set;
 
     private EtherwarpWaypointsConfig() {
     }
@@ -76,18 +61,6 @@ public final class EtherwarpWaypointsConfig {
             load();
         }
         return instance;
-    }
-
-    /** A player with waypoints of their own starts on Custom, anyone else on Default. */
-    public WaypointSet getSet() {
-        if (set == null) {
-            set = EtherwarpWaypointsStore.all().isEmpty() ? WaypointSet.DEFAULT : WaypointSet.CUSTOM;
-        }
-        return set;
-    }
-
-    public void setSet(WaypointSet set) {
-        this.set = set;
     }
 
     public boolean isHighlightBlocks() {
@@ -120,14 +93,6 @@ public final class EtherwarpWaypointsConfig {
 
     public void setPreciseOutline(boolean preciseOutline) {
         this.preciseOutline = preciseOutline;
-    }
-
-    public boolean isNumbered() {
-        return numbered;
-    }
-
-    public void setNumbered(boolean numbered) {
-        this.numbered = numbered;
     }
 
     public boolean isThroughWalls() {
@@ -180,11 +145,9 @@ public final class EtherwarpWaypointsConfig {
             cfg.style = ConfigJson.getEnum(obj, "style", Style.class, cfg.style);
             cfg.throughWalls = ConfigJson.getBool(obj, "throughWalls", cfg.throughWalls);
             cfg.preciseOutline = ConfigJson.getBool(obj, "preciseOutline", cfg.preciseOutline);
-            cfg.numbered = ConfigJson.getBool(obj, "numbered", cfg.numbered);
             cfg.highlightDistance = Math.max(8.0, Math.min(128.0,
                     ConfigJson.getDouble(obj, "highlightDistance", cfg.highlightDistance)));
             cfg.setLineWidth(ConfigJson.getFloat(obj, "lineWidth", 2f));
-            cfg.set = ConfigJson.getEnum(obj, "set", WaypointSet.class, null);
             if (obj.has("color")) {
                 cfg.color = ConfigJson.getInt(obj, "color", cfg.color);
             } else {
@@ -215,9 +178,7 @@ public final class EtherwarpWaypointsConfig {
         obj.addProperty("throughWalls", throughWalls);
         obj.addProperty("preciseOutline", preciseOutline);
         obj.addProperty("highlightDistance", highlightDistance);
-        obj.addProperty("numbered", numbered);
         obj.addProperty("lineWidth", lineWidth);
-        obj.addProperty("set", getSet().name());
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
