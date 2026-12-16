@@ -1141,7 +1141,7 @@ public final class LiveMapFeature {
     }
 
     /** A gap cell is a door by its roof (a doorway's frame), or by the green room's gate standing in it. */
-    static boolean doorGap(int roofHeight, boolean gateBricks) {
+    public static boolean doorGap(int roofHeight, boolean gateBricks) {
         return roofHeight == 73 || roofHeight == 74 || roofHeight == 81 || roofHeight == 82 || gateBricks;
     }
 

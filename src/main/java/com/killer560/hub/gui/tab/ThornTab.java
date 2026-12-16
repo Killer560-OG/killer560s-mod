@@ -5,6 +5,7 @@ import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
+import com.killer560.hub.thorn.StunSpotListScreen;
 import com.killer560.hub.thorn.ThornConfig;
 import com.killer560.hub.thorn.ThornFeature;
 import com.killer560.hub.util.ModChat;
@@ -117,7 +118,7 @@ public class ThornTab extends BaseTab {
                     }
                     var pos = mc.player.blockPosition();
                     String floor = ThornFeature.thornFloor();
-                    int n = cfg.getStunSpots().size() + 1;
+                    int n = cfg.nextStunSpotNumber();
                     cfg.addStunSpot(new ThornConfig.StunSpot(pos.getX(), pos.getY(), pos.getZ(), "Stun " + n,
                             floor == null ? "ANY" : floor));
                     cfg.save();
@@ -126,12 +127,8 @@ public class ThornTab extends BaseTab {
                             ModChat.dim(" (" + (floor == null ? "ANY" : floor) + ")"));
                     requestRebuild.run();
                 }).bounds(contentX, y, colW, 18).build());
-        widgets.add(SettingsButtonWidget.builder(Component.literal("Remove Last Stun Spot: " + cfg.getStunSpots().size() + " saved"), btn -> {
-                    if (cfg.removeLastStunSpot()) {
-                        cfg.save();
-                    }
-                    requestRebuild.run();
-                }).bounds(col2X, y, colW, 18).build());
+        widgets.add(SettingsButtonWidget.builder(Component.literal("Remove Stun Spots: " + cfg.getStunSpots().size() + " saved"), btn ->
+                McCompat.setScreen(mc, new StunSpotListScreen(McCompat.screen(mc)))).bounds(col2X, y, colW, 18).build());
         y += 28;
 
         // Cheat build: at the bottom of the tab, below every legit section.
@@ -153,7 +150,7 @@ public class ThornTab extends BaseTab {
             widgets.add(com.killer560.hub.gui.ModuleKeybinds.row(com.killer560.hub.gui.ModuleKeybinds.THORN_TRIGGERBOT_ID,
                     contentX, y, contentWidth));
         }
-        dependents(widgets, requestRebuild, "Stun Spot Waypoints", cfg.getStunSpotsRaw(), "Stun Spot Color", "Stun Spot Labels", "Class Adaptive Spots", "Add Stun Spot Here", "Remove Last Stun Spot*");
+        dependents(widgets, requestRebuild, "Stun Spot Waypoints", cfg.getStunSpotsRaw(), "Stun Spot Color", "Stun Spot Labels", "Class Adaptive Spots", "Add Stun Spot Here", "Remove Stun Spots*");
         dependents(widgets, requestRebuild, "Thorn Highlight", cfg.getThornEspRaw(), "Thorn ESP Through Walls");
         dependents(widgets, requestRebuild, "Thorn Highlight|Spirit Bear Highlight|Spirit Mob Highlight|Spirit Bow Highlight", cfg.getThornEspRaw() || cfg.getBearEspRaw() || cfg.getMobEspRaw() || cfg.getBowEspRaw(), "Thorn ESP Style", "Thorn ESP Line Width");
         dependents(widgets, requestRebuild, "Thorn Highlight", "Thorn Color");

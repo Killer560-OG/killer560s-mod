@@ -49,9 +49,7 @@ public final class StunSpotWaypoints {
     static List<ThornConfig.StunSpot> shown(ThornConfig cfg) {
         List<ThornConfig.StunSpot> spots = cfg.getStunSpots();
         if (!cfg.isStunSpotsAdaptive()) return spots;
-        DungeonClass cls = PartyTracker.selfClass();
-        int[] picks = cls == DungeonClass.TANK ? new int[]{2, 1} : cls == DungeonClass.HEALER ? new int[]{0, 1}
-                : cls == DungeonClass.BERSERKER ? new int[]{1} : new int[0];
+        int[] picks = picks(PartyTracker.selfClass());
         List<ThornConfig.StunSpot> out = new ArrayList<>(picks.length);
         for (int i : picks) {
             if (i >= spots.size()) continue;
@@ -59,6 +57,12 @@ public final class StunSpotWaypoints {
             out.add(new ThornConfig.StunSpot(s.x(), s.y(), s.z(), "Stun " + (out.size() + 1), s.floor()));
         }
         return out;
+    }
+
+    /** The list places Class Adaptive Spots shows that class (null or another class: none). */
+    static int[] picks(DungeonClass cls) {
+        return cls == DungeonClass.TANK ? new int[]{2, 1} : cls == DungeonClass.HEALER ? new int[]{0, 1}
+                : cls == DungeonClass.BERSERKER ? new int[]{1} : new int[0];
     }
 
     /** Same billboard transform as {@code WaypointRoutesFeature.renderText} (26.1.2 nametag transform, SEE_THROUGH). */

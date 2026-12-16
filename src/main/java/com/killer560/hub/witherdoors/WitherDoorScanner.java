@@ -87,8 +87,8 @@ final class WitherDoorScanner {
                 int height = topLayer(client, mutable, wx, wz, off);
                 if (height == Integer.MIN_VALUE) continue;
                 height -= off;
-                if (height == 73 || height == 74 || height == 81 || height == 82) {
-                    Block block = com.killer560.hub.livemap.LiveMapFeature.realBlock.apply(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
+                Block block = com.killer560.hub.livemap.LiveMapFeature.realBlock.apply(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
+                if (com.killer560.hub.livemap.LiveMapFeature.doorGap(height, block == Blocks.INFESTED_CHISELED_STONE_BRICKS)) {
                     DoorType type = block == Blocks.COAL_BLOCK ? DoorType.WITHER
                             : block == McBlocks.RED_TERRACOTTA ? DoorType.BLOOD
                             : block == Blocks.INFESTED_CHISELED_STONE_BRICKS ? DoorType.ENTRANCE

@@ -295,7 +295,7 @@ public final class ThornConfig {
     public int getStunSpotColor() { return stunSpotColor; }
     public void setStunSpotColor(int v) { stunSpotColor = v; }
 
-    /** Read-only view; mutate through {@link #addStunSpot} / {@link #removeLastStunSpot} (then {@link #save()}). */
+    /** Read-only view; mutate through {@link #addStunSpot} / {@link #removeStunSpot} (then {@link #save()}). */
     public List<StunSpot> getStunSpots() { return java.util.Collections.unmodifiableList(stunSpotList); }
 
     public void addStunSpot(StunSpot spot) {
@@ -304,9 +304,23 @@ public final class ThornConfig {
         }
     }
 
-    public boolean removeLastStunSpot() {
-        if (stunSpotList.isEmpty()) return false;
-        stunSpotList.remove(stunSpotList.size() - 1);
-        return true;
+    public void removeStunSpot(int index) {
+        if (index >= 0 && index < stunSpotList.size()) {
+            stunSpotList.remove(index);
+        }
+    }
+
+    /** The first "Stun n" no saved spot uses. */
+    public int nextStunSpotNumber() {
+        int n = 1;
+        while (hasLabel("Stun " + n)) n++;
+        return n;
+    }
+
+    private boolean hasLabel(String label) {
+        for (StunSpot s : stunSpotList) {
+            if (label.equals(s.label())) return true;
+        }
+        return false;
     }
 }

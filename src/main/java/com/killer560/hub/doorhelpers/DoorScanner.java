@@ -93,8 +93,9 @@ public final class DoorScanner {
                     continue;
                 }
                 height -= off;
-                if (height == 73 || height == 74 || height == 81 || height == 82) {
-                    Block block = ClearWitherDoors.real(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
+                Block block = ClearWitherDoors.real(client.level, mutable.set(wx, 69 + off, wz)).getBlock();
+                // Some green rooms roof over their gate, so the gate also counts by its own bricks.
+                if (com.killer560.hub.livemap.LiveMapFeature.doorGap(height, block == Blocks.INFESTED_CHISELED_STONE_BRICKS)) {
                     DoorType type = block == Blocks.COAL_BLOCK ? DoorType.WITHER
                             : block == McBlocks.RED_TERRACOTTA ? DoorType.BLOOD
                             : block == Blocks.INFESTED_CHISELED_STONE_BRICKS ? DoorType.ENTRANCE
