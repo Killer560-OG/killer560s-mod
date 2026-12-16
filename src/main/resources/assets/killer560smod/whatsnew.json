@@ -20,7 +20,8 @@
      "Tools for lowballing (Items, off by default, information only): Lowball Calculator (/lowball on the item you hold or a typed price shows the market value, your offer range, what a resale leaves after tax and the profit; optional tooltip line), Trade Log (/tradelog keeps every finished trade with what moved, both values and the profit), and Trade Total can now rate the deal (percent of value you pay: Lowball, Fair or Overpay) and list the other player's items with their values.",
      "Auto Blaze no longer fires once more from a spot it has just given up: after a miss it holds the shot until the move to another spot starts, so the same missed aim is not repeated.",
      "Auto Blaze and the other short walks no longer stand still on a short step at high Speed (that step is taken crouched) and no longer run back and forth over a nearby standing spot.",
-     "Menu search now finds the DVD settings while DVD is off."
+     "Menu search now finds the DVD settings while DVD is off.",
+     "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short."
     ]
    }
   ]
