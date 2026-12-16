@@ -1,5 +1,18 @@
 [
  {
+  "date": "2026-12-16",
+  "summary": "Auto Clear: the Superboom for the King Midas altar, a prince",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Auto Clear: the Superboom for the King Midas altar, a prince tomb or a crypt now comes out on the same tick the body turns to it instead of a tick of its own first, so each boom goes a tick sooner, and it waits a tick when your own attack goes out in that tick; and when the key is taken but the wither door stays shut it no longer waits there forever in silence: after 5 s it says the door stayed shut and waits for a teammate."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-15",
   "summary": "The How Lucky Are You buttons and the Chocolate Factory rows",
   "sections": [

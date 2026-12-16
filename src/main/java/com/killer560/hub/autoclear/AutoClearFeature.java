@@ -2611,6 +2611,11 @@ public final class AutoClearFeature {
     private static int doorKeysAtClick = 0;
     /** The server took the key for our click: wait for the door to go, click no more. */
     private static boolean doorAccepted = false;
+    /** Client tick the key was seen taken, and whether its wait has run out (the door stood {@link #DOOR_OPEN_MAX_TICKS}). */
+    private static long doorAcceptedTick = 0L;
+    private static boolean doorAcceptTimedOut = false;
+    /** A taken key's door goes within a second on Hypixel; past this it is shut for good (key count dropped elsewhere). */
+    static final int DOOR_OPEN_MAX_TICKS = 100;
     /** Clicks of ours on this door, and the client tick of the last one. */
     private static int doorClicks = 0;
     private static long doorLastClickTick = 0L;
@@ -2756,6 +2761,7 @@ public final class AutoClearFeature {
             saidNoKey = false;
             doorClickSeq = -1;
             doorAccepted = false;
+            doorAcceptTimedOut = false;
             doorClicks = 0;
             doorLastClickTick = 0L;
             doorShutSaid = false;
@@ -2848,6 +2854,7 @@ public final class AutoClearFeature {
             // The door still stands (target != null above): it is open only when its blocks go.
             if (!doorAccepted && doorKeys(player, blood) < doorKeysAtClick) {
                 doorAccepted = true;
+                doorAcceptedTick = now;
                 LOGGER.info("[AutoClear] wither door {}: the server took the key {} ticks after the trip began - opening",
                         door, now - doorStartTick);
             }
@@ -2858,6 +2865,10 @@ public final class AutoClearFeature {
             if (doorOnly && doorClicks >= DOOR_MAX_CLICKS && now - doorLastClickTick > 100) {
                 doorClicks = 0;   // Door Only keeps trying: another round of clicks after 5 s
                 doorShutSaid = false;
+            }
+            if (doorAccepted && !key && !doorAcceptTimedOut && now - doorAcceptedTick > DOOR_OPEN_MAX_TICKS) {
+                doorAcceptTimedOut = true;   // the key went but the door stands: say so once and wait for a teammate
+                doorClicks = DOOR_MAX_CLICKS;
             }
             if (doorClicks >= DOOR_MAX_CLICKS) {
                 action = "waiting at the wither door - it stayed shut";
@@ -4071,6 +4082,14 @@ public final class AutoClearFeature {
      *
      * @return true while the step owns this tick
      */
+    private static long superboomSwapTick = -1;
+    private static int superboomSwapToTap = -1;
+
+    /** For the testkit: ticks from the last Superboom swap to its tap (-1 none yet). */
+    public static int superboomSwapToTap() {
+        return superboomSwapToTap;
+    }
+
     private static boolean tombBoom(Minecraft client, LocalPlayer player, String what, String on, String tag,
                                     Consumer<String> fail) {
         if (++tombTicks > TOMB_MAX_TICKS) {
@@ -4124,27 +4143,38 @@ public final class AutoClearFeature {
             }
             return true;
         }
-        if (player.getInventory().getSelectedSlot() != slot) {
+        // The Superboom's slot and the body's turn on the same tick (as openDoor's key), the tap on the next.
+        boolean swapped = player.getInventory().getSelectedSlot() != slot;
+        if (swapped) {
             select(client, player, slot);
-            action = "Superboom in hand";
-            return true;
+            superboomSwapTick = ClearExecutor.clientTick();
         }
         Vec3 eye = player.getEyePosition();
         TeleportUtils.Rotation r = TeleportUtils.getDirection(eye, hit.getLocation());
         float yaw = player.getYRot() + Mth.wrapDegrees(r.yaw() - player.getYRot());
         float pitch = Mth.clamp(r.pitch(), -90f, 90f);
         bodyWanted = true;
-        if (!BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f || Math.abs(pitch - player.getXRot()) > 0.5f) {
+        if (swapped || !BODY.isHeld() || Math.abs(yaw - player.getYRot()) > 0.5f
+                || Math.abs(pitch - player.getXRot()) > 0.5f) {
             // Turn first: the tap goes out a tick later, from a body a movement packet has already reported.
             BODY.turn(player, yaw, pitch);
-            action = "turning to " + what;
+            action = swapped ? "Superboom in hand, turning to " + what : "turning to " + what;
             return true;
         }
         if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
             action = "his click goes this tick";
             return true;
         }
+        if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
+            // His attack goes in this tick's handleKeybinds: a dig in the same tick is GrimAC MultiActionsF.
+            action = "letting his attack go first";
+            return true;
+        }
         com.killer560.hub.util.BoomTap.atMove(client, player, hit.getBlockPos(), hit.getDirection());
+        if (superboomSwapTick >= 0) {
+            superboomSwapToTap = (int) (ClearExecutor.clientTick() - superboomSwapTick);
+            superboomSwapTick = -1;
+        }
         midasBooms++;
         midasWait = 0;
         action = "Superboom on " + what;
