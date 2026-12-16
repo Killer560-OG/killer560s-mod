@@ -3115,6 +3115,9 @@ public final class ClearExecutor {
         return pendingInteract != null || (current != null && !current.isEmpty());
     }
 
+    private static long sneakHeldSince;
+    private static boolean sneakHeldWarned;
+
     private static void doInteract(Minecraft client) {
         float[] interact = pendingInteract;
         if (interact == null || client.player == null || client.level == null || client.gameMode == null) {
@@ -3147,11 +3150,22 @@ public final class ClearExecutor {
         // tick: the server took the use as an Instant Transmission and nothing landed (62-argrim-1122-same-plan-openclick,
         // openclick-nolanding-1125). The sneak is pressed again and the hop goes once the server has heard it.
         if (pendingBlock != null && !player.getLastSentInput().shift()) {
+            // No stop and no skip, but a hold past 5 s says what holds it (blazechest-1202: an open chest window held one 828 s).
+            long heldNow = System.currentTimeMillis();
+            if (sneakHeldSince == 0) {
+                sneakHeldSince = heldNow;
+            } else if (heldNow - sneakHeldSince > 5_000L && !sneakHeldWarned) {
+                sneakHeldWarned = true;
+                LOGGER.warn("[Path] Warp: still held after 5 s for the server to hear the sneak (screen {})",
+                        com.killer560.hub.compat.McCompat.screen(client));
+            }
             String why = "the server hearing the sneak again (his own input released it)";
             if (!why.equals(waitReason)) { LOGGER.info("[Path] Warp: held until {}", why); }
             waitReason = why;
             return;
         }
+        sneakHeldSince = 0;
+        sneakHeldWarned = false;
         // A queue's first hop goes from wherever the server has him now: no landing of ours is in flight, and he may have
         // moved since it was planned, falling a block or more a tick (his 26.3 log 11-25 15:40:19: planned from y 62.75 in
         // mid-air, cast from 60.09 after the sneak's tick, and none of six warps landed). So it is aimed again from the spot

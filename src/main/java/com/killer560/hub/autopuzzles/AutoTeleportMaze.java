@@ -181,9 +181,12 @@ final class AutoTeleportMaze {
         client.options.keyJump.setDown(false);
         stop(client);
         pendingTicks = -1;
-        entranceTried = true;
         if (finishStage != FinishStage.NONE) {
+            entranceTried = true;
             finishStage = FinishStage.DONE;
+        } else {
+            // mazeleft-1202: still in the entrance when he lets go: the entrance walk starts again once his keys rest.
+            entranceTried = false;
         }
         disengage();
     }

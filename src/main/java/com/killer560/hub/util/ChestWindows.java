@@ -58,6 +58,12 @@ public final class ChestWindows {
      */
     public static void noteAck(int sequence) { ackedUpTo = sequence; }
 
+    /** A new level numbers its clicks from 1 again: the last level's watermark would read them as already acked. */
+    public static void newLevel() {
+        ackedUpTo = -1;
+        ackedAtOpen = -1;
+    }
+
     /** Whether the server has acked the block click with this sequence. */
     public static boolean acked(int sequence) { return sequence >= 0 && ackedUpTo >= sequence; }
 
@@ -96,10 +102,6 @@ public final class ChestWindows {
         public void arm(int markBefore) {
             mark = markBefore;
             seq = RightClick.lastUseOnSequence();
-            if (ackedUpTo >= seq) { // an ack cannot precede its own click: a higher mark is the last level's (sequences restart with a new one)
-                ackedUpTo = seq - 1;
-                ackedAtOpen = seq - 1;
-            }
             ms = System.currentTimeMillis();
         }
 

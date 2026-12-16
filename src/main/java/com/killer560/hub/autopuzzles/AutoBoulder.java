@@ -115,6 +115,8 @@ public final class AutoBoulder {
     private static boolean sawContainer = false;
     /** Closes the window our own reward-chest click opened, also with Auto Close Chest off (mazechest-1202). */
     private static final com.killer560.hub.util.ChestWindows.OwnClick OWN_CLICK = new com.killer560.hub.util.ChestWindows.OwnClick();
+    /** The give-up already tried one walk out of the room (boulder-stranded-1202): the second give-up is final. */
+    private static boolean exitTried = false;
     /** {@code util/ChestWindows.count} as the current stage began: a chest window in the chest stages is the chest's,
      *  shown or not (Auto Close Chest cancels the screen). */
     private static int stageWindows = 0;
@@ -299,9 +301,10 @@ public final class AutoBoulder {
             giveUp(client, "still not done after " + ROOM_TIMEOUT_MS / 1000 + " s");
             return false;
         }
-        // EXIT too: the chest's window arrives a tick after the click that moved TO_CHEST on, so it is this step's own.
-        if ((stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST || stage == Stage.EXIT)
-                && com.killer560.hub.util.ChestWindows.since(stageWindows)) {
+        // EXIT too, for 3 s: our click's window arrives a tick after the click moved the stage on (Auto Close Chest off)
+        boolean chestStage = stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST
+                || stage == Stage.EXIT && System.currentTimeMillis() - stageStartMs < 3_000L;
+        if (chestStage && com.killer560.hub.util.ChestWindows.since(stageWindows)) {
             sawContainer = true;
         }
         if (OWN_CLICK.tick(client)) {
@@ -1746,8 +1749,12 @@ public final class AutoBoulder {
                 stageStartMs == 0L ? 0 : System.currentTimeMillis() - stageStartMs, stage,
                 fmt((System.currentTimeMillis() - engagedMs) / 1000.0), tick());
         loggedBarsForward = null;
+        // the chest stages hand their window mark to EXIT: our click's window may already be in by then
+        boolean chestToExit = next == Stage.EXIT && (stage == Stage.AWAIT_AURA || stage == Stage.TO_CHEST);
         stage = next;
-        stageWindows = com.killer560.hub.util.ChestWindows.count();
+        if (!chestToExit) {
+            stageWindows = com.killer560.hub.util.ChestWindows.count();
+        }
         stageStartMs = System.currentTimeMillis();
         stageLag = com.killer560.hub.util.ServerLag.mark();
         loggedWait = null;
@@ -1758,6 +1765,20 @@ public final class AutoBoulder {
     }
 
     private static void giveUp(Minecraft client, String why) {
+        LocalPlayer self = client.player;
+        if (!exitTried && stage != Stage.DONE && cr != null && self != null && rel(self).getZ() > 0) {
+            // Left standing in the room, Auto Clear cannot etherwarp out of it (boulder-stranded-1202: 'no etherwarp path' for
+            // every trip from the pit): one walk out first, with 30 s for it.
+            exitTried = true;
+            engagedMs = System.currentTimeMillis() - ROOM_TIMEOUT_MS + 30_000L;
+            replans = 0;
+            stopWalk(client, null);
+            releaseKeys(client);
+            LOGGER.info("[AutoPuzzles] Boulder: stopped for this room - {} (stage {}, at {}, tick {}): walking out first", why,
+                    stage, fmt(self.position()), tick());
+            advance(Stage.EXIT, "gave up: " + why);
+            return;
+        }
         stopWalk(client, null);
         releaseKeys(client);
         LOGGER.info("[AutoPuzzles] Boulder: stopped for this room - {} (stage {}, mode {}, {} s after the start, {} press(es),"
@@ -1801,6 +1822,7 @@ public final class AutoBoulder {
         unloadedWarned = false;
         scanCooldown = 0;
         sawContainer = false;
+        exitTried = false;
         presses = 0;
         lastPressMs = 0L;
         buttonMissingSinceMs = 0L;

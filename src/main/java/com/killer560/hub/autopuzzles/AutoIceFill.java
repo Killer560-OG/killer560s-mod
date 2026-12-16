@@ -118,6 +118,8 @@ final class AutoIceFill {
     private static long firstHopTick = -1L;
     /** Hops sent in this room. */
     private static int hopsSent = 0;
+    /** Most hops that were out ahead of a landing at once in this room (testkit 1202-sim-icefill-chain). */
+    private static int aheadMax = 0;
 
     private static long sinceFirstHop() {
         return firstHopTick < 0 ? -1 : com.killer560.hub.util.SessionRecorderSink.tick() - firstHopTick;
@@ -376,13 +378,17 @@ final class AutoIceFill {
         // leaves the warp due, and the very next allowed tick takes it. The unblocked cadence is unchanged.
         if (cfg.isIceFillAdaptive()) {
             // Adaptive: no fixed delay, the next hop goes once the server has taken the tile he stands on (plain ice turns packed),
-            // so lag cannot make it fail. Start and stair points are not ice and go at once.
-            Vec3 here = path.get(lastIndex);
+            // so lag cannot make it fail. Start and stair points are not ice and go at once. Hopping ahead of a landing
+            // (chainsHops), the tile he stands on is the one the server must have taken.
+            int judged = index < lastIndex ? index : lastIndex;
+            Vec3 here = path.get(judged);
             if (!settled && client.level.getBlockState(BlockPos.containing(here).below()).is(Blocks.ICE)) {
-                note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", lastIndex);
+                note("wait" + lastIndex, "adaptive: waiting for point {}'s tile to turn to packed ice", judged);
                 return;
             }
-            ticks = Integer.MAX_VALUE - 1;
+            if (index == lastIndex) {
+                ticks = Integer.MAX_VALUE - 1;
+            }
         }
         if (ticks + 1 >= cfg.getIceFillDelayTicks()) {
             Vec3 current = path.get(lastIndex);
@@ -404,6 +410,7 @@ final class AutoIceFill {
                 firstHopTick = com.killer560.hub.util.SessionRecorderSink.tick();
             }
             hopsSent++;
+            aheadMax = Math.max(aheadMax, lastIndex - index);
             note("hop" + lastIndex, "hop {} -> {}: from {} to {} (yaw {}, pitch {}), standing on point {}, item {},"
                             + " section {}, delay {} tick(s){}, hop #{} at {} tick(s) since the first",
                     lastIndex, lastIndex + 1, current, next, String.format(java.util.Locale.ROOT, "%.1f", dir[0]),
@@ -806,7 +813,11 @@ final class AutoIceFill {
         return client.player != null && sendHop(client, client.player, current, next) != null;
     }
 
-    /** For the testkit's GrimAC case: the run is over, the camera goes back. */
+    static int aheadForTest() {
+        return aheadMax;
+    }
+
+    /** Testkit 1118-grim-icefill: the run is over, the camera goes back. */
     static void endHopsForTest(Minecraft client) {
         CAMERA.release(client.player);
     }
@@ -904,6 +915,7 @@ final class AutoIceFill {
         lastStood = -1;
         landWait = 0;
         hopLag = 0L;
+        aheadMax = 0;
         warpTarget = null;
         sectionOf = new int[0];
         sectionTiles = List.of();

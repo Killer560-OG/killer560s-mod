@@ -188,6 +188,8 @@ public final class AutoPuzzlesFeature {
         // listeners never see - on Fabric CHAT/GAME the solver would reset but this would never re-arm. The trigger
         // is anchored to Oruo's "[STATUE] ..." server format, so this mod's own client messages can't match.
         ChatObserver.subscribe(AutoPuzzlesFeature::onMessage);
+        // Auto Blaze judges a volley by the round trip, not the tab-list latency of the first second.
+        com.killer560.hub.util.PingTracker.addDemand(() -> AutoPuzzlesConfig.getInstance().isAutoBlazeEnabled());
         ChatObserver.subscribe(AutoPuzzleActivity::onChat);
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("AutoPuzzlesFeature.onTick", AutoPuzzlesFeature::onTick));
         // The free camera's hand sway (see ViewFreeze.followHandSway), at the end of the tick so it lands after

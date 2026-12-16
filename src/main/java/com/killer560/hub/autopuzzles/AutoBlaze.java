@@ -220,6 +220,7 @@ final class AutoBlaze {
     }
 
     static void tick(Minecraft client, String roomName) {
+        closeSecretWindow(client); // before the room check: the click's window arrives after he may have left
         // The solver's order, less any blaze whose kill the server has already reported: the solver re-reads the room after
         // this tick, so its list still holds the one just killed, and aiming at that one sends the volley through its
         // empty spot at the next blaze up, out of order. Dropping it here moves on to the next in order at once.
@@ -752,8 +753,11 @@ final class AutoBlaze {
             }
             pickUp(client); // the volley leaves his eye: its arrows are picked up as they appear
             if (arrows.isEmpty()) {
-                return since > 3 && since >= flightTicks
-                        && done("no arrow of the volley was seen - its simulated flight is over", since);
+                // No arrow seen (he warped on, or the spawn packet is still on its way): the kill report comes one
+                // round trip after the arrow lands, so a verdict before flight + round trip calls a hit a miss and
+                // costs a warp off a working spot (his 2026-12-02 Higher Blaze: three false misses).
+                return since > 3 && since >= flightTicks + roundTripTicks()
+                        && done("no arrow of the volley was seen - its simulated flight and the round trip are over", since);
             }
             boolean struck = false;
             for (var a : arrows.keySet()) {
@@ -795,6 +799,11 @@ final class AutoBlaze {
             arrows.clear();
             return true;
         }
+    }
+
+    /** The measured round trip in ticks, plus one for the server tick the arrow's hit is judged in. */
+    private static int roundTripTicks() {
+        return (com.killer560.hub.util.PingTracker.automationMsLagFree() + 49) / 50 + 1;
     }
 
     /** Ticks until a 3.0 / 0.99 drag / 0.05 gravity arrow comes closest to {@code target} - the flight model. */
@@ -1003,8 +1012,11 @@ final class AutoBlaze {
             // A blaze after the first counts only with a shot that also holds from an eye 0.15 higher and lower: a
             // spot chosen for shots that only just pass the arrow model kept missing them (93-solve-lowerblaze-speed,
             // 2026-10-16: long steep shots from one Lower spot, two misses per blaze, then a move).
-            if (k > 0 && (canHit(client, player, eye.add(0, 0.15, 0), boxes, terminator) == null
-                    || canHit(client, player, eye.add(0, -0.15, 0), boxes, terminator) == null)) {
+            // The first blaze needs only the 0.05 an etherwarp landing sits over its block: a shot found at the exact spot
+            // eye was gone on arrival (his Higher Blaze spot 3, two wasted warps).
+            double margin = k > 0 ? 0.15 : 0.05;
+            if (canHit(client, player, eye.add(0, margin, 0), boxes, terminator) == null
+                    || canHit(client, player, eye.add(0, -margin, 0), boxes, terminator) == null) {
                 break;
             }
             n++;
@@ -1226,7 +1238,7 @@ final class AutoBlaze {
                     || AutoPuzzleUtil.etherwarpAim(client.level, player, realSpot) == null) {
                 continue;
             }
-            Vec3 spotEye = new Vec3(realSpot.getX() + 0.5, realSpot.getY() + 1 + AutoPuzzleUtil.EYE_SNEAKING,
+            Vec3 spotEye = new Vec3(realSpot.getX() + 0.5, realSpot.getY() + 1.05 + AutoPuzzleUtil.EYE_SNEAKING,
                     realSpot.getZ() + 0.5);
             int cover = coverage(client, player, spotEye, blazes, terminator, COVER_CAP);
             if (cover > bestCover) {
@@ -1253,7 +1265,7 @@ final class AutoBlaze {
             if (AutoPuzzleUtil.at(player, realSpot) || badSpots.contains(realSpot)) {
                 continue; // already here, and the shot from here was just found wanting
             }
-            Vec3 spotEye = new Vec3(realSpot.getX() + 0.5, realSpot.getY() + 1 + AutoPuzzleUtil.EYE_SNEAKING,
+            Vec3 spotEye = new Vec3(realSpot.getX() + 0.5, realSpot.getY() + 1.05 + AutoPuzzleUtil.EYE_SNEAKING,
                     realSpot.getZ() + 0.5);
             if (canHit(client, player, spotEye, hitboxes, terminator) == null) {
                 continue;
@@ -2006,16 +2018,73 @@ final class AutoBlaze {
             return; // gate held this tick back (or the body was turned to it) - not burned, retried next tick
         }
         secretAuraAttempts++;
+        int windowMark = com.killer560.hub.util.ChestWindows.count();
         if (!AutoPuzzleUtil.interactBlock(client, target)) {
             LOGGER.warn("[AutoPuzzles] Blaze: no clickable shape at {} (attempt {}/{})", target, secretAuraAttempts, MAX_AURA_ATTEMPTS);
             return;
         }
         secretAuraTick = ticks;
+        secretWindowMark = windowMark;
+        secretWindowSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
+        secretWindowMs = System.currentTimeMillis();
         LOGGER.info("[AutoPuzzles] Blaze: aura'd the secret at {} from {} (tick {}), {} from his eye, attempt {}/{},"
                         + " holding {}", AutoPuzzleUtil.fmt(target),
                 fmt(player.position()), ticks, String.format(java.util.Locale.ROOT, "%.2f", Math.sqrt(distSq)),
                 secretAuraAttempts, MAX_AURA_ATTEMPTS, player.getMainHandItem().getHoverName().getString());
         secretStage = SecretStage.DONE;
+    }
+
+    /** {@code ChestWindows.count} before the secret chest click, -1 once its window is closed or 2 s went by. */
+    private static int secretWindowMark = -1;
+    private static long secretWindowMs;
+    private static int secretWindowSeq = -1;
+
+    /**
+     * Closes the chest window the secret click opened, once (blazechest-1202): left open (Auto Close Chest off) it releases
+     * the sneak and every etherwarp after it waits on a sneak the server never hears. Only a window that ARRIVED after
+     * the click is ours; a chest window he opens himself later is never closed (the mark is spent after one close).
+     */
+    private static void closeSecretWindow(Minecraft client) {
+        if (secretWindowMark < 0) {
+            return;
+        }
+        if (System.currentTimeMillis() - secretWindowMs > 2_000L) {
+            secretWindowMark = -1;
+        } else if (com.killer560.hub.util.RightClick.lastUseOnSequence() != secretWindowSeq) {
+            secretWindowMark = -1; // a block click of his went out after ours: the window on screen may be his, never closed
+        } else if (com.killer560.hub.util.ChestWindows.since(secretWindowMark)) {
+            int arrived = com.killer560.hub.util.ChestWindows.count() - secretWindowMark;
+            if (arrived > 1) {
+                secretWindowMark = -1; // two windows since our click: his is one of them, and one is what stays on screen
+            } else if (com.killer560.hub.util.ChestWindows.acked(secretWindowSeq)) {
+                // Ours only if it came ahead of the ack of our click (the server sends the window first, the ack at its tick's end)
+                if (com.killer560.hub.util.ChestWindows.openedBeforeAck(secretWindowSeq)
+                        && com.killer560.hub.util.ChestWindows.closeOwn(client)) {
+                    secretWindowMark = -1;
+                } else if (!com.killer560.hub.util.ChestWindows.openedBeforeAck(secretWindowSeq)) {
+                    secretWindowMark = -1; // a window of his that came after our click was answered
+                }
+            }
+        }
+    }
+
+    /** testkit (a Grim session, no room): the secret click on {@code pos} as {@link #auraSecret} sends it, arming the close. */
+    static boolean secretClickForTest(BlockPos pos) {
+        Minecraft client = Minecraft.getInstance();
+        int mark = com.killer560.hub.util.ChestWindows.count();
+        if (!AutoPuzzleUtil.gateWorldClick(client, pos) || !AutoPuzzleUtil.interactBlock(client, pos)) {
+            return false;
+        }
+        secretAuraTick = ticks;
+        secretWindowMark = mark;
+        secretWindowSeq = com.killer560.hub.util.RightClick.lastUseOnSequence();
+        secretWindowMs = System.currentTimeMillis();
+        return true;
+    }
+
+    /** testkit: one tick of the window close, at START where the autos run. */
+    static void closeTickForTest() {
+        closeSecretWindow(Minecraft.getInstance());
     }
 
     private static void reset(Minecraft client) {

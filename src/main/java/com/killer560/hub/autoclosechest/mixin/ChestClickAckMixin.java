@@ -8,9 +8,14 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Every block-click ack the server sends, as it arrives - see {@code util/ChestWindows#noteAck}. Observes only. */
+/** The server's block-click acks, and the new levels that restart their numbering ({@code util/ChestWindows}). Observes only. */
 @Mixin(ClientPacketListener.class)
 public abstract class ChestClickAckMixin {
+
+    @Inject(method = {"handleLogin", "handleRespawn"}, at = @At("HEAD"))
+    private void killer560smod$newLevelAcks(CallbackInfo ci) {
+        com.killer560.hub.util.ChestWindows.newLevel();
+    }
 
     @Inject(method = "handleBlockChangedAck", at = @At("HEAD"))
     private void killer560smod$noteClickAck(ClientboundBlockChangedAckPacket packet, CallbackInfo ci) {
