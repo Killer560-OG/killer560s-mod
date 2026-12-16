@@ -132,6 +132,11 @@ final class AutoBlaze {
     public static boolean repeatsMissForTest(BlockPos standing, BlockPos from, float yaw, float pitch) {
         return repeatsMiss(1, standing, from, new float[] {yaw, pitch}, new float[] {yaw, pitch}, true);
     }
+    /** The spot last given up for {@link #leftFor}, and the ticks spent on it since with no move under way. */
+    private static BlockPos leftSpot = null;
+    private static Entity leftFor = null;
+    private static int leftWait = 0;
+    private static final int LEAVE_WAIT_TICKS = 10;
     private static String lastShotLabel = null;
     private static Vec3 lastShotTargetPos = null;
     /** A Terminator volley has no spread: the same aim from the same block flies the same way, so a spot whose shot
@@ -446,6 +451,7 @@ final class AutoBlaze {
             loggedTarget = blaze;
             shotsHere = 0;
             badSpots.clear();
+            leftFor = null;
             sureTicks = 0;
             LOGGER.info("[AutoPuzzles] Blaze: target 1 of {} is '{}', stand at {}, aiming at y {}", blazes.size(),
                     nameOf(blaze), fmt(blaze.position()), String.format("%.2f", hitboxes.get(0).aabb().getCenter().y));
@@ -467,6 +473,15 @@ final class AutoBlaze {
             badSpots.add(standing);
             shotsHere = 0;
             hitDir = null;
+            leftSpot = standing;
+            leftFor = blaze;
+            leftWait = 0;
+        } else if (hitDir != null && leftFor == blaze && sameSpot(standing, leftSpot) && ++leftWait <= LEAVE_WAIT_TICKS) {
+            // Still on the spot just given up: the move may start a tick late (a landing hold, a swap), and a shot now
+            // repeats the miss. Only once no move has started for a while is the shot from here tried again.
+            hitDir = null;
+            say("holding the shot: " + AutoPuzzleUtil.fmt(standing) + " was just given up for '" + nameOf(blaze)
+                    + "' and the move off it has not started");
         }
         if (hitDir == null && returnTo != null) {
             // Back from the secret with the last blaze still alive. The chest ledge is usually somewhere no listed spot
@@ -2105,6 +2120,7 @@ final class AutoBlaze {
         shotsHere = 0;
         shotsFrom = null;
         badSpots.clear();
+        leftFor = null;
         movedForShot = null;
         movedForBlaze = null;
         searchSpots = null;
