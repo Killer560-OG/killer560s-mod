@@ -51,6 +51,7 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
     private int panelX, panelY, panelW, panelH;
     private int statusY;
     private int scrollRow;
+    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(5);
     private List<String> names = List.of();
     private String folderLabel = "";
     /** What is typed in the name box - kept across rebuilds (a failed create must not wipe it). */
@@ -153,6 +154,39 @@ public class BreakerAuraConfigScreen extends Screen implements MenuThemedScreen 
             ScreenChrome.text(graphics, status, panelX + PAD, statusY + 2, MenuStyle.TXT);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        bar.frame(mouseX, mouseY);
+        bar.draw(graphics, 0, panelX + panelW - 2, panelY + 30, Math.min(MAX_VISIBLE, names.size()) * (ROW + GAP) - GAP,
+                scrollRow, names.size(), MAX_VISIBLE);
+    }
+
+    private void barTo(int row) {
+        if (row != scrollRow) {
+            scrollRow = row;
+            rebuildWidgets();
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (bar.press(event.x(), event.y())) {
+            barTo(bar.value());
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (bar.drag(event.y())) {
+            barTo(bar.value());
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return bar.release() || super.mouseReleased(event);
     }
 
     @Override

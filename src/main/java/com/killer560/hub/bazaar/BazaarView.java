@@ -255,6 +255,8 @@ public final class BazaarView {
         g = graphics;
         font = Minecraft.getInstance().font;
         t = BazaarTheme.current();
+        BARS[0].frame(mx, my);
+        BARS[1].frame(mx, my);
         mouseX = frozen ? -1 : mx;
         mouseY = frozen ? -1 : my;
         hoveredStack = null;
@@ -648,7 +650,7 @@ public final class BazaarView {
             g.disableScissor();
         }
         if (maxScroll > 0) {
-            scrollbar(railX + railW - 3, top, bottom - top, railScroll, maxScroll, contentH);
+            scrollbar(0, railX + railW - 6, top, bottom - top, railScroll, maxScroll, contentH);
         }
     }
 
@@ -1062,7 +1064,7 @@ public final class BazaarView {
             g.disableScissor();
         }
         if (maxScroll > 0) {
-            scrollbar(x + w - 4, top, bottom - top, listScroll, maxScroll, contentHeight);
+            scrollbar(1, x + w - 7, top, bottom - top, listScroll, maxScroll, contentHeight);
         }
     }
 
@@ -1561,7 +1563,7 @@ public final class BazaarView {
             g.disableScissor();
         }
         if (maxScroll > 0) {
-            scrollbar(x + w - 4, top, bottom - top, listScroll, maxScroll, contentHeight);
+            scrollbar(1, x + w - 7, top, bottom - top, listScroll, maxScroll, contentHeight);
         }
     }
 
@@ -1639,6 +1641,9 @@ public final class BazaarView {
     /** A press on the Bazaar (never on a frozen frame - the hosts do not call this then). */
     static void press(double x, double y, int button, boolean shift, BazaarReskin.State cp) {
         BazaarFollowUp.disarm("another press");
+        if (button == 0 && barPress(x, y)) {
+            return;
+        }
         boolean onSearch = x >= searchX && x < searchX + searchW && y >= searchY && y < searchY + searchH;
         if (!onSearch) {
             focusSearch(false);
@@ -1726,11 +1731,40 @@ public final class BazaarView {
         return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + h;
     }
 
-    private static void scrollbar(int x, int y, int h, int scroll, int maxScroll, int contentHeight) {
-        g.fill(x, y, x + 2, y + h, t.control());
-        int thumbH = Math.max(12, (int) ((long) h * h / Math.max(1, contentHeight)));
-        int thumbY = y + (int) ((long) (h - thumbH) * scroll / Math.max(1, maxScroll));
-        g.fill(x, thumbY, x + 2, thumbY + thumbH, t.accent());
+    /** One draggable bar per scrolling pane, in pixels: the rail (id 0) and the list (id 1). */
+    private static final com.killer560.hub.gui.DragScrollbar[] BARS = {new com.killer560.hub.gui.DragScrollbar(5), new com.killer560.hub.gui.DragScrollbar(5)};
+
+    private static void scrollbar(int id, int x, int y, int h, int scroll, int maxScroll, int contentHeight) {
+        BARS[id].draw(g, 0, x + 5, y, h, scroll, contentHeight, contentHeight - maxScroll);
+    }
+
+    /** A left press on a scroll bar (thumb or track); true when it took the press. */
+    private static boolean barPress(double x, double y) {
+        if (BARS[0].press(x, y)) {
+            railScroll = BARS[0].value();
+            return true;
+        }
+        if (BARS[1].press(x, y)) {
+            listScroll = BARS[1].value();
+            return true;
+        }
+        return false;
+    }
+
+    static boolean barDrag(double y) {
+        if (BARS[0].drag(y)) {
+            railScroll = BARS[0].value();
+            return true;
+        }
+        if (BARS[1].drag(y)) {
+            listScroll = BARS[1].value();
+            return true;
+        }
+        return false;
+    }
+
+    static boolean barRelease() {
+        return BARS[0].release() | BARS[1].release();
     }
 
     /** The page's content plus the bottom-row items that have no place of their own (Cancel Buy Order...). */

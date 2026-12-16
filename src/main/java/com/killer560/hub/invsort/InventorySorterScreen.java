@@ -77,6 +77,7 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
 
     private String selected;
     private int listScroll;
+    private final com.killer560.hub.gui.DragScrollbar listBar = new com.killer560.hub.gui.DragScrollbar(5);
     private boolean capturingKey;
     private String status = "";
     private boolean statusBad;
@@ -984,6 +985,8 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
         List<String> names = InventoryLayoutStore.getInstance().listNames();
         listScroll = Math.max(0, Math.min(listScroll, Math.max(0, names.size() - LIST_ROWS)));
         ScreenChrome.well(graphics, listX, listY, listW, LIST_ROWS * LIST_ROW + 1);
+        listBar.frame(mouseX, mouseY);
+        listBar.draw(graphics, 0, listX + listW + 6, listY, LIST_ROWS * LIST_ROW + 1, listScroll, names.size(), LIST_ROWS);
         if (names.isEmpty()) {
             MenuStyle.text(graphics, "None yet - arrange, name, Save", listX + 4, listY + 4, MenuStyle.DIM2);
         }
@@ -1102,6 +1105,10 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
             return true;
         }
         int button = com.killer560.hub.compat.McInput.button(event);
+        if (button == 0 && listBar.press(event.x(), event.y())) {
+            listScroll = listBar.value();
+            return true;
+        }
         int slot = slotAt(event.x(), event.y());
         if (bindMode && (slot >= 0 || poolAt(event.x(), event.y()) >= 0 || overPoolArea(event.x(), event.y()))) {
             if (slot >= 0) {
@@ -1202,6 +1209,10 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (listBar.drag(event.y())) {
+            listScroll = listBar.value();
+            return true;
+        }
         if (pressedRow >= 0) {
             if (!draggingRow && pressedButton == 0
                     && (Math.abs(event.y() - pressY) > DRAG_START || Math.abs(event.x() - pressX) > DRAG_START)) {
@@ -1224,6 +1235,9 @@ public class InventorySorterScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (listBar.release()) {
+            return true;
+        }
         if (pressedRow >= 0) {
             int row = pressedRow;
             boolean drag = draggingRow;

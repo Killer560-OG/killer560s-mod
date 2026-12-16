@@ -132,7 +132,17 @@ public final class BazaarReskin {
         });
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> onPress(state, event.x() / scale(),
                 event.y() / scale(), com.killer560.hub.compat.McInput.button(event), event.hasShiftDown()));
-        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !hiding(state));
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> {
+            BazaarView.barRelease();
+            return !hiding(state);
+        });
+        ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) -> {
+            if (!hiding(state)) {
+                return true;
+            }
+            BazaarView.barDrag(event.y() / scale());
+            return false;
+        });
         ScreenMouseEvents.allowMouseScroll(screen).register((s, mx, my, sx, sy) -> {
             if (!hiding(state)) {
                 return true;

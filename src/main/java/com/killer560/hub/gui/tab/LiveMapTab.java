@@ -60,9 +60,14 @@ public class LiveMapTab extends BaseTab {
                         null, contentX, y, contentWidth, 18));
                 y += 24;
             }
-            widgets.add(cycle("Room Labels", LiveMapConfig.ROOM_LABEL_NAMES, cfg::getRoomLabels, cfg::setRoomLabels,
-                    cfg, contentX, y, full));
+            widgets.add(onOffButton("Room Labels", cfg::isRoomLabelsOn, cfg::setRoomLabelsOn, cfg::save, requestRebuild,
+                    contentX, y, full, 18));
             y += 20;
+            if (cfg.isRoomLabelsOn() || isSearchScan()) {
+                widgets.add(cycle("Label Style", LiveMapConfig.ROOM_LABEL_STYLES, cfg::getRoomLabelStyle, cfg::setRoomLabelStyle,
+                        cfg, contentX, y, full));
+                y += 20;
+            }
             widgets.add(onOffButton("Show Teammates", cfg::isShowTeammates, cfg::setShowTeammates, cfg::save,
                     requestRebuild, contentX, y, full, 18));
             y += 20;

@@ -56,6 +56,11 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
     private int gridX;
     private int gridY;
     private int hovered = -1;
+    /** Grid rows shown at once (all of them unless the window is short) and the first one shown. */
+    private int visRows;
+    private int totalRows;
+    private int scroll;
+    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(5);
 
     public SimItemsScreen(Screen parent) {
         super(Component.literal("Sim Items"));
@@ -70,7 +75,10 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
             entries.add(e);
             icons.add(SimItems.build(e.skyblockId()));
         }
-        int rows = Math.max(1, (entries.size() + COLUMNS - 1) / COLUMNS);
+        totalRows = Math.max(1, (entries.size() + COLUMNS - 1) / COLUMNS);
+        visRows = Math.max(1, Math.min(totalRows, (this.height - 8 - HEADER - FOOTER + PAD) / (CELL + PAD)));
+        int rows = visRows;
+        scroll = Math.max(0, Math.min(scroll, totalRows - visRows));
         int gridW = COLUMNS * CELL + (COLUMNS - 1) * PAD;
         int gridH = rows * CELL + (rows - 1) * PAD;
         panelW = gridW + 24;
@@ -84,6 +92,10 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event,
                                 boolean doubleClick) {
+        if (bar.press(event.x(), event.y())) {
+            scroll = bar.value();
+            return true;
+        }
         int idx = cellAt(event.x(), event.y());
         if (idx >= 0 && idx < entries.size()) {
             // Gives one and stays open (kitting out a hotbar is nine picks).
@@ -95,6 +107,26 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
             return true;
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (bar.drag(event.y())) {
+            scroll = bar.value();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return bar.release() || super.mouseReleased(event);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        scroll = Math.max(0, Math.min(totalRows - visRows, scroll - (int) Math.signum(sy)));
+        return true;
     }
 
     @Override
@@ -114,9 +146,11 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
 
         hovered = cellAt(mouseX, mouseY);
         GuiRects r = GuiRects.begin(g);
-        for (int i = 0; i < entries.size(); i++) {
+        int first = scroll * COLUMNS;
+        int last = Math.min(entries.size(), first + visRows * COLUMNS);
+        for (int i = first; i < last; i++) {
             int cx = gridX + (i % COLUMNS) * (CELL + PAD);
-            int cy = gridY + (i / COLUMNS) * (CELL + PAD);
+            int cy = gridY + (i / COLUMNS - scroll) * (CELL + PAD);
             if (i == hovered) {
                 ScreenChrome.card(r, cx, cy, CELL, CELL, true, false);
                 r.outline(cx - 1, cy - 1, CELL + 2, CELL + 2, com.killer560.hub.util.HighlightPulse.edge(MenuStyle.OR));
@@ -128,12 +162,14 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
         boolean overAll = isOverGiveAll(mouseX, mouseY);
         MenuStyle.raisedButton(r, panelX + 11, allY + 1, panelW - 22, 16, overAll, false);
         r.submit();
-        for (int i = 0; i < entries.size(); i++) {
+        for (int i = first; i < last; i++) {
             int cx = gridX + (i % COLUMNS) * (CELL + PAD);
-            int cy = gridY + (i / COLUMNS) * (CELL + PAD);
+            int cy = gridY + (i / COLUMNS - scroll) * (CELL + PAD);
             // centered (an item icon is 16px)
             g.item(icons.get(i), cx + (CELL - 16) / 2, cy + (CELL - 16) / 2);
         }
+        bar.frame(mouseX, mouseY);
+        bar.draw(g, 0, panelX + panelW - 3, gridY, visRows * (CELL + PAD) - PAD, scroll, totalRows, visRows);
         ScreenChrome.centered(g, "Give me everything", panelX + panelW / 2, allY + 5, overAll ? MenuStyle.OR_HOVER : MenuStyle.OR);
 
         // The name under the grid, not a tooltip that would cover the neighboring items.
@@ -155,7 +191,8 @@ public final class SimItemsScreen extends Screen implements MenuThemedScreen {
         if (mx < gridX || my < gridY) return -1;
         int col = (int) ((mx - gridX) / (double) (CELL + PAD));
         int row = (int) ((my - gridY) / (double) (CELL + PAD));
-        if (col < 0 || col >= COLUMNS || row < 0) return -1;
+        if (col < 0 || col >= COLUMNS || row < 0 || row >= visRows) return -1;
+        row += scroll;
         // a click on the gap between cells does nothing
         double inX = (mx - gridX) % (CELL + PAD);
         double inY = (my - gridY) % (CELL + PAD);

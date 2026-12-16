@@ -436,7 +436,7 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
         }
 
         if (panel != null) {
-            panel.drawBackground(graphics);
+            panel.drawBackground(graphics, mouseX, mouseY);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         if (panel != null && draggingId == null) {
@@ -695,6 +695,10 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (panel != null && panel.barPress(event.x(), event.y())) {
+            layoutPanel();
+            return true;
+        }
         // Buttons first, so a box that happens to sit under Done / Show All doesn't swallow the click.
         if (super.mouseClicked(event, doubleClick)) {
             refreshManagedScales();
@@ -747,6 +751,10 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (panel != null && panel.barDrag(event.y())) {
+            layoutPanel();
+            return true;
+        }
         if (draggingId != null) {
             HudElement element = byId(draggingId);
             guides.clear();
@@ -886,6 +894,9 @@ public class HudEditorScreen extends Screen implements com.killer560.hub.gui.Men
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (panel != null && panel.barRelease()) {
+            return true;
+        }
         if (draggingId != null && areaDrag != null) {
             // A Predefined readout: into the area it was dropped on, at that place. Its own position is not touched.
             areaDrag.commit(draggingId);

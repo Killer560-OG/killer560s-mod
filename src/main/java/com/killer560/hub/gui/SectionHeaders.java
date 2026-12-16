@@ -34,6 +34,6 @@ public final class SectionHeaders {
     }
 
     public static int color(boolean cheatOnly) {
-        return cheatOnly ? CHEAT_COLOR : LEGIT_COLOR;
+        return cheatOnly ? CHEAT_COLOR : ThemeAccent.light(LEGIT_COLOR);
     }
 }

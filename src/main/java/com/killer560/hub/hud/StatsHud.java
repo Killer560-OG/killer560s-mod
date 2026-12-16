@@ -76,7 +76,13 @@ public interface StatsHud {
 
         boolean scroll(double mx, double my, double dy);
 
-        void drawBackground(GuiGraphicsExtractor g);
+        void drawBackground(GuiGraphicsExtractor g, int mx, int my);
+
+        boolean barPress(double mx, double my);
+
+        boolean barDrag(double my);
+
+        boolean barRelease();
 
         void drawTooltip(GuiGraphicsExtractor g, List<? extends AbstractWidget> widgets, int mx, int my, int sw, int sh);
 

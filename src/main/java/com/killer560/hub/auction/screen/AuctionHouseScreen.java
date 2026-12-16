@@ -56,6 +56,7 @@ public final class AuctionHouseScreen extends Screen {
         return searchFocused;
     }
     private int scroll;
+    private final com.killer560.hub.gui.DragScrollbar scrollBar = new com.killer560.hub.gui.DragScrollbar(5);
     private long typedAtMs;
     private boolean typedSinceCommit;
 
@@ -190,6 +191,7 @@ public final class AuctionHouseScreen extends Screen {
             commitSearch();
         }
         hotspots.clear();
+        scrollBar.frame(mouseX, mouseY);
         layout.clear();
         AhUi ui = new AhUi(g, this.width, this.height, mouseX, mouseY, layout, hotspots);
         ui.frame();
@@ -297,14 +299,7 @@ public final class AuctionHouseScreen extends Screen {
         } finally {
             ui.endClip();
         }
-        if (maxScroll > 0) {
-            int sx = x + cw - 3;
-            int hgt = bottom - top;
-            ui.g.fill(sx, top, sx + 2, bottom, ui.t.surfaceAlt());
-            int thumb = Math.max(12, (int) ((long) hgt * hgt / Math.max(1, total)));
-            int ty = top + (int) ((long) (hgt - thumb) * scroll / Math.max(1, maxScroll));
-            ui.g.fill(sx, ty, sx + 2, ty + thumb, ui.t.accent());
-        }
+        scrollBar.draw(ui.g, 0, x + cw + 2, top, bottom - top, scroll, total, total - maxScroll);
     }
 
     private void drawCard(AhUi ui, AuctionListing l, int cx, int cy, int cardW, long now) {
@@ -477,6 +472,10 @@ public final class AuctionHouseScreen extends Screen {
         if (button != 0 && button != 1) {
             return super.mouseClicked(event, doubleClick);
         }
+        if (button == 0 && scrollBar.press(event.x(), event.y())) {
+            scroll = scrollBar.value();
+            return true;
+        }
         boolean hitSearch = false;
         for (AhUi.Hotspot h : hotspots) {
             if (h.contains(event.x(), event.y())) {
@@ -494,6 +493,20 @@ public final class AuctionHouseScreen extends Screen {
         }
         searchFocused = false;
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (scrollBar.drag(event.y())) {
+            scroll = scrollBar.value();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(MouseButtonEvent event) {
+        return scrollBar.release() || super.mouseReleased(event);
     }
 
     @Override

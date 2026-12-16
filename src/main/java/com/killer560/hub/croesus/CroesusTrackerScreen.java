@@ -57,6 +57,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     private int listW;
     private int listH;
     private int scroll = 0;
+    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(4);
     /** When the header's Reset Totals was first clicked (0 = not armed). */
     private final long[] resetArmedAt = {0L};
     /** Top of the cards / list, below the tab row and the account / profile switches. */
@@ -279,6 +280,29 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
     }
 
     @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (bar.press(event.x(), event.y())) {
+            scroll = bar.value();
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (bar.drag(event.y())) {
+            scroll = bar.value();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return bar.release() || super.mouseReleased(event);
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (view != View.OVERVIEW && mouseX >= listX && mouseX <= listX + listW
                 && mouseY >= listY && mouseY <= listY + listH) {
@@ -290,6 +314,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+        bar.frame(mouseX, mouseY);
         // In the menu's theme; every widget keeps its place.
         ScreenChrome.backdrop(graphics, this.width, this.height);
         ScreenChrome.frame(graphics, panelX, panelY, panelW, panelH);
@@ -422,7 +447,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
             graphics.disableScissor();
         }
         if (maxScroll() > 0) {
-            ScreenChrome.scrollbar(graphics, listX + listW - 5, listY + 1, listH - 2, scroll, maxScroll(), listH);
+            bar.draw(graphics, 0, listX + listW - 1, listY + 1, listH - 2, scroll, maxScroll() + listH, listH);
         }
     }
 

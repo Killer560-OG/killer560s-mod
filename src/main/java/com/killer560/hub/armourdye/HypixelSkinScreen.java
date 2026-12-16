@@ -27,7 +27,6 @@ public final class HypixelSkinScreen extends ListScreenBase {
     private final String current;
     private final List<ItemSkins.Skin> shown = new ArrayList<>();
     private String query = "";
-    private int listY;
     private EditBox search;
 
     public HypixelSkinScreen(Screen parent, List<ItemSkins.Skin> skins, String current, Consumer<ItemSkins.Skin> onPick) {
@@ -45,6 +44,7 @@ public final class HypixelSkinScreen extends ListScreenBase {
         panelY = Math.max(2, (this.height - panelH) / 2);
         listY = panelY + 48;
         rows = Math.max(1, (panelH - 48 - 22) / ROW_H);
+        rowH = ROW_H;
         applyFilter();
 
         search = new ThemedEditBox(this.font, panelX + 8, panelY + 24, panelW - 16, 18, Component.literal("Search"))

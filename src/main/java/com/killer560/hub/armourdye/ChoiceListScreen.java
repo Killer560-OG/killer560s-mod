@@ -25,7 +25,6 @@ public final class ChoiceListScreen extends ListScreenBase {
     private final List<String> values;
     private final String current;
     private final Consumer<String> onPick;
-    private int listY;
 
     public ChoiceListScreen(Screen parent, String title, List<String> values, String current, Consumer<String> onPick) {
         super(Component.literal(title), parent);
@@ -43,6 +42,7 @@ public final class ChoiceListScreen extends ListScreenBase {
         panelY = (this.height - panelH) / 2;
         listY = panelY + 28;
         rows = Math.max(1, (panelH - 28 - 8) / ROW_H);
+        rowH = ROW_H;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, values.size() - rows)));
 
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())

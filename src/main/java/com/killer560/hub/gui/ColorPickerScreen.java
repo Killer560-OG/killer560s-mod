@@ -32,7 +32,7 @@ import com.killer560.hub.compat.McCompat;
  * The exact ARGB is kept in {@link #argb}; the HSV fields only drive the square and the bar, so a pasted
  * {@code #123456} is saved as exactly that and not as its HSV round trip.
  */
-public class ColorPickerScreen extends Screen {
+public class ColorPickerScreen extends Screen implements MenuThemedScreen {
 
     /** Tooltip scope for this screen's buttons in {@code SettingTooltipsData} ("color picker/copy" ...). */
     static final String TOOLTIP_SCOPE = "color picker";
@@ -52,6 +52,11 @@ public class ColorPickerScreen extends Screen {
     private float alpha;
 
     private int panelX, panelY, panelW, panelH;
+
+    @Override
+    public int[] themedPanelBounds() {
+        return new int[]{panelX, panelY, panelW, panelH};
+    }
     private int svX, svY, svSize;
     private int hueBarX, hueBarY, hueBarW, hueBarH;
     private int statusY, recentX, recentY;

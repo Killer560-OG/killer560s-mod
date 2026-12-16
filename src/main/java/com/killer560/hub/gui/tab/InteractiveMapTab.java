@@ -53,9 +53,13 @@ public class InteractiveMapTab extends BaseTab implements KeyCaptureTab {
             // The room-labels option sits at the top, next to the Open Key.
             widgets.add(keyButton("Open Key", KeyTarget.OPEN, cfg.getOpenKeyCode(), contentX, y, colW));
             // The SAME setting as the Dungeon Map tab's Room Labels: changing it here changes the HUD map, and the other way round.
-            widgets.add(LiveMapTab.cycle("Room Labels", LiveMapConfig.ROOM_LABEL_NAMES, cfg::getRoomLabels,
-                    cfg::setRoomLabels, cfg, colB, y, colW));
+            widgets.add(onOffButton("Room Labels", cfg::isRoomLabelsOn, cfg::setRoomLabelsOn, cfg::save, requestRebuild,
+                    colB, y, colW, 18));
             y += 20;
+            if (cfg.isRoomLabelsOn() || isSearchScan()) {
+                widgets.add(LiveMapTab.cycle("Label Style", LiveMapConfig.ROOM_LABEL_STYLES, cfg::getRoomLabelStyle,
+                        cfg::setRoomLabelStyle, cfg, colB, y, colW));
+            }
             widgets.add(SettingsButtonWidget.cycling(mapModeText(cfg), (btn, dir) -> {
                         cfg.setCloseOnRepress(!cfg.isCloseOnRepress());
                         cfg.save();

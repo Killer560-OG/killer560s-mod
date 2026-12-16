@@ -31,7 +31,9 @@
      "AP3, Auto Routes, waypoint and other saved routes can no longer be cut short by a quit or crash mid-save, and a file the mod cannot read in full is copied to the retired folder before anything saves over it.",
      "A bare /ew, /posmsg or /translate now prints how to use it in chat; Auto Sell and Auto Anvil lines carry the card's name; Bazaar Flip no longer posts each cycle's progress in chat; the AP3, Auto Routes and Breaker Aura config screens fit a small window.",
      "Menu: every AP3, Auto Routes and Flipper setting now has hover text, including the node keys, node colors and the Flipper rows found by menu search.",
-     "Auto Clear: a key room handed over by Autopilot or Auto Secret is left the tick its own Wither Key is picked up, also when the key was already lying there and a mob is still counted as the room's."
+     "Auto Clear: a key room handed over by Autopilot or Auto Secret is left the tick its own Wither Key is picked up, also when the key was already lying there and a mob is still counted as the room's.",
+     "Long lists in menus and screens (Auction House, Bazaar, Inventory Sorter, Croesus Tracker, Scoreboard editor, Edit Bars, /online and more) get a draggable scroll bar; the Color Picker, Cape Designer, inline gold text and the map's reported marks, locked door outline and Auto Clear dot follow the menu theme; Room Labels on the maps is a real on/off switch with a Label Style choice.",
+     "Auto Clear: a key room whose door is still too far away to be seen at the start of a run is no longer given up together with every room on the way to it; it etherwarps toward it first and walks in from its door once there."
     ]
    }
   ]

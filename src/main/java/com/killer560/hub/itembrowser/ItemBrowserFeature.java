@@ -51,6 +51,34 @@ public final class ItemBrowserFeature {
     private static final int SIDE_MARGIN = 10;
 
     private static int scrollOffset = 0;
+    /** The grid's bar, drawn in the panel's local space (row-major only; column-major scrolls sideways, see {@link #drawBar}). */
+    private static final com.killer560.hub.gui.DragScrollbar BAR = new com.killer560.hub.gui.DragScrollbar(3);
+
+    private static void applyBar(PanelLayout layout, ItemBrowserConfig cfg) {
+        int step = cfg.isHorizontal() ? layout.columns() : layout.rows();
+        int maxOffset = Math.max(0, filteredItemsCached().size() - layout.columns() * layout.rows());
+        scrollOffset = Math.max(0, Math.min(maxOffset, BAR.value() * step));
+    }
+
+    /** The bar's rows are scroll steps: {@code step} items each. Vertical bar when the grid scrolls down; else a thin thumb under the grid. */
+    private static void drawBar(GuiGraphicsExtractor graphics, ItemBrowserConfig cfg, PanelLayout layout, int total, double mx, double my,
+            int localWidth) {
+        int step = cfg.isHorizontal() ? layout.columns() : layout.rows();
+        int perPage = layout.columns() * layout.rows();
+        int units = (total + step - 1) / step;
+        int visible = perPage / step;
+        BAR.frame((int) mx, (int) my);
+        if (cfg.isHorizontal()) {
+            BAR.draw(graphics, 0, localWidth - 1, HEADER_HEIGHT, layout.rows() * CELL_SIZE, scrollOffset / step, units, visible);
+        } else if (units > visible) {
+            int w = layout.columns() * CELL_SIZE;
+            int th = Math.max(8, w * visible / units);
+            int tx = PADDING + (w - th) * (scrollOffset / step) / (units - visible);
+            int y = HEADER_HEIGHT + layout.rows() * CELL_SIZE;
+            graphics.fill(PADDING, y, PADDING + w, y + 2, 0x60000000);
+            graphics.fill(tx, y, tx + th, y + 2, ThemeAccent.accent(0xFFCC6600));
+        }
+    }
 
     /** Cache for {@link #filteredItemsCached} - see the class doc's per-frame-cost note. */
     private static String cachedQuery = null;
@@ -103,6 +131,18 @@ public final class ItemBrowserFeature {
             return false;
         });
 
+        ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) -> {
+            ItemBrowserConfig cfg = ItemBrowserConfig.getInstance();
+            if (!BAR.dragging() || ItemCraftView.isOpen() || !cfg.isEnabled() || !showsOn(containerScreen, cfg)) {
+                return true;
+            }
+            PanelLayout layout = layout(containerScreen, cfg);
+            BAR.drag((event.y() - layout.screenY()) / layout.scale());
+            applyBar(layout, cfg);
+            return false;
+        });
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) -> !BAR.release());
+
         ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
             if (ItemCraftView.isOpen()) {
                 ItemCraftView.handleClick(event.x(), event.y(), com.killer560.hub.compat.McInput.button(event));
@@ -120,6 +160,10 @@ public final class ItemBrowserFeature {
                 return true;
             }
             double localY = (event.y() - layout.screenY()) / layout.scale();
+            if (button == 0 && BAR.press((event.x() - layout.screenX()) / layout.scale(), localY)) {
+                applyBar(layout, cfg);
+                return false;
+            }
             if (localY >= footerLocalY(layout)) {
                 cfg.setSortMode(button == 1 ? cfg.getSortMode().previous() : cfg.getSortMode().next());
                 cfg.save();
@@ -474,6 +518,7 @@ public final class ItemBrowserFeature {
             graphics.fill(1, footerY, localWidth - 1, footerY + FOOTER_HEIGHT - 1, footerHovered ? (menu == null ? ThemeAccent.accent(0x33CC6600) : com.killer560.hub.gui.OverlayPalette.alpha(menu.accent(), 0x33)) : 0x33000000);
             graphics.centeredText(Minecraft.getInstance().font, footerText(cfg, localWidth - 6),
                     localWidth / 2, footerY + (FOOTER_HEIGHT - 8) / 2, menu == null ? 0xFFFFFFFF : menu.text());
+            drawBar(graphics, cfg, layout, filtered.size(), localMouseX, localMouseY, localWidth);
         } finally {
             graphics.pose().popMatrix();
         }

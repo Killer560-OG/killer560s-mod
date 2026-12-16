@@ -2701,12 +2701,21 @@ public final class AutoClearFeature {
         int[] r = cur < 0 ? null : DungeonMapPathfinder.resolve(layout, cur, door, false);
         List<DungeonMapPathfinder.RoomStep> path = r == null ? null
                 : DungeonMapPathfinder.findPath(layout, cur, layout.roomOfCell(r[1]), false);
+        return loadedRoomOnPath(client, layout, cur, path, DungeonLayout.doorBlock(door), -1);
+    }
+
+    /** The farthest room of {@code path} (never {@code cur} or {@code skip}) with a tile whose middle chunk he has: {room,
+     *  that tile nearest {@code lock}}, or null. */
+    private static int[] loadedRoomOnPath(Minecraft client, DungeonLayout layout, int cur,
+                                          List<DungeonMapPathfinder.RoomStep> path, BlockPos lock, int skip) {
         if (path == null) {
             return null;
         }
-        BlockPos lock = DungeonLayout.doorBlock(door);
         for (int i = path.size() - 1; i >= 0; i--) {
             int room = path.get(i).room();
+            if (room == skip) {
+                continue;
+            }
             int best = -1;
             double bestD = Double.MAX_VALUE;
             for (int t : room == cur ? new int[0] : layout.tiles(room)) {
@@ -6252,8 +6261,9 @@ public final class AutoClearFeature {
         String name = layout.name(room);
         int door = -1;
         int before = -1;
+        List<DungeonMapPathfinder.RoomStep> path = null;
         if (here >= 0 && here != room) {
-            List<DungeonMapPathfinder.RoomStep> path = DungeonMapPathfinder.findPath(layout, here, room, false);
+            path = DungeonMapPathfinder.findPath(layout, here, room, false);
             if (path != null && path.size() >= 2) {
                 DungeonMapPathfinder.RoomStep last = path.get(path.size() - 2);
                 door = last.door();
@@ -6326,8 +6336,24 @@ public final class AutoClearFeature {
             action = "waiting to land before the trip to " + name + "'s door";
             return true;
         }
-        BlockPos stand = keyStand(layout, before >= 0 ? before : -1, false,
-                gap.offset(-dx * KEY_STAND_BACK, 0, -dz * KEY_STAND_BACK), room);
+        BlockPos back = gap.offset(-dx * KEY_STAND_BACK, 0, -dz * KEY_STAND_BACK);
+        BlockPos stand = keyStand(layout, before >= 0 ? before : -1, false, back, room);
+        if (stand == null && !com.killer560.hub.util.ClientChunks.isLoadedAt(client.level, back.getX(), back.getZ())) {
+            // The door's chunks are not here yet (rooms away at the start): into the farthest loaded room on the way first,
+            // as for a far wither door; the stand is looked for again on landing. Not a try against the room.
+            int[] step = loadedRoomOnPath(client, layout, here, path, gap, room);
+            if (step != null) {
+                action = "etherwarp toward " + name + "'s door (" + layout.name(step[0]) + ")";
+                startTrip(client, player, () -> AutoClearUtils.pathToRoom(layout, step[0], step[1], 0));
+                if (phase == Phase.TRAVEL) {
+                    keyRoomTrip = true;
+                    keyRoomTripName = null;
+                    LOGGER.info("[AutoClear] key room {}: door {}'s chunks are not loaded here - trip toward it into {}"
+                            + " (tile {})", name, door, layout.name(step[0]), step[1]);
+                }
+                return true;
+            }
+        }
         if (stand == null) {
             return keyEntryFailed(name, "no block to stand on in front of door " + door);
         }

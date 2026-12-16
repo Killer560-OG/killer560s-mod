@@ -3609,11 +3609,42 @@ public class ModScreen extends Screen {
             String raw = s.getMessage().getString();
             boolean red = raw.startsWith(SectionHeaders.CHEAT_PREFIX);
             boolean heading = red || raw.startsWith(SectionHeaders.LEGIT_PREFIX);
-            if (!heading && !MenuStyle.LIGHT) {
+            // Inline "§6" gold (a value or a label inside a line) follows the theme's accent on every theme but Amber.
+            boolean gold = !heading && !MenuStyle.LIGHT && raw.indexOf("§6") >= 0
+                    && MenuConfig.getInstance().getTheme() != MenuTheme.AMBER;
+            if (!heading && !MenuStyle.LIGHT && !gold) {
                 return false;
             }
             var font = Minecraft.getInstance().font;
             int y = s.getY() + (s.getHeight() - 8) / 2;
+            if (gold) {
+                int x = s.getX();
+                int color = 0xFFFFFFFF;
+                String fmt = "";
+                for (int i = 0, from = 0; i <= raw.length(); i++) {
+                    if (i < raw.length() && !(raw.charAt(i) == '§' && i + 1 < raw.length())) {
+                        continue;
+                    }
+                    if (i > from) {
+                        String seg = fmt + raw.substring(from, i);
+                        g.text(font, seg, x, y, color, MenuStyle.TEXT_SHADOW);
+                        x += font.width(seg);
+                    }
+                    if (i >= raw.length()) {
+                        break;
+                    }
+                    char c = Character.toLowerCase(raw.charAt(i + 1));
+                    if (c == '6' || c == 'r' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+                        color = c == '6' ? MenuStyle.OR : 0xFFFFFFFF;
+                        fmt = c == '6' || c == 'r' ? "" : "§" + c;
+                    } else {
+                        fmt += "§" + c;
+                    }
+                    i++;
+                    from = i + 1;
+                }
+                return true;
+            }
             if (heading) {
                 String plain = net.minecraft.ChatFormatting.stripFormatting(raw);
                 g.text(font, MenuStyle.bold(MenuStyle.ellipsize(plain == null ? raw : plain, s.getWidth())), s.getX(), y,

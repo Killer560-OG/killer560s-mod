@@ -42,8 +42,10 @@ public final class LiveMapConfig {
     private boolean onlyMyHead = false;
     /** Pixels per 16-unit room. The map is 116 units square (6 rooms + 5 gaps), so the HUD map is {@code 116 * roomPx / 16} pixels wide, see {@link MapPainter}. */
     private int roomPx = 16;
-    /** 0 Off, 1 Checkmarks, 2 Secrets, 3 Room Name, 4 Room Name + Secrets - the Checkmark Style. ONE setting for both maps; both tabs' "Room Labels" buttons write it. */
+    /** The label style for both maps, 1..4 (an index of {@link #ROOM_LABEL_NAMES}); both tabs' Room Labels rows write it,
+     *  and the switch is {@link #roomLabelsOn}. */
     private int roomLabels = 1;
+    private boolean roomLabelsOn = true;
 
     // ---- shared map appearance (HUD + interactive map) ----
     // Defaults are the real dungeon map's own colors (see MapPainter).
@@ -185,7 +187,10 @@ public final class LiveMapConfig {
             cfg.onlyMyHead = ConfigJson.getBool(obj, "onlyMyHead", false);
             // Migration: the old uniform "cellSize" was one grid step; a room is now two, so keep roughly the map size.
             cfg.setRoomPx(ConfigJson.getInt(obj, "roomPx", ConfigJson.getInt(obj, "cellSize", 8) * 2));
-            cfg.setRoomLabels(ConfigJson.getInt(obj, "roomLabels", 1));
+            // A file from the selector era stored 0 for Off: that is the switch off now, the style back at its default.
+            int savedLabels = ConfigJson.getInt(obj, "roomLabels", 1);
+            cfg.setRoomLabels(savedLabels == 0 ? 1 : savedLabels);
+            cfg.roomLabelsOn = ConfigJson.getBool(obj, "roomLabelsOn", savedLabels != 0);
 
             cfg.setDarkenUnopened(ConfigJson.getFloat(obj, "darkenUnopened", DEFAULT_DARKEN_UNOPENED));
             // Migration, once: a file saved with an OLD default (0.4, 0.15, 0.05) never picks up the new one (a saved key wins),
@@ -285,6 +290,7 @@ public final class LiveMapConfig {
             obj.addProperty("onlyMyHead", onlyMyHead);
             obj.addProperty("roomPx", roomPx);
             obj.addProperty("roomLabels", roomLabels);
+            obj.addProperty("roomLabelsOn", roomLabelsOn);
 
             obj.addProperty("darkenUnopened", darkenUnopened);
             obj.addProperty("darkenUnopenedDefault1019", true);
@@ -423,13 +429,39 @@ public final class LiveMapConfig {
     }
 
     public static final String[] ROOM_LABEL_NAMES = {"Off", "Checkmarks", "Secrets", "Room Name", "Room Name + Secrets"};
+    /** The styles the selector offers (no Off: that is the switch). */
+    public static final String[] ROOM_LABEL_STYLES = {"Checkmarks", "Secrets", "Room Name", "Room Name + Secrets"};
 
+    /** What the painters read: the style, or 0 while the switch is off. */
     public int getRoomLabels() {
-        return roomLabels;
+        return roomLabelsOn ? roomLabels : 0;
     }
 
+    /** 0 switches the labels off (the style is kept); 1..4 sets the style and switches them on. */
     public void setRoomLabels(int roomLabels) {
+        if (roomLabels == 0) {
+            roomLabelsOn = false;
+            return;
+        }
         this.roomLabels = roomLabels < 0 || roomLabels >= ROOM_LABEL_NAMES.length ? 1 : roomLabels;
+        roomLabelsOn = true;
+    }
+
+    public boolean isRoomLabelsOn() {
+        return roomLabelsOn;
+    }
+
+    public void setRoomLabelsOn(boolean on) {
+        roomLabelsOn = on;
+    }
+
+    /** The style as an index of {@link #ROOM_LABEL_STYLES}, kept while the labels are off. */
+    public int getRoomLabelStyle() {
+        return roomLabels - 1;
+    }
+
+    public void setRoomLabelStyle(int index) {
+        roomLabels = Math.max(0, Math.min(ROOM_LABEL_STYLES.length - 1, index)) + 1;
     }
 
     public boolean isColourByType() {

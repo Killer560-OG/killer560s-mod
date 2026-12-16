@@ -724,7 +724,8 @@ final class SettingTooltipsData {
         d.put("show teammates", "Draws each teammate on the map where they stand: an arrow, or their head with Player Heads on.");
         d.put("recolor by class", "Colors teammate arrows by their class, and puts a faint ring of their class color around a teammate's Player Heads face; off, arrows are white and heads have no ring.");
         d.put("cell size", "Size of each map grid cell in pixels (4-16).");
-        d.put("room labels", "What each room shows on the map: Off, Checkmarks, Secrets, Room Name, or Room Name + Secrets. One setting for both maps - the Dungeon Map and the Interactive Map always match.");
+        d.put("room labels", "Shows a label on each room of the map. One setting for both maps - the Dungeon Map and the Interactive Map always match.");
+        d.put("label style", "What each room label shows: Checkmarks, Secrets, Room Name, or Room Name + Secrets. One setting for both maps.");
         d.put("secret waypoints", "Draws a colored box on every secret in rooms the mod has recognized.");
         d.put("proximity voice", "Voice chat with party members who also run the mod, louder the closer they are.");
         d.put("muted", "Stops sending your microphone to teammates.");

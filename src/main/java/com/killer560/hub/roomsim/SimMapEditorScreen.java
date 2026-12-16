@@ -81,6 +81,7 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
     /** The search box's text, kept here because a rebuild (and coming back from the filters) makes a new box. */
     private String searchText = "";
     private int scroll;
+    private final com.killer560.hub.gui.DragScrollbar listBar = new com.killer560.hub.gui.DragScrollbar(4);
     private String status = "";
     /** Usable rooms in the library (not drawn; the testkit reads it). */
     private int roomTotal;
@@ -581,6 +582,10 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
         double mx = event.x();
         double my = event.y();
+        if (listBar.press(mx, my)) {
+            scroll = listBar.value();
+            return true;
+        }
 
         int slot = slotAt(mx, my);
         if (slot >= 0) {
@@ -653,6 +658,20 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
             return true;
         }
         return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (listBar.drag(event.y())) {
+            scroll = listBar.value();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return listBar.release() || super.mouseReleased(event);
     }
 
     @Override
@@ -1025,6 +1044,8 @@ public class SimMapEditorScreen extends Screen implements MenuThemedScreen, com.
             MenuStyle.text(g, MenuStyle.ellipsize(sub, listW - 16), listX + 10, y + ROW_TEXT2, MenuStyle.DIM);
         }
         g.disableScissor();
+        listBar.frame(mouseX, mouseY);
+        listBar.draw(g, 0, listX + listW, top, bottom - top, scroll, listed.size() * ROW_H, bottom - top);
         if (listed.isEmpty()) {
             String empty = panel == Panel.MAPS
                     ? (searchText.isBlank() ? "no floors yet - Generate, then Play" : "no floors match")

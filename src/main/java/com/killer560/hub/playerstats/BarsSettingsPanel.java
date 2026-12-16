@@ -1,5 +1,6 @@
 package com.killer560.hub.playerstats;
 
+import com.killer560.hub.gui.DragScrollbar;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ModScreen;
 import com.killer560.hub.gui.ScreenChrome;
@@ -39,6 +40,7 @@ public final class BarsSettingsPanel implements StatsHud.Panel {
     private int w;
     private int h;
     private int scroll;
+    private final DragScrollbar bar = new DragScrollbar(4);
     private int contentH;
     private int viewH;
     private AbstractWidget tipWidget;
@@ -140,19 +142,38 @@ public final class BarsSettingsPanel implements StatsHud.Panel {
         return true;
     }
 
-    /** The panel and its scroll bar, under its widgets. */
+    /** The panel and its draggable scroll bar, under its widgets. */
     @Override
-    public void drawBackground(GuiGraphicsExtractor g) {
+    public void drawBackground(GuiGraphicsExtractor g, int mx, int my) {
         if (w == 0) {
             return;
         }
         ScreenChrome.frame(g, x, y, w, h);
-        if (contentH > viewH && viewH > 0) {
-            int top = y + PAD + ROW;
-            int knob = Math.max(10, viewH * viewH / contentH);
-            int ky = top + (viewH - knob) * scroll / Math.max(1, contentH - viewH);
-            g.fill(x + w - PAD - 2, ky, x + w - PAD, ky + knob, MenuStyle.OR);
+        bar.frame(mx, my);
+        if (viewH > 0) {
+            bar.draw(g, 0, x + w - PAD, y + PAD + ROW, viewH, scroll, contentH, viewH);
         }
+    }
+
+    /** A press / drag on the bar moves the scroll; true when the bar took it (the caller lays the panel out again). */
+    @Override
+    public boolean barPress(double mx, double my) {
+        return bar.press(mx, my) && barTo();
+    }
+
+    @Override
+    public boolean barDrag(double my) {
+        return bar.drag(my) && barTo();
+    }
+
+    @Override
+    public boolean barRelease() {
+        return bar.release();
+    }
+
+    private boolean barTo() {
+        scroll = bar.value();
+        return true;
     }
 
     /** The hovered row's menu description after the menu's delay; its lines are split once per row. */

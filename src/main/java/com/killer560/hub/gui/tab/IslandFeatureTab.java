@@ -7,7 +7,7 @@ import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.util.KeyUtil;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.EditBox;
+import com.killer560.hub.gui.CommitEditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.network.chat.Component;
 
@@ -236,13 +236,11 @@ public abstract class IslandFeatureTab extends BaseTab implements KeyCaptureTab 
             Minecraft mc = Minecraft.getInstance();
             w.add(new StringWidget(x, y[0] + 2, width, 12, Component.literal("§7" + label), mc.font));
             y[0] += 14;
-            EditBox box = new EditBox(mc.font, x, y[0], width, 18, Component.literal(label));
+            CommitEditBox box = new CommitEditBox(mc.font, x, y[0], width, 18, Component.literal(label));
             box.setMaxLength(maxLength);
             box.setValue(cfg.text(key));
-            box.setResponder(v -> {
-                cfg.set(key, v);
-                cfg.save();
-            });
+            box.setResponder(v -> cfg.set(key, v));
+            box.applies(cfg::save);
             w.add(box);
             y[0] += 22;
         }

@@ -50,7 +50,6 @@ public final class CustomItemPickerScreen extends ListScreenBase {
     private int leftW;
     private int rightX;
     private int rightW;
-    private int listY;
     private EditBox search;
 
     public CustomItemPickerScreen(CustomItemsScreen main) {
@@ -69,6 +68,7 @@ public final class CustomItemPickerScreen extends ListScreenBase {
         rightW = panelX + panelW - 8 - rightX;
         listY = panelY + 48;
         rows = Math.max(1, (panelH - 48 - 10) / ROW_H);
+        rowH = ROW_H;
 
         boolean first = all.isEmpty();
         if (first) {
@@ -180,6 +180,11 @@ public final class CustomItemPickerScreen extends ListScreenBase {
     /** The stack a choice shows as. Built on pick, not per frame. */
     private static ItemStack stackFor(Choice c) {
         return c.hypixel() != null ? SkyblockItemStackFactory.build(c.hypixel()) : new ItemStack(c.minecraft());
+    }
+
+    @Override
+    protected int barRight() {
+        return panelX + leftW + 14;
     }
 
     @Override

@@ -79,6 +79,9 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     private static ScoreboardEntry selected;
     private static int panelScroll;
     private static int inactiveScroll;
+    /** Draggable bars of the Not Active list (board page) and of the settings pages. */
+    private final com.killer560.hub.gui.DragScrollbar inactiveBar = new com.killer560.hub.gui.DragScrollbar(3);
+    private final com.killer560.hub.gui.DragScrollbar panelBar = new com.killer560.hub.gui.DragScrollbar(3);
 
     private final Screen parent;
     private CustomScoreboardConfig cfg;
@@ -612,6 +615,14 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         mouseX = event.x();
         mouseY = event.y();
+        if (inactiveBar.press(event.x(), event.y())) {
+            inactiveScroll = inactiveBar.value();
+            return true;
+        }
+        if (panelBar.press(event.x(), event.y())) {
+            panelBarTo();
+            return true;
+        }
         if (com.killer560.hub.compat.McInput.button(event) == 0) {
             Block b = blockAt(board(null), event.x(), event.y());
             ScoreboardEntry from = b != null ? b.entry() : inactiveAt(event.x(), event.y());
@@ -639,6 +650,14 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
         mouseX = event.x();
         mouseY = event.y();
+        if (inactiveBar.drag(event.y())) {
+            inactiveScroll = inactiveBar.value();
+            return true;
+        }
+        if (panelBar.drag(event.y())) {
+            panelBarTo();
+            return true;
+        }
         if (pressed != null) {
             if (!dragging && Math.hypot(event.x() - pressX, event.y() - pressY) >= DRAG_START) {
                 dragging = true;
@@ -652,6 +671,9 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
     public boolean mouseReleased(MouseButtonEvent event) {
         mouseX = event.x();
         mouseY = event.y();
+        if (inactiveBar.release() | panelBar.release()) {
+            return true;
+        }
         if (pressed == null) return super.mouseReleased(event);
         ScoreboardEntry e = pressed;
         boolean fromInactive = pressedFromInactive;
@@ -695,6 +717,13 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         return true;
     }
 
+    private void panelBarTo() {
+        if (panelBar.value() != panelScroll) {
+            panelScroll = panelBar.value();
+            rebuildWidgets();
+        }
+    }
+
     @Override
     public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
         if (page == Page.BOARD && mx >= inactiveX && mx <= inactiveX + inactiveW && my >= inactiveY && my <= panelBottom) {
@@ -720,6 +749,8 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             mouseY = my;
         }
         // The menu theme: one panel over the window with the two help lines in its header bar, the board in a recessed well, the settings on a raised box.
+        inactiveBar.frame(mx, my);
+        panelBar.frame(mx, my);
         ScreenChrome.backdrop(g, this.width, this.height);
         themedBounds = new int[]{3, 3, this.width - 6, this.height - 6};
         ScreenChrome.frame(g, 3, 3, this.width - 6, this.height - 6);
@@ -736,6 +767,10 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
         ScoreboardEntry lifted = dragging && !pressedFromInactive ? pressed : null;
         Board b = board(lifted);
         drawBoard(g, b);
+        if (page != Page.BOARD) {
+            int ph = panelBottom - panelTop;
+            panelBar.draw(g, 0, panelX + panelW + 3, panelTop, ph, panelScroll, maxPanelScroll + ph, ph);
+        }
 
         if (dragging) {
             boolean removing = !pressedFromInactive && overPanel(mouseX, mouseY);
@@ -817,13 +852,8 @@ public class ScoreboardEditorScreen extends Screen implements MenuThemedScreen, 
             MenuStyle.text(g, "+ ", r[0] + 3, r[1] + 2, hover ? MenuStyle.OR : ScreenChrome.readable(0xFF55FF55));
             MenuStyle.text(g, e.label, r[0] + 3 + this.font.width("+ "), r[1] + 2, MenuStyle.TXT);
         }
-        int max = maxInactiveScroll();
-        if (max > 0) {
-            int trackH = inactiveVisibleH();
-            int thumbH = Math.max(10, trackH * trackH / (trackH + max));
-            int thumbY = inactiveY + (trackH - thumbH) * inactiveScroll / max;
-            g.fill(inactiveX + inactiveW + 1, thumbY, inactiveX + inactiveW + 3, thumbY + thumbH, MenuStyle.OR);
-        }
+        int trackH = inactiveVisibleH();
+        inactiveBar.draw(g, 0, inactiveX + inactiveW + 4, inactiveY, trackH, inactiveScroll, trackH + maxInactiveScroll(), trackH);
     }
 
     private void drawFloating(GuiGraphicsExtractor g, ScoreboardEntry e) {

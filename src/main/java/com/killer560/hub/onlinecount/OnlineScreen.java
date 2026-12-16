@@ -27,6 +27,8 @@ public class OnlineScreen extends Screen {
     /** Test hook: a fixed relay reply used instead of the network. */
     private static volatile String fixtureForTest;
     private long lastFetch;
+    private int scroll;
+    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(5);
 
     public OnlineScreen(Screen parent) {
         super(Component.literal("Online Now"));
@@ -107,19 +109,47 @@ public class OnlineScreen extends Screen {
             ScreenChrome.text(g, total + (total == 1 ? " player" : " players") + " online right now", px + 12, y, MenuStyle.OR);
             y += 16;
             int max = (py + panelH - 12 - y) / ROW;
-            int shown = r.size() <= max ? r.size() : max - 1;
-            if (shown < r.size()) {
-                ScreenChrome.text(g, "+" + (r.size() - shown) + " more places", px + 12, y + shown * ROW, MenuStyle.DIM);
-            }
-            for (int i = 0; i < shown; i++) {
+            scroll = Math.max(0, Math.min(scroll, r.size() - max));
+            bar.frame(mouseX, mouseY);
+            bar.draw(g, 0, px + W - 3, y, max * ROW, scroll, r.size(), max);
+            for (int i = scroll; i < r.size() && i < scroll + max; i++) {
                 var e = r.get(i);
                 ScreenChrome.text(g, e.getKey(), px + 12, y, MenuStyle.TXT);
                 String n = String.valueOf(e.getValue());
-                ScreenChrome.text(g, n, px + W - 12 - MenuStyle.font().width(n), y, MenuStyle.TXT_SOFT);
+                ScreenChrome.text(g, n, px + W - 16 - MenuStyle.font().width(n), y, MenuStyle.TXT_SOFT);
                 y += ROW;
             }
         }
         super.extractRenderState(g, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double sx, double sy) {
+        scroll = Math.max(0, scroll - (int) Math.signum(sy));
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        if (bar.press(event.x(), event.y())) {
+            scroll = bar.value();
+            return true;
+        }
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        if (bar.drag(event.y())) {
+            scroll = bar.value();
+            return true;
+        }
+        return super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return bar.release() || super.mouseReleased(event);
     }
 
     @Override

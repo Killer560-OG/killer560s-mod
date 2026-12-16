@@ -23,7 +23,6 @@ public final class DyePickerScreen extends ListScreenBase {
     /** Clear Dye, or null. */
     private final Runnable onClear;
     private final List<HypixelDyes.Dye> dyes = HypixelDyes.all();
-    private int listY;
 
     public DyePickerScreen(Screen parent, IntConsumer onPick) {
         this(parent, onPick, null);
@@ -43,6 +42,7 @@ public final class DyePickerScreen extends ListScreenBase {
         panelY = (this.height - panelH) / 2;
         listY = panelY + 32;
         rows = Math.max(1, (panelH - 32 - 8) / ROW_H);
+        rowH = ROW_H;
         scroll = Math.max(0, Math.min(scroll, Math.max(0, dyes.size() - rows)));
         addRenderableWidget(SettingsButtonWidget.builder(Component.literal("Back"), b -> onClose())
                 .bounds(panelX + panelW - 7 - 48, panelY + 3, 48, 14).build());

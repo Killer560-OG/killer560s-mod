@@ -27,6 +27,7 @@ public class HeldItemEditScreen extends Screen implements MenuThemedScreen {
 
     private final Screen parent;
     private int scroll;
+    private final com.killer560.hub.gui.DragScrollbar bar = new com.killer560.hub.gui.DragScrollbar(5);
     private int contentHeight;
     private int panelX;
     /** Which side the column went to on the last layout, for the testkit: true = left edge. */
@@ -104,6 +105,31 @@ public class HeldItemEditScreen extends Screen implements MenuThemedScreen {
         graphics.fill(panelX, 0, panelX + w, this.height, 0xB0101010);
         graphics.fill(panelLeft ? panelX + w - 1 : panelX, 0, panelLeft ? panelX + w : panelX + 1, this.height, ThemeAccent.accent(0xFFCC6600));
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        bar.frame(mouseX, mouseY);
+        bar.draw(graphics, 0, panelLeft ? panelX + w - 1 : panelX + 6, 0, this.height, scroll, contentHeight + PAD, this.height);
+    }
+
+    private boolean barTo(boolean moved) {
+        if (moved && bar.value() != scroll) {
+            scroll = bar.value();
+            rebuild();
+        }
+        return moved;
+    }
+
+    @Override
+    public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+        return barTo(bar.press(event.x(), event.y())) || super.mouseClicked(event, doubleClick);
+    }
+
+    @Override
+    public boolean mouseDragged(net.minecraft.client.input.MouseButtonEvent event, double dx, double dy) {
+        return barTo(bar.drag(event.y())) || super.mouseDragged(event, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(net.minecraft.client.input.MouseButtonEvent event) {
+        return bar.release() || super.mouseReleased(event);
     }
 
     @Override

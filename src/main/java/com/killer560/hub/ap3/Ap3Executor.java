@@ -393,7 +393,7 @@ public final class Ap3Executor {
         Ap3Node boom = actNode != null && actNode.type == Ap3Node.Type.BOOM ? actNode
                 : activeNode != null && activeNode.type == Ap3Node.Type.BOOM ? activeNode : null;
         if (boom != null) {
-            boomLog(boom, (actNode == boom && !actFired ? "cancelled before its use went out" : "ended") + " by: " + reason);
+            boomLog(boom, (actNode == boom && !actFired ? "canceled before its use went out" : "ended") + " by: " + reason);
         }
         pendingUserStop = null;
         traceEnd();
