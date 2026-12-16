@@ -10,6 +10,7 @@ import net.minecraft.world.item.component.CustomData;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Which listings count as "the same item" for the AH Flipper's sale price and the AH Price Buttons' Copy LBIN.
@@ -18,7 +19,7 @@ import java.util.regex.Pattern;
  * the price most and is cheap to read off the item's custom data (Hypixel's ExtraAttributes, the same keys
  * {@code ListingHelperFeature} reads): dungeon stars ({@code upgrade_level}, or the older {@code dungeon_item_level}), a
  * Recombobulator ({@code rarity_upgrades}), and for a pet its type, rarity and level ({@code petInfo}, "[Lvl N]" in the
- * name). Enchantments, reforges, gemstones and the rest are not in it, so an item whose value is mostly its enchants can read
+ * name), and the variant for family ids (books, runes, potions, cakes, hats). Enchantments on gear, reforges and gems are not in it, so an item whose value is mostly its enchants can read
  * as cheap next to a bare one; Min Listings and Min Profit % are the guard, and the flipper's chat line names the item so it
  * can be checked before buying.
  */
@@ -47,6 +48,11 @@ public final class AhItemKey {
             return petKey(tag.getStringOr("petInfo", ""), plainName);
         }
         StringBuilder key = new StringBuilder(id);
+        // Ids that name a whole family: the variant is the item. '+' keeps these off AhMarket's by-id fallback.
+        String variant = variant(id, tag);
+        if (!variant.isEmpty()) {
+            key.append("+V:").append(variant);
+        }
         int stars = Math.max(tag.getIntOr("upgrade_level", 0), tag.getIntOr("dungeon_item_level", 0));
         if (stars > 0) {
             key.append('*').append(stars);
@@ -55,6 +61,21 @@ public final class AhItemKey {
             key.append("+R");
         }
         return key.toString();
+    }
+
+    private static String variant(String id, CompoundTag tag) {
+        return switch (id) {
+            case "ENCHANTED_BOOK" -> levels(tag.getCompoundOrEmpty("enchantments"));
+            case "RUNE", "UNIQUE_RUNE" -> levels(tag.getCompoundOrEmpty("runes"));
+            case "ATTRIBUTE_SHARD" -> levels(tag.getCompoundOrEmpty("attributes"));
+            case "POTION" -> tag.getStringOr("potion", "") + tag.getIntOr("potion_level", 0);
+            case "NEW_YEAR_CAKE" -> String.valueOf(tag.getIntOr("new_years_cake", 0));
+            default -> tag.getStringOr("party_hat_color", tag.getStringOr("party_hat_emoji", ""));
+        };
+    }
+
+    private static String levels(CompoundTag c) {
+        return c.keySet().stream().sorted().map(k -> k + c.getIntOr(k, 0)).collect(Collectors.joining(","));
     }
 
     /** "PET_GOLDEN_DRAGON_LEGENDARY_L100", or "" when the pet info is unreadable. */

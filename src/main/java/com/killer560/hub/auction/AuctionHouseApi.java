@@ -199,16 +199,28 @@ public final class AuctionHouseApi {
         List<AuctionListing> collected = new ArrayList<>(4096);
         collectPage(first, collected, previous);
         lastScanPagesDone = 1;
+        int missed = 0;
         for (int page = 1; page < totalPages; page++) {
             Thread.sleep(PAGE_DELAY_MS);
             JsonObject json = getJson(pageUrl(page));
+            if (json == null || !json.has("auctions")) {
+                Thread.sleep(PAGE_DELAY_MS * 4);
+                json = getJson(pageUrl(page));
+            }
             if (json != null && json.has("auctions")) {
                 collectPage(json, collected, previous);
+            } else if (page < totalPages - 1) {
+                missed++; // the last page may simply be gone: the house shrank while we paged
             }
             lastScanPagesDone = page + 1;
         }
+        if (missed > 0 && !listings.isEmpty()) {
+            // A partial list reads as higher lowest BINs, which the flipper and price buttons would act on.
+            lastScanError = missed + " Auction House pages failed; kept the previous scan.";
+            return;
+        }
         publish(collected);
-        lastSnapshotUpdated = updated;
+        lastSnapshotUpdated = missed > 0 ? 0 : updated;
         saveToDisk(listings);
         LOGGER.info("[AuctionHouse] Scan finished: {} listings (BIN + auction) across {} pages.", collected.size(), totalPages);
     }
@@ -221,7 +233,7 @@ public final class AuctionHouseApi {
         }
         listings = List.copyOf(collected);
         byUuid = index;
-        com.killer560.hub.auction.ah.AhMarket.onScan(listings);
+        com.killer560.hub.auction.ah.AhMarket.onScan(listings, true);
     }
 
     private static void collectPage(JsonObject page, List<AuctionListing> out, java.util.Map<UUID, AuctionListing> previous) {
@@ -440,7 +452,7 @@ public final class AuctionHouseApi {
             }
             if (!cached.isEmpty() && listings.isEmpty()) {
                 listings = List.copyOf(cached);
-                com.killer560.hub.auction.ah.AhMarket.onScan(listings);
+                com.killer560.hub.auction.ah.AhMarket.onScan(listings, false); // old prices: no history point
             }
         } catch (Exception e) {
             LOGGER.warn("[AuctionHouse] Failed to read disk cache.", e);

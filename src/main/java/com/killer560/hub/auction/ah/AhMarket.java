@@ -115,8 +115,8 @@ public final class AhMarket {
         return d == null ? List.of() : List.copyOf(d);
     }
 
-    /** A finished scan (worker thread): rebuild lowest BIN per id and add this hour's history point. */
-    public static void onScan(List<AuctionListing> listings) {
+    /** A finished scan (worker thread): rebuild lowest BIN per id and, when {@code fresh} (not the disk cache), add this hour's history point. */
+    public static void onScan(List<AuctionListing> listings, boolean fresh) {
         ensureLoaded();
         Map<String, long[]> acc = new HashMap<>();
         for (AuctionListing l : listings) {
@@ -137,7 +137,7 @@ public final class AhMarket {
             for (Map.Entry<String, long[]> e : acc.entrySet()) {
                 long[] a = e.getValue();
                 out.put(e.getKey(), new Stats(a[1] > 0 ? a[0] : -1, (int) a[1], (int) a[2]));
-                if (a[1] > 0) {
+                if (fresh && a[1] > 0) {
                     addHourly(e.getKey(), now, a[0]);
                 }
             }

@@ -176,6 +176,17 @@ public final class SharedRecords {
         }
     }
 
+    /** Saves, then reads back so the result is also the merge base: for a caller that adopts it (else counters double). */
+    public static JsonObject saveAndReload(SharedFile f, JsonObject mine) {
+        try {
+            f.save(mine);
+            return f.load();
+        } catch (Exception e) {
+            LOGGER.warn("[SharedRecords] Could not write {}", f.path(), e);
+            return mine;
+        }
+    }
+
     private static synchronized void migrateLegacy(RecordCatalog.Kind kind, SharedFile f) {
         Path legacy;
         try {

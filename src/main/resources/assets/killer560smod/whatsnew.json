@@ -34,7 +34,8 @@
      "Auto Clear: a key room handed over by Autopilot or Auto Secret is left the tick its own Wither Key is picked up, also when the key was already lying there and a mob is still counted as the room's.",
      "Long lists in menus and screens (Auction House, Bazaar, Inventory Sorter, Croesus Tracker, Scoreboard editor, Edit Bars, /online and more) get a draggable scroll bar; the Color Picker, Cape Designer, inline gold text and the map's reported marks, locked door outline and Auto Clear dot follow the menu theme; Room Labels on the maps is a real on/off switch with a Label Style choice.",
      "Auto Clear: a key room whose door is still too far away to be seen at the start of a run is no longer given up together with every room on the way to it; it etherwarps toward it first and walks in from its door once there.",
-     "Quiz Solver keeps the answers it learned across restarts again (the saved answers failed to load at every start)."
+     "Quiz Solver keeps the answers it learned across restarts again (the saved answers failed to load at every start).",
+     "Carry counts, NPC sale totals and sim practice records no longer double with two games open. A failed Auction House page no longer raises lowest BIN prices, and enchanted books, runes, potions and similar items are now priced by their exact variant. Best Floor To Farm counts each run when you claim several at once, the Dungeon Profit graph follows the Session switch, and cached auction listings no longer add a price history point."
     ]
    }
   ]

@@ -417,7 +417,7 @@ public final class CarryTracker {
                 change.accept(root);
                 snap = root.deepCopy();
             }
-            JsonObject merged = SharedRecords.save(file, snap);
+            JsonObject merged = SharedRecords.saveAndReload(file, snap);
             synchronized (CarryTracker.class) {
                 root = merged;
             }

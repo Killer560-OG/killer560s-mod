@@ -115,7 +115,7 @@ public final class SimMobLooks {
             snap.add("mobs", all);
         }
         SharedWriter.submit(() -> {
-            JsonObject merged = SharedRecords.save(SharedRecords.file(RecordCatalog.SIM_MOB_LOOKS), snap);
+            JsonObject merged = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_MOB_LOOKS), snap);
             synchronized (LOCK) {
                 install(merged);
             }

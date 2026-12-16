@@ -43,6 +43,8 @@ public final class BazaarFlipNpcLimit {
     private static String day = "";
     private static String account = "";
     private static double soldToday = 0;
+    /** Other instances' sales today. Kept apart: adding them to soldToday would count them again on the next merge. */
+    private static double others = 0;
     private static boolean loaded = false;
 
     private BazaarFlipNpcLimit() {
@@ -67,6 +69,7 @@ public final class BazaarFlipNpcLimit {
             day = now;
             account = acc;
             soldToday = 0;
+            others = 0;
             save();
         }
     }
@@ -74,7 +77,7 @@ public final class BazaarFlipNpcLimit {
     /** Coins counted from NPC sales today (UTC), this account. */
     public static synchronized double soldToday() {
         roll();
-        return soldToday;
+        return soldToday + others;
     }
 
     /** Coins the NPCs will still pay today, by this count. */
@@ -121,6 +124,7 @@ public final class BazaarFlipNpcLimit {
         }
         roll();
         soldToday = Math.max(0, coins);
+        others = 0;
         save();
     }
 
@@ -129,6 +133,7 @@ public final class BazaarFlipNpcLimit {
             JsonObject o = SharedRecords.load(SharedRecords.file(RecordCatalog.NPC_SOLD));
             day = o.has("day") ? o.get("day").getAsString() : "";
             account = o.has("account") ? o.get("account").getAsString() : "";
+            others = 0;
             soldToday = o.has("soldCoins") ? Math.max(0, o.get("soldCoins").getAsDouble()) : 0;
         } catch (Exception e) {
             LOGGER.warn("[BazaarFlip] Couldn't read the NPC sale count - counting today's NPC sales from 0", e);
@@ -150,7 +155,7 @@ public final class BazaarFlipNpcLimit {
                 // Another instance's sales today count here too.
                 synchronized (BazaarFlipNpcLimit.class) {
                     if (d.equals(day) && acc.equals(account) && d.equals(str(merged, "day")) && acc.equals(str(merged, "account")) && merged.has("soldCoins")) {
-                        soldToday = Math.max(soldToday, merged.get("soldCoins").getAsDouble());
+                        others = Math.max(0, merged.get("soldCoins").getAsDouble() - sold);
                     }
                 }
             } catch (Exception e) {

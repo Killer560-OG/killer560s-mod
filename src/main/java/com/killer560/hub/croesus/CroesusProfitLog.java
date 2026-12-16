@@ -348,6 +348,11 @@ public final class CroesusProfitLog {
         return totals(claims(filter), SESSION_START_MS);
     }
 
+    /** This game session's claims under the screen's switches, oldest first. */
+    static synchronized List<Claim> sessionClaims() {
+        return claims().stream().filter(c -> c.timestampMs() >= SESSION_START_MS).toList();
+    }
+
     private static Map<String, Totals> totals(List<Claim> claims, long since) {
         Map<String, Totals> map = new TreeMap<>();
         for (Claim c : claims) {

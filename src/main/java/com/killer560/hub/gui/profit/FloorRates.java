@@ -6,14 +6,16 @@ import com.killer560.hub.runsummary.RunRecord;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Coins per hour per floor from the player's own data (idea bestfloor-1124): the run history gives run times and the
  * gap between runs, the Croesus claim log gives chest profit (value minus key and chest cost, already priced when it
- * was claimed). A claim belongs to the latest run of its floor that ended before it; a run counts only once it has a
- * claim, so an unclaimed run never drags a floor down and never counts for free. A floor needs {@link #MIN_RUNS}
+ * was claimed). A claim belongs to the latest run of its floor that ended before it and has no chest of that type yet
+ * (several runs claimed in one Croesus visit each get their own); a run counts only once it has a claim, so an unclaimed run never drags a floor down and never counts for free. A floor needs {@link #MIN_RUNS}
  * claimed runs before it gets a rate. Pure functions over the two lists, so the screen and the testkit share them.
  */
 public final class FloorRates {
@@ -47,12 +49,13 @@ public final class FloorRates {
         }
         sorted.sort(Comparator.comparingLong(FloorRates::endOf));
         Map<String, long[]> acc = new HashMap<>(); // floor -> claimedRuns, profit, runMs, gapMs, gapSamples
-        Map<RunRecord, Boolean> claimed = new java.util.IdentityHashMap<>();
+        Map<RunRecord, Set<String>> claimed = new java.util.IdentityHashMap<>(); // run -> chest types taken
         for (CroesusProfitLog.Claim c : claims) {
             RunRecord match = null;
             for (RunRecord r : sorted) {
                 if (r.floor().equals(c.floor()) && endOf(r) <= c.timestampMs() + 60_000L
-                        && c.timestampMs() - endOf(r) <= CLAIM_WINDOW_MS) {
+                        && c.timestampMs() - endOf(r) <= CLAIM_WINDOW_MS
+                        && !claimed.getOrDefault(r, Set.of()).contains(c.chest())) {
                     match = r; // oldest first, so the last one that fits is the latest
                 }
             }
@@ -61,10 +64,12 @@ public final class FloorRates {
             }
             long[] a = acc.computeIfAbsent(match.floor(), k -> new long[5]);
             a[1] += c.profit();
-            if (claimed.put(match, Boolean.TRUE) == null) {
+            Set<String> chests = claimed.computeIfAbsent(match, k -> new HashSet<>());
+            if (chests.isEmpty()) {
                 a[0]++;
                 a[2] += match.totalMs();
             }
+            chests.add(c.chest());
         }
         for (int i = 1; i < sorted.size(); i++) {
             long gap = sorted.get(i).startedAtMs() - endOf(sorted.get(i - 1));

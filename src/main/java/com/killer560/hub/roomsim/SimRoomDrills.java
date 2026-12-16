@@ -150,7 +150,7 @@ public final class SimRoomDrills {
         rooms.add(name, e);
         d.add("rooms", rooms);
         data = d;
-        SharedWriter.submit(() -> data = SharedRecords.save(SharedRecords.file(RecordCatalog.SIM_ROOM_DRILLS), d));
+        SharedWriter.submit(() -> data = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_ROOM_DRILLS), d));
     }
 
     private static JsonObject entry(String name) {

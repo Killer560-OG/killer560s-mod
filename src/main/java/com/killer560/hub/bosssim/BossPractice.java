@@ -249,7 +249,7 @@ public final class BossPractice {
         e.addProperty("runs", (e.has("runs") ? e.get("runs").getAsInt() : 0) + 1);
         d.add(key, e);
         data = d;
-        SharedWriter.submit(() -> data = SharedRecords.save(SharedRecords.file(RecordCatalog.SIM_DEVICE_PRACTICE), d));
+        SharedWriter.submit(() -> data = SharedRecords.saveAndReload(SharedRecords.file(RecordCatalog.SIM_DEVICE_PRACTICE), d));
     }
 
     /** Testkit: forgets the in-memory record and reads the file again (what a restart does). */

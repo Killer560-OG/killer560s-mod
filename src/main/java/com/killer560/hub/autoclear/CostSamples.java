@@ -91,7 +91,7 @@ public final class CostSamples {
             rebuild();
             snapshot = toJson();
         }
-        SharedWriter.submit(() -> merge(SharedRecords.save(SharedRecords.file(kind), snapshot)));
+        SharedWriter.submit(() -> merge(SharedRecords.saveAndReload(SharedRecords.file(kind), snapshot)));
     }
 
     /** Testkit: forgets what is in memory and reads the file again (what a restart does). */

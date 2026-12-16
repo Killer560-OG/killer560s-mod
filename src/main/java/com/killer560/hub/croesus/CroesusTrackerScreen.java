@@ -200,7 +200,7 @@ public class CroesusTrackerScreen extends Screen implements MenuThemedScreen {
 
     /** Net profit per claim, oldest first, for the graph. */
     private long[] netPerRun() {
-        List<CroesusProfitLog.Claim> claims = CroesusProfitLog.claims();
+        List<CroesusProfitLog.Claim> claims = sessionOnly ? CroesusProfitLog.sessionClaims() : CroesusProfitLog.claims();
         List<Long> out = new ArrayList<>();
         for (CroesusProfitLog.Claim c : claims) {
             if (CroesusProfitLog.ALL.equals(floorFilter) || floorFilter.equals(c.floor())) {
