@@ -30,7 +30,8 @@
      "Smoother frames in dungeons: the live map, the i4 solver, P3 Nav and Score Warnings stop rebuilding the same boxes and lists every frame.",
      "AP3, Auto Routes, waypoint and other saved routes can no longer be cut short by a quit or crash mid-save, and a file the mod cannot read in full is copied to the retired folder before anything saves over it.",
      "A bare /ew, /posmsg or /translate now prints how to use it in chat; Auto Sell and Auto Anvil lines carry the card's name; Bazaar Flip no longer posts each cycle's progress in chat; the AP3, Auto Routes and Breaker Aura config screens fit a small window.",
-     "Menu: every AP3, Auto Routes and Flipper setting now has hover text, including the node keys, node colors and the Flipper rows found by menu search."
+     "Menu: every AP3, Auto Routes and Flipper setting now has hover text, including the node keys, node colors and the Flipper rows found by menu search.",
+     "Auto Clear: a key room handed over by Autopilot or Auto Secret is left the tick its own Wither Key is picked up, also when the key was already lying there and a mob is still counted as the room's."
     ]
    }
   ]

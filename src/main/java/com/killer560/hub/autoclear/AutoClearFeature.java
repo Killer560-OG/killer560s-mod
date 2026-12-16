@@ -1431,6 +1431,10 @@ public final class AutoClearFeature {
             roomName = null;
             room = -1;
         }
+        // Its own key picked up: left now, also when no death comes (a mob still counted as its own, e.g. a wanderer).
+        if (room >= 0 && singleRoom != null && roomName.equals(keyTakenRoom) && moveOnAtLastDeath(client, layout, room)) {
+            return;
+        }
 
         // ---- the Quiz first (killer560, 2026-10-20), once a pick chose it ----
         if (quizActive) {
