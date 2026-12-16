@@ -40,6 +40,7 @@ public class InventorySearchTab extends BaseTab {
             cfg.save();
         }));
         y += 26;
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.INVENTORY_SEARCH, contentX, y, contentWidth);
 
         double scaleNormalized = (cfg.getBoxScale() - InventorySearchConfig.MIN_BOX_SCALE)
                 / (InventorySearchConfig.MAX_BOX_SCALE - InventorySearchConfig.MIN_BOX_SCALE);

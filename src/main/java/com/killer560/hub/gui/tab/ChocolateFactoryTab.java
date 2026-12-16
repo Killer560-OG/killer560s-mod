@@ -52,6 +52,7 @@ public class ChocolateFactoryTab extends BaseTab {
 
         section(w, contentX, y, "Upgrades");
         toggle(w, contentX, y, "Highlight Best Upgrade", cfg::isHighlightBestUpgrade, cfg::setHighlightBestUpgrade, null);
+        y[0] = SlotStyleRows.add(w, com.killer560.hub.util.SlotHighlights.Layer.CHOCOLATE_BEST, contentX, y[0], BTN_W) + 2;
         opt(w, contentX, y, "Include Time Tower", Opt.INCLUDE_TOWER, null);
         opt(w, contentX, y, "Level Numbers", Opt.STACK_SIZES, null);
         opt(w, contentX, y, "Extra Tooltip Info", Opt.EXTRA_TOOLTIP, null);
@@ -141,6 +142,7 @@ public class ChocolateFactoryTab extends BaseTab {
             y[0] = BoxStyleRows.add(w, com.killer560.hub.util.BoxStyles.EGG_ESP, contentX, y[0], BTN_W);
         }
         dependents(w, requestRebuild, "Egg ESP", cfg.isEggEsp(), "Hide Found Eggs");
+        dependents(w, requestRebuild, "Highlight Best Upgrade|Highlight Strays", "Slot Highlight Style");
         dependents(w, requestRebuild, "Upgrade Warning", "Warning Sound", "Warn Every");
         dependents(w, requestRebuild, "Barn Full Warning", "Barn Spaces Left", "Barn Warning Only In Hunt");
         dependents(w, requestRebuild, "Stray Timer", "Stray Timer Ding", "Keep Menu Open For Timer");

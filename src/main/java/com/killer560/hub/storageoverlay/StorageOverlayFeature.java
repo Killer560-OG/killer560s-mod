@@ -900,7 +900,7 @@ public final class StorageOverlayFeature {
                 if (i != searchHit && com.killer560.hub.hud.RowHover.lit(realScreen, 9 + i)) {
                     int accent = com.killer560.hub.gui.ThemeAccent.accent(0xFFFFAA00) & 0xFFFFFF;
                     com.killer560.hub.util.SlotBox.drawOver(graphics, panelX + (i % 9) * SLOT_SIZE + 3, gridY + (i / 9) * SLOT_SIZE + 1,
-                            0x60000000 | accent, 0xFF000000 | accent);
+                            0x60000000 | accent, 0xFF000000 | accent, com.killer560.hub.util.SlotStyles.of(com.killer560.hub.util.SlotHighlights.Layer.ROW_HOVER));
                 }
             }
             // The Storage Item Search hit; the real slot is hidden, so only the grid can outline it.
@@ -908,9 +908,14 @@ public final class StorageOverlayFeature {
                 int hx = panelX + (highlightIndex % 9) * SLOT_SIZE + 2;
                 int hy = gridY + (highlightIndex / 9) * SLOT_SIZE;
                 int hl = theme.highlightRgb();
-                graphics.fill(hx + 1, hy + 1, hx + 17, hy + 17, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | hl));
-                graphics.outline(hx, hy, SLOT_SIZE, SLOT_SIZE, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
-                graphics.outline(hx - 1, hy - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
+                com.killer560.hub.util.BoxStyle hs = com.killer560.hub.util.SlotStyles.of(com.killer560.hub.util.SlotHighlights.Layer.STORAGE_SEARCH);
+                if (hs.fill()) {
+                    graphics.fill(hx + 1, hy + 1, hx + 17, hy + 17, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | hl));
+                }
+                if (hs.outline()) {
+                    graphics.outline(hx, hy, SLOT_SIZE, SLOT_SIZE, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
+                    graphics.outline(hx - 1, hy - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | hl));
+                }
             }
         }
 

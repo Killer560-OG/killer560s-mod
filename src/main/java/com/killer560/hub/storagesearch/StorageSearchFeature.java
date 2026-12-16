@@ -2,6 +2,7 @@ package com.killer560.hub.storagesearch;
 
 import com.killer560.hub.util.MenuTitles;
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor;
 import com.killer560.hub.storageoverlay.StorageOverlayCache;
@@ -440,9 +441,15 @@ public final class StorageSearchFeature {
             ContainerScreenPositionAccessor accessor = (ContainerScreenPositionAccessor) screen;
             int x = accessor.killer560smod$getLeftPos() + slot.x;
             int y = accessor.killer560smod$getTopPos() + slot.y;
-            graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
-            graphics.outline(x - 1, y - 1, 18, 18, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
-            graphics.outline(x - 2, y - 2, 20, 20, com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
+            com.killer560.hub.util.BoxStyle style = SlotStyles.of(SlotHighlights.Layer.STORAGE_SEARCH);
+            int edge = com.killer560.hub.util.HighlightPulse.edge(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR));
+            if (style.fill()) {
+                graphics.fill(x, y, x + 16, y + 16, com.killer560.hub.util.HighlightPulse.over(0xFF000000 | ThemeAccent.accent(HIGHLIGHT_COLOR)));
+            }
+            if (style.outline()) {
+                graphics.outline(x - 1, y - 1, 18, 18, edge);
+                graphics.outline(x - 2, y - 2, 20, 20, edge);
+            }
         } catch (Exception ignored) {
         }
     }

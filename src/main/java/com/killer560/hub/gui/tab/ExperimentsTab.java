@@ -41,6 +41,8 @@ public class ExperimentsTab extends BaseTab {
             y += 24;
         }
 
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.EXPERIMENT, contentX, y, contentWidth);
+
         // A client-side chat message when the lore-based max-clicks threshold is reached (ExperimentsFeature#maybeNotifyMaxClicksReached).
         // Fires with the solver, the automation or both, so it is shown unconditionally.
         widgets.add(SettingsButtonWidget.builder(notifyMaxClicksText(), btn -> {
@@ -58,7 +60,7 @@ public class ExperimentsTab extends BaseTab {
                     c.save();
                     btn.setMessage(superpairsHudText());
                 }).bounds(contentX, y, contentWidth, 20).build());
-        dependents(widgets, requestRebuild, "Experiment Solver Enabled", com.killer560.hub.experiments.ExperimentsConfig.getInstance().isEnabled() || com.killer560.hub.experiments.ExperimentsConfig.getInstance().isAutonomousMode(), "Notify*");
+        dependents(widgets, requestRebuild, "Experiment Solver Enabled", com.killer560.hub.experiments.ExperimentsConfig.getInstance().isEnabled() || com.killer560.hub.experiments.ExperimentsConfig.getInstance().isAutonomousMode(), "Notify*", "Slot Highlight Style");
         return widgets;
     }
 

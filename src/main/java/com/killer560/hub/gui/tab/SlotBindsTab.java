@@ -79,7 +79,9 @@ public class SlotBindsTab extends BaseTab implements KeyCaptureTab {
                         cfg.save();
                     }));
                 }).bounds(col2, y, half, 18).build());
-        y += 26;
+        y += 22;
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.SLOT_BINDS, contentX, y, contentWidth);
+        y += 4;
 
         // An empty list shows nothing below the toggles (no "No binds set yet." placeholder).
 

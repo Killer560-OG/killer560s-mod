@@ -33,6 +33,6 @@ public class LoadoutKeybindsTab extends KeyMenuTab {
                     cfg.save();
                     btn.setMessage(onOff("Highlight Selected Loadout", now));
                 }).bounds(x, y, width, 18).build());
-        return y + 24;
+        return SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.LOADOUT, x, y + 24, width) + 2;
     }
 }

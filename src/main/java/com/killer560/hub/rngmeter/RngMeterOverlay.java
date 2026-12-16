@@ -258,17 +258,29 @@ public final class RngMeterOverlay {
         return com.killer560.hub.util.HighlightPulse.level(ms);
     }
 
-    /** Called from extractSlot (slot-local pose): a pulsing theme fill, a 2 px border pulsing toward white and an outer glow. */
+    /** The highlight color: the player's pick, or the theme's accent while it is the default. */
+    public static int highlightColor() {
+        int c = RngMeterConfig.getInstance().getHighlightColor();
+        return c == RngMeterConfig.DEFAULT_HIGHLIGHT_COLOR ? com.killer560.hub.gui.ThemeAccent.light(c) : c;
+    }
+
+    /** Called from extractSlot (slot-local pose): a pulsing fill in the highlight color, a 2 px border pulsing toward white and an outer glow. */
     public static void drawBestSlot(GuiGraphicsExtractor graphics, AbstractContainerScreen<?> screen, Slot slot) {
         if (slot.index != bestSlot || screen != bestScreen || !RngMeterConfig.getInstance().isHighlightBest()
                 || !RngMeterConfig.getInstance().isEnabled()
                 || !com.killer560.hub.util.SlotHighlights.claim(com.killer560.hub.util.SlotHighlights.Layer.RNG_BEST, slot)) return;
         double f = pulse(now());
-        int c = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00);
+        int c = highlightColor();
         int fill = ((int) (255 * (0.25 + 0.6 * f)) << 24) | (c & 0xFFFFFF);
         int edge = 0xFF000000 | com.killer560.hub.util.HighlightPulse.towardWhite(c, f);
         int x = slot.x, y = slot.y;
-        graphics.fill(x, y, x + 16, y + 16, fill);
+        com.killer560.hub.util.BoxStyle style = com.killer560.hub.util.SlotStyles.of(com.killer560.hub.util.SlotHighlights.Layer.RNG_BEST);
+        if (style.fill()) {
+            graphics.fill(x, y, x + 16, y + 16, fill);
+        }
+        if (!style.outline()) {
+            return;
+        }
         graphics.fill(x - 1, y - 1, x + 17, y + 1, edge);
         graphics.fill(x - 1, y + 15, x + 17, y + 17, edge);
         graphics.fill(x - 1, y + 1, x + 1, y + 15, edge);
@@ -681,7 +693,7 @@ public final class RngMeterOverlay {
         var font = Minecraft.getInstance().font;
         for (RankLine line : lines) {
             if (line.best()) {
-                int accent = com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00) & 0xFFFFFF;
+                int accent = highlightColor() & 0xFFFFFF;
                 graphics.fill(x - 2, y + line.dy() - 1, x + font.width(line.text()) + 2, y + line.dy() + 9,
                         ((int) (255 * (0.2 + 0.5 * pulse(now()))) << 24) | accent);
             }

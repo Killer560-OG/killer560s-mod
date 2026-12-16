@@ -80,6 +80,7 @@ public class CompactorPreviewTab extends BaseTab implements KeyCaptureTab {
         widgets.add(onOffButton("Highlight Enabled / Disabled", cfg::isHighlight, cfg::setHighlight, cfg::save,
                 null, contentX, y, contentWidth, 18));
         y += 22;
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.COMPACTOR, contentX, y, contentWidth);
 
         widgets.add(onOffButton("Skyblock Only", cfg::isSkyblockOnly, cfg::setSkyblockOnly, cfg::save,
                 null, contentX, y, contentWidth, 18));

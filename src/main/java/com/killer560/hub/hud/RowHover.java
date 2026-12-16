@@ -1,6 +1,7 @@
 package com.killer560.hub.hud;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.util.SlotBox;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
@@ -43,7 +44,7 @@ public final class RowHover {
 
                 Slot slot = s.getMenu().slots.get(i);
                 SlotBox.drawOver(g, acc.killer560smod$getLeftPos() + slot.x, acc.killer560smod$getTopPos() + slot.y,
-                        0x60000000 | accent, 0xFF000000 | accent);
+                        0x60000000 | accent, 0xFF000000 | accent, SlotStyles.of(SlotHighlights.Layer.ROW_HOVER));
             }
         }
     }

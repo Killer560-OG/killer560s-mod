@@ -100,6 +100,7 @@ public class DungeonQueueTab extends BaseTab {
             widgets.add(colorButton("Blocked Color", pf::getBlockedColor, pf::setBlockedColor,
                     PartyFinderOverlayConfig.DEFAULT_BLOCKED_COLOR, pf::save, colBX, y, colW));
             y += 20;
+            y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.PARTY_FINDER, contentX, y, contentWidth);
         }
         y += 4;
 

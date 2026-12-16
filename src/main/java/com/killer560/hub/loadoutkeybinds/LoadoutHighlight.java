@@ -1,6 +1,7 @@
 package com.killer560.hub.loadoutkeybinds;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.croesus.DungeonChestValuer;
 import com.killer560.hub.util.ChatObserver;
 import com.killer560.hub.util.ModLog;
@@ -173,12 +174,17 @@ public final class LoadoutHighlight {
         if (s >= 0 && slot.index == s && SlotHighlights.claim(SlotHighlights.Layer.LOADOUT, slot)) {
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, SlotHighlights.drew(SlotHighlights.Layer.LOADOUT, com.killer560.hub.gui.ThemeAccent.accent(FILL)));
-            int border = com.killer560.hub.gui.ThemeAccent.accent(BORDER);
-            graphics.fill(x - 1, y - 1, x + 17, y + 1, border);
-            graphics.fill(x - 1, y + 15, x + 17, y + 17, border);
-            graphics.fill(x - 1, y + 1, x + 1, y + 15, border);
-            graphics.fill(x + 15, y + 1, x + 17, y + 15, border);
+            int fill = SlotHighlights.drew(SlotHighlights.Layer.LOADOUT, com.killer560.hub.gui.ThemeAccent.accent(FILL));
+            if (SlotStyles.fills(SlotHighlights.Layer.LOADOUT)) {
+                graphics.fill(x, y, x + 16, y + 16, fill);
+            }
+            if (SlotStyles.outlines(SlotHighlights.Layer.LOADOUT)) {
+                int border = com.killer560.hub.gui.ThemeAccent.accent(BORDER);
+                graphics.fill(x - 1, y - 1, x + 17, y + 1, border);
+                graphics.fill(x - 1, y + 15, x + 17, y + 17, border);
+                graphics.fill(x - 1, y + 1, x + 1, y + 15, border);
+                graphics.fill(x + 15, y + 1, x + 17, y + 15, border);
+            }
             highlightDraws++;
         }
     }

@@ -128,6 +128,7 @@ public class StorageSearchTab extends BaseTab implements KeyCaptureTab {
                 }).bounds(colBX, y, colW, 18).build());
         y += 22;
 
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.STORAGE_SEARCH, contentX, y, colW);
         widgets.add(onOffButton("Chest ESP", cfg::isChestEsp, cfg::setChestEsp, cfg::save,
                 null, contentX, y, colW, 18));
 

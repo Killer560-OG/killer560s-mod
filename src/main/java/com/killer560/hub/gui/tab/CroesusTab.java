@@ -41,7 +41,7 @@ public class CroesusTab extends BaseTab {
         widgets.add(onOffButton("Chest Profit", cfg::isChestProfitEnabled, cfg::setChestProfitEnabled, cfg::save,
                 requestRebuild, contentX, y, contentWidth, 20));
         y += 22;
-        if (cfg.isChestProfitEnabled()) {
+        if (cfg.isChestProfitEnabled() || isSearchScan()) {
             widgets.add(onOffButton("Include Essence", cfg::isIncludeEssence, cfg::setIncludeEssence, cfg::save,
                     null, contentX, y, half, 18));
             widgets.add(onOffButton("Highlight Free Chest", cfg::isHighlightFreeChest, cfg::setHighlightFreeChest,
@@ -52,6 +52,7 @@ public class CroesusTab extends BaseTab {
             widgets.add(onOffButton("Highlight Key Chest", cfg::isHighlightKeyChest, cfg::setHighlightKeyChest,
                     cfg::save, requestRebuild, contentX + half + GAP, y, half, 18));
             y += 20;
+            y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.CROESUS_CHEST, contentX, y, contentWidth);
             if (cfg.isHighlightFreeChest() || cfg.isHighlightKeyChest()) {
                 widgets.add(colorButton("Free Chest Color", cfg.getChestFreeColor(),
                         CroesusConfig.DEFAULT_CHEST_FREE_COLOR, rgb -> cfg.setChestFreeColor(rgb), contentX, y, half));

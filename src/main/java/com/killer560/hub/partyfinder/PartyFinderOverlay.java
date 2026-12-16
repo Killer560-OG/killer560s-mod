@@ -2,6 +2,7 @@ package com.killer560.hub.partyfinder;
 
 import net.minecraft.network.chat.MutableComponent;
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.util.FeatureGuard;
 import com.google.gson.JsonObject;
 import com.killer560.hub.interop.DetectedMods;
@@ -190,7 +191,12 @@ public final class PartyFinderOverlay {
         }
         int color = SlotHighlights.drew(SlotHighlights.Layer.PARTY_FINDER,
                 blockers.isEmpty() ? cfg.drawnJoinableColor() : cfg.getBlockedColor());
-        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+        if (SlotStyles.fills(SlotHighlights.Layer.PARTY_FINDER)) {
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+        }
+        if (SlotStyles.outlines(SlotHighlights.Layer.PARTY_FINDER)) {
+            graphics.outline(slot.x - 1, slot.y - 1, 18, 18, 0xFF000000 | color);
+        }
     }
 
     /** Member Count: called after the slot's item is drawn. */

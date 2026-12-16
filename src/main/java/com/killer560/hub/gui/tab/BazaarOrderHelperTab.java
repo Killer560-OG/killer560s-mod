@@ -38,6 +38,7 @@ public class BazaarOrderHelperTab extends BaseTab {
         }
         widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Bazaar", false));
         y += 14;
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.BAZAAR_ORDER, contentX, y, contentWidth);
         widgets.add(onOffButton("Highlight Outbid", cfg::isHighlightOutbid, cfg::setHighlightOutbid, cfg::save,
                 null, contentX, y, colW, 18));
         widgets.add(com.killer560.hub.gui.ColorSwatch.button("Outbid Color", cfg.getOutbidColor(), BazaarOrderHelperConfig.DEFAULT_OUTBID_COLOR, argb -> {

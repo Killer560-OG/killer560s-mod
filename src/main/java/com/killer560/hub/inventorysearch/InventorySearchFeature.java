@@ -1,6 +1,7 @@
 package com.killer560.hub.inventorysearch;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.itembrowser.ItemBrowserConfig;
 import com.killer560.hub.storageoverlay.StoragePages;
@@ -276,7 +277,12 @@ public final class InventorySearchFeature {
             return;
         }
         int color = InventorySearchConfig.getInstance().getHighlightColor();
-        graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | color));
+        if (SlotStyles.fills(SlotHighlights.Layer.INVENTORY_SEARCH)) {
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | color));
+        }
+        if (SlotStyles.outlines(SlotHighlights.Layer.INVENTORY_SEARCH)) {
+            SlotStyles.ring(graphics, slot.x, slot.y, 0xFF000000 | color);
+        }
     }
 
     /** @return whether {@code stack} is highlighted by the live query right now. Public for the testkit. */

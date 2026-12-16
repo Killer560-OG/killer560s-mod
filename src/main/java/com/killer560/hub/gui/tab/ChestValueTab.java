@@ -44,6 +44,7 @@ public class ChestValueTab extends BaseTab {
                 }).bounds(contentX, y, contentWidth, 18).build());
         y += 22;
 
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.ROW_HOVER, contentX, y, contentWidth);
         widgets.add(onOffButton("Chests", cfg::isChests, cfg::setChests, cfg::save, null, contentX, y, contentWidth, 18));
         y += 22;
         widgets.add(onOffButton("Ender Chest", cfg::isEnderChest, cfg::setEnderChest, cfg::save, null, contentX, y,

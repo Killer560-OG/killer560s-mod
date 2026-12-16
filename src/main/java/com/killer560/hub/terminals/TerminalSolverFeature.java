@@ -1,6 +1,7 @@
 package com.killer560.hub.terminals;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.mixin.SlotClickInvoker;
@@ -1655,7 +1656,12 @@ public final class TerminalSolverFeature {
             if (highlight == null || !SlotHighlights.claim(SlotHighlights.Layer.TERMINAL, slot)) continue;
             int x0 = left + slot.x;
             int y0 = top + slot.y;
-            graphics.outline(x0 - inflate, y0 - inflate, SLOT_SIZE + inflate * 2, SLOT_SIZE + inflate * 2, highlight.color());
+            if (SlotStyles.outlines(SlotHighlights.Layer.TERMINAL)) {
+                graphics.outline(x0 - inflate, y0 - inflate, SLOT_SIZE + inflate * 2, SLOT_SIZE + inflate * 2, highlight.color());
+            }
+            if (SlotStyles.fills(SlotHighlights.Layer.TERMINAL)) {
+                SlotStyles.wash(graphics, x0, y0, highlight.color());
+            }
             if (highlight.label() != null) {
                 float textScale = 0.5f * scale;
                 graphics.pose().pushMatrix();

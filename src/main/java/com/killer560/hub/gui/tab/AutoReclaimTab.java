@@ -30,6 +30,7 @@ public class AutoReclaimTab extends BaseTab {
             widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Cheat Build - Automation", true));
             widgets.add(onOffButton("Pull And Reclaim", cfg::isPullAndReclaim, cfg::setPullAndReclaim, cfg::save,
                     null, contentX, y + 16, contentWidth, 20));
+            SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.AUTO_RECLAIM, contentX, y + 40, contentWidth);
         }
         return widgets;
     }

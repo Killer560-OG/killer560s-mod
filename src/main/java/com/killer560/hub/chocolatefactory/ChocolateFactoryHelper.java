@@ -1,6 +1,7 @@
 package com.killer560.hub.chocolatefactory;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.util.ModChat;
@@ -271,7 +272,12 @@ public final class ChocolateFactoryHelper {
         Slot slot = menu.getSlot(index);
         int x0 = left + slot.x;
         int y0 = top + slot.y;
-        graphics.outline(x0 - 1, y0 - 1, 18, 18, color);
-        graphics.outline(x0, y0, 16, 16, color);
+        if (SlotStyles.outlines(layer)) {
+            graphics.outline(x0 - 1, y0 - 1, 18, 18, color);
+            graphics.outline(x0, y0, 16, 16, color);
+        }
+        if (SlotStyles.fills(layer)) {
+            SlotStyles.wash(graphics, x0, y0, color);
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.killer560.hub.reforge;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.compat.McInput;
 import com.killer560.hub.containercover.ContainerCover;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
@@ -228,7 +229,12 @@ public final class ReforgeHelperFeature {
         if (!item.isEmpty()) {
             Slot slot = screen.getMenu().slots.get(ReforgeMenu.ITEM_SLOT);
             if (itemWanted && SlotHighlights.claim(SlotHighlights.Layer.REFORGE, slot)) {
-                graphics.outline(left + slot.x - 1, top + slot.y - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, cfg.getColor() | 0xFF000000);
+                if (SlotStyles.outlines(SlotHighlights.Layer.REFORGE)) {
+                    graphics.outline(left + slot.x - 1, top + slot.y - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, cfg.getColor() | 0xFF000000);
+                }
+                if (SlotStyles.fills(SlotHighlights.Layer.REFORGE)) {
+                    SlotStyles.wash(graphics, left + slot.x, top + slot.y, cfg.getColor() | 0xFF000000);
+                }
             }
             if (!slotText.isEmpty()) {
                 graphics.text(font, slotText, left + slot.x + 8 - font.width(slotText) / 2, top + slot.y - 10, 0xFFFFFFFF, true);

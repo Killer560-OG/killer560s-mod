@@ -1,6 +1,7 @@
 package com.killer560.hub.bazaar;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.auction.BazaarApi;
 import com.killer560.hub.auction.BazaarOrderParser;
 import com.killer560.hub.auction.BazaarOrders;
@@ -180,12 +181,8 @@ public final class BazaarOrderHelper {
             SlotHighlights.drew(SlotHighlights.Layer.BAZAAR_ORDER, argb);
             int x = slot.x;
             int y = slot.y;
-            graphics.fill(x, y, x + 16, y + 16, argb);
-            int edge = 0xFF000000 | argb;
-            graphics.fill(x, y, x + 16, y + 1, edge);
-            graphics.fill(x, y + 15, x + 16, y + 16, edge);
-            graphics.fill(x, y + 1, x + 1, y + 15, edge);
-            graphics.fill(x + 15, y + 1, x + 16, y + 15, edge);
+            com.killer560.hub.util.SlotBox.flat(graphics, x, y, argb, 0xFF000000 | argb,
+                    SlotStyles.of(SlotHighlights.Layer.BAZAAR_ORDER));
         } catch (RuntimeException ignored) {
             // visual only
         }

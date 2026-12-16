@@ -22,6 +22,9 @@ public final class RngMeterConfig {
     private int refreshIntervalMinutes = 10;
     private boolean enabled = false;
     private boolean highlightBest = true;
+    /** The best item's highlight; the default follows the menu theme. */
+    public static final int DEFAULT_HIGHLIGHT_COLOR = 0xFFFFAA00;
+    private int highlightColor = DEFAULT_HIGHLIGHT_COLOR;
 
     private RngMeterConfig() {
     }
@@ -46,6 +49,7 @@ public final class RngMeterConfig {
             cfg.setRefreshIntervalMinutes(ConfigJson.getInt(obj, "refreshIntervalMinutes", 10));
             cfg.enabled = ConfigJson.getBool(obj, "enabled", false);
             cfg.highlightBest = ConfigJson.getBool(obj, "highlightBest", true);
+            cfg.setHighlightColor(ConfigJson.getInt(obj, "highlightColor", DEFAULT_HIGHLIGHT_COLOR));
             instance = cfg;
             // Old jars wrote a built-in key as "hypixelApiKey"; rewrite the file without it.
             if (obj.has("hypixelApiKey")) {
@@ -62,6 +66,7 @@ public final class RngMeterConfig {
         obj.addProperty("refreshIntervalMinutes", refreshIntervalMinutes);
         obj.addProperty("enabled", enabled);
         obj.addProperty("highlightBest", highlightBest);
+        obj.addProperty("highlightColor", highlightColor);
         ConfigJson.write(CONFIG_PATH, obj);
     }
 
@@ -82,4 +87,8 @@ public final class RngMeterConfig {
     public boolean isHighlightBest() { return highlightBest; }
 
     public void setHighlightBest(boolean highlightBest) { this.highlightBest = highlightBest; }
+
+    public int getHighlightColor() { return highlightColor; }
+
+    public void setHighlightColor(int argb) { this.highlightColor = 0xFF000000 | argb; }
 }

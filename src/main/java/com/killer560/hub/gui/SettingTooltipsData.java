@@ -186,6 +186,7 @@ final class SettingTooltipsData {
 
     private static void part1(Map<String, String> d) {
         d.put("highlight best", "Marks the slot of the best reward on the open RNG Meter page: the most coins per meter point, the same number the ranking shows. Rewards with no price are never picked.");
+        d.put("rng meter overlay/highlight color", "The color of the Highlight Best mark on the slot and on the ranking's best row. The default follows the menu theme.");
         d.put("rng meter overlay enabled", "Shows a coins-per-meter-point ranking next to Hypixel's RNG Meter menus.");
         d.put("bazaar pricing", "Chooses whether RNG Meter rewards use Bazaar Instant Buy or Instant Sell prices.");
         d.put("exact", "Type the exact value for the slider beside it, the slider follows when you press Enter or click away.");
@@ -467,6 +468,7 @@ final class SettingTooltipsData {
         d.put("wither bosses", "Cheat build: highlights the F7/M7 wither bosses through walls.");
         d.put("line width", "Thickness of the drawn lines and box outlines.");
         d.put("box style", "How this card's boxes are drawn in the world: Outline, Fill, or Fill + Outline. Left click forward, right click back.");
+        d.put("slot highlight style", "How this card's highlights on menu slots are drawn: Outline, Fill, or Fill + Outline. Left click forward, right click back.");
         d.put("fill opacity", "How see-through the fill of this card's boxes is, when its Box Style fills them.");
         d.put("range", "Maximum distance in blocks this feature reaches.");
         d.put("auto routes", "Cheat build: records what you do in a dungeon room and replays it when you land on its start node.");

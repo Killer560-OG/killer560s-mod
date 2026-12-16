@@ -31,6 +31,7 @@ public class DungeonItemHighlighterTab extends BaseTab {
         w.add(onOffButton("Highlight In Trades Menu", cfg::isSell, cfg::setSell, cfg::save, null,
                 contentX, y, contentWidth, 20));
         y += 24;
+        y = SlotStyleRows.add(w, com.killer560.hub.util.SlotHighlights.Layer.SALVAGE, contentX, y, contentWidth);
         w.add(SettingsButtonWidget.cycleEnum(() -> Component.literal("Max Item Value: " + cfg.getLimit().label()),
                 cfg::getLimit, cfg::setLimit, cfg::save).bounds(contentX, y, contentWidth, 20).build());
         return w;

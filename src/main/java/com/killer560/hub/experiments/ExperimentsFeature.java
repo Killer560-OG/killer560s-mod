@@ -1,6 +1,7 @@
 package com.killer560.hub.experiments;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
 import com.killer560.hub.hud.HudElement;
@@ -548,7 +549,12 @@ public final class ExperimentsFeature {
         int x0 = left + slot.x;
         int y0 = top + slot.y;
         if (SlotHighlights.claim(SlotHighlights.Layer.EXPERIMENT, slotIndex)) {
-            graphics.outline(x0 - 1, y0 - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, color);
+            if (SlotStyles.outlines(SlotHighlights.Layer.EXPERIMENT)) {
+                graphics.outline(x0 - 1, y0 - 1, SLOT_SIZE + 2, SLOT_SIZE + 2, color);
+            }
+            if (SlotStyles.fills(SlotHighlights.Layer.EXPERIMENT)) {
+                SlotStyles.wash(graphics, x0, y0, color);
+            }
         }
         if (label != null) {
             drawSlotLabel(graphics, label, x0, y0);

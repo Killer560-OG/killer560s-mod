@@ -29,6 +29,8 @@ public class ReforgeHelperTab extends BaseTab {
                     cfg.setColor(argb);
                     cfg.save();
                 }, contentX, y, contentWidth));
+        y += 24;
+        y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.REFORGE, contentX, y, contentWidth);
         return widgets;
     }
 }

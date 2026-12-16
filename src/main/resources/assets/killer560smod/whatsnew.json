@@ -47,7 +47,8 @@
      "Profile Viewer SkyBlockPV styles: the Museum page now follows the original layout, with a tab for each museum category and the special items, a search box and Filter button, and one grid showing each item and armor set as donated, covered by a donated upgrade, or missing.",
      "Menu: a color, style, amount or text row now stays hidden until the switch it belongs to is on, on every tab; the menu search still finds hidden rows",
      "Auto Trap: in New Trap the bundled route now leaves by the room's door right after the chest and the drop, instead of running back through the trap toward its start node.",
-     "Auto Align no longer stops as in a hazard over a lava block under your feet. Auto Routes no longer replans a trap walk it already has in the first trap room of a session. A dungeon run left for the sim no longer keeps sim features waiting for the run to start."
+     "Auto Align no longer stops as in a hazard over a lava block under your feet. Auto Routes no longer replans a trap walk it already has in the first trap room of a session. A dungeon run left for the sim no longer keeps sim features waiting for the run to start.",
+     "Menu slot highlights now have a Slot Highlight Style choice on their card: Outline, Fill or Fill + Outline. It covers the RNG Meter best item, Terminal Solver, Experiments, Croesus, Order Helper, Party Finder, Loadout, Slot Binds, Salvage Helper, Reforge Helper, Auto Reclaim, Compactor Preview, Chocolate Factory and the search matches, and each keeps its current look by default. RNG Meter Overlay: new Highlight Color setting picks the color of the Highlight Best mark on the slot and on the ranking's best row; the default still follows the menu theme."
     ]
    }
   ]

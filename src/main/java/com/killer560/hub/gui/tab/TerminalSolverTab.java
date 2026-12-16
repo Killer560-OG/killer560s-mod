@@ -88,6 +88,7 @@ public class TerminalSolverTab extends BaseTab implements KeyCaptureTab {
         y += 26;
 
         if (TerminalSolverConfig.getInstance().isEnabled() || isSearchScan()) {
+            y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.TERMINAL, contentX, y, 220);
             double scaleNormalized = (TerminalSolverConfig.getInstance().getScale() - TerminalSolverConfig.MIN_SCALE)
                     / (TerminalSolverConfig.MAX_SCALE - TerminalSolverConfig.MIN_SCALE);
             widgets.add(new ThemedSliderButton(contentX, y, 220, 20, scaleText(), scaleNormalized) {

@@ -1,6 +1,7 @@
 package com.killer560.hub.itemhighlight;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.cheatutils.CheatUtils;
 import com.killer560.hub.pricetooltip.PriceData;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -52,8 +53,14 @@ public final class DungeonItemHighlighter {
         }
         if (cheap(stack, cfg) && SlotHighlights.claim(SlotHighlights.Layer.SALVAGE, slot)) {
             marked++;
-            lastFill = com.killer560.hub.util.HighlightPulse.fill(0xFF000000 | com.killer560.hub.gui.ThemeAccent.accent(AMBER));
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, lastFill);
+            int argb = 0xFF000000 | com.killer560.hub.gui.ThemeAccent.accent(AMBER);
+            lastFill = com.killer560.hub.util.HighlightPulse.fill(argb);
+            if (SlotStyles.fills(SlotHighlights.Layer.SALVAGE)) {
+                graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, lastFill);
+            }
+            if (SlotStyles.outlines(SlotHighlights.Layer.SALVAGE)) {
+                SlotStyles.ring(graphics, slot.x, slot.y, argb);
+            }
         }
     }
 

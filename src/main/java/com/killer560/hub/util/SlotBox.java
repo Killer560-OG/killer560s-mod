@@ -10,19 +10,32 @@ public final class SlotBox {
 
     /** Behind the item, pulsing. */
     public static void draw(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
-        box(graphics, x, y, HighlightPulse.fill(fill), HighlightPulse.edge(border));
+        draw(graphics, x, y, fill, border, BoxStyle.FILL_OUTLINE);
+    }
+
+    public static void draw(GuiGraphicsExtractor graphics, int x, int y, int fill, int border, BoxStyle style) {
+        box(graphics, x, y, HighlightPulse.fill(fill), HighlightPulse.edge(border), style);
     }
 
     /** The same on top of an item already drawn. */
-    public static void drawOver(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
-        box(graphics, x, y, HighlightPulse.over(fill), HighlightPulse.edge(border));
+    public static void drawOver(GuiGraphicsExtractor graphics, int x, int y, int fill, int border, BoxStyle style) {
+        box(graphics, x, y, HighlightPulse.over(fill), HighlightPulse.edge(border), style);
     }
 
-    private static void box(GuiGraphicsExtractor graphics, int x, int y, int fill, int border) {
-        graphics.fill(x, y, x + 16, y + 16, fill);
-        graphics.fill(x, y, x + 16, y + 1, border);
-        graphics.fill(x, y + 15, x + 16, y + 16, border);
-        graphics.fill(x, y + 1, x + 1, y + 15, border);
-        graphics.fill(x + 15, y + 1, x + 16, y + 15, border);
+    /** Steady, no pulse. */
+    public static void flat(GuiGraphicsExtractor graphics, int x, int y, int fill, int border, BoxStyle style) {
+        box(graphics, x, y, fill, border, style);
+    }
+
+    private static void box(GuiGraphicsExtractor graphics, int x, int y, int fill, int border, BoxStyle style) {
+        if (style.fill()) {
+            graphics.fill(x, y, x + 16, y + 16, fill);
+        }
+        if (style.outline()) {
+            graphics.fill(x, y, x + 16, y + 1, border);
+            graphics.fill(x, y + 15, x + 16, y + 16, border);
+            graphics.fill(x, y + 1, x + 1, y + 15, border);
+            graphics.fill(x + 15, y + 1, x + 16, y + 15, border);
+        }
     }
 }

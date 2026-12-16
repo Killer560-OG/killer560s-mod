@@ -1,6 +1,7 @@
 package com.killer560.hub.slotbinds;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.inventorysearch.mixin.ContainerScreenPositionAccessor;
 import com.killer560.hub.itemprotect.ItemProtect;
 import com.killer560.hub.itemprotect.ItemProtectConfig;
@@ -354,7 +355,7 @@ public final class SlotBindsFeature {
                 int sx = leftPos + slot.x;
                 int sy = topPos + slot.y;
                 if (SlotHighlights.claim(SlotHighlights.Layer.SLOT_BINDS, slot)) {
-                    graphics.outline(sx - 1, sy - 1, 18, 18, color);
+                    mark(graphics, sx, sy, color);
                 }
                 drawLink(graphics, sx + 8, sy + 8, (int) mouseX, (int) mouseY, color);
             }
@@ -365,7 +366,7 @@ public final class SlotBindsFeature {
             int sx = leftPos + held.startSlot.x;
             int sy = topPos + held.startSlot.y;
             if (SlotHighlights.claim(SlotHighlights.Layer.SLOT_BINDS, held.startSlot)) {
-                graphics.outline(sx - 1, sy - 1, 18, 18, color);
+                mark(graphics, sx, sy, color);
             }
             drawLink(graphics, sx + 8, sy + 8, (int) mouseX, (int) mouseY, color);
         }
@@ -397,13 +398,23 @@ public final class SlotBindsFeature {
             }
 
             if (SlotHighlights.claim(SlotHighlights.Layer.SLOT_BINDS, slotA)) {
-                graphics.outline(ax - 1, ay - 1, 18, 18, color);
+                mark(graphics, ax, ay, color);
             }
             if (SlotHighlights.claim(SlotHighlights.Layer.SLOT_BINDS, slotB)) {
-                graphics.outline(bx - 1, by - 1, 18, 18, color);
+                mark(graphics, bx, by, color);
             }
 
             drawLink(graphics, ax + 8, ay + 8, bx + 8, by + 8, color);
+        }
+    }
+
+    /** A slot highlight in the player's Highlight Style: a ring, a fill or both. */
+    private static void mark(GuiGraphicsExtractor graphics, int x, int y, int color) {
+        if (SlotStyles.outlines(SlotHighlights.Layer.SLOT_BINDS)) {
+            graphics.outline(x - 1, y - 1, 18, 18, color);
+        }
+        if (SlotStyles.fills(SlotHighlights.Layer.SLOT_BINDS)) {
+            SlotStyles.wash(graphics, x, y, color);
         }
     }
 

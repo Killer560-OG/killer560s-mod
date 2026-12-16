@@ -1,6 +1,7 @@
 package com.killer560.hub.autoreclaim;
 
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.accadvisor.AccessoryAdvisor;
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.storageoverlay.StoragePageSlots;
@@ -117,7 +118,16 @@ public final class AutoReclaimFeature {
         }
         if ((ReclaimRules.reason(slot.getItem()) != null || (screen == overviewScreen && OVERVIEW.get(slot.index)))
                 && SlotHighlights.claim(SlotHighlights.Layer.AUTO_RECLAIM, slot)) {
-            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, fillColor());
+            drawMatch(graphics, slot.x, slot.y);
+        }
+    }
+
+    private static void drawMatch(GuiGraphicsExtractor graphics, int x, int y) {
+        if (SlotStyles.fills(SlotHighlights.Layer.AUTO_RECLAIM)) {
+            graphics.fill(x, y, x + 16, y + 16, fillColor());
+        }
+        if (SlotStyles.outlines(SlotHighlights.Layer.AUTO_RECLAIM)) {
+            SlotStyles.ring(graphics, x, y, 0xFF000000 | ThemeAccent.accent(0xFFFFAA00));
         }
     }
 
@@ -131,7 +141,7 @@ public final class AutoReclaimFeature {
             return false;
         }
 
-        graphics.fill(x, y, x + 16, y + 16, fillColor());
+        drawMatch(graphics, x, y);
         return true;
     }
 

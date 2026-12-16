@@ -1,6 +1,8 @@
 package com.killer560.hub.croesus;
 
+import com.killer560.hub.util.BoxStyle;
 import com.killer560.hub.util.SlotHighlights;
+import com.killer560.hub.util.SlotStyles;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestType;
 import com.killer560.hub.croesus.DungeonChestValuer.ChestValue;
@@ -809,16 +811,33 @@ public final class ChestProfitFeature {
                 filledOutline(graphics, x, y, RUN_KEY_FILL_ALPHA, RUN_KEY_BORDER_ALPHA, cfg.getRunKeyColor());
             }
             // Both blue states are solid 2 px outlines with no fill (the fill keeps unclaimed and needs-a-key louder); teal = not looked at, gray-blue = opened.
-            case RUN_UNKNOWN -> outline(graphics, x, y, 0xFF000000 | cfg.getRunUnknownColor());
-            case RUN_OPENED -> outline(graphics, x, y, 0xFF000000 | cfg.getRunOpenedColor());
-            default -> graphics.fill(x, y, x + 16, y + 16, (RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor());
+            case RUN_UNKNOWN -> lookOf(graphics, x, y, BoxStyle.OUTLINE, 0xFF000000 | cfg.getRunUnknownColor());
+            case RUN_OPENED -> lookOf(graphics, x, y, BoxStyle.OUTLINE, 0xFF000000 | cfg.getRunOpenedColor());
+            default -> lookOf(graphics, x, y, BoxStyle.FILL, (RUN_USED_FILL_ALPHA << 24) | cfg.getRunClaimedColor());
+        }
+    }
+
+    /** A run mark whose own look is {@code own}: kept at the default style, else drawn in the player's choice. */
+    private static void lookOf(GuiGraphicsExtractor graphics, int x, int y, BoxStyle own, int argb) {
+        SlotHighlights.Layer layer = SlotHighlights.Layer.CROESUS_RUN;
+        BoxStyle s = SlotStyles.of(layer) == SlotStyles.def(layer) ? own : SlotStyles.of(layer);
+        if (s.fill()) {
+            graphics.fill(x, y, x + 16, y + 16, argb);
+        }
+        if (s.outline()) {
+            outline(graphics, x, y, own == BoxStyle.FILL ? 0xFF000000 | argb : argb);
         }
     }
 
     /** The slot filled at {@code fillAlpha} under a 2 px border at {@code borderAlpha}, both in {@code rgb}. */
     private static void filledOutline(GuiGraphicsExtractor graphics, int x, int y, int fillAlpha, int borderAlpha, int rgb) {
-        graphics.fill(x, y, x + 16, y + 16, (fillAlpha << 24) | rgb);
-        outline(graphics, x, y, (borderAlpha << 24) | rgb);
+        BoxStyle s = SlotStyles.of(SlotHighlights.Layer.CROESUS_CHEST);
+        if (s.fill()) {
+            graphics.fill(x, y, x + 16, y + 16, (fillAlpha << 24) | rgb);
+        }
+        if (s.outline()) {
+            outline(graphics, x, y, (borderAlpha << 24) | rgb);
+        }
     }
 
     /** A 2 px solid outline, no fill: the not-looked-at and opened runs. */

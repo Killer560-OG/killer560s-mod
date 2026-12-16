@@ -42,6 +42,13 @@ public class RngMeterTab extends BaseTab {
             widgets.add(onOffButton("Highlight Best", cfg::isHighlightBest, cfg::setHighlightBest, cfg::save, null,
                     contentX, y, 220, 20));
             y += 26;
+            widgets.add(swatchRow(contentX, y, 220, "Highlight Color", com.killer560.hub.rngmeter.RngMeterOverlay.highlightColor(),
+                    RngMeterConfig.DEFAULT_HIGHLIGHT_COLOR, c -> {
+                        cfg.setHighlightColor(c);
+                        cfg.save();
+                    }));
+            y += 22;
+            y = SlotStyleRows.add(widgets, com.killer560.hub.util.SlotHighlights.Layer.RNG_BEST, contentX, y, 220);
         }
 
         widgets.add(SettingsButtonWidget.cycling(pricingModeText(), (btn, dir) -> {
