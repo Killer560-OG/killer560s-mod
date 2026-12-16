@@ -96,6 +96,8 @@ public final class SimonSaysFeature {
      *  show is the cut-off old show (the stray round 1 after a wrong press), not a step. The age spares a show's first
      *  lantern whose packet a frame split from the grid's. */
     private static int litMask, staleLit, gridTick;
+    // gridTick of the newest recorded step: a dark grid for a while before the next light is a show the start button cut.
+    private static int lastRecordedTick;
     private static final int[] litTick = new int[16];
     private static int staleDarkSkipped = 0;
 
@@ -275,6 +277,10 @@ public final class SimonSaysFeature {
     private static BlockPos skipDroppedLantern = null;
     // Testkit counters: first lights dropped by the re-light rule, and presses on a light the sequence did not hold.
     private static int skipRelightDrops = 0;
+    private static final int CUT_SHOW_DARK_TICKS = 3;
+    private static int skipCutShows = 0;
+    /** Test hook: first shows dropped because the start button cut them (a skip that did not land). */
+    public static int skipCutShows() { return skipCutShows; }
     private static int unknownPresses = 0;
     private static int realStartButtonPressCountThisPhase = 0;
 
@@ -886,6 +892,17 @@ public final class SimonSaysFeature {
     private static void lanternChanged(BlockPos pos, BlockState old, BlockState now, SimonSaysConfig cfg) {
         int bit = 1 << buttonIndex(pos);
         if (now.is(Blocks.SEA_LANTERN) && old.is(Blocks.OBSIDIAN)) {
+            // A skip whose reset reached the server after the first show began: that show was cut, the grid stayed dark, and
+            // the device now shows round 1 of a new pattern (which may start on the same lamp, so that one is recorded anew
+            // when it goes out). A landed skip lights its next lamp in the tick the first goes out.
+            if (firstPhase && clickNeeded == 0 && autoStartClickedThisPhase && !skipDropped
+                    && clickInOrder.size() == 1 && gridTick - lastRecordedTick >= CUT_SHOW_DARK_TICKS) {
+                LOGGER.info("[SimonSays] Skip did not land: the first show's light {} was cut {} ticks before {} lit - the"
+                        + " device restarted at round 1, the cut light is not a step", clickInOrder.get(0), gridTick - lastRecordedTick, pos);
+                clickInOrder.clear();
+                skipCutShows++;
+                updateRememberedFirstButton(pos);
+            }
             litMask |= bit;
             litTick[buttonIndex(pos)] = gridTick;
             staleLit &= ~bit;
@@ -921,6 +938,7 @@ public final class SimonSaysFeature {
             if (now.is(Blocks.OBSIDIAN) && old.is(Blocks.SEA_LANTERN) && !clickInOrder.contains(pos)) {
                 clickInOrder.add(pos.immutable());
                 lastLanternChangeTick = 0;
+                lastRecordedTick = gridTick;
                 if (clickInOrder.size() >= TerminalLayouts.OLD_SIMON_ROUNDS) {
                     TerminalLayouts.noteSimonRounds(TerminalLayouts.OLD_SIMON_ROUNDS, "a fifth step was revealed");
                 }

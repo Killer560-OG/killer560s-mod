@@ -167,6 +167,13 @@ consequence, not a special case: start, reset 3 ticks later, start 3 later; the 
 second's adds round 2 (three lamps seen, two put in). A wrong press: round 0 and stopped, the buttons gone 3 ticks later, a
 round 2 show of a new pattern 26 ticks after that (or a stray round 1 4-8 ticks before one at 34), its stale buttons back
 1-4 ticks into each show. The old code reset to IDLE and dropped the pending show, so the skip did nothing.
+A skip that does NOT land (ss-skip-lag-break-1215) follows from the same tasks: when the reset reaches the server 5 or
+more ticks after the first start (lag between the presses, or Auto Start's delay set to 5+), the first task has already
+shown round 1, the reset cuts that show (lamp out, round 0) and the third press draws a new pattern whose task shows
+round 1 only: two lamps seen, a dark grid between them, ONE to put in (the second). The solver read both as steps and
+pressed the cut one, breaking the device about 1 run in 3 under test load. `SimonSaysFeature.lanternChanged` now drops a
+lone recorded light when the next lights after 3+ dark ticks (a landed skip lights its next lamp in the tick the first
+goes out); testkit 1215-sim-ss-skip-cut forces it with a 5-tick delay.
 
 Boundaries (`BossGates`, over a capture; the plan has its iron walls): each is a GATE (the arch's cracked stone bricks and
 stone brick stairs) and a DOOR (barriers, iron blocks, nether brick stairs, then the portcullis of cobblestone, walls and
