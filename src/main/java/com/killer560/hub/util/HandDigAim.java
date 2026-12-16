@@ -5,6 +5,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -22,14 +23,15 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  * bent the walk up to 11 degrees, and steering back left the player 0.17 blocks behind.
  * <p>
  * A right click on a block ({@link #beforeUse}) is turned the same way (RotationPlace flagged clicks made while a hop, a
- * walk or a route held the body), but never waits for it.
+ * walk or a route held the body), but never waits for it. So is his right click or attack on an entity: the entity packet
+ * is judged by the looks the movement packets report (GrimAC Hitboxes).
  */
 public final class HandDigAim {
 
     private static final org.slf4j.Logger LOGGER = ModLog.get("killer560smod-turnfirst");
     private static boolean turned, digTick;
     private static float prevYaw, prevPitch, setYaw, setPitch;
-    private static int turns, waits, useTurns, usesAtStart;
+    private static int turns, waits, useTurns, entityTurns, usesAtStart;
 
     private HandDigAim() {
     }
@@ -60,8 +62,12 @@ public final class HandDigAim {
      *  False: the dig waits this tick (a held walk has no walk-keyed yaw on his block). */
     public static boolean beforeDig(Minecraft mc) {
         LocalPlayer p = mc.player;
-        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.level == null || mc.missTime > 0
-                || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return true;
+        if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.level == null || mc.missTime > 0) return true;
+        if (mc.hitResult instanceof EntityHitResult) { // his attack: never waits
+            if (offBody(p) && !p.isHandsBusy()) turnForClick(mc, p, "attack");
+            return true;
+        }
+        if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return true;
         digTick = true;
         if (!offBody(p)) return true; // the camera is the body: the pick is the wire's look
         var pos = hit.getBlockPos();
@@ -90,18 +96,35 @@ public final class HandDigAim {
     }
 
     /**
-     * HEAD of his right click on a block: as {@link #beforeDig}, but the click always goes. When the body may not turn (a
-     * use_item already left this tick and carries its look, BadPacketsJ; an owner that does not yield; a held walk with no
-     * walk-keyed yaw on the block) it goes with the body's look, as it always did.
+     * HEAD of his right click on a block or an entity: as {@link #beforeDig}, but the click always goes. When the body may
+     * not turn (a use_item already left this tick and carries its look, BadPacketsJ; an owner that does not yield; a held
+     * walk with no walk-keyed yaw on the target) it goes with the body's look, as it always did.
      */
     public static void beforeUse(Minecraft mc) {
         LocalPlayer p = mc.player;
         if (!com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED || p == null || mc.level == null || !offBody(p) || p.isHandsBusy()
-                || mc.gameMode == null || mc.gameMode.isDestroying() || !(mc.hitResult instanceof BlockHitResult hit)
-                || hit.getType() != HitResult.Type.BLOCK) return;
-        var pos = hit.getBlockPos();
-        var ray = rayOn(mc, pos);
-        double reach = p.blockInteractionRange();
+                || mc.gameMode == null || mc.gameMode.isDestroying()) return;
+        turnForClick(mc, p, "right click");
+    }
+
+    /** The body onto the block or entity his held camera picked, when its own look misses it and it may turn. */
+    private static void turnForClick(Minecraft mc, LocalPlayer p, String what) {
+        java.util.function.BiPredicate<Vec3, Vec3> ray;
+        double reach;
+        String on;
+        boolean entity = mc.hitResult instanceof EntityHitResult;
+        if (mc.hitResult instanceof EntityHitResult eh) {
+            AABB box = eh.getEntity().getBoundingBox();
+            ray = (a, b) -> box.contains(a) || box.clip(a, b).isPresent();
+            reach = p.entityInteractionRange();
+            on = eh.getEntity().getType().toShortString();
+        } else if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
+            ray = rayOn(mc, hit.getBlockPos());
+            reach = p.blockInteractionRange();
+            on = hit.getBlockPos().toShortString();
+        } else {
+            return;
+        }
         Vec3 eye = p.getEyePosition();
         if (ray.test(eye, eye.add(TurnFirst.look(p).scale(reach)))) return;
         if (RightClick.itemUsesSent() != usesAtStart || TurnFirst.bodyOwnedAgainstHand()) return;
@@ -111,9 +134,10 @@ public final class HandDigAim {
         digTick = true;
         turnBody(p, found);
         AutoHooks.bodyTurned.accept(p); // a short walk keeps its line under the turned body
-        if (++useTurns <= 20 || useTurns % 100 == 0) {
-            LOGGER.info("[HandDigAim] his right click on {}: body turned to yaw {} pitch {} - #{}", pos.toShortString(),
-                    String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch), useTurns);
+        int n = entity ? ++entityTurns : ++useTurns;
+        if (n <= 20 || n % 100 == 0) {
+            LOGGER.info("[HandDigAim] his {} on {}: body turned to yaw {} pitch {} - #{}", what, on,
+                    String.format(java.util.Locale.US, "%.1f", setYaw), String.format(java.util.Locale.US, "%.1f", setPitch), n);
         }
     }
 
@@ -155,6 +179,9 @@ public final class HandDigAim {
 
     /** Right clicks turned for (only goes up) - read by the testkit. */
     public static int useTurns() { return useTurns; }
+
+    /** His clicks and attacks on an entity turned for (only goes up) - read by the testkit. */
+    public static int entityTurns() { return entityTurns; }
 
     /** His digs held back for want of a walk-keyed look (only goes up) - read by the testkit. */
     public static int waits() { return waits; }
