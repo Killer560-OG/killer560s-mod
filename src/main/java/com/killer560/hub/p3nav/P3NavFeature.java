@@ -142,22 +142,42 @@ public final class P3NavFeature {
                                      boolean wantTerminals, boolean wantDevices, boolean throughWalls) {
         boolean onlyCurrent = cfg.getTerminalCurrentSectionOnlyRaw();
         if (onlyCurrent && section == 0) return;
-        for (Entity entity : client.level.entitiesForRendering()) {
-            if (!(entity instanceof ArmorStand stand)) continue;
-            Component custom = stand.getCustomName();
-            if (custom == null) continue;
-            int kind = standKind(custom);
-            if (kind == KIND_NONE) continue;
-            boolean terminal = kind == KIND_TERMINAL;
-            boolean device = kind == KIND_DEVICE;
-            if (terminal ? !wantTerminals : (!device || !wantDevices)) continue;
-            int standSection = sectionOf(stand, terminal);
-            if (standSection == 0 || (onlyCurrent && standSection != section)) continue;
-            int color = terminal ? cfg.getTerminalColor() : cfg.getDeviceColor();
-            P3NavRenderer.draw(context, boxOf(stand), color, cfg.getTerminalStyle(), cfg.getTerminalLineWidth(),
+        // The matching stands are gathered once a tick; the frames in between only draw them.
+        long tick = client.level.getGameTime();
+        int key = (section << 3) | (onlyCurrent ? 4 : 0) | (wantTerminals ? 2 : 0) | (wantDevices ? 1 : 0);
+        if (standsLevel.get() != client.level || tick != standsTick || key != standsKey) {
+            standsLevel = new java.lang.ref.WeakReference<>(client.level);
+            standsTick = tick;
+            standsKey = key;
+            STANDS.clear();
+            STAND_IS_TERMINAL.clear();
+            for (Entity entity : client.level.entitiesForRendering()) {
+                if (!(entity instanceof ArmorStand stand)) continue;
+                Component custom = stand.getCustomName();
+                if (custom == null) continue;
+                int kind = standKind(custom);
+                if (kind == KIND_NONE) continue;
+                boolean terminal = kind == KIND_TERMINAL;
+                boolean device = kind == KIND_DEVICE;
+                if (terminal ? !wantTerminals : (!device || !wantDevices)) continue;
+                int standSection = sectionOf(stand, terminal);
+                if (standSection == 0 || (onlyCurrent && standSection != section)) continue;
+                STANDS.add(stand);
+                STAND_IS_TERMINAL.add(terminal);
+            }
+        }
+        for (int i = 0; i < STANDS.size(); i++) {
+            int color = STAND_IS_TERMINAL.get(i) ? cfg.getTerminalColor() : cfg.getDeviceColor();
+            P3NavRenderer.draw(context, boxOf(STANDS.get(i)), color, cfg.getTerminalStyle(), cfg.getTerminalLineWidth(),
                     throughWalls);
         }
     }
+
+    private static final java.util.List<ArmorStand> STANDS = new java.util.ArrayList<>();
+    private static final java.util.List<Boolean> STAND_IS_TERMINAL = new java.util.ArrayList<>();
+    private static java.lang.ref.WeakReference<Object> standsLevel = new java.lang.ref.WeakReference<>(null);
+    private static long standsTick = -1;
+    private static int standsKey;
 
     // Name-derived answer per name Component (identity-keyed: a custom name is replaced, never edited), so the per-frame loop does no string work. Render thread only; emptied on a Language change or past 4096.
     private static final byte KIND_NONE = 0;

@@ -19,6 +19,7 @@ public final class ClickSoundConfig {
 
     private static ClickSoundConfig instance;
 
+    private boolean enabled = false;
     private String choice = ClickSounds.DEFAULT_ID;
     private float volume = MIN_VOLUME;
     public static final float MIN_VOLUME = 1.0f;
@@ -42,6 +43,9 @@ public final class ClickSoundConfig {
                         .getAsJsonObject();
                 cfg.setChoice(obj.has("choice") ? obj.get("choice").getAsString() : ClickSounds.DEFAULT_ID);
                 cfg.setVolume(ConfigJson.getFloat(obj, "volume", 1.0f));
+                // A file from before the switch: on when it changed the click at all.
+                cfg.enabled = ConfigJson.getBool(obj, "enabled",
+                        !ClickSounds.DEFAULT_ID.equals(cfg.choice) || cfg.volume > MIN_VOLUME);
             } catch (Exception ignored) {
                 cfg = new ClickSoundConfig();
             }
@@ -51,9 +55,18 @@ public final class ClickSoundConfig {
 
     public void save() {
         JsonObject obj = new JsonObject();
+        obj.addProperty("enabled", enabled);
         obj.addProperty("choice", choice);
         obj.addProperty("volume", volume);
         ConfigJson.write(CONFIG_PATH, obj);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean v) {
+        enabled = v;
     }
 
     public String getChoice() {

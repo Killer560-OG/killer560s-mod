@@ -62,6 +62,7 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     private int listX, listY, listW, listH;
     private int scroll = 0;
     private final DragScrollbar bar = new DragScrollbar();
+    private boolean synced;
 
     public FriendsListScreen(Screen parent) {
         super(Component.literal("Friends List"));
@@ -83,8 +84,11 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
         listW = panelW - 12;
         listH = Math.max(20, panelH - top - (selected != null ? 44 : 8) - STATUS_H);
 
-        // Quiet refresh on every open; refused while a scan walks or inside the sync interval.
-        FriendsListSync.requestSync(true);
+        // Quiet refresh once per open: init also runs on every rebuild (a row click, Back, a new area).
+        if (!synced) {
+            synced = true;
+            FriendsListSync.requestSync(true);
+        }
 
         int addBtnW = 70;
         int refreshBtnW = 62;

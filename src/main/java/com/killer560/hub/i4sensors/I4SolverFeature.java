@@ -195,6 +195,10 @@ public final class I4SolverFeature {
         maskedOriginals.clear();
     }
 
+    /** Highlight boxes per target block: the blocks are fixed (9 on the wall), so each is built once. */
+    private static final Map<BlockPos, AABB> HIT_BOXES = new HashMap<>();
+    private static final Map<BlockPos, AABB> DEV_BOXES = new HashMap<>();
+
     private static void render(LevelRenderContext context) {
         if (!wasActive || done) {
             return; // the tick keeps this current; re-running the whole gate every frame only rebuilt strings
@@ -203,7 +207,7 @@ public final class I4SolverFeature {
         // Hit targets in Hit Color.
         float[] hit = WorldRenderUtils.argbToFloats(cfg.getSolverHitColor());
         for (BlockPos pos : hits) {
-            AABB box = new AABB(pos).inflate(0.03);
+            AABB box = HIT_BOXES.computeIfAbsent(pos, bp -> new AABB(bp).inflate(0.03));
             com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, box, hit[0], hit[1], hit[2], 0.75f, 1f, 3f, false);
         }
         if (!cfg.isSolverShowPredictions()) {
@@ -218,7 +222,7 @@ public final class I4SolverFeature {
                     || level.getBlockState(pos).is(Blocks.EMERALD_BLOCK)) {
                 continue;
             }
-            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, new AABB(pos).inflate(0.02), 0.72f, 0.2f, 1f, 0.7f, 1f, 2f, false);
+            com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.I4_SOLVER, DEV_BOXES.computeIfAbsent(pos, bp -> new AABB(bp).inflate(0.02)), 0.72f, 0.2f, 1f, 0.7f, 1f, 2f, false);
         }
         float[] rgba = WorldRenderUtils.argbToFloats(cfg.getSolverColor());
         for (int row = 0; row < 3; row++) {

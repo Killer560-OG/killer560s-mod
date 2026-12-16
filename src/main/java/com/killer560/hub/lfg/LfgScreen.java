@@ -39,6 +39,8 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
     private boolean creating = false;
     private int page = 0;
     private int seenVersion = -1;
+    /** Only the rows were refreshed (he was typing or picking): the rest still needs a rebuild. */
+    private boolean stale;
     private String message = "";
     private String query = "";
 
@@ -80,6 +82,7 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         panelY = (this.height - panelH) / 2;
         LfgFeature.setScreen(true, tab);
         seenVersion = LfgFeature.version();
+        stale = false;
         DropdownWidget.closeAll(); // a rebuilt screen never keeps the old widgets' list open
         rowWidgets.clear();
         searchBox = null;
@@ -466,13 +469,15 @@ public class LfgScreen extends Screen implements MenuThemedScreen {
         if (creating && statsPending && !listOpen && selfName() != null && PartyFinderStatsApi.get(selfName()) != null) {
             rebuildWidgets(); // his stats arrived after the form opened: fill it now
         }
-        if (!creating && LfgFeature.version() != seenVersion) {
-            if (listOpen || (searchBox != null && searchBox.isFocused())) {
+        boolean changed = !creating && LfgFeature.version() != seenVersion;
+        if (listOpen || (searchBox != null && searchBox.isFocused())) {
+            if (changed) {
                 seenVersion = LfgFeature.version();
+                stale = true;
                 refreshList(); // keep his typing; the rest catches up when he leaves the box
-            } else {
-                rebuildWidgets();
             }
+        } else if (changed || stale && !creating) {
+            rebuildWidgets();
         }
     }
 

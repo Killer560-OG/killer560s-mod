@@ -23,7 +23,11 @@
      "Menu search now finds the DVD settings while DVD is off.",
      "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short.",
      "Auto Fairy Souls no longer stands still at high Speed on the walk to a soul that sits off its route or on a way back: the step a full key press would overshoot is taken crouched.",
-     "The README now lists every feature card, and the Dungeon Map's theoretical wither door, reported room mark and etherwarp path follow the menu theme."
+     "The README now lists every feature card, and the Dungeon Map's theoretical wither door, reported room mark and etherwarp path follow the menu theme.",
+     "Click Sounds now has its own on/off switch, off by default; if you had already picked a sound or a louder volume it stays on.",
+     "Friends List no longer re-reads /fl every time you open or leave a friend's page. Party Finder shows new join requests after you finish typing in search.",
+     "Auto Quiz: when its Interactive Map trip into reach of the answer ends out of reach it tries once more, and when it still cannot reach the answer, or pathing is off, it says so once in chat instead of standing there silently.",
+     "Smoother frames in dungeons: the live map, the i4 solver, P3 Nav and Score Warnings stop rebuilding the same boxes and lists every frame."
     ]
    }
   ]

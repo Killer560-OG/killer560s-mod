@@ -41,6 +41,14 @@ public class ClickSoundsTab extends BaseTab {
         int rightW = Math.max(1, contentWidth - half - gap);
         int y = contentY;
 
+        ClickSoundConfig sw = ClickSoundConfig.getInstance();
+        widgets.add(onOffButton("Click Sounds", sw::isEnabled, sw::setEnabled, sw::save, requestRebuild,
+                contentX, y, contentWidth, 20));
+        y += 24;
+        if (!sw.isEnabled() && !isSearchScan()) {
+            return widgets;
+        }
+
         widgets.add(SettingsButtonWidget.cycling(soundText(), (btn, dir) -> {
                     ClickSoundConfig cfg = ClickSoundConfig.getInstance();
                     cfg.setChoice(ClickSounds.step(cfg.getChoice(), dir));
@@ -100,6 +108,7 @@ public class ClickSoundsTab extends BaseTab {
             String name = ClickSounds.importClipboard(Minecraft.getInstance().keyboardHandler.getClipboard());
             ClickSoundConfig cfg = ClickSoundConfig.getInstance();
             cfg.setChoice(ClickSounds.IMPORT_PREFIX + name);
+            cfg.setEnabled(true);
             cfg.save();
             return "§aImported " + name + " and selected it.";
         } catch (java.io.IOException e) {

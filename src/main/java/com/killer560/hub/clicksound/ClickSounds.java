@@ -309,8 +309,8 @@ public final class ClickSounds {
         SoundInstance out = in;
         try {
             ClickSoundConfig cfg = ClickSoundConfig.getInstance();
-            float gain = cfg.getVolume();
-            boolean isDefault = DEFAULT_ID.equals(cfg.getChoice());
+            float gain = cfg.isEnabled() ? cfg.getVolume() : 1.0f;
+            boolean isDefault = !cfg.isEnabled() || DEFAULT_ID.equals(cfg.getChoice());
             if (!isDefault) {
                 SoundInstance made = make(cfg.getChoice(), Math.min(gain, 1.0f));
                 if (made != null) {
@@ -373,7 +373,7 @@ public final class ClickSounds {
     /** Plays the chosen click for a left click on an item slot in any container screen (Hypixel's menus are chests). */
     public static void playSlotClick() {
         ClickSoundConfig cfg = ClickSoundConfig.getInstance();
-        if (DEFAULT_ID.equals(cfg.getChoice())) {
+        if (!cfg.isEnabled() || DEFAULT_ID.equals(cfg.getChoice())) {
             return;
         }
         SoundInstance made = make(cfg.getChoice(), Math.min(cfg.getVolume(), 1.0f));

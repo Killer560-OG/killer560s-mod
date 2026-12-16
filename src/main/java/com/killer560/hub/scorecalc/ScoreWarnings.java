@@ -42,6 +42,7 @@ public final class ScoreWarnings {
         gateMs = 0L;
         portalColor = 0;
         portalBlocks = java.util.List.of();
+        portalSlabs = java.util.List.of();
         portalBox = null;
         portalScans = 0;
     }
@@ -117,7 +118,11 @@ public final class ScoreWarnings {
         if (found.isEmpty() || portalScans++ % 4 == 0) {
             scanPortal(mc.level, mc.player.chunkPosition(), ScoreCalculator.floorNumber(com.killer560.hub.secrets.DungeonState.getFloor()), found);
         }
-        portalBlocks = java.util.List.copyOf(found);
+        java.util.List<net.minecraft.core.BlockPos> now = java.util.List.copyOf(found);
+        if (!now.equals(portalBlocks)) {
+            portalSlabs = buildSlabs(now);
+        }
+        portalBlocks = now;
         // Hide Portal Particles: the found blocks' box plus 2 blocks (portal particles drift a block or so), built once here.
         if (!cfg.isPreBossHidePortalParticles() || found.isEmpty()) {
             portalBox = null;
@@ -150,12 +155,16 @@ public final class ScoreWarnings {
         return x >= b[0] && x <= b[3] && y >= b[1] && y <= b[4] && z >= b[2] && z <= b[5];
     }
 
-    static void renderPortal(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context) {
-        int color = portalColor;
-        java.util.List<net.minecraft.core.BlockPos> blocks = portalBlocks;
-        if (color == 0 || blocks.isEmpty()) return;
-        float[] k = com.killer560.hub.util.WorldRenderUtils.argbToFloats(color);
-        // One flat pane per connected portal, not a box per block: the inner faces of per-block boxes drew as lines.
+    /** One flat pane of a connected portal: its slab and the face drawn (with the face opposite it). */
+    private record Slab(net.minecraft.world.phys.AABB slab, net.minecraft.core.Direction face) {
+    }
+
+    /** The panes of {@link #portalBlocks}, rebuilt only when the blocks change. */
+    private static volatile java.util.List<Slab> portalSlabs = java.util.List.of();
+
+    // One flat pane per connected portal, not a box per block: the inner faces of per-block boxes drew as lines.
+    private static java.util.List<Slab> buildSlabs(java.util.List<net.minecraft.core.BlockPos> blocks) {
+        java.util.List<Slab> out = new java.util.ArrayList<>();
         java.util.Set<net.minecraft.core.BlockPos> left = new java.util.HashSet<>(blocks);
         while (!left.isEmpty()) {
             net.minecraft.core.BlockPos seed = left.iterator().next();
@@ -182,13 +191,23 @@ public final class ScoreWarnings {
                     ? new net.minecraft.world.phys.AABB(x0 + 0.375 - m, y0, z0, x0 + 0.625 + m, y1 + 1, z1 + 1)
                     : new net.minecraft.world.phys.AABB(x0, y0, z0 + 0.375 - m, x1 + 1, y1 + 1, z0 + 0.625 + m);
             net.minecraft.core.Direction a = thinX ? net.minecraft.core.Direction.WEST : net.minecraft.core.Direction.NORTH;
-            com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.SCORE_WARNINGS;
+            out.add(new Slab(slab, a));
+        }
+        return out;
+    }
+
+    static void renderPortal(net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext context) {
+        int color = portalColor;
+        if (color == 0 || portalBlocks.isEmpty()) return;
+        float[] k = com.killer560.hub.util.WorldRenderUtils.argbToFloats(color);
+        com.killer560.hub.util.BoxStyles.Key key = com.killer560.hub.util.BoxStyles.SCORE_WARNINGS;
+        float fa = key.fillAlpha(0.55f);
+        for (Slab sl : portalSlabs) {
             if (key.drawsFill()) {
-                float fa = key.fillAlpha(0.55f);
-                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a, k[0], k[1], k[2], fa);
-                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, slab, a.getOpposite(), k[0], k[1], k[2], fa);
+                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, sl.slab(), sl.face(), k[0], k[1], k[2], fa);
+                com.killer560.hub.util.WorldRenderUtils.renderFilledFace(context, sl.slab(), sl.face().getOpposite(), k[0], k[1], k[2], fa);
             }
-            if (key.drawsOutline()) com.killer560.hub.util.WorldRenderUtils.renderOutlineBox(context, slab, k[0], k[1], k[2], 1f, 2f);
+            if (key.drawsOutline()) com.killer560.hub.util.WorldRenderUtils.renderOutlineBox(context, sl.slab(), k[0], k[1], k[2], 1f, 2f);
         }
         portalFrames++;
     }

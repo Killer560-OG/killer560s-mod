@@ -327,6 +327,14 @@ public final class LiveMapFeature {
         LOGGER.info("[LiveMap] {} - grid reset (floor={})", reason, DungeonState.getFloor());
     }
 
+    /** True when any consumer needs the scan: stops at the first and builds nothing (runs every tick in a dungeon). */
+    private static boolean anyScanConsumer() {
+        for (ScanConsumer c : CONSUMERS) {
+            if (c.on().getAsBoolean()) return true;
+        }
+        return false;
+    }
+
     /** The consumers now on, comma-joined ("" = none: no scan). */
     private static String scanConsumers() {
         StringBuilder sb = new StringBuilder();
@@ -383,7 +391,7 @@ public final class LiveMapFeature {
         }
         // A held run (left mid-run, this world not yet judged) keeps its grid: scanning the new world into it is what
         // mixed two dungeons' doors and rooms (mapstale-1203). The scan starts once it is a rejoin or the grid is reset.
-        boolean scanning = inDungeon && !isInBoss() && !sim && transferTick < 0 && !DungeonRun.holding() && !scanConsumers().isEmpty();
+        boolean scanning = inDungeon && !isInBoss() && !sim && transferTick < 0 && !DungeonRun.holding() && anyScanConsumer();
         // Logged on change only. The consumer list is read again only at a change (pure config reads).
         String scanState = scanning ? "scanning" : !inDungeon ? "not in a dungeon" : isInBoss() ? "in boss"
                 : sim ? "sim (floor is published, not scanned)" : transferTick >= 0 ? "waiting for the server transfer" : DungeonRun.holding() ? "held run not yet judged" : "no feature needs the scan";

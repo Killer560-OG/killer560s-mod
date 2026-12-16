@@ -540,34 +540,54 @@ public final class AutoPuzzlesFeature {
 
     /** The last "waiting - why" Auto Quiz logged, so each reason is said once. */
     private static String quizBlockerLogged = null;
-    /** The button the last move into reach was for: one trip per answer, not one a tick. */
+    /** The button the moves into reach are for, and the trips made for it: a trip that ends out of reach (no warp item,
+     *  a correction) is tried once more, then he is told once. */
     private static BlockPos quizMovedFor = null;
+    private static int quizTrips = 0;
+    private static boolean quizReachSaid = false;
+    private static final int QUIZ_TRIPS = 2;
 
     /**
      * The answer's button is out of reach from where he stands: an Interactive Map trip onto the nearest block from which
-     * both eyes reach it (fullclear-1016 run 002: Auto Secret's trip into Quiz ends at the room's spot, relative 15, 68, 5,
-     * which reaches only the middle pillar's buttons; the answer was ⓒ and Auto Quiz waited out the 30 s Puzzle Wait,
-     * saying nothing). Once per answer; the click goes when he stands in reach.
+     * both eyes reach it (the room's own entry spot reaches only the middle pillar's buttons). Only called while no trip
+     * is moving him, so a second call for the same button means the last trip ended out of reach.
      */
     private static void moveIntoQuizReach(Minecraft client, BlockPos button) {
-        if (button.equals(quizMovedFor) || !AutoPuzzleUtil.gateWorldClick()) {
+        if (!AutoPuzzleUtil.gateWorldClick()) {
+            return;
+        }
+        if (!button.equals(quizMovedFor)) {
+            quizMovedFor = button;
+            quizTrips = 0;
+        }
+        if (quizTrips >= QUIZ_TRIPS) {
+            sayQuizOutOfReach("the Interactive Map could not bring you into reach");
             return;
         }
         java.util.List<BlockPos> spots = AutoPuzzleUtil.reachSpots(client, java.util.List.of(button),
                 Math.sqrt(QUIZ_REACH_SQ) - 0.1, false, client.player.position());
         if (spots.isEmpty()) {
-            quizMovedFor = button;
+            quizTrips = QUIZ_TRIPS;
             LOGGER.info("[AutoPuzzles] Quiz: no standable block reaches the answer's button {}", button.toShortString());
+            sayQuizOutOfReach("no block in the room reaches it");
             return;
         }
         if (AutoPuzzleUtil.pathIfMapOn(spots.get(0), null, true)) {
-            quizMovedFor = button;
-            LOGGER.info("[AutoPuzzles] Quiz: the answer's button {} is out of reach - moving onto {} tick={}",
-                    button.toShortString(), spots.get(0).toShortString(), nowTick());
+            quizTrips++;
+            LOGGER.info("[AutoPuzzles] Quiz: the answer's button {} is out of reach - moving onto {} (trip {}) tick={}",
+                    button.toShortString(), spots.get(0).toShortString(), quizTrips, nowTick());
         } else {
-            LOGGER.debug("[AutoPuzzles] Quiz: move onto {} for button {} not started this tick (see PuzzleUtil)",
-                    spots.get(0).toShortString(), button.toShortString());
+            sayQuizOutOfReach("Interactive Map and Auto Puzzle pathing must be on to move there");
         }
+    }
+
+    private static void sayQuizOutOfReach(String why) {
+        if (quizReachSaid) {
+            return;
+        }
+        quizReachSaid = true;
+        LOGGER.info("[AutoPuzzles] Quiz: told him the answer is out of reach - {} tick={}", why, nowTick());
+        ModChat.send(CHAT, ModChat.bad("Auto Quiz can't reach the answer"), ModChat.text(": " + why + "."));
     }
 
     private static void resetQuiz() {
@@ -576,6 +596,8 @@ public final class AutoPuzzlesFeature {
         quizPendingSinceMs = 0L;
         quizWaitLogged = false;
         quizMovedFor = null;
+        quizTrips = 0;
+        quizReachSaid = false;
         quizBlockerLogged = null;
     }
 
