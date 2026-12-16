@@ -1,6 +1,7 @@
 package com.killer560.hub.livemap;
 
 import com.killer560.hub.dungeonclass.DungeonClass;
+import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.roomdatabase.RoomDatabase;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import net.minecraft.client.Minecraft;
@@ -788,7 +789,7 @@ public final class MapPainter {
         graphics.fill(x0, y0, x1, y1, color);
         if (cfg.isMarkReportedRooms()) {
             int m = Math.max(3, Math.round(4 * ppu));
-            graphics.fill(x0, y0, Math.min(x1, x0 + m), Math.min(y1, y0 + m), REPORTED_MARK_COLOR);
+            graphics.fill(x0, y0, Math.min(x1, x0 + m), Math.min(y1, y0 + m), ThemeAccent.light(REPORTED_MARK_COLOR));
         }
     }
 
@@ -1171,7 +1172,7 @@ public final class MapPainter {
                 witherDoorOutline(rects::outline, x0, y0, x1, y1, cfg);
             }
             if (theoreticalWither) {
-                rects.outline(x0, y0, x1 - x0, y1 - y0, 0xFFFFAA00);
+                rects.outline(x0, y0, x1 - x0, y1 - y0, ThemeAccent.light(0xFFFFAA00));
             }
             if (idx == hoveredDoor) {
                 rects.outline(x0 - 1, y0 - 1, x1 - x0 + 2, y1 - y0 + 2, 0xB4FFFFFF);
@@ -1227,7 +1228,7 @@ public final class MapPainter {
             }
             if (mark) {
                 int m = Math.max(2, Math.round(3 * ppu));
-                graphics.fill(x0, y0, Math.min(x1, x0 + m), Math.min(y1, y0 + m), REPORTED_MARK_COLOR);
+                graphics.fill(x0, y0, Math.min(x1, x0 + m), Math.min(y1, y0 + m), ThemeAccent.light(REPORTED_MARK_COLOR));
             }
         }
     }
@@ -1836,7 +1837,7 @@ public final class MapPainter {
         return luma < 0.4f ? 0xFFFFFFFF : 0xFF000000;
     }
 
-    /** A small circle at each queued etherwarp hop ({@link com.killer560.hub.livemap.autoclear.ClearExecutor#plannedHopPositions()}), in order, with a line joining consecutive hops, in the orange {@link com.killer560.hub.livemap.autoclear.ClearNode#toEther} colors the in-world markers. Gated on {@link LiveMapConfig#isShowEtherwarpPath()}. */
+    /** A small circle at each queued etherwarp hop ({@link com.killer560.hub.livemap.autoclear.ClearExecutor#plannedHopPositions()}), in order, with a line joining consecutive hops, in the theme accent. Gated on {@link LiveMapConfig#isShowEtherwarpPath()}. */
     static void drawEtherwarpPath(GuiGraphicsExtractor graphics, LiveMapConfig cfg, float ox, float oy, float ppu) {
         if (!cfg.isShowEtherwarpPath()) {
             return;
@@ -1845,8 +1846,8 @@ public final class MapPainter {
         if (hops.isEmpty()) {
             return;
         }
-        final int lineColor = 0xB4FFA500;
-        final int dotColor = 0xFFFFA500;
+        final int lineColor = ThemeAccent.light(0xB4FFA500);
+        final int dotColor = ThemeAccent.light(0xFFFFA500);
         final int dotOutline = 0xFF000000;
         float prevX = 0f;
         float prevY = 0f;

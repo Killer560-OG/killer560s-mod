@@ -70,7 +70,8 @@ public final class RunMapPainter {
             };
             r.fill(cx + inset, cy + inset, cx + cell - inset, cy + cell - inset, color);
             if (map.lockedAt(c) && cell >= 6) {
-                r.outline(cx + inset - 1, cy + inset - 1, cell - 2 * inset + 2, cell - 2 * inset + 2, 0xFFFFAA00);
+                r.outline(cx + inset - 1, cy + inset - 1, cell - 2 * inset + 2, cell - 2 * inset + 2,
+                        com.killer560.hub.gui.ThemeAccent.light(0xFFFFAA00));
             }
         }
         r.submit();

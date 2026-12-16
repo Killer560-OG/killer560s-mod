@@ -22,7 +22,8 @@
      "Auto Blaze and the other short walks no longer stand still on a short step at high Speed (that step is taken crouched) and no longer run back and forth over a nearby standing spot.",
      "Menu search now finds the DVD settings while DVD is off.",
      "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short.",
-     "Auto Fairy Souls no longer stands still at high Speed on the walk to a soul that sits off its route or on a way back: the step a full key press would overshoot is taken crouched."
+     "Auto Fairy Souls no longer stands still at high Speed on the walk to a soul that sits off its route or on a way back: the step a full key press would overshoot is taken crouched.",
+     "The README now lists every feature card, and the Dungeon Map's theoretical wither door, reported room mark and etherwarp path follow the menu theme."
     ]
    }
   ]
@@ -523,7 +524,7 @@
      "Party Commands has a new !catfact reply that answers with a random fact about cats, on by default with the other info commands.",
      "Under the hood: the click, dig and aim plumbing now asks optional features through hooks instead of naming them, another step toward picking your own features; nothing changes in game.",
      "AP3: a node with the phase suffix inside a P3 section that has already begun no longer waits. A Blink Charge with a wait in the same block now stops you on the spot, fills its bank while you stand and keeps you there until the wait ends, then fires the whole shot. New Blink setting Charge Only On Charge Nodes (off by default).",
-     "Menu cleanup under the hood: Held Outline, Hide Armor and Armour Dye now load as their own modules; nothing changes in the game.",
+     "Menu cleanup under the hood: Held Outline, Hide Armor and Custom Items now load as their own modules; nothing changes in the game.",
      "Menu cleanup under the hood: Chat History, Peek Chat, Screenshot Copy, Click Translate, Chat Tabs, Chat Channel and Voice To Text now load as their own modules; nothing changes in the game.",
      "Menu search ignores spaces and dashes in names (auto pilot finds Autopilot) and finds features and settings you misspell by a letter or two, listed after exact matches.",
      "Auto Routes warps and Zero Ping Etherwarp Aimed Warps no longer risk an anticheat flag when a warp's aim turn repeats the turn before a recent click: the aim is moved a few hundredths of a degree before the use is sent and stays on its block. An Auto Routes warp also waits a tick for your own queued right click instead of going out before it.",

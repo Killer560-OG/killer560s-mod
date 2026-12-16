@@ -87,7 +87,7 @@ public final class LoadoutSwapper {
             return;
         }
         Screen screen = McCompat.screen(client);
-        finish("cancelled by the caller");
+        finish("canceled by the caller");
         if (LoadoutKeybindsFeature.isMenu(screen, menu)) {
             screen.onClose();
         }
