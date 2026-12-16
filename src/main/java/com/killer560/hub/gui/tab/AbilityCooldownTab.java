@@ -32,7 +32,6 @@ public class AbilityCooldownTab extends BaseTab {
         int half = Math.max(100, (contentWidth - gap) / 2);
         int colB = contentX + half + gap;
 
-        header(w, contentX, y, contentWidth, "Ability Cooldowns");
         w.add(onOffButton("Ability Cooldowns", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;

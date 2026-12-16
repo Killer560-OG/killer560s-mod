@@ -28,7 +28,6 @@ public class WitherDragonsTab extends BaseTab {
         int half = Math.max(100, (contentWidth - gap) / 2);
         int colB = contentX + half + gap;
 
-        header(w, contentX, y, contentWidth, "Wither Dragons");
         master(w, contentX, y, contentWidth, "Wither Dragons", cfg::isEnabled, cfg::setEnabled, cfg, requestRebuild);
 
         if (cfg.isEnabled() || isSearchScan()) {

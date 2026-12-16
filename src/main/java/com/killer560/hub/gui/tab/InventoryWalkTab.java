@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.invwalk.InventoryWalkConfig;
@@ -72,8 +71,6 @@ public class InventoryWalkTab extends BaseTab implements KeyCaptureTab {
         if (!cfg.isEnabled() && !isSearchScan()) {
             return w;
         }
-        w.add(SectionHeaders.row(contentX, y, contentWidth, "Inventory Walk", true));
-        y += 16;
         w.add(onOffButton("Jump", cfg::isJump, cfg::setJump, cfg::save, null, contentX, y, contentWidth, ROW));
         y += ROW + 4;
         w.add(onOffButton("Sprint", cfg::isSprint, cfg::setSprint, cfg::save, null, contentX, y, contentWidth, ROW));

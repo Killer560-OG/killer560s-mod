@@ -95,7 +95,6 @@ public class AutoRoutesTab extends BaseTab implements KeyCaptureTab {
 
         int right = Math.max(1, contentWidth - half - GAP);
 
-        header(w, contentX, y, contentWidth, "Auto Routes");
         toggle(w, contentX, y, contentWidth, "Auto Routes", cfg::isEnabledRaw, cfg::setEnabled, requestRebuild);
         if (!cfg.isEnabledRaw() && !isSearchScan()) {
             return w;

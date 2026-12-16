@@ -3,7 +3,6 @@ package com.killer560.hub.gui.tab;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.discordlink.DiscordLink;
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -31,8 +30,6 @@ public class DiscordLinkTab extends BaseTab {
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, NAME, false));
-        y += 16;
         if (isOnScreenBuild()) {
             Screen shown = McCompat.screen(Minecraft.getInstance());
             DiscordLink.watch(() -> {

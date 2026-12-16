@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.banreport.BanReportConfig;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -25,8 +24,6 @@ public class BanReportTab extends BaseTab {
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Ban Reports", false));
-        y += 16;
 
         BanReportConfig cfg = BanReportConfig.getInstance();
         widgets.add(SettingsButtonWidget.builder(switchText(cfg.isEnabled()), btn -> {

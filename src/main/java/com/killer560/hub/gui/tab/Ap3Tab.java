@@ -91,7 +91,6 @@ public class Ap3Tab extends BaseTab implements KeyCaptureTab {
         int[] y = {contentY};
         int half = (contentWidth - GAP) / 2;
 
-        header(w, contentX, y, contentWidth, "AP3");
         w.add(onOffButton("AP3", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;

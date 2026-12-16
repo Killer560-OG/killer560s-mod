@@ -39,9 +39,6 @@ public class GoldorTriggerbotTab extends BaseTab {
         int halfW = (contentWidth - GAP) / 2;
         int rightW = Math.max(1, contentWidth - halfW - GAP);
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Wither Boss Triggerbot", true));
-        y += 16;
-
         // Two features side by side, each with its own switch (masterToggles): the triggerbot and the Wither Aimbot.
         // The rate, click type and classes below serve both, so they show while either is on.
         widgets.add(onOffButton("Wither Boss Triggerbot", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,

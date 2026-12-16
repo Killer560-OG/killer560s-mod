@@ -4,7 +4,6 @@ import com.killer560.hub.autoupdate.AutoUpdateConfig;
 import com.killer560.hub.autoupdate.AutoUpdateFeature;
 import com.killer560.hub.autoupdate.AutoUpdater;
 import com.killer560.hub.autoupdate.BuildInfo;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -28,10 +27,6 @@ public class AutoUpdateTab extends BaseTab {
         int half = (contentWidth - gap) / 2;
         int rightW = Math.max(1, contentWidth - half - gap);
         int y = contentY;
-
-        // Home draws every section inline with no accordion header, so each one draws its own heading.
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Update", false));
-        y += 16;
 
         // Auto Update as a whole: first, so it is the card's switch; on by default. Off, the updater follows Channel.OFF
         // (AutoUpdateConfig#effectiveChannel) and the channel row is hidden.

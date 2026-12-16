@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.correctionalarm.CorrectionAlarmConfig;
@@ -34,10 +33,6 @@ public class CorrectionAlarmTab extends BaseTab {
         int half = (contentWidth - gap) / 2;
         int rightW = Math.max(1, contentWidth - half - gap);
         int y = contentY;
-
-        // Home draws every section inline with no accordion header, so each one draws its own heading.
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Correction Alarm", true));
-        y += 16;
 
         widgets.add(SettingsButtonWidget.builder(alarmText(), btn -> {
                     CorrectionAlarmConfig cfg = CorrectionAlarmConfig.getInstance();

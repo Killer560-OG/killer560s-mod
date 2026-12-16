@@ -27,7 +27,6 @@ public class TrailTab extends BaseTab {
         List<AbstractWidget> w = new ArrayList<>();
         TrailConfig cfg = TrailConfig.getInstance();
         int[] y = {contentY};
-        header(w, contentX, y, contentWidth, "Trail");
         w.add(onOffButton("Trail", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;

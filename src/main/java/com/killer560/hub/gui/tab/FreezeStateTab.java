@@ -2,7 +2,6 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.ap3.Ap3Commands.Action;
 import com.killer560.hub.ap3.Ap3Config;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.gui.ThemedSliderButton;
 import com.killer560.hub.util.KeyUtil;
@@ -78,8 +77,6 @@ public class FreezeStateTab extends BaseTab implements KeyCaptureTab {
         if (!cfg.isFreezeStateEnabled() && !isSearchScan()) {
             return w;
         }
-        w.add(SectionHeaders.row(contentX, y, contentWidth, "Freeze State", true));
-        y += 16;
         String[] help = {
                 "§7Freeze State key - freeze / resume. While frozen the camera is free and",
                 "§7/ap3 add uses where the camera looks, not your character's facing.",

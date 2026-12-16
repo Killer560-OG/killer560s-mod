@@ -77,9 +77,6 @@ public class PetWheelTab extends BaseTab implements KeyCaptureTab {
         var font = Minecraft.getInstance().font;
         int y = contentY;
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Pet Wheel", false));
-        y += 16;
-
         if (masterClosed(widgets, "Pet Wheel", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth)) {
             return widgets;

@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.autotrap.AutoTrap;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -43,8 +42,6 @@ public class AutoTrapTab extends BaseTab {
         int third = (contentWidth - 2 * GAP) / 3;
         int last = Math.max(1, contentWidth - 2 * third - 2 * GAP);
         int y = contentY + 6;
-        w.add(SectionHeaders.row(contentX, y, contentWidth, "Auto Trap", true));
-        y += 16;
         w.add(SettingsButtonWidget.builder(Component.literal("Auto Trap: " + (AutoTrap.isEnabledRaw() ? "§aON" : "§cOFF")),
                 btn -> {
                     AutoTrap.setEnabled(!AutoTrap.isEnabledRaw());

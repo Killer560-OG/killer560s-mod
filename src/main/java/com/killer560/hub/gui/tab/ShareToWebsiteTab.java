@@ -1,7 +1,6 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.gui.MenuStyle;
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.sharesite.ShareToWebsite;
 import com.killer560.hub.sharesite.ShareToWebsiteConfig;
 import net.minecraft.client.Minecraft;
@@ -28,8 +27,6 @@ public class ShareToWebsiteTab extends BaseTab {
     public List<AbstractWidget> buildWidgets(int contentX, int contentY, int contentWidth, Runnable requestRebuild) {
         List<AbstractWidget> widgets = new ArrayList<>();
         int y = contentY;
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, NAME, false));
-        y += 16;
         ShareToWebsiteConfig cfg = ShareToWebsiteConfig.getInstance();
         widgets.add(onOffButton(NAME, cfg::isEnabled, on -> { ShareToWebsite.setEnabled(on); ShareToWebsite.acknowledgeNotice(); }, () -> { }, requestRebuild,
                 contentX, y, contentWidth, 20));

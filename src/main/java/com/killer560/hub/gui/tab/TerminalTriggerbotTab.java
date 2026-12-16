@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.terminaltrigger.TerminalTriggerbotConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
 
@@ -30,9 +29,6 @@ public class TerminalTriggerbotTab extends BaseTab {
         int y = contentY;
         int halfW = (contentWidth - GAP) / 2;
         int rightW = Math.max(1, contentWidth - halfW - GAP);
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Terminal Triggerbot", true));
-        y += 16;
 
         if (masterClosed(widgets, "Terminal Triggerbot", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth)) {

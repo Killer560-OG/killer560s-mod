@@ -29,7 +29,6 @@ public class PositionTab extends BaseTab {
         int half = Math.max(100, (contentWidth - gap) / 2);
         int colB = contentX + half + gap;
 
-        header(w, contentX, y, contentWidth, "Advanced Position");
         w.add(SettingsButtonWidget.builder(onOff("Advanced Position", cfg.isEnabled()), btn -> {
                     // getInstance() each press: a profile apply replaces the instance, and this tab is not rebuilt for it.
                     PositionConfig live = PositionConfig.getInstance();

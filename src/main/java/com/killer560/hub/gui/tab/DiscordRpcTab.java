@@ -28,9 +28,6 @@ public class DiscordRpcTab extends BaseTab {
         int gap = 8;
         int halfW = (contentWidth - gap) / 2;
 
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Discord Rich Presence", false));
-        y += 16;
-
         widgets.add(onOffButton("Discord Rich Presence", cfg::isEnabled, cfg::setEnabled, () -> { cfg.save(); DiscordRpcFeature.onSettingsChanged(); }, requestRebuild, contentX, y, contentWidth, 20));
         y += 24;
 

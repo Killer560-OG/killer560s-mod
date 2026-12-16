@@ -31,7 +31,6 @@ public class HeldOutlineTab extends BaseTab {
         HeldOutlineConfig cfg = HeldOutlineConfig.getInstance();
         int[] y = {contentY};
 
-        header(w, contentX, y, contentWidth, "Held Item Outline");
         w.add(onOffButton("Held Item Outline", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;

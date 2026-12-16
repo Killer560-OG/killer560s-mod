@@ -54,7 +54,6 @@ public class RibbonTrailTab extends BaseTab {
             // A supporter's shared trail follows these settings (Share Trail); a no-op otherwise. Player Cosmetics does
             // this itself for the embedded copy.
             SupportersAutoShare.shareCurrent(null);
-            header(w, contentX, y, contentWidth, "Ribbon Trail");
         }
         w.add(onOffButton("Ribbon Trail", cfg::isEnabledRaw, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));

@@ -29,7 +29,6 @@ public class LagDisplayTab extends BaseTab {
         int half = Math.max(100, (contentWidth - gap) / 2);
         int colB = contentX + half + gap;
 
-        header(w, contentX, y, contentWidth, "Performance HUD");
         w.add(onOffButton("Performance HUD", cfg::isEnabled, cfg::setEnabled, cfg::save,
                 requestRebuild, contentX, y[0], contentWidth, 20));
         y[0] += 24;

@@ -1,6 +1,5 @@
 package com.killer560.hub.gui.tab;
 
-import com.killer560.hub.gui.SectionHeaders;
 import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.terminalaura.TerminalAuraConfig;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -32,9 +31,6 @@ public class TerminalAuraTab extends BaseTab {
         TerminalAuraConfig cfg = TerminalAuraConfig.getInstance();
         int y = contentY;
         int halfW = (contentWidth - GAP) / 2;
-
-        widgets.add(SectionHeaders.row(contentX, y, contentWidth, "Terminal Aura", true));
-        y += 16;
 
         if (masterClosed(widgets, "Terminal Aura", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth)) {
