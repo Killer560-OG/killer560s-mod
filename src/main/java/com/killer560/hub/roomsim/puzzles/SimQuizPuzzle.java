@@ -1056,7 +1056,7 @@ public final class SimQuizPuzzle {
         ORUO_ASKED.add(question);
         List<String> correctAnswers = ANSWERS.get(question);
         String correct = correctAnswers.get(ThreadLocalRandom.current().nextInt(correctAnswers.size()));
-        int slot = ThreadLocalRandom.current().nextInt(3);
+        int slot = testSlot >= 0 ? testSlot : ThreadLocalRandom.current().nextInt(3);
         String[] text = new String[3];
         text[slot] = correct;
         List<String> wrong = distractorPool(question, correctAnswers, new ArrayList<>(ANSWERS.keySet()));
@@ -1164,6 +1164,9 @@ public final class SimQuizPuzzle {
 
     /** {question, tick accepted, tick it opened} per answer that counted. */
     public static List<long[]> oruoAccepted() { return List.copyOf(ORUO_ACCEPTED); }
+
+    /** Test hook: the pillar (0-2) Oruo's next questions put the right answer on; -1 = random. */
+    public static volatile int testSlot = -1;
 
     /** Test hook, server thread: Oruo back to not started (as a wrong answer leaves him), with no fail reported. */
     public static void testRearm() {

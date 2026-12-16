@@ -43,7 +43,6 @@ public class StreamerModeTab extends BaseTab {
                     StreamerMode.setOption(SettingsButtonWidget.step(StreamerMode.option(), dir));
                     requestRebuild.run();
                 }).bounds(contentX, y, contentWidth, 18).build());
-        dependents(widgets, requestRebuild, "Streamer Mode", on, "*");
         return widgets;
     }
 }

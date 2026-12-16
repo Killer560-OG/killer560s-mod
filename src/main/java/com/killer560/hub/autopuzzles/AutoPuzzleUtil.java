@@ -566,12 +566,11 @@ public final class AutoPuzzleUtil {
     // ---- chest secrets
 
     /**
-     * The block reach the server enforces, squared: 4.5 to the block's box, past which the interaction is refused.
-     * One constant derived from {@link CheatUtilsConfig#MEASURED_MAX_REACH}.
+     * The farthest a puzzle click is sent from, squared, to the block's box: {@code TurnFirst.CLICK_REACH}, the limit the
+     * click's own turn uses. An auto that counted a block at the server's full 4.5 as in reach never moved closer and never clicked.
      */
     public static final double BLOCK_REACH_SQ =
-            com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH
-                    * com.killer560.hub.cheatutils.CheatUtilsConfig.MEASURED_MAX_REACH;
+            com.killer560.hub.util.TurnFirst.CLICK_REACH * com.killer560.hub.util.TurnFirst.CLICK_REACH;
 
     /**
      * Nearest CHEST/TRAPPED_CHEST within {@code rangeSq} of the player's eyes, or null. Self-contained, for autos that
