@@ -33,9 +33,21 @@ public final class AutoSprintFeature {
         return true;
     }
 
+    private static boolean restoring;
+
+    /** Puts back a sprint the server's echo of an older state dropped: not a start, so {@link #blocksSprintStart} lets it through. */
+    public static void restoreSprint(net.minecraft.client.player.LocalPlayer p, boolean sprint) {
+        restoring = true;
+        try {
+            p.setSprinting(sprint);
+        } finally {
+            restoring = false;
+        }
+    }
+
     /** @return whether a sprint START on the local player must be refused: a mover drives with the sprint key up. */
     public static boolean blocksSprintStart(boolean drivenSprintKey) {
-        if (drivenSprintKey || !modDriving()) {
+        if (restoring || drivenSprintKey || !modDriving()) {
             return false;
         }
         startsBlocked++;

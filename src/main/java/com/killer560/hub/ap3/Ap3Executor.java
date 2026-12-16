@@ -699,12 +699,31 @@ public final class Ap3Executor {
      */
     public static void clearEchoedSprint() {
         LocalPlayer p = Minecraft.getInstance().player;
-        if (p == null || !p.isSprinting() || p.isInWater() || isInputOverridden()) {
+        if (p == null || p.isInWater()) {
+            return;
+        }
+        if (isInputOverridden()) {
+            // the echo landed between a tick-exact plan's tick and aiStep: put back the sprint the plan started from
+            if (tickPlayedAt == tickCounter && !tickOff) {
+                repairSprint(p, tickFrom.sprint);
+            }
+            return;
+        }
+        if (!p.isSprinting()) {
             return;
         }
         AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (a != null && !a.hasModifier(SPRINT_MODIFIER)) {
             p.setSprinting(false);
+            echoSprintClears++;
+        }
+    }
+
+    /** The same echo inside a tick-exact align, which would lose the replica: flag and speed modifier back to {@code sprint}. */
+    private static void repairSprint(LocalPlayer p, boolean sprint) {
+        AttributeInstance a = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (a != null && (p.isSprinting() != sprint || a.hasModifier(SPRINT_MODIFIER) != sprint)) {
+            com.killer560.hub.autosprint.AutoSprintFeature.restoreSprint(p, sprint);
             echoSprintClears++;
         }
     }
@@ -3420,6 +3439,8 @@ public final class Ap3Executor {
     private static final Ap3TickAlign.S tickExpect = new Ap3TickAlign.S(), tickFrom = new Ap3TickAlign.S();
     /** The tick last played, for the hand-off line. */
     private static int playedFw, playedSt;
+    /** tickCounter when a plan's tick was last played. */
+    private static long tickPlayedAt = -1;
     private static boolean playedSh, playedSk;
     private static float playedYaw;
     private static final Ap3TickAlign.Plan tickPlan = new Ap3TickAlign.Plan();
@@ -3547,6 +3568,10 @@ public final class Ap3Executor {
             writeDiscrete(player, 0, 0, false, false, player.getYRot(), null, player.input.keyPresses.shift());
             return true;
         }
+        // Where the plan said, only the sprint state not: the server's echo of an older one (see clearEchoedSprint).
+        if (tickExpectValid && Math.abs(player.getX() - tickExpect.x) < 1.0e-7 && Math.abs(player.getZ() - tickExpect.z) < 1.0e-7) {
+            repairSprint(player, tickExpect.sprint);
+        }
         if (!tickCapture(player, tickState)) {
             return tickLost(node, "not walking on flat ground at his plain speed (" + tickWhy(player) + ")");
         }
@@ -3648,6 +3673,7 @@ public final class Ap3Executor {
         tickFrom.set(tickState);
         Ap3TickAlign.step(tickExpect, fw, st, shift, sprintKey, y);
         tickExpectValid = true;
+        tickPlayedAt = tickCounter;
         playedFw = fw;
         playedSt = st;
         playedSh = shift;

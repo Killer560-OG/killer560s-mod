@@ -251,10 +251,9 @@ public final class AutoClearFeature {
     /** Stand blocks of this room already checked for a way out (bounded: past the cap a block is not checked). */
     private static final Set<BlockPos> exitChecked = new HashSet<>();
     private static final int EXIT_CHECK_MAX = 256;
-    /** The one-room warp search's budget for a way out; running out of it counts as a way out (never a guess against). */
-    private static final long EXIT_SEARCH_MS = 25;
-    /** A search out of time below this many landings was starved, not large: it runs on (a loaded PC took 34 ms for a
-     *  63-block pocket and let him land in it). */
+    /** A pocket is far smaller than this many landings (the biggest seen: 63): a search that expanded them all without an
+     *  answer counts as a way out (never a guess against). Counted, not timed: a loaded PC took 34 ms for a 63-block pocket,
+     *  and a search back to an anchor in another room never answers, so a time budget held every first trip into a room. */
     private static final int EXIT_MIN_NODES = 256;
     /** For the testkit: the way-out thread waits this long before each search (a loaded PC), so a trip surely asks first. */
     private static volatile long exitDelayMs = 0;
@@ -298,10 +297,10 @@ public final class AutoClearFeature {
                     Thread.sleep(delay);
                 }
                 long t = System.nanoTime();
-                Boolean r = search.step(EXIT_SEARCH_MS * 1_000_000L);
-                while (r == null && search.expanded() < EXIT_MIN_NODES) {
-                    r = search.step(EXIT_SEARCH_MS * 1_000_000L);
-                }
+                Boolean r;
+                do {
+                    r = search.step(1_000_000L);
+                } while (r == null && search.expanded() < EXIT_MIN_NODES);
                 if (r == Boolean.FALSE) {
                     pocket = search.reached();
                 }
@@ -339,7 +338,7 @@ public final class AutoClearFeature {
         }
     }
 
-    /** Records {@code p}'s verdict; true once it has one (a search out of its 25 ms counts as a way out). */
+    /** Records {@code p}'s verdict; true once it has one (a search past its landings counts as a way out). */
     private static boolean exitStep(ExitProbe p) {
         if (!p.verdict.isDone()) {
             return false;
@@ -363,7 +362,7 @@ public final class AutoClearFeature {
                     more > 0 ? " (nor on the " + more + " block(s) its warps reach)" : "");
         } else {
             LOGGER.info("[AutoClear] way out of {} back to {}: {} ({})", p.stand.toShortString(), p.from.toShortString(),
-                    r == null ? "unknown (search out of time)" : "a warp chain back", ms);
+                    r == null ? "unknown (no pocket: " + EXIT_MIN_NODES + " landings searched)" : "a warp chain back", ms);
         }
         return true;
     }
@@ -412,7 +411,7 @@ public final class AutoClearFeature {
         for (java.util.Iterator<ExitProbe> it = exitProbes.iterator(); it.hasNext(); ) {
             ExitProbe p = it.next();
             if (p.stand.equals(stand)) {
-                if (exitStep(p)) {
+                if (exitStep(p) || p.askedTick == exitTick && awaitVerdict(p) && exitStep(p)) {
                     // Answered since the tick began: go now if it has a way out; a block with none is held this tick so
                     // the caller's next pass reads the verdict (returning false here sent a trip onto a proved trap).
                     it.remove();
@@ -423,6 +422,23 @@ public final class AutoClearFeature {
         }
         return false;
     }
+
+    /**
+     * A check asked this tick mostly answers in well under a millisecond: waiting that long lets the trip go this tick
+     * instead of the next (a tick lost on most trips after a kill). Bounded, so a loaded PC still waits a tick.
+     */
+    private static boolean awaitVerdict(ExitProbe p) {
+        try {
+            p.verdict.get(EXIT_SAME_TICK_WAIT_US, java.util.concurrent.TimeUnit.MICROSECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
+        return true;
+    }
+
+    private static final long EXIT_SAME_TICK_WAIT_US = 3000;
 
     /**
      * Asks the way out of the next few blocks of the room plan each tick, so a later trip onto one finds the answer
@@ -457,6 +473,29 @@ public final class AutoClearFeature {
         return noExitStands.size();
     }
 
+    /** The anchor, or a block this room's checks answered with a way out. */
+    private static boolean provedOut(BlockPos b) {
+        if (b.equals(exitAnchor)) {
+            return true;
+        }
+        if (!exitChecked.contains(b) || noExitStands.contains(b)) {
+            return false;
+        }
+        for (ExitProbe p : exitProbes) {
+            if (p.stand.equals(b)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static int exitViaFeet = 0;
+
+    /** For the testkit: way-out checks answered by a straight warp back to where he stands, this session. */
+    public static int exitViaFeet() {
+        return exitViaFeet;
+    }
+
     /**
      * Whether a trip onto {@code stand} would leave him where nothing leads back to the block he stands on now: no direct
      * etherwarp back, no walk back, and the one-room warp search runs out of landings before it finds a chain back
@@ -487,13 +526,22 @@ public final class AutoClearFeature {
             way = "a warp straight back";
         } else if (ShortWalk.walkExists(client.level, player, stand.above(), from.above())) {
             way = "a walk back";
+        } else {
+            // Back to where he stands, a block already given a way out: no search (one back to an anchor in another room
+            // takes ~10 ms and held the trip a tick).
+            BlockPos feet = BlockPos.containing(player.position()).below();
+            if (provedOut(feet) && TeleportUtils.getEtherwarpDirection(land.add(0, TeleportUtils.eyeHeight(true), 0), feet,
+                    ClearExecutor.hopRange() + 1.0) != null) {
+                way = "a warp straight back to " + feet.toShortString() + ", which has a way out";
+                exitViaFeet++;
+            }
         }
         if (way != null) {
             LOGGER.info("[AutoClear] way out of {} back to {}: {}", stand.toShortString(), from.toShortString(), way);
             return false;
         }
         // The warp chain search runs on the way-out thread; until it answers, a trip onto the block waits (exitPending), and
-        // noExitStands/the later calls carry the verdict (a search out of time counts as a way out).
+        // noExitStands/the later calls carry the verdict (a search past EXIT_MIN_NODES landings counts as a way out).
         long t = System.nanoTime();
         var chain = com.killer560.hub.livemap.autoclear.EtherwarpPathfinder.ChainProbe.start(land, from, ClearExecutor.pathConfig(),
                 ClearExecutor.hopRange());

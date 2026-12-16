@@ -152,7 +152,10 @@ public final class AhFlipper {
                 continue;
             }
             AhFlipPricing.Flip flip = AhFlipPricing.evaluate(l.uuid(), key, l.itemName(), l.startingBid(),
-                    AhMarketIndex.market(key), s, purse);
+                    l.icon().getCount(), AhMarketIndex.market(key), s, purse);
+            if (flip != null) {
+                flip = flip.withItemUuid(com.killer560.hub.itemprotect.ItemProtect.itemUuid(l.icon()));
+            }
             if (flip != null && com.killer560.hub.fliphub.FlipSpeed.on()) {
                 com.killer560.hub.fliphub.FlipSpeed.Verdict v = com.killer560.hub.fliphub.FlipSpeed.ah(key, flip.profit());
                 if (!v.ok() || v.struggled()) {

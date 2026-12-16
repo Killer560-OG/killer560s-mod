@@ -60,7 +60,7 @@ public final class AhMarketIndex {
             }
             String key = AhItemKey.of(l.icon(), l.itemName());
             if (!key.isEmpty()) {
-                rows.add(new AhFlipPricing.Row(key, l.uuid(), l.startingBid()));
+                rows.add(new AhFlipPricing.Row(key, l.uuid(), l.startingBid() / Math.max(1, l.icon().getCount())));
             }
         }
         markets = AhFlipPricing.index(rows);
@@ -105,7 +105,7 @@ public final class AhMarketIndex {
         return key == null ? null : markets.get(key);
     }
 
-    /** The lowest BIN of {@code key}, or -1. A plain id the index has not built yet falls back to the scan's own lowest. */
+    /** The lowest BIN of one {@code key}, or -1. A plain id the index has not built yet falls back to the scan's own lowest. */
     public static long lowestBin(String key) {
         AhFlipPricing.Market m = market(key);
         if (m != null && m.lowest() > 0) {

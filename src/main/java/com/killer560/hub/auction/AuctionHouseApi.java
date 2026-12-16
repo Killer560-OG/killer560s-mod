@@ -300,6 +300,7 @@ public final class AuctionHouseApi {
         ItemStack icon = ItemStack.EMPTY;
         String skyblockId = "";
         boolean decodedOk = false;
+        int count = 1;
         String ultimateName = null;
         int ultimateTier = 0;
         if (a.has("item_bytes") && a.get("item_bytes").isJsonPrimitive()) {
@@ -307,6 +308,7 @@ public final class AuctionHouseApi {
             if (!decoded.isEmpty() && !decoded.get(0).isEmpty()) {
                 ItemStack stack = decoded.get(0);
                 icon = stack;
+                count = Math.max(1, stack.getCount());
                 skyblockId = LegacyItems.skyblockId(stack);
                 decodedOk = true;
                 int[] tierOut = new int[1];
@@ -335,6 +337,9 @@ public final class AuctionHouseApi {
         if (icon.isEmpty()) {
             // A failed decode never drops the listing; it shows without icon/lore info until a later scan succeeds.
             icon = new ItemStack(Items.PAPER);
+        }
+        if (icon.getCount() != count) {
+            icon = icon.copyWithCount(count); // a catalog icon is shared and holds one: the listing's count prices it
         }
         int petLevel = parsePetLevel(itemName);
         return new AuctionListing(uuid, auctioneer, itemName, skyblockId, tier, category, startingBid, bin,

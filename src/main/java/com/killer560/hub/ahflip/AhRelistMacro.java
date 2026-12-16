@@ -119,6 +119,8 @@ public final class AhRelistMacro {
     private static final Map<String, String> TO_LIST = new LinkedHashMap<>();
     /** key -> listings still owed: two buys of one item are two listings. */
     private static final Map<String, Integer> OWED = new java.util.HashMap<>();
+    /** key -> Skyblock uuids of the copies to list ("" = one of unknown uuid, any copy goes): never his own of that key. */
+    private static final Map<String, java.util.Set<String>> COPIES = new java.util.HashMap<>();
     /** Plain name -> flip, of the flips the flipper announced: one bought by hand off its chat line is relisted too. */
     private static final Map<String, AhFlipPricing.Flip> OFFERED = java.util.Collections.synchronizedMap(
             new LinkedHashMap<>() {
@@ -166,6 +168,7 @@ public final class AhRelistMacro {
     private static String currentKey;
     private static String currentName = "";
     private static int currentCount;
+    private static String currentUuid;
     private static long currentPrice;
     private static int listedThisCycle;
     private static int claimedThisCycle;
@@ -206,8 +209,8 @@ public final class AhRelistMacro {
                 AhFlipPricing.Flip f = m.matches() ? OFFERED.get(m.group(1)) : null;
                 if (f != null) {
                     Minecraft.getInstance().execute(() -> {
-                        AhPriceCopier.remember(f.key(), f.sellAt());
-                        noteBought(f.key(), f.name());
+                        AhPriceCopier.remember(f.key(), f.sellEach());
+                        noteBought(f.key(), f.name(), f.itemUuid());
                         com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
                     });
                 }
@@ -220,12 +223,13 @@ public final class AhRelistMacro {
     }
 
     /** The buying macro bought {@code key}: claim it from View Bids and relist it (AhFlipMacro calls this). */
-    static void noteBought(String key, String name) {
+    static void noteBought(String key, String name, String itemUuid) {
         if (key == null || key.isEmpty()) {
             return;
         }
         TO_LIST.put(key, name == null ? key : name);
         OWED.merge(key, 1, Integer::sum);
+        noteCopy(key, itemUuid);
         claimHint = true;
         boughtUnclaimed = true;
     }
@@ -233,6 +237,20 @@ public final class AhRelistMacro {
     /** A flip the flipper announced (AhFlipper calls this). */
     static void noteOffered(AhFlipPricing.Flip flip) {
         OFFERED.put(flip.name(), flip);
+    }
+
+    private static void noteCopy(String key, String itemUuid) {
+        COPIES.computeIfAbsent(key, k -> new java.util.HashSet<>()).add(itemUuid == null || itemUuid.isBlank() ? "" : itemUuid);
+    }
+
+    /** True when {@code s} (of {@code key}) is a copy to list: its uuid is one recorded for the key, or none is known. */
+    private static boolean isCopyToList(ItemStack s, String key) {
+        if (!TO_LIST.containsKey(key)) {
+            return false;
+        }
+        java.util.Set<String> want = COPIES.get(key);
+        String u = com.killer560.hub.itemprotect.ItemProtect.itemUuid(s);
+        return want == null || want.contains("") || u == null || u.isBlank() || want.contains(u);
     }
 
     private static int owed() {
@@ -573,6 +591,7 @@ public final class AhRelistMacro {
                         com.killer560.hub.fliphub.FlipSpeed.struggled(com.killer560.hub.fliphub.FlipHub.Side.AH, key);
                     }
                     expiredHere.merge(key, 1, Integer::sum);
+                    noteCopy(key, com.killer560.hub.itemprotect.ItemProtect.itemUuid(s));
                     AhPriceCopier.forget(key);
                     LOGGER.info("[AhRelist] expired listing {} ({}) will be relisted at the lowest BIN", name, key);
                 }
@@ -735,13 +754,14 @@ public final class AhRelistMacro {
             }
             String name = BazaarFlipMenus.nameOf(s);
             String key = AhItemKey.of(s, name);
-            if (!TO_LIST.containsKey(key)) {
+            if (!isCopyToList(s, key)) {
                 continue;
             }
             long price = AhPriceCopier.relistPrice(key, s.getCount(), cfg);
             if (price <= 0 || price < cfg.getMinSellPrice()) {
                 TO_LIST.remove(key);
                 OWED.remove(key);
+                COPIES.remove(key);
                 LOGGER.info("[AhRelist] not relisting {} ({}): price {}{}", name, key, price,
                         price <= 0 ? " unknown" : " is under Min Sell Price");
                 ModChat.log(CHAT, ModChat.dim("Not relisting " + name + ": "
@@ -751,6 +771,7 @@ public final class AhRelistMacro {
             currentKey = key;
             currentName = name;
             currentCount = s.getCount();
+            currentUuid = com.killer560.hub.itemprotect.ItemProtect.itemUuid(s);
             currentPrice = price;
             signTyped = false;
             durationTyped = false;
@@ -760,6 +781,7 @@ public final class AhRelistMacro {
         // Nothing (left) to list in the inventory.
         TO_LIST.keySet().removeIf(k -> !inMenuInventory(c, k));
         OWED.keySet().retainAll(TO_LIST.keySet());
+        COPIES.keySet().retainAll(TO_LIST.keySet());
         finish(client, now);
     }
 
@@ -776,7 +798,7 @@ public final class AhRelistMacro {
         for (Slot slot : BazaarFlipMenus.playerSlots(c.getMenu())) {
             ItemStack s = slot.getItem();
             if (!s.isEmpty() && !com.killer560.hub.itemprotect.ItemProtect.isProtectedItem(s)
-                    && key.equals(AhItemKey.of(s, BazaarFlipMenus.nameOf(s)))) {
+                    && key.equals(AhItemKey.of(s, BazaarFlipMenus.nameOf(s))) && isCopyToList(s, key)) {
                 return true;
             }
         }
@@ -896,9 +918,14 @@ public final class AhRelistMacro {
         awaitStarted = false;
         listedThisCycle++;
         listedTotal++;
+        java.util.Set<String> copies = COPIES.get(currentKey);
+        if (copies != null && currentUuid != null) {
+            copies.remove(currentUuid);
+        }
         if (OWED.merge(currentKey, -1, Integer::sum) <= 0) {
             OWED.remove(currentKey);
             TO_LIST.remove(currentKey);
+            COPIES.remove(currentKey);
             // Only after the last copy: a second buy of one flip is listed at the same price, not under the first.
             AhPriceCopier.remember(currentKey, Math.max(1, currentPrice / Math.max(1, currentCount)));
         }
@@ -1078,7 +1105,12 @@ public final class AhRelistMacro {
 
     /** Testkit: an item to relist, as if the macro had bought it. */
     public static void noteBoughtForTest(String key, String name) {
-        noteBought(key, name);
+        noteBought(key, name, null);
+    }
+
+    /** Testkit: as {@link #noteBoughtForTest(String, String)}, of the copy with Skyblock uuid {@code itemUuid}. */
+    public static void noteBoughtCopyForTest(String key, String name, String itemUuid) {
+        noteBought(key, name, itemUuid);
     }
 
     /** Testkit: the timed look at Your Bids is due in {@code inMs} (resetForTest switches it off). */
@@ -1089,13 +1121,14 @@ public final class AhRelistMacro {
 
     /** Testkit: a flip the flipper announced. */
     public static void offeredForTest(String key, String name, long sellAt) {
-        noteOffered(new AhFlipPricing.Flip(java.util.UUID.randomUUID(), key, name, 1, sellAt, sellAt, sellAt, 1, 1));
+        noteOffered(new AhFlipPricing.Flip(java.util.UUID.randomUUID(), key, name, 1, sellAt, sellAt, sellAt, 1, 1, 1, null));
     }
 
     public static void resetForTest() {
         OFFERED.clear();
         TO_LIST.clear();
         OWED.clear();
+        COPIES.clear();
         timedCheckOff = true;
         nextBidsCheckAtMs = Long.MAX_VALUE;
         boughtUnclaimed = false;

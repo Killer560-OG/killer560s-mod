@@ -261,8 +261,8 @@ public final class AhFlipMacro {
             buys++;
             failsInARow = 0;
             AhFlipPricing.Flip f = current.flip();
-            AhPriceCopier.remember(f.key(), f.sellAt());
-            AhRelistMacro.noteBought(f.key(), f.name());
+            AhPriceCopier.remember(f.key(), f.sellEach());
+            AhRelistMacro.noteBought(f.key(), f.name(), f.itemUuid());
             com.killer560.hub.fliphub.FlipHub.ahBought(paid);
             com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
             int max = cfg.getMacroMaxBuys();

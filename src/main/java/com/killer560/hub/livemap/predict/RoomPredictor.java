@@ -95,7 +95,7 @@ public final class RoomPredictor {
     private static final int[] EVIDENCE = new int[TILES * TILES];
 
     private static final Map<String, Integer> BLOCK_IDS = new HashMap<>();
-    private static final List<String> BLOCK_NAMES = new ArrayList<>();
+    private static final List<String> BLOCK_NAMES = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** {@link #blockId} of a block's registry name, by the block itself (one entry per block type). */
     private static final it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<net.minecraft.world.level.block.Block> BLOCK_OF =
             new it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap<>();
@@ -1221,7 +1221,7 @@ public final class RoomPredictor {
         return out;
     }
 
-    private static int blockId(String state) {
+    private static synchronized int blockId(String state) {
         String id = state;
         int bracket = id.indexOf('[');
         if (bracket >= 0) {

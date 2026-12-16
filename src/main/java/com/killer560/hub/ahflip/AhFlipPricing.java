@@ -46,9 +46,18 @@ public final class AhFlipPricing {
         }
     }
 
-    /** One flip found. */
+    /** One flip found: {@code price} and {@code sellAt} are for the whole listing of {@code count}. {@code itemUuid} is
+     *  the item's own Skyblock uuid (null if unknown): Auto Relist lists that copy, never his own of the same key. */
     public record Flip(java.util.UUID uuid, String key, String name, long price, long sellAt, long net, long profit,
-                       double percent, int listings) {
+                       double percent, int listings, int count, String itemUuid) {
+        /** The relist price of one. */
+        public long sellEach() {
+            return Math.max(1, sellAt / Math.max(1, count));
+        }
+
+        public Flip withItemUuid(String item) {
+            return new Flip(uuid, key, name, price, sellAt, net, profit, percent, listings, count, item);
+        }
     }
 
     /** The BIN listing fee rate at {@code price}. */
@@ -79,11 +88,11 @@ public final class AhFlipPricing {
     }
 
     /**
-     * Judges one new BIN. Null when it is not a flip under {@code s}: no market for its key, too few other listings, a sale
+     * Judges one new BIN of {@code count} items for {@code price} against the per-item market. Null when it is not a flip under {@code s}: no market for its key, too few other listings, a sale
      * under Min Sell Price, a price over Max Buy Price or the purse, or a profit under Min Profit or Min Profit %.
      */
-    public static Flip evaluate(java.util.UUID uuid, String key, String name, long price, Market market, Settings s,
-                                long purse) {
+    public static Flip evaluate(java.util.UUID uuid, String key, String name, long price, int count, Market market,
+                                Settings s, long purse) {
         if (key == null || key.isEmpty() || market == null || price <= 0 || s.maxBuyPrice() > 0 && price > s.maxBuyPrice() || purse > 0 && price > purse) {
             return null;
         }
@@ -92,7 +101,8 @@ public final class AhFlipPricing {
         if (lowestOther <= 0 || others < Math.max(1, s.minListings())) {
             return null;
         }
-        long sellAt = relistPrice(lowestOther, s.undercutTenths());
+        int n = Math.max(1, count);
+        long sellAt = relistPrice(lowestOther, s.undercutTenths()) * n;
         if (sellAt < s.minSellPrice()) {
             return null;
         }
@@ -102,10 +112,10 @@ public final class AhFlipPricing {
         if (profit < Math.max(1, s.minProfit()) || percent < s.minProfitPercent()) {
             return null;
         }
-        return new Flip(uuid, key, name, price, sellAt, net, profit, percent, others);
+        return new Flip(uuid, key, name, price, sellAt, net, profit, percent, others, n, null);
     }
 
-    /** Builds the per-key market from (key, uuid, price) BIN rows. */
+    /** Builds the per-key market from (key, uuid, price of one) BIN rows. */
     public static Map<String, Market> index(Iterable<Row> rows) {
         Map<String, long[]> acc = new java.util.HashMap<>();
         Map<String, java.util.UUID> lowestUuid = new java.util.HashMap<>();
@@ -131,7 +141,7 @@ public final class AhFlipPricing {
         return out;
     }
 
-    /** One BIN of a scan, for {@link #index}. */
+    /** One BIN of a scan, for {@link #index}: {@code price} is of one item (a stack's price over its count). */
     public record Row(String key, java.util.UUID uuid, long price) {
     }
 }
