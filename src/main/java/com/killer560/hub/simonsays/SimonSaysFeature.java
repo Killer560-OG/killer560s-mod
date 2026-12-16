@@ -187,6 +187,8 @@ public final class SimonSaysFeature {
     private static long finishLagMs() {
         Long learned = learnedFinishLagMs.get(serverKey());
         if (learned != null) return learned;
+        // The sim's device completes 6 ticks after the last press.
+        if (Minecraft.getInstance().hasSingleplayerServer()) return 350L;
         // Before the first learned one: the round trip plus half a server tick.
         int ping = com.killer560.hub.util.PingTracker.bestMs();
         return ping < 0 ? 100L : ping + 25L;
@@ -298,6 +300,11 @@ public final class SimonSaysFeature {
     private static long rotateClickFiredAtMs = 0L;
     // Start-button burst spacing is wall-clock exact: after a fire with burst left, the frame side keeps aiming and fires on the first frame at or past fire + Delay x 50 ms. 0 = no hold.
     private static long rotateFireNotBeforeMs = 0L;
+    // The camera is already turning to the round's next button while the last click awaits its confirmation; nothing fires until tickRotateClick takes the target.
+    private static boolean rotatePreAim = false;
+    // Target mode clicks booked this attempt, and how many of them had no time to spare.
+    private static int attemptPlannedClicks = 0;
+    private static int attemptFlatOutClicks = 0;
     // Each grid button's box from when it last existed: between rounds all 16 buttons are air, and idle's look at the remembered button must not use the full-block center (about 5 degrees of pitch off). See aimBoxFor.
     private static final Map<BlockPos, AABB> lastSeenGridButtonBoxes = new HashMap<>();
     // Persists across a fire (unlike rotateInProgressTarget), so tickRotateClick can tell repeat-clicking the same button (the start-button burst) from a new target.
@@ -676,6 +683,8 @@ public final class SimonSaysFeature {
         tickAutoStart(client, cfg);
         tickAutoSolveAndTriggerBot(client, cfg);
         fireReadyRotateClick(client);
+        // A click fired just now is booked in its own tick, so the next one is planned (and aimed) a tick sooner.
+        consumeFiredRotateClick(cfg);
     }
 
     private static void tickAnnounceKeybind(Minecraft client, SimonSaysConfig cfg) {
@@ -1151,7 +1160,11 @@ public final class SimonSaysFeature {
         boolean fromS1 = anchoredOnS1;
         long blocked = autoSolveBlockedMsThisAttempt;
         String transitions = attemptTransitionsLog.length() == 0 ? "none" : attemptTransitionsLog.toString();
-        pendingDone = endMs -> sendDoneMessage(endMs, startedAt, anchor, fromS1, blocked, transitions);
+        // Every planned click went as soon as it could: a time over the target was the fastest possible, not a miss.
+        int flatOutTargetMs = attemptPlannedClicks > 0 && attemptFlatOutClicks == attemptPlannedClicks
+                ? SimonSaysConfig.getInstance().getClickTimerTargetMs() : 0;
+        attemptPlannedClicks = 0;
+        pendingDone = endMs -> sendDoneMessage(endMs, startedAt, anchor, fromS1, blocked, transitions, flatOutTargetMs);
         pendingDoneAtMs = completedAtMs;
         pendingDoneClickAtMs = lastAutoClickAtMs >= startedAt && startedAt > 0 ? lastAutoClickAtMs : 0L;
         // The line can be handled just before the press edge is.
@@ -1162,13 +1175,17 @@ public final class SimonSaysFeature {
     }
 
     private static void sendDoneMessage(long endMs, long startedAt, long anchor, boolean fromS1, long blockedMs,
-                                        String transitions) {
+                                        String transitions, int flatOutTargetMs) {
         long deviceTookMs = startedAt > 0 ? endMs - startedAt : 0;
         // -1 if neither S1's start nor a start click was seen (entered range mid-device).
         long fromStartMs = anchor > 0 && anchor <= endMs ? endMs - anchor : -1L;
         LOGGER.info("[SimonSays] Whole device completed in {} ms from {}, {} ms from first grid click ({} ms of that was real reveal/transition delay; transitions {}; {} rounds).",
                 fromStartMs, fromS1 ? "S1 start" : "first start-button click", deviceTookMs, blockedMs, transitions,
                 TerminalLayouts.simonRounds());
+        boolean outOfReach = flatOutTargetMs > 0 && fromStartMs - flatOutTargetMs > 150;
+        if (outOfReach) {
+            LOGGER.info("[SimonSays] Timer Target {} ms was out of reach: every click went as soon as the device allowed.", flatOutTargetMs);
+        }
         // Client-side only. The reveal delay is shown only when Auto Solve's Target/Variance mode measured one.
         if (!(com.killer560.hub.modules.Modules.installed("splittimers")
                 && com.killer560.hub.splittimers.TerminalTimersConfig.getInstance().isSimonSaysTime())) {
@@ -1182,6 +1199,12 @@ public final class SimonSaysFeature {
                     com.killer560.hub.util.ModChat.dim(" from first grid click, "),
                     com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", blockedMs / 1000.0)),
                     com.killer560.hub.util.ModChat.dim(" reveal delay)"));
+            if (outOfReach) {
+                com.killer560.hub.util.ModChat.send("Simon Says",
+                        com.killer560.hub.util.ModChat.text("Timer Target "),
+                        com.killer560.hub.util.ModChat.value(String.format(Locale.US, "%.2fs", flatOutTargetMs / 1000.0)),
+                        com.killer560.hub.util.ModChat.dim(" was out of reach: every click went as soon as the device allowed, so this is the fastest it gets here."));
+            }
         } else if (blockedMs > 0) {
             com.killer560.hub.util.ModChat.send("Simon Says",
                     com.killer560.hub.util.ModChat.text("Whole device solved in "),
@@ -1650,6 +1673,8 @@ public final class SimonSaysFeature {
             // The target is the whole SS time, which ends at the completion line: the last click goes that lag earlier.
             autoSolveDeadlineMs = anchorMs + cfg.getClickTimerTargetMs() + jitter - finishLagMs();
             autoSolveArmed = true;
+            attemptPlannedClicks = 0;
+            attemptFlatOutClicks = 0;
         } else if (lastScheduledDelayMs > 0 && clickedIndex > 0) {
             // Approach overhead is sampled only between clicks of the same round: the gap before a round's first click is its reveal, reserved separately.
             long observedOverheadMs = Math.max(0L, sincePreviousMs - lastScheduledDelayMs);
@@ -1690,6 +1715,15 @@ public final class SimonSaysFeature {
         }
         autoSolveNextClickAtMs = clickedAtMs + Math.max(50, delayMs);
         lastScheduledDelayMs = autoSolveNextClickAtMs - clickedAtMs;
+        attemptPlannedClicks++;
+        if (delayMs <= 50) {
+            attemptFlatOutClicks++;
+            // No time to spare: the camera starts for this round's next button now, not after this click's confirmation.
+            if (followingButton != null && rotateActive(cfg) && !autoStartRunning && rotateInProgressTarget == null) {
+                beginRotateApproach(followingButton, null);
+                rotatePreAim = true;
+            }
+        }
     }
 
     /** No Rotate mode's instant click - booked by the caller via bookAutoSolveClick in the same tick.
@@ -1701,6 +1735,7 @@ public final class SimonSaysFeature {
      *  ({@link #rotateClickFiredFor}). Grid clicks are booked by {@link #consumeFiredRotateClick} instead. */
     private static boolean tickRotateClick(Minecraft client, BlockPos buttonPos, BlockPos nextHint) {
         if (client.player == null) return false;
+        rotatePreAim = false;
         // Exact-position match only: grid clicks are booked in consumeFiredRotateClick, so only the start button, whose position never changes, is consumed here.
         if (buttonPos.equals(rotateClickFiredFor)) {
             rotateClickFiredFor = null;
@@ -2073,7 +2108,7 @@ public final class SimonSaysFeature {
                 && Math.abs(rotateOvershootYawRemaining) < 0.3f && Math.abs(rotateOvershootPitchRemaining) < 0.3f;
         // rotateClickFiredFor must be consumed first so two fires can never collapse into one booked click,
         // and a held Auto Start click waits for its exact spacing time (see rotateFireNotBeforeMs).
-        boolean fireAllowed = rotateClickFiredFor == null && System.currentTimeMillis() >= rotateFireNotBeforeMs;
+        boolean fireAllowed = rotateClickFiredFor == null && !rotatePreAim && System.currentTimeMillis() >= rotateFireNotBeforeMs;
         if (momentumOn) {
             // Momentum: ready once the crosshair is on the button face (inner part, fresh pick along the rotation just
             // set), without waiting for the turn to settle. fireReadyRotateClick checks the same again at the tick.

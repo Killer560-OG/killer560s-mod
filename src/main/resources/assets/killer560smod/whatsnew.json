@@ -54,7 +54,8 @@
      "Quiz Solver answers now update on their own after game updates, and the Fairy Soul answers are current.",
      "Settings panels no longer repeat their own name as a section header right under the title: fixed on Rag Axe and 26 more cards",
      "The AP3 and Auto Routes node editors no longer have Save or Cancel buttons: what you type applies and saves by itself, switches save as you click them, and Done closes the editor.",
-     "Streamer Mode shows its Option row again while off, so the option can be picked. Auto Quiz and the other auto puzzles now step closer when a block is at the very edge of reach instead of standing there without clicking (Auto Quiz never pressed a middle answer from the room's doorway)."
+     "Streamer Mode shows its Option row again while off, so the option can be picked. Auto Quiz and the other auto puzzles now step closer when a block is at the very edge of reach instead of standing there without clicking (Auto Quiz never pressed a middle answer from the room's doorway).",
+     "Auto Simon Says in the Dungeon Sim: the first timed run now lands on the Timer Target too, and when the target is under what the device's reveals allow, Rotate turns to the next button the moment it clicks and the solved message says the target was out of reach."
     ]
    }
   ]
