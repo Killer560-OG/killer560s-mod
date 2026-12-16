@@ -105,7 +105,11 @@ public final class DungeonRun {
         if (liveLevel != null && level != liveLevel && !canResume()) {
             drop("it did not come back in time");
         }
-        if (level == null || DungeonState.isRoomSim() || DungeonState.isSimOverrideActive() || !DungeonState.isInDungeon()) {
+        boolean sim = DungeonState.isRoomSim() || DungeonState.isSimOverrideActive();
+        if (sim && level != null && liveLevel != null && level != liveLevel) {
+            drop("now in the sim"); // a run left for the sim must not keep its state in the sim's features
+        }
+        if (level == null || sim || !DungeonState.isInDungeon()) {
             return;
         }
         String text = DungeonState.readSidebarText();

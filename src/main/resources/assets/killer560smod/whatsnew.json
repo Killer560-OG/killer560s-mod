@@ -46,7 +46,8 @@
      "Auto i4 has a new Auto Stun Goldor option (off by default): a full-power Last Breath shot from the i4 plate that reaches Goldor as he spawns, with a release offset slider. Auto i4 no longer draws an experimental anticheat flag from its own bow release.",
      "Profile Viewer SkyBlockPV styles: the Museum page now follows the original layout, with a tab for each museum category and the special items, a search box and Filter button, and one grid showing each item and armor set as donated, covered by a donated upgrade, or missing.",
      "Menu: a color, style, amount or text row now stays hidden until the switch it belongs to is on, on every tab; the menu search still finds hidden rows",
-     "Auto Trap: in New Trap the bundled route now leaves by the room's door right after the chest and the drop, instead of running back through the trap toward its start node."
+     "Auto Trap: in New Trap the bundled route now leaves by the room's door right after the chest and the drop, instead of running back through the trap toward its start node.",
+     "Auto Align no longer stops as in a hazard over a lava block under your feet. Auto Routes no longer replans a trap walk it already has in the first trap room of a session. A dungeon run left for the sim no longer keeps sim features waiting for the run to start."
     ]
    }
   ]

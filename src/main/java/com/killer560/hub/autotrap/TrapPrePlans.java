@@ -80,6 +80,11 @@ public final class TrapPrePlans {
         t.start();
     }
 
+    /** The table has been read; until then {@link #covers} cannot say no. */
+    public static boolean loaded() {
+        return pairs != null;
+    }
+
     /** Skyblock speed as the walk model reads it: MOVEMENT_SPEED without the sprint modifier, x1000. */
     public static int speedOf(LocalPlayer player) {
         double attr = player.getAttributeValue(Attributes.MOVEMENT_SPEED);

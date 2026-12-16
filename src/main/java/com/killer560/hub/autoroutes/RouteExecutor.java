@@ -4034,7 +4034,8 @@ public final class RouteExecutor {
             return;
         }
         com.killer560.hub.autotrap.TrapPrePlans.warm();
-        if (TrapWalk.prePlanning()) {
+        // Before the table is read every bundled pair looks uncovered and would be planned over.
+        if (!com.killer560.hub.autotrap.TrapPrePlans.loaded() || TrapWalk.prePlanning()) {
             return;
         }
         Route r = RouteStore.getInstance().forRoom(f.roomName());

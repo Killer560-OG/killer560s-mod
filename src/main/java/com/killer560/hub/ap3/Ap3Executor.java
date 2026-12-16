@@ -3027,7 +3027,8 @@ public final class Ap3Executor {
             for (int bz = z0; bz <= z1; bz++) {
                 for (int by = y0; by <= y1; by++) {
                     net.minecraft.world.level.block.state.BlockState st = level.getBlockState(bp.set(bx, by, bz));
-                    if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                    if ((st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)
+                            && box.minY < by + st.getFluidState().getHeight(level, bp))
                             || st.is(net.minecraft.world.level.block.Blocks.FIRE)
                             || st.is(net.minecraft.world.level.block.Blocks.SOUL_FIRE)
                             || st.is(net.minecraft.world.level.block.Blocks.CACTUS)
