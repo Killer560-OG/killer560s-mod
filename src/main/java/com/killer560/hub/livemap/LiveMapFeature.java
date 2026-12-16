@@ -1559,6 +1559,9 @@ public final class LiveMapFeature {
             entries[i].name = p[0];
             entries[i].shape = p[1];
             entries[i].type = p[2];
+            if (p.length > 3) {
+                entries[i].secrets = Integer.parseInt(p[3]);
+            }
         }
         for (int gz = 0; gz < rows.length; gz++) {
             for (int gx = 0; gx < rows[gz].length(); gx++) {
@@ -1571,6 +1574,10 @@ public final class LiveMapFeature {
                     grid[idx] = Tile.ROOM;
                 } else if (ch == 'D') {
                     grid[idx] = Tile.DOOR_NORMAL;
+                } else if (ch == 'B') {
+                    grid[idx] = Tile.DOOR_BLOOD;
+                } else if (ch == 'E') {
+                    grid[idx] = Tile.DOOR_ENTRANCE;
                 } else if (ch == '#' || ch == 'x') {
                     seenEmpty[idx] = true;
                 }

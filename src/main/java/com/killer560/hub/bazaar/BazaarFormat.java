@@ -157,14 +157,14 @@ final class BazaarFormat {
     }
 
     static String standingText(BazaarOrderParser.Order o, BazaarProduct live) {
+        if (o.full()) {
+            return o.claimable() ? "Filled - claim" : "Filled";
+        }
         if (o.expired()) {
             return "Expired";
         }
         if (o.claimable()) {
-            return o.full() ? "Filled - claim" : "Claimable";
-        }
-        if (o.full()) {
-            return "Filled";
+            return "Claimable";
         }
         return switch (BazaarOrders.standing(o, live)) {
             case TOP -> "Top order";
@@ -176,10 +176,13 @@ final class BazaarFormat {
     }
 
     static int statusColor(BazaarTheme t, BazaarOrderParser.Order o, BazaarProduct live) {
+        if (o.full()) {
+            return t.green();
+        }
         if (o.expired()) {
             return t.red();
         }
-        if (o.claimable() || o.full()) {
+        if (o.claimable()) {
             return t.green();
         }
         return switch (BazaarOrders.standing(o, live)) {

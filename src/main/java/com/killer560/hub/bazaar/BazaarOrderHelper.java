@@ -92,7 +92,7 @@ public final class BazaarOrderHelper {
             return 0;
         }
         return switch (classify(o)) {
-            case FILLED -> cfg.isHighlightFilled() ? cfg.drawnFilledColor() : 0;
+            case FILLED -> cfg.isHighlightFilled() ? cfg.getFilledColor() : 0;
             case OUTBID -> cfg.isHighlightOutbid() ? cfg.getOutbidColor() : 0;
             case EXPIRED -> cfg.isHighlightExpired() ? cfg.getExpiredColor() : 0;
             case NONE -> 0;
@@ -142,7 +142,7 @@ public final class BazaarOrderHelper {
             }
             return 0;
         });
-        return state == 1 ? cfg.drawnFilledColor() : state == 2 ? cfg.getExpiredColor() : 0;
+        return state == 1 ? cfg.getFilledColor() : state == 2 ? cfg.getExpiredColor() : 0;
     }
 
     private static BazaarOrderParser.Order orderIn(AbstractContainerScreen<?> screen, Slot slot) {

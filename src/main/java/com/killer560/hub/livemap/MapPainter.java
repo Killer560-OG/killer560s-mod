@@ -442,6 +442,10 @@ public final class MapPainter {
      * ({@code MapRenderer.renderRooms}); Darken Unexplored darkens further from there, 0 by default.
      */
     static int unexploredFill(int argb, LiveMapConfig cfg) {
+        if (cfg.noammStyle() && cfg.getDarkenUnopened() == 0f) {
+            // That style's unexplored room is exactly half its color; a Darken Unexplored he set replaces the half.
+            return (argb & 0xFF000000) | ((argb >> 1) & 0x7F7F7F);
+        }
         if (cfg.isFunnyMap()) {
             // On Funny Map an unopened room keeps its own color (the map item hands over only when the run starts); only Darken Unexplored darkens it.
             return multiply(argb, 1f - cfg.getDarkenUnopened());
@@ -892,7 +896,8 @@ public final class MapPainter {
                 continue;
             }
             int prio = typePriority(roomType(group));
-            if (prio < best) {
+            // NoammAddons style: between two rooms of one kind the door is drawn as the unexplored one's.
+            if (prio < best || (prio == best && cfg.noammStyle() && unexplored(group))) {
                 best = prio;
                 int door = cfg.palette()[MapThemes.NORMAL_DOOR];
                 color = door == MapThemes.FOLLOW || prio != typePriority("NORMAL") ? roomColor(group, cfg)
@@ -1385,7 +1390,7 @@ public final class MapPainter {
             float[] box = drawnLabelBox(group);
             // A scanned room never entered (Funny Map) is named in a dimmer gray than one entered but not cleared.
             int textColor = markState(group) == DungeonMapScanner.STATE_UNOPENED && visibleState(group) != DungeonMapScanner.STATE_UNOPENED
-                    ? NEVER_ENTERED_TEXT : stateColor(visibleState(group));
+                    && !LiveMapConfig.getInstance().noammStyle() ? NEVER_ENTERED_TEXT : stateColor(visibleState(group));
             LABEL_CACHE.add(new Label(lines.toArray(new String[0]), maxWidth,
                     textColor, box[2], box[3], box[0], box[1],
                     roomColor(group, LiveMapConfig.getInstance())));
@@ -1662,7 +1667,11 @@ public final class MapPainter {
 
         net.minecraft.world.entity.player.PlayerSkin skin =
                 (mp.self() ? cfg.isPlayerHeads() : cfg.teammateHeads()) ? MapHeads.skinFor(mp) : null;
-        if (skin != null) {
+        if (mp.self() && cfg.noammStyle()) {
+            float pointer = Math.max(5f, SELF_POINTER_UNITS * cfg.getIconScale() * markerScale);
+            size = Math.round(pointer);
+            drawSelfPointer(graphics, x, y, pointer, yaw);
+        } else if (skin != null) {
             // The head is 12 map pixels with a 1px black frame (MapRenderer.drawPlayerHead), half again the arrow's 8, so the face tells who it is.
             size = Math.max(5, Math.round(HEAD_UNITS * cfg.getIconScale() * markerScale));
             // A teammate's head gets a translucent ring in his class color outside its black edge.
@@ -1713,10 +1722,37 @@ public final class MapPainter {
         }
     }
 
+    /** The NoammAddons style's own marker: the vanilla map's green pointer, this many map units square at Player Marker Size 1. */
+    static final float SELF_POINTER_UNITS = 9.5f;
+    private static final net.minecraft.resources.Identifier SELF_POINTER =
+            net.minecraft.resources.Identifier.withDefaultNamespace("textures/map/decorations/frame.png");
+    /** Test hook: the size the pointer was last drawn at, 0 for never. */
+    private static volatile float lastSelfPointer = 0;
+
+    public static float lastSelfPointer() {
+        return lastSelfPointer;
+    }
+
+    /** The 8x8 pointer texture, {@code size} units square, centered on {@code (x, y)} with its tip where he faces. */
+    private static void drawSelfPointer(GuiGraphicsExtractor graphics, float x, float y, float size, float yaw) {
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(x, y);
+        graphics.pose().rotate((float) Math.toRadians(headRotationDegrees(yaw)));
+        graphics.pose().scale(size / 8f, size / 8f);
+        graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SELF_POINTER, -4, -4, 0f, 0f, 8, 8, 8, 8, 8, 8,
+                0xFF00FF00);
+        graphics.pose().popMatrix();
+        lastSelfPointer = size;
+    }
+
     /** What the map draws for the player himself, upright, centered on {@code (cx, cy)} and {@code size} units square:
      *  his head with Player Heads on and his skin known, else the arrow in {@link #SELF_MARKER_COLOR}. The Interactive
      *  Map's "You" legend row. */
     static void drawSelfIcon(GuiGraphicsExtractor graphics, float cx, float cy, int size) {
+        if (LiveMapConfig.getInstance().noammStyle()) {
+            drawSelfPointer(graphics, cx, cy, size, 180f);
+            return;
+        }
         net.minecraft.world.entity.player.PlayerSkin skin = LiveMapConfig.getInstance().isPlayerHeads() ? MapHeads.selfSkin() : null;
         if (skin != null) {
             drawHead(graphics, skin, cx, cy, size, 180f, 0);

@@ -49,6 +49,33 @@ public final class LiveMapHudElement extends BasicHud {
      */
     private static final int MAP_MARGIN = 6;
 
+    /** NoammAddons style: the frame sits this many quarter pixels inside the box (rooms 5.25 from its outer edge) and its line is one quarter pixel, so both are drawn in quarter pixels. */
+    private static final int NOAMM_INSET_Q = 3;
+
+    /** Test hook: {box size, room margin, frame inset, frame line thickness} as drawn now. */
+    public static float[] testFrame() {
+        boolean noamm = LiveMapConfig.getInstance().noammStyle();
+        return new float[]{mapPx(), MAP_MARGIN, noamm ? NOAMM_INSET_Q / 4f : 0f, noamm ? 0.25f : 1f};
+    }
+
+    /** Test hook: paints the map part at {@code (x, y)} whatever the dungeon gates say, and his own marker in the middle of room tile {@code selfTile} (none when negative). */
+    public static void testPaint(GuiGraphicsExtractor graphics, int x, int y, int selfTile) {
+        LiveMapFeature.ensureGroups();
+        LiveMapConfig cfg = LiveMapConfig.getInstance();
+        Minecraft client = Minecraft.getInstance();
+        float[] fit = MapPainter.floorFit(LiveMapFeature.groups);
+        float ppu = cfg.getRoomPx() / 16f * fit[0];
+        float ox = x + MAP_MARGIN + fit[1] * ppu;
+        float oy = y + MAP_MARGIN + fit[2] * ppu;
+        paintMap(graphics, x, y, cfg, client, DungeonLayout.current(), ox, oy, ppu);
+        if (selfTile >= 0) {
+            double wx = MapPainter.unitsToWorld(MapPainter.cellPos(selfTile % LiveMapFeature.GRID) + 8);
+            double wz = MapPainter.unitsToWorld(MapPainter.cellPos(selfTile / LiveMapFeature.GRID) + 8);
+            MapPainter.drawMarker(graphics, client.font, new InteractiveMapFeature.MapPlayer("self", wx, wz, 0f, true, null),
+                    cfg, ox, oy, ppu, ppu, false, false, -1, -1);
+        }
+    }
+
     @Override
     public int width() {
         return mapPx();
@@ -175,8 +202,16 @@ public final class LiveMapHudElement extends BasicHud {
         int w = mapPx();
         int h = extraInfoHeight(lines);
         // Inside the map's frame, which paintMap draws round both parts: leave its sides and bottom edge alone.
-        int edge = (cfg.drawnBorderColor() >>> 24) != 0 ? 1 : 0;
-        graphics.fill(x + edge, y, x + w - edge, y + h - edge, cfg.getMapBackground());
+        if (cfg.noammStyle()) {
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+            graphics.pose().scale(0.25f, 0.25f);
+            graphics.fill(NOAMM_INSET_Q, 0, w * 4 - NOAMM_INSET_Q, h * 4 - NOAMM_INSET_Q, cfg.getMapBackground());
+            graphics.pose().popMatrix();
+        } else {
+            int edge = (cfg.drawnBorderColor() >>> 24) != 0 ? 1 : 0;
+            graphics.fill(x + edge, y, x + w - edge, y + h - edge, cfg.getMapBackground());
+        }
         net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
         float s = extraDrawScale(lines);
         int row = extraRow();
@@ -295,7 +330,7 @@ public final class LiveMapHudElement extends BasicHud {
             MapDrawCache.Key mk = MapDrawCache.frameKey(MARKER_KEY.begin(), graphics);
             mk.add(ox).add(oy).add(ppu).add(LiveMapFeature.tickCount()).add(LiveMapFeature.resetGeneration).add(names)
                     .add(cfg.isShowTeammates()).add(cfg.isClassRecolorTeammates()).add(cfg.isPlayerHeads()).add(cfg.isOnlyMyHead())
-                    .add(cfg.getIconScale());
+                    .add(cfg.getIconScale()).add(cfg.noammStyle());
             MARKER_SEGMENT.draw(graphics, mk, PAINT_MARKERS);
             LiveMapFeature.namesShown = names;
         } finally {
@@ -450,12 +485,24 @@ public final class LiveMapHudElement extends BasicHud {
     private static void paintMap(GuiGraphicsExtractor graphics, int x, int y, LiveMapConfig cfg, Minecraft client,
                                  DungeonLayout layout, float ox, float oy, float ppu) {
         int size = mapPx();
-        graphics.fill(x, y, x + size, y + size, cfg.getMapBackground());
         int border = cfg.drawnBorderColor();
-        if ((border >>> 24) != 0) {
-            // One frame round the map AND the Extra Info under it draws them (renderBackground: one
-            // 128x140 box), not a box with a second strip hanging off it.
-            graphics.outline(x, y, size, size + extraInfoHeight(extraInfoLines()), border);
+        int total = size + extraInfoHeight(extraInfoLines());
+        if (cfg.noammStyle()) {
+            int q = NOAMM_INSET_Q;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x, y);
+            graphics.pose().scale(0.25f, 0.25f);
+            graphics.fill(q, q, size * 4 - q, Math.min(size * 4, total * 4 - q), cfg.getMapBackground());
+            if ((border >>> 24) != 0) {
+                graphics.outline(q, q, size * 4 - 2 * q, total * 4 - 2 * q, border);
+            }
+            graphics.pose().popMatrix();
+        } else {
+            graphics.fill(x, y, x + size, y + size, cfg.getMapBackground());
+            if ((border >>> 24) != 0) {
+                // One frame round the map AND the Extra Info under it, not a box with a second strip hanging off it.
+                graphics.outline(x, y, size, total, border);
+            }
         }
         MapPainter.drawDoors(graphics, layout, cfg, ox, oy, ppu, -1);
         MapPainter.drawReportedDoors(graphics, cfg, ox, oy, ppu);

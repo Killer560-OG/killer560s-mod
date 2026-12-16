@@ -118,11 +118,6 @@ public final class BazaarOrderHelperConfig {
         return filledColor;
     }
 
-    /** As drawn: the untouched default follows the menu theme, a picked color stays. */
-    public synchronized int drawnFilledColor() {
-        return com.killer560.hub.gui.ThemeAccent.orDefault(filledColor, DEFAULT_FILLED_COLOR, 0x80FF8A1F);
-    }
-
     public synchronized void setFilledColor(int argb) {
         filledColor = argb;
     }

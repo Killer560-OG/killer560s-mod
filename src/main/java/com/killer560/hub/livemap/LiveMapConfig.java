@@ -614,6 +614,11 @@ public final class LiveMapConfig {
         return mapTheme;
     }
 
+    /** The NoammAddons theme is a whole look, not only colors: frame, unexplored shade, door shade, name gray and his own marker ({@link MapPainter}, {@link LiveMapHudElement}). */
+    public boolean noammStyle() {
+        return mapTheme == MapThemes.Theme.NOAMM;
+    }
+
     /** Picks a theme. Custom with no scheme saved yet starts one from the palette on screen. Caller saves. */
     public void setMapTheme(MapThemes.Theme theme) {
         MapThemes.Theme next = theme == null ? MapThemes.Theme.REAL : theme;
