@@ -91,7 +91,21 @@ public final class BazaarAdvisorFeature {
             return null;
         }
         return new Recommendation(p.productId(), p.name(), p.units(), p.buy(), p.sell(), p.profitEach(), p.profitPercent(),
-                p.expectedProfit(), p.expectedSold(), p.buyLabel(), p.sellLabel(), p.capNote());
+                p.expectedProfit(), p.expectedSold(), p.buyLabel(), p.sellLabel(), p.capNote() + holdNote(products, cfg, p));
+    }
+
+    /** ";  ~3h hold, 40,000/h" while Hold Time Scoring is on, else "". */
+    private static String holdNote(List<BazaarProduct> products, BazaarAdvisorConfig cfg, FlipPricing.Pick p) {
+        if (!com.killer560.hub.fliphub.FlipSpeed.on()) {
+            return "";
+        }
+        for (BazaarProduct bp : products) {
+            if (bp.productId().equals(p.productId())) {
+                return ";" + com.killer560.hub.fliphub.FlipSpeed.note(com.killer560.hub.fliphub.FlipSpeed.verdict(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, p.productId(), p.expectedProfit(),
+                        FlipPricing.holdHours(bp, answers(cfg), p)));
+            }
+        }
+        return "";
     }
 
     /** The stored /bzflip answers as the pricing model's flags. */

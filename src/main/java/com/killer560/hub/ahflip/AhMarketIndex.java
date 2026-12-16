@@ -29,6 +29,7 @@ public final class AhMarketIndex {
 
     private static volatile Map<String, AhFlipPricing.Market> markets = Map.of();
     private static volatile List<AuctionListing> builtFrom;
+    private static long builtAtMs;
 
     private AhMarketIndex() {
     }
@@ -63,8 +64,40 @@ public final class AhMarketIndex {
             }
         }
         markets = AhFlipPricing.index(rows);
+        long now = System.currentTimeMillis();
+        List<AuctionListing> before = builtFrom;
+        if (before != null && now - builtAtMs >= 60_000L) {
+            com.killer560.hub.fliphub.FlipSpeed.ahScan(gone(before, listings, now), (now - builtAtMs) / 3_600_000.0);
+        }
+        builtAtMs = now;
         builtFrom = listings;
         LOGGER.info("[AhFlip] Indexed {} BINs into {} items", rows.size(), markets.size());
+    }
+
+    /** Per item key, the BINs of {@code before} that are not in {@code now} and had not run out: sold or taken down.
+     *  Empty when over half left at once (a cut-short scan, not sales). */
+    static Map<String, int[]> gone(List<AuctionListing> before, List<AuctionListing> now, long nowMs) {
+        java.util.Set<java.util.UUID> live = new java.util.HashSet<>(now.size() * 2);
+        for (AuctionListing l : now) {
+            live.add(l.uuid());
+        }
+        Map<String, int[]> gone = new java.util.HashMap<>();
+        int left = 0;
+        int bins = 0;
+        for (AuctionListing l : before) {
+            if (!l.bin() || !l.decoded() || l.end() <= nowMs) {
+                continue;
+            }
+            bins++;
+            if (!live.contains(l.uuid())) {
+                String key = AhItemKey.of(l.icon(), l.itemName());
+                if (!key.isEmpty()) {
+                    gone.computeIfAbsent(key, k -> new int[1])[0]++;
+                    left++;
+                }
+            }
+        }
+        return left * 2 > bins ? Map.of() : gone;
     }
 
     /** The market of {@code key}, or null when the scan has no BIN of it. */

@@ -1,14 +1,11 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.BuildVariant;
-import com.killer560.hub.gui.tab.AhAdvisorTab;
-import com.killer560.hub.gui.tab.AhFlipperTab;
 import com.killer560.hub.gui.tab.AhPriceButtonsTab;
 import com.killer560.hub.gui.tab.AuctionHouseTab;
-import com.killer560.hub.gui.tab.BazaarAdvisorTab;
-import com.killer560.hub.gui.tab.BazaarFlipTab;
 import com.killer560.hub.gui.tab.BazaarOrderHelperTab;
 import com.killer560.hub.gui.tab.BazaarTab;
+import com.killer560.hub.gui.tab.FlipperTab;
 import com.killer560.hub.modules.ModModule;
 import com.killer560.hub.modules.ModuleContext;
 
@@ -21,12 +18,26 @@ public final class TradingModule implements ModModule {
         ctx.card("Items", AuctionHouseTab::new);
         ctx.card("Items", BazaarTab::new);
         ctx.card("Items", BazaarOrderHelperTab::new);
-        ctx.card("Items", BazaarAdvisorTab::new);
-        ctx.card("Items", AhAdvisorTab::new);
+        ctx.card("Items", FlipperTab::new);
         ctx.card("Items", AhPriceButtonsTab::new);
+        // The four cards the Flipper card took in keep their toggle keys under their old ids.
+        ctx.keybindExtra("BazaarAdvisorTab", "Bazaar Advisor", "Bazaar Advisor Toggle Keybind",
+                () -> com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig.getInstance().isEnabledRaw(),
+                on -> com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig.getInstance().setEnabled(on),
+                () -> com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig.getInstance().save());
+        ctx.keybindExtra("AhAdvisorTab", "AH Advisor", "AH Advisor Toggle Keybind",
+                () -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().isAdvisorEnabledRaw(),
+                on -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().setAdvisorEnabled(on),
+                () -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().save());
         if (BuildVariant.CHEAT_FEATURES_ENABLED) {
-            ctx.card("Items", AhFlipperTab::new);
-            ctx.card("Items", BazaarFlipTab::new);
+            ctx.keybindExtra("BazaarFlipTab", "Bazaar Flipper", "Bazaar Flipper Toggle Keybind",
+                    () -> com.killer560.hub.bazaarflip.BazaarFlipConfig.getInstance().isEnabledRaw(),
+                    on -> com.killer560.hub.bazaarflip.BazaarFlipConfig.getInstance().setEnabled(on),
+                    () -> com.killer560.hub.bazaarflip.BazaarFlipConfig.getInstance().save());
+            ctx.keybindExtra("AhFlipperTab", "AH Flipper", "AH Flipper Toggle Keybind",
+                    () -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().isFlipperEnabledRaw(),
+                    on -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().setFlipperEnabled(on),
+                    () -> com.killer560.hub.ahflip.AhFlipConfig.getInstance().save());
         }
         ctx.config(com.killer560.hub.auction.AuctionConfig::load);
         ctx.config(com.killer560.hub.auction.AuctionHouseConfig::load);
@@ -35,6 +46,7 @@ public final class TradingModule implements ModModule {
         ctx.config(com.killer560.hub.bazaarflip.BazaarFlipConfig::load);
         ctx.config(com.killer560.hub.ahflip.AhFlipConfig::load);
         ctx.config(com.killer560.hub.bazaaradvisor.BazaarAdvisorConfig::load);
+        ctx.config(com.killer560.hub.fliphub.FlipHubConfig::load);
         com.killer560.hub.auction.AuctionHouseFeature.register();
         com.killer560.hub.bazaar.BazaarFeature.register();
         com.killer560.hub.auction.ListingHelperFeature.register();
@@ -43,5 +55,6 @@ public final class TradingModule implements ModModule {
         com.killer560.hub.bazaaradvisor.BazaarAdvisorCommands.register();
         com.killer560.hub.bazaarflip.BazaarFlipCommands.register();
         com.killer560.hub.ahflip.AhFlipper.register();
+        com.killer560.hub.fliphub.FlipHub.register();
     }
 }

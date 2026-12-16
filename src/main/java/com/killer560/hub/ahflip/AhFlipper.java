@@ -102,7 +102,7 @@ public final class AhFlipper {
         }
         self = client.player.getUUID();
         Double p = com.killer560.hub.bazaarflip.BazaarFlipFeature.readPurse();
-        purse = p == null ? 0L : (long) Math.floor(p);
+        purse = p == null ? 0L : com.killer560.hub.fliphub.FlipHub.ahPurse((long) Math.floor(p));
         long now = System.currentTimeMillis();
         AhPollTimer t = timer;
         if (t.due(now) && AhMarketIndex.size() > 0 && polling.compareAndSet(false, true)) {
@@ -153,6 +153,14 @@ public final class AhFlipper {
             }
             AhFlipPricing.Flip flip = AhFlipPricing.evaluate(l.uuid(), key, l.itemName(), l.startingBid(),
                     AhMarketIndex.market(key), s, purse);
+            if (flip != null && com.killer560.hub.fliphub.FlipSpeed.on()) {
+                com.killer560.hub.fliphub.FlipSpeed.Verdict v = com.killer560.hub.fliphub.FlipSpeed.ah(key, flip.profit());
+                if (!v.ok() || v.struggled()) {
+                    LOGGER.info("[AhFlip] Passed on {} ({}), +{}: {}", flip.name(), key, flip.profit(),
+                            v.ok() ? "given up on twice lately" : v.why());
+                    flip = null;
+                }
+            }
             if (flip != null) {
                 FOUND.add(new Found(flip, now));
                 found++;
@@ -188,9 +196,9 @@ public final class AhFlipper {
                 .withStyle(st -> st.withColor(ChatFormatting.GOLD).withUnderlined(true));
         lastOpen = ModChat.runs(ModChat.line(CHAT, ModChat.value(flip.name()), ModChat.text(" for "),
                 ModChat.value(DungeonChestValuer.formatCoins(flip.price())),
-                ModChat.dim(String.format(Locale.US, " - sells ~%s, +%s (%.1f%%), %d listed ",
+                ModChat.dim(String.format(Locale.US, " - sells ~%s, +%s (%.1f%%), %d listed%s ",
                         DungeonChestValuer.formatCoins(flip.sellAt()), DungeonChestValuer.formatCoins(flip.profit()),
-                        flip.percent(), flip.listings())), open), command);
+                        flip.percent(), flip.listings(), com.killer560.hub.fliphub.FlipSpeed.on() ? "," + com.killer560.hub.fliphub.FlipSpeed.note(com.killer560.hub.fliphub.FlipSpeed.ah(flip.key(), flip.profit())) : "")), open), command);
         ModChat.sendBare(lastOpen);
     }
 

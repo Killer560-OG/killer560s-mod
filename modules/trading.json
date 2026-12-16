@@ -12,16 +12,20 @@
       "auction",
       "bazaar",
       "bazaaradvisor",
-      "bazaarflip"
+      "bazaarflip",
+      "fliphub"
     ],
     "classes": [
+      "gui/FlipperScreen",
+      "gui/tab/AhAdvisorTab",
       "gui/tab/AhFlipperTab",
       "gui/tab/AhPriceButtonsTab",
       "gui/tab/AuctionHouseTab",
       "gui/tab/BazaarAdvisorTab",
       "gui/tab/BazaarFlipTab",
       "gui/tab/BazaarOrderHelperTab",
-      "gui/tab/BazaarTab"
+      "gui/tab/BazaarTab",
+      "gui/tab/FlipperTab"
     ]
   },
   "assets": [

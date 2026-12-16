@@ -203,7 +203,7 @@ public final class AhFlipConfig {
     }
 
     public boolean isAdvisorEnabled() {
-        return advisorEnabled && com.killer560.hub.util.SkyblockGate.allows();
+        return advisorEnabled && com.killer560.hub.fliphub.FlipHubConfig.on() && com.killer560.hub.util.SkyblockGate.allows();
     }
 
     public boolean isAdvisorEnabledRaw() {
@@ -216,7 +216,7 @@ public final class AhFlipConfig {
 
     /** The macro may buy: cheat build and the AH Flipper on. */
     public boolean isFlipperEnabled() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && flipperEnabled
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && flipperEnabled && com.killer560.hub.fliphub.FlipHubConfig.on()
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 
@@ -311,7 +311,7 @@ public final class AhFlipConfig {
 
     /** Auto Relist may act: cheat build and its own switch. */
     public boolean isRelistActive() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoRelist
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && autoRelist && com.killer560.hub.fliphub.FlipHubConfig.on()
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 }

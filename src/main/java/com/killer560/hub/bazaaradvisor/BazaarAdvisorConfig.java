@@ -120,6 +120,10 @@ public final class BazaarAdvisorConfig {
     }
 
     public boolean isEnabled() {
+        return enabled && com.killer560.hub.fliphub.FlipHubConfig.on();
+    }
+
+    public boolean isEnabledRaw() {
         return enabled;
     }
 

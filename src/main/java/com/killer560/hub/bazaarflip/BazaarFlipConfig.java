@@ -130,7 +130,7 @@ public final class BazaarFlipConfig {
 
     /** Gated on the cheat build AND "Skyblock Only", same as every other automation's master getter. */
     public boolean isEnabled() {
-        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && enabled
+        return com.killer560.hub.BuildVariant.CHEAT_FEATURES_ENABLED && enabled && com.killer560.hub.fliphub.FlipHubConfig.on()
                 && com.killer560.hub.util.SkyblockGate.allows();
     }
 

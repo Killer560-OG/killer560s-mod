@@ -186,6 +186,7 @@ public final class ModPaths {
         // Bazaar Order Helper (killer560smod-bazaarorderhelper.json), beside the other Bazaar settings.
         t.put("bazaarorderhelper", "skyblock/auction");
         t.put("bazaarflip", "skyblock/bazaarflip");
+        t.put("fliphub", "skyblock/fliphub");
         // AH Flipper and AH Price Buttons (killer560smod-ahflip.json, 2026-11-01).
         t.put("ahflip", "skyblock/ahflip");
         // Reforge Helper (killer560smod-reforge-helper.json, 2026-11-04).

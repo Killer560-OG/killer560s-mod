@@ -131,6 +131,16 @@ public final class SearchAliases {
             // orderhelper-1109: renamed from Bazaar Order Helper.
             Map.entry("bazaar order helper", "order helper"),
             Map.entry("bz order helper", "order helper"),
+            Map.entry("bazaar flip", "flipper"),
+            Map.entry("bazaar flipper", "flipper"),
+            Map.entry("bazaar advisor", "flipper"),
+            Map.entry("bz flip", "flipper"),
+            Map.entry("ah flip", "flipper"),
+            Map.entry("ah flipper", "flipper"),
+            Map.entry("ah advisor", "flipper"),
+            Map.entry("auction flip", "flipper"),
+            Map.entry("auction flipper", "flipper"),
+            Map.entry("npc flip", "flipper"),
             Map.entry("secret triggerbot", "secret aura"),
             Map.entry("jungle pickaxe", "wrong armor alert"),
             // killer560 (2026-11-04): the built-in mod list is "essentially mod menu".

@@ -293,6 +293,8 @@ public final class BazaarFlipFeature {
         if (state != State.IDLE) {
             return "already running.";
         }
+        com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR);
+        waitingTurn = false;
         BazaarFlipConfig cfg = BazaarFlipConfig.getInstance();
         if (!cfg.isEnabled()) {
             return "the Bazaar Flipper is OFF - turn it on in its tab first.";
@@ -611,7 +613,16 @@ public final class BazaarFlipFeature {
      */
     public static boolean lendMenus() {
         lentAtMs = System.currentTimeMillis();
-        return state == State.IDLE || state == State.AUTOPILOT && !BazaarFlipAutopilot.midStep();
+        // A step whose first command still waits for its turn holds no menu.
+        boolean free = state == State.IDLE || state == State.AUTOPILOT && (!BazaarFlipAutopilot.midStep() || waitingTurn);
+        if (free) {
+            grantedAtMs = lentAtMs;
+        }
+        return free;
+    }
+
+    static boolean waitingTurn() {
+        return waitingTurn;
     }
 
     static boolean menusLent(long now) {
@@ -620,6 +631,10 @@ public final class BazaarFlipFeature {
 
     private static final long LEND_MS = 600L;
     private static long lentAtMs;
+    /** The last ask that got the menus: no command of ours goes out under the AH macro that has them. */
+    private static long grantedAtMs;
+    /** A command was held back for the AH side's turn and has not gone out yet. */
+    private static boolean waitingTurn;
 
     /** After a click that should change the page: true while the same page is still up (nothing to judge yet). */
     static boolean stillOnClickedPage(AbstractContainerScreen<?> screen) {
@@ -1321,9 +1336,15 @@ public final class BazaarFlipFeature {
 
     /** A chat command through the gate, sent below this mod's own client dispatcher. */
     static boolean sendCommand(String command) {
+        if (System.currentTimeMillis() - grantedAtMs < LEND_MS
+                || com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) == null && !com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR)) {
+            waitingTurn = true;
+            return false; // the AH side goes first, or is at work
+        }
         if (!ActionGate.tryAct(ActionGate.Actor.BAZAAR_FLIP_CMD)) {
             return false; // retried next tick
         }
+        waitingTurn = false;
         if (!ServerCommands.toServer(command)) {
             stop("couldn't send /" + command);
             return false;

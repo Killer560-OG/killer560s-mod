@@ -100,6 +100,7 @@ public final class AhFlipMacro {
             return;
         }
         QUEUE.addLast(f);
+        com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH);
     }
 
     public static boolean isRunning() {
@@ -177,6 +178,9 @@ public final class AhFlipMacro {
         if (now - f.atMs() > AhFlipper.FLIP_MAX_AGE_MS) {
             QUEUE.pollFirst();
             return;
+        }
+        if (!com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.AH)) {
+            return; // Bazaar Flip goes first
         }
         if (!com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus() || !ActionGate.tryAct(ActionGate.Actor.AH_FLIP_CMD)) {
             return; // Bazaar Flip is mid step, or the gate is taken: retried next tick
@@ -259,6 +263,8 @@ public final class AhFlipMacro {
             AhFlipPricing.Flip f = current.flip();
             AhPriceCopier.remember(f.key(), f.sellAt());
             AhRelistMacro.noteBought(f.key(), f.name());
+            com.killer560.hub.fliphub.FlipHub.ahBought(paid);
+            com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
             int max = cfg.getMacroMaxBuys();
             ModChat.send(CHAT, ModChat.good("Bought "), ModChat.value(f.name()), ModChat.text(" for "),
                     ModChat.value(DungeonChestValuer.formatCoins(paid)),

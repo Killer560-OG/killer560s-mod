@@ -195,8 +195,10 @@ public final class AhRelistMacro {
             String line = com.killer560.hub.util.ChatObserver.strip(message).trim();
             if (AhPriceCopier.STARTED_LINE.matcher(line).matches()) {
                 startedLine = line;
-            } else if (SOLD_LINE.matcher(line).matches()) {
+            } else if (SOLD_LINE.matcher(line) instanceof Matcher sold && sold.matches()) {
                 claimHint = true;
+                com.killer560.hub.fliphub.FlipHub.ahSold(Long.parseLong(sold.group(2).replace(",", "")));
+                com.killer560.hub.fliphub.FlipSpeed.finishedByName(sold.group(1));
             } else if (state != State.IDLE && CLAIMED_LINE.matcher(line).matches()) {
                 CLAIM_LINES.incrementAndGet();
             } else if (!AhFlipMacro.isBusy()) { // the macro notes its own buy
@@ -206,6 +208,7 @@ public final class AhRelistMacro {
                     Minecraft.getInstance().execute(() -> {
                         AhPriceCopier.remember(f.key(), f.sellAt());
                         noteBought(f.key(), f.name());
+                        com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.AH, f.key(), f.name());
                     });
                 }
             }
@@ -243,6 +246,7 @@ public final class AhRelistMacro {
     /** Relist Now: one cycle as soon as nothing else is open, cooldown and halt aside. */
     public static void requestNow() {
         requested = true;
+        com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH);
         halted = false;
         failsInARow = 0;
         nextCycleAtMs = 0L;
@@ -332,9 +336,15 @@ public final class AhRelistMacro {
             return;
         }
         boolean known = requested || claimHint || !relist || anyToListInInventory(client);
-        if (!known && now < nextBidsCheckAtMs || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")
-                || !com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus()) { // last: Bazaar Flip takes turns and is only asked when a cycle would start
+        if (!known && now < nextBidsCheckAtMs || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")) {
             return;
+        }
+        if (!com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus()) { // asked only when a cycle would start
+            com.killer560.hub.fliphub.FlipHub.ask(com.killer560.hub.fliphub.FlipHub.Side.AH); // still wants its turn
+            return;
+        }
+        if (!com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.AH)) {
+            return; // Priority: Bazaar, and it is sending a command now
         }
         claimOnly = !relist;
         quiet = !known;
@@ -559,7 +569,9 @@ public final class AhRelistMacro {
                 String name = BazaarFlipMenus.nameOf(s);
                 String key = AhItemKey.of(s, name);
                 if (!key.isEmpty() && !AhItemKey.isPet(key)) {
-                    TO_LIST.put(key, name);
+                    if (TO_LIST.put(key, name) == null) {
+                        com.killer560.hub.fliphub.FlipSpeed.struggled(com.killer560.hub.fliphub.FlipHub.Side.AH, key);
+                    }
                     expiredHere.merge(key, 1, Integer::sum);
                     AhPriceCopier.forget(key);
                     LOGGER.info("[AhRelist] expired listing {} ({}) will be relisted at the lowest BIN", name, key);

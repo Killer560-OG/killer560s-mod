@@ -370,9 +370,20 @@ public final class RecordCatalog {
         }
     });
 
+    /** Flip hold history (fliphub/FlipSpeed): "ah" and "bz", per item {"n": flips finished, "h": their hours together,
+     *  "s1"/"s2": the last two struggles, "start": a running flip's start, "seen", "name"}; the mod keeps at most 400 a side. */
+    public static final Kind FLIP_SPEED = new Kind("killer560smod-flip-speed.json", null, "flip-speed.json",
+            Scope.GLOBAL, new JsonMerge.Policy() {
+        @Override
+        public JsonMerge.NumberMode number(String path) {
+            return JsonMerge.matches(path, "*.*.n") || JsonMerge.matches(path, "*.*.h") ? JsonMerge.NumberMode.COUNTER
+                    : JsonMerge.NumberMode.STATE;
+        }
+    });
+
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED);
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */
     static JsonArray sortBy(JsonObject root, String key, String field, boolean descending) {

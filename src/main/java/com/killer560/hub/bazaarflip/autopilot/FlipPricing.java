@@ -144,16 +144,39 @@ public final class FlipPricing {
     public static Pick best(List<BazaarProduct> products, Answers a, Lookups look, Double purse,
                             java.util.function.Predicate<String> skip, double minProfit) {
         Pick best = null;
+        Pick bestLast = null; // given up on twice lately: only when nothing else pays
+        boolean speed = com.killer560.hub.fliphub.FlipSpeed.on();
         for (BazaarProduct p : products) {
             if (skip != null && skip.test(p.productId())) {
                 continue;
             }
             Pick r = price(p, a, look, purse);
-            if (r != null && r.expectedProfit() >= minProfit && (best == null || beats(a, r, best))) {
+            if (r == null || r.expectedProfit() < minProfit) {
+                continue;
+            }
+            if (speed) {
+                com.killer560.hub.fliphub.FlipSpeed.Verdict v = com.killer560.hub.fliphub.FlipSpeed.verdict(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, p.productId(), r.expectedProfit(), holdHours(p, a, r));
+                if (!v.ok()) {
+                    continue;
+                }
+                if (v.struggled()) {
+                    bestLast = bestLast == null || beats(a, r, bestLast) ? r : bestLast;
+                    continue;
+                }
+            }
+            if (best == null || beats(a, r, best)) {
                 best = r;
             }
         }
-        return best;
+        return best != null ? best : bestLast;
+    }
+
+    /** Hours the market says {@code r}'s expected units take: a buy order to fill, a sell offer to sell. Insta trades
+     *  and NPC sales take none. */
+    public static double holdHours(BazaarProduct p, Answers a, Pick r) {
+        double buy = a.instaBuy() ? 0 : 24.0 * r.expectedSold() / Math.max(1e-9, r.fillsPerDay());
+        double sell = a.npc() || a.instaSell() ? 0 : 24.0 * r.expectedSold() / Math.max(1e-9, soldPerDay(p, false) * fillShare(p, false));
+        return buy + sell;
     }
 
     /** One product priced under these answers, or null when it does not pay or none can be bought. */

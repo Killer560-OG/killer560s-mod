@@ -479,8 +479,8 @@ final class BazaarFlipAutopilot {
                 return;
             }
         }
-        if (!midStep()) {
-            // The AH macros take their turn here, never in the middle of a step.
+        if (!midStep() || BazaarFlipFeature.waitingTurn()) {
+            // The AH macros take their turn here, never in the middle of a step (one whose first command waits has not begun).
             if (BazaarFlipFeature.menusLent(now)) {
                 lent = true;
                 return;
@@ -703,7 +703,13 @@ final class BazaarFlipAutopilot {
         if (!answers.instaBuy() && products != volumeLoggedFor) {
             logUnknownVolume(products);
         }
-        FlipAction next = FlipAutopilot.decide(new FlipAutopilot.Situation(products, purse, holdings, costBasis, orders,
+        double open = 0;
+        for (FlipOrder o : orders) {
+            open += o.buy() && o.ours() ? o.unfilled() * o.price() : 0;
+        }
+        com.killer560.hub.fliphub.FlipHub.bazaarOpen(open);
+        double plan = com.killer560.hub.fliphub.FlipHub.bazaarPurse(purse, limits.reserve());
+        FlipAction next = FlipAutopilot.decide(new FlipAutopilot.Situation(products, plan, holdings, costBasis, orders,
                 answers, look, limits, placed, avoid));
         if (endingWhy != null && !isSale(next)) {
             end(endingWhy, endingIsStop); // nothing more it can sell: what is left is named
@@ -734,7 +740,7 @@ final class BazaarFlipAutopilot {
             }
             String why = s.why();
             if (why.startsWith(FlipAutopilot.STOP_NOTHING_PROFITABLE) && cfg.getMinProfitPerCycle() > 0) {
-                FlipAction any = FlipAutopilot.decide(new FlipAutopilot.Situation(products, purse, holdings, costBasis,
+                FlipAction any = FlipAutopilot.decide(new FlipAutopilot.Situation(products, plan, holdings, costBasis,
                         orders, answers, look, limits.withMinCycleProfit(0), placed, avoid));
                 why = any instanceof FlipAction.InstaBuy || any instanceof FlipAction.PlaceBuyOrder
                         ? String.format(Locale.US, "no flip makes the minimum profit per cycle (%,d) with the %,.0f coins"
@@ -1251,6 +1257,7 @@ final class BazaarFlipAutopilot {
             notePending(true, b.name());
             ordersReadAtMs = 0L; // read Manage Orders before the next decision: it must see this order
             closeMenu(client);
+            com.killer560.hub.fliphub.FlipSpeed.started(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, b.productId(), b.name());
             done("buy order for " + b.amount() + " " + b.name());
         } else if (action instanceof FlipAction.Collect c) {
             if (arrived > 0 && c.order().buy()) {
@@ -1310,6 +1317,7 @@ final class BazaarFlipAutopilot {
         }
         ordersReadAtMs = 0L;
         closeMenu(client);
+        com.killer560.hub.fliphub.FlipSpeed.struggled(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, o.productId());
         done((action instanceof FlipAction.Relist ? "canceled for a relist: " : "canceled: ") + o.key());
     }
 
@@ -2005,6 +2013,7 @@ final class BazaarFlipAutopilot {
         double cost = costBasis.getOrDefault(id, 0.0);
         boolean estimated = estimatedCost.contains(id);
         purseMoved(units * receivedEach);
+        com.killer560.hub.fliphub.FlipSpeed.finished(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR, id);
         BazaarFlipProfitLog.record(id, name, (int) units, (int) units, units * cost, units * receivedEach, 0, Double.NaN);
         ModChat.log(CHAT, ModChat.text(String.format(Locale.US, "Sold %,d %s: spent %,.0f, received %,.0f, net %,.0f",
                         units, name, units * cost, units * receivedEach, units * (receivedEach - cost))),

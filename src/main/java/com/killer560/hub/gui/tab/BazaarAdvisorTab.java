@@ -14,7 +14,7 @@ import java.util.Locale;
 
 /** Bazaar Advisor settings - legit, read-only: prints what to buy and how much each time a Bazaar menu opens. The four
  *  answers are set with {@code /bzflip}. The settings also steer the Bazaar Flipper (and are saved in its file), so they
- *  show whatever the switch says. */
+ *  show whatever the switch says. A section of the Flipper menu ({@link FlipperTab.Sections}). */
 public class BazaarAdvisorTab extends BaseTab {
 
     public BazaarAdvisorTab() {
@@ -27,7 +27,7 @@ public class BazaarAdvisorTab extends BaseTab {
         int y = contentY;
         BazaarAdvisorConfig cfg = BazaarAdvisorConfig.getInstance();
 
-        widgets.add(onOffButton("Bazaar Advisor", cfg::isEnabled, cfg::setEnabled, cfg::save, requestRebuild,
+        widgets.add(onOffButton("Bazaar Advisor", cfg::isEnabledRaw, cfg::setEnabled, cfg::save, requestRebuild,
                 contentX, y, contentWidth, 20));
         y += 26;
 
@@ -43,22 +43,6 @@ public class BazaarAdvisorTab extends BaseTab {
         y += 22;
 
         BazaarFlipConfig flip = BazaarFlipConfig.getInstance();
-        // Reserve: the share of the purse kept back, 0 to 100% (default 10).
-        widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, reserveText(flip),
-                flip.getAutopilotReservePercent() / 100.0) {
-            @Override
-            protected void updateMessage() {
-                setMessage(reserveText(flip));
-            }
-
-            @Override
-            protected void applyValue() {
-                flip.setAutopilotReservePercent((int) Math.round(this.value * 100));
-                saveOnRelease(flip::save);
-            }
-        });
-        y += 22;
-
         // Min Profit Per Cycle: Off (0) takes any flip that pays after fees.
         widgets.add(new ThemedSliderButton(contentX, y, contentWidth, 18, minProfitText(flip), flip.minProfitSliderValue()) {
             @Override
@@ -87,10 +71,6 @@ public class BazaarAdvisorTab extends BaseTab {
 
         dependents(widgets, requestRebuild, "Bazaar Advisor", "*");
         return widgets;
-    }
-
-    private static Component reserveText(BazaarFlipConfig cfg) {
-        return Component.literal("Reserve: §6" + cfg.getAutopilotReservePercent() + "% of purse");
     }
 
     private static Component minProfitText(BazaarFlipConfig cfg) {

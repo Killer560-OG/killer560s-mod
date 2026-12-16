@@ -3,11 +3,8 @@
   "AuctionHouseTab": "Custom Auction House.",
   "BazaarTab": "Custom Bazaar and themed menus.",
   "BazaarOrderHelperTab": "Colors outbid and filled orders.",
-  "BazaarAdvisorTab": "Bazaar buy tips in chat.",
-  "AhAdvisorTab": "AH flip tips in chat.",
-  "AhFlipperTab": "Buys AH flips for you.",
   "AhPriceButtonsTab": "Copies prices on click.",
-  "BazaarFlipTab": "Buy and sell flips."
+  "FlipperTab": "Bazaar and AH flips, one menu."
  },
  "tooltips": {
   "ah advisor": "Legit: watches new Auction House BINs (Hypixel's public API, no key) and puts each one listed under what the same item sells for in chat, with a clickable [Open] that opens the auction for you to buy.",
@@ -45,7 +42,7 @@
   "bazaar advisor": "Legit, read-only: when a Bazaar menu opens, prints what to buy, how much, and the expected profit in chat. It never clicks anything.",
   "bazaar advisor/setup": "The four answers the advisor uses now; change them with /bzflip.",
   "bazaar flipper": "Buys items from the Bazaar and sells them to the /trades NPC.",
-  "bazaar flipper/reserve and profit settings: bazaar advisor": "Reserve, Min Profit Per Cycle and Stop At Max Orders are on the Bazaar Advisor card; the Flipper reads them from there.",
+  "bazaar flipper/reserve and profit settings: bazaar advisor": "Min Profit Per Cycle and Stop At Max Orders are in the Bazaar section above and Reserve is under Shared; the Flipper reads them from there.",
   "bazaar advisor/min profit per cycle": "The least profit one buy-and-sell cycle must be expected to make before the autopilot opens it, checked again against the live price. Off takes any flip that pays after fees.",
   "bazaar advisor/npc sales today": "Coins you have sold to NPCs today, counted from every \"You sold\" line on this account (all instances). Hypixel stops paying at 500,000,000 a day and resets at 00:00 UTC.",
   "bazaar flipper/rank by": "Picks the best flip by percentage margin or by total profit per run; anything with a profit after fees qualifies.",
@@ -59,6 +56,21 @@
   "bazaar/hypixel menu key": "Hold this key while a Bazaar menu is open to see and use Hypixel's own menu instead.",
   "bazaar/open key": "Optional keybind that opens the Bazaar screen (needs an active Booster Cookie).",
   "bazaar/theme": "The colors the Bazaar draws in. Theme Default follows the mod menu's theme; or pick one for this screen alone.",
-  "bazaar/track my orders": "Reads your buy orders and sell offers whenever you open Hypixel's Manage Orders, so each order shows whether it is still the top one. Read only: nothing is clicked."
+  "bazaar/track my orders": "Reads your buy orders and sell offers whenever you open Hypixel's Manage Orders, so each order shows whether it is still the top one. Read only: nothing is clicked.",
+  "flipper": "One switch for the Bazaar Advisor and the AH Advisor (and, in the cheat build, the Bazaar Flipper, the AH Flipper and Auto Relist): nothing of them runs while it is off. Open Flipper Menu holds every setting of both sides, and what they share.",
+  "flipper/open flipper menu": "Opens the Flipper menu: the Shared settings, then the Bazaar and Auction House sections, each with its own switch.",
+  "flipper/reserve": "The share of your purse neither side spends, 0 to 100%. The Bazaar side sizes its buys from what is above it, and an AH flip that would take the purse under it is not shown or bought.",
+  "flipper/hold time scoring": "Off by default. Both sides then weigh how long a flip is expected to tie your coins up: what the same item took you before, else what the market says (Bazaar volume, how often an item's BINs leave the Auction House between scans). A flip must pass Min Profit Per Day and Max Hold Time, Bazaar picks are ranked with it, an item you gave up on twice in a day ranks last for six hours, and the advisor lines show the expected hold and coins per hour.",
+  "flipper/min profit per day": "A flip must make at least this much per day it is expected to be held, so a big flip may sit for days and a small one must sell fast: at 1m a 100k flip may take 2.4 hours, a 10m flip 10 days. Off: no such limit.",
+  "flipper/max hold time": "No flip expected to take longer than this is shown or bought, whatever it makes. Off: no limit.",
+  "flipper/coin split": "Cheat build, while the Bazaar Flipper and the AH Flipper are both on: how the coins above the Reserve are divided between them. Each side counts what it already has out (Bazaar: unfilled buy orders, AH: flips bought and not yet sold) against its share, so neither spends the other's. Off: whoever buys first uses the purse.",
+  "flipper/priority": "Cheat build: which flipper goes first when both are ready to act with no menu open. The other one waits until it has finished; only one of them ever acts in a tick.",
+  "flipper/start both": "Starts the Bazaar Flipper and the AH Flipper together, each only if its own switch is on. Their own Start Key and Start button still work.",
+  "flipper/stop both": "Stops the Bazaar Flipper and the AH Flipper, whichever is running.",
+  "flipper/start both key": "Starts both flippers; pressing it again stops both. Only works while no menu is open. Escape while binding clears it.",
+  "bazaar advisor/bazaar advisor toggle keybind": "A key that turns Bazaar Advisor on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape or Backspace clears it.",
+  "ah advisor/ah advisor toggle keybind": "A key that turns AH Advisor on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape or Backspace clears it.",
+  "bazaar flipper/bazaar flipper toggle keybind": "A key that turns Bazaar Flipper on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape or Backspace clears it.",
+  "ah flipper/ah flipper toggle keybind": "A key that turns AH Flipper on and off in game, as its switch does. None by default. Click, then press a key or mouse button; Escape or Backspace clears it."
  }
 }
