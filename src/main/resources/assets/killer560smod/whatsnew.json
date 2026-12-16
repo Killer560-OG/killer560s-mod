@@ -12,7 +12,8 @@
      "Slot highlights in your own inventory, the crafting table and furnaces no longer get stuck on a slot an earlier highlight used, so Auto Reclaim and the other highlights show there again. The Accessory Advisor box in Edit HUD now fits its buttons. Auto Blaze shoots again from the same spot when a click fired nothing, instead of moving to another spot",
      "Auto Blaze closes the secret chest window only when its own click opened it and judges a missed volley after the real round trip, Auto Boulder walks out of its room before giving up so Auto Clear is not stranded in the pit, Auto Teleport Maze starts its entrance walk again after you take over, and Auto Ice Fill with Zero Ping Etherwarp for Auto Puzzles sends the next hop before the last one lands.",
      "Dungeon Map: the Map Theme after Real Map now draws that map's whole look instead of only its colors: its exact room colors, unexplored rooms at half brightness with light gray names, a door into an unexplored room drawn dark, your own marker as the green map pointer, and a thin white frame close to the rooms. The Extra Info lines under the map are unchanged.",
-     "Order Helper: a 100% filled order is green again instead of your menu theme's color, which on the Amber theme looked like the red Expired mark. A filled order is never shown as expired, in Manage Orders, Manage Auctions, Your Bids and the Bazaar view's order rows."
+     "Order Helper: a 100% filled order is green again instead of your menu theme's color, which on the Amber theme looked like the red Expired mark. A filled order is never shown as expired, in Manage Orders, Manage Auctions, Your Bids and the Bazaar view's order rows.",
+     "Bazaar Flipper Autopilot and Bazaar Advisor no longer place buy orders on junk books: a bid under 1% of what the item sells for (Respite V at 1.1 coins against a 719k sale) is skipped, since it rarely fills and holds an order slot."
     ]
    }
   ]

@@ -30,6 +30,9 @@ public final class FlipPricing {
     public static final double COMPETITION_HALF = 25.0;
     /** Floor of {@link #fillShare}. */
     public static final double MIN_FILL_SHARE = 0.05;
+    /** A buy order bidding under this share of what a unit sells for is a junk bid (a book whose best buy order is a
+     *  coin or two): it fills rarely and the sale price behind it is rarely real, so it holds an order slot for nothing. */
+    public static final double JUNK_BID_SHARE = 0.01;
 
     /** The four /bzflip answers as plain flags (the enums live in the Minecraft-side config class). */
     public record Answers(boolean npc, boolean percentGoal, boolean instaBuy, boolean instaSell) {
@@ -181,6 +184,9 @@ public final class FlipPricing {
         }
         if (!a.npc() && perDay < 1) {
             return null; // nobody is trading it on the side we sell into
+        }
+        if (!a.instaBuy() && buy < sell * JUNK_BID_SHARE) {
+            return null;
         }
         int stack = Math.max(1, look.stackSize(p.productId()));
         long cap = Long.MAX_VALUE;
