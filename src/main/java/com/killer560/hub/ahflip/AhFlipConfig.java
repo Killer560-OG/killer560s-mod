@@ -16,17 +16,18 @@ public final class AhFlipConfig {
 
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-ahflip.json");
 
-    /** Stops the Min Profit % row steps through. */
-    public static final int[] PROFIT_PERCENT_STEPS = {2, 3, 5, 7, 10, 15, 20, 25, 30, 40, 50, 75, 100};
-    /** Undercut stops, in tenths of a percent (0.0% to 10%). */
-    public static final int[] UNDERCUT_TENTHS_STEPS = {0, 1, 5, 10, 20, 30, 50, 75, 100};
-    /** Coin stops of Min Sell Price, Min Profit and Max Buy Price (0 = off where it applies). */
-    public static final long[] COIN_STEPS = {0L, 50_000L, 100_000L, 250_000L, 500_000L, 1_000_000L, 2_500_000L, 5_000_000L,
-            10_000_000L, 25_000_000L, 50_000_000L, 100_000_000L, 250_000_000L, 500_000_000L, 1_000_000_000L};
-    /** Min Listings stops: how many other BINs an item needs before its lowest is trusted as a sale price. */
-    public static final int[] MIN_LISTINGS_STEPS = {1, 2, 3, 5, 10, 20};
+    /** Slider ends of Min Profit %, Undercut (tenths of a percent) and Min Listings. */
+    public static final int MAX_PROFIT_PERCENT = 100;
+    public static final int MAX_UNDERCUT_TENTHS = 100;
+    public static final int MAX_MIN_LISTINGS = 20;
+    /** Coin stops of the Min Sell Price, Min Profit and Max Buy Price sliders (0 = off where it applies). */
+    public static final long[] COIN_STEPS = {0L, 10_000L, 25_000L, 50_000L, 100_000L, 250_000L, 500_000L, 750_000L,
+            1_000_000L, 2_500_000L, 5_000_000L, 7_500_000L, 10_000_000L, 25_000_000L, 50_000_000L, 100_000_000L,
+            250_000_000L, 500_000_000L, 1_000_000_000L};
     /** Highest numbered Max Buys Per Session; 0 means no limit. */
     public static final int MAX_BUYS = 10;
+    /** Relist Duration choices in hours (0 = whatever Hypixel's menu already shows; 336 = 14 days, Hypixel's longest). */
+    public static final int[] RELIST_HOURS = {0, 1, 6, 12, 24, 48, 336};
 
     private static AhFlipConfig instance;
 
@@ -55,6 +56,8 @@ public final class AhFlipConfig {
     private int startKeyCode = com.killer560.hub.util.KeyUtil.NONE;
     /** Cheat build: claim sold/expired/bought auctions and relist (AhRelistMacro). Off by default. */
     private boolean autoRelist = false;
+    /** Hours Auto Relist lists for, one of RELIST_HOURS. */
+    private int relistHours = 0;
 
     private AhFlipConfig() {
     }
@@ -87,6 +90,7 @@ public final class AhFlipConfig {
             cfg.macroMaxBuys = clamp(ConfigJson.getInt(o, "macroMaxBuys", cfg.macroMaxBuys), 0, MAX_BUYS);
             cfg.autoRelist = ConfigJson.getBool(o, "autoRelist", cfg.autoRelist);
             cfg.setStartKeyCode(ConfigJson.getInt(o, "startKeyCode", cfg.startKeyCode));
+            cfg.setRelistHours(ConfigJson.getInt(o, "relistHours", cfg.relistHours));
         }
         instance = cfg;
         if (o != null && !o.has("advisorEnabled")) {
@@ -127,6 +131,7 @@ public final class AhFlipConfig {
         o.addProperty("macroMaxBuys", macroMaxBuys);
         o.addProperty("autoRelist", autoRelist);
         o.addProperty("startKeyCode", startKeyCode);
+        o.addProperty("relistHours", relistHours);
         ConfigJson.write(CONFIG_PATH, o);
     }
 
@@ -138,25 +143,15 @@ public final class AhFlipConfig {
         return Math.max(0L, Math.min(100_000_000_000L, v));
     }
 
-    /** The next stop after (or before, {@code dir} -1) the one at or under {@code value}, wrapping. */
-    static long stepLong(long[] stops, long value, int dir) {
+    /** Index of the stop at or under {@code value} (0 when it is under them all): where a slider's knob sits. */
+    public static int stopIndex(long[] stops, long value) {
         int at = 0;
         for (int i = 0; i < stops.length; i++) {
             if (stops[i] <= value) {
                 at = i;
             }
         }
-        return stops[Math.floorMod(at + dir, stops.length)];
-    }
-
-    static int stepInt(int[] stops, int value, int dir) {
-        int at = 0;
-        for (int i = 0; i < stops.length; i++) {
-            if (stops[i] <= value) {
-                at = i;
-            }
-        }
-        return stops[Math.floorMod(at + dir, stops.length)];
+        return at;
     }
 
     /** Gated on "Skyblock Only" like every feature's master getter. */
@@ -196,12 +191,8 @@ public final class AhFlipConfig {
         this.copierUndercut = Math.max(0, Math.min(1_000_000L, coins));
     }
 
-    /** Undercut stops: 0, 1, 1k, 10k, 100k coins. */
-    public static final long[] COPIER_UNDERCUT_STEPS = {0L, 1L, 1_000L, 10_000L, 100_000L};
-
-    public void stepCopierUndercut(int dir) {
-        copierUndercut = stepLong(COPIER_UNDERCUT_STEPS, copierUndercut, dir);
-    }
+    /** Stops of the AH Price Buttons' Undercut slider, in coins. */
+    public static final long[] COPIER_UNDERCUT_STEPS = {0L, 1L, 10L, 100L, 1_000L, 10_000L, 100_000L, 1_000_000L};
 
     public boolean isCopierOwnPrice() {
         return copierOwnPrice;
@@ -245,20 +236,12 @@ public final class AhFlipConfig {
         this.minProfitPercent = clamp(p, 1, 1000);
     }
 
-    public void stepMinProfitPercent(int dir) {
-        minProfitPercent = stepInt(PROFIT_PERCENT_STEPS, minProfitPercent, dir);
-    }
-
     public int getUndercutTenths() {
         return undercutTenths;
     }
 
     public void setUndercutTenths(int tenths) {
         this.undercutTenths = clamp(tenths, 0, 500);
-    }
-
-    public void stepUndercut(int dir) {
-        undercutTenths = stepInt(UNDERCUT_TENTHS_STEPS, undercutTenths, dir);
     }
 
     public long getMinSellPrice() {
@@ -269,20 +252,12 @@ public final class AhFlipConfig {
         this.minSellPrice = clampCoins(coins);
     }
 
-    public void stepMinSellPrice(int dir) {
-        minSellPrice = stepLong(COIN_STEPS, minSellPrice, dir);
-    }
-
     public long getMinProfit() {
         return minProfit;
     }
 
     public void setMinProfit(long coins) {
         this.minProfit = clampCoins(coins);
-    }
-
-    public void stepMinProfit(int dir) {
-        minProfit = stepLong(COIN_STEPS, minProfit, dir);
     }
 
     public long getMaxBuyPrice() {
@@ -293,20 +268,12 @@ public final class AhFlipConfig {
         this.maxBuyPrice = clampCoins(coins);
     }
 
-    public void stepMaxBuyPrice(int dir) {
-        maxBuyPrice = stepLong(COIN_STEPS, maxBuyPrice, dir);
-    }
-
     public int getMinListings() {
         return minListings;
     }
 
     public void setMinListings(int n) {
         this.minListings = clamp(n, 1, 1000);
-    }
-
-    public void stepMinListings(int dir) {
-        minListings = stepInt(MIN_LISTINGS_STEPS, minListings, dir);
     }
 
     public int getStartKeyCode() {
@@ -331,6 +298,15 @@ public final class AhFlipConfig {
 
     public void setAutoRelist(boolean on) {
         this.autoRelist = on;
+    }
+
+    public int getRelistHours() {
+        return relistHours;
+    }
+
+    /** Anything that is not one of RELIST_HOURS reads as 0 (unchanged). */
+    public void setRelistHours(int hours) {
+        this.relistHours = java.util.Arrays.stream(RELIST_HOURS).anyMatch(h -> h == hours) ? hours : 0;
     }
 
     /** Auto Relist may act: cheat build and its own switch. */

@@ -22,9 +22,12 @@ import java.util.Set;
  *       when the offer would take longer than {@link Limits#maxHoldDays} to fill, or when every order slot is taken.</li>
  *   <li><b>Relist</b> the session's orders that are outbid or expired, at the current best price, once they are
  *       {@link Limits#minRelistAgeMs} old - or <b>cancel</b> them when the new price no longer pays or the order has been
- *       relisted {@link Limits#maxRelistsPerOrder} times (a price war).</li>
+ *       relisted {@link Limits#maxRelistsPerOrder} times (a price war). A buy order is also canceled when its own bid no
+ *       longer pays, or when under {@link #STALE_FILL_FRACTION} of it filled in {@link #STALE_ORDER_MS}. A relist matches
+ *       the player's other order at the best price instead of beating it.</li>
  *   <li><b>Open</b> a new position on the best product the advisor's model picks, skipping products the session already
- *       has a sell offer or stock in: an Insta Buy, or a buy order sized by the purse share, the expected fills and the cap.
+ *       has a sell offer or stock in, and (when the answers place orders) products the player has an order of his own
+ *       on: an Insta Buy, or a buy order sized by the purse share, the expected fills and the cap.
  *       A product the session already bids on gets more buy orders, at the same price as its own, until they cover the
  *       day's expected fills or number {@link #offersFor} (at most {@link #MAX_OFFERS_PER_PRODUCT}).</li>
  *   <li>Otherwise <b>wait</b>, or <b>stop</b> when nothing is open and nothing more may be opened.</li>
@@ -45,6 +48,20 @@ public final class FlipAutopilot {
      * Most buy orders the session keeps open on one product at once; how many it puts up follows {@link #offersFor}.
      */
     public static final int MAX_OFFERS_PER_PRODUCT = 5;
+    /** Order slots before Hypixel has said how many the player has: no cap of the mod's own. */
+    public static final int ORDER_SLOTS_UNKNOWN = 999;
+    /** The stop reason when every order slot holds an order the session did not place. */
+    public static final String STOP_SLOTS_TAKEN = "every Bazaar order slot is taken by orders it did not place";
+
+    /** What still runs while Hypixel's order cooldown refuses new orders: nothing that places or buys. */
+    public static boolean runsOnCooldown(FlipAction a) {
+        return a instanceof FlipAction.Collect || a instanceof FlipAction.Cancel || a instanceof FlipAction.SellToNpc;
+    }
+
+    /** A buy order this old (since placed or relisted) with under {@link #STALE_FILL_FRACTION} filled is canceled. */
+    public static final long STALE_ORDER_MS = 30 * 60_000L;
+    /** The share of a buy order that must have filled by {@link #STALE_ORDER_MS} for it to stay. */
+    public static final double STALE_FILL_FRACTION = 0.10;
     /** A price this close to the best counts as matching it (Hypixel prices to 0.1). */
     public static final double PRICE_EPS = 0.05;
 
@@ -52,7 +69,8 @@ public final class FlipAutopilot {
      * Session limits. Defaults in {@link #defaults()}.
      *
      * @param reserve              coins never spent: nothing new is opened that would take the purse under it
-     * @param maxOpenOrders        Hypixel's per-player order cap (14 without upgrades - unverified, see the report)
+     * @param maxOpenOrders        the player's order slots: {@link #ORDER_SLOTS_UNKNOWN} until Hypixel's own "maximum of N
+     *                             Bazaar orders" line names them (14 was assumed once; his account has 21)
      * @param maxOrdersPerSession  new orders and Insta Buys this session may place; relists do not count
      * @param maxRelistsPerOrder   relists of one order before it is canceled instead (price war guard)
      * @param minRelistAgeMs       an order is left alone this long after it was placed or relisted
@@ -69,7 +87,7 @@ public final class FlipAutopilot {
                          double maxHoldDays, double collectMinFraction, double minCycleProfit) {
 
         public static Limits defaults() {
-            return new Limits(0, 14, 50, 5, 60_000L, 71_680L, 0.34, 0.005, 1.0, 0.25, 0);
+            return new Limits(0, ORDER_SLOTS_UNKNOWN, 50, 5, 60_000L, 71_680L, 0.34, 0.005, 1.0, 0.25, 0);
         }
 
         public Limits withReserve(double coins) {
@@ -234,6 +252,10 @@ public final class FlipAutopilot {
                 return new FlipAction.Stop(STOP_NPC_LIMIT + (held > 0
                         ? String.format(Locale.US, " - the %,d unit(s) it holds stay with you", held) : ""));
             }
+            if (held == 0 && !ans.instaBuy() && s.orders().size() >= s.limits().maxOpenOrders()) {
+                return new FlipAction.Stop(STOP_SLOTS_TAKEN + String.format(Locale.US,
+                        " (%d of %d) - claim or cancel one", s.orders().size(), s.limits().maxOpenOrders()));
+            }
             if (held == 0) {
                 return new FlipAction.Stop(STOP_NOTHING_PROFITABLE + (ans.npc() ? String.format(Locale.US,
                         " within the %,.0f coins left on today's NPC sell limit", s.lookups().npcRemaining()) : ""));
@@ -352,12 +374,22 @@ public final class FlipAutopilot {
                 continue;
             }
             boolean outbid = o.buy() ? o.price() < best - PRICE_EPS : o.price() > best + PRICE_EPS;
+            if (o.buy() && !o.expired()) {
+                double sellNet = unitSellNet(s, p);
+                if (!outbid && sellNet <= o.price()) {
+                    return new FlipAction.Cancel(o, String.format(Locale.US,
+                            "its bid of %.1f no longer pays (sells for %.1f)", o.price(), sellNet));
+                }
+                if (o.ageMs() >= STALE_ORDER_MS && o.filled() < o.amount() * STALE_FILL_FRACTION) {
+                    return new FlipAction.Cancel(o, String.format(Locale.US,
+                            "not filling: %,d of %,d in %d min - freeing its coins", o.filled(), o.amount(), o.ageMs() / 60_000L));
+                }
+            }
             if (!outbid && !o.expired()) {
                 continue;
             }
-            // The best bid may be the session's own: match it so its orders never bid against each other.
-            double newPrice = round1(o.buy() ? (ourBuyAt(s, o, best) ? best : best + FlipPricing.TICK)
-                    : best - FlipPricing.TICK);
+            // The best price may be another order of his: match it, so his orders never bid against each other.
+            double newPrice = round1(hisAt(s, o, best) ? best : o.buy() ? best + FlipPricing.TICK : best - FlipPricing.TICK);
             if (o.relists() >= lim.maxRelistsPerOrder()) {
                 return new FlipAction.Cancel(o, "relisted " + o.relists() + " times - a price war, giving up on it");
             }
@@ -379,10 +411,10 @@ public final class FlipAutopilot {
         return null;
     }
 
-    /** Whether another of the session's buy orders on {@code o}'s product bids {@code price}. */
-    private static boolean ourBuyAt(Situation s, FlipOrder o, double price) {
+    /** Whether another of the player's orders (the session's or his own) on {@code o}'s side and product is at {@code price}. */
+    private static boolean hisAt(Situation s, FlipOrder o, double price) {
         for (FlipOrder other : s.orders()) {
-            if (other != o && other.ours() && other.buy() && other.productId() != null
+            if (other != o && other.buy() == o.buy() && other.productId() != null
                     && other.productId().equals(o.productId()) && Math.abs(other.price() - price) <= PRICE_EPS) {
                 return true;
             }
@@ -419,15 +451,26 @@ public final class FlipAutopilot {
             return anythingOpen || anythingHeld ? null : new FlipAction.Stop(String.format(Locale.US,
                     "the purse (%,.0f) is at or under the reserve (%,.0f)", s.purse(), lim.reserve()));
         }
+        FlipAction a = openAs(s, byId, lim, ans, spendable);
+        if (a == null && ans.instaBuy()) {
+            // No Insta Buy pays: bid with buy orders rather than end with nothing to do.
+            a = openAs(s, byId, lim, new FlipPricing.Answers(ans.npc(), ans.percentGoal(), false, ans.instaSell()), spendable);
+        }
+        return a;
+    }
+
+    private static FlipAction openAs(Situation s, Map<String, BazaarProduct> byId, Limits lim, FlipPricing.Answers ans,
+                                     double spendable) {
         if (!ans.instaBuy() && s.orders().size() >= lim.maxOpenOrders()) {
             return null;
         }
-        Set<String> busy = new HashSet<>(s.avoid() == null ? Set.of() : s.avoid());
+        Set<String> busy =new HashSet<>(s.avoid() == null ? Set.of() : s.avoid());
         // The session's buy orders per product: a product with some may still get more, up to offersFor (buy orders only).
         Map<String, Integer> ourBuys = new HashMap<>();
         Map<String, Long> ourUnfilled = new HashMap<>();
         Map<String, Double> ourTopBid = new HashMap<>();
         double npcCommitted = 0;
+        boolean placesOrders = !ans.instaBuy() || !(ans.npc() || ans.instaSell());
         for (FlipOrder o : s.orders()) {
             if (o.ours()) {
                 if (o.buy() && !ans.instaBuy() && o.productId() != null) {
@@ -441,6 +484,8 @@ public final class FlipAutopilot {
                     Double npc = s.lookups().npcPrice(o.productId());
                     npcCommitted += npc == null ? 0 : npc * o.amount();
                 }
+            } else if (placesOrders && o.productId() != null) {
+                busy.add(o.productId()); // his own order is on it: no second one beside or against it
             }
         }
         for (Map.Entry<String, Long> e : s.holdings().entrySet()) {

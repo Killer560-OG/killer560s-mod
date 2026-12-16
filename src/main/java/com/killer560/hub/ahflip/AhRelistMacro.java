@@ -39,8 +39,9 @@ import java.util.regex.Pattern;
  *
  * <p>One cycle, only while no screen is open, outside dungeons and while the buying macro is idle: {@code /ah}, then
  * <ol>
- *   <li><b>View Bids</b>: Claim All, or each won auction (its BIN Auction View's Collect Auction), so a bought flip reaches
- *       the inventory;</li>
+ *   <li><b>View Bids</b> (Your Bids): Claim All, or each won auction (its BIN Auction View's Collect Auction), so a bought
+ *       flip reaches the inventory. A flip the macro bought is collected whatever its status line reads. This step alone
+ *       also runs with Auto Relist off after the buying macro buys, and on a timer while Auto Relist is on;</li>
  *   <li><b>Manage Auctions</b>: Claim All, or each Sold / Expired auction's Collect Auction (coins for a sale, the item back
  *       for an expired one - which is then relisted at the current lowest BIN);</li>
  *   <li><b>Create Auction</b>: for each item it has to relist (the flips the macro bought, the expired ones it claimed back),
@@ -50,9 +51,10 @@ import java.util.regex.Pattern;
  *       it.</li>
  * </ol>
  *
- * <p><b>The menu names are not from a recording.</b> They are the best-known ones from public mods (the Create BIN
- * Auction slots 13/29/31, the "Manage Auctions" and "Status: Sold!/Expired!" lore, the "Collect Auction" and
- * "... Auction View" titles). Every match is tolerant (case, a word inside a longer name, a fixed slot only as the last
+ * <p>Recorded on Hypixel: the main menu's "Manage Bids" (slot 13) and "Manage Auctions" (15), "Your Bids" with its
+ * "Claim All" (which closes the menu), "Manage Auctions", "BIN Auction View" with "Collect Auction", and the chat lines
+ * in {@link #CLAIMED_LINE}. Your Bids' entry lore and the Create BIN Auction slots 13/29/31 are not from a recording.
+ * Every match is tolerant (case, a word inside a longer name, a fixed slot only as the last
  * resort) and logged with the whole page ({@code [AhRelist]} lines). A page it does not know, a button it cannot find,
  * a price that reads back wrong or a step that times out closes the menu and ends the cycle; three failed cycles in a
  * row halt it until it is switched off and on (or Relist Now is pressed).
@@ -72,7 +74,13 @@ public final class AhRelistMacro {
     private enum State { IDLE, RUNNING }
 
     // ---- what is matched (all tolerant: lower case, "contains") -------------------------------------------------------
-    static final String VIEW_BIDS = "view bids";
+    /** The main menu's button reads "Manage Bids" (recorded), "View Bids" or "Your Bids". */
+    static final String BIDS = "bids";
+    /** The Bids button opens nothing when nothing was bid on: after this long the cycle moves on. */
+    static final long BIDS_NO_ANSWER_MS = 1_500L;
+    /** "You claimed X from Y's auction!", "You claimed X back from your expired auction!", "You collected N coins from selling ...". */
+    static final Pattern CLAIMED_LINE = Pattern.compile(
+            "^You (?:claimed .{1,80} (?:from .{1,40}'s auction|back from your expired auction)|collected [\\d,]{1,15} coins from selling .{1,120} in an auction)!$");
     static final String MANAGE = "manage auctions";
     static final String CREATE = "create auction";
     static final String CLAIM_ALL = "claim all";
@@ -90,6 +98,10 @@ public final class AhRelistMacro {
     static final Pattern PRICE_TEXT = Pattern.compile("^(?:Item price|Buy it now|Price|Starting bid|BIN price)\\s*:\\s*([\\d,]{1,15}) coins?$",
             Pattern.CASE_INSENSITIVE);
     /** "[Auction] Name bought Item for 1,000 coins CLICK" - someone bought his listing: coins to claim. Anchored, bounded. */
+    static final String CUSTOM_DURATION = "custom duration";
+    /** "Duration: 6 Hours", "Auction duration: 14 Days" on Create BIN Auction. */
+    static final Pattern DURATION_TEXT = Pattern.compile("^(?:Auction )?duration:\\s*(\\d{1,3}) (Hour|Day)s?$",
+            Pattern.CASE_INSENSITIVE);
     static final Pattern SOLD_LINE = Pattern.compile("^\\[Auction] [A-Za-z0-9_]{1,16} bought (.{1,80}) for ([\\d,]{1,15}) coins CLICK$");
 
     static final long STEP_TIMEOUT_MS = 6_000L;
@@ -97,6 +109,9 @@ public final class AhRelistMacro {
     static final long CYCLE_COOLDOWN_MS = 60_000L;
     static final int MAX_FAILS_IN_A_ROW = 3;
     static final int MAX_CLAIM_CLICKS = 30;
+    /** Your Bids is looked at this long after Auto Relist comes on, then this often, hint or not. */
+    static final long FIRST_BIDS_CHECK_MS = 20_000L;
+    static final long BIDS_CHECK_MS = 600_000L;
 
     private static State state = State.IDLE;
     private static Phase phase = Phase.BIDS;
@@ -104,8 +119,31 @@ public final class AhRelistMacro {
     private static final Map<String, String> TO_LIST = new LinkedHashMap<>();
     /** key -> listings still owed: two buys of one item are two listings. */
     private static final Map<String, Integer> OWED = new java.util.HashMap<>();
+    /** Plain name -> flip, of the flips the flipper announced: one bought by hand off its chat line is relisted too. */
+    private static final Map<String, AhFlipPricing.Flip> OFFERED = java.util.Collections.synchronizedMap(
+            new LinkedHashMap<>() {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, AhFlipPricing.Flip> eldest) {
+                    return size() > 256;
+                }
+            });
+    /** Hypixel's claim lines this cycle: Claim All is one click for many items. */
+    private static final java.util.concurrent.atomic.AtomicInteger CLAIM_LINES = new java.util.concurrent.atomic.AtomicInteger();
+    private static boolean bidsClicked;
     private static boolean requested;
     private static volatile boolean claimHint;
+    /** The buying macro bought something no cycle has looked for in Your Bids yet (claimed even with Auto Relist off). */
+    private static volatile boolean boughtUnclaimed;
+    /** This cycle only empties Your Bids: Auto Relist is off and the buying macro bought. */
+    private static boolean claimOnly;
+    /** A timed look with nothing known to do: no chat, and a failure does not count toward the halt. */
+    private static boolean quiet;
+    private static boolean wasRelist;
+    private static long nextBidsCheckAtMs = Long.MAX_VALUE;
+    private static boolean timedCheckOff;
+    /** Your Bids entries opened this cycle that had nothing to collect ("slot:name"), so none is opened twice. */
+    private static final java.util.Set<String> TRIED = new java.util.HashSet<>();
+    private static boolean collecting;
     private static volatile String startedLine;
     private static long nextActionAtMs;
     private static long nextCycleAtMs;
@@ -121,6 +159,9 @@ public final class AhRelistMacro {
     private static int claimClicks;
     private static boolean expectSign;
     private static boolean signTyped;
+    /** The open sign asks for the duration in hours, not the price; and the hours were typed for this item. */
+    private static boolean signIsDuration;
+    private static boolean durationTyped;
     private static boolean awaitStarted;
     private static String currentKey;
     private static String currentName = "";
@@ -156,6 +197,17 @@ public final class AhRelistMacro {
                 startedLine = line;
             } else if (SOLD_LINE.matcher(line).matches()) {
                 claimHint = true;
+            } else if (state != State.IDLE && CLAIMED_LINE.matcher(line).matches()) {
+                CLAIM_LINES.incrementAndGet();
+            } else if (!AhFlipMacro.isBusy()) { // the macro notes its own buy
+                Matcher m = AhFlipMacro.PURCHASED_LINE.matcher(line);
+                AhFlipPricing.Flip f = m.matches() ? OFFERED.get(m.group(1)) : null;
+                if (f != null) {
+                    Minecraft.getInstance().execute(() -> {
+                        AhPriceCopier.remember(f.key(), f.sellAt());
+                        noteBought(f.key(), f.name());
+                    });
+                }
             }
         });
     }
@@ -172,6 +224,12 @@ public final class AhRelistMacro {
         TO_LIST.put(key, name == null ? key : name);
         OWED.merge(key, 1, Integer::sum);
         claimHint = true;
+        boughtUnclaimed = true;
+    }
+
+    /** A flip the flipper announced (AhFlipper calls this). */
+    static void noteOffered(AhFlipPricing.Flip flip) {
+        OFFERED.put(flip.name(), flip);
     }
 
     private static int owed() {
@@ -192,24 +250,35 @@ public final class AhRelistMacro {
 
     private static void tick(Minecraft client) {
         AhFlipConfig cfg = AhFlipConfig.getInstance();
-        if (!cfg.isRelistActive() || client.player == null) {
+        boolean relist = cfg.isRelistActive();
+        // Auto Relist off: the buying macro's own purchase is still claimed from Your Bids, and nothing else is touched.
+        boolean claims = !relist && boughtUnclaimed && cfg.isFlipperEnabled();
+        if (!relist && !claims || client.player == null || state != State.IDLE && !relist && !claimOnly) {
             if (state != State.IDLE) {
                 end("Auto Relist was turned off", false);
             }
-            if (!cfg.isRelistActive()) {
+            if (!relist) {
                 halted = false;
                 failsInARow = 0;
                 requested = false;
+                wasRelist = false;
             }
             return;
         }
         long now = System.currentTimeMillis();
+        if (relist && !wasRelist) {
+            wasRelist = true;
+            nextBidsCheckAtMs = timedCheckOff ? Long.MAX_VALUE : now + FIRST_BIDS_CHECK_MS;
+        }
+        if (state != State.IDLE) {
+            com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus(); // Bazaar Flip starts no step under this cycle
+        }
         if (now < nextActionAtMs) {
             return;
         }
         Screen screen = McCompat.screen(client);
         if (state == State.IDLE) {
-            maybeStart(client, screen, now);
+            maybeStart(client, screen, now, relist);
             return;
         }
         if (now - progressAtMs > STEP_TIMEOUT_MS) {
@@ -238,7 +307,10 @@ public final class AhRelistMacro {
             int id = c.getMenu().containerId;
             String sig = BazaarFlipMenus.signature(c.getMenu());
             if (id == clickedContainer && sig.equals(clickedSignature)) {
-                return; // the page just clicked, unchanged: the server has not answered yet
+                if (!bidsClicked || now - clickedAtMs < BIDS_NO_ANSWER_MS) {
+                    return; // the page just clicked, unchanged: the server has not answered yet
+                }
+                clickedContainer = Integer.MIN_VALUE; // onMain moves on
             }
             if (!settled(c, sig, now)) {
                 return;
@@ -255,19 +327,32 @@ public final class AhRelistMacro {
         // Another screen (chat, the pause menu): wait; Escape already stopped it through MacroStop.
     }
 
-    private static void maybeStart(Minecraft client, Screen screen, long now) {
-        if (halted || screen != null || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhFlipMacro.isBusy() || !requested && now < nextCycleAtMs || !requested && !claimHint && !anyToListInInventory(client)) {
+    private static void maybeStart(Minecraft client, Screen screen, long now, boolean relist) {
+        if (halted || screen != null || com.killer560.hub.secrets.DungeonState.isInDungeon() || AhFlipMacro.isBusy() || !requested && now < nextCycleAtMs) {
             return;
         }
+        boolean known = requested || claimHint || !relist || anyToListInInventory(client);
+        if (!known && now < nextBidsCheckAtMs || com.killer560.hub.macrostop.MacroStop.otherRunning("AH Relist", "Bazaar Flip")
+                || !com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus()) { // last: Bazaar Flip takes turns and is only asked when a cycle would start
+            return;
+        }
+        claimOnly = !relist;
+        quiet = !known;
+        TRIED.clear();
+        collecting = false;
         state = State.RUNNING;
         phase = Phase.BIDS;
         reopens = 0;
         claimClicks = 0;
         listedThisCycle = 0;
         claimedThisCycle = 0;
+        CLAIM_LINES.set(0);
+        bidsClicked = false;
         currentKey = null;
         expectSign = false;
         signTyped = false;
+        signIsDuration = false;
+        durationTyped = false;
         awaitStarted = false;
         startedLine = null;
         clickedContainer = Integer.MIN_VALUE;
@@ -277,9 +362,14 @@ public final class AhRelistMacro {
         boolean byHand = requested;
         requested = false;
         claimHint = false;
-        LOGGER.info("[AhRelist] cycle start ({}), to relist: {}", byHand ? "Relist Now" : "auto", OWED);
-        ModChat.send(CHAT, ModChat.text("Claiming and relisting"),
-                ModChat.dim(TO_LIST.isEmpty() ? "." : " (" + owed() + " to relist)."));
+        LOGGER.info("[AhRelist] cycle start ({}), to relist: {}", byHand ? "Relist Now" : claimOnly ? "claim the purchase from Your Bids"
+                : quiet ? "timed look at Your Bids" : "auto", OWED);
+        if (claimOnly || quiet) {
+            ModChat.log(CHAT, ModChat.text(claimOnly ? "Claiming the purchase from Your Bids." : "Checking Your Bids."));
+        } else {
+            ModChat.send(CHAT, ModChat.text("Claiming and relisting"),
+                    ModChat.dim(TO_LIST.isEmpty() ? "." : " (" + owed() + " to relist)."));
+        }
         reopen(client, now);
     }
 
@@ -325,6 +415,8 @@ public final class AhRelistMacro {
             loggedPage = page;
             LOGGER.info("[AhRelist] phase {} on {}", phase, page);
         }
+        boolean collected = collecting;
+        collecting = false;
         if (t.endsWith("auction house")) {
             onMain(client, c, now);
         } else if (t.contains("bids")) {
@@ -335,6 +427,8 @@ public final class AhRelistMacro {
             onView(client, c, now);
         } else if (t.equals("create bin auction")) {
             onCreateBin(client, c, now);
+        } else if (t.equals("auction duration")) {
+            onDuration(client, c, now);
         } else if (t.startsWith(CREATE)) {
             int s = find(c, SWITCH_BIN);
             if (s < 0) {
@@ -342,6 +436,13 @@ public final class AhRelistMacro {
                 return;
             }
             click(client, c, s, "Switch to BIN", now);
+        } else if (t.startsWith("confirm") && collected && currentKey == null) {
+            int s = find(c, "confirm"); // Collect Auction asked to be confirmed
+            if (s < 0) {
+                fail(client, "no Confirm on " + page);
+                return;
+            }
+            collecting = !click(client, c, s, "Confirm (collect)", now);
         } else if (t.startsWith("confirm") && t.contains("auction")) {
             onConfirm(client, c, now);
         } else {
@@ -351,13 +452,21 @@ public final class AhRelistMacro {
 
     private static void onMain(Minecraft client, AbstractContainerScreen<?> c, long now) {
         if (phase == Phase.BIDS) {
-            int s = find(c, VIEW_BIDS);
-            if (s >= 0) {
-                click(client, c, s, "View Bids", now);
+            int s = find(c, BIDS);
+            if (s >= 0 && !bidsClicked) {
+                bidsClicked = click(client, c, s, BazaarFlipMenus.nameOf(c.getMenu().slots.get(s).getItem()), now);
                 return;
             }
-            LOGGER.info("[AhRelist] no View Bids on the Auction House menu: nothing bid on");
+            if (s >= 0 && now - clickedAtMs < BIDS_NO_ANSWER_MS) {
+                return; // the server puts the clicked button back before it opens Your Bids
+            }
+            LOGGER.info("[AhRelist] {} on the Auction House menu: nothing bid on", s >= 0 ? "the Bids button opened nothing" : "no Bids button");
+            progressAtMs = now;
             phase = Phase.OWN;
+        }
+        if (claimOnly) {
+            finish(client, now);
+            return;
         }
         if (phase == Phase.OWN) {
             int s = find(c, MANAGE);
@@ -384,16 +493,25 @@ public final class AhRelistMacro {
     }
 
     private static void onBids(Minecraft client, AbstractContainerScreen<?> c, long now) {
+        bidsClicked = false;
         if (phase == Phase.BIDS && claimClicks < MAX_CLAIM_CLICKS) {
             if (claim(client, c, now)) {
                 return;
             }
         }
         phase = phase == Phase.BIDS ? Phase.OWN : phase;
+        if (claimOnly) {
+            finish(client, now);
+            return;
+        }
         back(client, c, now);
     }
 
     private static void onManage(Minecraft client, AbstractContainerScreen<?> c, long now) {
+        if (claimOnly) {
+            finish(client, now);
+            return;
+        }
         if (phase == Phase.BIDS) {
             phase = Phase.OWN;
         }
@@ -426,7 +544,13 @@ public final class AhRelistMacro {
             if (s.isEmpty() || BazaarFlipMenus.nameOf(s).toLowerCase(Locale.ROOT).contains(CLAIM_ALL)) {
                 continue;
             }
+            if (phase == Phase.BIDS && TRIED.contains(slot.index + ":" + BazaarFlipMenus.nameOf(s))) {
+                continue;
+            }
             String status = claimStatus(s);
+            if (status == null && phase == Phase.BIDS && wonBid(s)) {
+                status = "won";
+            }
             if (status == null) {
                 continue;
             }
@@ -447,15 +571,36 @@ public final class AhRelistMacro {
         }
         expiredHere.forEach((k, n) -> OWED.merge(k, n, Math::max));
         if (all >= 0) {
-            claimClicks++;
-            claimedThisCycle++;
-            click(client, c, all, "Claim All", now);
+            if (click(client, c, all, "Claim All", now)) {
+                claimClicks++;
+                claimedThisCycle++;
+                if (phase == Phase.BIDS) {
+                    phase = Phase.OWN; // Claim All took every won bid: Your Bids is not opened again
+                }
+            }
             return true;
         }
         if (first != null) {
             claimClicks++;
-            click(client, c, first.index, "claim " + BazaarFlipMenus.nameOf(first.getItem()), now);
+            String name = BazaarFlipMenus.nameOf(first.getItem()); // read first: the click's prediction empties the slot
+            if (click(client, c, first.index, "claim " + name, now) && phase == Phase.BIDS) {
+                TRIED.add(first.index + ":" + name);
+            }
             return true;
+        }
+        return false;
+    }
+
+    /** A Your Bids entry to collect whatever its status line reads: a flip the macro bought, or lore that says ended / claim / collect. */
+    static boolean wonBid(ItemStack stack) {
+        if (TO_LIST.containsKey(AhItemKey.of(stack, BazaarFlipMenus.nameOf(stack)))) {
+            return true;
+        }
+        for (String line : DungeonChestValuer.cleanLore(stack)) {
+            String l = line.toLowerCase(Locale.ROOT);
+            if (l.contains("ended!") || l.contains("claim") || l.contains("collect")) {
+                return true;
+            }
         }
         return false;
     }
@@ -472,14 +617,17 @@ public final class AhRelistMacro {
     }
 
     private static void onView(Minecraft client, AbstractContainerScreen<?> c, long now) {
-        int s = find(c, COLLECT);
+        int s = BazaarFlipMenus.findMenuSlot(c.getMenu(), COLLECT, "collect", "claim");
         if (s < 0) {
             LOGGER.info("[AhRelist] nothing to collect on {}", BazaarFlipMenus.describe(c));
             back(client, c, now);
             return;
         }
-        claimedThisCycle++;
-        click(client, c, s, "Collect Auction", now);
+        if (click(client, c, s, "Collect Auction", now)) {
+            claimedThisCycle++;
+            collecting = true;
+            TRIED.clear(); // the page is rebuilt without it: a slot may now hold another flip of the same name
+        }
     }
 
     private static void onCreateBin(Minecraft client, AbstractContainerScreen<?> c, long now) {
@@ -498,6 +646,17 @@ public final class AhRelistMacro {
         if (currentKey == null || !currentKey.equals(placedKey) || placed.getCount() != currentCount) {
             fail(client, "Create BIN Auction holds " + BazaarFlipMenus.nameOf(placed) + " x" + placed.getCount()
                     + ", not what it is listing (" + (currentKey == null ? "nothing" : currentName + " x" + currentCount) + ")");
+            return;
+        }
+        int hours = AhFlipConfig.getInstance().getRelistHours();
+        if (hours > 0 && durationShown(c) != hours) {
+            int s = find(c, "duration");
+            if (durationTyped || s < 0) {
+                fail(client, (durationTyped ? "the duration is not " + hours + " hours after typing it"
+                        : "no duration button") + " on " + BazaarFlipMenus.describe(c));
+                return;
+            }
+            click(client, c, s, "Duration", now);
             return;
         }
         int priceSlot = priceButton(c);
@@ -521,6 +680,37 @@ public final class AhRelistMacro {
         }
         expectSign = true;
         click(client, c, priceSlot, "Set Price", now);
+    }
+
+    /** Auction Duration: Custom Duration's sign takes the hours (Hypixel shows 336 as 14 Days). */
+    private static void onDuration(Minecraft client, AbstractContainerScreen<?> c, long now) {
+        int s = find(c, CUSTOM_DURATION);
+        if (durationTyped || currentKey == null) {
+            back(client, c, now);
+        } else if (s < 0) {
+            fail(client, "no Custom Duration on " + BazaarFlipMenus.describe(c));
+        } else if (click(client, c, s, "Custom Duration", now)) {
+            expectSign = true;
+            signIsDuration = true;
+        }
+    }
+
+    /** Hours of the duration Create BIN Auction shows, or -1. */
+    static int durationShown(AbstractContainerScreen<?> c) {
+        for (Slot slot : BazaarFlipMenus.menuSlots(c.getMenu())) {
+            ItemStack stack = slot.getItem();
+            if (slot.index == ITEM_SLOT || stack.isEmpty()) {
+                continue;
+            }
+            Matcher m = DURATION_TEXT.matcher(BazaarFlipMenus.nameOf(stack).trim());
+            for (java.util.Iterator<String> it = DungeonChestValuer.cleanLore(stack).iterator(); !m.matches() && it.hasNext();) {
+                m = DURATION_TEXT.matcher(it.next().trim());
+            }
+            if (m.matches()) {
+                return Integer.parseInt(m.group(1)) * (m.group(2).equalsIgnoreCase("Day") ? 24 : 1);
+            }
+        }
+        return -1;
     }
 
     /** Clicks the next item to relist in his inventory into the item slot. */
@@ -551,6 +741,7 @@ public final class AhRelistMacro {
             currentCount = s.getCount();
             currentPrice = price;
             signTyped = false;
+            durationTyped = false;
             click(client, c, slot.index, "put up " + name + " x" + currentCount + " for " + price, now);
             return;
         }
@@ -696,8 +887,9 @@ public final class AhRelistMacro {
         if (OWED.merge(currentKey, -1, Integer::sum) <= 0) {
             OWED.remove(currentKey);
             TO_LIST.remove(currentKey);
+            // Only after the last copy: a second buy of one flip is listed at the same price, not under the first.
+            AhPriceCopier.remember(currentKey, Math.max(1, currentPrice / Math.max(1, currentCount)));
         }
-        AhPriceCopier.remember(currentKey, Math.max(1, currentPrice / Math.max(1, currentCount)));
         LOGGER.info("[AhRelist] listed {} x{} at {} ({})", currentName, currentCount, currentPrice, line);
         ModChat.log(CHAT, ModChat.text("Listed "), ModChat.value(currentName),
                 ModChat.dim(" for " + DungeonChestValuer.formatCoins(currentPrice)));
@@ -732,7 +924,7 @@ public final class AhRelistMacro {
         if (!ActionGate.tryAct(ActionGate.Actor.AH_RELIST_CMD)) {
             return; // retried next tick
         }
-        String text = Long.toString(currentPrice);
+        String text = signIsDuration ? Integer.toString(AhFlipConfig.getInstance().getRelistHours()) : Long.toString(currentPrice);
         for (int i = 0; i < text.length(); i++) {
             sign.charTyped(new CharacterEvent(text.charAt(i)));
         }
@@ -742,10 +934,15 @@ public final class AhRelistMacro {
             fail(Minecraft.getInstance(), "typing " + text + " into the price sign left \"" + typed + "\"");
             return;
         }
-        LOGGER.info("[AhRelist] typed {} into the price sign {}", text, Arrays.toString(lines));
+        LOGGER.info("[AhRelist] typed {} into the {} sign {}", text, signIsDuration ? "duration" : "price", Arrays.toString(lines));
         done.onPress(new KeyEvent(InputConstants.KEY_RETURN, 0, 0));
         expectSign = false;
-        signTyped = true;
+        if (signIsDuration) {
+            durationTyped = true;
+        } else {
+            signTyped = true;
+        }
+        signIsDuration = false;
         clickedAtMs = now;
         progressAtMs = now;
         pace(now);
@@ -800,14 +997,26 @@ public final class AhRelistMacro {
 
     private static void finish(Minecraft client, long now) {
         failsInARow = 0;
+        claimedThisCycle = Math.max(claimedThisCycle, CLAIM_LINES.get());
         claimedTotal += claimedThisCycle;
         String why = "claimed " + claimedThisCycle + ", listed " + listedThisCycle;
         LOGGER.info("[AhRelist] cycle done: {}", why);
-        ModChat.send(CHAT, ModChat.good("Done: "), ModChat.text(why + "."));
+        boughtUnclaimed = false;
+        if (claimOnly || quiet && claimedThisCycle + listedThisCycle == 0) {
+            ModChat.log(CHAT, ModChat.good("Done: "), ModChat.text(why + "."));
+        } else {
+            ModChat.send(CHAT, ModChat.good("Done: "), ModChat.text(why + "."));
+        }
         end(why, true);
     }
 
     private static void fail(Minecraft client, String why) {
+        if (quiet && claimedThisCycle + listedThisCycle == 0) {
+            LOGGER.info("[AhRelist] timed look at Your Bids ended in phase {}: {}", phase, why);
+            end(why, true);
+            return;
+        }
+        boughtUnclaimed &= !claimOnly; // one try a buy: Auto Relist off never loops on a menu it cannot read
         failsInARow++;
         LOGGER.info("[AhRelist] failed in phase {}: {} ({} in a row)", phase, why, failsInARow);
         ModChat.send(CHAT, ModChat.bad("Stopped: "), ModChat.text(why));
@@ -841,8 +1050,13 @@ public final class AhRelistMacro {
         currentKey = null;
         expectSign = false;
         signTyped = false;
+        signIsDuration = false;
         awaitStarted = false;
-        nextCycleAtMs = System.currentTimeMillis() + CYCLE_COOLDOWN_MS;
+        long now = System.currentTimeMillis();
+        nextCycleAtMs = now + CYCLE_COOLDOWN_MS;
+        if (nextBidsCheckAtMs != Long.MAX_VALUE) {
+            nextBidsCheckAtMs = now + BIDS_CHECK_MS;
+        }
     }
 
     /** listed total|claimed total|halted|state|phase|last reason. */
@@ -855,9 +1069,24 @@ public final class AhRelistMacro {
         noteBought(key, name);
     }
 
+    /** Testkit: the timed look at Your Bids is due in {@code inMs} (resetForTest switches it off). */
+    public static void bidsCheckForTest(long inMs) {
+        timedCheckOff = false;
+        nextBidsCheckAtMs = System.currentTimeMillis() + inMs;
+    }
+
+    /** Testkit: a flip the flipper announced. */
+    public static void offeredForTest(String key, String name, long sellAt) {
+        noteOffered(new AhFlipPricing.Flip(java.util.UUID.randomUUID(), key, name, 1, sellAt, sellAt, sellAt, 1, 1));
+    }
+
     public static void resetForTest() {
+        OFFERED.clear();
         TO_LIST.clear();
         OWED.clear();
+        timedCheckOff = true;
+        nextBidsCheckAtMs = Long.MAX_VALUE;
+        boughtUnclaimed = false;
         requested = false;
         claimHint = false;
         halted = false;

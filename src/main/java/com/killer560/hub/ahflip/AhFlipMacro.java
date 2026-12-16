@@ -152,6 +152,9 @@ public final class AhFlipMacro {
         }
         keyWasDown = down;
         long now = System.currentTimeMillis();
+        if (step != Step.IDLE) {
+            com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus(); // Bazaar Flip starts no step under this buy
+        }
         if (now < nextActionAtMs) {
             return;
         }
@@ -175,8 +178,8 @@ public final class AhFlipMacro {
             QUEUE.pollFirst();
             return;
         }
-        if (!ActionGate.tryAct(ActionGate.Actor.AH_FLIP_CMD)) {
-            return; // retried next tick
+        if (!com.killer560.hub.bazaarflip.BazaarFlipFeature.lendMenus() || !ActionGate.tryAct(ActionGate.Actor.AH_FLIP_CMD)) {
+            return; // Bazaar Flip is mid step, or the gate is taken: retried next tick
         }
         QUEUE.pollFirst();
         String id = AhFlipper.undashed(f.flip().uuid());

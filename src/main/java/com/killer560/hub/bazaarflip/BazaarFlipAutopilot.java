@@ -158,6 +158,10 @@ final class BazaarFlipAutopilot {
     private static final Set<String> avoid = new HashSet<>();
     private static final Set<String> foreignKeys = new HashSet<>();
     private static final Map<String, Mine> mine = new HashMap<>();
+    /** The orders an earlier session left open (from the held file): adopted when the first Manage Orders read lists them. */
+    private static final Map<String, Mine> earlierMine = new HashMap<>();
+    /** The order keys the held file names now. */
+    private static Set<String> savedMine = Set.of();
     private static final List<Pending> pending = new ArrayList<>();
     private static List<FlipOrder> orders = List.of();
     private static long ordersReadAtMs;
@@ -262,6 +266,7 @@ final class BazaarFlipAutopilot {
         avoid.clear();
         foreignKeys.clear();
         mine.clear();
+        earlierMine.clear();
         pending.clear();
         orders = List.of();
         ordersReadAtMs = 0L;
@@ -474,6 +479,20 @@ final class BazaarFlipAutopilot {
                 return;
             }
         }
+        if (!midStep()) {
+            // The AH macros take their turn here, never in the middle of a step.
+            if (BazaarFlipFeature.menusLent(now)) {
+                lent = true;
+                return;
+            }
+            if (lent) {
+                lent = false;
+                if (open != null) {
+                    closeMenu(client); // what the AH macro left open
+                    return;
+                }
+            }
+        }
         if (action == null && !refresh && expect == Expect.NONE && open != null && unexpected(open)) {
             fail("an unexpected menu opened: " + (open instanceof AbstractContainerScreen<?> c
                     ? BazaarFlipMenus.describe(c) : open.getClass().getSimpleName()));
@@ -520,7 +539,7 @@ final class BazaarFlipAutopilot {
                 return;
             }
             // No menu: open the Bazaar - the product's own search for a trade, the Bazaar's front for Manage Orders.
-            if (commandSentAtMs > 0 && now - commandSentAtMs > STEP_TIMEOUT_MS) {
+            if (commandGaveUp(now)) {
                 fail("the Bazaar menu never opened");
                 return;
             }
@@ -620,10 +639,8 @@ final class BazaarFlipAutopilot {
     }
 
     private static void decideNext(Minecraft client, long now) {
-        if (cooldownUntilMs > 0) {
-            if (now < cooldownUntilMs) {
-                return; // Hypixel's order cooldown: nothing new until it has passed
-            }
+        boolean cooling = now < cooldownUntilMs; // Hypixel's order cooldown: only claims, cancels and NPC sales meanwhile
+        if (cooldownUntilMs > 0 && !cooling) {
             cooldownUntilMs = 0L;
             LOGGER.info("[BazaarFlip] Autopilot order cooldown over - carrying on");
             ModChat.log(CHAT, ModChat.dim("Order cooldown over - carrying on."));
@@ -631,7 +648,7 @@ final class BazaarFlipAutopilot {
         if (!snapshotFresh(now)) {
             return;
         }
-        if (followUp != null) {
+        if (followUp != null && !cooling) {
             currentRelists = followUpRelists;
             FlipAction next = followUp;
             followUp = null;
@@ -690,6 +707,10 @@ final class BazaarFlipAutopilot {
                 answers, look, limits, placed, avoid));
         if (endingWhy != null && !isSale(next)) {
             end(endingWhy, endingIsStop); // nothing more it can sell: what is left is named
+            return;
+        }
+        if (cooling && !FlipAutopilot.runsOnCooldown(next)) {
+            idleUntilMs = Math.min(now + IDLE_WAIT_MS, cooldownUntilMs);
             return;
         }
         if ((next instanceof FlipAction.InstaBuy || next instanceof FlipAction.PlaceBuyOrder) && purseSettling(purse, now)) {
@@ -919,7 +940,35 @@ final class BazaarFlipAutopilot {
         }
     }
 
+    /**
+     * A command whose menu has not opened. Hypixel drops one now and then, so after {@link #COMMAND_RETRY_MS} it is
+     * cleared to be sent once more; true once the second has gone unanswered too.
+     */
+    private static boolean commandGaveUp(long now) {
+        if (commandSentAtMs == 0 || now - commandSentAtMs <= (commandRetried ? STEP_TIMEOUT_MS : COMMAND_RETRY_MS)) {
+            return false;
+        }
+        if (commandRetried) {
+            return true;
+        }
+        commandRetried = true;
+        commandSentAtMs = 0L;
+        LOGGER.info("[BazaarFlip] Autopilot: no menu {} ms after the command - sending it once more", COMMAND_RETRY_MS);
+        return false;
+    }
+
+    private static final long COMMAND_RETRY_MS = 3_000L;
+    private static boolean commandRetried;
+
+    /** Between two steps: an AH macro has asked for the menus, or the menu it left open is still up. */
+    private static boolean lent;
+
+    static boolean midStep() {
+        return action != null || refresh || expect != Expect.NONE;
+    }
+
     private static void done(String what) {
+        commandRetried = false;
         settleBought();
         LOGGER.info("[BazaarFlip] Autopilot done: {}", what);
         action = null;
@@ -1243,6 +1292,9 @@ final class BazaarFlipAutopilot {
     private static void onCancelled(Minecraft client, int delta) {
         FlipOrder o = cancelled();
         mine.remove(o.key());
+        if (action instanceof FlipAction.Cancel && o.buy() && o.productId() != null) {
+            avoid.add(o.productId()); // given up on: not bid on again this session
+        }
         if (delta > 0) {
             // A buy order's filled part or a sell offer's unsold part.
             addHolding(o.productId(), delta, o.buy() ? o.price() : costBasis.getOrDefault(o.productId(), 0.0));
@@ -1705,10 +1757,11 @@ final class BazaarFlipAutopilot {
             Mine m = mine.get(key);
             if (m == null && !foreignKeys.contains(key)) {
                 Pending p = ordersEverRead ? takePending(buy, o.productName()) : null;
-                if (p != null) {
-                    m = new Mine(p.atMs(), p.relists());
+                Mine earlier = earlierMine.remove(key);
+                if (p != null || earlier != null) {
+                    m = p != null ? new Mine(p.atMs(), p.relists()) : earlier;
                     mine.put(key, m);
-                    LOGGER.info("[BazaarFlip] Autopilot adopted its order {}", key);
+                    LOGGER.info("[BazaarFlip] Autopilot adopted its order {}{}", key, p != null ? "" : " (an earlier session's)");
                 } else {
                     foreignKeys.add(key); // his own (there before the session, or placed by hand)
                 }
@@ -1718,6 +1771,10 @@ final class BazaarFlipAutopilot {
                     m == null ? -1 : now - m.placedAtMs(), m == null ? 0 : m.relists(), m != null && o.productId() != null));
         }
         mine.keySet().removeIf(k -> !seen.contains(k));
+        earlierMine.clear(); // an earlier session's order not listed now is done
+        if (!mine.keySet().equals(savedMine)) {
+            saveHeld();
+        }
         orders = List.copyOf(out);
         ordersReadAtMs = now;
         ordersEverRead = true;
@@ -1754,10 +1811,11 @@ final class BazaarFlipAutopilot {
                 fail("an unexpected screen opened: " + open.getClass().getSimpleName());
                 return;
             }
+            if (commandGaveUp(now)) {
+                fail("the /trades NPC menu never opened");
+                return;
+            }
             if (commandSentAtMs > 0) {
-                if (now - commandSentAtMs > STEP_TIMEOUT_MS) {
-                    fail("the /trades NPC menu never opened");
-                }
                 return;
             }
             if (BazaarFlipFeature.sendCommand("trades")) {
@@ -1776,7 +1834,13 @@ final class BazaarFlipAutopilot {
             case MENU_CHANGED -> fail("the Trades menu changed while selling " + s.name());
             // The NPC stopped taking it (its daily limit, or no Booster Cookie): keep what is left.
             case REFUSED -> finishNpcSell(client, s, "the NPC stopped taking " + s.name());
-            case DONE -> finishNpcSell(client, s, "sold " + sale.sold());
+            case DONE -> {
+                // Every clicked stack is gone, but only by the click's prediction until the "You sold" lines cover them.
+                boolean confirmed = BazaarFlipNpcLimit.soldToday() - saleNpcSoldAtStart >= sale.sold() * s.npcEach() * 0.99;
+                if (confirmed || now - sale.lastClickMs() > SALE_CONFIRM_MS) {
+                    finishNpcSell(client, s, "sold " + sale.sold());
+                }
+            }
             default -> {
                 if (limit && !sale.pending()) {
                     finishNpcSell(client, s, "the daily NPC sell limit is reached");
@@ -1785,6 +1849,8 @@ final class BazaarFlipAutopilot {
         }
     }
 
+    /** How long a finished NPC sale waits for the "You sold" lines of its last clicks before it trusts the inventory. */
+    private static final long SALE_CONFIRM_MS = 1_000L;
     /** What the player carried of the product when its NPC sale began. */
     private static int saleCarriedAtStart;
     /** Today's counted NPC coins when the sale began: the units that left the inventory count even if a line was missed. */
@@ -1877,9 +1943,20 @@ final class BazaarFlipAutopilot {
                 held.add(id, a);
             }
         });
+        com.google.gson.JsonObject open = new com.google.gson.JsonObject();
+        java.util.function.BiConsumer<String, Mine> put = (key, m) -> {
+            com.google.gson.JsonArray a = new com.google.gson.JsonArray();
+            a.add(m.placedAtMs());
+            a.add(m.relists());
+            open.add(key, a);
+        };
+        earlierMine.forEach(put); // not read yet this session: kept
+        mine.forEach(put);
+        savedMine = Set.copyOf(mine.keySet());
         com.google.gson.JsonObject root = new com.google.gson.JsonObject();
         root.addProperty("uuid", mc.player.getUUID().toString());
         root.add("held", held);
+        root.add("orders", open);
         com.killer560.hub.shared.SharedWriter.writeFile(HELD_FILE, root.toString());
     }
 
@@ -1892,6 +1969,13 @@ final class BazaarFlipAutopilot {
             com.google.gson.JsonObject root = com.killer560.hub.util.ConfigJson.read(HELD_FILE);
             if (root == null || !client.player.getUUID().toString().equals(com.killer560.hub.util.ConfigJson.getString(root, "uuid", ""))) {
                 return;
+            }
+            com.google.gson.JsonObject open = com.killer560.hub.util.ConfigJson.getObject(root, "orders");
+            if (open != null) {
+                for (Map.Entry<String, com.google.gson.JsonElement> e : open.entrySet()) {
+                    com.google.gson.JsonArray a = e.getValue().getAsJsonArray();
+                    earlierMine.put(e.getKey(), new Mine(a.get(0).getAsLong(), a.get(1).getAsInt()));
+                }
             }
             com.google.gson.JsonObject held = com.killer560.hub.util.ConfigJson.getObject(root, "held");
             if (held == null) {

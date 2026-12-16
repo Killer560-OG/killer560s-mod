@@ -14,7 +14,8 @@ import java.util.Map;
 /**
  * One product's stacks shift-clicked into /trades at Auto Sell's pace, without waiting for each sale: a stack still there
  * {@link #RECLICK_MS} after its click is clicked once more, and after that the NPC counts as refusing it. Only stacks of
- * the product are ever clicked, and a different menu ends it.
+ * the product are ever clicked, and a different menu ends it. The client predicts a shift-click (the stack leaves its slot
+ * at once), so a stack the server puts back is waited on again.
  */
 final class NpcSale {
     static final long RECLICK_MS = 1_500L;
@@ -54,6 +55,12 @@ final class NpcSale {
         return sold;
     }
 
+    long lastClickMs() {
+        return lastClickMs;
+    }
+
+    private long lastClickMs;
+
     boolean started() {
         return !clicked.isEmpty();
     }
@@ -77,15 +84,18 @@ final class NpcSale {
         boolean waiting = false;
         for (Map.Entry<Integer, Click> e : clicked.entrySet()) {
             Click c = e.getValue();
-            if (c.gone) {
-                continue;
-            }
             int slot = e.getKey();
             ItemStack st = slot < menu.slots.size() ? menu.slots.get(slot).getItem() : ItemStack.EMPTY;
             if (!BazaarFlipMenus.isProduct(st, id, name)) {
-                c.gone = true;
-                sold += c.count;
+                if (!c.gone) {
+                    c.gone = true;
+                    sold += c.count;
+                }
                 continue;
+            }
+            if (c.gone) { // the server put it back: the click's prediction was not a sale
+                c.gone = false;
+                sold -= c.count;
             }
             waiting = true;
             if (now - c.atMs > RECLICK_MS) {
@@ -104,11 +114,13 @@ final class NpcSale {
         if (next == null) {
             return waiting ? Result.WORKING : Result.DONE;
         }
+        int count = next.getItem().getCount(); // before the click: its prediction empties the slot
         if (mayClick && BazaarFlipFeature.sellClick(client, screen, next.index)) {
+            lastClickMs = now;
             Click c = clicked.get(next.index);
             if (c == null) {
-                clicked.put(next.index, new Click(next.getItem().getCount(), now));
-                unitsClicked += next.getItem().getCount();
+                clicked.put(next.index, new Click(count, now));
+                unitsClicked += count;
             } else {
                 c.tries++;
                 c.atMs = now;

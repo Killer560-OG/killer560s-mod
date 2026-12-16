@@ -184,6 +184,14 @@ public final class MacroStop {
         return cancelKey != KeyUtil.NONE && code == cancelKey;
     }
 
+    /** True while a registered macro not named in {@code except} runs: a menu macro waits instead of opening over it. */
+    public static boolean otherRunning(String... except) {
+        for (Macro m : MACROS) {
+            if (running(m) && !java.util.Arrays.asList(except).contains(m.name())) return true;
+        }
+        return false;
+    }
+
     private static boolean anyRunning() {
         for (Macro m : MACROS) {
             if (running(m)) return true;

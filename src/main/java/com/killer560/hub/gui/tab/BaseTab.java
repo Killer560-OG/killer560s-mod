@@ -218,6 +218,14 @@ public abstract class BaseTab {
         };
     }
 
+    /** A slider over {@code stops} uneven stops (a table of values): the knob starts on stop {@code at} and {@code set}
+     *  gets the stop index; saved once when the drag is released. */
+    protected static ThemedSliderButton stopSlider(int x, int y, int w, Supplier<String> text, int stops, int at,
+            java.util.function.IntConsumer set, Runnable save) {
+        int n = Math.max(1, stops - 1);
+        return normSlider(x, y, w, 18, text, at / (double) n, v -> set.accept((int) Math.round(v * n)), save).steps(n);
+    }
+
     /** A slider from {@code min} to {@code max} snapping to {@code step}; saved once when the drag is released. */
     protected static ThemedSliderButton steppedSlider(int x, int y, int w, int h, Component label, double min,
             double max, double current, double step, DoubleConsumer apply, Supplier<Component> text, Runnable save) {

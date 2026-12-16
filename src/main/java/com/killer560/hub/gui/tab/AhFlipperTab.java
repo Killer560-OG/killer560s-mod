@@ -91,10 +91,24 @@ public class AhFlipperTab extends BaseTab implements KeyCaptureTab {
             w.add(onOffButton("Relist at My Last Price", cfg::isCopierOwnPrice, cfg::setCopierOwnPrice, cfg::save, null,
                     contentX, y, contentWidth, 18));
             y += 22;
+            w.add(SettingsButtonWidget.cycling(durationText(cfg), (btn, dir) -> {
+                int[] hours = AhFlipConfig.RELIST_HOURS;
+                int at = java.util.Arrays.binarySearch(hours, cfg.getRelistHours());
+                cfg.setRelistHours(hours[SettingsButtonWidget.step(Math.max(0, at), dir, hours.length)]);
+                cfg.save();
+                btn.setMessage(durationText(cfg));
+            }).bounds(contentX, y, contentWidth, 18).build());
+            y += 22;
             w.add(SettingsButtonWidget.builder(Component.literal("Relist Now"),
                     btn -> com.killer560.hub.ahflip.AhRelistMacro.requestNow()).bounds(contentX, y, contentWidth, 18).build());
         }
         return w;
+    }
+
+    private static Component durationText(AhFlipConfig cfg) {
+        int h = cfg.getRelistHours();
+        return Component.literal("Relist Duration: §6" + (h == 0 ? "Unchanged" : h < 48 ? h + (h == 1 ? " Hour" : " Hours")
+                : h / 24 + " Days"));
     }
 
     private static Component maxBuysText(AhFlipConfig cfg) {

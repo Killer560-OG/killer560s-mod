@@ -11,7 +11,7 @@
  },
  "tooltips": {
   "ah advisor": "Legit: watches new Auction House BINs (Hypixel's public API, no key) and puts each one listed under what the same item sells for in chat, with a clickable [Open] that opens the auction for you to buy.",
-  "ah advisor/max buy price": "The most a flip may cost. Your purse: anything your purse covers.",
+  "ah advisor/max buy price": "The most a flip may cost. All the way right is Your purse: anything your purse covers.",
   "ah advisor/min listings": "How many other BINs of the same item must exist before their cheapest is trusted as the sale price. Higher is safer.",
   "ah advisor/min profit": "The least profit in coins a flip must make, after fees.",
   "ah advisor/min profit %": "The least profit a flip must make, as a share of its price, after the listing fee and the 1% collection tax.",
@@ -21,6 +21,7 @@
   "ah flipper/profit and price filters: ah advisor": "The macro buys only what passes the AH Advisor card's filters, whether or not the Advisor is on.",
   "ah flipper/auto relist": "Cheat build, untested on Hypixel: opens /ah by itself (no menu open, outside dungeons, the macro idle), claims your won bids and your sold and expired auctions, then puts the flips it bought and the expired items back up as BIN auctions (at the flip's sale price, or the lowest BIN less the AH Price Buttons' Undercut). Runs after a buy or a sale, at most once a minute. Escape or the Emergency Cancel Key stops it; three failed runs in a row halt it.",
   "ah flipper/max buys per session": "The macro stops buying after this many purchases; press Start to buy again. All the way right is Infinite: no limit.",
+  "ah flipper/relist duration": "Cheat build: how long Auto Relist puts each auction up for. Unchanged leaves what Hypixel's menu shows; any other choice is typed into Auction Duration's Custom Duration as hours and checked on the menu before listing. 14 Days is Hypixel's longest, and Hypixel charges a larger listing fee the longer it is (about 55,200 coins for 14 Days).",
   "ah flipper/relist at my last price": "Cheat build: Auto Relist lists an item at the price you listed the same item at in the last 6 hours, instead of its lowest BIN less the Undercut.",
   "ah flipper/start": "Starts buying flips. Nothing is bought until you press this or the Start Key; it stops again when the game closes or AH Flipper is turned off.",
   "ah flipper/stop": "Stops buying flips. Escape and the Emergency Cancel Key stop it too.",

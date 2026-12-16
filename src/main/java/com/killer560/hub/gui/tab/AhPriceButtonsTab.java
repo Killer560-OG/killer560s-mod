@@ -2,9 +2,7 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.ahflip.AhFlipConfig;
 import com.killer560.hub.ahflip.AhPriceButtons;
-import com.killer560.hub.gui.SettingsButtonWidget;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,11 +26,9 @@ public class AhPriceButtonsTab extends BaseTab {
         if (!cfg.isPriceButtonsEnabledRaw() && !isSearchScan()) {
             return w;
         }
-        w.add(SettingsButtonWidget.cycling(undercutText(cfg), (btn, dir) -> {
-            cfg.stepCopierUndercut(dir);
-            cfg.save();
-            btn.setMessage(undercutText(cfg));
-        }).bounds(contentX, y, contentWidth, 18).build());
+        long[] stops = AhFlipConfig.COPIER_UNDERCUT_STEPS;
+        w.add(stopSlider(contentX, y, contentWidth, () -> undercutText(cfg), stops.length,
+                AhFlipConfig.stopIndex(stops, cfg.getCopierUndercut()), i -> cfg.setCopierUndercut(stops[i]), cfg::save));
         y += 24;
         // Auto copy: LBIN, Average and Estimated Value are exclusive (the config turns the others off); My Last Price stacks.
         for (AhPriceButtons.Kind k : AhPriceButtons.Kind.values()) {
@@ -43,9 +39,8 @@ public class AhPriceButtonsTab extends BaseTab {
         return w;
     }
 
-    private static Component undercutText(AhFlipConfig cfg) {
+    private static String undercutText(AhFlipConfig cfg) {
         long v = cfg.getCopierUndercut();
-        return Component.literal(v <= 0 ? "Undercut: §6None (exact price)"
-                : String.format(Locale.US, "Undercut: §6%,d coin%s", v, v == 1 ? "" : "s"));
+        return v <= 0 ? "Undercut: None (exact price)" : String.format(Locale.US, "Undercut: %,d coin%s", v, v == 1 ? "" : "s");
     }
 }

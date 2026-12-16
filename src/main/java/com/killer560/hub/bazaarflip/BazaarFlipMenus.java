@@ -183,6 +183,17 @@ public final class BazaarFlipMenus {
         return -1;
     }
 
+    /** A menu item still reads "Loading..." where its prices go. */
+    public static boolean loading(AbstractContainerMenu menu) {
+        for (Slot slot : menuSlots(menu)) {
+            ItemStack stack = slot.getItem();
+            if (!stack.isEmpty() && com.killer560.hub.croesus.DungeonChestValuer.cleanLore(stack).contains("Loading...")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A cheap fingerprint of the menu's own items, so a page is judged only once its items stop changing. */
     public static String signature(AbstractContainerMenu menu) {
         StringBuilder sb = new StringBuilder();

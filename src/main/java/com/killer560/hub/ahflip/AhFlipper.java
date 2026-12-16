@@ -182,6 +182,7 @@ public final class AhFlipper {
 
     /** The chat line: the item, its price, the sale it should make, and a [Open] marker; a click anywhere on it runs /viewauction. */
     static void announce(AhFlipPricing.Flip flip) {
+        AhRelistMacro.noteOffered(flip);
         String command = "/viewauction " + undashed(flip.uuid());
         MutableComponent open = Component.literal("[Open]")
                 .withStyle(st -> st.withColor(ChatFormatting.GOLD).withUnderlined(true));

@@ -590,8 +590,36 @@ public final class BazaarFlipFeature {
             seenSinceMs = now;
             return false;
         }
-        return !sig.isEmpty() && now - seenSinceMs >= SETTLE_MS;
+        if (sig.isEmpty() || now - seenSinceMs < SETTLE_MS) {
+            return false;
+        }
+        // Hypixel shows a product as "Loading..." until its prices arrive: not a page to judge yet.
+        if (id != loadedContainerId) {
+            if (BazaarFlipMenus.loading(screen.getMenu())) {
+                return false;
+            }
+            loadedContainerId = id;
+        }
+        return true;
     }
+
+    private static int loadedContainerId = Integer.MIN_VALUE;
+
+    /**
+     * An AH macro asks for the menus (before it starts, and every tick while it runs). True when no Bazaar Flip step
+     * holds them; the autopilot then starts no new step until {@link #LEND_MS} after the last ask.
+     */
+    public static boolean lendMenus() {
+        lentAtMs = System.currentTimeMillis();
+        return state == State.IDLE || state == State.AUTOPILOT && !BazaarFlipAutopilot.midStep();
+    }
+
+    static boolean menusLent(long now) {
+        return now - lentAtMs < LEND_MS;
+    }
+
+    private static final long LEND_MS = 600L;
+    private static long lentAtMs;
 
     /** After a click that should change the page: true while the same page is still up (nothing to judge yet). */
     static boolean stillOnClickedPage(AbstractContainerScreen<?> screen) {
