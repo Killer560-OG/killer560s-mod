@@ -180,6 +180,7 @@ public final class ModBoot implements ClientModInitializer {
         Modules.loadHere("accadvisor");
         Modules.loadHere("chestvalue");
         Modules.loadHere("craftcost");
+        Modules.loadHere("lowball");
         Modules.loadHere("dungeoninfo");
         Modules.loadHere("mobesp");
         Modules.loadHere("teammates");

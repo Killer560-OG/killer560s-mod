@@ -90,6 +90,7 @@ public final class ProfileManager {
             "killer560smod-covered-secrets.json",
             "killer560smod-guild-list.json",
             "killer560smod-invisibug-spots.json",
+            "killer560smod-trade-log.json",
             "killer560smod-flip-speed.json",
             // an old recording of Hypixel's Auction House menus - a log, not a setting.
             "killer560smod-ahflip-menudump.txt",

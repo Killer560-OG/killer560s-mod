@@ -370,6 +370,27 @@ public final class RecordCatalog {
         }
     });
 
+    /** Trade Log: "trades" = [{t (ms), with, gave, got, gaveValue, gotValue, priced}], keyed by time and partner; newest 500 kept. */
+    public static final Kind TRADE_LOG = new Kind("killer560smod-trade-log.json", null, "trade-log.json",
+            Scope.ACCOUNT, new JsonMerge.Policy() {
+        @Override
+        public Function<JsonElement, String> arrayKey(String path) {
+            return path.equals("trades") ? JsonMerge.fields("t", "with") : null;
+        }
+
+        @Override
+        public void finish(JsonObject merged) {
+            JsonArray log = sortBy(merged, "trades", "t", false);
+            if (log != null && log.size() > 500) {
+                JsonArray kept = new JsonArray();
+                for (int i = log.size() - 500; i < log.size(); i++) {
+                    kept.add(log.get(i));
+                }
+                merged.add("trades", kept);
+            }
+        }
+    });
+
     /** Flip hold history (fliphub/FlipSpeed): "ah" and "bz", per item {"n": flips finished, "h": their hours together,
      *  "s1"/"s2": the last two struggles, "start": a running flip's start, "seen", "name"}; the mod keeps at most 400 a side. */
     public static final Kind FLIP_SPEED = new Kind("killer560smod-flip-speed.json", null, "flip-speed.json",
@@ -383,7 +404,7 @@ public final class RecordCatalog {
 
     public static final List<Kind> ALL = List.of(CROESUS_LOG, CROESUS_RUNS, RNG_ITEM_LOG, EXPERIMENTS, BAZAAR_FLIP,
             NPC_SOLD, RUN_HISTORY, BEST_FRIENDS, EGG_TRACKER, CHOCOLATE, LUCK, CARRY, SIM_MOB_LOOKS, CARNIVAL, ACCOUNT_ACTIVITY, GUILD_LIST, BOARD_BESTS,
-            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED);
+            SIM_DEVICE_PRACTICE, ROOM_COSTS, AUTOPILOT_COSTS, ROUTE_TIMES, COVERED_SECRETS, SIM_ROOM_DRILLS, INVISIBUG_SPOTS, FLIP_SPEED, TRADE_LOG);
 
     /** Sorts the array {@code key} of {@code root} by a field (numbers, or ISO timestamps as strings); returns it. */
     static JsonArray sortBy(JsonObject root, String key, String field, boolean descending) {

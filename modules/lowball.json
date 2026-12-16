@@ -1,0 +1,30 @@
+{
+  "id": "lowball",
+  "name": "Lowball Tools",
+  "kind": "feature",
+  "cheat": false,
+  "category": "Items",
+  "section": "",
+  "recommends": [],
+  "owns": {
+    "packages": [
+      "lowball"
+    ],
+    "classes": [
+      "gui/tab/LowballCalcTab",
+      "gui/tab/TradeLogTab"
+    ]
+  },
+  "assets": [
+    "assets/killer560smod/modules/lowball/**"
+  ],
+  "entry": "com.killer560.hub.lowball.LowballModule",
+  "requires": [
+    "core",
+    "chestvalue",
+    "pricetooltip",
+    "trading",
+    "lib-items",
+    "lib-market"
+  ]
+}

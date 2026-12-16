@@ -1,0 +1,15 @@
+{
+ "blurbs": {
+  "LowballCalcTab": "Offer range and profit for an item.",
+  "TradeLogTab": "Every trade and what it made."
+ },
+ "tooltips": {
+  "lowball calculator": "/lowball prices the item you hold, /lowball 120m a price you type: the market value, your low and high offer, what a resale leaves after the Auction House listing fee and collection tax (Bazaar items: the 1.25% Bazaar tax), and the profit at each offer. Click an offer in chat to copy it. Information only: it never clicks or sends anything.",
+  "lowball calculator/value from": "What counts as the market value. Item Value: the Price Tooltip's Est. Item Value (reforge, enchants, stars, gems and the rest counted). Lowest BIN: the cheapest listing of the plain item. Lower of BIN and Average: the lower of the lowest BIN and the 3 day average, so one fake listing cannot fool it. Left click goes forward, right click back.",
+  "lowball calculator/low offer": "The low end of your offer range, as a percent of the market value (10-100).",
+  "lowball calculator/high offer": "The high end of your offer range, as a percent of the market value (10-100).",
+  "lowball calculator/tooltip line": "Adds a \"Lowball 70-85%\" line with both offers under the Price Tooltip's lines on every item you hover. Needs Price Tooltip on.",
+  "trade log": "Keeps every finished player trade: who with, what you gave and got, and what each side was worth in the trade window when it closed (the Price Tooltip's Est. Item Value plus coins). /tradelog lists the newest 8 with the profit of the last 24 hours and of all time; /tradelog clear empties it. The log is shared by every instance on this PC and holds the newest 500 trades. A trade whose window was not seen counts coins only.",
+  "trade log/chat summary": "After each trade, one chat line only you see: what you gave, what you got and the profit."
+ }
+}

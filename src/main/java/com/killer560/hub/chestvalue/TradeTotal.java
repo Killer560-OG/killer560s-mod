@@ -54,8 +54,16 @@ public final class TradeTotal {
         }
     }
 
-    public record Result(Side mine, Side theirs) {
+    public record Result(Side mine, Side theirs, List<ChestValue.Line> theirItems) {
     }
+
+    /** The last trade window as it stood when it closed, for the Trade Log. */
+    public record Closed(Result result, String partner, long atMs) {
+    }
+
+    private static final int ITEM_LINES = 6;
+    private static java.util.function.BooleanSupplier recorder = () -> false;
+    private static Closed closed;
 
     private static ContainerOverlayElement element;
     private static List<String> lines = List.of();
@@ -73,6 +81,26 @@ public final class TradeTotal {
                 () -> TradeTotalConfig.getInstance().isEnabled(), TradeTotal::drawPanel)
                 .previewSize(() -> new int[]{shownWidth(), panelHeight()}).clampOnScreen();
         ScreenEvents.AFTER_INIT.register(TradeTotal::onScreenInit);
+    }
+
+    /** While {@code wanted} holds, trade windows are summed with the panel off too, so {@link #lastClosed} has them. */
+    public static void keepClosed(java.util.function.BooleanSupplier wanted) {
+        recorder = wanted;
+    }
+
+    public static Closed lastClosed() {
+        return closed;
+    }
+
+    /** What you give as a percent of what you get, or -1 while either side is worth nothing. */
+    public static int paidPercent(Result r) {
+        double give = r.mine().total(), get = r.theirs().total();
+        return give <= 0 || get <= 0 ? -1 : (int) Math.round(give * 100.0 / get);
+    }
+
+    /** "Lowball" at or under {@code lowballAt} percent, "Fair" up to 100, else "Overpay". */
+    public static String verdict(int percent, int lowballAt) {
+        return percent <= lowballAt ? "Lowball" : percent <= 100 ? "Fair" : "Overpay";
     }
 
     public static boolean isTradeTitle(String title) {
@@ -97,6 +125,8 @@ public final class TradeTotal {
             return;
         }
         builtKey = 0;
+        last = null;
+        String partner = ChatFormatting.stripFormatting(screen.getTitle().getString()).trim().replaceFirst("^You\\s+", "");
         ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, partialTick) -> {
             try {
                 render(client, container, g);
@@ -105,6 +135,9 @@ public final class TradeTotal {
             }
         });
         ScreenEvents.remove(screen).register(s -> {
+            if (last != null) {
+                closed = new Closed(last, partner, System.currentTimeMillis());
+            }
             lines = List.of();
             last = null;
         });
@@ -112,7 +145,7 @@ public final class TradeTotal {
 
     private static void render(Minecraft client, AbstractContainerScreen<?> screen, GuiGraphicsExtractor g) {
         TradeTotalConfig cfg = TradeTotalConfig.getInstance();
-        if (!cfg.isEnabled() || !SkyblockGate.allows()) {
+        if (!(cfg.isEnabled() || recorder.getAsBoolean()) || !SkyblockGate.allows()) {
             return;
         }
         long now = System.currentTimeMillis();
@@ -134,13 +167,16 @@ public final class TradeTotal {
         if (key != builtKey) {
             builtKey = key;
             last = compute(menu.slots.subList(0, top).stream().map(sl -> sl.getItem()).toList());
-            lines = format(last, cfg.isDifference());
+            lines = format(last, cfg);
             Font font = client.font;
             int w = 0;
             for (String l : lines) {
                 w = Math.max(w, font.width(l));
             }
             panelWidth = w + PAD * 2;
+        }
+        if (!cfg.isEnabled()) {
+            return;
         }
         AbstractContainerScreenAccessor acc = (AbstractContainerScreenAccessor) screen;
         int x = acc.killer560smod$getLeftPos() - panelWidth - 4;
@@ -157,6 +193,7 @@ public final class TradeTotal {
         double[] items = new double[2];
         long[] coins = new long[2];
         int[] unpriced = new int[2];
+        List<ItemStack> theirStacks = new java.util.ArrayList<>(16);
         for (int i = 0; i < slots.size(); i++) {
             ItemStack s = slots.get(i);
             int col = i % 9;
@@ -165,6 +202,9 @@ public final class TradeTotal {
                 continue;
             }
             if (i < 36) {
+                if (side == 1) {
+                    theirStacks.add(s);
+                }
                 double unit = ChestValue.unitValue(s);
                 if (unit > 0) {
                     items[side] += unit * s.getCount();
@@ -178,7 +218,8 @@ public final class TradeTotal {
                 coins[side] = coinsOf(s);
             }
         }
-        return new Result(new Side(items[0], coins[0], unpriced[0]), new Side(items[1], coins[1], unpriced[1]));
+        return new Result(new Side(items[0], coins[0], unpriced[0]), new Side(items[1], coins[1], unpriced[1]),
+                ChestValue.compute(theirStacks, ChestValueConfig.Sort.VALUE, ITEM_LINES).lines());
     }
 
     /** The coins a coin button offers: the first number on its name or lore line that mentions coins (1,500 / 2.5k / 1m), else 0. */
@@ -196,7 +237,7 @@ public final class TradeTotal {
         return v;
     }
 
-    static long parseCoins(String text) {
+    public static long parseCoins(String text) {
         String t = ChatFormatting.stripFormatting(text);
         if (t == null || !t.toLowerCase(Locale.ROOT).contains("coin")) {
             return 0;
@@ -219,14 +260,25 @@ public final class TradeTotal {
         return DungeonChestValuer.formatCoins(Math.round(v));
     }
 
-    static List<String> format(Result r, boolean difference) {
-        List<String> out = new java.util.ArrayList<>(5);
+    static List<String> format(Result r, TradeTotalConfig cfg) {
+        List<String> out = new java.util.ArrayList<>(12);
         out.add("§lTrade Total");
         out.add("§7You give: §6" + coins(r.mine().total()));
         out.add("§7You get: §6" + coins(r.theirs().total()));
-        if (difference) {
+        if (cfg.isDifference()) {
             double d = r.theirs().total() - r.mine().total();
             out.add("§7Difference: " + (d < 0 ? "§c" : "§a+") + coins(d));
+        }
+        int pct = paidPercent(r);
+        if (cfg.isDealRating() && pct >= 0) {
+            String v = verdict(pct, cfg.getLowballPercent());
+            String c = v.equals("Lowball") ? "§a" : v.equals("Fair") ? "§e" : "§c";
+            out.add("§7You pay: " + c + pct + "% §7of value §8(" + c + v + "§8)");
+        }
+        if (cfg.isItemValues()) {
+            for (ChestValue.Line l : r.theirItems()) {
+                out.add("§7" + l.count() + "x §f" + ChestValue.clip(l.name()) + "  " + (l.value() < 0 ? "§8?" : "§6" + coins(l.value())));
+            }
         }
         int unpriced = r.mine().unpriced() + r.theirs().unpriced();
         if (unpriced > 0) {

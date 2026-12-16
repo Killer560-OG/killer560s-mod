@@ -24,6 +24,15 @@ public class TradeTotalTab extends BaseTab {
         }
         widgets.add(onOffButton("Difference", cfg::isDifference, cfg::setDifference, cfg::save, null, contentX,
                 contentY + 26, contentWidth, 18));
+        widgets.add(onOffButton("Item Values", cfg::isItemValues, cfg::setItemValues, cfg::save, null, contentX,
+                contentY + 48, contentWidth, 18));
+        widgets.add(onOffButton("Deal Rating", cfg::isDealRating, cfg::setDealRating, cfg::save, requestRebuild, contentX,
+                contentY + 70, contentWidth, 18));
+        if (cfg.isDealRating() || isSearchScan()) {
+            widgets.add(valueSlider(contentX, contentY + 92, contentWidth, "Lowball At", "%", TradeTotalConfig.MIN_PERCENT,
+                    TradeTotalConfig.MAX_PERCENT, 1, 0, cfg::getLowballPercent, v -> cfg.setLowballPercent((int) Math.round(v)),
+                    cfg::save));
+        }
         return widgets;
     }
 }

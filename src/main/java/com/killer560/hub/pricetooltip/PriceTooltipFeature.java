@@ -82,6 +82,14 @@ public final class PriceTooltipFeature {
                 stack.get(net.minecraft.core.component.DataComponents.TOOLTIP_STYLE));
     }
 
+    private static final List<java.util.function.BiFunction<ItemStack, CompoundTag, Component>> EXTRAS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Another feature's line under the price lines (null for none); it calls {@link #invalidate} when its settings change. */
+    public static void addExtra(java.util.function.BiFunction<ItemStack, CompoundTag, Component> line) {
+        EXTRAS.add(line);
+    }
+
     /** This feature's lines for a stack (cached), empty when it has none. */
     public static List<Component> linesFor(ItemStack stack, CompoundTag tag) {
         boolean shift = shiftDown();
@@ -147,6 +155,12 @@ public final class PriceTooltipFeature {
                         }
                     }
                 }
+            }
+        }
+        for (var extra : EXTRAS) {
+            Component line = extra.apply(stack, tag);
+            if (line != null) {
+                out.add(line);
             }
         }
         if (cfg.isObtained()) {

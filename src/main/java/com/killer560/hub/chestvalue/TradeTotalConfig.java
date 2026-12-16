@@ -10,17 +10,24 @@ import java.nio.file.Path;
 /** Persisted "Trade Total" settings - see {@link TradeTotal}. Ships disabled. Visual only. */
 public final class TradeTotalConfig {
 
+    public static final int MIN_PERCENT = 50, MAX_PERCENT = 100;
+
     private static final Path CONFIG_PATH = ModPaths.config("killer560smod-tradetotal.json");
 
     private static final BoolFields<TradeTotalConfig> SWITCHES = new BoolFields<TradeTotalConfig>()
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
-            .add("difference", true, c -> c.difference, (c, v) -> c.difference = v);
+            .add("difference", true, c -> c.difference, (c, v) -> c.difference = v)
+            .add("dealRating", false, c -> c.dealRating, (c, v) -> c.dealRating = v)
+            .add("itemValues", false, c -> c.itemValues, (c, v) -> c.itemValues = v);
 
     private static TradeTotalConfig instance;
     private static int version;
 
     private boolean enabled = false;
     private boolean difference = true;
+    private boolean dealRating = false;
+    private boolean itemValues = false;
+    private int lowballPercent = 85;
 
     private TradeTotalConfig() {
     }
@@ -37,6 +44,7 @@ public final class TradeTotalConfig {
         JsonObject obj = ConfigJson.read(CONFIG_PATH);
         if (obj != null) {
             SWITCHES.load(cfg, obj);
+            cfg.lowballPercent = clamp(ConfigJson.getInt(obj, "lowballPercent", 85));
         }
         instance = cfg;
         version++;
@@ -45,7 +53,12 @@ public final class TradeTotalConfig {
     public void save() {
         JsonObject obj = new JsonObject();
         SWITCHES.save(this, obj);
+        obj.addProperty("lowballPercent", lowballPercent);
         ConfigJson.write(CONFIG_PATH, obj);
+    }
+
+    private static int clamp(int v) {
+        return Math.max(MIN_PERCENT, Math.min(MAX_PERCENT, v));
     }
 
     /** Moves on every change, so the panel rebuilds its lines only when a setting changed. */
@@ -68,6 +81,34 @@ public final class TradeTotalConfig {
 
     public void setDifference(boolean v) {
         difference = v;
+        version++;
+    }
+
+    public boolean isDealRating() {
+        return dealRating;
+    }
+
+    public void setDealRating(boolean v) {
+        dealRating = v;
+        version++;
+    }
+
+    public boolean isItemValues() {
+        return itemValues;
+    }
+
+    public void setItemValues(boolean v) {
+        itemValues = v;
+        version++;
+    }
+
+    /** At or under this percent of the value you get, what you give reads as a lowball. */
+    public int getLowballPercent() {
+        return lowballPercent;
+    }
+
+    public void setLowballPercent(int v) {
+        lowballPercent = clamp(v);
         version++;
     }
 }

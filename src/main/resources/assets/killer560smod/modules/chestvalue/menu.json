@@ -12,6 +12,9 @@
   "chest value/minions": "Show the panel in a minion's menu: the total of its storage, the coins in its hopper and the fuel, hopper, upgrades and skin it holds, then its lifetime Generated count and, apart from the total, the Craft Cost of the minion from tier I up to its tier.",
   "chest value/other containers": "Also show it over any other menu that holds only real items (no buttons). May appear over a menu that is not really a container.",
   "trade total": "In the player trade window, a panel beside it adds up what each side offers: items at the Price Tooltip's Est. Item Value times their count, plus the coins offered. Items with no price are left out and counted as unpriced.",
+  "trade total/item values": "List what the other player offers under the totals, most valuable first (up to 6 lines), each with its value; an item with no price reads \"?\".",
+  "trade total/deal rating": "Adds a line with what you give as a percent of what you get, and a verdict: Lowball (green) at or under your Lowball At percent, Fair (yellow) up to 100%, Overpay (red) above it. When you are the one selling, Overpay means you are being lowballed.",
+  "trade total/lowball at": "At or under this percent of the value you get, the Deal Rating reads Lowball (50-100).",
   "trade total/difference": "Also show what you get minus what you give (green when you come out ahead, red when behind).",
   "chest value/sort": "Value: most valuable line first. Name: alphabetical. Left click goes forward, right click back."
  }
