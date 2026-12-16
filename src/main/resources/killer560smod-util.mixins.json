@@ -28,6 +28,7 @@
 		"CommandTreeReloadMixin",
 		"CommandHistorySaveMixin",
 		"SlotHighlightsFrameMixin",
+		"SlotHighlightsRecipeBookFrameMixin",
 		"StreamSafeProjectionMixin"
 	],
 	"injectors": {

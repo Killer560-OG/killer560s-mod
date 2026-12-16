@@ -190,9 +190,16 @@ public final class AccessoryAdvisor {
         return lines.isEmpty() ? BODY_Y + SAMPLE.size() * LINE + PAD : panelHeight;
     }
 
-    /** The width drawn now: the built list's, else wide enough for the sample. */
+    /** The width drawn now: the built list's, else wide enough for the sample and its buttons. */
     private static int panelWidth() {
-        return panelWidth > 0 && !lines.isEmpty() ? panelWidth : Math.max(190, HudText.width(SAMPLE) + PAD * 2);
+        if (panelWidth > 0 && !lines.isEmpty()) {
+            return panelWidth;
+        }
+        int w = Math.max(190, HudText.width(SAMPLE) + PAD * 2);
+        for (int b = 0; b < btnX.length; b++) {
+            w = Math.max(w, btnX[b] + btnW[b] + PAD);
+        }
+        return w;
     }
 
     /** Screen px per panel unit. */

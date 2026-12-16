@@ -456,7 +456,7 @@ final class AutoBlaze {
             hitDir = canHit(client, player, player.getEyePosition(), hitboxes, terminator, false);
         }
         BlockPos standing = BlockPos.containing(player.getX(), Math.ceil(player.getY() - 1.0), player.getZ());
-        boolean sameMiss = hitDir != null && repeatsMiss(shotsHere, standing, shotsFrom, hitDir, lastShotAim, !VOLLEY.struck()
+        boolean sameMiss = hitDir != null && repeatsMiss(shotsHere, standing, shotsFrom, hitDir, lastShotAim, !VOLLEY.struck() && VOLLEY.flew()
                 && nameOf(blaze).equals(lastShotLabel) && blaze.position().equals(lastShotTargetPos));
         if (hitDir != null && (shotsHere >= MAX_SHOTS_HERE || sameMiss) && sameSpot(standing, shotsFrom)) {
             // The arrows from here are not landing, whatever the simulation says. Count this spot out for this
@@ -687,6 +687,8 @@ final class AutoBlaze {
         private boolean logged;
         /** An arrow of this volley has been removed by the server (it struck something). */
         private boolean struckSeen;
+        /** An arrow of this volley was seen: false means the server fired nothing (the click fell inside its fire rate). */
+        private boolean flew;
 
         void shot(Vec3 eye, Entity target, AABB targetBox, int flightTicks) {
             arrows.clear();
@@ -698,6 +700,11 @@ final class AutoBlaze {
             this.targetCentre = targetBox.getCenter();
             this.logged = false;
             this.struckSeen = false;
+            this.flew = false;
+        }
+
+        boolean flew() {
+            return flew;
         }
 
         /** The volley's arrows, picked up as they appear by his eye in the first ticks after the shot - every tick of
@@ -706,8 +713,10 @@ final class AutoBlaze {
             long since = com.killer560.hub.util.ActionGate.currentTick() - shotTick;
             if (since <= 3 && client.level != null) {
                 for (var a : client.level.getEntitiesOfClass(net.minecraft.world.entity.projectile.arrow.AbstractArrow.class,
-                        new AABB(eye, eye).inflate(4.0), a -> a.tickCount <= 4)) {
+                        // No older than the shot: the last volley's arrows may still lie this close.
+                        new AABB(eye, eye).inflate(4.0), a -> a.tickCount <= since + 1)) {
                     arrows.putIfAbsent(a, Boolean.TRUE);
+                    flew = true;
                 }
             }
             for (var a : arrows.keySet()) {
