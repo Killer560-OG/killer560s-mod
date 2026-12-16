@@ -1,5 +1,6 @@
 package com.killer560.hub.ap3;
 
+import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
 import com.killer560.hub.autoroutes.ItemIdentity;
@@ -44,9 +45,9 @@ import java.util.Map;
  *
  * <p><b>Every change goes through {@link Ap3Feature#editNode}</b>, which is the same path the commands use: it
  * writes the chain to disk and prints the same confirmation line, and its {@link Ap3Node#roundToSaved()} drops the
- * fields the type does not read, so what is in memory after Save is exactly what the file holds.
+ * fields the type does not read, so what is in memory after an apply is exactly what the file holds.
  *
- * <p>Applied on Save rather than per keystroke, because a half-typed coordinate is a real coordinate: typing
+ * <p>Applied after a typing pause, Enter, leaving a box, a switch click or closing, rather than per keystroke, because a half-typed coordinate is a real coordinate: typing
  * "-" then "1" then "2" through a live responder would move the node to -1 on the way to -12, and a node that
  * moves while you are typing its position is worse than one that waits.
  */
@@ -88,7 +89,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
     private int statusY;
     private String status = "";
 
-    /** The boxes on screen now, so Save can read them back by name. */
+    /** The boxes on screen now, so apply can read them back by name. */
     private final List<Field> fields = new ArrayList<>();
     /** Box text carried across a rebuild - the type changing adds or removes rows. */
     private final Map<String, String> pending = new HashMap<>();
@@ -232,6 +233,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         return (cx, cy, cw) -> button(onOff("After terminal", closeGate).getString(), b -> {
             closeGate = !closeGate;
             b.setMessage(onOff("After terminal", closeGate));
+            apply();
         }, cx, cy, cw, rowH);
     }
 
@@ -295,6 +297,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         cells.add((cx, cy, cw) -> button(onOff("After next phase", phaseWait).getString(), b -> {
             phaseWait = !phaseWait;
             b.setMessage(onOff("After next phase", phaseWait));
+            apply();
         }, cx, cy, cw, rowH));
         // The sectiondone:<n> suffix (2026-10-27): 0 = none, 1-4 = wait for that P3 section to be done.
         cells.add(field("Section done", 70));
@@ -309,6 +312,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         cells.add((cx, cy, cw) -> cycleButton(crystalLabel(), (b, dir) -> {
             crystalWait = SettingsButtonWidget.step(crystalWait, dir, 3);
             b.setMessage(Component.literal(crystalLabel()));
+            apply();
         }, cx, cy, cw, rowH));
         y = flow(cells, x, y, w);
         if (type == Ap3Node.Type.BLINK_CHARGE) {
@@ -316,6 +320,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             button(momentumLabel(), b -> {
                 blinkStop = !blinkStop;
                 b.setMessage(Component.literal(momentumLabel()));
+                apply();
             }, x, y, w, rowH);
             y += lineH;
         }
@@ -362,11 +367,13 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         cells.add((cx, cy, cw) -> cycleButton("Jump / Edge: §6" + jumpMod.name().toLowerCase(Locale.ROOT), (b, dir) -> {
             jumpMod = SettingsButtonWidget.step(jumpMod, dir);
             b.setMessage(Component.literal("Jump / Edge: §6" + jumpMod.name().toLowerCase(Locale.ROOT)));
+            apply();
         }, cx, cy, cw, rowH));
         if (type.usesPrecise()) {
             cells.add((cx, cy, cw) -> button(onOff("Precise", precise).getString(), b -> {
                 precise = !precise;
                 b.setMessage(onOff("Precise", precise));
+                apply();
             }, cx, cy, cw, rowH));
         }
         y = flow(cells, x, y, w);
@@ -382,8 +389,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         statusY = y + 1;
         y += 12;
         int bh = rowH + 4;
-        button("§aSave", b -> save(), x, y, half, bh);
-        button("Cancel", b -> onClose(), x + half + GAP, y, w - half - GAP, bh);
+        button("Done", b -> onClose(), x, y, w, bh);
         panelH = y + bh + PAD - panelY;
     }
 
@@ -404,7 +410,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
      * The Type dropdown's pick. A yaw or pitch box that appears for a node that never had that angle starts at his
      * current view, as a freshly placed node would. Going the other way, a box that lay along an east or west yaw has
      * its width and length swapped, so dropping the yaw does not turn the box on the ground (the same rule
-     * {@link Ap3Node#clearUnusedFields()} applies on Save).
+     * {@link Ap3Node#clearUnusedFields()} applies on apply).
      */
     private void chooseType(Ap3Node.Type t) {
         capture();
@@ -428,7 +434,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             pending.put("Pitch", fmt(Mth.clamp(Ap3FreezeState.placementPitch(player), -90f, 90f)));
             pitchKnown = true;
         }
-        status = "§7Type: " + t.label() + " - press Save to apply";
+        apply();
         rebuildWidgets();
     }
 
@@ -438,8 +444,8 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         }
         itemId = ch.id();
         itemOpen = false;
-        status = "§7Item: " + (itemId == null ? "held item" : itemId) + " - press Save to apply";
         rebuild();
+        apply();
     }
 
     /**
@@ -502,6 +508,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         button(onOff("After SS", ssGate).getString(), b -> {
             ssGate = !ssGate;
             b.setMessage(onOff("After SS", ssGate));
+            apply();
         }, x, y, w, rowH);
     }
 
@@ -534,7 +541,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
     /** A text box {@code w} wide at {@code x}, {@code shown} drawn in its first {@code labelW} pixels. */
     private void addField(int x, int y, int w, String label, String shown, int labelW) {
         ThemedEditBox box = new ThemedEditBox(this.font, x + labelW, y, w - labelW, rowH, Component.literal(shown));
-        box.onEnter(this::save);
+        box.applies(this::apply);
         box.setMaxLength(32);
         box.setValue(pending.getOrDefault(label, ""));
         this.addRenderableWidget(box);
@@ -557,7 +564,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             set("Yaw", fmt(Mth.wrapDegrees(Ap3FreezeState.placementYaw(client.player))));
             set("Pitch", fmt(Mth.clamp(Ap3FreezeState.placementPitch(client.player), -90f, 90f)));
         }
-        status = "§7Filled from your position - press Save to apply";
+        apply();
     }
 
     /**
@@ -568,7 +575,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
      * <p>All-or-nothing on purpose: applying the valid half of a form and reporting the other half as an error
      * leaves the node in a state he did not ask for and did not see.
      */
-    private void save() {
+    private void apply() {
         Ap3Node n = node();
         if (n == null) {
             status = "§cThat node is gone - the chain changed.";
@@ -637,7 +644,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
             node.name = newName == null ? null : newName.substring(0, Math.min(16, newName.length()));
             node.useItemId = newItem;
         });
-        onClose();
+        status = "§7Saved";
     }
 
     private String get(String label) {
@@ -690,7 +697,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
     /**
      * A number in a field, at the node file's precision ({@link Ap3Node#SAVED_DECIMALS}) but without a tail of zeros.
      *
-     * <p>The boxes are read back on Save, so this must print at least what the file keeps: at two decimals, simply
+     * <p>The boxes are read back on apply, so this must print at least what the file keeps: at two decimals, simply
      * opening a node's editor and saving it quantized its position and angle; at five (until 2026-10-06) it still
      * dropped the sixth decimal the file has kept since 2026-10-05. Trailing zeros are trimmed so an ordinary value
      * still reads as "3" and not "3.000000".
@@ -739,6 +746,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
 
     @Override
     public void onClose() {
+        CommitEditBox.finishPending();
         McCompat.setScreen(this.minecraft, parent);
     }
 

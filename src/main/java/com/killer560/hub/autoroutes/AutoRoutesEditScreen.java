@@ -1,5 +1,6 @@
 package com.killer560.hub.autoroutes;
 
+import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.gui.ThemedEditBox;
 import com.killer560.hub.gui.MenuStyle;
 import com.killer560.hub.gui.ScreenChrome;
@@ -84,10 +85,12 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     /** 0..4 secrets, or -1 for "leave the node's own await alone" (a hand-edited delay or a count above 4). */
     private int awaitChoice;
     private boolean awaitOpen;
-    /** A jump node's count, edited here and applied on Save. */
+    /** A jump node's count, edited here and applied at once. */
     private int jumps = 1;
     private boolean clearBlocks;
     private boolean confirmDelete;
+    /** The type changed here and is not applied yet: a type cycle drops fields the new type does not read, so it waits for a commit or closing. */
+    private boolean typeDirty;
 
     private AbstractWidget tooltipWidget;
     private long tooltipSinceMs;
@@ -102,6 +105,18 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         super(Component.literal("Auto Routes node"));
         this.route = route;
         this.node = node;
+    }
+
+    private void snapshot(RouteCoords.Frame frame) {
+        Vec3 real = RouteCoords.toReal(frame, node.relativePos());
+        original.put("X", fmt(real.x));
+        original.put("Y", fmt(real.y));
+        original.put("Z", fmt(real.z));
+        original.put("Yaw", fmt(RouteCoords.toRealYaw(frame, node.yaw)));
+        original.put("Pitch", fmt(node.pitch));
+        original.put("Item", node.item == null ? "" : node.item);
+        original.put("Width", RouteNode.fmtSize(node.alignWidth));
+        original.put("Length", RouteNode.fmtSize(node.alignLength));
     }
 
     private int number() {
@@ -147,15 +162,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             } else {
                 awaitChoice = -1;
             }
-            Vec3 real = RouteCoords.toReal(frame, node.relativePos());
-            original.put("X", fmt(real.x));
-            original.put("Y", fmt(real.y));
-            original.put("Z", fmt(real.z));
-            original.put("Yaw", fmt(RouteCoords.toRealYaw(frame, node.yaw)));
-            original.put("Pitch", fmt(node.pitch));
-            original.put("Item", node.item == null ? "" : node.item);
-            original.put("Width", RouteNode.fmtSize(node.alignWidth));
-            original.put("Length", RouteNode.fmtSize(node.alignLength));
+            snapshot(frame);
             pending.putAll(original);
         }
         headings.clear();
@@ -222,11 +229,13 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         int half = (w - GAP) / 2;
         this.addRenderableWidget(SettingsButtonWidget.cycling(Component.literal(typeLabel()), (b, dir) -> {
             type = cycleType(type, dir);
+            typeDirty = true;
             rebuildWidgets();
         }).bounds(x, y, half, ROW).build());
         button(onOff("Start Node", start), b -> {
             start = !start;
             b.setMessage(onOff("Start Node", start));
+            save();
         }, x + half + GAP, y, w - half - GAP, ROW);
         y += line;
         button(awaitLabel(), b -> {
@@ -243,6 +252,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                 button(label, b -> {
                     awaitChoice = choice;
                     awaitOpen = false;
+                    save();
                     rebuildWidgets();
                 }, bx, y, i == AWAIT_MAX ? x + w - bx : ow, ROW);
             }
@@ -255,6 +265,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             button(onOff("Clear Blocks", clearBlocks), b -> {
                 clearBlocks = !clearBlocks;
                 b.setMessage(onOff("Clear Blocks", clearBlocks));
+                save();
             }, x + half + GAP, y, w - half - GAP, ROW);
             y += line;
         }
@@ -266,6 +277,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                 jumps = SettingsButtonWidget.step(jumps - RouteNode.MIN_JUMPS, dir,
                         RouteNode.MAX_JUMPS - RouteNode.MIN_JUMPS + 1) + RouteNode.MIN_JUMPS;
                 b.setMessage(Component.literal(jumpsLabel()));
+                save();
             }).bounds(x, y, w, ROW).build());
             y += line;
         }
@@ -285,14 +297,8 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
 
         y += GAP;
-        button("§aSave", b -> {
-            if (save()) {
-                onClose();
-            }
-        }, x, y, third, 20);
-        button(confirmDelete ? "§cConfirm Delete" : "§cDelete", b -> delete(), x + third + GAP, y, third, 20);
-        int cx = x + (third + GAP) * 2;
-        button("Cancel", b -> onClose(), cx, y, x + w - cx, 20);
+        button(confirmDelete ? "§cConfirm Delete" : "§cDelete", b -> delete(), x, y, half, 20);
+        button("Done", b -> onClose(), x + half + GAP, y, w - half - GAP, 20);
     }
 
     /** A small section heading at {@code y}; returns the y below it. */
@@ -312,12 +318,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
     /** A text box {@code w} wide at {@code x}, its label drawn in the first {@code labelW} pixels (0: no label). */
     private void addField(int x, int y, int w, String label, int labelW) {
         ThemedEditBox box = new ThemedEditBox(this.font, x + labelW, y, w - labelW, ROW, Component.literal(label));
-        // Enter is the Save button: save, and close when it saved (the same as clicking it).
-        box.onEnter(() -> {
-            if (save()) {
-                onClose();
-            }
-        });
+        box.applies(this::save);
         box.setMaxLength(label.equals("Item") ? RouteStore.MAX_ITEM_ID : 32);
         box.setValue(pending.getOrDefault(label, ""));
         if (label.equals("Item")) {
@@ -371,7 +372,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         double out = axis.equals("Y") ? RouteNode.snapY(v + step) : RouteNode.snapBlockCentre(v + step);
         set(axis, fmt(out));
-        status = "§7Moved - press Save to apply";
+        save();
     }
 
     /** Fills boxes from where he looks / what he holds, without applying anything yet. */
@@ -389,11 +390,10 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
             // Nothing in hand clears it: an empty-hand use node clicks the block it looks at.
             set("Item", id == null ? "" : id);
             if (id == null) {
-                status = "§7Item: (empty hand - clicks the block) - press Save to apply";
-                return;
+                status = "§7Item: (empty hand - clicks the block)";
             }
         }
-        status = "§7Filled from you - press Save to apply";
+        save();
     }
 
     /**
@@ -487,7 +487,13 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         }
         // What the file will hold, now - an edited node behaves the same before and after a reload.
         edited.roundToSaved();
-        return AutoRoutesFeature.applyNodeEdit(route, node, edited);
+        boolean ok = AutoRoutesFeature.applyNodeEdit(route, node, edited);
+        if (ok) {
+            typeDirty = false;
+            snapshot(frame);
+            status = "§7Saved";
+        }
+        return ok;
     }
 
     /**
@@ -651,7 +657,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         ScreenChrome.titleCentred(graphics, title, panelX + panelW / 2, panelY + 6, true);
         String sub = ok ? "§7" + route.roomName()
                 + (type == RouteNode.Type.DUNGEON_BREAKER ? " §8- " + node.breakerBlocks.size() + " block(s)" : "")
-                + (node.type == type ? "" : " §8(type changes on Save)")
+                + (node.type == type ? "" : " §8(type changes when you finish)")
                 : "§cthat node is gone";
         ScreenChrome.centered(graphics, sub, panelX + panelW / 2, panelY + 17, MenuStyle.DIM);
         for (Heading h : headings) {
@@ -698,6 +704,10 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
 
     @Override
     public void onClose() {
+        CommitEditBox.finishPending();
+        if (typeDirty) {
+            save();
+        }
         McCompat.setScreen(this.minecraft, null);
     }
 
