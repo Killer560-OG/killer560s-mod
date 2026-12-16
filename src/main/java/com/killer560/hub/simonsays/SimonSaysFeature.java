@@ -144,6 +144,15 @@ public final class SimonSaysFeature {
     private static boolean restartKeyWasDown = false;
     private static int autoStartClicksSent = 0;
     private static int autoStartTicksUntilNextClick = 0;
+    // A start press lost to lag can leave the device stopped after the burst: no light this long after it starts it again.
+    private static final int START_RETRY_TICKS = 20;
+    // A light the client sees just after the burst can be the show the last press reset, so a light then a dark device waits longer.
+    private static final int START_RETRY_AFTER_LIGHT_TICKS = 40;
+    private static final int START_RETRIES = 2;
+    private static int startWatchTicks = -1;
+    private static boolean startWatchLit;
+    private static boolean startWatchPressed;
+    private static int startRetries = 0;
     // Logs the interact-range gate only on state transitions.
     private static boolean lastAutoStartTooFarLogged = false;
 
@@ -687,6 +696,7 @@ public final class SimonSaysFeature {
         tickBreakDetection(client, cfg);
         tickRestartKeybind(client, cfg);
         tickAutoStart(client, cfg);
+        tickStartRetry(client, cfg);
         tickAutoSolveAndTriggerBot(client, cfg);
         fireReadyRotateClick(client);
         // A click fired just now is booked in its own tick, so the next one is planned (and aimed) a tick sooner.
@@ -995,6 +1005,11 @@ public final class SimonSaysFeature {
         // Edge-triggered: resetSolveState() clears lastGridStates, so running it every tick while 8+ slots read as air would wipe the old state before a transition could be compared.
         // No Auto Message here: the device blanks its grid between every round; the start-button press (tickStartButton) is the real reset signal.
         if (gridReset && !wasGridReset) {
+            // The grid blanks after a press only when the device took the round: it runs.
+            if (startWatchPressed && startWatchTicks >= 0) {
+                startWatchTicks = -1;
+                startRetries = 0;
+            }
             if (cfg.isDiagnosticLoggingEnabled()) {
                 LOGGER.info("[SimonSays] Grid reset detected ({} air blocks).", airCount);
             }
@@ -1054,6 +1069,8 @@ public final class SimonSaysFeature {
     private static boolean isStillRevealing() { return lastLanternChangeTick >= 0 && lastLanternChangeTick <= 10; }
 
     private static void onButtonPressed(BlockPos buttonPos, SimonSaysConfig cfg, Minecraft client) {
+        startWatchPressed = true;
+        if (startWatchTicks > 0) startWatchTicks = 0;
         // Server-confirmation latency of this mod's synthetic click (fire to this tick-polled edge, up to ~50 ms of poll delay).
         if (buttonPos.equals(diagPendingConfirmButton)) {
             long confirmedAtMs = System.currentTimeMillis();
@@ -1379,6 +1396,10 @@ public final class SimonSaysFeature {
         if (autoStartClicksSent >= cfg.getAutoStartClicks()) {
             autoStartRunning = false;
             autoStartIsRestart = false;
+            // A grid press already sent means the device runs: the dark gap between rounds is not a stop.
+            startWatchTicks = autoSolveClicksDoneThisAttempt > 0 ? -1 : 0;
+            startWatchLit = false;
+            startWatchPressed = false;
             // Wakes idle once this device's skip burst finishes (grid-center look until a real light exists); no-op if not suppressed.
             idleSuppressedAfterCompletion = false;
             return;
@@ -1430,6 +1451,32 @@ public final class SimonSaysFeature {
         // Rotate: the frame side already holds the next click for Delay x 50 ms (rotateFireNotBeforeMs). Aura fires from this
         // tick loop, which decrements-and-returns once per tick, so Delay - 1 here waits exactly Delay ticks.
         autoStartTicksUntilNextClick = rotateActive(cfg) ? 0 : cfg.getAutoStartClickDelayTicks() - 1;
+    }
+
+    /** After a burst: a light or a blanked grid after a grid press means the device runs; dark that long means it stopped, and the burst goes again. */
+    private static void tickStartRetry(Minecraft client, SimonSaysConfig cfg) {
+        if (startWatchTicks < 0 || autoStartRunning) return;
+        if (!isWithinAutoAnchor(client) || deviceCompleteLineAtMs > autoStartBegunAtMs) {
+            startWatchTicks = -1;
+            return;
+        }
+        if (anyLanternLit(client)) {
+            if (startWatchPressed) {
+                startWatchTicks = -1;
+                startRetries = 0;
+            } else {
+                startWatchLit = true;
+                startWatchTicks = 0;
+            }
+            return;
+        }
+        if (++startWatchTicks < (startWatchLit ? START_RETRY_AFTER_LIGHT_TICKS : START_RETRY_TICKS)) return;
+        startWatchTicks = -1;
+        // After a light only Auto Solve's missing press tells a stopped device from his own slow one.
+        if (startRetries >= START_RETRIES || startWatchLit && !cfg.isAutoSolveEnabled()) return;
+        startRetries++;
+        LOGGER.info("[SimonSays] Auto Start again: the device stayed dark after the start presses.");
+        beginAutoStart(cfg, "no light after the start presses", 0);
     }
 
     /** On Goldor's trigger line (see {@link #AUTO_START_TRIGGER_PATTERN}) begin the start-button burst; it only clicks once {@link #tickAutoStart} sees the device in range. */

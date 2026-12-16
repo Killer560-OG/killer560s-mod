@@ -56,6 +56,9 @@ public final class BossDevices {
     /** Counts shows: a show's own buttons-back opens input only while no later show has begun (a stray round 1). */
     private static int ssShow;
     private static final boolean[] ssLit = new boolean[16], ssUp = new boolean[16], ssWasPowered = new boolean[16];
+    /** Grid cells used since the last tick, in arrival order: two presses in one tick are judged as sent, not by cell number. */
+    private static final int[] ssUsed = new int[16];
+    private static int ssUsedN;
     /** Hypixel's round tasks and show steps: a reset never cancels them, only a new device or its completion. */
     private record SsJob(int at, int gen, Runnable run) {
     }
@@ -158,7 +161,7 @@ public final class BossDevices {
         ssOn = true;
         ssDone = fromSection > 1;
         ssStarted = ssAccepting = ssBroken = ssRoundDone = ssStartWasPowered = false;
-        ssRound = ssNext = 0;
+        ssRound = ssNext = ssUsedN = 0;
         java.util.Arrays.fill(ssLit, false);
         java.util.Arrays.fill(ssUp, false);
         java.util.Arrays.fill(ssWasPowered, false);
@@ -420,6 +423,9 @@ public final class BossDevices {
     static void noteBlockUse(ServerPlayer sp, BlockPos p) {
         if (p.getX() == 110 && p.getY() >= 120 && p.getY() <= 123 && p.getZ() >= 91 && p.getZ() <= 95) {
             noteActor(1, sp);
+            if (p.getZ() >= 92 && ssUsedN < ssUsed.length) {
+                ssUsed[ssUsedN++] = (p.getY() - 120) * 4 + p.getZ() - 92;
+            }
         } else if (p.getZ() == 142 && p.getX() >= 58 && p.getX() <= 62 && p.getY() >= 133 && p.getY() <= 136) {
             noteActor(2, sp);
         }
@@ -523,13 +529,12 @@ public final class BossDevices {
             }
         }
         ssStartWasPowered = startNow;
+        for (int i = 0; i < ssUsedN; i++) {
+            ssEdge(level, ssUsed[i]);
+        }
+        ssUsedN = 0;
         for (int c = 0; c < 16; c++) {
-            boolean now = ssUp[c] && powered(level.getBlockState(SS_AT.set(110, 120 + c / 4, 92 + c % 4)));
-            if (now && !ssWasPowered[c]) {
-                popUp(level, ssCell(110, c), 3);
-                ssPress(level, c);
-            }
-            ssWasPowered[c] = now;
+            ssEdge(level, c);
         }
         // This tick's tasks, in the order queued (a task may queue more for this same tick).
         for (int i = 0; i < ssJobs.size(); ) {
@@ -544,6 +549,16 @@ public final class BossDevices {
             }
             i = 0;
         }
+    }
+
+    /** A grid button newly down is a press. */
+    private static void ssEdge(ServerLevel level, int c) {
+        boolean now = ssUp[c] && powered(level.getBlockState(SS_AT.set(110, 120 + c / 4, 92 + c % 4)));
+        if (now && !ssWasPowered[c]) {
+            popUp(level, ssCell(110, c), 3);
+            ssPress(level, c);
+        }
+        ssWasPowered[c] = now;
     }
 
     private static void ssStart(ServerLevel level) {
@@ -642,7 +657,8 @@ public final class BossDevices {
         // Wrong: back to round 0 and stopped, buttons gone 3 ticks later; a new show of round 2 follows 26 ticks after that, or a
         // stray round 1 a few ticks before a round 2 at 34. The old buttons come back 1-4 ticks into each show (stale: nothing counts).
         BossPractice.ssClick(false);
-        LOGGER.info("[BossSim] Simon Says broken in round {}", ssRound);
+        LOGGER.info("[BossSim] Simon Says broken in round {} (cell {} pressed, step {} wanted cell {})", ssRound, c, ssNext + 1,
+                ssSeq[ssNext]);
         ssAccepting = ssStarted = false;
         ssBroken = true;
         ssRound = ssNext = 0;
