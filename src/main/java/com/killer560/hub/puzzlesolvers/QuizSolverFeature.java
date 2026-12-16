@@ -2,7 +2,6 @@ package com.killer560.hub.puzzlesolvers;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
-import com.google.gson.reflect.TypeToken;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.roomdatabase.RoomEntry;
 import com.killer560.hub.secrets.DungeonState;
@@ -18,11 +17,9 @@ import java.util.Map;
 
 /**
  * Quiz solver. Oruo asks a trivia question in chat with 3 lettered options on fixed floor positions; the correct one is looked up in a
- * bundled database ({@code quiz-answers.json}) and highlighted. Never answers for you.
+ * database ({@link QuizAnswers}) and highlighted. Never answers for you.
  */
 public final class QuizSolverFeature {
-
-    private static final Map<String, List<String>> ANSWERS = loadAnswers();
 
     private static final class TriviaOption {
         BlockPos blockPos;
@@ -43,10 +40,6 @@ public final class QuizSolverFeature {
     private static final Map<String, String> LEARNED = new java.util.LinkedHashMap<>();
     /** Alpha asks the same questions with some different answers, so an answer learned on one server never answers on the other. */
     private static final Map<String, String> LEARNED_ALPHA = new java.util.LinkedHashMap<>();
-    /** Only the questions whose alpha answer differs from {@link #ANSWERS}. */
-    private static final Map<String, List<String>> ALPHA_ANSWERS = SolverData.load("quiz-answers-alpha.json",
-            new TypeToken<Map<String, List<String>>>() { }.getType(), Map.of(), "killer560smod-puzzlesolvers", "[QuizSolver]",
-            "alpha answers resource missing", "alpha answers");
     private static final String ALPHA_TAG = "#alpha\t";
     static { loadLearned(); }
     private static final int MAX_LEARNED = 200;
@@ -65,18 +58,13 @@ public final class QuizSolverFeature {
     public static void register() {
         // Shared solver highlight pipelines must exist before the level renderer precompiles them.
         SolverEspRender.init();
+        QuizAnswers.refresh();
         // ChatObserver, not Fabric CHAT/GAME: other mods can cancel a server line and re-add their own copy, which Fabric listeners never see.
         ChatObserver.subscribe(QuizSolverFeature::onMessage);
         ClientTickEvents.END_CLIENT_TICK.register(FeatureGuard.end("QuizSolverFeature", com.killer560.hub.util.FeatureBits.register("Quiz Solver tick", () -> QuizSolverConfig.getInstance().isEnabledRaw()), client -> {
             onTick();
         }));
         SolverEspRender.registerRender("Quiz Solver", () -> QuizSolverConfig.getInstance().isEnabledRaw(), QuizSolverFeature::onWorldRender);
-    }
-
-    private static Map<String, List<String>> loadAnswers() {
-        return SolverData.load("quiz-answers.json", new TypeToken<Map<String, List<String>>>() {
-        }.getType(), Map.of(), "killer560smod-puzzlesolvers", "[QuizSolver]",
-                "answers resource missing - no question will ever be recognized", "answers");
     }
 
     private static java.nio.file.Path learnedFile() {
@@ -100,7 +88,7 @@ public final class QuizSolverFeature {
         } catch (Exception e) {
             LOGGER.warn("[QuizSolver] learned answers could not be read: {}", e.toString());
         }
-        migrateAlpha(LEARNED, LEARNED_ALPHA, ANSWERS, ALPHA_ANSWERS);
+        migrateAlpha(LEARNED, LEARNED_ALPHA, QuizAnswers.BUNDLED.main(), QuizAnswers.BUNDLED.alpha());
     }
 
     /** An old unprefixed learned file is main's, except an entry that contradicts the main table and equals the alpha
@@ -129,13 +117,16 @@ public final class QuizSolverFeature {
         return server != null && server.ip != null && server.ip.toLowerCase(java.util.Locale.ROOT).contains("alpha.hypixel.net");
     }
 
-    /** The answers for a question line on the given server: that server's learned answer, then (alpha only) the alpha
-     *  table, then the bundled main table; null when none knows it. Public for the testkit. */
+    /** The answers for a question line on the given server: (alpha only) the alpha table, then the main table; that
+     *  server's learned answer beats the jar's but not a website correction of it. Null when none knows it. Public for
+     *  the testkit. */
     public static List<String> answersFor(String line, boolean alpha) {
+        QuizAnswers.Tables live = QuizAnswers.live();
+        List<String> found = alpha ? tableAnswers(live.alpha(), line) : null;
+        List<String> shipped = tableAnswers(found != null ? QuizAnswers.BUNDLED.alpha() : QuizAnswers.BUNDLED.main(), line);
+        if (found == null) found = tableAnswers(live.main(), line);
         String learned = (alpha ? LEARNED_ALPHA : LEARNED).get(line);
-        if (learned != null) return List.of(learned);
-        List<String> found = alpha ? tableAnswers(ALPHA_ANSWERS, line) : null;
-        return found != null ? found : tableAnswers(ANSWERS, line);
+        return learned != null && (found == null || found.equals(shipped)) ? List.of(learned) : found;
     }
 
     private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
@@ -148,7 +139,8 @@ public final class QuizSolverFeature {
     /** A real quiz question ends in a question mark (or is a table key); the stash reminder and headers are not. */
     public static boolean isQuestionLine(String line) {
         String t = line.trim();
-        return !isHeaderLine(t) && (t.endsWith("?") || tableAnswers(ANSWERS, t) != null || tableAnswers(ALPHA_ANSWERS, t) != null);
+        return !isHeaderLine(t) && (t.endsWith("?") || tableAnswers(QuizAnswers.live().main(), t) != null
+                || tableAnswers(QuizAnswers.live().alpha(), t) != null);
     }
 
     /** Oruo called the question correct and the table had no matching option: keep the option that was clicked. */
@@ -198,6 +190,7 @@ public final class QuizSolverFeature {
             }
             return;
         }
+        QuizAnswers.refresh();
         RoomEntry current = DungeonModel.currentRoomEntry();
         if (current != lastRoomEntry) {
             lastRoomEntry = current;

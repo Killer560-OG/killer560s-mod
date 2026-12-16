@@ -123,6 +123,11 @@ Automation chat (killer560, 2026-10-16): a running auto says only that it starte
 a real failure; every progress line goes through `ModChat.log` (same words, logger `killer560smod-chat`, testkit LogTap
 tag "(chat)"). The sim says only what Hypixel says, at Hypixel's pace.
 
+Quiz answers (quiz-answers-remote-1214): the jar's `assets/killer560smod/puzzles/quiz-answers*.json` are overlaid by
+`killer560s-site/site/quiz-answers.json` (`version` must rise above `QuizAnswers.BUNDLED_VERSION`; an empty list withdraws
+an answer; never publish a guess). `km-scripts/quizupdate-1214.py` checks it (every patch scan and daily); a change to the
+bundled files bumps BUNDLED_VERSION and goes into the hosted file too.
+
 RECORDS are not settings (shared-stats-1101, killer560 2026-11-01: profit and stats "combinable" across instances): the
 Croesus claim log and run memory, RNG Meter item log, Experiments and Bazaar Flip profit, NPC sale count, run history,
 best friends and egg hunts live in ONE store for every instance on the PC, `%USERPROFILE%\.killer560smod\shared\`

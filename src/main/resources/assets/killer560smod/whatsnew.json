@@ -50,7 +50,8 @@
      "Auto Align no longer stops as in a hazard over a lava block under your feet. Auto Routes no longer replans a trap walk it already has in the first trap room of a session. A dungeon run left for the sim no longer keeps sim features waiting for the run to start.",
      "Menu slot highlights now have a Slot Highlight Style choice on their card: Outline, Fill or Fill + Outline. It covers the RNG Meter best item, Terminal Solver, Experiments, Croesus, Order Helper, Party Finder, Loadout, Slot Binds, Salvage Helper, Reforge Helper, Auto Reclaim, Compactor Preview, Chocolate Factory and the search matches, and each keeps its current look by default. RNG Meter Overlay: new Highlight Color setting picks the color of the Highlight Best mark on the slot and on the ranking's best row; the default still follows the menu theme.",
      "Clear Wither Doors: the green room gate now turns to glass in every Entrance room, including the ones with a roof over the gate.",
-     "Thorn: Remove Stun Spots opens a list where you can remove any saved stun spot."
+     "Thorn: Remove Stun Spots opens a list where you can remove any saved stun spot.",
+     "Quiz Solver answers now update on their own after game updates, and the Fairy Soul answers are current."
     ]
    }
   ]

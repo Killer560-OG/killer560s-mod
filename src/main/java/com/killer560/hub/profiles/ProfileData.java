@@ -47,7 +47,7 @@ public final class ProfileData {
             // A Chromium profile (cookies, logins): huge and holds session data.
             "shorts-profile",
             // Caches and diagnostics: converted GIF audio, Pack Disabler's missing-models list, sim dumps and measurements, the sim version marker, the Spotify guide.
-            "gifs", "menu-themebackgrounds", "gifs-cache", "packdisabler-missing.txt", "quizsolver-learned.txt", "mapdumps", "measurements.txt", "sim-world.txt",
+            "gifs", "menu-themebackgrounds", "gifs-cache", "packdisabler-missing.txt", "quizsolver-learned.txt", "quizsolver-remote.txt", "mapdumps", "measurements.txt", "sim-world.txt",
             // The sim's F7 boss room capture (dev capture): a few MB of Hypixel's blocks, re-captured in a boss.
             "sim-bossarena.bin", "sim-bossarena-p2.bin", "sim-bossarena-p3.bin", "sim-bossarena-p4.bin", "sim-bossarena-p5.bin",
             "spotify-setup-guide.txt", "profileviewer-token.txt",
