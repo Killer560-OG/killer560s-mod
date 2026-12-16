@@ -40,7 +40,7 @@ public abstract class PathWalkInputMixin extends ClientInput {
             boolean b = ShortWalk.wantBack();
             boolean l = ShortWalk.wantLeft();
             boolean r = ShortWalk.wantRight();
-            this.keyPresses = new Input(f, b, l, r, ShortWalk.wantJump(), this.keyPresses.shift(),
+            this.keyPresses = new Input(f, b, l, r, ShortWalk.wantJump(), this.keyPresses.shift() || ShortWalk.wantSneak(),
                     ShortWalk.wantSprint());
             this.moveVector = new Vec2((l ? 1f : 0f) - (r ? 1f : 0f), (f ? 1f : 0f) - (b ? 1f : 0f)).normalized();
             return;

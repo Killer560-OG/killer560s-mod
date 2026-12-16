@@ -64,6 +64,7 @@ public final class ShortWalk {
     private static boolean wantRight;
     private static boolean wantJump;
     private static boolean wantSprint;
+    private static boolean wantSneak;
     private static boolean sprintAllowed = true;
     /** This walk's ticks with keys pressed, and of those the ticks he was sprinting. */
     private static int walkedTicks;
@@ -270,27 +271,41 @@ public final class ShortWalk {
             if (offLine(pos, a, b) > OFF_ROUTE) return Status.OFF_ROUTE;
         }
         double jumpH = WalkTerrain.jumpHeight(player);
-        Vec3 carrot = pts.get(next);
+        int ci = next;
         for (int i = Math.min(pts.size() - 1, next + CARROT_LOOKAHEAD); i > next; i--) {
             if (WalkTerrain.walkable(level, pos, pts.get(i), jumpH)) {
-                carrot = pts.get(i);
+                ci = i;
                 break;
             }
         }
+        Vec3 carrot = pts.get(ci);
         double dx = carrot.x - pos.x;
         double dz = carrot.z - pos.z;
         double horizontal = Math.sqrt(dx * dx + dz * dz);
+        // Speed is capped by the way he really goes, straight to the carrot: a skipped point still counted made him overshoot the end.
+        double toGo = horizontal;
+        for (int i = ci; i < pts.size() - 1; i++) {
+            toGo += Math.hypot(pts.get(i + 1).x - pts.get(i).x, pts.get(i + 1).z - pts.get(i).z);
+        }
         if (horizontal > 0.3) {
             float yaw = (float) -Math.toDegrees(Math.atan2(dx, dz));
             turnBody.accept(player.getYRot() + Mth.wrapDegrees(yaw - player.getYRot()));
         }
-        double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(remaining, model.friction) + 0.04);
+        double allowed = Math.max(0.05, WalkPhysics.speedToStopWithin(toGo, model.friction) + 0.04);
         double ux = horizontal < 1.0e-6 ? 0 : dx / horizontal;
         double uz = horizontal < 1.0e-6 ? 0 : dz / horizontal;
         wantX = ux * allowed;
         wantZ = uz * allowed;
-        sprintOk = sprintAllowed && !player.isInWater() && remaining > 1.5;
+        sprintOk = sprintAllowed && !player.isInWater() && toGo > 1.5;
         chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk);
+        // At a high Speed one key press from a stand overshoots a short stretch, so no key scores best and he never moves: crouch it.
+        wantSneak = false;
+        if (!(wantForward || wantBack || wantLeft || wantRight) && player.onGround() && model.speed() < 0.05
+                && toGo > ARRIVED) {
+            model.inputScale = model.sneakScale;
+            chooseKeys(model, player.getYRot(), wantX, wantZ, false);
+            wantSneak = wantForward || wantBack || wantLeft || wantRight;
+        }
         double heading = Math.toRadians(player.getYRot());
         double hx = -Math.sin(heading);
         double hz = Math.cos(heading);
@@ -325,7 +340,9 @@ public final class ShortWalk {
     public static void rekey(LocalPlayer player) {
         if (!isDriving() || !pressed) return;
         wantJump = false;
-        chooseKeys(WalkPhysics.read(player), player.getYRot(), wantX, wantZ, sprintOk);
+        WalkPhysics.Model model = WalkPhysics.read(player);
+        if (wantSneak) model.inputScale = model.sneakScale;
+        chooseKeys(model, player.getYRot(), wantX, wantZ, sprintOk && !wantSneak);
     }
 
     private static double offLine(Vec3 p, Vec3 a, Vec3 b) {
@@ -344,6 +361,7 @@ public final class ShortWalk {
         wantRight = false;
         wantJump = false;
         wantSprint = false;
+        wantSneak = false;
     }
 
     public static boolean wantForward() { return wantForward; }
@@ -352,6 +370,7 @@ public final class ShortWalk {
     public static boolean wantRight() { return wantRight; }
     public static boolean wantJump() { return wantJump; }
     public static boolean wantSprint() { return wantSprint; }
+    public static boolean wantSneak() { return wantSneak; }
 
     /** The next input tick, if a walk drives it: KEYLESS or REPEAT (a repeat sends nothing, or Grim sees two inputs in one tick). */
     public static void yieldInput(int mode) { yieldOnce = Math.max(yieldOnce, mode); }
