@@ -2,9 +2,7 @@ package com.killer560.hub.teammates;
 
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 
-import java.util.Optional;
 
 /** Teammate Highlight line and fill render types (depth-tested, or the no-depth copies through walls) from {@code EspTypes}. */
 final class TeammatesEspRenderer {

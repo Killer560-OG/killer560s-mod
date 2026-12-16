@@ -191,18 +191,6 @@ public final class AutoAcceptInvitesFeature {
         return List.copyOf(EVENTS);
     }
 
-    /** Feeds a stripped chat message as if Hypixel had sent it (no click event). */
-    public static void onPlainForTest(String plain) {
-        AutoAcceptRule.Invite invite = AutoAcceptRule.parse(plain == null ? null : plain.trim());
-        if (invite != null) {
-            onInvite(invite, null);
-        }
-    }
-
-    public static List<String> lastPartyForTest() {
-        return RULE.lastParty();
-    }
-
     public static void resetForTest() {
         GuildMembers.clearForTest();
         GuildListRequest.resetForTest();

@@ -20,7 +20,6 @@ import com.killer560.hub.util.ModLog;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Auto Blaze - port of 's {@code auto} (TickEvent.End) logic on top of this mod's
@@ -883,11 +882,6 @@ final class AutoBlaze {
     private static final int SURE_TICKS = 10;
     private static int sureMoves = 0;
     private static int unsureShots = 0;
-
-    /** For the testkit: {moves made for a shot with a margin, shots that went without one} this room visit. */
-    static int[] testSure() {
-        return new int[]{sureMoves, unsureShots};
-    }
 
     /** For the testkit: {a shot at the next blaze due from where he stands, one with a margin}. */
     static boolean[] testShot() {

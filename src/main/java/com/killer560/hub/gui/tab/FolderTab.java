@@ -22,11 +22,6 @@ public abstract class FolderTab extends BaseTab {
     /** When true, sub-tab 0 renders inline at the top with no accordion header and cannot be collapsed. */
     private int pinnedCount;
 
-    /** Marks sub-tab 0 as always-open and header-less. Call from the subclass constructor. */
-    protected void pinFirstSection() {
-        this.pinnedCount = Math.max(this.pinnedCount, 1);
-    }
-
     /** Every section renders inline with no accordion headers, for a folder short enough that a dropdown only costs a click. Each
      *  sub-tab draws its own heading. Call from the subclass constructor. */
     protected void pinAllSections() {

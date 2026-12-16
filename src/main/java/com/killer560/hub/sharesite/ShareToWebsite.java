@@ -210,14 +210,6 @@ public final class ShareToWebsite {
         BoardTimes.resyncP3();
     }
 
-    public static String boardsPendingJsonForTest() {
-        return BoardTimes.pendingJsonForTest();
-    }
-
-    public static int boardsSentForTest() {
-        return BoardTimes.sentForTest();
-    }
-
     public static synchronized void resetForTest() {
         BoardTimes.resetForTest();
         PENDING.clear();

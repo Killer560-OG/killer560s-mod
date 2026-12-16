@@ -903,9 +903,6 @@ public final class SimMobs {
             return environmental(source) || super.isInvulnerableTo(level, source);
         }
 
-        @Override
-        protected boolean isSunSensitive() { return false; }
-
         /** AI on with a random stroll only ({@link #spawnLive}). */
         void wanderOnly() {
             setNoAi(false);

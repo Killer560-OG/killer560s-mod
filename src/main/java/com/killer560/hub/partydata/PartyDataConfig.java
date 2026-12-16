@@ -4,7 +4,6 @@ import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.interop.InteropConfig;
-import com.killer560.hub.modchat.ModChatConfig;
 import com.killer560.hub.util.ConfigJson;
 
 import java.nio.charset.StandardCharsets;

@@ -4,7 +4,6 @@ import com.killer560.hub.compat.McItems;
 import com.killer560.hub.interop.DetectedMods;
 import com.killer560.hub.util.ItemNbt;
 import com.killer560.hub.util.ModChat;
-import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.SkyblockGate;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -15,7 +14,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ResolvableProfile;
-import org.slf4j.Logger;
 
 /**
  * Pack Disabler: every SkyBlock item drawn with the look it had before Hypixel's 2026 resource pack, and our own

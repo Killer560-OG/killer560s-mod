@@ -70,10 +70,6 @@ final class BloodCampGaze {
         return glances;
     }
 
-    static int currentAction() {
-        return action;
-    }
-
     static void resetStats() {
         java.util.Arrays.fill(STARTS, 0);
         java.util.Arrays.fill(TICKS, 0L);

@@ -92,8 +92,6 @@ public final class SecretRun {
 
     public synchronized int own() { return own; }
 
-    public synchronized void setTeam(int n) { team = n; }
-
     /** A party member, counted even with no API read (an unmeasured one blocks reconciling). */
     public synchronized void addPlayer(String name) { display.putIfAbsent(key(name), name); }
 

@@ -1,6 +1,5 @@
 package com.killer560.hub.menuthemes;
 
-import com.killer560.hub.clicksound.ClickSounds;
 import com.killer560.hub.shared.SharedFolders;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModPaths;
@@ -18,9 +17,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 

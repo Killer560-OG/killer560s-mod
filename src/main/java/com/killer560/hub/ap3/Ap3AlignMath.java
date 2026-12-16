@@ -39,11 +39,6 @@ final class Ap3AlignMath {
     private Ap3AlignMath() {
     }
 
-    /** The velocity the game uses next tick for a NON-player entity (zeroed per axis). */
-    static double zeroSmall(double v) {
-        return Math.abs(v) < ZERO_VELOCITY ? 0.0 : v;
-    }
-
     /** Players are zeroed only when the whole horizontal LENGTH is under 0.003; one axis never stops while the other slides. */
     static boolean horizontalZeroed(double vx, double vz) {
         return vx * vx + vz * vz < ZERO_VELOCITY * ZERO_VELOCITY;

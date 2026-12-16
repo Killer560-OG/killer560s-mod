@@ -1517,17 +1517,8 @@ public final class BlinkCharge {
         return tpClipped;
     }
 
-    /** The bank just before and just after the last teleport while charging (-1 before one), and when it was. */
-    public static int lastTeleportBankBefore() {
-        return lastTpBankBefore;
-    }
-
     public static int lastTeleportBankAfter() {
         return lastTpBankAfter;
-    }
-
-    public static long lastTeleportAtMs() {
-        return lastTpAtMs;
     }
 
     /** A shot asked for while the kept bank was not covered: it fires once it is (why, ticks, asked at). */

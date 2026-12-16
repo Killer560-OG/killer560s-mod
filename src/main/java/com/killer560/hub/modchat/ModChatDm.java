@@ -273,6 +273,4 @@ public final class ModChatDm {
 
     /** Test hooks. */
     public static boolean connectedForTest() { return socket != null; }
-
-    public static String replyToForTest() { return replyTo; }
 }

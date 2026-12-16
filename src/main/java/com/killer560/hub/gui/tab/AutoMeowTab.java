@@ -2,7 +2,6 @@ package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.automeow.AutoMeowConfig;
 import com.killer560.hub.gui.CommitEditBox;
-import com.killer560.hub.gui.SettingsButtonWidget;
 import com.killer560.hub.notify.ModOverlayMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;

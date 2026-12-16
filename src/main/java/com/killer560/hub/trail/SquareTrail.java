@@ -1,7 +1,6 @@
 package com.killer560.hub.trail;
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
-import net.minecraft.world.phys.AABB;
 
 /**
  * The Squares trail: a fixed-capacity ring of the feet positions sampled each tick, drawn as thin flat boxes, one per

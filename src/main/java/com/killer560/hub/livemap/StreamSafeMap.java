@@ -460,12 +460,4 @@ public final class StreamSafeMap {
     public static boolean setAffinityForTest(int affinity) {
         return hwnd != 0L && Win32.user32() != null && Win32.user32().SetWindowDisplayAffinity(hwnd, affinity);
     }
-
-    /** Test: whether a failure switched the overlay off for this session, and clears it. */
-    public static boolean resetBrokenForTest() {
-        boolean was = broken;
-        broken = false;
-        saidFullscreen = false;
-        return was;
-    }
 }

@@ -82,8 +82,6 @@ public final class WaterFlowModel {
 
     public void setAir(int x, int y) { kind[idx(x, y)] = AIR; }
 
-    public void setSolid(int x, int y) { kind[idx(x, y)] = SOLID; }
-
     /** A water cell as the world shows it: amount 1..8, falling, source. */
     public void setWater(int x, int y, int amt, boolean isFalling, boolean isSource) {
         int i = idx(x, y);

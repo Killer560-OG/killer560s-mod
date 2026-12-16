@@ -320,5 +320,4 @@ public final class SimReach {
         close();
         settingsChanged();
     }
-
 }

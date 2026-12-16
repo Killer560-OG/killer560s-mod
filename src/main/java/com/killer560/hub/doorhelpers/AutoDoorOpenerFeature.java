@@ -106,29 +106,6 @@ public final class AutoDoorOpenerFeature {
                 PENDING_WINDOW_TICKS);
     }
 
-    /**
-     * Auto Blood Rush standing at a locked door whose key the team holds: keeps a {@link #PENDING_WINDOW_TICKS} window
-     * for that door type open while it stands there (it calls this every tick until the door opens). The pickup window
-     * alone is three seconds, and a blood rush usually picks the key up further than that from the door, so it arrived
-     * to an opener that had already gone quiet and the blood door was never clicked. The clicks it lands are still
-     * paced by Retry delay and gated as every other click here. False when Auto Door Opener is off (nothing will open
-     * the door). An armed window is left running; no log line (Blood Rush says it once per door).
-     */
-    public static boolean armAtDoor(boolean blood) {
-        if (!DoorHelpersConfig.getInstance().isAutoDoorEnabled()) {
-            return false;
-        }
-        DoorScanner.DoorType type = blood ? DoorScanner.DoorType.BLOOD : DoorScanner.DoorType.WITHER;
-        if (pendingTicks <= 0 || pendingType != type) {
-            if (pendingType != type) {
-                triggerAimDoor = null;
-            }
-            pendingType = type;
-            pendingTicks = PENDING_WINDOW_TICKS;
-        }
-        return true;
-    }
-
     private static void cancelIfPending(DoorScanner.DoorType type, String why) {
         if (pendingTicks > 0 && pendingType == type) {
             pendingTicks = 0;

@@ -1,7 +1,6 @@
 package com.killer560.hub.compactorpreview;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,27 +33,6 @@ final class CompactorGridComponent implements ClientTooltipComponent {
 
     private String label() {
         return "Deletes";
-    }
-
-    @Override
-    public void extractImage(Font font, int x, int y, int width, int height, GuiGraphicsExtractor graphics) {
-        int gridW = contents.cols() * CELL;
-        graphics.text(font, label(), x + PAD, y + 1, 0xFFAAAAAA, true);
-        int top = y + LABEL_H + PAD;
-        for (int row = 0; row < contents.rows(); row++) {
-            for (int col = 0; col < contents.cols(); col++) {
-                int cx = x + PAD + col * CELL;
-                int cy = top + row * CELL;
-                // vanilla's sunken slot: dark top/left edge, light bottom/right edge, gray inside
-                graphics.fill(cx, cy, cx + CELL, cy + CELL, 0xFF373737);
-                graphics.fill(cx + 1, cy + 1, cx + CELL, cy + CELL, 0xFFFFFFFF);
-                graphics.fill(cx + 1, cy + 1, cx + CELL - 1, cy + CELL - 1, 0xFF8B8B8B);
-                ItemStack stack = stacks.get(row * contents.cols() + col);
-                if (stack != null && !stack.isEmpty()) {
-                    graphics.item(stack, cx + 1, cy + 1);
-                }
-            }
-        }
     }
 
     int cells() {

@@ -125,14 +125,6 @@ final class Ap3RouteMath {
         s.yaw = yaw;
     }
 
-    /**
-     * {@code LocalPlayer.isHorizontalCollisionMinor}: minor (the sprint is kept) only when the actual move is within
-     * 8 degrees of the direction the keys asked for.
-     */
-    static boolean isCollisionMinor(double inX, double inZ, double movedX, double movedZ) {
-        return collisionAngle(inX, inZ, movedX, movedZ) < MINOR_COLLISION_ANGLE;
-    }
-
     /** The angle between the asked and the actual move in radians; NaN when either is too short to have one. */
     static double collisionAngle(double inX, double inZ, double movedX, double movedZ) {
         double i2 = inX * inX + inZ * inZ;

@@ -35,7 +35,6 @@ public class FriendsListScreen extends Screen implements MenuThemedScreen {
     private static final int ROW_H = 22;
     private static final int HEAD_SIZE = 16;
     private static final int SCROLLBAR_W = 8;
-    private static final int THUMB_MIN_H = 16;
     private static final int INVITE_W = 40;
     private static final int INVITE_H = 14;
     private static final int PV_W = 24;

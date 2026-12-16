@@ -86,9 +86,6 @@ final class PvModel extends AbstractWidget {
         public PlayerSkin getSkin() { return skin.get(); }
 
         @Override
-        public Component belowNameDisplay() { return null; }
-
-        @Override
         public boolean shouldShowName() { return false; }
 
         @Override

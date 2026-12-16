@@ -13,9 +13,6 @@ public final class ChatEmoteFeature {
     private static final Map<String, String> EMOTE_MAP = buildMap();
 
     public record Split(String prefix, String body, String suffix) {
-        public boolean hasBody() {
-            return !body.isEmpty();
-        }
     }
 
     /**

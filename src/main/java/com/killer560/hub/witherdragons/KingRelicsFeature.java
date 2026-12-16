@@ -6,7 +6,6 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.splittimers.P5Splits;
 import com.killer560.hub.splittimers.SplitTimersConfig;

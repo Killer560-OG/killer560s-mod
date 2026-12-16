@@ -4,7 +4,6 @@ import com.killer560.hub.util.ModNet;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.CachedChunks;
 import com.google.gson.Gson;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.Level;

@@ -101,9 +101,6 @@ public final class RoomLibrary {
         /** Came out of the jar and has not been touched since (counted in the load log line); cleared by a synthetic {@code set} or {@code markComplete}. */
         boolean fromJar;
 
-        /** Whether this room is the untouched copy that shipped in the jar. */
-        public boolean isBundled() { return fromJar; }
-
         /** The y band THIS capture covers: per room, since files carry their own {@code minY}/{@code maxY} and the global band can change for new captures. */
         public final int minY;
         public final int maxY;

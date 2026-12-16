@@ -14,7 +14,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Auto Ice Fill: with an AOTV/AOTE in hand and standing on a path point, once the last hop has landed and "Ice Fill

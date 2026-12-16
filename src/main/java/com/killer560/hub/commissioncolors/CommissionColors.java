@@ -177,8 +177,6 @@ public final class CommissionColors {
 
     public static boolean isActive() { return active; }
 
-    public static int wantedMask() { return mask; }
-
     public static int remeshCount() { return remeshes; }
 
     public static long swappedCount() { return swapped.get(); }

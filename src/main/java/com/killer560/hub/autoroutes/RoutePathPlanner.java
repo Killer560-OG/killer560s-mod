@@ -36,10 +36,6 @@ public final class RoutePathPlanner {
         return plansStarted;
     }
 
-    public static boolean isPlanning() {
-        return planning;
-    }
-
     /** True when {@code src} is the first of a complete pair and its saved warps still describe that pair. */
     public static boolean valid(Route route, RouteNode src) {
         RouteNode dest = route == null ? null : route.pathDestination(src);

@@ -2,10 +2,8 @@ package com.killer560.hub.mainmenu.mixin;
 
 import com.killer560.hub.mainmenu.MainMenuTheme;
 import com.killer560.hub.mainmenu.MainMenuThemeConfig;
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.modlist.ModsScreen;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;

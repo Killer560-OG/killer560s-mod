@@ -306,14 +306,6 @@ public final class ChatChannelFeature {
         return framesDrawn;
     }
 
-    public static void feedLineForTest(String plain) {
-        onLine(plain);
-    }
-
-    public static boolean commandForTest(String command) {
-        return onCommand(command);
-    }
-
     public static void resetForTest() {
         reset();
     }

@@ -1,17 +1,12 @@
 package com.killer560.hub.gui.tab;
 
 import com.killer560.hub.bazaar.BazaarOrderHelperConfig;
-import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;
 import com.killer560.hub.gui.SectionHeaders;
-import com.killer560.hub.gui.SettingsButtonWidget;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.IntConsumer;
 
 /** Order Helper ({@link com.killer560.hub.bazaar.BazaarOrderHelper}): the switch, Highlight Outbid and Highlight
  *  Filled, and their two colors. */

@@ -149,11 +149,6 @@ public final class FairySoulsFeature {
         return record.menuTotal > 0 ? record : null;
     }
 
-
-    public static void guideNearest() { start(PathfindingConfig.SoulMode.NEAREST); }
-
-    public static void routeIsland() { start(PathfindingConfig.SoulMode.ROUTE); }
-
     public static void start(PathfindingConfig.SoulMode mode) {
         Minecraft client = Minecraft.getInstance();
         String island = IslandDetector.graphIsland();

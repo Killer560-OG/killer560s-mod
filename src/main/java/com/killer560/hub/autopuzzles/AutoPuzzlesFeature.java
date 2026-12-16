@@ -19,7 +19,6 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Cheat-build-only "Auto Puzzles": Auto Quiz (Trivia) and Auto Three Weirdos. Pure consumers of the existing

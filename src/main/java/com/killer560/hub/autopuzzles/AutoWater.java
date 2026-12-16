@@ -12,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Auto Water Board: on the lever floor it flips the soonest due lever (from {@link WaterSolverFeature}'s timings) with a

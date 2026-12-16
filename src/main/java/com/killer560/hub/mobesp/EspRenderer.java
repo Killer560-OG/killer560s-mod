@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
 /**

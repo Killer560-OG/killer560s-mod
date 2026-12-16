@@ -2,7 +2,6 @@ package com.killer560.hub.thorn;
 
 import com.killer560.hub.BuildVariant;
 import com.killer560.hub.autoroutes.ItemIdentity;
-import com.killer560.hub.compat.McCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;

@@ -2,7 +2,6 @@ package com.killer560.hub;
 
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.dungeonclass.ClassOverrides;
-import com.killer560.hub.leapmenu.PartyTracker;
 import com.killer560.hub.util.CachedChunks;
 
 /** Sets the dungeon library's hooks from the features that answer them (docs/MODULES.md, "Dungeon library"). */

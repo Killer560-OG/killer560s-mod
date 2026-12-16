@@ -2,7 +2,6 @@ package com.killer560.hub.miningqol;
 
 import com.killer560.hub.compat.McRender;
 import com.killer560.hub.hud.BasicHud;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudText;
 import com.killer560.hub.hud.HudVisibility;

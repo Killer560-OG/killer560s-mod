@@ -21,9 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SkullBlock;
 import net.minecraft.world.level.block.entity.SkullBlockEntity;
 
-import java.util.List;
 import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * Secret Sound: plays a sound on every secret you collect in a dungeon (not in boss): BAT death sound, ITEM pickup of a

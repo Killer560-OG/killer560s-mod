@@ -1,6 +1,5 @@
 package com.killer560.hub.autosecret;
 
-import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
 import com.killer560.hub.autoroutes.ItemIdentity;

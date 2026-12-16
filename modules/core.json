@@ -74,7 +74,6 @@
       "gui/tab/HomeTab",
       "gui/tab/InteropTab",
       "gui/tab/IslandFeatureTab",
-      "gui/tab/IslandRows",
       "gui/tab/KeyCaptureTab",
       "gui/tab/MenuCategories",
       "gui/tab/MenuThemeTab",

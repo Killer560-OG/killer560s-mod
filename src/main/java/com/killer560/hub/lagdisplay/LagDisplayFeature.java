@@ -2,7 +2,6 @@ package com.killer560.hub.lagdisplay;
 
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.hud.BasicHud;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
 import com.killer560.hub.witherdragons.ServerTickClock;

@@ -15,7 +15,6 @@ import com.killer560.hub.util.ModLog;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Runs an optimized route through the chain's Path nodes: the fastest movement that hits each node from the first to

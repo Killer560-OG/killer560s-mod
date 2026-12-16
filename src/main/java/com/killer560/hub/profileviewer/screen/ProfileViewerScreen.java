@@ -2393,12 +2393,6 @@ public class ProfileViewerScreen extends Screen implements MenuThemedScreen {
         return new BasicColumn(more, step, Math.max(0, Math.min(160, room - n * step)), contentY + contentH - 38 - n * step);
     }
 
-    /** NEU Classic's Basic Info (BasicPage): the name on a dark strip over the model, the two weights and the net
-     *  worth above it, the SkyBlock level block, Social, and the 2 x 8 skill and slayer grid, all at its own panel
-     *  positions. Everything drawn is built once per profile and net worth value ({@link NeuBasic}). */
-    /** pv_basic's skills box starts at x 232 (its 2 x 8 grid from 237). */
-    private static final int NEU_SKILLS_BOX_X = 232;
-
     private void drawNeuBasic(GuiGraphicsExtractor g, SbProfile p, int mx, int my) {
         ExtraPages.NetworthState nw = extraPages.networthState(p);
         long worth = nw.result() != null ? nw.result().total(ProfileViewerConfig.getInstance().getNetworthView()) : nw.failed() ? -2 : -1;

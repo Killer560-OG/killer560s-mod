@@ -1,7 +1,6 @@
 package com.killer560.hub.storageoverlay.mixin;
 
 import com.killer560.hub.storageoverlay.StorageOverlayConfig;
-import com.killer560.hub.storageoverlay.StorageOverlayFeature;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;

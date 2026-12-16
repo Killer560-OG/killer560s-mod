@@ -144,6 +144,5 @@ public final class Keys {
     /** GLFW mouse button numbers (stored numbering, 0-based). */
     public static final int MOUSE_LEFT = 0;
     public static final int MOUSE_RIGHT = 1;
-    public static final int MOUSE_MIDDLE = 2;
     public static final int MOUSE_LAST = 7;
 }

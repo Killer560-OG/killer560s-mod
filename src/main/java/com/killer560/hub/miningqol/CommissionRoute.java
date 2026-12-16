@@ -1,7 +1,6 @@
 package com.killer560.hub.miningqol;
 
 import com.killer560.hub.livemap.autoclear.TeleportUtils;
-import com.killer560.hub.pathfinding.GraphPathfinder;
 import com.killer560.hub.pathfinding.IslandGraph;
 import com.killer560.hub.pathfinding.NavigationManager;
 import com.killer560.hub.util.BoxBatch;

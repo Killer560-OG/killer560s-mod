@@ -1,7 +1,6 @@
 package com.killer560.hub.carrytracker;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.killer560.hub.gui.profit.ProfitPanels;
 import com.killer560.hub.runsummary.RunRecord;
@@ -17,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /**

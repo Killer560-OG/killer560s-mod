@@ -1,6 +1,5 @@
 package com.killer560.hub.partyinvites;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -190,11 +189,6 @@ public final class AutoAcceptRule {
 
     public boolean inParty() {
         return inParty;
-    }
-
-    /** The last party's members (empty when there is no record). */
-    public List<String> lastParty() {
-        return new ArrayList<>(last.values());
     }
 
     public long leftAt() {

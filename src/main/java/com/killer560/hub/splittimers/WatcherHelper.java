@@ -86,11 +86,6 @@ public final class WatcherHelper {
         return WatcherEndPredictor.text(now);
     }
 
-    /** How many party lines went out (for the testkit). */
-    public static synchronized int partySentForTest() {
-        return partySent;
-    }
-
     /** The last speak time in ms (0 until the Watcher has spoken), for the testkit. */
     public static synchronized long speakMsForTest() {
         return speakMs;

@@ -4,7 +4,6 @@ import com.killer560.hub.modules.Activities;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.livemap.DungeonLayout;
 import com.killer560.hub.livemap.InteractiveMapFeature;
-import com.killer560.hub.livemap.InteractiveMapScreen;
 import com.killer560.hub.dungeon.DungeonModel;
 import com.killer560.hub.livemap.autoclear.ClearExecutor;
 import com.killer560.hub.livemap.autoclear.EtherwarpPathfinder;

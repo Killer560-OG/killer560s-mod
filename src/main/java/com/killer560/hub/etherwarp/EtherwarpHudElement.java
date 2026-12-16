@@ -2,7 +2,6 @@ package com.killer560.hub.etherwarp;
 
 import com.killer560.hub.gui.ThemeAccent;
 import com.killer560.hub.hud.BasicHud;
-import com.killer560.hub.hud.HudElement;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /** Etherwarp bookmark list for the room you're in (name + room-order number); never visible in game (the HUD list option was

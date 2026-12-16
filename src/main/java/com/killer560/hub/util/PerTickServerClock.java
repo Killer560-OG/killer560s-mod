@@ -531,11 +531,6 @@ public final class PerTickServerClock {
         onPing(testChainId--, Long.MIN_VALUE);
     }
 
-    /** Testkit: a ping with this id (a Hypixel-style random id is off the chain), not paced. */
-    public static void pingForTestId(int id) {
-        onPing(id, Long.MIN_VALUE);
-    }
-
     /** Testkit: a per-tick ping timed on the test's own wall clock, so the pace check sees it ({@link #pingForTest} is unpaced). */
     public static void pingForTestTimed() {
         onPing(testChainId--, testNanos);

@@ -17,7 +17,6 @@ import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Auto Tic Tac Toe: whenever the solver has a best move within reach (eye distance squared &lt;= 30) it interacts that

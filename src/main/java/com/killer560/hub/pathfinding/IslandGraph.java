@@ -6,13 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * One island's navigation graph, in the SkyHanni island-graph JSON format (public {@code constants/island_graphs/<ISLAND>.json}, MIT):
@@ -201,15 +199,5 @@ public final class IslandGraph {
             }
         }
         return out;
-    }
-
-    /** Every distinct navigable name on the island (sorted), for tab completion; "no_area" is the reserved no-area marker, never a destination. */
-    public List<String> destinationNames() {
-        TreeMap<String, String> names = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-        for (Node n : nodes) {
-            if (n.cleanName == null || n.cleanName.isEmpty() || n.cleanName.equalsIgnoreCase("no_area")) continue;
-            names.putIfAbsent(n.cleanName, n.cleanName);
-        }
-        return Collections.unmodifiableList(new ArrayList<>(names.values()));
     }
 }

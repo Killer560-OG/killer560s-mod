@@ -102,6 +102,9 @@ public final class ArmorHudFeature {
         return l.contains("equipment") || l.contains("stats");
     }
 
+    private static final java.util.regex.Pattern KIND_LINE =
+            java.util.regex.Pattern.compile("^(?:[A-Z]+ ){1,3}(NECKLACE|CLOAK|BELT|GLOVES|BRACELET)(?: [A-Z]+)?$");
+
     /** Equipment kind by the rarity line Hypixel ends the lore with ("LEGENDARY NECKLACE"), or -1. */
     static int kindOf(ItemStack stack) {
         if (!isSkyblockItem(stack)) {
@@ -113,17 +116,14 @@ public final class ArmorHudFeature {
             if (line.isEmpty()) {
                 continue;
             }
-            if (line.matches("^(?:[A-Z]+ ){1,3}NECKLACE(?: [A-Z]+)?$")) {
-                return 0;
-            }
-            if (line.matches("^(?:[A-Z]+ ){1,3}CLOAK(?: [A-Z]+)?$")) {
-                return 1;
-            }
-            if (line.matches("^(?:[A-Z]+ ){1,3}BELT(?: [A-Z]+)?$")) {
-                return 2;
-            }
-            if (line.matches("^(?:[A-Z]+ ){1,3}(?:GLOVES|BRACELET)(?: [A-Z]+)?$")) {
-                return 3;
+            java.util.regex.Matcher m = KIND_LINE.matcher(line);
+            if (m.matches()) {
+                return switch (m.group(1)) {
+                    case "NECKLACE" -> 0;
+                    case "CLOAK" -> 1;
+                    case "BELT" -> 2;
+                    default -> 3;
+                };
             }
             return -1; // only the last line is the rarity line
         }

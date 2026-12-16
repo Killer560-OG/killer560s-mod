@@ -76,10 +76,6 @@ public final class ArmourDyeEntry {
         return e;
     }
 
-    public boolean isPerItem() {
-        return itemId.startsWith(UUID_PREFIX);
-    }
-
     /** True when this entry would change nothing. */
     public boolean isEmpty() {
         return !colorEnabled && skin == ArmourSkin.NONE && !hasTrim() && iconModel.isBlank() && headTexture.isBlank();

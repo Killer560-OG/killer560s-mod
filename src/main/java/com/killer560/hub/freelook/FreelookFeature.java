@@ -5,7 +5,6 @@ import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.util.KeyUtil;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 
@@ -153,10 +152,6 @@ public final class FreelookFeature {
 
     public static boolean isPanning() {
         return panning;
-    }
-
-    public static boolean isRearActive() {
-        return rearActive;
     }
 
     /** The pan camera's yaw (meaningful only while {@link #isPanning()}). */

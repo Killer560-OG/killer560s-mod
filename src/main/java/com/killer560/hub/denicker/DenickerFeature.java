@@ -288,12 +288,6 @@ public final class DenickerFeature {
         if (!any) sink.accept(nick == null ? "No nicked players seen." : nick + " is not a nicked player seen here.");
     }
 
-    /** Test hook: the guess said for a nick name, or null. */
-    public static Guess saidFor(String nick) {
-        for (Seen s : SEEN.values()) if (s.name.equalsIgnoreCase(nick)) return s.said;
-        return null;
-    }
-
     /** Test hook: whether a player was found nicked (null = not decided yet). */
     public static Boolean nickedFor(String name) {
         for (Seen s : SEEN.values()) if (s.name.equalsIgnoreCase(name)) return s.nicked;

@@ -1,7 +1,6 @@
 package com.killer560.hub.islands;
 
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.scoreboard.ScoreboardData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -12,10 +11,6 @@ import net.minecraft.world.phys.AABB;
 public final class Islands {
 
     private Islands() {
-    }
-
-    public static boolean inRift() {
-        return com.killer560.hub.modules.Modules.installed("lib-dungeon") && ScoreboardData.inIsland("The Rift");
     }
 
     /** Whether the player's box touches {@code area}. */

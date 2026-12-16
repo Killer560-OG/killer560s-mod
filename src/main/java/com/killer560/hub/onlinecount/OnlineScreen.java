@@ -1,7 +1,6 @@
 package com.killer560.hub.onlinecount;
 
 import com.google.gson.JsonArray;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.MenuStyle;

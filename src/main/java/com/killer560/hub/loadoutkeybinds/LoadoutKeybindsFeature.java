@@ -42,11 +42,6 @@ public final class LoadoutKeybindsFeature {
         LoadoutHighlight.register();
     }
 
-    /** True for Hypixel's "(N/M) Loadout" menu. */
-    static boolean isLoadoutScreen(Screen screen) {
-        return isMenu(screen, KeyMenu.LOADOUT);
-    }
-
     static boolean isMenu(Screen screen, KeyMenu menu) {
         return screen instanceof AbstractContainerScreen<?> container
                 && menu.title.matcher(container.getTitle().getString()).find();

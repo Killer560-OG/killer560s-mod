@@ -2,7 +2,6 @@ package com.killer560.hub;
 
 import com.killer560.hub.bugreport.ReportSnapshot;
 import com.killer560.hub.gui.ModuleKeybinds;
-import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.util.AutoHooks;
 import com.killer560.hub.util.ServerCommands;
 import com.killer560.hub.util.ViewAim;

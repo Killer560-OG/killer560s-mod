@@ -38,7 +38,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.commas;
 import static com.killer560.hub.profileviewer.screen.ProfileViewerScreen.inside;
 
 /**

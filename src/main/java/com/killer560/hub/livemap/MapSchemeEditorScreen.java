@@ -1,7 +1,6 @@
 package com.killer560.hub.livemap;
 
 import com.killer560.hub.gui.ScreenTip;
-import com.killer560.hub.gui.CommitEditBox;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ColorPickerScreen;
 import com.killer560.hub.gui.ColorSwatch;

@@ -94,17 +94,6 @@ public final class ChocolateFactoryMenu {
         public boolean timeTowerReady() {
             return timeTowerSlot >= 0 && timeTowerCharges > 0 && !timeTowerActive;
         }
-
-        /** Seconds until {@code u} is affordable at this production, 0 when it already is, -1 when unknown. */
-        public long secondsUntil(Upgrade u) {
-            if (u == null) {
-                return -1;
-            }
-            if (chocolate >= u.cost()) {
-                return 0;
-            }
-            return cps > 0 ? (long) Math.ceil((u.cost() - chocolate) / cps) : -1;
-        }
     }
 
     private ChocolateFactoryMenu() {

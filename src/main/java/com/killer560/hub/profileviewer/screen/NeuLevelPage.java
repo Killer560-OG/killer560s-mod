@@ -11,7 +11,6 @@ import com.killer560.hub.profileviewer.data.ProfileExtras;
 import com.killer560.hub.profileviewer.data.SbProfile;
 import com.killer560.hub.profileviewer.item.ItemIcons;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;

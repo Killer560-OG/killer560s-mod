@@ -396,7 +396,5 @@ public final class OnlinePresence {
         lastLocation = "";
     }
 
-    public static boolean warnedForTest() { return warned; }
-
     public static String sessionForTest() { return SESSION; }
 }

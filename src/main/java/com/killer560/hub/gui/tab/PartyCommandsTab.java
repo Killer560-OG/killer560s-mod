@@ -6,7 +6,6 @@ import com.killer560.hub.partycommands.PartyCommandsConfig;
 import com.killer560.hub.partycommands.PartyCommandsConfig.Channel;
 import com.killer560.hub.partycommands.PartyCommandsConfig.Command;
 import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
 import java.util.List;

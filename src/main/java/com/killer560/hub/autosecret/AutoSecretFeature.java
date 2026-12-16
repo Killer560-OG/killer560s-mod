@@ -2,7 +2,6 @@ package com.killer560.hub.autosecret;
 
 import com.killer560.hub.autoclear.AutoClearFeature;
 import com.killer560.hub.autoclear.KeyRooms;
-import com.killer560.hub.autopuzzles.AutoPuzzlesConfig;
 import com.killer560.hub.autopuzzles.AutoPuzzlesFeature;
 import com.killer560.hub.autoroutes.AutoRoutesConfig;
 import com.killer560.hub.autoroutes.AutoRoutesFeature;
@@ -23,7 +22,6 @@ import com.killer560.hub.livemap.autoclear.DungeonMapPathfinder;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModSounds;
@@ -232,14 +230,6 @@ public final class AutoSecretFeature {
     /** Running as Dungeon Autopilot (rather than Auto Secret on its own). */
     public static boolean isAutopilot() {
         return phase != Phase.IDLE && pilot;
-    }
-
-    public static void toggleAutopilot() {
-        if (isRunning()) {
-            stop("you switched it off", true);
-        } else {
-            startAutopilot();
-        }
     }
 
     /** Dungeon Autopilot: secrets, clears and puzzles under one planner ({@link Autopilot}). @return true when it started */

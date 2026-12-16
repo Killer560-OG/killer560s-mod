@@ -41,10 +41,6 @@ public final class ItemLooks {
     /** One row. {@code ownTexture} is our own texture key, used only without a vanilla look; {@code skinKey} (a bundled head skin) wins over every other look. */
     public record Look(String skinHash, String vanillaId, String legacy, String packModel, boolean glint,
             String ownTexture, String skinKey, boolean drawGlint) {
-        public boolean hasVanillaLook() {
-            return skinKey != null || skinHash != null || vanillaId != null
-                    || legacy != null && !legacy.startsWith("minecraft:paper") && !legacy.startsWith("minecraft:skull");
-        }
 
     }
 

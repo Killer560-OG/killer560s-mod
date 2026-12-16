@@ -6,7 +6,6 @@ import com.killer560.hub.gui.OverlayThemes;
 import com.killer560.hub.hud.GuiRects;
 import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.BasicHud;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudSeen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;

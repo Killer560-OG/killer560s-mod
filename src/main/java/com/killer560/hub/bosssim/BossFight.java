@@ -2389,10 +2389,6 @@ public final class BossFight {
         }
 
         @Override
-        public void startSeenByPlayer(ServerPlayer player) {
-        }
-
-        @Override
         public boolean shouldBeSaved() {
             return false;
         }

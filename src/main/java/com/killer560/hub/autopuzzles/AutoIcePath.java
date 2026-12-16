@@ -13,7 +13,6 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 import java.util.List;
-import com.killer560.hub.compat.McCompat;
 
 /**
  * Auto Ice Path - port of 's {@code auto(...)} on top of {@link IcePathSolverFeature}.

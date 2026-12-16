@@ -2,7 +2,6 @@ package com.killer560.hub.melody;
 
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.JsonObject;
-import com.killer560.hub.partydata.PartyDataConfig;
 import com.killer560.hub.util.ConfigJson;
 
 import java.nio.file.Path;

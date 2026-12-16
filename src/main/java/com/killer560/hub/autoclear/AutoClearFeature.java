@@ -17,7 +17,6 @@ import com.killer560.hub.pathfinding.ShortWalk;
 import com.killer560.hub.secrets.DungeonState;
 import com.killer560.hub.util.BodyAim;
 import com.killer560.hub.util.FeatureGuard;
-import com.killer560.hub.util.KeyUtil;
 import com.killer560.hub.util.ModChat;
 import com.killer560.hub.util.ModLog;
 import com.killer560.hub.util.ModSounds;
@@ -6219,10 +6218,6 @@ public final class AutoClearFeature {
     private static int keyWalkIns = 0;
     private static int gateWaitTicks = 0;
 
-    /** For the testkit: ticks a key room walk waited for the entrance gate instead of counting a failed try, ever. */
-    public static int keyWalkGateWaits() {
-        return gateWaitTicks;
-    }
     private static int keyApproachTrips = 0;
 
     /** For the testkit: walks into a key room started, ever. */

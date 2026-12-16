@@ -3,8 +3,6 @@ package com.killer560.hub.playerstats;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.network.chat.Component;
-import org.slf4j.Logger;
-import com.killer560.hub.util.ModLog;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

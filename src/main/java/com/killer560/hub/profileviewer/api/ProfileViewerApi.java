@@ -7,7 +7,6 @@ import com.killer560.hub.util.MojangBudget;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.killer560.hub.profileviewer.ProfileViewerConfig;
 import com.killer560.hub.profileviewer.data.SbProfile;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.services.ProfileResult;

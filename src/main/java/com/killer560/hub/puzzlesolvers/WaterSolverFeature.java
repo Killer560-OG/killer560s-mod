@@ -496,16 +496,8 @@ public final class WaterSolverFeature {
         return false;
     }
 
-    public static String labelForTest(LeverBlock lever) {
-        List<Double> times = solutions.get(lever);
-        return times == null || lever.clicked >= times.size() ? null
-                : labelFor(lever, (int) Math.round(times.get(lever.clicked) * 20));
-    }
-
     /** Tracer lines drawn in the last frame. */
     private static int tracersDrawn;
-
-    public static int tracersForTest() { return tracersDrawn; }
 
     // "§eN.Ns" per tick value, memoized: the value changes once a tick. Small direct-mapped table.
     private static final int LABEL_SLOTS = 32;
@@ -660,9 +652,6 @@ public final class WaterSolverFeature {
 
     /** The last plan in short ("3 clicks, done in 185 ticks, margin 8"), or null, for the tests. */
     public static String lastPlanForTest() { return lastPlan; }
-
-    /** Ticks each timed click shown may be off, for the tests. */
-    public static int planMarginForTest() { return planMargin; }
 
     /** The model checked against the real water this board: checks, checks with any cell off, most cells off. */
     public static int[] modelCheckForTest() {

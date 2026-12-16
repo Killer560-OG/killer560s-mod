@@ -915,10 +915,6 @@ public final class AwaitEvents {
         return unconfirmedBack;
     }
 
-    static int unconfirmedCount() {
-        return unconfirmed.size();
-    }
-
     private static int lockedChests;
 
     /** For the testkit: chest clicks currently kept. */

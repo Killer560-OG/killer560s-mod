@@ -103,9 +103,6 @@ public final class ServerTickClock {
         return totalTicks;
     }
 
-    /** True while server pings are driving the clock (false = client-tick fallback). */
-    public static boolean isPingDriven() { return pingDriven; }
-
     /** Client thread only: closes the sample window once a second and picks the clock source for the next one. */
     private static void rollWindow() {
         long now = System.currentTimeMillis();

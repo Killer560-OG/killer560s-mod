@@ -41,10 +41,6 @@ public final class CringeFeature {
         return CHANNEL_ALIASES.get(alias.toLowerCase(Locale.US));
     }
 
-    public static Iterable<String> channelAliases() {
-        return CHANNEL_ALIASES.keySet();
-    }
-
     /** The /cringe command, with its channel names as suggestions. */
     public static void registerCommand() {
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

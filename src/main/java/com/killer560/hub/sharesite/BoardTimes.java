@@ -234,10 +234,6 @@ final class BoardTimes {
         return out;
     }
 
-    static synchronized String pendingJsonForTest() {
-        return PENDING.toString();
-    }
-
     static synchronized int sentForTest() {
         return sent;
     }

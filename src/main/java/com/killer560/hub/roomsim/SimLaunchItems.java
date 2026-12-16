@@ -15,7 +15,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -85,11 +84,6 @@ public final class SimLaunchItems {
     public static int launches() { return launches; }
     public static int springLaunches() { return springLaunches; }
     public static float lastSpringHeight() { return lastSpringHeight; }
-
-    /** Whether a right click with this id is one of these items' abilities. */
-    static boolean isLaunchItem(String id) {
-        return "BONZO_STAFF".equals(id) || "STARRED_BONZO_STAFF".equals(id) || "JERRY_STAFF".equals(id);
-    }
 
     /** A use packet with one of the two guns, on the server thread. Always consumes the click. */
     static boolean use(ServerPlayer sp, String id) {

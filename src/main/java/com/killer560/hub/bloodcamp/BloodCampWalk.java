@@ -90,11 +90,6 @@ public final class BloodCampWalk {
     private BloodCampWalk() {
     }
 
-    /** Testkit: the movement keys (by mapping name) that count as physically held; null = read the keyboard. */
-    public static void setHeldForTest(Set<String> held) {
-        heldForTest = held;
-    }
-
     public static double travelled() {
         return travelled;
     }
@@ -132,11 +127,6 @@ public final class BloodCampWalk {
     /** Testkit: the score Go To Portal When Done reads; below 0 = the Score Calculator's. */
     public static void setScoreForTest(int score) {
         scoreForTest = score;
-    }
-
-    /** Testkit: {x, z} of the corner picked, or null. */
-    public static double[] cornerForTest() {
-        return state == TO_CORNER || state == IN_CORNER || state == OUT_FOR_KILL ? new double[]{BloodCampSpots.cornerX(), BloodCampSpots.cornerZ()} : null;
     }
 
     /** World change, and the testkit after it rebuilds the room: every spot is looked for again. */

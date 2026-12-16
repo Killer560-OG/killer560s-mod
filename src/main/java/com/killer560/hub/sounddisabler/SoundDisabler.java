@@ -282,9 +282,6 @@ public final class SoundDisabler {
 
     public static int lastScaledPercent() { return lastScaledPercent; }
 
-    /** Test hook: the cooldown chat line just arrived. */
-    public static void noteCooldownForTest() { lastCooldownNanos = System.nanoTime(); }
-
     /** Hypixel's {@code BONZO_STAFF} / {@code STARRED_BONZO_STAFF} by Skyblock id, or by name when the id is not sent. */
     static boolean isBonzoStaff(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;

@@ -7,24 +7,19 @@ import com.killer560.hub.hud.HudEditorScreen;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.livemap.LiveMapFeature;
 import com.killer560.hub.secrets.DungeonState;
-import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.compat.McRender;
 
 /**
  * Entry point + shared helpers for the Dungeon Alerts pack. {@link #register()} wires every sub-feature and the world-render

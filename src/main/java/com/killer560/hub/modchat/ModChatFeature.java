@@ -3,7 +3,6 @@ package com.killer560.hub.modchat;
 import com.killer560.hub.util.FeatureGuard;
 import com.killer560.hub.relay.HypixelLocation;
 import com.killer560.hub.relay.RelayClient;
-import com.killer560.hub.relay.RelayEndpoint;
 import com.killer560.hub.relay.RelayRoom;
 import com.killer560.hub.relay.RelayTap;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;

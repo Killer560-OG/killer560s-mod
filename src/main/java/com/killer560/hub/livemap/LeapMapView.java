@@ -13,7 +13,6 @@ import net.minecraft.world.entity.player.PlayerSkin;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The dungeon map as a leap menu: draws the same rooms, doors and labels as the Interactive Map ({@link MapPainter}), then

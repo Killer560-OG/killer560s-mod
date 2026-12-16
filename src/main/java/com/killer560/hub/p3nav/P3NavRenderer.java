@@ -2,14 +2,10 @@ package com.killer560.hub.p3nav;
 
 import static com.killer560.hub.util.BoxVerts.*;
 import com.killer560.hub.util.WorldRenderUtils;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.world.phys.AABB;
-import org.joml.Matrix4f;
 
-import java.util.Optional;
 import com.killer560.hub.compat.McRender;
 
 /**

@@ -207,9 +207,4 @@ public final class LoadoutHighlight {
     public static void setLastEquippedForTest(int n) {
         setEquipped(n, null);
     }
-
-    /** Testkit: as if Hypixel said "You equipped {name}!". */
-    public static void setLastEquippedNameForTest(String name) {
-        setEquipped(0, name);
-    }
 }

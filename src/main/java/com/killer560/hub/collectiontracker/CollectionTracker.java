@@ -1,12 +1,10 @@
 package com.killer560.hub.collectiontracker;
 
-import com.google.gson.JsonObject;
 import com.killer560.hub.hud.BasicHud;
 import com.google.gson.JsonParser;
 import com.killer560.hub.blessings.Blessing;
 import com.killer560.hub.chocolatefactory.ChocolateFactoryMenu;
 import com.killer560.hub.compat.McCompat;
-import com.killer560.hub.hud.HudElement;
 import com.killer560.hub.hud.HudElementRegistry;
 import com.killer560.hub.hud.HudSeen;
 import com.killer560.hub.hud.HudVisibility;
@@ -687,14 +685,6 @@ public final class CollectionTracker {
         }
     }
 
-
-    /** Testkit: feeds a {@code /v2/resources/skyblock/collections} body through the same parser as the download. */
-    public static int loadCatalogForTest(String body) {
-        List<CollectionCategory> cats = ExtraTables.parseCollections(JsonParser.parseString(body).getAsJsonObject());
-        catalog = Catalog.of(cats, false);
-        selectionChanged();
-        return catalog.byId().size();
-    }
 
     public static int bundledCountForTest() throws Exception {
         startCatalogLoad();

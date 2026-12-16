@@ -2,7 +2,6 @@ package com.killer560.hub.roomsim;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.killer560.hub.relay.RelayCalls;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
