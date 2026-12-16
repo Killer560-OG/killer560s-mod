@@ -42,6 +42,14 @@ public class DvdTab extends BaseTab {
         List<AbstractWidget> all = new ArrayList<>();
         all.add(onOffButton("DVD", dc::isDvdEnabled, dc::setDvdEnabled, dc::save, requestRebuild,
                 contentX, contentY, contentWidth, ROW_H));
+        if (isSearchScan()) {
+            // The search finds every row: the list plus the per-DVD pages, built on a throwaway entry.
+            DvdEntry sample = new DvdEntry();
+            all.addAll(buildList(contentX, contentY, contentWidth, requestRebuild));
+            all.addAll(buildTextDetailsStep(sample, contentX, contentY, contentWidth, requestRebuild));
+            all.addAll(buildFinalSettingsStep(sample, contentX, contentY, contentWidth, requestRebuild));
+            return all;
+        }
         if (!dc.isDvdEnabled()) {
             return all;
         }
@@ -326,16 +334,15 @@ public class DvdTab extends BaseTab {
         });
         y += ROW_H + 4;
 
-        // Game sounds first, then his own files.
-        List<String> soundOptions = new ArrayList<>();
-        soundOptions.add("");
-        for (com.killer560.hub.util.SoundChoice c
-                : com.killer560.hub.util.SoundChoice.values()) {
-            soundOptions.add(DvdFeature.BUILTIN_PREFIX + c.name());
-        }
-        soundOptions.addAll(GifAudioFeature.discoverFileNames());
         widgets.add(SettingsButtonWidget.cycling(Component.literal("Corner Sound: §b"
                         + DvdFeature.soundLabel(e.cornerHitSoundFile)), (btn, dir) -> {
+                    // Game sounds first, then his own files; listed on click so building the page reads no folder.
+                    List<String> soundOptions = new ArrayList<>();
+                    soundOptions.add("");
+                    for (com.killer560.hub.util.SoundChoice c : com.killer560.hub.util.SoundChoice.values()) {
+                        soundOptions.add(DvdFeature.BUILTIN_PREFIX + c.name());
+                    }
+                    soundOptions.addAll(GifAudioFeature.discoverFileNames());
                     int idx = soundOptions.indexOf(e.cornerHitSoundFile);
                     e.cornerHitSoundFile = soundOptions.get(SettingsButtonWidget.step(Math.max(idx, 0), dir, soundOptions.size()));
                     DvdConfig.getInstance().save();
