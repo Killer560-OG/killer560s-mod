@@ -41,6 +41,8 @@ public final class QuizSolverFeature {
     /** Alpha asks the same questions with some different answers, so an answer learned on one server never answers on the other. */
     private static final Map<String, String> LEARNED_ALPHA = new java.util.LinkedHashMap<>();
     private static final String ALPHA_TAG = "#alpha\t";
+    /** Above loadLearned: it reads HEADER while the class is still initializing. */
+    private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
     static { loadLearned(); }
     private static final int MAX_LEARNED = 200;
     /** The question being asked, the three option texts, the option last clicked and whether no option matched. */
@@ -128,8 +130,6 @@ public final class QuizSolverFeature {
         String learned = (alpha ? LEARNED_ALPHA : LEARNED).get(line);
         return learned != null && (found == null || found.equals(shipped)) ? List.of(learned) : found;
     }
-
-    private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("(?i)(final )?question( #\\d+)?\\W*");
 
     /** Oruo's centered "Question #1" header in front of the question: never the question. Public for the testkit. */
     public static boolean isHeaderLine(String line) {
