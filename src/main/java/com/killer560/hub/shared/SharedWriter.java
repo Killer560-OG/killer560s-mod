@@ -35,8 +35,7 @@ public final class SharedWriter {
     public static void writeFile(java.nio.file.Path file, String text) {
         submit(() -> {
             try {
-                java.nio.file.Files.createDirectories(file.getParent());
-                java.nio.file.Files.writeString(file, text, java.nio.charset.StandardCharsets.UTF_8);
+                SharedFile.writeAtomically(file, text);
             } catch (Exception e) {
                 com.killer560.hub.util.ModLog.get("killer560smod-shared").warn("[SharedWriter] Couldn't write {}: {}", file.getFileName(), e.toString());
             }

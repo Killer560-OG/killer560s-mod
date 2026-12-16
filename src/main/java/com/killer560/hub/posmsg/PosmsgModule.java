@@ -28,6 +28,7 @@ public final class PosmsgModule implements ModModule {
         // preset/custom entry by name (case-insensitive), honoring its own once-per-run toggle.
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(ClientCommands.literal("posmsg")
+                        .executes(context -> com.killer560.hub.util.ModChat.usage("Posmsg", "Usage: /posmsg add <message> <x> <y> <z> <radius>, /posmsg send <name>"))
                         .then(ClientCommands.literal("add")
                                 .then(ClientCommands.argument("rest", StringArgumentType.greedyString())
                                         .executes(PosmsgModule::posmsgAdd)))
@@ -53,8 +54,7 @@ public final class PosmsgModule implements ModModule {
         String rest = StringArgumentType.getString(context, "rest").trim();
         String[] tokens = rest.split("\\s+");
         if (tokens.length < 5) {
-            ModOverlayMessage.show("§c[Posmsg] Usage: /posmsg add <message> <x> <y> <z> <radius>", 4000);
-            return 0;
+            return com.killer560.hub.util.ModChat.usage("Posmsg", "Usage: /posmsg add <message> <x> <y> <z> <radius>");
         }
         try {
             double radius = Double.parseDouble(tokens[tokens.length - 1]);
@@ -63,8 +63,7 @@ public final class PosmsgModule implements ModModule {
             double x = Double.parseDouble(tokens[tokens.length - 4]);
             String message = String.join(" ", java.util.Arrays.copyOfRange(tokens, 0, tokens.length - 4));
             if (message.isBlank()) {
-                ModOverlayMessage.show("§c[Posmsg] Usage: /posmsg add <message> <x> <y> <z> <radius>", 4000);
-                return 0;
+                return com.killer560.hub.util.ModChat.usage("Posmsg", "Usage: /posmsg add <message> <x> <y> <z> <radius>");
             }
             PosmsgFeature.addAndSend(message, x, y, z, radius);
             ModOverlayMessage.show("[Posmsg] Added and sent \"" + message + "\"", 3000);

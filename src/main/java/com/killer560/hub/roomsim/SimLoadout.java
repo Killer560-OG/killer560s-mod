@@ -354,7 +354,7 @@ public final class SimLoadout {
                 }
             }
             o.add("slots", arr);
-            Files.writeString(FILE, GSON.toJson(o), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(FILE, GSON.toJson(o));
         } catch (Exception e) {
             LOGGER.warn("Could not save the sim loadout", e);
         }

@@ -253,7 +253,7 @@ public final class ProfileManager {
         if (name.isEmpty()) return new Result(false, "§cProfile name can't be empty.");
         try {
             // A queued Waypoint Routes save must reach the disk first.
-            com.killer560.hub.routes.AsyncFileWriter.flush();
+            com.killer560.hub.shared.SharedWriter.drain(3000);
             com.killer560.hub.shared.SharedWriter.drain(2000);
             Path dir = PROFILES_DIR.resolve(name);
             Files.createDirectories(dir);
@@ -370,6 +370,7 @@ public final class ProfileManager {
      * new killer560smod-*.json config means adding its load() here.
      */
     static void reloadAllConfigs() {
+        com.killer560.hub.util.ConfigJson.backupUnreadableSettings();
         int failed = reloadConfigsOnly();
         failed += refreshDerivedState();
         LOGGER.info("[Profiles] Reloaded every config after applying a profile ({} failure(s))", failed);
@@ -1115,7 +1116,7 @@ public final class ProfileManager {
     /** Copies every live setting file newer than the active profile's copy into it. Safe to call from any thread. */
     public static synchronized void syncActiveProfile() {
         // Waypoint Routes writes its files off the render thread: let a queued save reach the disk before copying.
-        com.killer560.hub.routes.AsyncFileWriter.flush();
+        com.killer560.hub.shared.SharedWriter.drain(3000);
         com.killer560.hub.shared.SharedWriter.drain(2000);
         String active = getActiveProfile();
         Path dir = active == null ? null : PROFILES_DIR.resolve(sanitize(active));

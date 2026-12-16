@@ -24,7 +24,7 @@ import java.util.List;
  */
 public final class AutoSellListScreen extends Screen implements MenuThemedScreen {
 
-    private static final String FEATURE = "AutoSell";
+    private static final String FEATURE = "Auto Sell";
     private static final int PANEL_MAX_W = 320;
     private static final int PANEL_MAX_H = 280;
     private static final int ROW_H = 20;

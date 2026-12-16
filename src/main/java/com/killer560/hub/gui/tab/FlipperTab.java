@@ -48,8 +48,13 @@ public class FlipperTab extends BaseTab {
         }).bounds(contentX, y, contentWidth, 18).build());
         if (isSearchScan()) {
             // The menu's rows, so a search for any of them lands on this card.
-            widgets.addAll(new Sections().build(contentX, y + 22, contentWidth, () -> {
-            }));
+            Sections sections = new Sections();
+            for (AbstractWidget row : sections.build(contentX, y + 22, contentWidth, () -> {
+            })) {
+                // Hovers are filed under the side that built the row, as in FlipperScreen.
+                com.killer560.hub.gui.SettingTooltips.scope(row, sections.owner(row));
+                widgets.add(row);
+            }
         }
         return widgets;
     }

@@ -140,6 +140,7 @@ public final class LeapMenuConfig {
                                 }
                             }
                         } catch (RuntimeException ignored) {
+                            com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
                         }
                     }
                 }

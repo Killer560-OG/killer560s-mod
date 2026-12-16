@@ -106,42 +106,50 @@ public final class ConfigJson {
     }
 
     /**
-     * Copies a config file that failed to parse aside, before anything saves over it: {@code killer560smod-x.json}
-     * goes to {@code killer560smod-x.broken.json}, and when that backup already holds a DIFFERENT corruption, to
-     * {@code killer560smod-x.broken-<millis>.json} beside it, so a second break never loses the first or itself.
-     * The same broken file read again is not copied twice. Never throws.
-     * Profiles and the share list leave {@code .broken} names out ({@code ProfileData}).
+     * Copies a file that could not be read whole into {@code retired/<its folder>/} before anything saves over it, never
+     * beside the player's files: {@code x.json} goes to {@code x.broken.json}, a later different one to
+     * {@code x.broken-<millis>.json} (newest 3 kept). Bytes already kept are not copied again. Never throws.
      *
-     * @return the backup the file now has, or {@code null} when there was nothing to copy or the copy failed.
+     * @return the copy, or {@code null} when there was nothing to copy or the copy failed.
      */
     public static java.nio.file.Path backupBroken(java.nio.file.Path file) {
         try {
             if (file == null || !java.nio.file.Files.isRegularFile(file)) return null;
             String name = file.getFileName().toString();
             String stem = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
-            java.nio.file.Path backup = file.resolveSibling(stem + ".broken.json");
-            if (!java.nio.file.Files.exists(backup)) {
-                java.nio.file.Files.copy(file, backup);
-                return backup;
+            java.nio.file.Path dir = ModPaths.root().resolve(ModPaths.RETIRED).resolve(file.toAbsolutePath().getParent().getFileName().toString());
+            java.nio.file.Files.createDirectories(dir);
+            java.nio.file.Path first = dir.resolve(stem + ".broken.json");
+            java.util.List<java.nio.file.Path> later;
+            try (var st = java.nio.file.Files.list(dir)) {
+                later = new java.util.ArrayList<>(st.filter(p -> p.getFileName().toString().startsWith(stem + ".broken-")).toList());
             }
-            if (java.nio.file.Files.mismatch(file, backup) == -1L) return backup;
-            java.nio.file.Path second = file.resolveSibling(stem + ".broken-" + System.currentTimeMillis() + ".json");
-            java.nio.file.Files.copy(file, second);
-            pruneBroken(file, stem);
-            return second;
+            if (!java.nio.file.Files.exists(first)) return java.nio.file.Files.copy(file, first);
+            if (java.nio.file.Files.mismatch(file, first) == -1L) return first;
+            for (java.nio.file.Path p : later) {
+                if (java.nio.file.Files.mismatch(file, p) == -1L) return p;
+            }
+            java.nio.file.Path copy = java.nio.file.Files.copy(file, dir.resolve(stem + ".broken-" + System.currentTimeMillis() + ".json"));
+            later.sort(java.util.Comparator.comparingLong((java.nio.file.Path p) -> p.toFile().lastModified()).reversed());
+            for (java.nio.file.Path p : later.stream().skip(2).toList()) java.nio.file.Files.deleteIfExists(p);
+            return copy;
         } catch (Exception e) {
             ModLog.get("killer560smod-config").warn("[Config] could not back up unreadable {}", file, e);
             return null;
         }
     }
 
-    /** Keeps the newest 3 timestamped {@code <stem>.broken-<millis>.json} copies. */
-    private static void pruneBroken(java.nio.file.Path file, String stem) throws java.io.IOException {
-        try (var st = java.nio.file.Files.list(file.getParent())) {
-            var old = st.filter(p -> p.getFileName().toString().startsWith(stem + ".broken-"))
-                    .sorted(java.util.Comparator.comparingLong((java.nio.file.Path p) -> p.toFile().lastModified()).reversed())
-                    .skip(3).toList();
-            for (java.nio.file.Path p : old) java.nio.file.Files.deleteIfExists(p);
+    /** Before any config loads: keeps a copy of every settings file that is not JSON, whatever loader reads it. */
+    public static void backupUnreadableSettings() {
+        for (java.nio.file.Path f : ModPaths.settingFiles()) {
+            try {
+                if (java.nio.file.Files.size(f) > 512 * 1024) continue;
+                com.google.gson.JsonElement e = com.google.gson.JsonParser.parseString(
+                        java.nio.file.Files.readString(f, java.nio.charset.StandardCharsets.UTF_8));
+                if (!e.isJsonObject() && !e.isJsonArray()) backupBroken(f);
+            } catch (Exception e) {
+                backupBroken(f);
+            }
         }
     }
 
@@ -187,7 +195,7 @@ public final class ConfigJson {
         }
         for (String n : names) {
             ModChat.send("Config", ModChat.bad(n + " could not be read, so defaults were loaded. "),
-                    ModChat.text("A copy was kept next to it as .broken."));
+                    ModChat.text("A copy was kept in config/killer560/retired."));
         }
     }
 
@@ -206,7 +214,7 @@ public final class ConfigJson {
         com.killer560.hub.bugreport.EventLog.configSaved(file, obj);
         try {
             java.nio.file.Files.createDirectories(file.getParent());
-            java.nio.file.Files.writeString(file, PRETTY.toJson(obj), java.nio.charset.StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, PRETTY.toJson(obj));
         } catch (Exception ignored) {
         }
     }

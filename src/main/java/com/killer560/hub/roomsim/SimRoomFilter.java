@@ -134,7 +134,7 @@ public final class SimRoomFilter {
     public synchronized void save() {
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(data()), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, GSON.toJson(data()));
         } catch (Exception e) {
             LOGGER.warn("Could not save the sim room filters to {}: {}", file.getFileName(), e.toString());
         }

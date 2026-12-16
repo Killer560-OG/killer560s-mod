@@ -73,6 +73,12 @@ public final class ModChat {
         }
     }
 
+    /** A command's usage line, in chat so it can be copied. Returns 0, a command's "did nothing". */
+    public static int usage(String feature, String text) {
+        send(feature, text(text));
+        return 0;
+    }
+
     /** Like {@link #send} but with no "[feature]" prefix, for lines that read as the game's own (Chest Loot Compact). */
     public static void sendBare(Component line) {
         Minecraft client = Minecraft.getInstance();

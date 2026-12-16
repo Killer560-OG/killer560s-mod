@@ -147,17 +147,10 @@ public final class SimMapHistory {
                 LOGGER.info("Sim map history: {} floor(s)", ENTRIES.size());
             } catch (Exception e) {
                 ENTRIES.clear();
-                // Never overwrite an unreadable file: move it aside, and if that fails write nothing until a read succeeds.
-                Path aside = FILE.resolveSibling(FILE.getFileName() + ".broken-" + System.currentTimeMillis());
-                try {
-                    Files.move(FILE, aside);
-                    LOGGER.warn("Could not read the sim map history ({}) - kept it as {} and starting with none",
-                            e.getClass().getSimpleName(), aside.getFileName());
-                } catch (Exception moveFailed) {
+                // Never overwrite an unreadable file: keep a copy, and if that fails write nothing until a read succeeds.
+                LOGGER.warn("Could not read the sim map history ({}) - starting with none", e.getClass().getSimpleName());
+                if (com.killer560.hub.util.ConfigJson.backupBroken(FILE) == null) {
                     readFailed = true;
-                    LOGGER.warn("Could not read the sim map history ({}) and could not move it aside ({}) - "
-                                    + "not writing it this session",
-                            e.getClass().getSimpleName(), moveFailed.getClass().getSimpleName());
                     return;
                 }
             }

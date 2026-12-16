@@ -31,7 +31,6 @@ public final class WaypointRoutesConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-waypointroutes.json");
 
-    private static final AsyncFileWriter WRITER = new AsyncFileWriter(CONFIG_PATH);
 
     private static WaypointRoutesConfig instance;
 
@@ -67,7 +66,7 @@ public final class WaypointRoutesConfig {
     }
 
     private static void load0() {
-        AsyncFileWriter.flush(); // a save queued just before (profile apply) must reach the disk first
+        com.killer560.hub.shared.SharedWriter.drain(3000); // a save queued just before (profile apply) must reach the disk first
         WaypointRoutesConfig cfg = new WaypointRoutesConfig();
         instance = cfg;
         if (!Files.exists(CONFIG_PATH)) return;
@@ -128,7 +127,7 @@ public final class WaypointRoutesConfig {
             JsonObject active = new JsonObject();
             activeByArea.forEach(active::addProperty);
             obj.add("activeByArea", active);
-            WRITER.write(GSON.toJson(obj)); // serialized here (a snapshot), written off the render thread
+            com.killer560.hub.shared.SharedWriter.writeFile(CONFIG_PATH, GSON.toJson(obj)); // serialized here (a snapshot), written off the render thread
         } catch (Exception ignored) {
         }
     }

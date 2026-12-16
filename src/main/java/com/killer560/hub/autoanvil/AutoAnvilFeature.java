@@ -277,7 +277,7 @@ public final class AutoAnvilFeature {
                         }
                     }
                     if (!unknown.isEmpty()) {
-                        ModChat.send("AutoAnvil", ModChat.bad("Skipped: "),
+                        ModChat.send("Auto Anvil", ModChat.bad("Skipped: "),
                                 ModChat.text("no combine rule for " + String.join(", ", unknown) + " yet"));
                     }
                     if (combined == 0) {
@@ -608,7 +608,7 @@ public final class AutoAnvilFeature {
             return;
         }
         LOGGER.info("[AutoAnvil] stopped: {} ({} combined)", reason, combined);
-        ModChat.send("AutoAnvil", ModChat.bad("Stopped: "), ModChat.text(reason),
+        ModChat.send("Auto Anvil", ModChat.bad("Stopped: "), ModChat.text(reason),
                 ModChat.dim(" (" + combined + " combined)"));
         finishedContainerId = containerId;
         containerId = -1;

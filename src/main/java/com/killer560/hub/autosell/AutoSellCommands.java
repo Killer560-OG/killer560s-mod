@@ -11,7 +11,7 @@ import net.minecraft.world.item.ItemStack;
 /** {@code /autosell}: the master toggle, the sell/never-sell lists and starting/stopping a session. Item logic lives in {@link AutoSellConfig}. */
 public final class AutoSellCommands {
 
-    public static final String FEATURE = "AutoSell";
+    public static final String FEATURE = "Auto Sell";
 
     private AutoSellCommands() {
     }

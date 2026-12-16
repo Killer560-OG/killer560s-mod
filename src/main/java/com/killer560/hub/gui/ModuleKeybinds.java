@@ -140,7 +140,7 @@ public final class ModuleKeybinds {
             }
             JsonObject obj = new JsonObject();
             obj.add("binds", b);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
         } catch (Exception e) {
             LOGGER.warn("[Menu] Couldn't save {}: {}", CONFIG_PATH.getFileName(), e.toString());
         }

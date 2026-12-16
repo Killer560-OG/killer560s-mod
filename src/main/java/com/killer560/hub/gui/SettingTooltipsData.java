@@ -1652,6 +1652,12 @@ final class SettingTooltipsData {
         d.put("party interop/local mod bridge", "Reads dungeon info from NoammAddons and Odin if you have them installed.");
         d.put("superboom color", "Marker color for Superboom nodes.");
         d.put("auto routes/path color", "Marker color for Path nodes.");
+        d.put("auto routes/align color", "Marker color for Align nodes.");
+        d.put("auto routes/bat color", "Marker color for Bat nodes.");
+        d.put("auto routes/crypt color", "Marker color for Crypt nodes.");
+        d.put("auto routes/jump color", "Marker color for Jump nodes.");
+        d.put("auto routes/add align node key", "Keybind that opens chat with /ar add align: type the box size (w<n> l<n>) and press Enter.");
+        d.put("auto routes/start on predicted landing", "Starts the route while the last warp of your trip to the start node is still in the air, 2 to 3 ticks sooner. Off waits for the landing.");
         d.put("auto routes/thickness", "Line thickness of the Auto Routes node markers and path line, 1 to 8.");
         d.put("auto routes/active node color", "Color of the node the route is currently walking to or performing.");
         d.put("auto routes/keybinds", "Binds a key to each /ar command (cheat build only).");

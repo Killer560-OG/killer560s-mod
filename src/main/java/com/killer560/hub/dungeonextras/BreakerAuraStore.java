@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
  * Swappable Breaker Aura configs, following {@code ap3/Ap3Store}: each is its own file in
  * {@code config/killer560/dungeons/breakeraura/killer560smod-breakeraura/}, selected by {@link DungeonExtrasConfig#getBreakerAuraConfigFile()}
  * and driven by {@link BreakerAuraConfigScreen}. A config holds only the PICKED BLOCKS; loading is defensive, and a file whose
- * parse fails is copied aside as {@code <name>.broken.json} and never saved over.
+ * parse fails is never saved over (ConfigJson.backupBroken keeps a copy).
  */
 public final class BreakerAuraStore {
 
@@ -38,7 +38,7 @@ public final class BreakerAuraStore {
     /** The config in use until one is chosen. */
     public static final String DEFAULT_CONFIG_NAME = "default.json";
     private static final String JSON = ".json";
-    /** A file that failed to parse is copied aside as {@code <name>.broken.json}; those never show in the chooser. */
+    /** Copies older builds left beside the configs; they never show in the chooser. */
     private static final String BROKEN_SUFFIX = ".broken.json";
     /** Letters, digits, space, dash, underscore, dot - a name Windows, Discord and Notepad all agree on. */
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9 _\\-.]+");
@@ -193,7 +193,7 @@ public final class BreakerAuraStore {
         }
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(emptyRoot()), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, GSON.toJson(emptyRoot()));
         } catch (Exception e) {
             LOGGER.warn("[BreakerAura] Could not create {}", file, e);
             return "Could not write the file (see the log).";
@@ -296,7 +296,7 @@ public final class BreakerAuraStore {
             }
             root.add("picked", arr);
             Files.createDirectories(target.getParent());
-            Files.writeString(target, GSON.toJson(root), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(target, GSON.toJson(root));
             LOGGER.info("[BreakerAura] Migrated {} pick(s) from the old settings file into {}/{}",
                     n, FOLDER_NAME, DEFAULT_CONFIG_NAME);
         } catch (Exception e) {
@@ -346,6 +346,9 @@ public final class BreakerAuraStore {
                 }
                 LOGGER.info("[BreakerAura] Loaded {} pick(s) from {}", store.picked.size(), fileName);
                 store.baseline.addAll(store.picked);
+                if (skippedBad > 0 || entries > MAX_PICKED || root.has("picked") && arr == null) {
+                    ConfigJson.backupBroken(file);
+                }
                 LOGGER.info("[BreakerStore] load: file={} entries={} loaded={} malformed/out-of-range skipped={}"
                         + " duplicates/over-cap={}", fileName, entries, store.picked.size(), skippedBad,
                         Math.max(0, entries - skippedBad - store.picked.size()));
@@ -353,19 +356,7 @@ public final class BreakerAuraStore {
                 store.parseFailed = true;
                 store.picked.clear();
                 LOGGER.warn("[BreakerAura] Failed to parse {} - backing it up, nothing will be saved over it", fileName, e);
-                try {
-                    Path backup = file.resolveSibling(brokenName(fileName));
-                    if (!Files.exists(backup)) {
-                        // One backup per broken file, not one per reload - see Ap3Store.
-                        Files.copy(file, backup);
-                    } else if (Files.mismatch(file, backup) != -1L) {
-                        // A DIFFERENT corruption than the one already kept: keep it too, so it is not silently lost
-                        // the moment a pick clears parseFailed and saves over it.
-                        Files.copy(file, file.resolveSibling(stem(fileName) + ".broken-" + System.currentTimeMillis() + ".json"));
-                    }
-                } catch (Exception backupError) {
-                    LOGGER.warn("[BreakerAura] Could not back up the unreadable config file", backupError);
-                }
+                ConfigJson.backupBroken(file);
             }
         }
         instance = store;
@@ -380,7 +371,7 @@ public final class BreakerAuraStore {
         Path file = file();
         String fileName = file.getFileName().toString();
         if (parseFailed) {
-            LOGGER.warn("[BreakerAura] Not saving {}: the file on disk could not be parsed (see {})", fileName, brokenName(fileName));
+            LOGGER.warn("[BreakerAura] Not saving {}: the file on disk could not be parsed (a copy is in retired/)", fileName);
             return;
         }
         LinkedHashSet<String> snap = new LinkedHashSet<>(picked);
@@ -401,6 +392,9 @@ public final class BreakerAuraStore {
                     merged = new LinkedHashSet<>();
                     for (JsonElement el : arr) {
                         String k = el != null && el.isJsonPrimitive() ? validateKey(el.getAsString()) : null;
+                        if (k == null) {
+                            ConfigJson.backupBroken(file);
+                        }
                         if (k != null && (snap.contains(k) || !baseline.contains(k)) && merged.size() < MAX_PICKED) {
                             merged.add(k);
                         }
@@ -417,7 +411,7 @@ public final class BreakerAuraStore {
             merged.forEach(out::add);
             root.add("picked", out);
             String text2 = GSON.toJson(root);
-            Files.writeString(file, text2, StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, text2);
             diskHash = text2.hashCode();
             baseline.clear();
             baseline.addAll(merged);
@@ -437,14 +431,9 @@ public final class BreakerAuraStore {
         }
     }
 
-    /** {@code default.json} -> {@code default.broken.json}. */
     private static String stem(String fileName) {
         return fileName.toLowerCase(Locale.ROOT).endsWith(JSON)
                 ? fileName.substring(0, fileName.length() - JSON.length()) : fileName;
-    }
-
-    private static String brokenName(String fileName) {
-        return stem(fileName) + BROKEN_SUFFIX;
     }
 
     /** Every pick in the active config, as {@code "x,y,z"} keys, as a snapshot copy so a caller iterating never sees a change.

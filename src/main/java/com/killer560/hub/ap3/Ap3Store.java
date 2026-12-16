@@ -60,8 +60,8 @@ import java.util.regex.Pattern;
  * <p>
  * Loading is defensive because this file is meant to be handed around: chain/node counts and string lengths are
  * capped, NaN/infinite/absurd coordinates are dropped, a malformed node is skipped (the rest of the chain loads),
- * and a file whose parse fails is copied aside as {@code <name>.broken.json} (a later, different corruption as
- * {@code <name>.<millis>.broken.json}) and never saved over - the same rule {@code autoroutes/RouteStore} follows
+ * and a file whose parse fails is never saved over (ConfigJson.backupBroken keeps a copy, as
+ * for anything skipped) - the same rule {@code autoroutes/RouteStore} follows
  * after its 2026-09-16 review.
  */
 public final class Ap3Store {
@@ -75,7 +75,7 @@ public final class Ap3Store {
     /** The chains file in use until one is chosen. */
     public static final String DEFAULT_CONFIG_NAME = com.killer560.hub.profiles.SharedContent.AP3_DEFAULT_FILE;
     private static final String JSON = ".json";
-    /** A file that failed to parse is copied aside as {@code <name>.broken.json}; those never show in the chooser. */
+    /** Copies older builds left beside the configs; they never show in the chooser. */
     private static final String BROKEN_SUFFIX = ".broken.json";
     /** Letters, digits, space, dash, underscore, dot - a name Windows, Discord and Notepad all agree on. */
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z0-9 _\\-.]+");
@@ -98,6 +98,8 @@ public final class Ap3Store {
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds
      *  or the user explicitly makes a change (which starts from the recovered/empty state they can see). */
     private boolean parseFailed;
+    /** A chain or node the last read left out. */
+    private boolean skipped;
     /** File hash and each chain's JSON as of the last load or save: a save merges onto a file changed outside the game
      *  (this game's changed chains win, a chain it deleted stays deleted, the rest take the disk's version). */
     private Integer diskHash;
@@ -232,7 +234,7 @@ public final class Ap3Store {
             return "A file called " + name + " already exists.";
         }
         try {
-            Files.writeString(file, GSON.toJson(emptyRoot()), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, GSON.toJson(emptyRoot()));
         } catch (Exception e) {
             LOGGER.warn("[AP3] Could not create {}", file, e);
             return "Could not write the file (see the log).";
@@ -353,14 +355,17 @@ public final class Ap3Store {
                     for (String key : chainsObj.keySet()) {
                         if (store.chains.size() >= MAX_CHAINS) {
                             LOGGER.warn("[AP3] More than {} chains in {} - the rest were ignored", MAX_CHAINS, fileName);
+                            store.skipped = true;
                             break;
                         }
                         JsonObject chainObj = ConfigJson.getObject(chainsObj, key);
                         if (chainObj == null) {
+                            store.skipped = true;
                             continue;
                         }
                         try {
                             Ap3Chain chain = store.readChain(key, chainObj, version);
+                            store.skipped |= chain == null;
                             if (chain != null && !chain.isEmpty()) {
                                 // MERGED, not replaced. A file written before the boss room became one area has a
                                 // chain per section ("S1", "S3", ...), and they all key to the same chain now, so
@@ -375,9 +380,13 @@ public final class Ap3Store {
                                 }
                             }
                         } catch (Exception e) {
+                            store.skipped = true;
                             LOGGER.warn("[AP3] Skipping unreadable chain \"{}\": {}", key, e.toString());
                         }
                     }
+                }
+                if (store.skipped || root.has("chains") && chainsObj == null) {
+                    ConfigJson.backupBroken(file);
                 }
                 LOGGER.info("[AP3] Loaded {} chain(s) from {} (file version {})", store.chains.size(), fileName, version);
                 store.snapshot();
@@ -388,23 +397,7 @@ public final class Ap3Store {
                 store.parseFailed = true;
                 store.chains.clear();
                 LOGGER.warn("[AP3] Failed to parse {} - backing it up, nothing will be saved over it", fileName, e);
-                try {
-                    // One backup per broken file, not one per reload: /ap3 reload and every profile switch come
-                    // back through here, and the original is already safe after the first copy.
-                    Path backup = file.resolveSibling(brokenName(fileName));
-                    if (!Files.exists(backup)) {
-                        Files.copy(file, backup);
-                    } else if (Files.mismatch(file, backup) != -1L) {
-                        // A DIFFERENT corruption than the one already kept. Skipping it meant the next edit cleared
-                        // parseFailed and saved straight over it, losing the file with no backup (RouteStore's
-                        // 2026-09-16 fix). Still ends in .broken.json, so the chooser keeps hiding it.
-                        String stem = brokenName(fileName);
-                        stem = stem.substring(0, stem.length() - BROKEN_SUFFIX.length());
-                        Files.copy(file, file.resolveSibling(stem + "." + System.currentTimeMillis() + BROKEN_SUFFIX));
-                    }
-                } catch (Exception backupError) {
-                    LOGGER.warn("[AP3] Could not back up the unreadable chains file", backupError);
-                }
+                ConfigJson.backupBroken(file);
             }
         }
         instance = store;
@@ -416,7 +409,7 @@ public final class Ap3Store {
         Path file = file();
         String fileName = file.getFileName().toString();
         if (parseFailed) {
-            LOGGER.warn("[AP3] Not saving {}: the file on disk could not be parsed (see {})", fileName, brokenName(fileName));
+            LOGGER.warn("[AP3] Not saving {}: the file on disk could not be parsed (a copy is in retired/)", fileName);
             return;
         }
         Map<String, String> snap = new LinkedHashMap<>();
@@ -471,7 +464,7 @@ public final class Ap3Store {
             merged.forEach((k, v) -> chainsObj.add(k, JsonParser.parseString(v)));
             root.add("chains", chainsObj);
             String out = GSON.toJson(root);
-            Files.writeString(file, out, StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, out);
             diskHash = out.hashCode();
             baseline.clear();
             baseline.putAll(merged);
@@ -487,6 +480,7 @@ public final class Ap3Store {
 
     /** Client thread: puts the disk's chains into memory unless this game changed that chain since the snapshot. */
     private void adopt(Map<String, String> snap, Map<String, String> adopted, List<String> removed, int version) {
+        skipped = false;
         adopted.forEach((k, json) -> {
             Ap3Chain cur = chains.get(k);
             if (cur == null ? !snap.containsKey(k) : writeChain(cur).toString().equals(snap.get(k))) {
@@ -496,19 +490,15 @@ public final class Ap3Store {
                 }
             }
         });
+        if (skipped) {
+            ConfigJson.backupBroken(loadedFile);
+        }
         for (String k : removed) {
             Ap3Chain cur = chains.get(k);
             if (cur != null && writeChain(cur).toString().equals(snap.get(k))) {
                 chains.remove(k);
             }
         }
-    }
-
-    /** {@code default.json} -> {@code default.broken.json}. */
-    private static String brokenName(String fileName) {
-        String stem = fileName.toLowerCase(Locale.ROOT).endsWith(JSON)
-                ? fileName.substring(0, fileName.length() - JSON.length()) : fileName;
-        return stem + BROKEN_SUFFIX;
     }
 
     /** Every chain, in file order (unmodifiable). Mutate through {@link #forAreaOrCreate}/{@link #remove}. */
@@ -609,6 +599,7 @@ public final class Ap3Store {
             int position = 0;
             for (JsonElement el : nodes) {
                 if (el == null || !el.isJsonObject()) {
+                    skipped = true;
                     continue;
                 }
                 position++;
@@ -629,6 +620,7 @@ public final class Ap3Store {
                                     + prev.waitAfterMs + " on " + prev.type.label() + " #" + list.size());
                         } else {
                             Ap3Node stop = readNode(o, version);
+                            skipped |= stop == null;
                             if (stop != null) {
                                 stop.type = Ap3Node.Type.STOP;
                                 stop.setWaitAfterMs(ms);
@@ -640,9 +632,11 @@ public final class Ap3Store {
                     }
                     if (typeKey.equals("breaker") || typeKey.equals("db") || typeKey.equals("dungeonbreaker") || typeKey.equals("dungeon_breaker")) {
                         migrationNotes.add(chain.label() + ": Breaker node #" + position + " dropped - Breaker Aura covers it now");
+                        skipped = true;
                         continue;
                     }
                     Ap3Node node = readNode(o, version);
+                    skipped |= node == null;
                     if (node != null && node.type == Ap3Node.Type.LEAP_COUNTER) {
                         // The Leap Counter NODE became the leapcounter: suffix (2026-10-26): the same box now a Stop that
                         // waits for the same count - he stands still there, aligns still run, nothing else fires.
@@ -660,6 +654,7 @@ public final class Ap3Store {
                     }
                 } catch (Exception e) {
                     // skip just this node; the rest of the chain still loads
+                    skipped = true;
                 }
             }
         }

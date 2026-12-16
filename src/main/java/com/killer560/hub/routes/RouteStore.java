@@ -1,5 +1,6 @@
 package com.killer560.hub.routes;
 
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ModPaths;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -25,8 +26,6 @@ public final class RouteStore {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path PATH =
             ModPaths.config("killer560smod-waypointroutes-routes.json");
-
-    private static final AsyncFileWriter WRITER = new AsyncFileWriter(PATH);
 
     private static List<Route> routes;
 
@@ -73,7 +72,7 @@ public final class RouteStore {
     }
 
     public static void load() {
-        AsyncFileWriter.flush(); // a save queued just before (profile apply) must reach the disk first
+        SharedWriter.drain(3000); // a save queued just before (profile apply) must reach the disk first
         routes = new ArrayList<>();
         if (!Files.exists(PATH)) return;
         boolean damaged = false;
@@ -106,13 +105,7 @@ public final class RouteStore {
             LOGGER.warn("[WaypointRoutes] Failed to load routes file ({} route(s) recovered)", routes.size(), e);
         }
         if (damaged) {
-            // Keep a copy of the unreadable file: a later save() would overwrite it with only what parsed.
-            try {
-                Files.copy(PATH, PATH.resolveSibling("killer560smod-waypointroutes-routes.broken-"
-                        + System.currentTimeMillis() + ".json"));
-            } catch (Exception backupError) {
-                LOGGER.warn("[WaypointRoutes] Could not back up the unreadable routes file", backupError);
-            }
+            com.killer560.hub.util.ConfigJson.backupBroken(PATH); // a later save() writes only what parsed
         }
     }
 
@@ -142,7 +135,7 @@ public final class RouteStore {
             }
             JsonObject root = new JsonObject();
             root.add("routes", arr);
-            WRITER.write(GSON.toJson(root)); // serialized here (a snapshot), written off the render thread
+            SharedWriter.writeFile(PATH, GSON.toJson(root)); // serialized here (a snapshot), written off the render thread
         } catch (Exception e) {
             LOGGER.warn("[WaypointRoutes] Failed to save routes file", e);
         }

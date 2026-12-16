@@ -42,8 +42,8 @@ import java.util.Map;
  * an old file's {@code "type": "START"} / {@code "AWAIT"} nodes are folded onto them by {@link #migrateLegacyMarkers}.
  * <p>
  * Loading is defensive because the file is shared: counts and lengths are capped, absurd coordinates dropped, a
- * malformed node skipped, and a file that fails to parse is copied aside as {@code killer560smod-autoroutes.broken.json}
- * (timestamped for a later different corruption) and never saved over.
+ * malformed node skipped, and a file that fails to parse is never saved over
+ * (ConfigJson.backupBroken keeps a copy, as for anything skipped).
  */
 public final class RouteStore {
 
@@ -70,6 +70,8 @@ public final class RouteStore {
     /** Set when the last load could not parse the file: {@link #save()} refuses to overwrite it until a load succeeds
      *  or the user explicitly makes a change (which starts from the recovered/empty state they can see). */
     private boolean parseFailed;
+    /** A room or node the last read left out. */
+    private static boolean skippedEntries;
     /** The file's content hash and each route's JSON as of the last load or save: a save merges onto a file that changed
      *  outside the game (a hand edit, another instance) instead of overwriting it. */
     private Integer diskHash;
@@ -114,6 +116,7 @@ public final class RouteStore {
         RouteStore store = new RouteStore();
         Path file = routesFile();
         int migratedTotal = 0;
+        skippedEntries = false;
         if (Files.exists(file)) {
             try {
                 String text = Files.readString(file, StandardCharsets.UTF_8);
@@ -124,6 +127,7 @@ public final class RouteStore {
                     for (String roomName : routesObj.keySet()) {
                         if (store.routes.size() >= MAX_ROUTES) {
                             LOGGER.warn("[AutoRoutes] More than {} routes in {} - the rest were ignored", MAX_ROUTES, FILE_NAME);
+                            skippedEntries = true;
                             break;
                         }
                         String name = cleanString(roomName, MAX_ROOM_NAME);
@@ -131,6 +135,7 @@ public final class RouteStore {
                         if (name == null || routeObj == null) {
                             LOGGER.info("[RouteStore] skipped room key \"{}\": {}", roomName,
                                     name == null ? "bad room name" : "not a JSON object");
+                            skippedEntries = true;
                             continue;
                         }
                         try {
@@ -145,11 +150,15 @@ public final class RouteStore {
                                 LOGGER.info("[RouteStore] \"{}\" is empty - not loaded", name);
                             }
                         } catch (Exception e) {
+                            skippedEntries = true;
                             LOGGER.warn("[AutoRoutes] Skipping unreadable route for \"{}\": {}", name, e.toString());
                         }
                     }
                 }
                 LOGGER.info("[AutoRoutes] Loaded {} route(s) from {}", store.routes.size(), FILE_NAME);
+                if (skippedEntries || root.has("routes") && routesObj == null) {
+                    ConfigJson.backupBroken(file);
+                }
                 store.routes.forEach((k, r) -> store.baseline.put(k, writeRoute(r).toString()));
                 if (migratedTotal > 0) {
                     LOGGER.info("[AutoRoutes] Migrated {} legacy start/await node(s) to modifiers - resaving {}",
@@ -160,17 +169,7 @@ public final class RouteStore {
                 store.parseFailed = true;
                 store.routes.clear();
                 LOGGER.warn("[AutoRoutes] Failed to parse {} - backing it up, nothing will be saved over it", FILE_NAME, e);
-                try {
-                    Path backup = file.resolveSibling("killer560smod-autoroutes.broken.json");
-                    if (!Files.exists(backup)) {
-                        Files.copy(file, backup);
-                    } else if (Files.mismatch(file, backup) != -1L) {
-                        Files.copy(file, file.resolveSibling(
-                                "killer560smod-autoroutes.broken-" + System.currentTimeMillis() + ".json"));
-                    }
-                } catch (Exception backupError) {
-                    LOGGER.warn("[AutoRoutes] Could not back up the unreadable routes file", backupError);
-                }
+                ConfigJson.backupBroken(file);
             }
         } else {
             LOGGER.info("[RouteStore] no routes file at {} - starting with no routes", file);
@@ -183,7 +182,7 @@ public final class RouteStore {
      *  built here; the file read, merge and write run on {@link SharedWriter}, never on the calling (client) thread. */
     public void save() {
         if (parseFailed) {
-            LOGGER.warn("[AutoRoutes] Not saving {}: the file on disk could not be parsed (see the .broken backup)", FILE_NAME);
+            LOGGER.warn("[AutoRoutes] Not saving {}: the file on disk could not be parsed (a copy is in retired/)", FILE_NAME);
             return;
         }
         Map<String, String> snap = new LinkedHashMap<>();
@@ -235,7 +234,7 @@ public final class RouteStore {
             merged.forEach((k, v) -> routesObj.add(k, JsonParser.parseString(v)));
             root.add("routes", routesObj);
             String out = GSON.toJson(root);
-            Files.writeString(file, out, StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, out);
             diskHash = out.hashCode();
             baseline.clear();
             baseline.putAll(merged);
@@ -251,6 +250,7 @@ public final class RouteStore {
 
     /** Client thread: puts the disk's routes into memory unless this game changed that route since the snapshot. */
     private void adopt(Map<String, String> snap, Map<String, String> adopted, java.util.List<String> removed) {
+        skippedEntries = false;
         adopted.forEach((k, json) -> {
             Route cur = routes.get(k);
             if (cur == null ? !snap.containsKey(k) : writeRoute(cur).toString().equals(snap.get(k))) {
@@ -260,6 +260,9 @@ public final class RouteStore {
                 }
             }
         });
+        if (skippedEntries) {
+            ConfigJson.backupBroken(routesFile());
+        }
         for (String k : removed) {
             Route cur = routes.get(k);
             if (cur != null && writeRoute(cur).toString().equals(snap.get(k))) {
@@ -419,6 +422,7 @@ public final class RouteStore {
             }
         }
         if (skipped > 0) {
+            skippedEntries = true;
             LOGGER.info("[RouteStore] \"{}\": {} node(s) skipped (unknown type, bad coordinates or not an object)", name,
                     skipped);
         }

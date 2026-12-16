@@ -12,6 +12,7 @@ public final class EtherwarpModule implements ModModule {
         // "/ew waypoint add|remove|undo|redo|clear": remove deletes the closest, undo undoes the last.
         net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 dispatcher.register(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("ew")
+                        .executes(context -> com.killer560.hub.util.ModChat.usage("Etherwarp", "Usage: /ew waypoint add [name], /ew delete [number], /ew clear, /ew undo, /ew redo"))
                         .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("waypoint")
                                 .then(net.fabricmc.fabric.api.client.command.v2.ClientCommands.literal("add")
                                         .executes(context -> {

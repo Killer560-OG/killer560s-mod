@@ -144,7 +144,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         icons.clear();
         Ap3Node n = node();
         if (n == null) {
-            panelW = PANEL_W;
+            panelW = Math.min(PANEL_W, this.width - 8);
             panelH = 70;
             panelX = (this.width - panelW) / 2;
             panelY = (this.height - panelH) / 2;
@@ -242,7 +242,7 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
         List<ItemChoice> choices = type.usesItem() && itemOpen ? itemChoices() : List.of();
         int typeRows = (Ap3Node.Type.values().length + TYPE_COLS - 1) / TYPE_COLS;
         int itemRows = (choices.size() + ITEM_COLS - 1) / ITEM_COLS;
-        panelW = PANEL_W;
+        panelW = Math.min(PANEL_W, this.width - 8);
         panelX = (this.width - panelW) / 2;
         int x = panelX + PAD;
         int w = panelW - PAD * 2;

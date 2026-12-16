@@ -41,6 +41,7 @@ public final class TranslateModule implements ModModule {
             };
 
             dispatcher.register(ClientCommands.literal("translate")
+                    .executes(context -> com.killer560.hub.util.ModChat.usage("Translate", "Usage: /translate <language> (/language opens the list)"))
                     .then(ClientCommands.argument("language", StringArgumentType.greedyString())
                             .suggests(languageSuggestions)
                             .executes(TranslateModule::setLanguageFromCommand)));

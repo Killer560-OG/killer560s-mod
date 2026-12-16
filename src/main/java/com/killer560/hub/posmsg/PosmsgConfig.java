@@ -83,6 +83,7 @@ public final class PosmsgConfig {
                             cfg.entries.add(e);
                         } catch (Exception ignored) {
                             // Skip just this malformed waypoint; the rest of the list still loads.
+                            com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
                         }
                     }
                 }

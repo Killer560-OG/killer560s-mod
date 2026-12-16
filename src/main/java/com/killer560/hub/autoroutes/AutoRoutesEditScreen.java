@@ -141,7 +141,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
         fields.clear();
         RouteCoords.Frame frame = AutoRoutesFeature.editableFrame();
         if (!alive() || frame == null) {
-            panelW = PANEL_W;
+            panelW = Math.min(PANEL_W, this.width - 8);
             panelH = 70;
             panelX = (this.width - panelW) / 2;
             panelY = (this.height - panelH) / 2;
@@ -178,7 +178,7 @@ public class AutoRoutesEditScreen extends Screen implements com.killer560.hub.gu
                 + (align ? 1 : 0);
         int rows = 2 /* xyz, nudges */ + (aim ? 2 : 0) + (use ? 1 : 0) + 2 /* type+start, await */
                 + (awaitOpen ? 1 : 0) + (breaker ? 1 : 0) + (path ? 1 : 0) + (jump ? 1 : 0) + (align ? 1 : 0);
-        panelW = PANEL_W;
+        panelW = Math.min(PANEL_W, this.width - 8);
         panelH = 32 + 22 + GAP * 2 + sections * HEADING_H + rows * line + GAP + 20 + 14 + PAD;
         panelX = (this.width - panelW) / 2;
         panelY = Math.max(4, (this.height - panelH) / 2);

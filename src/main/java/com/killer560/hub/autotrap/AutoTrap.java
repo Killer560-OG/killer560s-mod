@@ -455,7 +455,7 @@ public final class AutoTrap {
             }
             root.add("routes", routes);
             Files.createDirectories(FILE.getParent());
-            Files.writeString(FILE, GSON.toJson(root), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(FILE, GSON.toJson(root));
         } catch (Exception e) {
             LOGGER.warn("[AutoTrap] could not save {}: {}", FILE, e.toString());
         }

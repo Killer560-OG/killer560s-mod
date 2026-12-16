@@ -225,12 +225,7 @@ public final class EtherwarpWaypointsStore {
             // Every later mutation calls save(), which would overwrite an unreadable file with only what parsed: back it up first.
             LOGGER.warn("[Etherwarp] Failed to load waypoints file ({} waypoint(s) recovered), backing it up",
                     waypoints.size(), e);
-            try {
-                Files.copy(PATH, PATH.resolveSibling("killer560smod-etherwarp-waypoints.broken-"
-                        + System.currentTimeMillis() + ".json"));
-            } catch (Exception backupError) {
-                LOGGER.warn("[Etherwarp] Could not back up the unreadable waypoints file", backupError);
-            }
+            com.killer560.hub.util.ConfigJson.backupBroken(PATH);
         }
     }
 
@@ -259,7 +254,7 @@ public final class EtherwarpWaypointsStore {
             }
             JsonObject root = new JsonObject();
             root.add("waypoints", arr);
-            Files.writeString(PATH, GSON.toJson(root), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(PATH, GSON.toJson(root));
         } catch (Exception e) {
             LOGGER.warn("[Etherwarp] Failed to save waypoints file", e);
         }

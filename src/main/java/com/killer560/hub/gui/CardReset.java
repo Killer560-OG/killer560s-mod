@@ -8,7 +8,7 @@ import com.killer560.hub.gui.tab.FolderTab;
 import com.killer560.hub.leapmenu.LeapMenuConfig;
 import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.profiles.ProfileManager;
-import com.killer560.hub.routes.AsyncFileWriter;
+import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ModLog;
 import org.slf4j.Logger;
 
@@ -96,7 +96,7 @@ public final class CardReset {
             for (Cfg c : cfgs) {
                 try {
                     call(c.type, "save");
-                    AsyncFileWriter.flush(); // a queued write would land after the delete and bring the old values back
+                    SharedWriter.drain(3000); // a queued write would land after the delete and bring the old values back
                     backup(c);
                     deleteAll(c.files);
                     call(c.type, "load");

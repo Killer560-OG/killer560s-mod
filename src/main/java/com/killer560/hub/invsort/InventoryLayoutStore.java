@@ -87,8 +87,13 @@ public final class InventoryLayoutStore {
                     if (layout != null) {
                         store.layouts.put(stem, layout);
                     }
+                    JsonObject slots = ConfigJson.getObject(root, "slots");
+                    if (layout == null || slots != null && layout.entries().size() < slots.size()) {
+                        ConfigJson.backupBroken(file);
+                    }
                 } catch (Exception e) {
                     LOGGER.warn("[InvSort] Skipping unreadable layout file {}: {}", fileName, e.toString());
+                ConfigJson.backupBroken(file);
                 }
             }
         } catch (Exception e) {
@@ -152,7 +157,7 @@ public final class InventoryLayoutStore {
         Path file = directory().resolve(layout.name() + JSON);
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(writeLayout(layout)), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(file, GSON.toJson(writeLayout(layout)));
         } catch (Exception e) {
             LOGGER.warn("[InvSort] Failed to save {}", file, e);
             return "Could not write the file (see the log).";

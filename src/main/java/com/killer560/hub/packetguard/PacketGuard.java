@@ -68,7 +68,7 @@ public final class PacketGuard {
         }
         if (!toldPlayer) {
             toldPlayer = true;
-            ModChat.send("killer560's mod", Component.literal("a packet handler failed and was skipped so you stay "
+            ModChat.send("Killer560's Mod", Component.literal("A packet handler failed and was skipped so you stay "
                     + "connected. Please send latest.log to killer560."));
         }
         return true;

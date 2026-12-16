@@ -121,6 +121,7 @@ public final class CommandKeybindsConfig {
                 if (arr != null) {
                     for (JsonElement el : arr) {
                         if (el == null || !el.isJsonObject()) {
+                            com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
                             continue;
                         }
                         JsonObject o = el.getAsJsonObject();
@@ -131,6 +132,7 @@ public final class CommandKeybindsConfig {
                     migrateLegacyBinds(cfg, kb);
                 }
             } catch (Exception e) {
+                com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
                 cfg.binds.clear();
             }
         }
@@ -213,7 +215,7 @@ public final class CommandKeybindsConfig {
             JsonObject sc = new JsonObject();
             shortcuts.writeTo(sc);
             obj.add("shortcuts", sc);
-            Files.writeString(CONFIG_PATH, GSON.toJson(obj), StandardCharsets.UTF_8);
+            com.killer560.hub.shared.SharedFile.writeAtomically(CONFIG_PATH, GSON.toJson(obj));
             return true;
         } catch (Exception e) {
             return false;

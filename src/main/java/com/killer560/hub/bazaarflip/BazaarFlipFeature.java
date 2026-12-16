@@ -567,7 +567,7 @@ public final class BazaarFlipFeature {
         cycleBought = 0;
         cycleSold = 0;
         cyclePurseStart = readPurse();
-        ModChat.send("Bazaar Flip", ModChat.text("Best flip: "), ModChat.value(best.summary()));
+        ModChat.log("Bazaar Flip", ModChat.text("Best flip: "), ModChat.value(best.summary()));
         LOGGER.info("[BazaarFlip] Target {} - {} units, spend {}, profit {} ({}%)", best.productId(),
                 best.units(), Math.round(best.spend()), Math.round(best.profit()),
                 String.format(Locale.US, "%.2f", best.marginPercent()));
@@ -1183,7 +1183,7 @@ public final class BazaarFlipFeature {
             return;
         }
         cycleBought = bought;
-        ModChat.send("Bazaar Flip", ModChat.text("Bought "), ModChat.value(String.format(Locale.US, "%,d", bought)),
+        ModChat.log("Bazaar Flip", ModChat.text("Bought "), ModChat.value(String.format(Locale.US, "%,d", bought)),
                 ModChat.text(" " + target.displayName()), ModChat.dim(" (" + why + ") - selling to the NPC"));
         if (client.player != null && McCompat.screen(client) != null) {
             client.player.closeContainer();
@@ -1250,7 +1250,7 @@ public final class BazaarFlipFeature {
         }
         cycles++;
         logCycle();
-        ModChat.send("Bazaar Flip", ModChat.good("Sold. "), ModChat.dim("Cycle " + cycles + " done."));
+        ModChat.log("Bazaar Flip", ModChat.good("Sold. "), ModChat.dim("Cycle " + cycles + " done."));
         target = null;
         setState(State.SCANNING);
     }

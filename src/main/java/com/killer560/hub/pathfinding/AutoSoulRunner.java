@@ -569,7 +569,7 @@ public final class AutoSoulRunner {
         }
         if (System.currentTimeMillis() - warpSentMs > WARP_WAIT_MS) {
             noWayOuts++;
-            ModChat.send(CHAT, ModChat.bad("The warp did not take him anywhere"), ModChat.dim(" - skipping this soul."));
+            ModChat.send(CHAT, ModChat.bad("The warp did not take you anywhere"), ModChat.dim(" - skipping this soul."));
             skippedThisRun++;
             AutoWalker.escaped();
             state = State.IDLE;

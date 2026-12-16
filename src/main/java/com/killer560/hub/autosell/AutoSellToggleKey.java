@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class AutoSellToggleKey {
 
-    private static final String FEATURE = "AutoSell";
+    private static final String FEATURE = "Auto Sell";
 
     private AutoSellToggleKey() {
     }

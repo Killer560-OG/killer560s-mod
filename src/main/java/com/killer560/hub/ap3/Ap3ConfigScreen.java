@@ -73,7 +73,7 @@ public class Ap3ConfigScreen extends Screen implements MenuThemedScreen {
         scrollRow = Math.max(0, Math.min(maxScroll, scrollRow));
         int visible = Math.min(MAX_VISIBLE, names.size());
 
-        panelW = PANEL_W;
+        panelW = Math.min(PANEL_W, this.width - 8);
         panelH = 30 + visible * (ROW + GAP) + 16 + (ROW + GAP) + 6 + 20 + PAD;
         panelX = (this.width - panelW) / 2;
         panelY = (this.height - panelH) / 2;

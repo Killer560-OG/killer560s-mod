@@ -304,6 +304,7 @@ public final class FastLeapConfig {
                                 cfg.setClassMode(e.getKey(), mine, LeapMode.valueOf(e.getValue().getAsString()));
                             } catch (Exception ignored) {
                                 // a hand-edited value: that one entry is skipped
+                                com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
                             }
                         }
                     }

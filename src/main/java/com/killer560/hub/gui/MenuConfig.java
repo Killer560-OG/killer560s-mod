@@ -88,7 +88,7 @@ public final class MenuConfig {
             try {
                 obj = JsonParser.parseString(Files.readString(CONFIG_PATH, StandardCharsets.UTF_8)).getAsJsonObject();
             } catch (Exception e) {
-                backUpBroken();
+                com.killer560.hub.util.ConfigJson.backupBroken(CONFIG_PATH);
             }
             if (obj != null) {
                 cfg.readFrom(obj);
@@ -96,15 +96,6 @@ public final class MenuConfig {
         }
         instance = cfg;
         version++;
-    }
-
-    private static void backUpBroken() {
-        try {
-            Files.copy(CONFIG_PATH, CONFIG_PATH.resolveSibling(CONFIG_PATH.getFileName() + ".broken"),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (Exception ignored) {
-            // Nothing more to do: the defaults still load.
-        }
     }
 
     private void readFrom(JsonObject obj) {
