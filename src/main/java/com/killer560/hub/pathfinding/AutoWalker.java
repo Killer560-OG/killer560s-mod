@@ -652,6 +652,9 @@ public final class AutoWalker {
                 && NavigationManager.remainingDistance() < FINAL_WALK_BLOCKS;
         boolean sprintOk = cfg.isAutoSprint() && !player.isInWater() && horizontal > 1.5 && !finalApproach && !bigJumpAhead;
         chooseKeys(model, player.getYRot(), ux * allowed, uz * allowed, sprintOk);
+        if (!bigJumpAhead && crouchStepIfStill(player, model, ux * allowed, uz * allowed)) {
+            crouchTicks++;
+        }
         // At the water surface (feet in the water, eyes out) the keys are not steered either; he floats there on his own until his eyes are under.
         if (player.isInWater() && !player.isUnderWater()) {
             wantForward = wantBack = wantLeft = wantRight = false;
@@ -754,6 +757,17 @@ public final class AutoWalker {
         wantSprint = bestSprint;
     }
 
+
+    /** At a high Speed one key from a stand overshoots a slow stretch, so no key scores best and he never moves: that step goes crouched. */
+    private static boolean crouchStepIfStill(LocalPlayer player, WalkPhysics.Model model, double wantX, double wantZ) {
+        if (wantSneak || wantForward || wantBack || wantLeft || wantRight || !player.onGround() || model.speed() >= 0.05) {
+            return false;
+        }
+        model.inputScale = model.sneakScale;
+        chooseKeys(model, player.getYRot(), wantX, wantZ, false);
+        wantSneak = wantForward || wantBack || wantLeft || wantRight;
+        return wantSneak;
+    }
 
     /** Why he is off the route right now, or null. */
     private static String offRouteReason(Level level, LocalPlayer player, Vec3 pos, Vec3 carrot, double jumpH) {
@@ -1015,6 +1029,7 @@ public final class AutoWalker {
                 }
             }
             chooseKeys(model, player.getYRot(), ux * allowed, uz * allowed, false);
+            crouchStepIfStill(player, model, ux * allowed, uz * allowed);
             if (wantSneak) {
                 wantSprint = false;
                 crouchTicks++;

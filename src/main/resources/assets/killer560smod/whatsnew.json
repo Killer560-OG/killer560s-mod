@@ -21,7 +21,8 @@
      "Auto Blaze no longer fires once more from a spot it has just given up: after a miss it holds the shot until the move to another spot starts, so the same missed aim is not repeated.",
      "Auto Blaze and the other short walks no longer stand still on a short step at high Speed (that step is taken crouched) and no longer run back and forth over a nearby standing spot.",
      "Menu search now finds the DVD settings while DVD is off.",
-     "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short."
+     "Testkit: the Blink Charge cases redo a round that a server stall from machine load cut short.",
+     "Auto Fairy Souls no longer stands still at high Speed on the walk to a soul that sits off its route or on a way back: the step a full key press would overshoot is taken crouched."
     ]
    }
   ]
