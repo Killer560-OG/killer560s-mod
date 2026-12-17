@@ -51,6 +51,8 @@ public final class DungeonKeys {
     private static volatile String lastPickupLine;
     /** Key pickups seen in chat (any key, anyone), never reset: a reader compares two reads. */
     private static volatile int pickups;
+    /** The same, only his own ("<his name> has obtained ... Key!"). */
+    private static volatile int ownPickups;
 
     private DungeonKeys() {
     }
@@ -72,6 +74,7 @@ public final class DungeonKeys {
         if (WITHER_OBTAINED.matcher(msg).matches()) {
             chatWither++;
             pickups++;
+            ownPickups += mine(msg) ? 1 : 0;
             lastPickupLine = msg;
             witherAhead(1);
         } else if (WITHER_PICKED_UP.matcher(msg).matches()) {
@@ -85,6 +88,7 @@ public final class DungeonKeys {
         } else if (BLOOD_OBTAINED.matcher(msg).matches() || BLOOD_PICKED_UP.matcher(msg).matches()) {
             chatBlood = true;
             pickups++;
+            ownPickups += BLOOD_OBTAINED.matcher(msg).matches() && mine(msg) ? 1 : 0;
             lastPickupLine = msg;
             bloodAhead(1);
         } else if (BLOOD_DOOR_OPENED.matcher(msg).matches()) {
@@ -188,6 +192,18 @@ public final class DungeonKeys {
     /** Key pickups seen in chat so far (monotonic; compare two reads). */
     public static int pickups() {
         return pickups;
+    }
+
+    /** His own key pickups seen in chat so far (monotonic; compare two reads). */
+    public static int ownPickups() {
+        return ownPickups;
+    }
+
+    /** Whether a "has obtained" line names the local player (a rank in front is skipped). */
+    private static boolean mine(String msg) {
+        var p = Minecraft.getInstance().player;
+        String name = msg.substring(msg.startsWith("[") ? msg.indexOf("] ") + 2 : 0, msg.indexOf(" has obtained "));
+        return p != null && name.equals(p.getGameProfile().name());
     }
 
     /** The last pickup line seen ("Bob has obtained Wither Key!"), for logs and tests. */

@@ -893,7 +893,7 @@ public final class AutoClearFeature {
         doorOnly = false;
         keyId = -1;
         keyTakenRoom = null;
-        seenPickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
+        seenPickups = com.killer560.hub.doorkeys.DungeonKeys.ownPickups();
         keyTrip = false;
         keyAnyRange = false;
         keysTried.clear();
@@ -901,7 +901,10 @@ public final class AutoClearFeature {
         felTrips.clear();
         felWaitTicks = 0;
         keyWalkFails.clear();
+        walkOutFails.clear();
+        walkOutKey = null;
         keyEntrySaid.clear();
+        keyNoWalkAt = Long.MIN_VALUE;
         walkForKeyRoom = -1;
         keyRoomTrip = false;
         keyRoomTripName = null;
@@ -1498,12 +1501,16 @@ public final class AutoClearFeature {
             return;
         }
 
-        // A key picked up while he stands in a room (its chat line) is that room's key, seen or not as it lay there.
-        int pickups = com.killer560.hub.doorkeys.DungeonKeys.pickups();
+        // A key HE picked up while standing in a room that can drop one (his chat line) is that room's key, seen or not as
+        // it lay there. A teammate's pickup anywhere on the map says nothing about this room.
+        int pickups = com.killer560.hub.doorkeys.DungeonKeys.ownPickups();
         if (pickups != seenPickups) {
             seenPickups = pickups;
-            keyTakenRoom = layout.currentRoom() >= 0 ? layout.name(layout.currentRoom()) : keyTakenRoom;
-            LOGGER.info("[AutoClear] key: a key was picked up in {} (its chat line)", keyTakenRoom);
+            int here = layout.currentRoom();
+            if (here >= 0 && KeyRooms.mayHoldKey(layout, here)) {
+                keyTakenRoom = layout.name(here);
+                LOGGER.info("[AutoClear] key: a key was picked up in {} (its chat line)", keyTakenRoom);
+            }
         }
 
         // ---- a dropped Wither Key first: the door it opens is the way on (before "room cleared" - the key often
@@ -3122,6 +3129,11 @@ public final class AutoClearFeature {
             LOGGER.info("[AutoClear] the world border lifted after {} ticks - clicking wither door {}",
                     now - doorBorderSinceTick, door);
             doorBorderSinceTick = -1;
+        }
+        if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
+            // His right click goes in this tick's handleKeybinds: two uses in one tick, ours from a turned body.
+            action = "his click goes this tick";
+            return;
         }
         if (com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
             // His attack goes out after ours in this tick's handleKeybinds: vanilla sends none after a use (PacketOrderI).
@@ -6061,11 +6073,17 @@ public final class AutoClearFeature {
         if (walkForKeyRoom >= 0) {
             // Never an etherwarp instead (that is the insta clear this walk is there to avoid): the next decision walks
             // again from where he is, and after KEY_WALK_TRIES failed walks the room is given up (keyRoomEntry).
-            if (failed) {
+            if (failed && walkOutKey != null) {
+                // A walk out of a trap room: its own count, never a try against the room it walks toward.
+                int n = walkOutFails.merge(walkOutKey, 1, Integer::sum);
+                LOGGER.info("[AutoClear] the walk out {} ended {} at {} ({} of {})", walkOutKey, status,
+                        fmt(player.position()), n, WALK_OUT_TRIES);
+            } else if (failed) {
                 int n = keyWalkFails.merge(walkWhat, 1, Integer::sum);
                 LOGGER.info("[AutoClear] key room: the walk into {} ended {} at {} ({} of {})", walkWhat, status,
                         fmt(player.position()), n, KEY_WALK_TRIES);
             }
+            walkOutKey = null;
             walkForKeyRoom = -1;
             travelStarted = false;
             return false;
@@ -6145,6 +6163,10 @@ public final class AutoClearFeature {
      */
     private static long walkOutFailKey = Long.MIN_VALUE;
     private static int walkOutFailTick;
+    /** "trap room>next room" of the walk out running, else null; walks out that ended stuck, by that key. */
+    private static String walkOutKey;
+    private static final java.util.Map<String, Integer> walkOutFails = new java.util.HashMap<>();
+    static final int WALK_OUT_TRIES = 3;
 
     private static boolean walkOutOfTrap(Minecraft client, LocalPlayer player, DungeonLayout layout, int target) {
         int here = layout.currentRoom();
@@ -6165,6 +6187,11 @@ public final class AutoClearFeature {
         BlockPos gap = DungeonLayout.doorBlock(door).below();
         int dx = cell % DungeonLayout.GRID - door % DungeonLayout.GRID;
         int dz = cell / DungeonLayout.GRID - door / DungeonLayout.GRID;
+        String outKey = layout.name(here) + ">" + layout.name(next);
+        if (walkOutFails.getOrDefault(outKey, 0) >= WALK_OUT_TRIES) {
+            giveUpRoom(WALK_OUT_TRIES + " walks out of " + layout.name(here) + " toward " + layout.name(next) + " got stuck");
+            return true;
+        }
         BlockPos goal = keyStand(layout, next, true, gap.offset(dx * KEY_GOAL_IN, 0, dz * KEY_GOAL_IN));
         java.util.function.Predicate<Vec3> in = feet -> KeyRooms.inside(layout, next, feet.x, feet.z);
         long key = player.blockPosition().asLong() * 31 + next;
@@ -6185,6 +6212,7 @@ public final class AutoClearFeature {
         walkForMob = false;
         walkForDoor = false;
         walkForKeyRoom = next;
+        walkOutKey = outKey;
         walkWhat = layout.name(next);
         walkDoneAt = in;
         ShortWalk.start(plan, "Auto Clear");
@@ -6227,12 +6255,18 @@ public final class AutoClearFeature {
             if (stand == null) {
                 stand = TeleportUtils.nearestEtherwarpable(BlockPos.containing(p));
             }
-            if (stand != null && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) == room) {
+            if (stand != null && layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) == room
+                    && !noLandHere(stand) && !noExit(client, player, stand)) {
+                if (exitPending(stand)) {
+                    action = WAITING_EXIT;
+                    primedWaitTicks += primeTrip() ? 1 : 0;
+                    return;
+                }
                 final BlockPos goal = stand;
                 final Known k = lastSeen;
                 action = "etherwarp to " + roomName + " (" + k.name() + " last seen there)";
                 startTrip(client, player, () -> {
-                    ClearExecutor.etherPathFast(goal, null);
+                    ClearExecutor.etherPathFast(goal, null, NO_EXIT_NEAR);
                     return true;
                 });
                 if (phase == Phase.TRAVEL) {
@@ -6328,13 +6362,19 @@ public final class AutoClearFeature {
         spawnJob = -1;
         BlockPos stand = in && !p.steps().isEmpty() && p.steps().get(0).kind() == KillPlanner.ETHER
                 ? p.steps().get(0).stand() : null;
-        if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room) {
+        if (stand == null || layout.roomAtWorld(stand.getX() + 0.5, stand.getZ() + 0.5) != room
+                || noLandHere(stand) || noExit(client, player, stand)) {
             spawnTripRoom = targetsRoom;
             return false;
         }
+        if (exitPending(stand)) {
+            action = WAITING_EXIT;
+            primedWaitTicks += primeTrip() ? 1 : 0;
+            return true;
+        }
         final BlockPos goal = stand;
         startTrip(client, player, () -> {
-            ClearExecutor.etherPathFast(goal, null);
+            ClearExecutor.etherPathFast(goal, null, NO_EXIT_NEAR);
             return true;
         });
         if (phase == Phase.TRAVEL) {
@@ -6372,6 +6412,9 @@ public final class AutoClearFeature {
     static final int KEY_STAND_BACK = 4;
     static final int KEY_GOAL_IN = 5;
     private static int keyWalkIns = 0;
+    /** The block a foot plan into a key room last found no way from, and when (a fresh plan from it after 20 ticks). */
+    private static long keyNoWalkAt = Long.MIN_VALUE;
+    private static int keyNoWalkTick;
     private static int gateWaitTicks = 0;
 
     private static int keyApproachTrips = 0;
@@ -6435,7 +6478,9 @@ public final class AutoClearFeature {
         BlockPos gap = DungeonLayout.doorBlock(door).below();   // the doorway's floor block
         double toDoor = Math.hypot(player.getX() - (gap.getX() + 0.5), player.getZ() - (gap.getZ() + 0.5));
         releaseUse(client);
-        if (toDoor <= KEY_WALK_FROM && player.onGround() && ShortWalk.mixinApplied()) {
+        long at = player.blockPosition().asLong();
+        boolean noWalkHere = at == keyNoWalkAt && player.tickCount - keyNoWalkTick < 20;
+        if (toDoor <= KEY_WALK_FROM && player.onGround() && ShortWalk.mixinApplied() && !noWalkHere) {
             BlockPos goal = keyStand(layout, room, true, gap.offset(dx * KEY_GOAL_IN, 0, dz * KEY_GOAL_IN));
             if (goal == null) {
                 return keyEntryFailed(name, "no floor to walk to past door " + door);
@@ -6451,16 +6496,18 @@ public final class AutoClearFeature {
                 return true;
             }
             if (plan == null) {
-                int n = keyWalkFails.merge(name, 1, Integer::sum);
-                LOGGER.info("[AutoClear] key room: no way on foot from {} into {} ({} of {})", fmt(player.position()), name,
-                        n, KEY_WALK_TRIES);
-                action = "no way on foot into " + name;
-                return true;
+                // Not a try in itself (he has not moved, so every tick fails alike): go by the near-side stand instead.
+                keyNoWalkAt = at;
+                keyNoWalkTick = player.tickCount;
+                LOGGER.info("[AutoClear] key room: no way on foot from {} into {} - etherwarp to its door's near side",
+                        fmt(player.position()), name);
+                return keyRoomEntry(client, player, layout, target);
             }
             tripPrice = plan.ticks();
             walkForMob = false;
             walkForDoor = false;
             walkForKeyRoom = room;
+            walkOutKey = null;
             walkWhat = name;
             walkDoneAt = in;
             ShortWalk.start(plan, "Auto Clear");
@@ -6500,6 +6547,9 @@ public final class AutoClearFeature {
         }
         if (stand == null) {
             return keyEntryFailed(name, "no block to stand on in front of door " + door);
+        }
+        if (noWalkHere && Vec3.atBottomCenterOf(stand.above()).distanceToSqr(player.position()) < 1.0) {
+            return keyEntryFailed(name, "no way on foot from the stand in front of door " + door);
         }
         action = "etherwarp to " + name + "'s door (walking in from there)";
         final BlockPos goal = stand;
@@ -6599,6 +6649,12 @@ public final class AutoClearFeature {
         return best;
     }
 
+    /** A plan that ends NEAR its block (it cannot be reached itself) must not end on a block with no way out. */
+    private static final java.util.function.Predicate<BlockPos> NO_EXIT_NEAR = b -> {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && noExit(mc, mc.player, b);
+    };
+
     /** The block the last trip onto a block was asked for (for {@link #tripTo}). */
     private static BlockPos lastTripGoal;
 
@@ -6622,11 +6678,7 @@ public final class AutoClearFeature {
             if (ClearExecutor.etherDirectFast(spot, null)) {
                 directTrips++;
             } else {
-                // A plan that ends NEAR the block (it cannot be reached itself) must not end on a block with no way out.
-                ClearExecutor.etherPathFast(spot, null, b -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    return mc.player != null && noExit(mc, mc.player, b);
-                });
+                ClearExecutor.etherPathFast(spot, null, NO_EXIT_NEAR);
             }
         }
         lastTripGoal = spot.immutable();
@@ -6696,6 +6748,7 @@ public final class AutoClearFeature {
             return;   // a trip failed on the cold graph: let the quick graph finish warming first (tripEnded)
         }
         ClearExecutor.setExternalOwner(true);
+        ClearExecutor.holdHops(null);   // a last trip's hold that never ended (its search failed) is not this trip's
         boolean started = trip.getAsBoolean();
         if (!started) {
             if (++pathFailures >= MAX_PATH_FAILURES) {

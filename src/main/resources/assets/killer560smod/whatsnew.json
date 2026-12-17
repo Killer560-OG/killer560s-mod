@@ -62,7 +62,13 @@
      "Flipper: the first flip of a session no longer erases that item's remembered flips and hold time.",
      "Auto Sell no longer treats the Tessellated Ender Pearl recipe menu as a sell menu: the default menu title check now needs the whole word sell or trade.",
      "Trade Log: trades cleared with /tradelog clear in another open game no longer come back on this game's next trade.",
-     "Listing Helper copies the lowest BIN of the exact item you list (same pet type, rarity and level, same book enchant, same stars and recomb) times the stack count, never the cheapest pet or book on the Auction House; the AH Flipper no longer prices a Hyperion without ability scrolls (or gear without its ultimate enchant or gems) against fully loaded ones; with a pack disabler mod installed, Auction House listings keep their stars, lore and item data, so the AH Flipper, AH Advisor, AH Price Buttons and Auto Relist price them again."
+     "Listing Helper copies the lowest BIN of the exact item you list (same pet type, rarity and level, same book enchant, same stars and recomb) times the stack count, never the cheapest pet or book on the Auction House; the AH Flipper no longer prices a Hyperion without ability scrolls (or gear without its ultimate enchant or gems) against fully loaded ones; with a pack disabler mod installed, Auction House listings keep their stars, lore and item data, so the AH Flipper, AH Advisor, AH Price Buttons and Auto Relist price them again.",
+     "Auto Clear: opening a wither door no longer sends its click in the same tick as your own right click",
+     "Auto Clear: a walk out of a trap room that keeps getting stuck is tried 3 times, then the room is given up, instead of walking out forever",
+     "Auto Clear: a key room with no way in on foot from where you stand is now walked into from its door's near side instead of being given up at once",
+     "Auto Clear: a trip to where a mob was last seen or to a room's spawn no longer lands on a spot with no way out",
+     "Auto Clear: a teammate picking up a key no longer ends a room you are clearing with its starred mobs still alive",
+     "Auto Clear: a trip no longer inherits the way-out hold of an earlier trip whose search failed, so it can no longer stand still or give a room up for it"
     ]
    }
   ]
