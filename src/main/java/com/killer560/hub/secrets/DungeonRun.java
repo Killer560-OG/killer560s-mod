@@ -32,7 +32,7 @@ public final class DungeonRun {
     /** The join line Hypixel prints before the world change; it names the server even while the dungeon sidebar's id line is blank. */
     private static final Pattern SENDING = Pattern.compile("^\\s*Sending to server (mini|mega)([0-9A-Za-z]{1,8})\\.\\.\\.\\s*$");
     private static final Pattern EXTRA_STATS = Pattern.compile("^\\s*> EXTRA STATS <\\s*$");
-    private static final Pattern TEAM_SCORE = Pattern.compile("^\\s*Team Score: [\\d,]{1,15} \\([A-DS+]{1,2}\\)\\s*$");
+    private static final Pattern TEAM_SCORE = Pattern.compile("^\\s*Team Score: [\\d,]{1,15} \\([A-DS+]{1,2}\\)(?: \\(NEW RECORD!\\))?\\s*$");
     /** A held run is dropped after this long without its dungeon coming back. */
     static final long HOLD_MS = 10 * 60_000L;
     /** Ticks a dungeon world may take to show the server id and Time Elapsed before it counts as a new run. */

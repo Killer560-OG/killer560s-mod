@@ -84,6 +84,30 @@ public final class PetSummoner {
     /** Read every input tick by {@code PetWheelInputMixin}: true while a summon is in flight. */
     public static boolean suppressesMovement() { return stage != Stage.IDLE; }
 
+    /** Hide mode: the server holds the Pets menu open with no screen shown, so his attack, use, pick, hotbar keys and scroll
+     *  are held back (a click or slot change under an open container is a different packet order than the server expects). */
+    public static boolean holdsInput(Minecraft client) {
+        return hideRequested && stage != Stage.IDLE && McCompat.screen(client) == null;
+    }
+
+    private static void swallowKeys(net.minecraft.client.Options o) {
+        swallow(o.keyAttack);
+        swallow(o.keyUse);
+        swallow(o.keyPickItem);
+        swallow(o.keySwapOffhand);
+        swallow(o.keyDrop);
+        for (net.minecraft.client.KeyMapping k : o.keyHotbarSlots) {
+            swallow(k);
+        }
+    }
+
+    private static void swallow(net.minecraft.client.KeyMapping k) {
+        k.setDown(false);
+        while (k.consumeClick()) {
+            // dropped: see holdsInput
+        }
+    }
+
     /** Starts a summon. Refused (false) while one is running or another container is open; callers must not retry. */
     public static boolean request(PetEntry wanted) {
         if (wanted == null || stage != Stage.IDLE) return false;
@@ -135,6 +159,9 @@ public final class PetSummoner {
         if (player == null || client.gameMode == null) {
             finish(client, "no player");
             return;
+        }
+        if (holdsInput(client)) {
+            swallowKeys(client.options);
         }
         long now = System.currentTimeMillis();
         if (now - phaseStartedMs > TIMEOUT_MS) {

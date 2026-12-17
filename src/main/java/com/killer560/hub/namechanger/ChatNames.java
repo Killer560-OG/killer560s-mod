@@ -47,7 +47,7 @@ public final class ChatNames {
             Pattern.compile("^" + R + N + " invited " + R + N + " to the party! They have 60 seconds to accept\\.$"),
             Pattern.compile("^You have joined " + R + N + "'s party!$"),
             Pattern.compile("^The party was transferred to " + R + N + " by " + R + N + "$"),
-            Pattern.compile("^The party invite (?:to|from) " + R + N + " has expired$"),
+            Pattern.compile("^The party invite (?:to|from) " + R + N + " has expired\\.?$"),
             Pattern.compile("^Party Finder > " + N + " joined the dungeon group! \\(.{1,40}\\)$"),
             // Friend notices and /f list.
             Pattern.compile("^Friend request from " + R + N + "$"),

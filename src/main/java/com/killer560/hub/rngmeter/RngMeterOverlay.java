@@ -490,7 +490,7 @@ public final class RngMeterOverlay {
             Long requiredScore = parseRequiredScore(lore);
             if (requiredScore == null) {
                 // Skip blank filler panes.
-                if (unparsedSamples.size() < 5 && !name.isBlank() && isRealReward(name)) {
+                if (unparsedSamples.size() < 5 && !name.isBlank() && isRealReward(name) && !MENU_BUTTONS.contains(name)) {
                     unparsedSamples.add(name + " lore=" + lore);
                 }
                 // A button, or a reward in an unknown lore format: logged once per name.
@@ -507,7 +507,8 @@ public final class RngMeterOverlay {
             found.add(new RngItem("", name, id != null ? id : "", RngSource.BAZAAR, requiredScore, false));
         }
         // Real items but no known score anchor: probably a new menu format; log the raw lore.
-        if (found.isEmpty() && nonEmptySeen > 0 && !unparsedSamples.isEmpty()) {
+        if (found.isEmpty() && nonEmptySeen > 0 && !unparsedSamples.isEmpty()
+                && WARNED.add("noformat:" + screen.getTitle().getString())) {
             LOGGER.warn("Menu had {} non-empty item(s) but none matched a known score format - samples: {}",
                     nonEmptySeen, unparsedSamples);
         }
@@ -556,6 +557,9 @@ public final class RngMeterOverlay {
         }
         return raw.substring(i).trim();
     }
+
+    /** The menu's own buttons, never rewards. */
+    private static final java.util.Set<String> MENU_BUTTONS = java.util.Set.of("Close", "Go Back", "Pity Tracker");
 
     /** False for a picker screen's own button icon ("Catacombs (F1) RNG Meter"), whose lore also has a score line. */
     private static boolean isRealReward(String name) { return !name.toLowerCase(Locale.US).contains("rng meter"); }

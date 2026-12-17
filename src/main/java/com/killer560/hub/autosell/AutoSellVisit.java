@@ -22,6 +22,8 @@ final class AutoSellVisit {
     static final int MAX_RETRIES = 2;
     /** Ticks an answered click's stack may sit untouched in its slot before it counts as refused and is clicked again. */
     static final int REFUSED_RETRY_TICKS = 10;
+    /** A ghost sell's stack is back within this many ticks of the click; one back later was bought back, never resold. */
+    static final int GHOST_RETURN_TICKS = 20;
 
     record Stack(int slot, String identity, int count) {
     }
@@ -97,7 +99,7 @@ final class AutoSellVisit {
     }
 
     /**
-     * Ghost sells: call with every scan. A clicked slot seen empty (or holding something else) and then holding the clicked identity again came BACK; one the server answered that never left for {@link #REFUSED_RETRY_TICKS} was refused.
+     * Ghost sells: call with every scan. A clicked slot seen empty (or holding something else) and then holding the clicked identity again within {@link #GHOST_RETURN_TICKS} came BACK; one the server answered that never left for {@link #REFUSED_RETRY_TICKS} was refused.
      * Either is forgotten as clicked, so {@link #next} offers it again, at most {@link #MAX_RETRIES} times per slot.
      */
     void track(List<Stack> stacks, int tick) {
@@ -114,7 +116,7 @@ final class AutoSellVisit {
                 c.goneSeen = true;
                 continue;
             }
-            boolean cameBack = c.goneSeen;
+            boolean cameBack = c.goneSeen && tick - c.tick <= GHOST_RETURN_TICKS;
             boolean refused = !c.goneSeen && c.answered && tick - c.tick >= REFUSED_RETRY_TICKS;
             if ((cameBack || refused) && retriesBySlot.getOrDefault(c.slot, 0) < MAX_RETRIES) {
                 retriesBySlot.merge(c.slot, 1, Integer::sum);

@@ -6,7 +6,8 @@
 	"client": [
 		"AbstractContainerScreenAccessor",
 		"PetWheelInputMixin",
-		"PetWheelHideMenuMixin"
+		"PetWheelHideMenuMixin",
+		"PetWheelScrollMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

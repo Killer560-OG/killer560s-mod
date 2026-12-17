@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 /** Stray rabbits: which ones were caught, the 30 s timer after an egg, and what keeps the menu from closing. */
 public final class CfStrays {
 
-    static final Pattern GAINED = Pattern.compile("(?:gained|received) \\+?([\\d,]+) Chocolate|^\\+([\\d,]+) Chocolate");
+    static final Pattern GAINED = Pattern.compile("(?:(?:gained|received) \\+?|^\\+)([\\d,]+) Chocolate");
     private static final Pattern AMOUNT = Pattern.compile("\\+([\\d,]+) Chocolate");
     private static final Set<Integer> claimed = new HashSet<>();
     private static boolean special;

@@ -52,7 +52,11 @@
      "Kit Check no longer reports \"Arrows 0/300\" when it cannot see your quiver (it only shows while a bow is held); it uses the last count it saw. Auto Requeue now says \"Skipped - downtime was requested.\" after a party !dt instead of blaming a party member leaving. Less log spam: no line per gold block from the crypt scan and none per item picked up outside a dungeon.",
      "Bazaar Flip autopilot no longer stops with \"unknown menu\" on its own search page when the search result shows no price line.",
      "Dungeon sim: the room check no longer warns that the Entrance, Raccoon or Temple is the wrong room on every full floor; it reads the inside of each room evenly and names the most common wrong blocks when a room really is wrong",
-     "The Auction House price buttons and the Listing Helper buttons now follow the menu theme instead of staying brown; a feature card Reset keeps its backup in one folder that profiles no longer carry or wipe, and old scattered backup folders are folded in once (this also ends a warning at every start)."
+     "The Auction House price buttons and the Listing Helper buttons now follow the menu theme instead of staying brown; a feature card Reset keeps its backup in one folder that profiles no longer carry or wipe, and old scattered backup folders are folded in once (this also ends a warning at every start).",
+     "Pet Wheel: with Hide Menu on, your attack, use, hotbar keys and scroll wheel no longer reach the hidden Pets menu while a pet is being summoned.",
+     "The Chocolate Factory \"of production\" tooltip now reads \"+N Chocolate\" lines, Name Changer now learns names from expired party invites, and the RNG Meter page no longer logs a warning on every rescan. Behind the scenes: a dungeon score card ending \"(NEW RECORD!)\" is recognized.",
+     "Auto Sell no longer sells a stack again that you bought back from the sell menu.",
+     "Auto Mask: the Phoenix rod is no longer thrown with whatever you switched to after the rod was selected; it only casts while the rod is still in your hand."
     ]
    }
   ]

@@ -101,6 +101,8 @@ public final class MaskSwapper {
     private static long lastCommandMs = Long.MIN_VALUE / 4;
     private static long menuFirstSeenMs = 0L;
     private static int previousSlot = -1;
+    /** The hotbar slot the rod route selected; the cast and the restore act only while he is still on it. */
+    private static int rodSlot = -1;
     private static Object lastLevel = null;
     private static int petPagesTried = 0;
     /** Set the moment a rod is thrown or {@code /pets} confirms Phoenix is out - see {@link #msSincePhoenixHandled()}. */
@@ -321,11 +323,18 @@ public final class MaskSwapper {
             if (!ActionGate.tryAct(WORLD_ACTOR)) return;
             com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, slot);
         }
+        rodSlot = slot;
         stage = Stage.ROD_CAST;
         nextActionTick = tickNo + stepDelayTicks();
     }
 
     private static void rodCast(Minecraft client, LocalPlayer player, long now) {
+        // He scrolled or pressed a hotbar key since the rod was selected: never use whatever he holds now.
+        if (!onRod(player)) {
+            ModChat.log(CHAT, ModChat.dim("Phoenix rod not thrown - you changed slot."));
+            abort("rod no longer held");
+            return;
+        }
         if (!ActionGate.tryAct(WORLD_ACTOR)) return;
         com.killer560.hub.util.RightClick.beforePlainUse(client, player, "[MaskSwapper] Rod");
         client.gameMode.useItem(player, InteractionHand.MAIN_HAND);
@@ -340,7 +349,7 @@ public final class MaskSwapper {
     }
 
     private static void rodRestore(LocalPlayer player) {
-        if (previousSlot >= 0 && previousSlot < 9 && player.getInventory().getSelectedSlot() != previousSlot) {
+        if (previousSlot >= 0 && previousSlot < 9 && previousSlot != rodSlot && onRod(player)) {
             if (!ActionGate.tryAct(WORLD_ACTOR)) return;
             com.killer560.hub.util.HotbarSelect.select(Minecraft.getInstance(), player, previousSlot);
         }
@@ -447,6 +456,10 @@ public final class MaskSwapper {
         return -1;
     }
 
+    private static boolean onRod(LocalPlayer player) {
+        return player.getInventory().getSelectedSlot() == rodSlot && player.getMainHandItem().is(net.minecraft.world.item.Items.FISHING_ROD);
+    }
+
     private static void closeOurMenu(Minecraft client) {
         if (!(McCompat.screen(client) instanceof AbstractContainerScreen<?> screen)) return;
         String title = screen.getTitle().getString();
@@ -471,6 +484,7 @@ public final class MaskSwapper {
         requester = "";
         menuFirstSeenMs = 0L;
         previousSlot = -1;
+        rodSlot = -1;
         blockedSinceMs = 0L;
     }
 }
