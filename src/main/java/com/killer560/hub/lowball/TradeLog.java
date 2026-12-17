@@ -164,7 +164,8 @@ public final class TradeLog {
             }
             if (change != null) {
                 change.accept(root);
-                root = SharedRecords.save(file, root.deepCopy());
+                // Read back so another game's adopted entries are in the merge base: its /tradelog clear then sticks.
+                root = SharedRecords.saveAndReload(file, root.deepCopy());
             }
             if (done != null) {
                 done.run();

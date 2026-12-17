@@ -262,19 +262,28 @@ public final class FlipSpeed {
                         continue;
                     }
                     for (Map.Entry<String, JsonElement> e : part.entrySet()) {
-                        if (!e.getValue().isJsonObject() || HISTORY[side.ordinal()].containsKey(e.getKey())) {
-                            continue; // what this session already noted wins
+                        if (!e.getValue().isJsonObject()) {
+                            continue;
                         }
                         JsonObject j = e.getValue().getAsJsonObject();
-                        Stats s = new Stats();
-                        s.n = (int) num(j, "n");
-                        s.hours = num(j, "h");
-                        s.struggle1 = (long) num(j, "s1");
-                        s.struggle2 = (long) num(j, "s2");
-                        s.startMs = (long) num(j, "start");
-                        s.seenMs = (long) num(j, "seen");
-                        s.name = j.has("name") ? j.get("name").getAsString() : "";
-                        HISTORY[side.ordinal()].put(e.getKey(), s);
+                        Stats s = HISTORY[side.ordinal()].get(e.getKey());
+                        if (s == null) {
+                            s = new Stats();
+                            HISTORY[side.ordinal()].put(e.getKey(), s);
+                        }
+                        // An entry this session made before the read gets the disk's history under it: the counter
+                        // merge takes the disk as the base, so an entry left at this session's counts would wipe it.
+                        s.n += (int) num(j, "n");
+                        s.hours += num(j, "h");
+                        long[] t = {s.struggle1, s.struggle2, (long) num(j, "s1"), (long) num(j, "s2")};
+                        java.util.Arrays.sort(t);
+                        s.struggle1 = t[2];
+                        s.struggle2 = t[3];
+                        if (s.startMs <= 0) {
+                            s.startMs = (long) num(j, "start");
+                            s.name = j.has("name") ? j.get("name").getAsString() : "";
+                        }
+                        s.seenMs = Math.max(s.seenMs, (long) num(j, "seen"));
                     }
                 }
             }
@@ -296,8 +305,13 @@ public final class FlipSpeed {
         return side == Side.AH ? "ah" : "bz";
     }
 
-    /** Written on the shared writer: the merge takes a file lock. */
+    /** Written on the shared writer: the merge takes a file lock. The snapshot is taken there too, after a pending
+     *  {@link #load}, so a save asked before the history was read carries it. */
     private static void save() {
+        SharedWriter.submit(FlipSpeed::write);
+    }
+
+    private static void write() {
         JsonObject o = new JsonObject();
         synchronized (HISTORY) {
             for (Side side : Side.values()) {
@@ -317,13 +331,11 @@ public final class FlipSpeed {
                 o.add(name(side), part);
             }
         }
-        SharedWriter.submit(() -> {
-            try {
-                SharedRecords.save(SharedRecords.file(RecordCatalog.FLIP_SPEED), o);
-            } catch (Exception e) {
-                LOGGER.warn("[Flipper] Couldn't save the flip hold history", e);
-            }
-        });
+        try {
+            SharedRecords.save(SharedRecords.file(RecordCatalog.FLIP_SPEED), o);
+        } catch (Exception e) {
+            LOGGER.warn("[Flipper] Couldn't save the flip hold history", e);
+        }
     }
 
     /** Testkit: an empty history that reads no file, and no scans seen. */

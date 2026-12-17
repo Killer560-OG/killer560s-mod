@@ -57,7 +57,11 @@
      "The Chocolate Factory \"of production\" tooltip now reads \"+N Chocolate\" lines, Name Changer now learns names from expired party invites, and the RNG Meter page no longer logs a warning on every rescan. Behind the scenes: a dungeon score card ending \"(NEW RECORD!)\" is recognized.",
      "Auto Sell no longer sells a stack again that you bought back from the sell menu.",
      "Auto Mask: the Phoenix rod is no longer thrown with whatever you switched to after the rod was selected; it only casts while the rod is still in your hand.",
-     "Flipper: Priority = Bazaar now holds the AH Flipper back between back-to-back AH buys, so the Bazaar Flipper gets its turn."
+     "Flipper: Priority = Bazaar now holds the AH Flipper back between back-to-back AH buys, so the Bazaar Flipper gets its turn.",
+     "Bazaar Flipper: NPC sales made in another open game today are no longer counted twice when this game finishes an NPC sale, so NPC flips no longer stop before the real daily limit.",
+     "Flipper: the first flip of a session no longer erases that item's remembered flips and hold time.",
+     "Auto Sell no longer treats the Tessellated Ender Pearl recipe menu as a sell menu: the default menu title check now needs the whole word sell or trade.",
+     "Trade Log: trades cleared with /tradelog clear in another open game no longer come back on this game's next trade."
     ]
    }
   ]

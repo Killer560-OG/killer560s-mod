@@ -32,11 +32,8 @@ public final class AutoSellConfig {
     private static final Path CONFIG_PATH =
             ModPaths.config("killer560smod-autosell.json");
 
-    /** killer560, "add an auto sell feature": no the reference source to port a real screen title from (see
-     *  {@code AutoSellFeature}'s class doc) - this is deliberately loose (matches anything with "sell" in the
-     *  title) rather than a guessed exact string, and is the one thing worth tuning per-server if a screen
-     *  Auto Sell should run in doesn't happen to say "sell" in its title. */
-    public static final String DEFAULT_SCREEN_TITLE_PATTERN = "(?i).*(sell|trade).*";
+    /** Any title with the word "sell" or "trade(s)"; whole words, since "Tessellated Ender Pearl" (a recipe menu) holds "sell". */
+    public static final String DEFAULT_SCREEN_TITLE_PATTERN = "(?i).*\\b(sell|trades?)\\b.*";
 
     private static AutoSellConfig instance;
 
@@ -87,10 +84,9 @@ public final class AutoSellConfig {
             // A file from before the tick setting has minDelayMs/maxDelayMs (150-350 ms); those are not carried over.
             cfg.setMinTicks(ConfigJson.getInt(obj, "minTicks", cfg.minTicks));
             cfg.setMaxTicks(ConfigJson.getInt(obj, "maxTicks", cfg.maxTicks));
-            // killer560, 2026-10-19: the old default "(?i).*sell.*" is saved in files from before "trade" was added, and it
-            // refused the /trades screen. A saved copy of the old default moves to the new one; any other pattern is kept.
+            // A saved copy of an old default moves to the current one; any other pattern is kept.
             String savedPattern = ConfigJson.getString(obj, "screenTitlePattern", cfg.screenTitlePattern);
-            if ("(?i).*sell.*".equals(savedPattern)) {
+            if ("(?i).*sell.*".equals(savedPattern) || "(?i).*(sell|trade).*".equals(savedPattern)) {
                 savedPattern = DEFAULT_SCREEN_TITLE_PATTERN;
             }
             cfg.screenTitlePattern = validPatternOrDefault(savedPattern);

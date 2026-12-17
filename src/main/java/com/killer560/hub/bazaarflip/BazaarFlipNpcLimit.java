@@ -92,11 +92,13 @@ public final class BazaarFlipNpcLimit {
         save();
     }
 
-    /** Today's count is at least {@code coins}: what a finished sale proves by the units that left the inventory. */
+    /** Today's count ({@link #soldToday()}, others included) is at least {@code coins}: what a finished sale proves by the
+     *  units that left the inventory. Only the excess is this game's own; the others are already on disk. */
     public static synchronized void atLeast(double coins) {
         roll();
-        if (coins > soldToday) {
-            soldToday = coins;
+        double total = soldToday + others;
+        if (coins > total) {
+            soldToday += coins - total;
             save();
         }
     }
