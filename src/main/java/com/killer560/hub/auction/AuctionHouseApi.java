@@ -316,14 +316,12 @@ public final class AuctionHouseApi {
                 ultimateTier = tierOut[0];
             }
         }
-        if (!icon.isEmpty() && !skyblockId.isEmpty() && DetectedMods.isPackDisablerActive()) {
-            // The decoded item's own item_model tag only renders with Hypixel's pack loaded: use the pack-safe catalog icon.
-            icon = iconForCachedId(skyblockId);
-        }
-        if (icon.is(Items.PAPER) && !skyblockId.isEmpty()) {
-            // A paper base is Hypixel's resource-pack model with no pack loaded: give it the item's pre-pack look from
-            // the shared table, else the catalog's icon carrying the listing's own name and lore.
-            if (!com.killer560.hub.packdisabler.ItemLooks.applyLook(icon, skyblockId)) {
+        if (!icon.isEmpty() && !skyblockId.isEmpty()) {
+            // A paper base is Hypixel's resource-pack model with no pack loaded (give it the pre-pack look from the shared
+            // table), and with a pack disabler the item's own item_model does not render: either way the catalog's icon
+            // stands in, carrying the listing's own name, lore and data (stars, scrolls, pet info) that pricing reads.
+            boolean paper = icon.is(Items.PAPER);
+            if (paper ? !com.killer560.hub.packdisabler.ItemLooks.applyLook(icon, skyblockId) : DetectedMods.isPackDisablerActive()) {
                 ItemStack catalog = iconForCachedId(skyblockId);
                 if (!catalog.is(Items.PAPER)) {
                     catalog = catalog.copy();

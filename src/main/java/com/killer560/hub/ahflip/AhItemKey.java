@@ -4,9 +4,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -19,9 +23,9 @@ import java.util.stream.Collectors;
  * the price most and is cheap to read off the item's custom data (Hypixel's ExtraAttributes, the same keys
  * {@code ListingHelperFeature} reads): dungeon stars ({@code upgrade_level}, or the older {@code dungeon_item_level}), a
  * Recombobulator ({@code rarity_upgrades}), and for a pet its type, rarity and level ({@code petInfo}, "[Lvl N]" in the
- * name), and the variant for family ids (books, runes, potions, cakes, hats). Enchantments on gear, reforges and gems are not in it, so an item whose value is mostly its enchants can read
- * as cheap next to a bare one; Min Listings and Min Profit % are the guard, and the flipper's chat line names the item so it
- * can be checked before buying.
+ * name), the variant for family ids (books, runes, potions, cakes, hats), and on gear the ability scrolls, an ultimate
+ * enchantment and the applied gems, so a stripped Hyperion is never priced against scrolled ones. Other enchantments and
+ * reforges are not in it.
  */
 public final class AhItemKey {
 
@@ -60,7 +64,44 @@ public final class AhItemKey {
         if (tag.getIntOr("rarity_upgrades", 0) > 0) {
             key.append("+R");
         }
+        if (variant.isEmpty()) {
+            addons(tag, key);
+        }
         return key.toString();
+    }
+
+    private static void addons(CompoundTag tag, StringBuilder key) {
+        ListTag scrolls = tag.getListOrEmpty("ability_scroll");
+        if (scrolls.size() > 0) {
+            List<String> ids = new ArrayList<>(scrolls.size());
+            for (int i = 0; i < scrolls.size(); i++) {
+                ids.add(scrolls.getStringOr(i, ""));
+            }
+            Collections.sort(ids);
+            key.append("+S:").append(String.join(",", ids));
+        }
+        CompoundTag ench = tag.getCompoundOrEmpty("enchantments");
+        for (String k : ench.keySet()) {
+            if (k.startsWith("ultimate_")) {
+                key.append("+U:").append(k).append(ench.getIntOr(k, 0));
+            }
+        }
+        CompoundTag gems = tag.getCompoundOrEmpty("gems");
+        if (!gems.isEmpty()) {
+            List<String> slots = new ArrayList<>(gems.keySet());
+            Collections.sort(slots);
+            StringBuilder g = new StringBuilder();
+            for (String slot : slots) {
+                if (slot.equals("unlocked_slots") || slot.equals("formatted")) {
+                    continue;
+                }
+                String v = gems.get(slot) instanceof CompoundTag c ? c.getStringOr("quality", "") : gems.getStringOr(slot, "");
+                g.append(g.isEmpty() ? "" : ",").append(slot).append('=').append(v);
+            }
+            if (!g.isEmpty()) {
+                key.append("+G:").append(g);
+            }
+        }
     }
 
     private static String variant(String id, CompoundTag tag) {

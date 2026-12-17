@@ -61,7 +61,8 @@
      "Bazaar Flipper: NPC sales made in another open game today are no longer counted twice when this game finishes an NPC sale, so NPC flips no longer stop before the real daily limit.",
      "Flipper: the first flip of a session no longer erases that item's remembered flips and hold time.",
      "Auto Sell no longer treats the Tessellated Ender Pearl recipe menu as a sell menu: the default menu title check now needs the whole word sell or trade.",
-     "Trade Log: trades cleared with /tradelog clear in another open game no longer come back on this game's next trade."
+     "Trade Log: trades cleared with /tradelog clear in another open game no longer come back on this game's next trade.",
+     "Listing Helper copies the lowest BIN of the exact item you list (same pet type, rarity and level, same book enchant, same stars and recomb) times the stack count, never the cheapest pet or book on the Auction House; the AH Flipper no longer prices a Hyperion without ability scrolls (or gear without its ultimate enchant or gems) against fully loaded ones; with a pack disabler mod installed, Auction House listings keep their stars, lore and item data, so the AH Flipper, AH Advisor, AH Price Buttons and Auto Relist price them again."
     ]
    }
   ]

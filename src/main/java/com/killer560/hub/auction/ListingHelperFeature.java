@@ -1,6 +1,8 @@
 package com.killer560.hub.auction;
 
 import com.killer560.hub.util.mixin.AbstractContainerScreenAccessor;
+import com.killer560.hub.ahflip.AhItemKey;
+import com.killer560.hub.ahflip.AhMarketIndex;
 import com.killer560.hub.profileviewer.item.LegacyItems;
 import com.killer560.hub.util.ModChat;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -11,24 +13,18 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import org.slf4j.Logger;
 import com.killer560.hub.util.ModLog;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import com.killer560.hub.compat.McCompat;
 import com.killer560.hub.gui.ThemeAccent;
 
 /**
- * On the "Create BIN Auction" menu: shows the lowest BIN for the item, a button copying lowest-minus-one-coin, and an
- * estimated value (the lowest BIN of similar CURRENT listings). Similarity: 100% needs the same {@code
- * ExtraAttributes.id}; -20% reforge differs, -15% dungeon stars differ, -10% enchant count differs (unverified
- * heuristic). Never clicks Hypixel's menu; draws its own panel beside it.
+ * On the "Create BIN Auction" menu: shows the lowest BIN of the exact item ({@link AhItemKey}, the AH Price Buttons' key)
+ * times the listed count, and a button copying that minus one coin. Never clicks Hypixel's menu; draws its own panel.
  */
 public final class ListingHelperFeature {
 
@@ -87,12 +83,12 @@ public final class ListingHelperFeature {
         if (listed == null || listed.isEmpty()) {
             return;
         }
-        Match best = bestMatch(listed);
+        Long best = bestMatch(listed);
         if (best == null) {
-            ModChat.send("Listing Helper", ModChat.bad("No similar current listings found yet - try Refresh in the Auction House tab."));
+            ModChat.send("Listing Helper", ModChat.bad("No listing of this exact item scanned yet - try Refresh in the Auction House tab."));
             return;
         }
-        long suggested = Math.max(1, best.listing().startingBid() - 1);
+        long suggested = Math.max(1, best - 1);
         Minecraft.getInstance().keyboardHandler.setClipboard(String.valueOf(suggested));
         copiedAtMs = System.currentTimeMillis();
         ModChat.send("Listing Helper", ModChat.text("Copied "), ModChat.value(String.valueOf(suggested)),
@@ -123,86 +119,23 @@ public final class ListingHelperFeature {
         return fallback;
     }
 
-    private record Match(AuctionListing listing, int similarityPercent) {
-    }
+    /** The last key read off the listed stack: render asks every frame, and the key only changes with the stack. */
+    private static ItemStack keyedFor;
+    private static String keyedAs = "";
 
-    /** The last answer of {@link #bestMatch}: render asks every frame, and the answer only changes with the listed stack
-     *  or a finished scan (a new listings list), so a frame does not re-walk ~43,000 listings and copy their tags. */
-    private static ItemStack matchedFor;
-    private static List<AuctionListing> matchedSource;
-    private static Match matchedBest;
-
-    private static Match bestMatch(ItemStack listed) {
-        List<AuctionListing> source = AuctionHouseApi.getListings();
-        if (listed == matchedFor && source == matchedSource) {
-            return matchedBest;
+    /** The lowest BIN of the exact item (same {@link AhItemKey}) times the listed count, or null when no listing of it is
+     *  scanned. Never a cheaper item of the same family (any pet, any book). */
+    static Long bestMatch(ItemStack listed) {
+        if (listed != keyedFor) {
+            keyedFor = listed;
+            keyedAs = listed == null ? "" : AhItemKey.of(listed, com.killer560.hub.bazaarflip.BazaarFlipMenus.nameOf(listed));
         }
-        Match best = computeBestMatch(listed, source);
-        matchedFor = listed;
-        matchedSource = source;
-        matchedBest = best;
-        return best;
-    }
-
-    private static Match computeBestMatch(ItemStack listed, List<AuctionListing> source) {
-        String id = LegacyItems.skyblockId(listed);
-        if (id.isEmpty()) {
+        if (keyedAs.isEmpty()) {
             return null;
         }
-        CustomData data = listed.get(DataComponents.CUSTOM_DATA);
-        CompoundTag extra = data == null ? new CompoundTag() : data.copyTag();
-        String reforge = extra.getStringOr("modifier", "");
-        int stars = extra.getIntOr("dungeon_item_level", 0);
-        int enchantCount = extra.getCompoundOrEmpty("enchantments").size();
-
-        List<Match> candidates = new ArrayList<>();
-        for (AuctionListing l : source) {
-            if (!id.equals(l.skyblockId())) {
-                continue;
-            }
-            // Bid auctions are scanned too: a starting_bid is not a buy-it-now price, so never count one here.
-            if (!l.bin()) {
-                continue;
-            }
-            int score = 100;
-            // "No reforge" on both sides is a match (both empty); only an actual difference costs points.
-            String otherReforge = extraAttribute(l.icon(), "modifier");
-            if (!reforge.equals(otherReforge)) {
-                score -= 20;
-            }
-            int otherStars = extraAttributeInt(l.icon(), "dungeon_item_level");
-            if (stars != otherStars) {
-                score -= 15;
-            }
-            int otherEnchants = extraAttributeCompoundSize(l.icon(), "enchantments");
-            if (enchantCount != otherEnchants) {
-                score -= 10;
-            }
-            candidates.add(new Match(l, Math.max(0, score)));
-        }
-        return candidates.stream()
-                .min(Comparator.comparingLong((Match m) -> m.listing().startingBid()))
-                .orElse(null);
-    }
-
-    private static CompoundTag extraAttributes(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return new CompoundTag();
-        }
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data == null ? new CompoundTag() : data.copyTag();
-    }
-
-    private static String extraAttribute(ItemStack stack, String key) {
-        return extraAttributes(stack).getStringOr(key, "");
-    }
-
-    private static int extraAttributeInt(ItemStack stack, String key) {
-        return extraAttributes(stack).getIntOr(key, 0);
-    }
-
-    private static int extraAttributeCompoundSize(ItemStack stack, String key) {
-        return extraAttributes(stack).getCompoundOrEmpty(key).size();
+        AhMarketIndex.refreshIfStale();
+        long each = AhMarketIndex.lowestBin(keyedAs);
+        return each <= 0 ? null : each * Math.max(1, listed.getCount());
     }
 
     private static void render(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -218,17 +151,16 @@ public final class ListingHelperFeature {
         if (listed == null || listed.isEmpty()) {
             return;
         }
-        Match best = bestMatch(listed);
+        Long best = bestMatch(listed);
 
         Font font = Minecraft.getInstance().font;
         List<String> lines = new ArrayList<>();
         lines.add("Listing Helper");
         if (best == null) {
-            lines.add("No similar listings scanned yet.");
+            lines.add("No listing of this exact item scanned yet.");
         } else {
-            lines.add("Lowest similar BIN: " + com.killer560.hub.croesus.DungeonChestValuer.formatCoins(best.listing().startingBid()) + " (" + best.similarityPercent() + "% match)");
-            lines.add("Estimated value: " + com.killer560.hub.croesus.DungeonChestValuer.formatCoins(best.listing().startingBid()) + " coins");
-            lines.add("(lowest current BIN of similar listings - real craft-cost data isn't available)");
+            lines.add("Lowest BIN: " + com.killer560.hub.croesus.DungeonChestValuer.formatCoins(best) + " coins");
+            lines.add("(same item, stars, recomb and pet level)");
         }
 
         int leftPos = ((AbstractContainerScreenAccessor) screen).killer560smod$getLeftPos();
