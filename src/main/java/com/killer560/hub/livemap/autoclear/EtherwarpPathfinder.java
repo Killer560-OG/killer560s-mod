@@ -538,7 +538,7 @@ public final class EtherwarpPathfinder {
             lastRefusal = "nothing to stand on at that block";
             return null;
         }
-        if (tileIdx < 0 && !OPENS_ITSELF.contains(to) && !TeleportUtils.hasWayOut(to)) {
+        if (tileIdx < 0 && !OPENS_ITSELF.contains(to) && !TeleportUtils.hasWayOutCached(to)) {
             // A trip there would be the last one (a route's start node inside a cage).
             LOGGER.info("[Path] {} has no way out - no etherwarp from it lands anywhere else. Not going.", to);
             lastRefusal = NO_WAY_OUT;
@@ -573,7 +573,7 @@ public final class EtherwarpPathfinder {
             // Never a landing nothing warps back out of (TeleportUtils.hasWayOut, asked once a block for this plan).
             java.util.Map<Long, Boolean> wayOut = new java.util.concurrent.ConcurrentHashMap<>();
             goal.region = (x, y, z) -> tiles.tileOf(x, y, z) == t && wayOut.computeIfAbsent(EtherSearch.pack(x, y, z),
-                    k -> TeleportUtils.hasWayOut(new BlockPos(x, y, z)));
+                    k -> TeleportUtils.hasWayOutCached(new BlockPos(x, y, z)));
             goal.tile = t;
             // Of the landings the fewest warps reach, the one nearest the middle of the clicked tile, never a warp more for it.
             goal.preferX = tiles.x0 + 32 * (t % 6) + 0.5;

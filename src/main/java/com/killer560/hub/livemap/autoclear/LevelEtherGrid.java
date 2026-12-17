@@ -287,6 +287,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
         }
         g.blocksChanged((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
                 (sz << 4) + z1);
+        TeleportUtils.wayOutsChanged();
         // The precomputed trips through that box are dropped, every other one is planned again soon (TripCache).
         com.killer560.hub.pathfinding.MoveHooks.blocksChanged.changed((sx << 4) + x0, (sy << 4) + y0, (sz << 4) + z0, (sx << 4) + x1, (sy << 4) + y1,
                 (sz << 4) + z1);
@@ -463,6 +464,7 @@ public final class LevelEtherGrid implements EtherSearch.Grid {
             if (g != null) {
                 g.columnChanged(chunkX, chunkZ);
             }
+            TeleportUtils.wayOutsChanged();
             com.killer560.hub.pathfinding.MoveHooks.blocksChanged.changed(chunkX << 4, Integer.MIN_VALUE / 2, chunkZ << 4, (chunkX << 4) + 15,
                     Integer.MAX_VALUE / 2, (chunkZ << 4) + 15);
         }

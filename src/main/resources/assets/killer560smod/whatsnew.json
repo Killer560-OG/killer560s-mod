@@ -75,7 +75,9 @@
      "Pack Disabler: the 126 items that had only a flat picture (the 0.28 baits, bait boxes, hooks, sinker and dolphin charms, the wolf slayer drops and fragments, Golemforge's engines, andesite chunks and blueprint scraps, Ghostfly Soul, the Galatea and Garden items) now show as player heads like the talismans, each with its own skin.",
      "AH Flipper macro: it no longer buys an auction that is not the queued flip (another item or price open); it skips the flip and leaves your menu alone.",
      "Quiz Solver now learns an unknown answer only from your own correct answer, no longer from a teammate's answer after you clicked a button.",
-     "AP3: a Term Aura node with Turn To Terminal off no longer draws an anticheat flag on a terminal you are not looking at: it aims in one movement packet and clicks the tick after."
+     "AP3: a Term Aura node with Turn To Terminal off no longer draws an anticheat flag on a terminal you are not looking at: it aims in one movement packet and clicks the tick after.",
+     "Auto Clear: big rooms no longer drop a frame when the reposition plan is made, a bat sent after moving on is credited to the right mob, and trips a door just opened are retried at once.",
+     "Dungeon sim: pressing Restart at Simon Says or starting a new fight at S1 no longer reports a false SS Device BROKE."
     ]
    }
   ]

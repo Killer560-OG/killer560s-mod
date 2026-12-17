@@ -741,6 +741,38 @@ public final class TeleportUtils {
         return false;
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Boolean> WAY_OUT =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.atomic.AtomicLong WAY_OUT_CHANGES = new java.util.concurrent.atomic.AtomicLong();
+    private static volatile long wayOutEpoch = -1;
+    private static volatile Level wayOutLevel = null;
+
+    /** LevelEtherGrid saw etherwarp flags change: every remembered {@link #hasWayOutCached} answer goes. */
+    static void wayOutsChanged() {
+        WAY_OUT_CHANGES.incrementAndGet();
+    }
+
+    /** {@link #hasWayOut}, remembered per block until a block change ({@link #wayOutsChanged}); any thread. */
+    public static boolean hasWayOutCached(BlockPos land) {
+        Level level = level();
+        long ep = WAY_OUT_CHANGES.get();
+        if (ep != wayOutEpoch || level != wayOutLevel || WAY_OUT.size() > 8192) {
+            WAY_OUT.clear();
+            wayOutEpoch = ep;
+            wayOutLevel = level;
+        }
+        Boolean known = WAY_OUT.get(land.asLong());
+        if (known != null) {
+            return known;
+        }
+        boolean out = hasWayOut(land);
+        if (level != null && WAY_OUT_CHANGES.get() == ep && com.killer560.hub.util.ClientChunks.allLoaded(level,
+                land.getX() - 16, land.getZ() - 16, land.getX() + 16, land.getZ() + 16)) {
+            WAY_OUT.put(land.asLong(), out);
+        }
+        return out;
+    }
+
     /** The etherwarp view of {@code level}, for one caller's burst of {@link #landingWithout}. */
     public static EtherSearch.Grid grid(Level level) {
         return new LevelEtherGrid(level);

@@ -393,33 +393,20 @@ public final class TripCache {
     /** Slab test of the segment a-b against the box. */
     static boolean segmentHitsBox(double ax, double ay, double az, double bx, double by, double bz,
                                   double x0, double y0, double z0, double x1, double y1, double z1) {
-        double t0 = 0.0;
-        double t1 = 1.0;
-        double[] a = {ax, ay, az};
-        double[] d = {bx - ax, by - ay, bz - az};
-        double[] lo = {x0, y0, z0};
-        double[] hi = {x1, y1, z1};
-        for (int k = 0; k < 3; k++) {
-            if (Math.abs(d[k]) < 1e-12) {
-                if (a[k] < lo[k] || a[k] > hi[k]) {
-                    return false;
-                }
-                continue;
-            }
-            double ta = (lo[k] - a[k]) / d[k];
-            double tb = (hi[k] - a[k]) / d[k];
-            if (ta > tb) {
-                double t = ta;
-                ta = tb;
-                tb = t;
-            }
-            t0 = Math.max(t0, ta);
-            t1 = Math.min(t1, tb);
-            if (t0 > t1) {
-                return false;
-            }
+        double[] t = {0.0, 1.0};
+        return slab(ax, bx - ax, x0, x1, t) && slab(ay, by - ay, y0, y1, t) && slab(az, bz - az, z0, z1, t);
+    }
+
+    /** One axis of the slab test: narrows t (enter, leave); false once the segment misses. */
+    private static boolean slab(double a, double d, double lo, double hi, double[] t) {
+        if (Math.abs(d) < 1e-12) {
+            return a >= lo && a <= hi;
         }
-        return true;
+        double ta = (lo - a) / d;
+        double tb = (hi - a) / d;
+        t[0] = Math.max(t[0], Math.min(ta, tb));
+        t[1] = Math.min(t[1], Math.max(ta, tb));
+        return t[0] <= t[1];
     }
 
     /** One trip wanted: from a spot to a goal, its phase (1 from where he stands, 2 from a route's end), its order. */
@@ -1013,7 +1000,7 @@ public final class TripCache {
                     long after = epoch.get();
                     if (plan == null) {
                         failures++;
-                        FAILED.put(w.key(), after);
+                        FAILED.put(w.key(), before);
                         continue;
                     }
                     store(w, plan, before == after ? after : before, range);
@@ -1063,13 +1050,23 @@ public final class TripCache {
         }
     }
 
-    /** Over {@link #MAX_ENTRIES}: the oldest tenth goes. */
+    /** Over {@link #MAX_ENTRIES}: a tenth goes, trips no longer wanted first, then the oldest. */
     private static void evictOldest() {
-        List<Entry> all = new ArrayList<>();
-        for (Map<String, Entry> byFrom : TRIPS.values()) {
-            all.addAll(byFrom.values());
+        java.util.Set<String> wanted = new java.util.HashSet<>();
+        for (Want w : wants) {
+            wanted.add(w.key());
         }
-        all.sort((a, b) -> Long.compare(a.madeMs, b.madeMs));
+        List<Entry> all = new ArrayList<>();
+        List<Entry> kept = new ArrayList<>();
+        for (Map<String, Entry> byFrom : TRIPS.values()) {
+            for (Entry e : byFrom.values()) {
+                (wanted.contains(fromKey(e.from) + "|" + e.goal.key()) ? kept : all).add(e);
+            }
+        }
+        java.util.Comparator<Entry> oldest = (x, y) -> Long.compare(x.madeMs, y.madeMs);
+        all.sort(oldest);
+        kept.sort(oldest);
+        all.addAll(kept);
         int n = Math.max(1, all.size() / 10);
         for (int i = 0; i < n; i++) {
             Entry e = all.get(i);

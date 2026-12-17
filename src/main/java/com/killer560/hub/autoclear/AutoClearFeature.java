@@ -938,6 +938,8 @@ public final class AutoClearFeature {
         coverIds = null;
         coverSpots = List.of();
         coverMobs = List.of();
+        coverGen++;
+        refined = null;
         resetRoomTargets(List.of());
         planKey = Long.MIN_VALUE;
         positionPacketsSeen = positionPackets;
@@ -4916,7 +4918,7 @@ public final class AutoClearFeature {
         }
         if (planned != null && killStand == null && spot.equals(planned)) {
             // Of the blocks that reach what the plan's block reaches, one that a single warp from here lands on.
-            spot = preferOneWarp(client, feet, planned);
+            spot = preferOneWarp(client, feet, planned, false);
         }
         java.util.function.Predicate<Vec3> inReach = weapon == AutoClearConfig.Weapon.SPIRIT_SCEPTRE
                 ? feetAt -> WeaponReach.sceptreReachesFrom(client.level, feetAt, box, usefulBatRange())
@@ -5111,7 +5113,7 @@ public final class AutoClearFeature {
                 if (b == null) {
                     afterFirstBat(player, s);
                 }
-                if (!doomed.containsKey(targetId)) {
+                if (!doomed.containsKey(sentTo)) {
                     afterEnoughBats(s);
                 }
                 if (doomed.containsKey(sentTo)) {
@@ -5170,6 +5172,8 @@ public final class AutoClearFeature {
      * its health.
      */
     private static final List<Double> oneBatKills = new java.util.ArrayList<>();
+    /** The newest this many are kept. */
+    private static final int ONE_BAT_KILLS_KEPT = 64;
     private static int oneTapMoves = 0;
 
     /** For the testkit: mobs left to a trusted bat (Auto Clear moved on before it landed), ever (only goes up). */
@@ -5183,9 +5187,17 @@ public final class AutoClearFeature {
         if (oneBatKills.size() < 2) {
             return -1;
         }
-        List<Double> sorted = new java.util.ArrayList<>(oneBatKills);
-        sorted.sort(null);
-        return sorted.get(sorted.size() - 2);
+        double top = Double.NEGATIVE_INFINITY;
+        double second = Double.NEGATIVE_INFINITY;
+        for (double v : oneBatKills) {
+            if (v > top) {
+                second = top;
+                top = v;
+            } else if (v > second) {
+                second = v;
+            }
+        }
+        return second;
     }
 
     private record OneTapCall(boolean sure, String why) {
@@ -5426,6 +5438,9 @@ public final class AutoClearFeature {
         if (b != null && (b.count() == 1 || now < b.secondLands()) && b.health() > 0 && now >= b.first()
                 && now <= b.first() + b.flight() + BAT_HIT_GRACE_TICKS + DOOM_CONFIRM_TICKS
                 + com.killer560.hub.util.ServerLag.ticksSince(b.lag())) {
+            if (oneBatKills.size() >= ONE_BAT_KILLS_KEPT) {
+                oneBatKills.remove(0);
+            }
             oneBatKills.add(b.health());
             LOGGER.info(String.format(Locale.US, "[AutoClear] one-tap: %s died %d ticks after our one bat - a bat does at"
                             + " least %.0f; trusted from %s (%d one-bat kill(s) seen)", s.name(), now - b.first(),
@@ -5616,7 +5631,7 @@ public final class AutoClearFeature {
         if (!cachedTripSpotDone) {
             cachedTripSpotDone = true;
             BlockPos planned = coverSpotFor(target);
-            cachedTripSpot = planned != null ? preferOneWarp(client, player.position(), planned)
+            cachedTripSpot = planned != null ? preferOneWarp(client, player.position(), planned, false)
                     : WeaponReach.standSpot(client.level, player, box, weaponNow);
         }
         return cachedTripSpot;
@@ -5645,7 +5660,7 @@ public final class AutoClearFeature {
             return (int) Math.round(tripMean[w] + Math.max(0, warpTicksBeyond(warps, 3)));
         }
         for (int d = 1; d <= 2; d++) {
-            for (int k : new int[]{w - d, w + d}) {
+            for (int k = w - d; k <= w + d; k += 2 * d) {
                 if (k >= 1 && k <= 3 && tripSeen[k] > 0) {
                     return (int) Math.round(Math.max(1.0, tripMean[k] + warpTicksBeyond(warps, k)));
                 }
@@ -7541,9 +7556,18 @@ public final class AutoClearFeature {
     private static final int COVER_REPLAN_TICKS = 10;
     private static List<BlockPos> coverSpots = List.of();
     private static List<Set<Integer>> coverMobs = List.of();
-    /** Every candidate block of the last plan, and the mob ids each reaches. */
-    private static List<BlockPos> coverAllSpots = List.of();
-    private static List<Set<Integer>> coverAllIds = List.of();
+    /** Bumped whenever coverSpots/coverMobs change: the key of the caches that hold an index into them. */
+    private static int coverGen = 0;
+    /** Every candidate block of the last plan (as asLong), the mobs each reaches (bit j = coverAllMobIds[j]). */
+    private static long[] coverAllKeys = new long[0];
+    private static long[] coverAllMasks = new long[0];
+    private static int[] coverAllMobIds = new int[0];
+    /** RepositionPlanner budget on the client thread; a plan that runs out is finished on the way-out pool. */
+    static final long COVER_PLAN_NANOS = 3_000_000L;
+    static final long COVER_REFINE_NANOS = 20_000_000L;
+    private record Refined(int gen, RepositionPlanner.Plan plan) {
+    }
+    private static volatile Refined refined = null;
     /** At most this many blocks are tried (nearest him first) for one that a single warp from here lands on. */
     static final int ONE_WARP_TRIES = 40;
 
@@ -7553,67 +7577,79 @@ public final class AutoClearFeature {
      * when it is one warp already or none is. The plan counts blocks and their straight distance; a block one warp away
      * is the cheaper of two that reach the same mobs (his study: in-room trips averaged 2.1 warps).
      */
-    private static BlockPos preferOneWarp(Minecraft client, Vec3 feet, BlockPos planned) {
-        int at = coverAllSpots.indexOf(planned);
+    private static BlockPos preferOneWarp(Minecraft client, Vec3 feet, BlockPos planned, boolean quiet) {
+        int at = coverAllIndex(planned);
         if (at < 0 || warpsTo(feet, planned) == 1) {
             return planned;
         }
-        Set<Integer> need = new HashSet<>();
-        for (int id : coverAllIds.get(at)) {
-            Entity e = client.level.getEntity(id);
-            if (e != null && e.isAlive()) {
-                need.add(id);
+        long need = 0;
+        for (int j = 0; j < coverAllMobIds.length; j++) {
+            if ((coverAllMasks[at] & (1L << j)) != 0) {
+                Entity e = client.level.getEntity(coverAllMobIds[j]);
+                if (e != null && e.isAlive()) {
+                    need |= 1L << j;
+                }
             }
         }
-        if (need.isEmpty()) {
+        if (need == 0) {
             return planned;
         }
+        final long needed = need;
+        int needs = Long.bitCount(need);
         List<Integer> order = new java.util.ArrayList<>();
-        for (int i = 0; i < coverAllSpots.size(); i++) {
-            if (i != at && coverAllIds.get(i).containsAll(need)) {
+        for (int i = 0; i < coverAllKeys.length; i++) {
+            if (i != at && (coverAllMasks[i] & need) == need) {
                 order.add(i);
             }
         }
-        order.sort(java.util.Comparator.comparingDouble(i -> Vec3.atCenterOf(coverAllSpots.get(i)).distanceToSqr(feet)));
+        order.sort(java.util.Comparator.comparingDouble(i -> Vec3.atCenterOf(BlockPos.of(coverAllKeys[i])).distanceToSqr(feet)));
         int tried = 0;
         for (int i : order) {
             if (++tried > ONE_WARP_TRIES) {
                 break;
             }
-            BlockPos b = coverAllSpots.get(i);
+            BlockPos b = BlockPos.of(coverAllKeys[i]);
             if (BlockPos.containing(feet).below().equals(b)) {
                 continue;
             }
             if (warpsTo(feet, b) == 1) {
-                LOGGER.info("[AutoClear] trip: {} reaches the same {} mob(s) as the plan's {} and is one warp from here"
-                        + " (the plan's block is not) - going there", b.toShortString(), need.size(), planned.toShortString());
+                if (!quiet) {
+                    LOGGER.info("[AutoClear] trip: {} reaches the same {} mob(s) as the plan's {} and is one warp from here"
+                            + " (the plan's block is not) - going there", b.toShortString(), needs, planned.toShortString());
+                }
                 return b;
             }
         }
         // None does the whole job in one warp: the one-warp block that does the most of it, the target among them - a
         // direct warp is half a searched trip in the sim (3 ticks against 6-8), so a second trip for what it leaves is
         // still the cheaper way when it leaves little.
-        if (targetId >= 0 && need.contains(targetId) && need.size() > 1) {
+        long targetBit = 0;
+        for (int j = 0; j < coverAllMobIds.length && targetId >= 0; j++) {
+            if (coverAllMobIds[j] == targetId) {
+                targetBit = 1L << j;
+            }
+        }
+        if ((need & targetBit) != 0 && needs > 1) {
             BlockPos best = null;
             int bestGot = 0;
             tried = 0;
             List<Integer> partial = new java.util.ArrayList<>();
-            for (int i = 0; i < coverAllSpots.size(); i++) {
-                if (i != at && coverAllIds.get(i).contains(targetId)) {
+            for (int i = 0; i < coverAllKeys.length; i++) {
+                if (i != at && (coverAllMasks[i] & targetBit) != 0) {
                     partial.add(i);
                 }
             }
-            partial.sort(java.util.Comparator.comparingInt((Integer i) -> -intersect(coverAllIds.get(i), need))
-                    .thenComparingDouble(i -> Vec3.atCenterOf(coverAllSpots.get(i)).distanceToSqr(feet)));
+            partial.sort(java.util.Comparator.comparingInt((Integer i) -> -Long.bitCount(coverAllMasks[i] & needed))
+                    .thenComparingDouble(i -> Vec3.atCenterOf(BlockPos.of(coverAllKeys[i])).distanceToSqr(feet)));
             for (int i : partial) {
                 if (++tried > ONE_WARP_TRIES) {
                     break;
                 }
-                int got = intersect(coverAllIds.get(i), need);
-                if (got <= bestGot || got * 2 < need.size()) {
+                int got = Long.bitCount(coverAllMasks[i] & need);
+                if (got <= bestGot || got * 2 < needs) {
                     continue;
                 }
-                BlockPos b = coverAllSpots.get(i);
+                BlockPos b = BlockPos.of(coverAllKeys[i]);
                 if (!BlockPos.containing(feet).below().equals(b) && warpsTo(feet, b) == 1) {
                     best = b;
                     bestGot = got;
@@ -7621,24 +7657,27 @@ public final class AutoClearFeature {
                 }
             }
             if (best != null) {
-                LOGGER.info("[AutoClear] trip: {} reaches {} of the plan block {}'s {} mob(s) (the target among them) and is"
-                        + " one warp from here - going there", best.toShortString(), bestGot, planned.toShortString(),
-                        need.size());
+                if (!quiet) {
+                    LOGGER.info("[AutoClear] trip: {} reaches {} of the plan block {}'s {} mob(s) (the target among them)"
+                            + " and is one warp from here - going there", best.toShortString(), bestGot,
+                            planned.toShortString(), needs);
+                }
                 return best;
             }
         }
         return planned;
     }
 
-    private static int intersect(Set<Integer> a, Set<Integer> b) {
-        int n = 0;
-        for (int x : a) {
-            if (b.contains(x)) {
-                n++;
+    private static int coverAllIndex(BlockPos b) {
+        long k = b.asLong();
+        for (int i = 0; i < coverAllKeys.length; i++) {
+            if (coverAllKeys[i] == k) {
+                return i;
             }
         }
-        return n;
+        return -1;
     }
+
     /** Etherwarps toward mobs, ever (each is a reposition). */
     private static int repositions = 0;
 
@@ -7655,6 +7694,15 @@ public final class AutoClearFeature {
      */
     private static void planRepositions(Minecraft client, LocalPlayer player, List<Entity> mobs, AutoClearConfig.Weapon weapon,
                                         DungeonLayout layout, int room) {
+        Refined r = refined;
+        if (r != null) {
+            refined = null;
+            if (r.gen() == coverGen && r.plan().spots().length < coverSpots.size()) {
+                takePlan(r.plan());
+                LOGGER.info("[AutoClear] reposition plan for {} finished off-thread: {} block(s): {}", roomName,
+                        coverSpots.size(), describePlan(coverSpots, coverMobs));
+            }
+        }
         List<Entity> list = mobs.size() > 63 ? mobs.subList(0, 63) : mobs;
         StringBuilder ids = new StringBuilder(weapon.name());
         StringBuilder key = new StringBuilder();
@@ -7679,21 +7727,49 @@ public final class AutoClearFeature {
         double[][] spots = cover.spots();
         double[] from = {player.getX(), player.getY(), player.getZ()};
         double[][] mobAt = new double[list.size()][];
+        int[] mobIds = new int[list.size()];
         for (int j = 0; j < list.size(); j++) {
             mobAt[j] = new double[]{list.get(j).getX(), list.get(j).getY(), list.get(j).getZ()};
+            mobIds[j] = list.get(j).getId();
         }
+        long[] allKeys = new long[keys.size()];
+        for (int i = 0; i < allKeys.length; i++) {
+            allKeys[i] = keys.get(i);
+        }
+        coverAllKeys = allKeys;
+        coverAllMasks = covers;
+        coverAllMobIds = mobIds;
         long[] trimmed = cover.trimmed();
         int n = cover.reachable();
-        RepositionPlanner.Plan plan = RepositionPlanner.plan(trimmed, n, spots, from, 20_000_000L);
+        RepositionPlanner.Plan plan = RepositionPlanner.plan(trimmed, n, spots, from, COVER_PLAN_NANOS);
+        takePlan(plan);
+        if (plan != null && !plan.exact()) {
+            int gen = coverGen;
+            ExitPool.POOL.execute(() -> {
+                RepositionPlanner.Plan full = RepositionPlanner.plan(trimmed, n, spots, from, COVER_REFINE_NANOS);
+                if (full != null) {
+                    refined = new Refined(gen, full);
+                }
+            });
+        }
+        int old = RepositionPlanner.nearestMobFirst(covers, list.size(), spots, mobAt, from);
+        LOGGER.info(String.format(Locale.US, "[AutoClear] reposition plan for %s: %d block(s) reach all %d reachable starred"
+                        + " mob(s)%s (nearest mob first would take %d); %d candidate block(s), %.1f ms: %s", roomName,
+                coverSpots.size(), n, plan != null && plan.exact() ? ", fewest proved" : "", old, covers.length,
+                (System.nanoTime() - t0) / 1e6, describePlan(coverSpots, coverMobs)));
+    }
+
+    /** Makes {@code plan} (indexes into coverAllKeys) the room's plan; a new generation either way. */
+    private static void takePlan(RepositionPlanner.Plan plan) {
         List<BlockPos> order = new java.util.ArrayList<>();
         List<Set<Integer>> reach = new java.util.ArrayList<>();
         if (plan != null) {
             for (int i : plan.spots()) {
-                order.add(BlockPos.of(keys.get(i)));
+                order.add(BlockPos.of(coverAllKeys[i]));
                 Set<Integer> mobIds = new HashSet<>();
-                for (int j = 0; j < list.size(); j++) {
-                    if ((covers[i] & (1L << j)) != 0) {
-                        mobIds.add(list.get(j).getId());
+                for (int j = 0; j < coverAllMobIds.length; j++) {
+                    if ((coverAllMasks[i] & (1L << j)) != 0) {
+                        mobIds.add(coverAllMobIds[j]);
                     }
                 }
                 reach.add(mobIds);
@@ -7701,26 +7777,7 @@ public final class AutoClearFeature {
         }
         coverSpots = order;
         coverMobs = reach;
-        // Every candidate block with the mobs it reaches, for the trip's pick among blocks that do the plan block's job.
-        List<BlockPos> allSpots = new java.util.ArrayList<>(keys.size());
-        List<Set<Integer>> allIds = new java.util.ArrayList<>(keys.size());
-        for (int i = 0; i < keys.size(); i++) {
-            Set<Integer> mobIds = new HashSet<>();
-            for (int j = 0; j < list.size(); j++) {
-                if ((covers[i] & (1L << j)) != 0) {
-                    mobIds.add(list.get(j).getId());
-                }
-            }
-            allSpots.add(BlockPos.of(keys.get(i)));
-            allIds.add(mobIds);
-        }
-        coverAllSpots = allSpots;
-        coverAllIds = allIds;
-        int old = RepositionPlanner.nearestMobFirst(covers, list.size(), spots, mobAt, from);
-        LOGGER.info(String.format(Locale.US, "[AutoClear] reposition plan for %s: %d block(s) reach all %d reachable starred"
-                        + " mob(s)%s (nearest mob first would take %d); %d candidate block(s), %.1f ms: %s", roomName,
-                order.size(), n, plan != null && plan.exact() ? ", fewest proved" : "", old, covers.length,
-                (System.nanoTime() - t0) / 1e6, describePlan(order, reach)));
+        coverGen++;
     }
 
     /**
@@ -7876,6 +7933,14 @@ public final class AutoClearFeature {
     /** Ticks a held use takes to kill once he stands where it reaches (the turn tick, then the use). */
     static final int ESTIMATE_USE_TICKS = 2;
 
+    /** estimateClear's stand paths by weapon, room, his block and the mobs' blocks (the newest few). */
+    private static final java.util.Map<String, double[][]> ESTIMATE_PATHS = new java.util.LinkedHashMap<>(32, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, double[][]> eldest) {
+            return size() > 32;
+        }
+    };
+
     /**
      * Auto Secret's Fastest Total plan (killer560, 2026-10-19: "It doesn't need to clear a room first or secret it first;
      * it can do either"): about how long a clear of {@code room}'s starred mobs IN SIGHT takes from {@code from} - the
@@ -7914,17 +7979,29 @@ public final class AutoClearFeature {
         if (all) {
             return new double[]{ESTIMATE_USE_TICKS, from.x, from.y, from.z, list.size()};
         }
-        Cover cover = cover(list, weapon, null, -1);
-        RepositionPlanner.Plan plan = cover.reachable() == 0 ? null : RepositionPlanner.plan(cover.trimmed(),
-                cover.reachable(), cover.spots(), new double[]{from.x, from.y, from.z}, 3_000_000L);
-        if (plan == null || plan.spots().length == 0) {
+        StringBuilder key = new StringBuilder(weapon.name()).append('|').append(room).append('|')
+                .append(BlockPos.containing(from).asLong());
+        for (Entity e : list) {
+            key.append('|').append(e.blockPosition().asLong());
+        }
+        double[][] path = ESTIMATE_PATHS.get(key.toString());
+        if (path == null) {
+            Cover cover = cover(list, weapon, layout, -1);
+            RepositionPlanner.Plan plan = cover.reachable() == 0 ? null : RepositionPlanner.plan(cover.trimmed(),
+                    cover.reachable(), cover.spots(), new double[]{from.x, from.y, from.z}, 3_000_000L);
+            path = new double[plan == null ? 0 : plan.spots().length][];
+            for (int k = 0; k < path.length; k++) {
+                path[k] = cover.spots()[plan.spots()[k]];
+            }
+            ESTIMATE_PATHS.put(key.toString(), path);
+        }
+        if (path.length == 0) {
             return null;
         }
         double hop = Math.max(1.0, ClearExecutor.hopRange());
         double ticks = 0;
         double[] at = {from.x, from.y, from.z};
-        for (int i : plan.spots()) {
-            double[] s = cover.spots()[i];
+        for (double[] s : path) {
             double d = Math.sqrt((s[0] - at[0]) * (s[0] - at[0]) + (s[1] - at[1]) * (s[1] - at[1])
                     + (s[2] - at[2]) * (s[2] - at[2]));
             ticks += tripTicks(Math.max(1, (int) Math.ceil(d / hop))) + ESTIMATE_USE_TICKS;
@@ -8303,7 +8380,7 @@ public final class AutoClearFeature {
 
     /** The plan's first block that reaches {@code mob}, or null. */
     private static BlockPos coverSpotFor(Entity mob) {
-        if (java.util.Objects.equals(nextBlockPlan, coverIds) && nextBlockAnswer < coverSpots.size()
+        if (nextBlockPlan == coverGen && nextBlockAnswer < coverSpots.size()
                 && coverMobs.get(nextBlockAnswer).contains(mob.getId())) {
             return coverSpots.get(nextBlockAnswer);   // the block nextPlanBlock chose for this mob
         }
@@ -8406,7 +8483,7 @@ public final class AutoClearFeature {
 
     /** {@link #nextPlanBlock}'s answer for one block of his and one plan. */
     private static long nextBlockKey = Long.MIN_VALUE;
-    private static String nextBlockPlan = null;
+    private static int nextBlockPlan = -1;
     private static int nextBlockAnswer = 0;
 
     /**
@@ -8417,18 +8494,18 @@ public final class AutoClearFeature {
      */
     private static int nextPlanBlock(LocalPlayer player) {
         long here = BlockPos.containing(player.position()).asLong();
-        if (here == nextBlockKey && java.util.Objects.equals(nextBlockPlan, coverIds) && nextBlockAnswer < coverSpots.size()) {
+        if (here == nextBlockKey && nextBlockPlan == coverGen && nextBlockAnswer < coverSpots.size()) {
             return nextBlockAnswer;
         }
         nextBlockKey = here;
-        nextBlockPlan = coverIds;
+        nextBlockPlan = coverGen;
         int best = 0;
         int bestWarps = Integer.MAX_VALUE;
         Minecraft client = Minecraft.getInstance();
         for (int i = 0; i < coverSpots.size() && bestWarps > 1; i++) {
             BlockPos b = coverSpots.get(i);
             int w = warpsTo(player.position(), b);
-            if (w > 1 && preferOneWarp(client, player.position(), b) != b) {
+            if (w > 1 && preferOneWarp(client, player.position(), b, true) != b) {
                 w = 1;
             }
             if (w < bestWarps) {

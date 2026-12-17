@@ -746,6 +746,10 @@ public final class SimonSaysFeature {
         firstPhase = true;
         autoSolveArmed = false;
         roundVerdictPending = false;
+        // The fresh device goes blank: a restart, not a break.
+        breakArmed = false;
+        doneByOthers = false;
+        blankGridTicks = 0;
         resetForNextAttempt();
     }
 
