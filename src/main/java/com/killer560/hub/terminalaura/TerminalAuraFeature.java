@@ -59,6 +59,7 @@ public final class TerminalAuraFeature {
         TerminalAuraConfig.getInstance();
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((h, snd, c) -> com.killer560.hub.util.GrimHitBuffer.reset());
         ClientTickEvents.START_CLIENT_TICK.register(FeatureGuard.start("TerminalAuraFeature.tick", TerminalAuraFeature::tick));
+        com.killer560.hub.util.ChatObserver.subscribe(TerminalAuraFeature::onChat);
         LOGGER.debug("[TerminalAura] Registered (default OFF)");
     }
 
@@ -183,6 +184,17 @@ public final class TerminalAuraFeature {
         }
     }
 
+    /** His own "activated a terminal!": that stand still reads Inactive for up to a second, so it is marked done now. */
+    private static void onChat(net.minecraft.network.chat.Component message) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null || !Floor7Tracker.inF7Boss()) return;
+        java.util.regex.Matcher m = Floor7Tracker.Stage.TERM_COMPLETED.matcher(com.killer560.hub.util.ChatObserver.strip(message));
+        if (m.matches() && "terminal".equals(m.group(3))
+                && m.group(1).equalsIgnoreCase(com.killer560.hub.fastleap.Teammates.selfName())) {
+            TerminalStands.markSolvedNear(client.level, client.player);
+        }
+    }
+
     private static String lastGateLogged = "init";
 
     /** One line when the reason the aura is holding changes (null = it has a target). */
@@ -210,8 +222,8 @@ public final class TerminalAuraFeature {
             return;
         }
         Vec3 hit = hitFromEye(player, stand, TerminalAuraConfig.getInstance().getRange());
-        if (hit == null) {
-            LOGGER.info("[TerminalAura] pending click on {} dropped: stand gone or out of range {} after the turn tick={}",
+        if (hit == null || !TerminalStands.isInactiveTerminal(stand)) {
+            LOGGER.info("[TerminalAura] pending click on {} dropped: stand gone, solved or out of range {} after the turn tick={}",
                     TerminalStands.describe(stand), fmt(TerminalAuraConfig.getInstance().getRange()), ActionGate.currentTick());
             pendingStand = null;
             return;

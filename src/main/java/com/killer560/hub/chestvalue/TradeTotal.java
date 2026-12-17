@@ -67,6 +67,7 @@ public final class TradeTotal {
 
     private static ContainerOverlayElement element;
     private static List<String> lines = List.of();
+    private static String partnerLine = "";
     private static int panelWidth;
     private static long builtKey;
     private static long lastTouchMs;
@@ -127,6 +128,7 @@ public final class TradeTotal {
         builtKey = 0;
         last = null;
         String partner = ChatFormatting.stripFormatting(screen.getTitle().getString()).trim().replaceFirst("^You\\s+", "");
+        partnerLine = partnerLine(client, partner);
         ScreenEvents.afterExtract(screen).register((s, g, mouseX, mouseY, partialTick) -> {
             try {
                 render(client, container, g);
@@ -263,6 +265,9 @@ public final class TradeTotal {
     static List<String> format(Result r, TradeTotalConfig cfg) {
         List<String> out = new java.util.ArrayList<>(12);
         out.add("§lTrade Total");
+        if (cfg.isPartnerInfo() && !partnerLine.isEmpty()) {
+            out.add(partnerLine);
+        }
         out.add("§7You give: §6" + coins(r.mine().total()));
         out.add("§7You get: §6" + coins(r.theirs().total()));
         if (cfg.isDifference()) {
@@ -285,6 +290,26 @@ public final class TradeTotal {
             out.add("§8" + unpriced + " unpriced");
         }
         return out;
+    }
+
+    /** Partner Info: who the partner is to him, from what the mod already holds (friends list, party, tab list). */
+    private static String partnerLine(Minecraft client, String name) {
+        boolean friend = com.killer560.hub.modules.Modules.installed("lib-social")
+                && com.killer560.hub.social.FriendsListConfig.getInstance().byName(name) != null;
+        boolean party = com.killer560.hub.leapmenu.PartyTracker.teammates().stream().anyMatch(name::equalsIgnoreCase);
+        net.minecraft.client.multiplayer.PlayerInfo info = client.getConnection() == null ? null
+                : client.getConnection().getPlayerInfo(name);
+        return partnerLine(name, friend, party, info != null && info.getProfile().id().version() == 1);
+    }
+
+    /** A Hypixel nick carries a version-1 tab id ({@link com.killer560.hub.util.PlayerKind#isPersonId}). */
+    public static String partnerLine(String name, boolean friend, boolean party, boolean nicked) {
+        List<String> tags = new java.util.ArrayList<>(3);
+        if (friend) tags.add("§afriend");
+        if (party) tags.add("§bparty");
+        if (tags.isEmpty()) tags.add("§7stranger");
+        if (nicked) tags.add("§cnicked");
+        return "§7Partner: §f" + name + " §8(" + String.join("§8, ", tags) + "§8)";
     }
 
     private static void drawPanel(GuiGraphicsExtractor g, int x, int y) {

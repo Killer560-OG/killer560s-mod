@@ -1,6 +1,7 @@
 package com.killer560.hub.terminalaura;
 
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -21,8 +22,29 @@ public final class TerminalStands {
 
     public static boolean isInactiveTerminal(ArmorStand stand) {
         if (stand == null || stand.isRemoved() || !stand.isAlive() || stand.getDisplayName() == null) return false;
-        return stand.getDisplayName().getString().contains(INACTIVE_TERMINAL);
+        return stand.getDisplayName().getString().contains(INACTIVE_TERMINAL) && !SOLVED.contains(stand);
     }
+
+    /** Terminals this player just finished: Hypixel renames the stand up to a second after the completion line. */
+    private static final List<ArmorStand> SOLVED = new java.util.ArrayList<>();
+
+    /** The player's own completion line: the unfinished terminal within reach of him is done. */
+    static void markSolvedNear(ClientLevel level, Player player) {
+        SOLVED.removeIf(Entity::isRemoved);
+        ArmorStand best = null;
+        double bestD = SOLVED_REACH * SOLVED_REACH;
+        for (ArmorStand stand : near(level, player, SOLVED_REACH)) {
+            double d = player.getEyePosition().distanceToSqr(center(stand));
+            if (d < bestD) {
+                bestD = d;
+                best = stand;
+            }
+        }
+        if (best != null && SOLVED.size() < 32) SOLVED.add(best);
+    }
+
+    /** A terminal opens from 4.5 blocks at most; the next one in a section is over 9 away. */
+    private static final double SOLVED_REACH = 6.0;
 
     public static List<ArmorStand> near(ClientLevel level, Player player, double range) {
         return level.getEntitiesOfClass(ArmorStand.class, player.getBoundingBox().inflate(range),
@@ -38,7 +60,7 @@ public final class TerminalStands {
         for (ArmorStand stand : level.getEntitiesOfClass(ArmorStand.class, AABB.ofSize(at, range * 2, range * 2, range * 2))) {
             double d = stand.distanceToSqr(at);
             if (d >= best || stand.isRemoved() || stand.getDisplayName() == null) continue;
-            boolean done = stand.getDisplayName().getString().contains(ACTIVE_TERMINAL);
+            boolean done = stand.getDisplayName().getString().contains(ACTIVE_TERMINAL) || SOLVED.contains(stand);
             if (done || isInactiveTerminal(stand)) {
                 best = d;
                 solved = done;

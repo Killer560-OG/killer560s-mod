@@ -1948,6 +1948,7 @@ public final class ClearExecutor {
         gateHold = null;
         gateRetry = null;
         eatenHop = null;
+        hopHold = null;
         goalFastArrival = false;
         trimGoal = null;
         if (awaiting != null) {
@@ -2376,7 +2377,7 @@ public final class ClearExecutor {
             com.killer560.hub.zpew.ZeroPingEtherwarp.chainWentSingle(hopSource());
         }
         while (nodes != null && !nodes.isEmpty() && issued.size() - confirmed < BURST_LEAD && spent < max && max > 1
-                && !warpCapReached()) {
+                && !warpCapReached() && !hopHeld()) {
             int uses = com.killer560.hub.util.RightClick.itemUsesSent();
             if (!com.killer560.hub.blink.BlinkCharge.splitTick(() -> spentHop(client))) {
                 if (spent == 0) {
@@ -3088,6 +3089,7 @@ public final class ClearExecutor {
                 globalDelay = LiveMapConfig.getInstance().getEtherwarpTickGap();
             }
             if (clearNodes.isEmpty()) {
+                hopHold = null;
                 nodes = null;
                 position = null;
                 compDelay = 2;
@@ -3478,6 +3480,26 @@ public final class ClearExecutor {
         }
     }
 
+    /** Given the next etherwarp's landing block, whether it waits; the warps before it go (Auto Clear: the goal's way-out
+     *  check). Dropped with the path (cancel, its last hop sent) or by the next trip. */
+    private static java.util.function.Predicate<BlockPos> hopHold;
+
+    public static void holdHops(java.util.function.Predicate<BlockPos> hold) {
+        hopHold = hold;
+    }
+
+    private static boolean hopHeld() {
+        java.util.function.Predicate<BlockPos> h = hopHold;
+        if (h == null || nodes == null || nodes.isEmpty() || !(nodes.get(0) instanceof ClearNode.EtherNode n)) {
+            return false;
+        }
+        if (h.test(BlockPos.containing(n.points.size() > 1 ? n.points.get(1) : n.pos))) {
+            waitReason = "the landing's way-out check";
+            return true;
+        }
+        return false;
+    }
+
     private static boolean canNext() {
         net.minecraft.client.gui.screens.Screen open = com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance());
         if (open instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen
@@ -3492,6 +3514,9 @@ public final class ClearExecutor {
         }
         if (pendingInteract != null || eatenHop != null) {
             return false;   // a hop is still waiting to be sent, or to be sent again (util/RightClick): nothing behind it
+        }
+        if (hopHeld()) {
+            return false;
         }
         if (compDelay == 0) {
             active = false;

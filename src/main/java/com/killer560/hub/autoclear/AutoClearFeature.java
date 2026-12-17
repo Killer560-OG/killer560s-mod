@@ -441,6 +441,51 @@ public final class AutoClearFeature {
     private static final long EXIT_SAME_TICK_WAIT_US = 3000;
 
     /**
+     * A trip's warp onto {@code land} waits while {@code goal}'s way-out check runs when it lands in the goal's room: a
+     * pocket lies inside one room, and a goal with a way out gives one to every landing on the way to it. A goal found to
+     * have none ends the trip once the warps before it have landed, and the room is planned again without it.
+     */
+    private static boolean hopWaits(BlockPos goal, BlockPos land) {
+        if (!running || phase != Phase.TRAVEL) {
+            return false;
+        }
+        DungeonLayout layout = DungeonLayout.current();
+        int room = layout.roomAtWorld(goal.getX() + 0.5, goal.getZ() + 0.5);
+        if (room >= 0 && layout.roomAtWorld(land.getX() + 0.5, land.getZ() + 0.5) != room) {
+            return false;
+        }
+        boolean pending = exitPending(goal);
+        boolean trap = noExitStands.contains(goal);
+        if ((pending || trap) && !hopWaitLogged) {
+            hopWaitLogged = true;
+            LOGGER.info("[AutoClear] trip onto {} waits for its way-out check at its warp onto {}", goal.toShortString(),
+                    land.toShortString());
+        }
+        if (!trap) {
+            if (pending && hopWaitTick != ClearExecutor.clientTick()) {
+                hopWaitTick = ClearExecutor.clientTick();
+                primedWaitTicks += primeTrip() ? 1 : 0;   // the held warp goes the tick the answer is in
+            }
+            return pending;
+        }
+        if (!ClearExecutor.warpInFlight()) {
+            LOGGER.info("[AutoClear] trip onto {} stopped before its last warp: no way back out of it", goal.toShortString());
+            ClearExecutor.cancel();
+            coverIds = null;
+        }
+        return true;
+    }
+
+    private static boolean hopWaitLogged;
+    private static long hopWaitTick = -1;
+    private static int lastWarpWaitTrips = 0;
+
+    /** For the testkit: trips that left before their goal's way-out check was in, holding only the warps into its room. */
+    public static int lastWarpWaitTrips() {
+        return lastWarpWaitTrips;
+    }
+
+    /**
      * Asks the way out of the next few blocks of the room plan each tick, so a later trip onto one finds the answer
      * waiting instead of standing a tick for it. Only once the room has its anchor and a live plan.
      */
@@ -4848,7 +4893,11 @@ public final class AutoClearFeature {
             targetId = -1;
             return;
         }
-        if (exitPending(spot)) {
+        // A trip of two or more warps goes now and only its warps into the goal's room wait for the check (the check back
+        // to an anchor in the room he is leaving takes ~5-10 ms, a tick lost on every first trip into a room).
+        boolean pendingExit = exitPending(spot);
+        final boolean lastWaits = pendingExit && !noExitStands.contains(spot) && warpsTo(feet, spot) >= 2;
+        if (pendingExit && !lastWaits) {
             if (!spot.equals(exitHeld) && !noExitStands.contains(spot)) {   // refused just now: nothing to wait for
                 LOGGER.info("[AutoClear] trip onto {} waits for its way-out check", spot.toShortString());
             }
@@ -4883,12 +4932,19 @@ public final class AutoClearFeature {
                 + (cachedHops < 0 ? "none" : "~" + hypeTicks) + ")";
         startTrip(client, player, () -> {
             tripTo(goal);
+            ClearExecutor.holdHops(lastWaits ? land -> hopWaits(goal, land) : null);
+            hopWaitLogged = false;
             return true;
         });
         if (phase == Phase.TRAVEL) {
             // Said (and counted) once the trip has really started: a body still turned back first (Phase.RELEASE) comes
             // through here again next tick, and used to log the same etherwarp twice.
             repositions++;
+            if (lastWaits) {
+                lastWarpWaitTrips++;
+                LOGGER.info("[AutoClear] trip onto {} goes before its way-out check is in: only its warps into that room wait for it",
+                        goal.toShortString());
+            }
             if (settling) {
                 settlingTrips++;
             }

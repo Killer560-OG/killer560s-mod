@@ -95,6 +95,10 @@ public final class AutoSellConfig {
             }
             cfg.screenTitlePattern = validPatternOrDefault(savedPattern);
             readIdentities(obj, "sellIdentities", cfg.sellIdentities);
+            // A bare RUNE entry sold every rune at 1 coin; it becomes the level I runes Catacombs drops.
+            if (cfg.sellIdentities.remove("RUNE")) {
+                cfg.sellIdentities.addAll(DUNGEON_RUNES);
+            }
             readIdentities(obj, "neverSellIdentities", cfg.neverSellIdentities);
             cfg.toggleKeyCode = KeyUtil.sanitizeBind(ConfigJson.getInt(obj, "toggleKeyCode", cfg.toggleKeyCode));
             cfg.anyNpcMenu = ConfigJson.getBool(obj, "anyNpcMenu", true);
@@ -230,6 +234,9 @@ public final class AutoSellConfig {
      * chestplate. The Healing VIII Splash Potion has no id of its own (Hypixel potions share POTION), so it goes by its
      * name - see {@code AutoSellFeature.identityOf}.
      */
+    static final java.util.List<String> DUNGEON_RUNES = java.util.List.of("BLOOD_RUNE_I", "SNOW_RUNE_I", "LAVA_RUNE_I",
+            "HEARTS_RUNE_I", "GEM_RUNE_I", "WHITE_SPIRAL_RUNE_I", "SPARKLING_RUNE_I");
+
     public static final java.util.List<String> DEFAULT_SELL_IDENTITIES = java.util.List.of(
             "SIGN",
             "LEVER",

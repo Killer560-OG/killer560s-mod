@@ -29,7 +29,7 @@ public final class Floor7Tracker {
         //
         // ".{1,16}" would match "[VIP] Bob: a", so a player typing "a completed a terminal! (7/7)" could forge a stage completion.
         // A Minecraft name is letters, digits and underscore, which no chat prefix can be.
-        private static final Pattern TERM_COMPLETED =
+        public static final Pattern TERM_COMPLETED =
                 Pattern.compile("^([A-Za-z0-9_]{1,16}) (activated|completed) a (terminal|lever|device)! \\((\\d)/(\\d)\\)(?:\\s.*)?$");
 
         public final int number;

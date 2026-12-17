@@ -433,11 +433,24 @@ public final class AutoSellFeature {
         if (com.killer560.hub.util.LegacyTrade.is(stack)) {
             return "LEGACY_TRADE_ITEM"; // on no list, so never sold: only /legacytrades takes it
         }
-        if ("ENCHANTED_BOOK".equals(id)) {
-            // Every book shares the id ENCHANTED_BOOK: a one-enchant book goes by its Bazaar product (ENCHANTMENT_ULTIMATE_WISE_5), a
-            // several-enchant book stays ENCHANTED_BOOK. An old ENCHANTED_BOOK entry therefore now matches only the latter.
+        if ("RUNE".equals(id) || "UNIQUE_RUNE".equals(id)) {
+            // Every rune is RUNE: go by its name ("◆ Blood Rune I" is BLOOD_RUNE_I), so a listed junk rune never sells a rare one.
+            String named = ItemIdentity.fromName(stack.getHoverName().getString().replace("◆", ""));
+            return named == null ? id : named;
+        }
+        if ("ENCHANTED_BOOK".equals(id) || "NEW_YEAR_CAKE".equals(id)) {
+            // One id across kinds: a one-enchant book goes by its Bazaar product (ENCHANTMENT_ULTIMATE_WISE_5), a cake by its
+            // year. A several-enchant book stays ENCHANTED_BOOK.
             net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
             id = tag == null ? id : com.killer560.hub.pricetooltip.ItemKeys.priceKey(tag, null);
+        } else if ("PET".equals(id)) {
+            // Every pet is PET: key it by kind and rarity (PET_ROCK_COMMON), so a listed junk pet never takes a Golden Dragon.
+            net.minecraft.nbt.CompoundTag tag = com.killer560.hub.util.ItemNbt.view(stack);
+            com.google.gson.JsonObject info = tag == null ? null : com.killer560.hub.pricetooltip.ItemKeys.petInfo(tag);
+            com.google.gson.JsonElement type = info == null ? null : info.get("type");
+            com.google.gson.JsonElement tier = info == null ? null : info.get("tier");
+            id = type == null || tier == null ? "PET_UNKNOWN"
+                    : "PET_" + type.getAsString().toUpperCase(java.util.Locale.ROOT) + "_" + tier.getAsString().toUpperCase(java.util.Locale.ROOT);
         }
         // Hypixel's potion ids and names can carry a count tail ("HEALING_VIII_SPLASH_POTION_X1"): the list holds the bare name.
         return id == null ? null : POTION_COUNT_TAIL.matcher(id).replaceFirst("");

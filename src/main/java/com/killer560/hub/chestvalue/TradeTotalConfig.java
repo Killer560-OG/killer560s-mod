@@ -18,7 +18,8 @@ public final class TradeTotalConfig {
             .add("enabled", false, c -> c.enabled, (c, v) -> c.enabled = v)
             .add("difference", true, c -> c.difference, (c, v) -> c.difference = v)
             .add("dealRating", false, c -> c.dealRating, (c, v) -> c.dealRating = v)
-            .add("itemValues", false, c -> c.itemValues, (c, v) -> c.itemValues = v);
+            .add("itemValues", false, c -> c.itemValues, (c, v) -> c.itemValues = v)
+            .add("partnerInfo", false, c -> c.partnerInfo, (c, v) -> c.partnerInfo = v);
 
     private static TradeTotalConfig instance;
     private static int version;
@@ -27,6 +28,7 @@ public final class TradeTotalConfig {
     private boolean difference = true;
     private boolean dealRating = false;
     private boolean itemValues = false;
+    private boolean partnerInfo = false;
     private int lowballPercent = 85;
 
     private TradeTotalConfig() {
@@ -99,6 +101,15 @@ public final class TradeTotalConfig {
 
     public void setItemValues(boolean v) {
         itemValues = v;
+        version++;
+    }
+
+    public boolean isPartnerInfo() {
+        return partnerInfo;
+    }
+
+    public void setPartnerInfo(boolean v) {
+        partnerInfo = v;
         version++;
     }
 

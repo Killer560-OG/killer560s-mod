@@ -38,7 +38,11 @@
      "Carry counts, NPC sale totals and sim practice records no longer double with two games open. A failed Auction House page no longer raises lowest BIN prices, and enchanted books, runes, potions and similar items are now priced by their exact variant. Best Floor To Farm counts each run when you claim several at once, the Dungeon Profit graph follows the Session switch, and cached auction listings no longer add a price history point.",
      "Auto Clear: most trips after a kill no longer stand a tick for their way-out check and leave on the kill's own tick.",
      "AP3 Fast Align keeps its exact timing when your sprint is cut off in the middle of it. Room prediction no longer errors and switches itself off.",
-     "AH Flipper and AH Advisor price a stack per item: a single item listed under a stack's total price is no longer offered as a flip and bought at ten times its worth, a cheap stack is judged against 64 times the price of one, and the AH Price Buttons' and Auto Relist's lowest BIN is the price of one item. Auto Relist lists the copy the AH Flipper bought, never your own copy of the same item."
+     "AH Flipper and AH Advisor price a stack per item: a single item listed under a stack's total price is no longer offered as a flip and bought at ten times its worth, a cheap stack is judged against 64 times the price of one, and the AH Price Buttons' and Auto Relist's lowest BIN is the price of one item. Auto Relist lists the copy the AH Flipper bought, never your own copy of the same item.",
+     "Terminal Aura no longer clicks a terminal you just finished again (\"This Terminal has already been completed!\") while the server has not yet renamed it.",
+     "Trade Total has a Partner Info switch (off by default): a line under the title says who the trade partner is to you, from what the mod already knows (friend, party, or stranger, and whether the name is a Hypixel nick). Nothing is looked up or sent.",
+     "Auto Clear: the first trip into a new room no longer stands a tick for its landing's way-out check; its warps go at once and only those into the new room wait for the answer.",
+     "Auto Sell and Quick Drop: putting one rune or pet on the sell list no longer sells or throws every rune or pet. Runes now go by their name (Blood Rune I) and pets by kind and rarity; a saved plain Rune entry becomes the level I runes dungeons drop."
     ]
    }
   ]

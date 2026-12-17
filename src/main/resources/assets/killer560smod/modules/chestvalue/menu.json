@@ -15,6 +15,7 @@
   "trade total/item values": "List what the other player offers under the totals, most valuable first (up to 6 lines), each with its value; an item with no price reads \"?\".",
   "trade total/deal rating": "Adds a line with what you give as a percent of what you get, and a verdict: Lowball (green) at or under your Lowball At percent, Fair (yellow) up to 100%, Overpay (red) above it. When you are the one selling, Overpay means you are being lowballed.",
   "trade total/lowball at": "At or under this percent of the value you get, the Deal Rating reads Lowball (50-100).",
+  "trade total/partner info": "Adds a line under the title saying who the trade partner is to you, from what the mod already knows: on your friends list, in your party, or a stranger, and whether the name is a Hypixel nick. Nothing is looked up or sent.",
   "trade total/difference": "Also show what you get minus what you give (green when you come out ahead, red when behind).",
   "chest value/sort": "Value: most valuable line first. Name: alphabetical. Left click goes forward, right click back."
  }

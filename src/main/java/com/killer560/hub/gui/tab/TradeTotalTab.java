@@ -33,6 +33,9 @@ public class TradeTotalTab extends BaseTab {
                     TradeTotalConfig.MAX_PERCENT, 1, 0, cfg::getLowballPercent, v -> cfg.setLowballPercent((int) Math.round(v)),
                     cfg::save));
         }
+        boolean slider = cfg.isDealRating() || isSearchScan();
+        widgets.add(onOffButton("Partner Info", cfg::isPartnerInfo, cfg::setPartnerInfo, cfg::save, null, contentX,
+                contentY + (slider ? 114 : 92), contentWidth, 18));
         return widgets;
     }
 }
