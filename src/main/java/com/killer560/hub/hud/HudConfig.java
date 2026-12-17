@@ -3,11 +3,8 @@ package com.killer560.hub.hud;
 import com.killer560.hub.util.ModPaths;
 import com.killer560.hub.util.BoolFields;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.killer560.hub.util.ConfigJson;
 
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,6 +33,8 @@ public final class HudConfig {
      */
     public static final float MIN_GLOBAL_SCALE = 0.05f;
     public static final float MAX_GLOBAL_SCALE = 3.0f;
+    /** A hand-edited file cannot make one element fill the screen. */
+    private static final float MAX_ELEMENT_SCALE = 10.0f;
     private float globalScale = 1.0f;
     /** Auto Scale (monitor), ON by default: multiplies the HUD and the mod's screens by {@link AutoScale#current()}. The
      *  HUD Scale slider multiplies on top. Lives here so profiles carry it with the positions it affects. */
@@ -80,10 +79,9 @@ public final class HudConfig {
     public static void load() {
         version++;
         HudConfig cfg = new HudConfig();
-        if (Files.exists(CONFIG_PATH)) {
+        JsonObject obj = ConfigJson.read(CONFIG_PATH);
+        if (obj != null) {
             try {
-                String json = Files.readString(CONFIG_PATH, StandardCharsets.UTF_8);
-                JsonObject obj = JsonParser.parseString(json).getAsJsonObject();
                 cfg.editKeyCode = com.killer560.hub.util.KeyUtil.sanitize(ConfigJson.getInt(obj, "editKeyCode", -1));
                 cfg.openMenuKeyCode = com.killer560.hub.util.KeyUtil.sanitize(ConfigJson.getInt(obj, "openMenuKeyCode",
                         cfg.openMenuKeyCode));
@@ -106,7 +104,7 @@ public final class HudConfig {
                         }
                         float scale = ConfigJson.getFloat(pos, "scale", Float.NaN);
                         if (!Float.isNaN(scale) && scale > 0f) {
-                            cfg.scales.put(id, scale);
+                            cfg.scales.put(id, Math.max(MIN_GLOBAL_SCALE, Math.min(MAX_ELEMENT_SCALE, scale)));
                         }
                     }
                 }
@@ -127,7 +125,10 @@ public final class HudConfig {
             JsonObject pos = new JsonObject();
             pos.addProperty("x", entry.getValue()[0]);
             pos.addProperty("y", entry.getValue()[1]);
-            pos.addProperty("scale", scales.getOrDefault(entry.getKey(), 1.0f));
+            Float scale = scales.get(entry.getKey());
+            if (scale != null) {
+                pos.addProperty("scale", scale);
+            }
             positions.add(entry.getKey(), pos);
         }
         // An element resized in the editor but never dragged has a scale and no position: write it scale-only.

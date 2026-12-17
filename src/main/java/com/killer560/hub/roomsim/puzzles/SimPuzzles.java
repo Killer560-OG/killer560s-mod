@@ -98,6 +98,7 @@ public final class SimPuzzles {
      */
     public static boolean isRoomComplete(String roomName) {
         if (roomName == null) return false;
+        if (SOLVED.contains(roomName.toLowerCase(Locale.ROOT))) return true;
         try {
             return switch (roomName.toLowerCase(Locale.ROOT)) {
                 case "three weirdos" -> SimQuizPuzzle.isWeirdosComplete();
@@ -107,7 +108,8 @@ public final class SimPuzzles {
                 case "tic tac toe" -> SimTicTacToePuzzle.isComplete();
                 case "teleport maze" -> SimTeleportMazePuzzle.isComplete();
                 case "creeper beams" -> SimCreeperPuzzle.isComplete();
-                case "higher blaze", "lower blaze" -> SimBlazePuzzle.isComplete();
+                case "higher blaze", "lower blaze" -> SimBlazePuzzle.isComplete()
+                        && roomName.equalsIgnoreCase(SimBlazePuzzle.boundRoom());
                 case "ice fill" -> SimIceFillPuzzle.isComplete();
                 case "ice path" -> SimIcePathPuzzle.isComplete();
                 default -> false;
@@ -116,6 +118,17 @@ public final class SimPuzzles {
             return false;
         }
     }
+
+    /** Rooms (lower case) solved before their puzzle class moved to a twin room on the same floor; see SimRoomPuzzles. */
+    private static final java.util.Set<String> SOLVED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Remembers a solved room before its puzzle class is bound to another room. */
+    public static void markSolved(String roomName) {
+        if (roomName != null) SOLVED.add(roomName.toLowerCase(Locale.ROOT));
+    }
+
+    /** A new floor: no room solved yet. */
+    public static void clearSolved() { SOLVED.clear(); }
 
     private SimPuzzles() {
     }
@@ -231,26 +244,40 @@ public final class SimPuzzles {
     }
 
     /**
-     * The player's reset (an Architect's First Draft or {@code /simpuzzle reset}): only failed puzzles reset, Water Board
-     * never, Boulder whether or not it failed. Failed rooms come from {@link com.killer560.hub.roomsim.SimRoomState}.
+     * The player's reset ({@code /simpuzzle reset}, or a draft with no floor built): only failed puzzles reset, Water
+     * Board never, Boulder whether or not it failed. Failed rooms come from {@link com.killer560.hub.roomsim.SimRoomState}.
      *
      * @return how many puzzles were reset (0 = nothing to reset, so a draft is not used up)
      */
-    public static int resetForPlayer() {
+    public static int resetForPlayer() { return resetFailed(null); }
+
+    /**
+     * An Architect's First Draft used inside {@code room}: as on Hypixel, only that room's puzzle resets (a failed one,
+     * or Boulder); anywhere else it does nothing.
+     *
+     * @return how many puzzles were reset (0 or 1)
+     */
+    public static int resetInRoom(String room) { return room == null ? 0 : resetFailed(room); }
+
+    private static int resetFailed(String only) {
         java.util.Set<String> keys = new java.util.LinkedHashSet<>();
         for (String room : com.killer560.hub.roomsim.SimRoomState.failedRooms()) {
+            if (only != null && !only.equalsIgnoreCase(room)) continue;
             String key = com.killer560.hub.roomsim.SimRoomPuzzles.puzzleKey(room);
             if (key != null && !key.equals("water")) {
                 keys.add(key);
                 com.killer560.hub.roomsim.SimRoomState.clearRoom(room);
             }
         }
-        keys.add("boulder");
+        if (only == null || "boulder".equals(com.killer560.hub.roomsim.SimRoomPuzzles.puzzleKey(only))) {
+            keys.add("boulder");
+        }
         int n = 0;
         for (String key : keys) {
             if (key.equals("boulder") && !BUILT_BOULDER.getAsBoolean()) continue;
             if (key.equals("blaze") && SimBlazePuzzle.restartFailed()
-                    || key.equals("tictactoe") && SimTicTacToePuzzle.restartFailed()) {
+                    || key.equals("tictactoe") && SimTicTacToePuzzle.restartFailed()
+                    || key.equals("quiz") && SimQuizPuzzle.restartFailed()) {
                 n++;
                 continue;
             }
@@ -268,6 +295,7 @@ public final class SimPuzzles {
     public static void resetAll() {
         // An Architect's First Draft comes through here and the room stops being failed, so the red square goes too.
         com.killer560.hub.roomsim.SimRoomState.clear();
+        SOLVED.clear();
         for (Runnable r : RESETS.values()) {
             try {
                 r.run();

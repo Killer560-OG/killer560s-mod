@@ -170,7 +170,7 @@ public final class InventoryHudFeature {
             rects.outline(x, y, w, h, withAlpha(menu == null ? ThemeAccent.accent(PANEL_BORDER) : menu.accent(), opacity));
             if (bg == InventoryHudConfig.Background.SLOTS) {
                 int slotBg = withAlpha(menu == null ? SLOT_BG : menu.card(), opacity);
-                int slotBorder = withAlpha(menu == null ? SLOT_BORDER : menu.border(), opacity);
+                int slotBorder = withAlpha(menu == null ? ThemeAccent.dim(SLOT_BORDER) : menu.border(), opacity);
                 for (int row = 0; row < ROWS; row++) {
                     for (int col = 0; col < COLS; col++) {
                         int cx = x + pad + displayCol(cfg, row, col) * cell;

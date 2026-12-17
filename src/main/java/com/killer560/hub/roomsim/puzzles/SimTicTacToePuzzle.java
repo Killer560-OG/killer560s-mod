@@ -55,6 +55,8 @@ public final class SimTicTacToePuzzle {
     private static final char[] board = new char[9];
     private static volatile boolean built = false;
     private static volatile boolean complete = false;
+    /** A bound board the computer won: it stays as played until an Architect's First Draft ({@link #restartFailed}). */
+    private static volatile boolean failed = false;
 
     private SimTicTacToePuzzle() {
     }
@@ -81,7 +83,7 @@ public final class SimTicTacToePuzzle {
             if (pendingReply == null || --replyTicksLeft > 0) return;
             Integer reply = pendingReply;
             pendingReply = null;
-            if (!built || complete || board[reply] != EMPTY || !SimState.canAct(client)) return;
+            if (!built || complete || failed || board[reply] != EMPTY || !SimState.canAct(client)) return;
             board[reply] = COMPUTER;
             MinecraftServer server = client.getSingleplayerServer();
             if (server != null) {
@@ -97,13 +99,13 @@ public final class SimTicTacToePuzzle {
                 return InteractionResult.PASS;
             }
             Integer index = CELL_INDEX.get(hitResult.getBlockPos());
-            if (index == null || !built || complete || board[index] != EMPTY || pendingReply != null) {
+            if (index == null || !built || complete || failed || board[index] != EMPTY || pendingReply != null) {
                 return InteractionResult.PASS; // not his turn while the computer's reply is pending
             }
             if (guest) {
                 // A co-op guest's move, played on his client thread like his own; checked again there.
                 client.execute(() -> {
-                    if (built && !complete && board[index] == EMPTY && pendingReply == null) onPlayerClick(client, index);
+                    if (built && !complete && !failed && board[index] == EMPTY && pendingReply == null) onPlayerClick(client, index);
                 });
             } else {
                 onPlayerClick(client, index);
@@ -264,6 +266,7 @@ public final class SimTicTacToePuzzle {
     private static void restartBound() {
         Arrays.fill(board, EMPTY);
         complete = false;
+        failed = false;
         built = true;
         Integer opening = getBestMove(board, false);
         if (opening != null) {
@@ -347,6 +350,7 @@ public final class SimTicTacToePuzzle {
         Arrays.fill(board, EMPTY);
         built = false;
         complete = false;
+        failed = false;
     }
 
     public static void reset() {
@@ -372,6 +376,7 @@ public final class SimTicTacToePuzzle {
         Arrays.fill(board, EMPTY);
         built = false;
         complete = false;
+        failed = false;
     }
 
     /** Player clicked an empty cell: place O, then (unless that ended the game) let the computer reply once. */
@@ -404,9 +409,9 @@ public final class SimTicTacToePuzzle {
             // with the room name as well as the puzzle name (see SimRoomState).
             SimPuzzles.reportFail("Tic Tac Toe", "Tic Tac Toe");
             if (boundAnchor != null) {
-                // Bound to a real room: a fresh game on the same board (reset() would punch nine holes in the room's wall).
-                ModChat.send("Sim", ModChat.bad("Computer got three in a row - new game."));
-                restartBound();
+                // Bound to a real room: failed as on Hypixel, the board stays until a draft (reset() would punch nine holes in the room's wall).
+                failed = true;
+                ModChat.send("Sim", ModChat.bad("Computer got three in a row - an Architect's First Draft restarts it."));
             } else {
                 ModChat.send("Sim",
                         ModChat.bad("Computer got three in a row - resetting. Build again to retry."));

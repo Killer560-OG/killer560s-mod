@@ -56,7 +56,7 @@ public abstract class PauseMenuIconRowMixin {
         LayoutElement out = hide ? element : original.call(helper, element, span, settings);
         try {
             if (com.killer560.hub.modules.Modules.installed("modlist") && com.killer560.hub.modlist.ModListConfig.getInstance().isEnabled()
-                    && (!FabricLoader.getInstance().isModLoaded("modmenu") || hide && holdsModMenu(element))) {
+                    && (!FabricLoader.getInstance().isModLoaded("modmenu") || hide && killer560smod$holdsModMenu(element))) {
                 Screen self = (Screen) (Object) this;
                 Optional<? extends Holder<Dialog>> extra = getCustomAdditions();
                 boolean links = extra.isPresent() && extra.get().is(Dialogs.SERVER_LINKS);
@@ -95,7 +95,8 @@ public abstract class PauseMenuIconRowMixin {
         return original.call(helper, element, span);
     }
 
-    private static boolean holdsModMenu(LayoutElement row) {
+    @Unique
+    private static boolean killer560smod$holdsModMenu(LayoutElement row) {
         boolean[] found = {false};
         row.visitWidgets(w -> found[0] |= w.getClass().getName().startsWith("com.terraformersmc.modmenu."));
         return found[0];

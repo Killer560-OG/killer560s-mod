@@ -113,7 +113,7 @@ public final class RealTimeFeature {
             RealTimeConfig cfg = RealTimeConfig.getInstance();
             Minecraft client = Minecraft.getInstance();
             if (!cfg.isEnabled() || HudVisibility.hidesHud()) return;
-            int color = cfg.getTextColor();
+            int color = com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getTextColor(), RealTimeConfig.DEFAULT_TEXT_COLOR);
             if ((color >>> 24) == 0) {
                 color |= 0xFF000000;
             }

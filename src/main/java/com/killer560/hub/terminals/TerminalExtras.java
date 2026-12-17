@@ -96,7 +96,7 @@ public final class TerminalExtras {
     static boolean showingForTest() { return shownUntilMs > System.currentTimeMillis(); }
 
     private static void draw(GuiGraphicsExtractor g) {
-        if (shownUntilMs == 0L) return;
+        if (shownUntilMs == 0L || com.killer560.hub.compat.McCompat.hudHidden(net.minecraft.client.Minecraft.getInstance())) return;
         long left = shownUntilMs - System.currentTimeMillis();
         if (left <= 0L) {
             shownUntilMs = 0L;

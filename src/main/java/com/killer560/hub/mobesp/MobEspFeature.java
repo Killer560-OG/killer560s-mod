@@ -248,6 +248,7 @@ public final class MobEspFeature {
         foundTracers.clear();
         FOUND_SIGHT.clear();
         int stars = 0;
+        int starredColor = com.killer560.hub.gui.ThemeAccent.orDefault(cfg.getStarredColor(), MobEspConfig.DEFAULT_STARRED_COLOR);
         int bats = 0;
         List<ArmorStand> felSkullsSeen = FEL_SKULLS_SEEN;
         List<Entity> mimicsSeen = MIMICS_SEEN;
@@ -308,13 +309,13 @@ public final class MobEspFeature {
                 // Starred mobs ignore Range and Room Scoped: all of them are drawn until they die, wherever they are.
                 // Line of sight still applies.
                 if (wantStars && mob != null && accept(client, eye, mob, Double.MAX_VALUE, null, throughWalls, glow, filled,
-                        throughWalls, foundBoxes, foundGlows, cfg.getStarredColor())) {
+                        throughWalls, foundBoxes, foundGlows, starredColor)) {
                     stars++;
                 }
             } else if (readStars && entity instanceof Player p && isMiniboss(client, p)) {
                 rememberStarred(p);
                 if (wantStars && accept(client, eye, p, Double.MAX_VALUE, null, throughWalls, glow, filled, throughWalls,
-                        foundBoxes, foundGlows, cfg.getStarredColor())) {
+                        foundBoxes, foundGlows, starredColor)) {
                     stars++;
                 }
             } else if (wantMimic && entity instanceof net.minecraft.world.entity.monster.zombie.Zombie z && z.isBaby()
@@ -330,7 +331,7 @@ public final class MobEspFeature {
             // Starred mobs whose name-tag stand the client no longer has: servers keep stands loaded for a shorter range
             // than mobs, so a mob 1.5-2 room tiles away stays while its star does not. A mob once seen starred stays starred.
             stars += rememberedStarred(client, eye, wantStars, throughWalls, glow, filled, foundBoxes, foundGlows,
-                    cfg.getStarredColor());
+                    starredColor);
         }
         if (wantFels) {
             fels(client, eye, felSkullsSeen, throughWalls, glow, filled, foundBoxes, foundGlows, cfg.getFelColor());

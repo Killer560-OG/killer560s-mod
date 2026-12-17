@@ -39,8 +39,8 @@ public final class PathWorldRenderer {
         if (!NavigationManager.isActive()) return;
         NavigationManager.Target target = NavigationManager.target();
         List<Vec3> path = NavigationManager.path();
-        float[] pc = WorldRenderUtils.argbToFloats(cfg.getPathColor());
-        float[] tc = WorldRenderUtils.argbToFloats(cfg.getTargetColor());
+        float[] pc = WorldRenderUtils.argbToFloats(com.killer560.hub.gui.ThemeAccent.orDefault(cfg.getPathColor(), PathfindingConfig.DEFAULT_PATH_COLOR));
+        float[] tc = WorldRenderUtils.argbToFloats(com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getTargetColor(), PathfindingConfig.DEFAULT_TARGET_COLOR));
         float thickness = cfg.getLineThickness();
 
         if (cfg.isShowPath() && !path.isEmpty() && !NavigationManager.unroutable()) { // one point left (next to the target) still gets its line from the crosshair
@@ -75,7 +75,7 @@ public final class PathWorldRenderer {
                 tc[0], tc[1], tc[2], 0.5f, thickness);
         if (cfg.isShowTargetLabel()) {
             double distance = NavigationManager.remainingDistance();
-            renderText(context, t.x, t.y + 1.8, t.z, target.label, 0xFF000000 | (cfg.getTargetColor() & 0xFFFFFF),
+            renderText(context, t.x, t.y + 1.8, t.z, target.label, 0xFF000000 | (com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getTargetColor(), PathfindingConfig.DEFAULT_TARGET_COLOR) & 0xFFFFFF),
                     String.format(Locale.US, "%.0fm", distance), 0xFF000000 | ModChat.LIGHT_ORANGE, cfg.getTextScale());
         }
     }
@@ -85,7 +85,7 @@ public final class PathWorldRenderer {
         IslandGraph graph = GraphRepository.get(island);
         if (graph == null) return;
         Vec3 cam = McRender.cameraPos(context);
-        float[] c = WorldRenderUtils.argbToFloats(cfg.getTargetColor());
+        float[] c = WorldRenderUtils.argbToFloats(com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getTargetColor(), PathfindingConfig.DEFAULT_TARGET_COLOR));
         List<IslandGraph.Node> unfound = unfoundSouls(graph, island, ProfileTracker.key());
         for (int i = 0; i < unfound.size(); i++) {
             IslandGraph.Node soul = unfound.get(i);

@@ -211,6 +211,10 @@ public final class SimRoomPuzzles {
         }
         // Last floor's red squares with it. Nothing on THIS floor has been failed yet.
         SimRoomState.clear();
+        com.killer560.hub.roomsim.puzzles.SimPuzzles.clearSolved();
+        WAITING.clear();
+        BOUND.clear();
+        TOLD.clear();
         // And the last floor's measured nudges (a stale entry would move a solver in a room that needs none).
         ROOM_DY.clear();
         int armed = 0;
@@ -228,8 +232,10 @@ public final class SimRoomPuzzles {
             if (puzzle == null) continue;
             seen++;
             if (!tried.add(puzzle)) {
-                LOGGER.warn("Sim puzzles: {} is the second {} room on this floor - only one can be armed, "
-                        + "because the puzzle holds one arena's worth of state", placed.name(), puzzle);
+                // The class holds one arena: this twin is armed once the first is solved and a player walks in.
+                LOGGER.info("Sim puzzles: {} is the second {} room on this floor - armed once the first is solved",
+                        placed.name(), puzzle);
+                WAITING.add(new Object[]{puzzle, p, key, placed.name()});
                 continue;
             }
             // Wrapped: a throw here would skip the rest of the build callback (secret audit, mimic, map publish, loading screen).
@@ -242,6 +248,7 @@ public final class SimRoomPuzzles {
                 ok = false;
             }
             if (ok) {
+                BOUND.put(puzzle, placed.name());
                 armed++;
                 names.append(names.isEmpty() ? "" : ", ").append(placed.name());
                 // What the solver will be told, next to what the puzzle bound at; they agree by construction (the map publish reads this table).
@@ -323,6 +330,52 @@ public final class SimRoomPuzzles {
         int worldZ0 = origin.getZ() - RoomLibrary.TILE / 2 - room.margin;
         int[] local = RoomPlacer.rotateLocal(cx, cz, room.sizeX, room.sizeZ, p.pasteRotation());
         return new BlockPos(worldX0 + local[0], SimAltitude.toWorld(cy), worldZ0 + local[1]);
+    }
+
+    /** Second rooms of a puzzle class on this floor, not armed yet: {class, Placement, key, room name}. */
+    private static final List<Object[]> WAITING = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** Puzzle class to the room it is armed in now. */
+    private static final java.util.Map<String, String> BOUND = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Waiting rooms already told to solve their twin first, so the line goes once a visit. */
+    private static final Set<String> TOLD = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** Arms a waiting twin room when a player walks in and its class's armed room is solved. */
+    public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (WAITING.isEmpty() || server.getTickCount() % 10 != 0) return;
+            for (net.minecraft.server.level.ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                String room = SimWhere.roomNameAt(sp.blockPosition());
+                if (room == null) continue;
+                for (Object[] w : WAITING) {
+                    if (room.equals(w[3])) armWaiting(server.overworld(), w);
+                }
+            }
+        });
+    }
+
+    private static void armWaiting(ServerLevel level, Object[] w) {
+        String puzzle = (String) w[0];
+        String room = (String) w[3];
+        String first = BOUND.get(puzzle);
+        if (first != null && !com.killer560.hub.roomsim.puzzles.SimPuzzles.isRoomComplete(first)) {
+            if (TOLD.add(room)) {
+                net.minecraft.client.Minecraft.getInstance().execute(() -> com.killer560.hub.util.ModChat.send("Sim",
+                        com.killer560.hub.util.ModChat.dim("Solve " + first + " first - the sim arms " + room
+                                + " once it is solved")));
+            }
+            return;
+        }
+        WAITING.remove(w);
+        if (first != null) com.killer560.hub.roomsim.puzzles.SimPuzzles.markSolved(first);
+        boolean ok;
+        try {
+            ok = bind(level, puzzle, (Placement) w[1], (String) w[2]);
+        } catch (Throwable t) {
+            LOGGER.error("Sim puzzles: binding {} in {} threw", puzzle, room, t);
+            ok = false;
+        }
+        if (ok) BOUND.put(puzzle, room);
+        LOGGER.info("Sim puzzles: {} {} now that {} is solved", room, ok ? "armed" : "was NOT armed", first);
     }
 
     /** One bind, picked by puzzle name; split out so every puzzle goes through the guard in {@link #armFloor}. */

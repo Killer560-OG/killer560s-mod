@@ -31,7 +31,7 @@ public final class StunSpotWaypoints {
         List<ThornConfig.StunSpot> spots = shown(cfg);
         if (spots.isEmpty()) return;
         String floor = ThornFeature.thornFloor();
-        float[] c = WorldRenderUtils.argbToFloats(cfg.getStunSpotColor());
+        float[] c = WorldRenderUtils.argbToFloats(com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getStunSpotColor(), ThornConfig.DEFAULT_STUN_SPOT_COLOR));
         for (ThornConfig.StunSpot spot : spots) {
             if (!spot.appliesTo(floor)) continue;
             double bx = Math.floor(spot.x());
@@ -40,7 +40,7 @@ public final class StunSpotWaypoints {
             AABB box = new AABB(bx, by, bz, bx + 1, by + 1, bz + 1);
             com.killer560.hub.util.StyledBoxes.box(context, com.killer560.hub.util.BoxStyles.STUN_SPOTS, box, c[0], c[1], c[2], 0.3f, 1f, 2f, false);
             if (cfg.isStunSpotLabels() && spot.label() != null && !spot.label().isBlank()) {
-                renderLabel(context, bx + 0.5, by + 1.6, bz + 0.5, spot.label(), 0xFF000000 | cfg.getStunSpotColor());
+                renderLabel(context, bx + 0.5, by + 1.6, bz + 0.5, spot.label(), 0xFF000000 | com.killer560.hub.gui.ThemeAccent.lightOrDefault(cfg.getStunSpotColor(), ThornConfig.DEFAULT_STUN_SPOT_COLOR));
             }
         }
     }

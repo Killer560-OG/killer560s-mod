@@ -608,20 +608,23 @@ public final class SimItems {
     }
 
     /**
-     * Architect's First Draft: resets the puzzle in the room you are in, and is consumed. The sim does not know
-     * which room a puzzle belongs to, so it resets the puzzles that are built (same thing while one is up).
+     * Architect's First Draft: resets the puzzle in the room you are in, and is consumed. With no floor built (a
+     * standalone arena) it resets every failed puzzle.
      */
     private static boolean architectDraft(ServerPlayer sp) {
         // Consumed only when it reset something (only failed puzzles and Boulder can be); shrunk on the server thread.
         var stack = sp.getInventory().getSelectedItem();
         var server = sp.level().getServer();
+        boolean floor = !SimRoomIndex.placedView().isEmpty();
+        String room = floor ? SimWhere.roomNameAt(sp.blockPosition()) : null;
         SimAbilities.onClient(() -> {
-            int n = com.killer560.hub.roomsim.puzzles.SimPuzzles.resetForPlayer();
+            int n = floor ? com.killer560.hub.roomsim.puzzles.SimPuzzles.resetInRoom(room)
+                    : com.killer560.hub.roomsim.puzzles.SimPuzzles.resetForPlayer();
             if (n > 0) {
                 server.execute(() -> stack.shrink(1));
                 ModChat.send("Sim", ModChat.text("Puzzle reset"));
             } else {
-                ModChat.send("Sim", ModChat.dim("Nothing to reset - only a failed puzzle (or Boulder) can be reset"));
+                ModChat.send("Sim", ModChat.dim("Nothing to reset - only a failed puzzle (or Boulder) in the room you are in can be reset"));
             }
         });
         return true;

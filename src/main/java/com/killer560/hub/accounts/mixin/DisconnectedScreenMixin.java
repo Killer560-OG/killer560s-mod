@@ -10,6 +10,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -24,25 +25,26 @@ public class DisconnectedScreenMixin {
 
     @Inject(method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V", at = @At("RETURN"))
     private void killer560smod$simple(Screen parent, Component title, Component reason, CallbackInfo ci) {
-        handle(reason);
+        killer560smod$handle(reason);
     }
 
     @Inject(method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V", at = @At("RETURN"))
     private void killer560smod$simpleWithButton(Screen parent, Component title, Component reason, Component buttonText, CallbackInfo ci) {
-        handle(reason);
+        killer560smod$handle(reason);
     }
 
     @Inject(method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/DisconnectionDetails;)V", at = @At("RETURN"))
     private void killer560smod$details(Screen parent, Component title, DisconnectionDetails details, CallbackInfo ci) {
-        handle(details == null ? null : details.reason());
+        killer560smod$handle(details == null ? null : details.reason());
     }
 
     @Inject(method = "<init>(Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/DisconnectionDetails;Lnet/minecraft/network/chat/Component;)V", at = @At("RETURN"))
     private void killer560smod$detailsWithButton(Screen parent, Component title, DisconnectionDetails details, Component buttonText, CallbackInfo ci) {
-        handle(details == null ? null : details.reason());
+        killer560smod$handle(details == null ? null : details.reason());
     }
 
-    private void handle(Component reason) {
+    @Unique
+    private void killer560smod$handle(Component reason) {
         // Auto Report Bans (opt-in) reads every disconnect screen, joined or not; it does its own Hypixel and ban checks.
         com.killer560.hub.banreport.BanReportFeature.onDisconnectScreen(this, reason);
         if (!PendingConnection.isPending()) {

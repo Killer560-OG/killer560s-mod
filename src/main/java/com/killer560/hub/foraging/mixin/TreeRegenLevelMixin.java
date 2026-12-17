@@ -5,6 +5,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -20,16 +21,17 @@ public abstract class TreeRegenLevelMixin {
 
     @Inject(method = "setServerVerifiedBlockState", at = @At("HEAD"), require = 0)
     private void killer560smod$treeRegen(BlockPos pos, BlockState state, int flags, CallbackInfo ci) {
-        change(pos, state);
+        killer560smod$change(pos, state);
     }
 
     /** His own break: vanilla sets the block client-side through {@code setBlock} before the server answers. */
     @Inject(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At("HEAD"), require = 0)
     private void killer560smod$treeRegenSet(BlockPos pos, BlockState state, int flags, int depth, CallbackInfoReturnable<Boolean> cir) {
-        change(pos, state);
+        killer560smod$change(pos, state);
     }
 
-    private void change(BlockPos pos, BlockState state) {
+    @Unique
+    private void killer560smod$change(BlockPos pos, BlockState state) {
         if (!com.killer560.hub.util.RemoveFor20.ACTIVE) {
             return;
         }

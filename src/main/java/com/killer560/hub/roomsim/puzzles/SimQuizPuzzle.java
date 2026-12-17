@@ -51,6 +51,8 @@ public final class SimQuizPuzzle {
 
     private static volatile boolean built = false;
     private static volatile boolean complete = false;
+    /** A bound room answered wrong: it stays failed until an Architect's First Draft ({@link #restartFailed}). */
+    private static volatile boolean failed = false;
     private static volatile int correctIndex = -1;
 
     /** {world position, answer index} for each of a bound room's twelve pillar buttons. Null when standalone. */
@@ -121,7 +123,7 @@ public final class SimQuizPuzzle {
                 return InteractionResult.PASS;
             }
             Integer index = CELL_INDEX.get(hitResult.getBlockPos());
-            if (index == null || !built || complete) return InteractionResult.PASS;
+            if (index == null || !built || complete || failed) return InteractionResult.PASS;
             String who = player.getGameProfile().name();
             // A co-op guest's chest is judged on his client thread, as his own click is.
             if (guest) client.execute(() -> onChestClick(client, index, who)); else onChestClick(client, index, who);
@@ -728,6 +730,7 @@ public final class SimQuizPuzzle {
         NPC_IDS.clear();
         built = false;
         complete = false;
+        failed = false;
         correctIndex = -1;
     }
 
@@ -773,11 +776,12 @@ public final class SimQuizPuzzle {
         LABELS.clear();
         built = false;
         complete = false;
+        failed = false;
         correctIndex = -1;
     }
 
     private static void onChestClick(Minecraft client, int index, String who) {
-        if (complete || !SimState.canAct(client)) return;
+        if (complete || failed || !SimState.canAct(client)) return;
         MinecraftServer server = client.getSingleplayerServer();
         if (weirdosRoom && WEIRDOS_SPOKEN.size() < 3) {
             // Hypixel refuses a chest until all three weirdos have spoken: nothing opens and the puzzle is not failed.
@@ -800,16 +804,12 @@ public final class SimQuizPuzzle {
                 raw(client, "[STATUE] Oruo the Omniscient: " + who + " answered the final question correctly!");
             }
         } else {
-            // Wrong chest: fail like the real puzzle and reset so the next attempt is a new question. Tells Architect's
-            // First Draft a puzzle failed, with the room's own name (this class runs two rooms), which also turns it red on the map.
+            // Wrong chest: fail like the real puzzle, with the room's own name (this class runs two rooms), which also turns it red on the map.
             SimPuzzles.reportFail(boundRoom == null ? "Quiz" : boundRoom, boundRoom);
             if (boundPositions != null && server != null) {
-                // Bound to a real room: a new question on the same chests (reset() would delete them, and Three Weirdos' are the room's own).
-                ModChat.send("Sim", ModChat.bad("Wrong answer - new question."));
-                askedAtMs = 0L;
-                announced = false;
-                BlockPos[] positions = boundPositions;
-                server.execute(() -> newQuestion(server.overworld(), positions, true, true));
+                // Bound to a real room: failed until a draft, as on Hypixel (reset() would delete the room's own chests).
+                failed = true;
+                ModChat.send("Sim", ModChat.bad("Wrong answer - an Architect's First Draft restarts it."));
             } else {
                 ModChat.send("Sim", ModChat.bad("Wrong answer - resetting. Build again to retry."));
                 reset();
@@ -1119,8 +1119,10 @@ public final class SimQuizPuzzle {
             // Hypixel's wrong-answer line.
             oruoSay(name + " chose the wrong answer! I shall never forget this moment of misrememberance.");
             SimPuzzles.reportFail(boundRoom == null ? "Quiz" : boundRoom, boundRoom);
-            ModChat.send("Sim", ModChat.bad("Wrong answer - leave the room and walk back in to start again."));
+            ModChat.send("Sim", ModChat.bad("Wrong answer - an Architect's First Draft restarts it."));
             forgetOruoFlowOnly();
+            oruoFlow = "FAILED";
+            failed = true;
             return;
         }
         ORUO_ACCEPTED.add(new long[]{q, now, oruoOpenAt});
@@ -1150,7 +1152,31 @@ public final class SimQuizPuzzle {
         });
     }
 
-    /** Test hooks: where Oruo is ({@code IDLE}, {@code RUNNING}, {@code DONE}), which question, and its lock. */
+    /**
+     * An Architect's First Draft on a failed bound room: Oruo back to not started (a player in the room begins him at
+     * once), or a new question on Three Weirdos' chests.
+     *
+     * @return false for a standalone arena (the caller resets it the old way)
+     */
+    static boolean restartFailed() {
+        BlockPos[] positions = boundPositions;
+        MinecraftServer server = Minecraft.getInstance().getSingleplayerServer();
+        if (boundRoom == null || positions == null || server == null) return false;
+        failed = false;
+        askedAtMs = 0L;
+        announced = false;
+        server.execute(() -> {
+            if (oruoRoom()) {
+                forgetOruoFlowOnly();
+                ORUO_INSIDE.clear();
+            } else {
+                newQuestion(server.overworld(), positions, true, true);
+            }
+        });
+        return true;
+    }
+
+    /** Test hooks: where Oruo is ({@code IDLE}, {@code RUNNING}, {@code DONE}, {@code FAILED}), which question, and its lock. */
     public static String oruoFlow() { return oruoFlow; }
 
     public static int oruoQuestion() { return oruoQuestion; }

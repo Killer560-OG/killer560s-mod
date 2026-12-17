@@ -37,6 +37,11 @@ public final class ThemeAccent {
         return orDefault(color, amberDef, amberDef);
     }
 
+    /** {@link #orDefault(int, int)} for a bright amber default: on its default it is the theme's {@link #light}. */
+    public static int lightOrDefault(int color, int amberDef) {
+        return color == amberDef ? light(amberDef) : color;
+    }
+
     /** The theme's bright accent (amber 0xFFA040 / 0xFFAA00: titles, headers, hovered outlines). */
     public static int light(int amber) {
         OverlayPalette p = themed();

@@ -320,6 +320,7 @@ public final class LiveMapFeature {
         resetGeneration++;
         mapVersion++;
         foundSecretsByRoom.clear();
+        barRoom = null;
         DungeonMapScanner.reset();
         PartyMapIntel.reset();
         onReset.run();
@@ -1084,6 +1085,11 @@ public final class LiveMapFeature {
 
     /** The reference {@code ActionBarParser}: the action bar's "x/y Secrets" is the current room's count;
      *  only trusted when y matches the room's database secret total. */
+    /** The room the last action bar line was read in, and since when: a line in its first second can still be the last room's. */
+    private static String barRoom;
+    private static long barRoomSinceMs;
+    private static final long BAR_ROOM_SETTLE_MS = 1000L;
+
     public static void onActionBar(String text) {
         if (text == null || !DungeonState.isInDungeon() || isInBoss() || !text.contains("Secrets")) {
             return;
@@ -1096,6 +1102,14 @@ public final class LiveMapFeature {
         int idx = currentRoomIndex();
         RoomGroup group = idx < 0 ? null : groupAt(idx);
         if (group == null || group.entry == null || group.entry.name == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (!group.entry.name.equals(barRoom)) {
+            barRoom = group.entry.name;
+            barRoomSinceMs = now;
+        }
+        if (now - barRoomSinceMs < BAR_ROOM_SETTLE_MS) {
             return;
         }
         try {
@@ -1658,24 +1672,29 @@ public final class LiveMapFeature {
      * waits for the action bar's next line, so a room left straight after a secret read one short until he came back in
      * (killer560, 2026-10-19: "it says 4/5 but if I go back in it updates"). The action bar still corrects it.
      */
-    public static void noteSecretTakenAt(double x, double z) {
+    /** @return whether the room's count went up (not when it already showed its total). */
+    public static boolean noteSecretTakenAt(double x, double z) {
         DungeonLayout layout = DungeonLayout.capture();
         int id = layout.roomAtWorld(x, z);
         if (id < 0) {
-            return;
+            return false;
         }
         String name = layout.name(id);
         for (RoomGroup g : groupsView()) {
             if (g.entry != null && name != null && name.equals(g.entry.name) && g.entry.secrets > 0) {
                 int prev = Math.max(0, foundSecretsByRoom.getOrDefault(name, 0));
-                foundSecretsByRoom.put(name, Math.min(g.entry.secrets, prev + 1));
+                if (prev >= g.entry.secrets) {
+                    return false;
+                }
+                foundSecretsByRoom.put(name, prev + 1);
                 mapVersion++;
-                return;
+                return true;
             }
         }
+        return false;
     }
 
-    /** {@link #noteSecretTakenAt} taken back: what was counted at (x, z) was no secret (a locked chest). */
+    /** A {@link #noteSecretTakenAt} that returned true, taken back: what was counted at (x, z) was no secret (a locked chest). */
     public static void noteSecretUndoneAt(double x, double z) {
         DungeonLayout layout = DungeonLayout.capture();
         int id = layout.roomAtWorld(x, z);

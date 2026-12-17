@@ -646,37 +646,11 @@ public final class SimTeleportMazePuzzle {
         // Tells Architect's First Draft a puzzle failed, with the room name as well as the puzzle name (see SimRoomState).
         SimPuzzles.reportFail("Teleport Maze", "Teleport Maze");
         ModChat.send("Sim", ModChat.bad("Wrong pad - resetting the maze."));
-        com.killer560.hub.roomsim.SimRoomPuzzles.Anchor bound = boundAnchor;
-        if (bound != null) {
-            // Bound to a real room: the pads are re-drawn in place and the player put back on the start pad (build() would paste the standalone arena inside the room).
-            rearmBound(client, bound);
-            return;
-        }
+        // Only the standalone arena gets here: a bound room runs tickBound, where a wrong pad is not a fail.
         BlockPos origin = storedOrigin;
         if (origin != null) {
             client.execute(() -> build(client, origin));
         }
-    }
-
-    /** Fresh correct pads and back to the start, for a maze bound to a real captured room. */
-    private static void rearmBound(Minecraft client, com.killer560.hub.roomsim.SimRoomPuzzles.Anchor bound) {
-        PAD_INDEX.clear();
-        for (int c = 0; c < CELL_COUNT; c++) {
-            for (int i = 0; i < PADS_PER_CELL; i++) {
-                indexPad(bound.world(REAL_PADS[c * PADS_PER_CELL + i]), c, i);
-            }
-        }
-        // The door back in, same as bindAt - without it a reset leaves him on a start pad that does nothing.
-        indexPad(bound.world(REAL_PADS[29]), ENTRY_CELL, 0);
-        int[] chosen = new int[CELL_COUNT];
-        for (int c = 0; c < CELL_COUNT; c++) {
-            chosen[c] = ThreadLocalRandom.current().nextInt(PADS_PER_CELL);
-        }
-        correctPad = chosen;
-        currentCell = 0;
-        complete = false;
-        BlockPos start = bound.world(REAL_PADS[29]);
-        teleport(client, start.getX() + 0.5, start.getY() + LANDING_HEIGHT, start.getZ() + 0.5);
     }
 
     /** Server-authoritative teleport, same shape as {@code SimAbilities#teleport}: moves the SERVER's player, relative set empty so yaw/pitch are kept. */

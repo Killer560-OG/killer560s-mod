@@ -45,6 +45,8 @@ public final class RouteRunMemory {
     private static final Map<String, Got> got = new LinkedHashMap<>();
     /** Secrets a met await has used: never counted for a second node. */
     private static final Set<String> claimed = new HashSet<>();
+    /** Secrets that raised the map's count: only those are taken back from it. */
+    private static final Set<String> mapCounted = new HashSet<>();
     /** Nodes whose await (or bat node's kill) was met this run, by {@link #nodeKey}. */
     private static final Set<String> metNodes = new HashSet<>();
     /** Nodes that began this run, by {@link #nodeKey}: {@link #everyNodeFired}. */
@@ -91,6 +93,7 @@ public final class RouteRunMemory {
     private static void clearAll() {
         got.clear();
         claimed.clear();
+        mapCounted.clear();
         metNodes.clear();
         firedNodes.clear();
         routedRooms.clear();
@@ -156,8 +159,8 @@ public final class RouteRunMemory {
             Got g = new Got(key, pos, AwaitEvents.now(), what);
             got.put(key, g);
             // A lever is no secret to Hypixel: it never raises the map's count.
-            if (what == null || !what.startsWith("lever")) {
-                LiveMapFeature.noteSecretTakenAt(pos.x, pos.z);
+            if ((what == null || !what.startsWith("lever")) && LiveMapFeature.noteSecretTakenAt(pos.x, pos.z)) {
+                mapCounted.add(key);
             }
             LOGGER.info("[RouteMemory] remembered secret {} [{}] at {} in room {} tick {} ({} this run; route running={},"
                             + " Auto Clear running={})", what, key,
@@ -185,7 +188,7 @@ public final class RouteRunMemory {
             return false;
         }
         claimed.remove(key);
-        if (g.pos() != null && (g.what() == null || !g.what().startsWith("lever"))) {
+        if (mapCounted.remove(key) && g.pos() != null) {
             LiveMapFeature.noteSecretUndoneAt(g.pos().x, g.pos().z);
         }
         if (g.what() != null && g.what().startsWith("chest")) {

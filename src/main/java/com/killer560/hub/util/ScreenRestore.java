@@ -65,11 +65,11 @@ public final class ScreenRestore {
         return false;
     }
 
-    /** The close redirect: what {@code clientSideCloseContainer} shows instead of {@code setScreen(null)}. */
-    public static void closeContainerScreen(Minecraft client) {
+    /** The close wrap: true when it handled {@code clientSideCloseContainer}'s {@code setScreen(null)}; false = run the original. */
+    public static boolean closeContainerScreen(Minecraft client) {
         Screen cur = McCompat.screen(client);
         if (cur != null && ModScreens.isModScreen(cur)) {
-            return; // a closed container (often headless) is not his mod screen closing
+            return true; // a closed container (often headless) is not his mod screen closing
         }
         Screen back = stash;
         stash = null;
@@ -77,8 +77,8 @@ public final class ScreenRestore {
             justBack = back;
             justBackTick = ActionGate.currentTick();
             McCompat.setScreen(client, back);
-        } else {
-            McCompat.setScreen(client, null);
+            return true;
         }
+        return false;
     }
 }

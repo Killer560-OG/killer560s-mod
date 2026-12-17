@@ -63,13 +63,6 @@ public final class EtherwarpModule implements ModModule {
                         .then(ewDeleteBranch("remove"))));
     }
 
-    @Override
-    public void at(String point) {
-        if ("hud".equals(point)) {
-            com.killer560.hub.hud.HudElementRegistry.register(new com.killer560.hub.etherwarp.EtherwarpHudElement());
-        }
-    }
-
     /** {@code /ew delete|remove [n]}, the shape of {@code Ap3Commands.deleteBranch}: no number deletes the waypoint
      *  you clearly stand nearest, {@code n} deletes waypoint #n of the room you stand in. */
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource> ewDeleteBranch(String word) {

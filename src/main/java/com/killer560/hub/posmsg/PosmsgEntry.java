@@ -54,7 +54,7 @@ public final class PosmsgEntry {
         try {
             return 0xFF000000 | Integer.parseInt(colorHex, 16);
         } catch (Exception e) {
-            return 0xFFCC6600;
+            return com.killer560.hub.gui.ThemeAccent.accent(0xFFCC6600);
         }
     }
 }

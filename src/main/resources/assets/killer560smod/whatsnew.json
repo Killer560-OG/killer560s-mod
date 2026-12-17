@@ -1,5 +1,19 @@
 [
  {
+  "date": "2026-12-17",
+  "summary": "Dungeon sim: a failed Quiz, Three Weirdos or Tic Tac Toe now",
+  "sections": [
+   {
+    "title": "More",
+    "blurb": "Changes in this update.",
+    "items": [
+     "Dungeon sim: a failed Quiz, Three Weirdos or Tic Tac Toe now stays failed until an Architect's First Draft used in that room, and a second Quiz or Three Weirdos room on one floor is armed once the first is solved.",
+     "HUD, map and theme fixes: Real Time, Pathfinding, Thorn stun spots, Starred Mob ESP and the Inventory HUD slot border follow the menu theme while on their default colors; HUD positions survive a broken settings file; F1 now hides Dungeon Info and the terminal click path; the live map's secret count no longer drops one after a locked chest in a full room or takes a late count from the room just left."
+    ]
+   }
+  ]
+ },
+ {
   "date": "2026-12-16",
   "summary": "Auto Clear: the Superboom for the King Midas altar, a prince",
   "sections": [
