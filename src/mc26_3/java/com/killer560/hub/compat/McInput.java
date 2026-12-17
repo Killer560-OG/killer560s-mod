@@ -224,7 +224,12 @@ public final class McInput {
 
     /** Polls a stored (GLFW) keyboard key. */
     public static boolean isStoredKeyDown(Window window, int storedKey) {
-        return isNativeKeyDown(window, toNativeKey(storedKey));
+        return isNativeKeyDown(window, toNativeKey(storedKey)) || isNativeKeyDown(window, altNativeKey(storedKey));
+    }
+
+    /** A second scancode a stored key is held by (numpad '.' reports KP_DECIMAL on some keyboards), else -1. */
+    public static int altNativeKey(int storedKey) {
+        return storedKey == Keys.KP_DECIMAL ? SDLScancode.SDL_SCANCODE_KP_DECIMAL : -1;
     }
 
     /** Polls a native keyboard key (SDL scancode: a {@code KeyMapping} value or {@code InputConstants.KEY_*}). */

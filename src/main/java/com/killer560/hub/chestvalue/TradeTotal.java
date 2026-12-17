@@ -194,6 +194,7 @@ public final class TradeTotal {
         computes++;
         double[] items = new double[2];
         long[] coins = new long[2];
+        long[] buttonCoins = new long[2];
         int[] unpriced = new int[2];
         List<ItemStack> theirStacks = new java.util.ArrayList<>(16);
         for (int i = 0; i < slots.size(); i++) {
@@ -204,20 +205,30 @@ public final class TradeTotal {
                 continue;
             }
             if (i < 36) {
+                CompoundTag tag = ItemNbt.view(s);
+                boolean hasId = tag != null && ItemKeys.id(tag) != null;
+                // Coins offered sit in the grid as an id-less head named "100k coins"; its stack size is only decoration.
+                long offered = hasId ? 0 : parseCoins(s.getHoverName().getString());
+                if (offered > 0) {
+                    coins[side] += offered;
+                    continue;
+                }
                 if (side == 1) {
                     theirStacks.add(s);
                 }
                 double unit = ChestValue.unitValue(s);
                 if (unit > 0) {
                     items[side] += unit * s.getCount();
-                } else {
-                    CompoundTag tag = ItemNbt.view(s);
-                    if (tag != null && ItemKeys.id(tag) != null) {
-                        unpriced[side] += s.getCount();
-                    }
+                } else if (hasId) {
+                    unpriced[side] += s.getCount();
                 }
-            } else if (coins[side] == 0) {
-                coins[side] = coinsOf(s);
+            } else if (buttonCoins[side] == 0) {
+                buttonCoins[side] = coinsOf(s);
+            }
+        }
+        for (int side = 0; side < 2; side++) {
+            if (coins[side] == 0) {
+                coins[side] = buttonCoins[side];
             }
         }
         return new Result(new Side(items[0], coins[0], unpriced[0]), new Side(items[1], coins[1], unpriced[1]),

@@ -45,7 +45,9 @@
      "Auto Sell and Quick Drop: putting one rune or pet on the sell list no longer sells or throws every rune or pet. Runes now go by their name (Blood Rune I) and pets by kind and rarity; a saved plain Rune entry becomes the level I runes dungeons drop.",
      "Blink Charge: a leap or teleport right after a lag spike no longer cuts the saved bank down to a tick or two; it is kept and backed again on the next still ticks.",
      "Auto Clear: the trip after a room's last kill now leaves on the kill's own tick: the next room's trip starts the tick the room is left, and the sneak it needs is already down from the hop or the wait before it.",
-     "Dungeon map: the room layout lines are written to the log only when they change, not again on every map refresh."
+     "Dungeon map: the room layout lines are written to the log only when they change, not again on every map refresh.",
+     "Trade Total now counts the coins offered in a trade: Hypixel shows them in the trade grid as a head named like \"100k coins\", which Trade Total read as worth nothing, so the give/get totals and the Lowball rating left the coins out.",
+     "Keybinds on the numpad '.' key now work on keyboards that report it as keypad decimal. Behind the scenes: room clear time samples are saved once per batch instead of once per sample."
     ]
    }
   ]

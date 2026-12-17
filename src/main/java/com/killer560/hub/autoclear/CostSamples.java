@@ -19,7 +19,7 @@ import java.util.Map;
  * another tag than the key's starts the key over (ap-adaptive-estimates-1129: a route's factors are tagged with the route's
  * content, so an edited route starts fresh). {@link RoomCosts} (clear seconds per room) and the Dungeons Autopilot's
  * estimate corrections ({@code AutopilotEstimates}) are each one of these. The disk is read on first use and written
- * after each sample, both on {@link SharedWriter}, never on the tick.
+ * after new samples (one queued save at a time), both on {@link SharedWriter}, never on the tick.
  */
 public final class CostSamples {
 
@@ -32,6 +32,8 @@ public final class CostSamples {
     /** key -> {median, samples held, mean}; rebuilt on each change. */
     private volatile Map<String, double[]> medians = Map.of();
     private boolean loadStarted = false;
+    /** A save is queued and has not taken its snapshot yet: further samples ride on it. */
+    private boolean savePending = false;
 
     public CostSamples(RecordCatalog.Kind kind, int keep, int maxKeys) {
         this.kind = kind;
@@ -68,7 +70,6 @@ public final class CostSamples {
     /** One more sample for {@code key} measured under {@code tag}: a key holding another tag's samples starts over. */
     public void add(String key, String tag, double value) {
         ensureLoaded();
-        JsonObject snapshot;
         synchronized (samples) {
             if (!samples.containsKey(key) && samples.size() >= maxKeys) {
                 return;
@@ -89,9 +90,21 @@ public final class CostSamples {
             }
             count.merge(key, 1, Integer::sum);
             rebuild();
+            if (savePending) {
+                return;
+            }
+            savePending = true;
+        }
+        SharedWriter.submit(this::save);
+    }
+
+    private void save() {
+        JsonObject snapshot;
+        synchronized (samples) {
+            savePending = false;
             snapshot = toJson();
         }
-        SharedWriter.submit(() -> merge(SharedRecords.saveAndReload(SharedRecords.file(kind), snapshot)));
+        merge(SharedRecords.saveAndReload(SharedRecords.file(kind), snapshot));
     }
 
     /** Testkit: forgets what is in memory and reads the file again (what a restart does). */
