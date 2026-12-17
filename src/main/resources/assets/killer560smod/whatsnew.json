@@ -56,7 +56,8 @@
      "Pet Wheel: with Hide Menu on, your attack, use, hotbar keys and scroll wheel no longer reach the hidden Pets menu while a pet is being summoned.",
      "The Chocolate Factory \"of production\" tooltip now reads \"+N Chocolate\" lines, Name Changer now learns names from expired party invites, and the RNG Meter page no longer logs a warning on every rescan. Behind the scenes: a dungeon score card ending \"(NEW RECORD!)\" is recognized.",
      "Auto Sell no longer sells a stack again that you bought back from the sell menu.",
-     "Auto Mask: the Phoenix rod is no longer thrown with whatever you switched to after the rod was selected; it only casts while the rod is still in your hand."
+     "Auto Mask: the Phoenix rod is no longer thrown with whatever you switched to after the rod was selected; it only casts while the rod is still in your hand.",
+     "Flipper: Priority = Bazaar now holds the AH Flipper back between back-to-back AH buys, so the Bazaar Flipper gets its turn."
     ]
    }
   ]

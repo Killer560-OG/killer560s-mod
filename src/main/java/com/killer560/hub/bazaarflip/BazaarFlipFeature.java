@@ -1336,8 +1336,10 @@ public final class BazaarFlipFeature {
 
     /** A chat command through the gate, sent below this mod's own client dispatcher. */
     static boolean sendCommand(String command) {
+        // Asked first, so Priority = Bazaar holds the AH side back even while its buys keep the menus lent.
+        boolean turn = com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR);
         if (System.currentTimeMillis() - grantedAtMs < LEND_MS
-                || com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) == null && !com.killer560.hub.fliphub.FlipHub.myTurn(com.killer560.hub.fliphub.FlipHub.Side.BAZAAR)) {
+                || com.killer560.hub.compat.McCompat.screen(Minecraft.getInstance()) == null && !turn) {
             waitingTurn = true;
             return false; // the AH side goes first, or is at work
         }
