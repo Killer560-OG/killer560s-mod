@@ -539,11 +539,10 @@ public final class LiveMapHudElement extends BasicHud {
     }
 
     private static int loggedLayoutVersion = Integer.MIN_VALUE;
+    private static String loggedLayout = "";
+    private static String loggedCells = "";
 
-    /**
-     * One INFO line each time the map redraws with a new room grouping: the room and cell counts and each room's tiles,
-     * so a map that "looks all weird" (killer560, 2026-10-19 15:39) can be read back from latest.log.
-     */
+    /** The room grouping and every cell's map reading, logged when either changed, so a wrong map can be read back. */
     private static void logLayout() {
         if (LiveMapFeature.mapVersion == loggedLayoutVersion) {
             return;
@@ -557,11 +556,8 @@ public final class LiveMapHudElement extends BasicHud {
                     .append(java.util.Arrays.toString(group.tiles).replace(" ", ""))
                     .append('/').append(group.cells.length);
         }
-        LOGGER.info("Map layout: {} rooms, {} cells, calibrated={}:{}", LiveMapFeature.groups.size(), cells,
-                DungeonMapScanner.isCalibrated(), sb);
-        // killer560, 2026-10-19 16:12: "the map looks really wrong now". Every cell of every room as grid (x,z), with
-        // the map item's kind/state there (k/s, -1 before calibration) and whether the map paints it (* = drawn), so
-        // the next screenshot can be matched cell by cell against both the world scan and Hypixel's own map.
+        // Every cell of every room as grid (x,z), with the map item's kind/state there (k/s, -1 before calibration) and
+        // whether the map paints it (* = drawn), to match a screenshot cell by cell against the scan and Hypixel's map.
         StringBuilder cellsLine = new StringBuilder();
         boolean calibrated = DungeonMapScanner.isCalibrated();
         for (int gid = 0; gid < LiveMapFeature.groups.size(); gid++) {
@@ -579,7 +575,14 @@ public final class LiveMapHudElement extends BasicHud {
                 }
             }
         }
-        LOGGER.info("Map cells:{}", cellsLine);
+        // Most version bumps change nothing these lines show; an unchanged pair is not written again.
+        String layout = "Map layout: " + LiveMapFeature.groups.size() + " rooms, " + cells + " cells, calibrated=" + calibrated + ":" + sb;
+        String cellsText = "Map cells:" + cellsLine;
+        if (layout.equals(loggedLayout) && cellsText.equals(loggedCells)) return;
+        loggedLayout = layout;
+        loggedCells = cellsText;
+        LOGGER.info(layout);
+        LOGGER.info(cellsText);
     }
 
     private static void paintMarkers(GuiGraphicsExtractor graphics, LiveMapConfig cfg, Minecraft client, float ox,

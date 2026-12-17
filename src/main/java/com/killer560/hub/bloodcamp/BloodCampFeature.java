@@ -1426,7 +1426,8 @@ public final class BloodCampFeature {
             new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
 
     private static void tagBloodMobs(Minecraft client, long now) {
-        BLOOD_IDS.removeIf(id -> {
+        // isEmpty first: removeIf's capturing lambda and an empty map's iterator were this tick's allocations.
+        if (!BLOOD_IDS.isEmpty()) BLOOD_IDS.removeIf(id -> {
             Entity e = client.level.getEntity(id);
             if (e != null && !e.isRemoved() && e.isAlive() && !DEAD_IDS.contains(id) && isAttackableMob(e)) {
                 return false;
@@ -1480,8 +1481,10 @@ public final class BloodCampFeature {
                 }
             }
         }
-        for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
-            tagLanding(client, now, entry.getKey().getId(), entry.getValue(), Long.MIN_VALUE);
+        if (!bloodMobs.isEmpty()) {
+            for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
+                tagLanding(client, now, entry.getKey().getId(), entry.getValue(), Long.MIN_VALUE);
+            }
         }
         if (!LANDED.isEmpty()) {
             LANDED.entrySet().removeIf(entry -> tagLanding(client, now, entry.getKey(), entry.getValue().data(),
@@ -2361,6 +2364,9 @@ public final class BloodCampFeature {
      * hurt flash ({@code hurtTime}, set by the server's damage event), so a teammate's hit counts too.
      */
     private static void confirmHits(Minecraft client, long now) {
+        if (bloodMobs.isEmpty()) {
+            return;
+        }
         for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
             BloodMobState data = entry.getValue();
             if (data.endVector == null || data.confirmed) {
@@ -2547,6 +2553,9 @@ public final class BloodCampFeature {
      */
     private static void tickSounds(BloodCampConfig cfg, long nowTick, int pingMs) {
         // The kill timer's own moment (box green) is still recorded for the testkit; nothing plays here: see hitSound.
+        if (bloodMobs.isEmpty()) {
+            return;
+        }
         for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
             BloodMobState data = entry.getValue();
             if (data.endVector == null || entry.getKey().isRemoved()) {
@@ -2901,7 +2910,7 @@ public final class BloodCampFeature {
 
     private static void onWorldRender(LevelRenderContext context) {
         BloodCampConfig cfg = BloodCampConfig.getInstance();
-        if (!cfg.isEnabled() || !cfg.isShowOverlay() || !isActive()) {
+        if (bloodMobs.isEmpty() || !cfg.isEnabled() || !cfg.isShowOverlay() || !isActive()) {
             if (!LAST_FRAME.isEmpty()) {
                 LAST_FRAME.clear();
             }
@@ -2918,7 +2927,7 @@ public final class BloodCampFeature {
         float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         int pingMs = pingMs(client);
         long now = client.level.getGameTime();
-        List<double[]> frame = new ArrayList<>();
+        LAST_FRAME.clear();
         for (Map.Entry<ArmorStand, BloodMobState> entry : bloodMobs.entrySet()) {
             BloodMobState data = entry.getValue();
             if (data.endVector == null) {
@@ -2941,14 +2950,12 @@ public final class BloodCampFeature {
             }
             String text = timerText(remainingTicks);
             renderTimerText(context, end.x, end.y + 2.0, end.z, text);
-            frame.add(new double[]{
+            LAST_FRAME.add(new double[]{
                     lineStart == null ? Double.NaN : lineStart.x, lineStart == null ? Double.NaN : lineStart.y,
                     lineStart == null ? Double.NaN : lineStart.z, lineEnd.x, lineEnd.y, lineEnd.z,
                     box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, color, remainingTicks,
                     entry.getKey().getId()});
         }
-        LAST_FRAME.clear();
-        LAST_FRAME.addAll(frame);
         // The text rows are derived by lastFrameText() from these rows, not rebuilt here every frame.
     }
 

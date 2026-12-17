@@ -232,7 +232,7 @@ public final class StreamSafeOverlay {
     /** {@code graphics.text}, or the same line on the overlay while {@code key} is Stream Safe. */
     public static void text(net.minecraft.client.gui.GuiGraphicsExtractor graphics, Key key,
                             net.minecraft.client.gui.Font font, String text, int x, int y, int argb, boolean shadow) {
-        text(graphics, key, font, net.minecraft.network.chat.Component.literal(text).getVisualOrderText(), x, y, argb, shadow);
+        text(graphics, key, font, com.killer560.hub.hud.HudTextCache.visualOrder(text), x, y, argb, shadow);
     }
 
     /** The HUD editor shows the HUD itself; any other time a Stream Safe HUD is only on the overlay. */

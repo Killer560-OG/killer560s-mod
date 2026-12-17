@@ -98,15 +98,11 @@ public final class HudInGameRenderer {
         HudSeen.markHudFrame();
         drawList();
         List<HudElement> elements = com.killer560.hub.util.SkyblockGate.isOnSkyblock() ? drawList : anywhereList;
+        List<HudElement> on = switchedOn(elements);
         HudTextCache.begin(); // these elements' String lines keep their visual order between frames
         try {
-            for (int i = 0; i < elements.size(); i++) {
-                HudElement element = elements.get(i);
-                // A switched-off element draws nothing, but drawAt would resolve its position, scale and pose first.
-                if (!element.isEnabledInSettings()) {
-                    continue;
-                }
-                com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, element);
+            for (int i = 0; i < on.size(); i++) {
+                com.killer560.hub.hud.HudElementRegistry.drawAt(graphics, on.get(i));
             }
         } finally {
             HudTextCache.end();
@@ -166,6 +162,27 @@ public final class HudInGameRenderer {
             HudTextCache.end();
         }
     }
+
+    /** Elements of {@code from} whose switch is on, re-read once a tick (asking ~50 elements every frame was most of
+     *  this layer's own cost); a switched-off element is skipped before drawAt resolves its position and pose. */
+    private static List<HudElement> switchedOn(List<HudElement> from) {
+        long now = System.nanoTime();
+        if (from != onFrom || now - onCheckedNs > 50_000_000L) {
+            onList.clear();
+            for (int i = 0; i < from.size(); i++) {
+                if (from.get(i).isEnabledInSettings()) {
+                    onList.add(from.get(i));
+                }
+            }
+            onFrom = from;
+            onCheckedNs = now;
+        }
+        return onList;
+    }
+
+    private static final List<HudElement> onList = new java.util.ArrayList<>();
+    private static List<HudElement> onFrom;
+    private static long onCheckedNs;
 
     private static List<HudElement> drawList = List.of();
     private static List<HudElement> anywhereList = List.of();

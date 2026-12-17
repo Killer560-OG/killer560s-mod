@@ -21,6 +21,8 @@ final class MapCyclerHud extends BasicHud {
     private static String rooms = "";
     private static String odds = "";
     private static String state = "";
+    private static int textWidth;
+    private static String drawnText = "";
     /** Testkit: the lines last drawn in the world, and how many frames drew them. */
     static volatile String lastDrawn = "";
     static volatile long frames;
@@ -35,9 +37,8 @@ final class MapCyclerHud extends BasicHud {
 
     @Override
     public int width() {
-        Font font = Minecraft.getInstance().font;
         text(editor());
-        return Math.max(font.width(rooms), Math.max(font.width(odds), font.width(state)));
+        return textWidth;
     }
 
     @Override
@@ -65,6 +66,9 @@ final class MapCyclerHud extends BasicHud {
                 : s[0] == s[1] ? String.valueOf(s[1]) : s[0] + "-" + s[1]);
         odds = "At most " + max + ": " + (s[2] < 0 ? "-" : s[2] + "%");
         state = "Cycler: " + (running ? "Running" : "Off");
+        Font font = Minecraft.getInstance().font;
+        textWidth = Math.max(font.width(rooms), Math.max(font.width(odds), font.width(state)));
+        drawnText = rooms + " | " + odds + " | " + state;
     }
 
     @Override
@@ -81,7 +85,7 @@ final class MapCyclerHud extends BasicHud {
         com.killer560.hub.util.StreamSafeOverlay.text(graphics, SAFE, font, state, x, y + 20, shownRunning ? p.accent() : p.text(), true);
         if (!editor) {
             HudSeen.markDrawn(id());
-            lastDrawn = rooms + " | " + odds + " | " + state;
+            lastDrawn = drawnText;
             frames++;
         }
     }

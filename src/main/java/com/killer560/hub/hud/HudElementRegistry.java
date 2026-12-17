@@ -65,25 +65,34 @@ public final class HudElementRegistry {
      * unless its box is 100% outside the screen; then it is pulled back into view, again without persisting.
      */
     public static int[] resolvePosition(HudElement element) {
+        return resolvePosition(element, resolveScale(element));
+    }
+
+    /** {@code scale} is {@link #resolveScale}, passed in by {@link #drawAt}, which needs it too. */
+    private static int[] resolvePosition(HudElement element, float scale) {
         int[] laid;
         try {
             laid = element.layoutPosition();
         } catch (RuntimeException e) {
             laid = null; // a broken layout falls back to the saved position rather than breaking the HUD
         }
-        return laid != null ? laid : ownPosition(element);
+        return laid != null ? laid : ownPosition(element, scale);
     }
 
     /** {@link #resolvePosition} without the element's {@link HudElement#layoutPosition()}: its saved (or default)
      *  position, clamped as usual. For a layoutPosition() that starts from where the element would otherwise be. */
     public static int[] ownPosition(HudElement element) {
+        return ownPosition(element, resolveScale(element));
+    }
+
+    private static int[] ownPosition(HudElement element, float scale) {
         HudConfig cfg = HudConfig.getInstance();
         int[] pos = cfg.savedPosition(element.id());
         if (pos == null) {
             // Never dragged. Defaults are NOT multiplied (several are computed from the live screen size) and are clamped
             // here. The memo answers an unchanged default without building the int[] getPosition every frame.
             try {
-                return memoisedClamp(element, element.defaultX(), element.defaultY(), null);
+                return memoisedClamp(element, element.defaultX(), element.defaultY(), null, scale);
             } catch (RuntimeException e) {
                 return new int[]{element.defaultX(), element.defaultY()};
             }
@@ -94,7 +103,7 @@ public final class HudElementRegistry {
             // deliberate half-off-screen placement is kept.
             float f = AutoScale.current();
             if (f != 1.0f) {
-                return memoisedClamp(element, Math.round(pos[0] * f), Math.round(pos[1] * f), null);
+                return memoisedClamp(element, Math.round(pos[0] * f), Math.round(pos[1] * f), null, scale);
             }
             return rescueIfInvisible(element, pos);
         } catch (RuntimeException e) {
@@ -151,7 +160,7 @@ public final class HudElementRegistry {
     private static final java.util.Map<String, ClampMemo> CLAMP_MEMOS = new java.util.HashMap<>();
 
     /** {@code pos} may be null: the Auto Scale path allocates the array only when the memo misses. */
-    private static int[] memoisedClamp(HudElement element, int rawX, int rawY, int[] pos) {
+    private static int[] memoisedClamp(HudElement element, int rawX, int rawY, int[] pos, float scale) {
         Minecraft client = Minecraft.getInstance();
         Window window = client == null ? null : client.getWindow();
         if (window == null) {
@@ -160,7 +169,6 @@ public final class HudElementRegistry {
         // Read straight off the window: screenSize() allocated an array per element per frame.
         int screenW = window.getGuiScaledWidth();
         int screenH = window.getGuiScaledHeight();
-        float scale = resolveScale(element);
         ClampMemo memo = CLAMP_MEMOS.get(element.id());
         if (memo != null && memo.rawX == rawX && memo.rawY == rawY && memo.scale == scale
                 && memo.screenW == screenW && memo.screenH == screenH
@@ -200,8 +208,8 @@ public final class HudElementRegistry {
         }
         // Stutter attribution (Performance HUD): this element's share of the frame, only while measured.
         long stutterT0 = com.killer560.hub.util.ModCallbackTimes.active ? System.nanoTime() : 0L;
-        int[] pos = resolvePosition(element);
         float scale = resolveScale(element);
+        int[] pos = resolvePosition(element, scale);
         graphics.pose().pushMatrix();
         try {
             graphics.pose().translate(pos[0], pos[1]);

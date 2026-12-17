@@ -39,6 +39,10 @@ public final class PingTracker {
     private static volatile long[] lastSentLagMark;
     private static int sampleCount = 0;
     private static int sampleNext = 0;
+    /** Mean, median and lag-free median of the window, worked out once per pong: readers run every frame. -1 = none yet. */
+    private static volatile int meanMs = -1;
+    private static volatile int medianMs = -1;
+    private static volatile int medianLagFreeMs = -1;
     private static volatile long lastSampleMs = -1L;
     private static volatile long lastSentTime = Long.MIN_VALUE;
     private static volatile int pongsReceived = 0;
@@ -99,6 +103,13 @@ public final class PingTracker {
             if (sampleCount < WINDOW) {
                 sampleCount++;
             }
+            long sum = 0;
+            for (int i = 0; i < sampleCount; i++) {
+                sum += samples[i];
+            }
+            meanMs = (int) Math.round(sum / (double) sampleCount);
+            medianMs = median(samples);
+            medianLagFreeMs = median(cleanSamples);
         }
         lastSampleMs = rtt;
         pongsReceived++;
@@ -108,6 +119,9 @@ public final class PingTracker {
         synchronized (samples) {
             sampleCount = 0;
             sampleNext = 0;
+            meanMs = -1;
+            medianMs = -1;
+            medianLagFreeMs = -1;
         }
         lastSampleMs = -1L;
         tickCounter = INTERVAL_TICKS - 1; // first request on the next tick after joining
@@ -115,14 +129,15 @@ public final class PingTracker {
 
     /** Average of the last few measured round trips, or -1 before the first pong. */
     public static int measuredMs() {
-        synchronized (samples) {
-            if (sampleCount == 0) return -1;
-            long sum = 0;
-            for (int i = 0; i < sampleCount; i++) {
-                sum += samples[i];
-            }
-            return (int) Math.round(sum / (double) sampleCount);
-        }
+        return meanMs;
+    }
+
+    /** Median of the first {@code sampleCount} entries; caller holds the samples lock. */
+    private static int median(long[] from) {
+        long[] sorted = java.util.Arrays.copyOf(from, sampleCount);
+        java.util.Arrays.sort(sorted);
+        int mid = sampleCount / 2;
+        return (int) (sampleCount % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid] + 1) / 2);
     }
 
     /**
@@ -133,16 +148,8 @@ public final class PingTracker {
      * <p>Before the first pong of a connection it is the tab-list latency, never below 0.
      */
     public static int automationMs() {
-        synchronized (samples) {
-            if (sampleCount > 0) {
-                long[] sorted = java.util.Arrays.copyOf(samples, sampleCount);
-                java.util.Arrays.sort(sorted);
-                int mid = sampleCount / 2;
-                long median = sampleCount % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid] + 1) / 2;
-                return (int) median;
-            }
-        }
-        return Math.max(0, tabListMs());
+        int m = medianMs;
+        return m >= 0 ? m : Math.max(0, tabListMs());
     }
 
     /**
@@ -151,23 +158,13 @@ public final class PingTracker {
      * ALSO lead by it. With the server keeping time this is exactly {@link #automationMs}.
      */
     public static int automationMsLagFree() {
-        synchronized (samples) {
-            if (sampleCount > 0) {
-                long[] sorted = java.util.Arrays.copyOf(cleanSamples, sampleCount);
-                java.util.Arrays.sort(sorted);
-                int mid = sampleCount / 2;
-                long median = sampleCount % 2 == 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid] + 1) / 2;
-                return (int) median;
-            }
-        }
-        return Math.max(0, tabListMs());
+        int m = medianLagFreeMs;
+        return m >= 0 ? m : Math.max(0, tabListMs());
     }
 
     /** Whether {@link #automationMs} is a measurement rather than the tab-list fallback. */
     public static boolean hasMeasurement() {
-        synchronized (samples) {
-            return sampleCount > 0;
-        }
+        return medianMs >= 0;
     }
 
     /** The measured ping, else the tab-list latency (unreliable on Hypixel), else -1. */

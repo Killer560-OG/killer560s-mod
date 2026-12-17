@@ -71,6 +71,8 @@ public final class HoppityEggs {
     private static boolean initialised;
 
     private static int sessionEggs;
+    /** Moves when an egg is found or counted, so the HUD rebuilds at once. */
+    private static int changes;
     private static int sessionNew;
     private static int sessionDupes;
     private static long sessionDupeChocolate;
@@ -206,6 +208,7 @@ public final class HoppityEggs {
             LocatorTrail.clearGuess("egg found");
             set(m.group(1), Status.FOUND);
             sessionEggs++;
+            changes++;
             EggTracker.eggFound();
             return;
         }
@@ -248,6 +251,7 @@ public final class HoppityEggs {
         if (meal != null) {
             status[meal.ordinal()] = s;
             eggStatus[eggIndex(meal, meal.oddName.equalsIgnoreCase(eggName))] = s;
+            changes++;
         }
     }
 
@@ -425,19 +429,21 @@ public final class HoppityEggs {
 
 
 
-        // The lines change by the second at most: build them (and measure) at most every 100 ms, and at once when the preview flips.
-        private long builtMs;
+        // The timers move on whole seconds: build (and measure) once a second, and at once when the preview flips or an egg changed.
+        private long builtSec = Long.MIN_VALUE;
+        private int builtChanges;
         private boolean builtPreview;
         private List<String> built = List.of();
         private int builtWidth = 1;
 
         private List<String> cachedLines() {
             boolean preview = HudVisibility.editorOpen();
-            long now = System.currentTimeMillis();
-            if (builtMs == 0L || preview != builtPreview || now - builtMs >= 100L || now < builtMs) {
+            long sec = System.currentTimeMillis() / 1000L;
+            if (sec != builtSec || preview != builtPreview || changes != builtChanges) {
                 built = lines(preview);
                 builtPreview = preview;
-                builtMs = now;
+                builtSec = sec;
+                builtChanges = changes;
                 int w = 1;
                 for (String line : built) {
                     w = Math.max(w, Minecraft.getInstance().font.width(line));
