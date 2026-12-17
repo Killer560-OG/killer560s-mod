@@ -110,6 +110,8 @@ public final class Floor7Tracker {
     private static int simRestarts;
     private static boolean stormDead;
     private static final String STORM_DEATH_LINE = "[BOSS] Storm: I should have known that I stood no chance.";
+    /** The last boss heard was Maxor or Storm and nothing from P3 on since. The position fallback can say P3 during Storm. */
+    private static boolean heardPreP3;
 
     private Floor7Tracker() {
     }
@@ -190,6 +192,9 @@ public final class Floor7Tracker {
                     updateState(Phase.P5, null);
                 }
             }
+        }
+        if (heardPreP3 && Stage.TERM_COMPLETED.matcher(unformatted).matches()) {
+            heardPreP3 = false;
         }
         // Goldor's opening line can be missed (p3sim skips it; on Hypixel a dialogue-skip perk, a late join or a changed line): with the chat phase still before P3, the first terminal/lever/device line while standing in P3 starts P3 at the section you're in (these exist only in P3, so a completion line is proof).
         if (beforeP3(phase) && getPhaseAt() == Phase.P3 && Stage.TERM_COMPLETED.matcher(unformatted).matches()) {
@@ -275,7 +280,13 @@ public final class Floor7Tracker {
         return server != null && server.ip != null && server.ip.toLowerCase(Locale.ROOT).contains("p3sim");
     }
 
+    /** True while chat says Maxor or Storm is still the fight: no P3 device is live yet. */
+    public static boolean beforeGoldor() {
+        return heardPreP3 && inF7Boss();
+    }
+
     static void onWorldChange() {
+        heardPreP3 = false;
         p3BandTicks = 0;
         stormDead = false;
         Stage.resetAll();
@@ -287,6 +298,7 @@ public final class Floor7Tracker {
         Stage oldStage = stage;
         if (newPhase != null) {
             phase = newPhase;
+            heardPreP3 = newPhase == Phase.P1 || newPhase == Phase.P2;
         }
         if (newStage != null) {
             stage = newStage;

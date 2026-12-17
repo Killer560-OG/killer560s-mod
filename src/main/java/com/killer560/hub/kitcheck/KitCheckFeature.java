@@ -82,8 +82,10 @@ public final class KitCheckFeature {
             item(missing, refill, "Spirit Leap", "leap", cfg.getLeaps(), count(inv, "SPIRIT_LEAP"));
             item(missing, refill, "Superboom TNT", "boom", cfg.getBoom(), count(inv, "SUPERBOOM_TNT"));
             item(missing, refill, "Decoy", null, cfg.getDecoys(), count(inv, "DECOY"));
-            if (cfg.getArrows() > 0) {
-                item(missing, refill, "Arrows", null, cfg.getArrows(), com.killer560.hub.modules.Modules.installed("quiver") ? Math.max(0, QuiverDisplayFeature.arrowCount(client.player)) : 0);
+            int arrows = cfg.getArrows() > 0 && com.killer560.hub.modules.Modules.installed("quiver")
+                    ? QuiverDisplayFeature.arrowCount(client.player) : -1;
+            if (arrows >= 0) {
+                item(missing, refill, "Arrows", null, cfg.getArrows(), arrows);
             }
             if (cfg.isGodPotion() && footerReady && !footer.contains("God Potion")) {
                 missing.add("God Potion");

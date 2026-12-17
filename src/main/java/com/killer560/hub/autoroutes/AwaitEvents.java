@@ -724,7 +724,9 @@ public final class AwaitEvents {
         Entity item = client.level == null ? null : client.level.getEntity(itemId);
         String notSecret = notASecretItem(item);
         if (notSecret != null) {
-            LOGGER.info("[AwaitEvents] item {} picked up by you is no secret: {}", itemId, notSecret);
+            if (active || com.killer560.hub.secrets.DungeonState.isInDungeon()) {
+                LOGGER.info("[AwaitEvents] item {} picked up by you is no secret: {}", itemId, notSecret);
+            }
             return;
         }
         String what = "item picked up by you" + (item != null ? " at " + item.blockPosition().toShortString() : "");

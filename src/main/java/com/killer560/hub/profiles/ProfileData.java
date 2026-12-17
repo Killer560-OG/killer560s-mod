@@ -98,6 +98,8 @@ public final class ProfileData {
 
     /** Name prefixes (after {@link ModPaths#PREFIX}) that never go in: bug report zips, route-file broken backups. */
     private static final String[] EXCLUDED_NAME_PREFIXES = {"bugreport-", "autoroutes.broken", "sessionlog-",
+            // The testing build's Mark tested / Mark bugged lists: a record of his testing, not a setting.
+            "tested-",
             // Every dungeon sim file (boss, loadout, menu, coop, filters, speed, keys...): his own sim setup, the same in every profile.
             "sim-"};
 

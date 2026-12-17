@@ -20,7 +20,7 @@ public class ProfitTrackerTab extends BaseTab {
 
     @Override
     public List<SettingsButtonWidget> masterToggles(List<AbstractWidget> built) {
-        return switchRows(built, "Experimentation Table Profit");
+        return List.of(); // no card switch: the other rows work with Experimentation Table Profit off
     }
 
     @Override

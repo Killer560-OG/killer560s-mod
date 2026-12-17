@@ -332,8 +332,10 @@ public final class BazaarPages {
             return has(items, "Manage Orders") ? Kind.CATEGORY : Kind.UNKNOWN;
         }
         if (BAZAAR_TITLE.matcher(title).matches()) {
-            // Settings and History are "Bazaar ➜ ..." too, but list no priced products.
-            return priced(items) >= 1 ? Kind.SEARCH : Kind.UNKNOWN;
+            // Settings and History are "Bazaar ➜ ..." too, but list no priced products. A search title quotes the
+            // query, and its results may carry no price line (bought out, or the lore came late).
+            return priced(items) >= 1 || title.startsWith("Bazaar ➜ \"") && has(items, "Manage Orders")
+                    ? Kind.SEARCH : Kind.UNKNOWN;
         }
         if (INSTANT_BUY_TITLE.matcher(title).matches()) {
             return has(items, "Custom Amount") && anyAmountPreset(items) ? Kind.INSTANT_BUY : Kind.UNKNOWN;

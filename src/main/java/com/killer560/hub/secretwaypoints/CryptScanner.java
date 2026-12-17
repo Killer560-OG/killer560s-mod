@@ -67,8 +67,6 @@ public final class CryptScanner {
     private static final java.util.Map<String, String> NOTED = new java.util.HashMap<>();
     private static final int NOTED_CAP = 4096;
     private static String lastScanSummary;
-    /** This scan's last verdict per anchor (any rule, logged or not), for {@link #logGold}. */
-    private static final java.util.Map<BlockPos, String> SCAN_VERDICT = new java.util.HashMap<>();
 
     /** Logs {@code detail} for a candidate at {@code anchor} when its {@code verdict} differs from the last one logged. */
     private static void note(BlockPos anchor, String verdict, String detail) { note(anchor, "", verdict, detail); }
@@ -78,9 +76,6 @@ public final class CryptScanner {
         if (anchor == null) return;
         if (NOTED.size() > NOTED_CAP) {
             NOTED.clear();
-        }
-        if (slot.isEmpty()) {
-            SCAN_VERDICT.put(anchor, verdict);
         }
         if (verdict.equals(NOTED.put(slot + anchor.toShortString(), verdict))) return;
         if (verdict.startsWith("prince crown rejected")) return; // too repetitive to log
@@ -398,7 +393,6 @@ public final class CryptScanner {
         private final Set<BlockPos> lidChecked = new HashSet<>();
         private final Set<BlockPos> brazierChecked = new HashSet<>();
         private final List<BlockPos> lidPrinces = new ArrayList<>();
-        private final List<BlockPos> goldSeen = new ArrayList<>();
         private int cx, cz, section;
 
         Job(Level level, int[] bounds) {
@@ -406,7 +400,6 @@ public final class CryptScanner {
             this.bounds = bounds;
             this.cx = bounds[0] >> 4;
             this.cz = bounds[1] >> 4;
-            SCAN_VERDICT.clear();
         }
 
         /** Reads for about {@code budgetNanos}; the finds once the whole room is read, else null (call again). */
@@ -429,7 +422,7 @@ public final class CryptScanner {
                 section = 0;
                 cz++;
             }
-            return finish(level, bounds, slabs, bottoms, crowns, lidPrinces, goldSeen);
+            return finish(level, bounds, slabs, bottoms, crowns, lidPrinces);
         }
 
         private void read(net.minecraft.world.level.chunk.LevelChunk chunk,
@@ -493,9 +486,6 @@ public final class CryptScanner {
                             }
                         } else if (state.is(Blocks.GOLD_BLOCK) || state.is(Blocks.SEA_LANTERN)) {
                             BlockPos at = new BlockPos(x, baseY + ly, z);
-                            if (state.is(Blocks.GOLD_BLOCK) && goldSeen.size() < 64) {
-                                goldSeen.add(at);
-                            }
                             if (isPrinceCrown(level, at)) {
                                 crowns.add(at);
                                 note(at, "prince crown found", state.is(Blocks.GOLD_BLOCK)
@@ -514,7 +504,7 @@ public final class CryptScanner {
     }
 
     private static List<Found> finish(Level level, int[] bounds, Set<BlockPos> slabs, Set<BlockPos> bottoms,
-                                      List<BlockPos> crowns, List<BlockPos> lidPrinces, List<BlockPos> goldSeen) {
+                                      List<BlockPos> crowns, List<BlockPos> lidPrinces) {
         List<Found> out = new ArrayList<>();
         // Princes: one per connected group of crown blocks, with a lantern's andesite ring as part of it.
         Set<BlockPos> princeBlocks = new HashSet<>(lidPrinces);
@@ -543,13 +533,9 @@ public final class CryptScanner {
         // Crypts: lid-shaped slab runs that do not belong to a prince.
         int runCount = 0;
         int cryptCount = 0;
-        java.util.Map<BlockPos, BlockPos> runOf = new java.util.HashMap<>();
         for (List<BlockPos> run : groups(slabs, true)) {
             runCount++;
             Found f = found(Type.CRYPT, run);
-            for (BlockPos p : run) {
-                runOf.put(p, f.anchor());
-            }
             int w = f.maxX() - f.minX() + 1;
             int d = f.maxZ() - f.minZ() + 1;
             int n = run.size();
@@ -647,7 +633,6 @@ public final class CryptScanner {
                         + " reaches into an unloaded chunk - judged when the whole tomb can be read");
             }
         }
-        logGold(level, goldSeen, runOf, crowns);
         String summary = "bounds=" + bounds[0] + "," + bounds[1] + ".." + bounds[2] + "," + bounds[3]
                 + " slabRuns=" + runCount + " crowns=" + crowns.size() + " rulePrinceBlocks=" + lidPrinces.size()
                 + " princes=" + princeCount + " crypts=" + cryptCount;
@@ -656,42 +641,6 @@ public final class CryptScanner {
             LOGGER.info("[CryptScan] scan result changed: {}", summary);
         }
         return out;
-    }
-
-    /**
-     * Logs every gold block a scan meets: whether it is a crown ({@link #isPrinceCrown}) and the nearest slab run
-     * within three blocks with its verdict, once per block and verdict ({@link #note}). Logging only.
-     */
-    private static void logGold(Level level, List<BlockPos> goldSeen, java.util.Map<BlockPos, BlockPos> runOf,
-                                List<BlockPos> crowns) {
-        for (BlockPos g : goldSeen) {
-            BlockPos nearest = null;
-            int best = Integer.MAX_VALUE;
-            for (int dx = -3; dx <= 3; dx++) {
-                for (int dz = -3; dz <= 3; dz++) {
-                    for (int dy = -1; dy <= 3; dy++) {
-                        BlockPos q = g.offset(dx, dy, dz);
-                        if (!runOf.containsKey(q)) continue;
-                        int d = Math.max(Math.abs(dx), Math.max(Math.abs(dy), Math.abs(dz)));
-                        if (d < best) {
-                            best = d;
-                            nearest = q;
-                        }
-                    }
-                }
-            }
-            String rule = crowns.contains(g) ? "crown" : "not a crown";
-            if (nearest == null) {
-                note(g, "gold:", "gold block, " + rule + ", no slab run within 3",
-                        "air above=" + level.getBlockState(g.above()).isAir());
-                continue;
-            }
-            BlockPos anchor = runOf.get(nearest);
-            String verdict = SCAN_VERDICT.getOrDefault(anchor, "no verdict (run under 4 slabs)");
-            note(g, "gold:", "gold block, " + rule + ", nearest slab run " + anchor.toShortString() + ": " + verdict,
-                    "slab " + nearest.toShortString() + " " + best + " block(s) off (goldBeside reaches 1 out, 2 down, 1 up)"
-                            + " air above=" + level.getBlockState(g.above()).isAir());
-        }
     }
 
     /**

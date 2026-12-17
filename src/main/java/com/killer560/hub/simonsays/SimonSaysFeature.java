@@ -1341,6 +1341,11 @@ public final class SimonSaysFeature {
 
     /** "SS broke" detection - see {@link #BREAK_CONFIRM_TICKS}. Restarts it when Auto Restart SS is on. */
     private static void tickBreakDetection(Minecraft client, SimonSaysConfig cfg) {
+        if (com.killer560.hub.fastleap.Floor7Tracker.beforeGoldor()) { // a lit lantern in P1/P2 is not the device running
+            breakArmed = false;
+            blankGridTicks = 0;
+            return;
+        }
         if (anyLanternLit(client)) {
             breakArmed = !doneByOthers;
             blankGridTicks = 0;

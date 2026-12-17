@@ -30,6 +30,8 @@ public final class QuiverDisplayFeature {
 
     private static String cachedName = null;
     private static String cachedCount = null;
+    /** The last count a quiver stack showed, or -1: Hypixel shows that stack only while a bow is held. */
+    private static int lastSeen = -1;
     /** True once the low-arrow alert fired for this dip; re-armed when the count is back at or above the threshold. */
     private static boolean alertLatched = false;
     /** Alerts fired since launch, and the last title shown - read by the testkit. */
@@ -76,6 +78,7 @@ public final class QuiverDisplayFeature {
         }
         if (!count.equals(cachedCount)) {
             cachedCount = count;
+            lastSeen = parse(count);
         }
         checkLowAlert(client, count);
     }
@@ -83,14 +86,8 @@ public final class QuiverDisplayFeature {
     /** Fires the low-arrow alert once each time the count drops below the threshold. */
     static void checkLowAlert(Minecraft client, String countText) {
         QuiverDisplayConfig cfg = QuiverDisplayConfig.getInstance();
-        int count;
-        try {
-            // Bounded by the lore regex's [\d,]+ only, so guard the parse: a huge number is simply "not low".
-            count = Integer.parseInt(countText.replace(",", ""));
-        } catch (NumberFormatException e) {
-            return;
-        }
-        if (count >= cfg.getAlertThreshold()) {
+        int count = parse(countText);
+        if (count < 0 || count >= cfg.getAlertThreshold()) {
             alertLatched = false;
             return;
         }
@@ -113,16 +110,30 @@ public final class QuiverDisplayFeature {
 
     public static String lastAlertTitle() { return lastAlertTitle; }
 
-    /** The arrows your quiver stack says it holds, or -1 when no such stack is in the inventory. */
+    /** The arrows your quiver stack says it holds, else the last count one showed, or -1 when none was ever seen. */
     public static int arrowCount(Player player) {
         for (int i = 0; i < 36; i++) {
             ItemStack stack = player.getInventory().getItem(i);
             String text = isQuiverItem(stack) ? readArrowsRemaining(stack) : null;
             if (text != null) {
-                return Integer.parseInt(text.replace(",", ""));
+                lastSeen = parse(text);
+                break;
             }
         }
-        return -1;
+        return lastSeen;
+    }
+
+    /** The lore's count, or -1 past int range (the regex bounds only the digits). */
+    private static int parse(String text) {
+        try {
+            return Integer.parseInt(text.replace(",", ""));
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    public static void resetForTest() {
+        lastSeen = -1;
     }
 
     private static boolean isQuiverItem(ItemStack stack) {

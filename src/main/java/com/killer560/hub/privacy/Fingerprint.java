@@ -12,6 +12,8 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.resources.language.ClientLanguage;
 import net.minecraft.locale.Language;
 import net.minecraft.network.Connection;
+import net.minecraft.network.ConnectionProtocol;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ServerboundClientInformationPacket;
@@ -82,6 +84,12 @@ public final class Fingerprint {
     public static Packet<?> rewrite(Connection conn, Packet<?> p) {
         if (PASS.get() != null || conn.isMemoryConnection()) {
             return p;
+        }
+        PacketListener listener = conn.getPacketListener();
+        if (listener != null && listener.protocol() == ConnectionProtocol.STATUS) {
+            // Server list ping: it must go out, but vanilla's value is the time since the PC booted. No new session.
+            return p instanceof ServerboundPingRequestPacket
+                    ? new ServerboundPingRequestPacket(ThreadLocalRandom.current().nextLong(1L << 40)) : p;
         }
         newSession(conn);
         if (p instanceof ServerboundCustomPayloadPacket c) {

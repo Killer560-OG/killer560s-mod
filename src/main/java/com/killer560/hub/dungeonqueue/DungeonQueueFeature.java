@@ -43,6 +43,8 @@ public final class DungeonQueueFeature {
     private static final String NOT_CREATOR = "Only the instance creator can re-queue!";
     private static final Pattern YOU_JOINED_PARTY = Pattern.compile("^You have joined " + NAME + "'s? party!$");
     private static boolean disableRequeue = false;
+    /** Why {@link #disableRequeue} is set: "a party member left" or "downtime was requested". */
+    private static String skipReason = "a party member left";
     private static boolean requeuedThisRun = false;
     /** The server said "Only the instance creator can re-queue!": nothing is sent again until the party changes. */
     private static boolean notCreator = false;
@@ -81,7 +83,7 @@ public final class DungeonQueueFeature {
             requeuedThisRun = true;
             if (disableRequeue) {
                 disableRequeue = false;
-                ModChat.send(FEATURE, ModChat.text("Skipped - a party member left."));
+                ModChat.send(FEATURE, ModChat.text("Skipped - " + skipReason + "."));
                 return;
             }
             pendingTicks = cfg.getDelaySeconds() * 20;
@@ -93,6 +95,7 @@ public final class DungeonQueueFeature {
             notCreator = false;
             if (cfg.isDisableOnLeave()) {
                 disableRequeue = true;
+                skipReason = "a party member left";
                 if (pendingTicks >= 0) {
                     pendingTicks = -1;
                     ModChat.send(FEATURE, ModChat.text("Canceled - a party member left."));
@@ -104,6 +107,7 @@ public final class DungeonQueueFeature {
     /** Called by Party Commands' "!dt": it also disables the pending auto-requeue for that run. Safe to call at any time. */
     public static void skipRequeueForThisRun() {
         disableRequeue = true;
+        skipReason = "downtime was requested";
         if (pendingTicks >= 0) {
             pendingTicks = -1;
             ModChat.send(FEATURE, ModChat.text("Skipped - downtime was requested."));
