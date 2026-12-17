@@ -258,7 +258,10 @@ public final class QuizSolverFeature {
         }
 
         if (msg.startsWith("[STATUE] Oruo the Omniscient: ") && msg.endsWith("correctly!")) {
-            learnFromClick(alpha);
+            // Only his own answer teaches: after a teammate's, the button he clicked says nothing.
+            if (msg.contains(": " + net.minecraft.client.Minecraft.getInstance().getUser().getName() + " answered ")) {
+                learnFromClick(alpha);
+            }
             if (msg.contains("answered the final question")) {
                 LOGGER.info("[QuizSolver] final question answered - solver reset, puzzle done");
                 reset();

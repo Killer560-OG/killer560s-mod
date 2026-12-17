@@ -72,7 +72,10 @@
      "Teleport Maze: facing north, the best next pad (before any pad is a known exit) is the one ahead of you, not the one behind; Auto Teleport Maze takes the same hint.",
      "Auto Clear: a planned trip whose first warp is aimed again from where you stand now waits for its landing's way-out check like any other warp",
      "Auto Clear: the missing Aspect of the Void line no longer repeats every tick, a short arrival at a wither door goes again at once, and less work is done each tick while it waits",
-     "Pack Disabler: the 126 items that had only a flat picture (the 0.28 baits, bait boxes, hooks, sinker and dolphin charms, the wolf slayer drops and fragments, Golemforge's engines, andesite chunks and blueprint scraps, Ghostfly Soul, the Galatea and Garden items) now show as player heads like the talismans, each with its own skin."
+     "Pack Disabler: the 126 items that had only a flat picture (the 0.28 baits, bait boxes, hooks, sinker and dolphin charms, the wolf slayer drops and fragments, Golemforge's engines, andesite chunks and blueprint scraps, Ghostfly Soul, the Galatea and Garden items) now show as player heads like the talismans, each with its own skin.",
+     "AH Flipper macro: it no longer buys an auction that is not the queued flip (another item or price open); it skips the flip and leaves your menu alone.",
+     "Quiz Solver now learns an unknown answer only from your own correct answer, no longer from a teammate's answer after you clicked a button.",
+     "AP3: a Term Aura node with Turn To Terminal off no longer draws an anticheat flag on a terminal you are not looking at: it aims in one movement packet and clicks the tick after."
     ]
    }
   ]

@@ -52,6 +52,8 @@ public final class AhFlipMacro {
     static final long SETTLE_MS = 250L;
     static final int MAX_FAILS_IN_A_ROW = 3;
 
+    private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]");
+
     private enum Step { IDLE, VIEW, CONFIRM, RESULT }
 
     private static final ArrayDeque<AhFlipper.Found> QUEUE = new ArrayDeque<>();
@@ -234,6 +236,13 @@ public final class AhFlipMacro {
             drop(client, "no \"" + button + "\" on " + BazaarFlipMenus.describe(c));
             return;
         }
+        if (step == Step.VIEW && !showsFlip(c, target)) {
+            // An auction he opened himself, not the queued one: never buy it, and leave his menu open.
+            LOGGER.info("[AhFlip] Macro dropped {}: another auction is open ({})", current.flip().name(), BazaarFlipMenus.describe(c));
+            ModChat.log(CHAT, ModChat.dim("Skipped " + current.flip().name() + ": another auction is open"));
+            reset();
+            return;
+        }
         if (!ActionGate.tryAct(ActionGate.Actor.AH_FLIP_MENU, c)) {
             return;
         }
@@ -251,6 +260,9 @@ public final class AhFlipMacro {
             purchasedLine = null;
             Matcher m = PURCHASED_LINE.matcher(line);
             long paid = current.flip().price();
+            if (m.matches() && !loose(m.group(1)).contains(loose(current.flip().name()))) {
+                return; // a purchase of something else
+            }
             if (m.matches()) {
                 try {
                     paid = Long.parseLong(m.group(2).replace(",", ""));
@@ -281,6 +293,26 @@ public final class AhFlipMacro {
         if (now - stepSinceMs > STEP_TIMEOUT_MS) {
             fail(client, "Hypixel never said the purchase went through");
         }
+    }
+
+    /** The BIN view shows the queued flip: its Buy button's price (when shown) and an item of its name. */
+    private static boolean showsFlip(AbstractContainerScreen<?> c, Slot buy) {
+        AhFlipPricing.Flip f = current.flip();
+        double price = BazaarFlipMenus.lorePrice(DungeonChestValuer.cleanLore(buy.getItem()));
+        if (price >= 0 && Math.round(price) != f.price()) {
+            return false;
+        }
+        String want = loose(f.name());
+        for (Slot slot : BazaarFlipMenus.menuSlots(c.getMenu())) {
+            if (slot != buy && !slot.getItem().isEmpty() && loose(BazaarFlipMenus.nameOf(slot.getItem())).contains(want)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String loose(String s) {
+        return s == null ? "" : NON_ALNUM.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
     }
 
     private static boolean settled(AbstractContainerScreen<?> c, long now) {

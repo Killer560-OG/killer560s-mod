@@ -3925,6 +3925,11 @@ public final class Ap3Executor {
     private static net.minecraft.world.entity.decoration.ArmorStand termAuraStand;
     /** {@link #tickCounter} when the body was turned for the armed click, or -1 when no turn was needed. */
     private static long termAuraTurnTick = -1L;
+    /** Turn To Terminal off and the look misses: the armed click goes after a packet carrying the aim (util/PacketLook). */
+    private static boolean termAuraOneLook;
+    /** Ticks the one-packet look has been asked for without a grounded packet carrying it; gives up past {@link #TERM_AURA_LOOK_WAIT}. */
+    private static int termAuraLookWaits;
+    private static final int TERM_AURA_LOOK_WAIT = 40;
     /** The terminal screen a Term Aura node opened: AP3 carries on under it (see {@link #screenAllowed}). */
     private static net.minecraft.client.gui.screens.Screen termAuraScreen;
     /** {@link #termAuraScreen} was opened by Terminal Aura beside the walk, not by a node: the held walk goes on under it. */
@@ -3950,7 +3955,8 @@ public final class Ap3Executor {
      * the node as well): the interact names an entity, and GrimAC's Hitboxes check flags one the reported rotation does
      * not point at (testkit 414/415, and 416/418 for this node). The camera is held for the aim and the body is given
      * straight back to it once the following movement packet has reported the turned rotation (endAim). The Terminal
-     * Aura setting itself is never read: the node works with it off (see TerminalAuraFeature.nearest).
+     * Aura setting itself is never read: the node works with it off (see TerminalAuraFeature.nearest). With Turn To
+     * Terminal off the aim rides one movement packet (util/PacketLook) and the click is armed only once one has carried it.
      */
     private static void tickTermAura(Minecraft client, LocalPlayer player, Ap3Node node) {
         if (step == Step.PREP) {
@@ -3958,6 +3964,7 @@ public final class Ap3Executor {
             termAuraTries = 0;
             termAuraGap = (int) Math.max(0L, termAuraSentTick + termAuraRetryTicks() - tickCounter); // a second run inside the first click's wait
             termAuraClickDone = false;
+            termAuraLookWaits = 0;
         }
         // It stops him like a STOP (killer560, 2026-11-01): the held walk ended when it began (keepsHold false), nothing
         // is pressed, and the node holds until the slide has died out - the click goes out meanwhile, unchanged.
@@ -3983,6 +3990,9 @@ public final class Ap3Executor {
             return;
         }
         if (actNode == node) {
+            if (termAuraOneLook && !actFired && termAuraStand != null && com.killer560.hub.util.AutoHooks.termAura != null) {
+                packetLook(player, com.killer560.hub.util.AutoHooks.termAura, termAuraStand); // a refused START: the aim goes out again
+            }
             return; // armed: goes out at the next START, let go at the END after it (finishAct)
         }
         if (termAuraGap > 0) {
@@ -3997,8 +4007,24 @@ public final class Ap3Executor {
         com.killer560.hub.util.AutoHooks.TermAura ta = com.killer560.hub.util.AutoHooks.termAura;
         com.killer560.hub.util.AutoHooks.TermTarget t = ta == null ? null : ta.nearest(client, player);
         boolean turn = t != null && !t.lookHits() && ta.turnToTerminal();
-        if (turn && strafeLock) {
+        boolean oneLook = t != null && !t.lookHits() && !turn;
+        if ((turn || oneLook) && strafeLock) {
             return; // the sent yaw is still gliding back after a Sent-Yaw align: the turn would not be what goes out
+        }
+        if (oneLook) {
+            // Turn To Terminal off: no body turn. The aim rides one movement packet and the click goes at the START after
+            // it, so the look the server heard last meets the stand (a missing one is GrimAC Hitboxes); grounded only.
+            net.minecraft.world.phys.AABB box = t.stand().getBoundingBox();
+            if (!com.killer560.hub.util.PacketLook.struck(player, (a, b) -> box.contains(a) || box.clip(a, b).isPresent(), 6.0)
+                    || !com.killer560.hub.util.PacketLook.standSafe()) {
+                if (++termAuraLookWaits > TERM_AURA_LOOK_WAIT) {
+                    LOGGER.info("[AP3] Term Aura #{}: no grounded packet carried the look in {} ticks", number(node), TERM_AURA_LOOK_WAIT);
+                    termAuraFinish(player);
+                    return;
+                }
+                packetLook(player, ta, t.stand());
+                return;
+            }
         }
         termAuraTries++;
         if (t == null) {
@@ -4021,6 +4047,10 @@ public final class Ap3Executor {
             termAuraTurnTick = tickCounter;
         }
         termAuraStand = t.stand();
+        termAuraOneLook = oneLook;
+        if (oneLook) {
+            packetLook(player, ta, t.stand()); // a START the gate refuses still has the aim in the packet before the next
+        }
         actNode = node;
         actSlot = -1;
         actFired = false;
@@ -4028,6 +4058,12 @@ public final class Ap3Executor {
         // The retry waits for the open to come back (termAuraRetryTicks, never the old 2): a retry armed while the first
         // open is still on its way replaced the terminal window and stopped AP3 on "a screen opened" (ap3termdouble-1115).
         termAuraGap = termAuraRetryTicks();
+    }
+
+    private static void packetLook(LocalPlayer player, com.killer560.hub.util.AutoHooks.TermAura ta,
+                                   net.minecraft.world.entity.decoration.ArmorStand stand) {
+        float[] aim = ta.aimAt(player, stand);
+        com.killer560.hub.util.PacketLook.request(player, aim[0], aim[1]);
     }
 
     /** The armed Term Aura click, at START (from {@link #tickStart}, which has asked the ActionGate). */
