@@ -287,7 +287,10 @@ public final class AutoPuzzlesFeature {
         RoomEntry room = inDungeon && !inBoss ? DungeonModel.currentRoomEntry() : null;
         String roomName = room != null ? room.name : null;
         String standingIn = roomName; // a restart is his own fail: a teammate holding the room does not end it
-        if (inDungeon && !inBoss) {
+        // Who stands where is read only for something that asks PartyOccupancy: the teammate list cost ~1.2 KB a tick.
+        if (inDungeon && !inBoss && (AutoPuzzlesConfig.getInstance().isAutoPuzzlesMasterEnabled()
+                || com.killer560.hub.autoclear.AutoClearConfig.getInstance().isEnabled()
+                || com.killer560.hub.autoclear.ClearHooks.secretRunning.getAsBoolean())) {
             observeParty(roomName);
             // A teammate was in this puzzle first (PartyOccupancy): its auto is handed no room, so it never starts there.
             // Never while an auto already works: he was first then, and it is never stopped.

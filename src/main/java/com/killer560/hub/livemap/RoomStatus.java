@@ -91,7 +91,13 @@ public final class RoomStatus {
 
     /** Every other player on the map (teammates with or without the mod): name and grid cell. The map's per-tick cache. */
     public static void forEachTeammate(java.util.function.ObjIntConsumer<String> out) {
-        java.util.List<InteractiveMapFeature.MapPlayer> players = InteractiveMapFeature.playersCached(Minecraft.getInstance());
+        Minecraft client = Minecraft.getInstance();
+        // No party list and no other player loaded: the list would hold only him, so it is not built (~1.2 KB a tick).
+        if (client.level == null || client.level.players().size() <= 1
+                && !com.killer560.hub.leapmenu.PartyTracker.hasTeammates()) {
+            return;
+        }
+        java.util.List<InteractiveMapFeature.MapPlayer> players = InteractiveMapFeature.playersCached(client);
         for (int i = 0; i < players.size(); i++) {   // indexed: no iterator
             InteractiveMapFeature.MapPlayer p = players.get(i);
             if (!p.self()) {

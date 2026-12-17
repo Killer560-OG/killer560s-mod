@@ -578,6 +578,18 @@ public final class PartyTracker {
         return new ArrayList<>(CHAT_NAMES.values());
     }
 
+    /** Whether {@link #teammates} would hold anyone, without building it. */
+    public static boolean hasTeammates() {
+        Minecraft client = Minecraft.getInstance();
+        String self = client.player == null ? null : client.player.getGameProfile().name();
+        for (String n : MEMBERS) {
+            if (self == null || !n.equalsIgnoreCase(self)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Everyone known to be in your party except you, in Hypixel's listing order. */
     public static List<String> teammates() {
         Minecraft client = Minecraft.getInstance();
