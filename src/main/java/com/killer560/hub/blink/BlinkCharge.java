@@ -1420,7 +1420,10 @@ public final class BlinkCharge {
         // behind - GrimAC Post "entity action" (1027-blink-c-p3sim (d) on 26.2, ts10).
         flushPreLocked();
         int before = banked + shotLeft;
-        if (before > cover) {
+        if (unbacked > 0 && before > 0) {
+            // Already kept unbacked (after a stall): nothing fires until backed again, so the release only restarts that.
+            rebackBank();
+        } else if (before > cover) {
             int cut = before - cover;
             int fromBank = Math.min(cut, banked);
             banked -= fromBank;
@@ -1458,16 +1461,18 @@ public final class BlinkCharge {
         int cover = coverFor(oldestAge);
         int sent = catchUpLocked();
         tpBatches++;
-        if (before > cover) {
+        boolean clipped = banked + shotLeft < before;
+        if (clipped) {
             tpClipped++;
         }
         lastTpBankBefore = before;
         lastTpBankAfter = banked + shotLeft;
         lastTpAtMs = System.currentTimeMillis();
         BlinkLog.event("charge: %s teleport confirmed - %d answer(s) sent back to back (oldest %d ms) with the confirm "
-                + "right behind; bank %s", teleportInPlace ? "in-place" : "moving", sent, oldestAge, before > cover
-                ? before + " -> " + lastTpBankAfter + " (the oldest answer covers " + cover + " tick(s))" : "kept (" + before + ")");
-        if (before > cover && BlinkConfig.getInstance().isChatMessages()) {
+                + "right behind; bank %s", teleportInPlace ? "in-place" : "moving", sent, oldestAge, clipped
+                ? before + " -> " + lastTpBankAfter + " (the oldest answer covers " + cover + " tick(s))"
+                : "kept (" + before + ")" + (unbacked > 0 ? ", backed again on the next " + unbacked + " still tick(s)" : ""));
+        if (clipped && BlinkConfig.getInstance().isChatMessages()) {
             ModChat.send("Blink", ModChat.text("teleport kept " + lastTpBankAfter + " of " + before + " tick(s)"));
         }
     }

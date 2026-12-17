@@ -42,7 +42,9 @@
      "Terminal Aura no longer clicks a terminal you just finished again (\"This Terminal has already been completed!\") while the server has not yet renamed it.",
      "Trade Total has a Partner Info switch (off by default): a line under the title says who the trade partner is to you, from what the mod already knows (friend, party, or stranger, and whether the name is a Hypixel nick). Nothing is looked up or sent.",
      "Auto Clear: the first trip into a new room no longer stands a tick for its landing's way-out check; its warps go at once and only those into the new room wait for the answer.",
-     "Auto Sell and Quick Drop: putting one rune or pet on the sell list no longer sells or throws every rune or pet. Runes now go by their name (Blood Rune I) and pets by kind and rarity; a saved plain Rune entry becomes the level I runes dungeons drop."
+     "Auto Sell and Quick Drop: putting one rune or pet on the sell list no longer sells or throws every rune or pet. Runes now go by their name (Blood Rune I) and pets by kind and rarity; a saved plain Rune entry becomes the level I runes dungeons drop.",
+     "Blink Charge: a leap or teleport right after a lag spike no longer cuts the saved bank down to a tick or two; it is kept and backed again on the next still ticks.",
+     "Auto Clear: the trip after a room's last kill now leaves on the kill's own tick: the next room's trip starts the tick the room is left, and the sneak it needs is already down from the hop or the wait before it."
     ]
    }
   ]

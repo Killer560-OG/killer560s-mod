@@ -139,6 +139,8 @@ public final class AutoClearFeature {
     private static long noMobLag = 0L;
     private static Vec3 hopStart = null;
     private static Vec3 hopLook = null;
+    /** Where the hop held now is expected to land, or null. */
+    private static Vec3 hopLand = null;
     private static boolean hopLanded = false;
     private static int hopsOffFor = -1;
     /** The weapon the room is planned and stood for: the Clear Weapon setting, or with Both the one {@link WeaponChoice#base}
@@ -1275,6 +1277,9 @@ public final class AutoClearFeature {
                     com.killer560.hub.livemap.autoclear.ClearExecutor.sendHisSlotFirst(client);
                     select(client, player, hype);
                 }
+                if (hopTicks <= USE_REPEAT_TICKS - 2) {
+                    primeOverHop(client);   // the held use's repeat (USE_REPEAT_TICKS) would carry this input's eye
+                }
                 holdUse(client);
                 return;
             }
@@ -1575,6 +1580,7 @@ public final class AutoClearFeature {
                 // Every mob left here is one a bat is on its way to: its death (or the bat being late) is the signal -
                 // which a standalone run does not stand and wait for (moveOnAtLastDeath).
                 if (moveOnAtLastDeath(client, layout, room)) {
+                    decideOnceMore(client, player);
                     return;
                 }
                 releaseUse(client);
@@ -1583,6 +1589,7 @@ public final class AutoClearFeature {
                 return;
             }
             if (moveOnAtLastDeath(client, layout, room)) {
+                decideOnceMore(client, player);
                 return;
             }
             if (layout.currentRoom() == room) {
@@ -1596,6 +1603,9 @@ public final class AutoClearFeature {
                     return;   // targeted from the next tick (starredIn)
                 }
                 action = "looking for starred mobs";
+                if (deathsInRoom > 0) {
+                    primedWaitTicks += primeTrip() ? 1 : 0;   // the room is most likely left by etherwarp once the wait ends
+                }
                 if (++noMobTicks == 1) {
                     noMobLag = com.killer560.hub.util.ServerLag.mark();
                 }
@@ -1976,6 +1986,28 @@ public final class AutoClearFeature {
         roomName = null;
         targetId = -1;
         return true;
+    }
+
+    /** A room left at its last death: the next one is picked and its trip started in this same tick, not the next. */
+    private static void decideOnceMore(Minecraft client, LocalPlayer player) {
+        if (!running || decidingAgain) {
+            return;
+        }
+        decidingAgain = true;
+        try {
+            sameTickLeaves++;
+            decide(client, player);
+        } finally {
+            decidingAgain = false;
+        }
+    }
+
+    private static boolean decidingAgain = false;
+    /** Rooms left at their last death whose next step was decided in that same tick, ever - for the testkit. */
+    private static int sameTickLeaves = 0;
+
+    public static int sameTickLeaves() {
+        return sameTickLeaves;
     }
 
     /** A handed-over room ends at its last death; it is handed back again if the map has not cleared it in time. */
@@ -4448,6 +4480,12 @@ public final class AutoClearFeature {
             return;
         }
         princeTried.add(best.anchor().asLong());
+        if (com.killer560.hub.autoroutes.ItemIdentity.superboomSlot(client.player) < 0) {
+            // Known now: found at the room's last death instead, it cost that tick.
+            LOGGER.info("[AutoClear] Prince: no Superboom in the hotbar to open the tomb at {} beside {} - leaving it",
+                    best.anchor().toShortString(), roomName);
+            return;
+        }
         tombType = best.type();
         cryptsAtOpen = com.killer560.hub.scorecalc.ScoreCalculatorFeature.tabCrypts(client);
         princeAnchor = best.anchor();
@@ -6168,6 +6206,7 @@ public final class AutoClearFeature {
         if (!(air ? AutoClearUtils.roomAllowsPath(layout) : AutoClearUtils.canPath(layout))) {
             if (!walkOutOfTrap(client, player, layout, room)) {
                 action = "waiting to land before the trip to " + roomName;
+                primedWaitTicks += primeTrip() ? 1 : 0;
             }
             return;
         }
@@ -6438,6 +6477,7 @@ public final class AutoClearFeature {
         }
         if (!AutoClearUtils.canPath(layout)) {
             action = "waiting to land before the trip to " + name + "'s door";
+            primedWaitTicks += primeTrip() ? 1 : 0;
             return true;
         }
         BlockPos back = gap.offset(-dx * KEY_STAND_BACK, 0, -dz * KEY_STAND_BACK);
@@ -7353,6 +7393,40 @@ public final class AutoClearFeature {
         return best;
     }
 
+    /**
+     * The sneak down while a hop flies, when an etherwarp (or a cast straight down) comes after its landing: the hop's use
+     * already went with the eye the server heard before, and the trip then goes on the landing's tick, not two after.
+     */
+    private static void primeOverHop(Minecraft client) {
+        if (hopLand != null && tripAfterHop(hopLand) && !com.killer560.hub.cheatutils.SecretAuraFeature.clickDue(client)
+                && ClearExecutor.primeSneak()) {
+            primedHopTicks++;
+        }
+    }
+
+    /** No cast across follows a landing at {@code land}: the plan's next step is no cast, or no mob left is one hop off. */
+    private static boolean tripAfterHop(Vec3 land) {
+        if (activePlan != null && killStep != null) {
+            List<KillPlanner.Step> st = activePlan.steps();
+            return planAt + 1 >= st.size() || st.get(planAt + 1).kind() != KillPlanner.CAST;
+        }
+        double reach = WeaponReach.HYPERION_TELEPORT + WeaponReach.HYPERION_RADIUS;
+        for (Entity e : roomMobs) {
+            if (e.isAlive() && !WeaponReach.hyperionHits(land, e.getBoundingBox())
+                    && e.getBoundingBox().distanceToSqr(land) <= reach * reach) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Ticks a flying hop held the sneak down for the trip after its landing, ever - for the testkit. */
+    private static int primedHopTicks = 0;
+
+    public static int primedHopTicks() {
+        return primedHopTicks;
+    }
+
     /** Starts one Hyperion cast along {@code hop}, held until its landing is seen (Phase.HOP). */
     private static void castHop(Minecraft client, LocalPlayer player, Vec3 feet, WeaponReach.Aim hop, boolean across) {
         long pressBefore = lastPressTick;
@@ -7364,6 +7438,8 @@ public final class AutoClearFeature {
             hopTicks = 0;
             hopStart = feet;
             hopLook = TeleportUtils.getLook(hop.yaw(), hop.pitch());
+            hopLand = hop.expectFeet();
+            primeOverHop(client);
             hopLanded = false;
             hopRefused = false;
             if (across) {
