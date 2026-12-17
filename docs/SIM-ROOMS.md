@@ -95,10 +95,11 @@ gone from the bundled index too, which was warning on every boot.
 
 **`SimBuildAudit` is the only check in the build that reads the world.** The door audit, the secret audit and the map
 all compare the build's inputs against each other, so a paste that wrote the wrong blocks passed all three in
-silence. The audit samples each room's footprint after the last block lands and compares it with the capture. A
-healthy room does not score 100% (doorways carved, unused ones bricked up, secrets written in), and two captures of
-*different* rooms still agree about 90% because rooms share walls and floors, so the threshold is 70%: a smoke
-alarm, not a ruler.
+silence. The audit samples each room's footprint after the last block lands and compares it with the capture. It
+reads only inside the margin ring: that ring is the seam `sealOuterEdges` walls up on purpose. Its sample stride is
+kept coprime with the layer size; a stride sharing a factor with 33x33 read the same few columns on every layer, mostly
+the edge row, so healthy Entrance, Raccoon and Temple scored 62-68% and warned on every full floor (simhunt-1216).
+Now a healthy room scores about 100% and another room's capture about 55%; the threshold is 70%.
 
 ## Measuring a captured room's floor is harder than it looks
 

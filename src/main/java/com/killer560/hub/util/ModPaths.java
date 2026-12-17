@@ -661,6 +661,7 @@ public final class ModPaths {
                 Log.LOGGER.warn("[ModPaths] could not migrate {}", name, e);
             }
         }
+        moved += foldScattered();
         moved += sweepFormerFolders();
         if (moved > 0) {
             Log.LOGGER.info("[ModPaths] moved {} config file(s)/folder(s) into {}", moved, root());
@@ -752,6 +753,48 @@ public final class ModPaths {
             Log.LOGGER.info("[ModPaths] removed {} empty folder(s) under {}", removed, r);
         }
         return removed;
+    }
+
+    /** Folders an older build put beside each feature's files; they live in one place ({@link #config}) now. */
+    static final List<String> SCATTERED = List.of("killer560smod-card-reset-backup");
+
+    /** Folds every {@link #SCATTERED} folder found in a feature folder into its one place (the newer copy of a file
+     *  wins) and deletes the old folder. Never throws. */
+    static int foldScattered() {
+        Path r = root();
+        if (!Files.isDirectory(r)) return 0;
+        int folded = 0;
+        for (String name : SCATTERED) {
+            Path target = config(name);
+            List<Path> found = new ArrayList<>();
+            try (var walk = Files.walk(r, 3)) {
+                walk.filter(p -> p.getFileName().toString().equals(name) && !p.equals(target) && Files.isDirectory(p))
+                        .forEach(found::add);
+            } catch (Exception e) {
+                Log.LOGGER.warn("[ModPaths] could not list {} for {}", r, name, e);
+            }
+            for (Path old : found) {
+                try (var walk = Files.walk(old)) {
+                    for (Path f : walk.filter(Files::isRegularFile).toList()) {
+                        Path to = target.resolve(f.getFileName().toString());
+                        if (!Files.exists(to) || Files.getLastModifiedTime(f).compareTo(Files.getLastModifiedTime(to)) > 0) {
+                            Files.createDirectories(target);
+                            Files.move(f, to, StandardCopyOption.REPLACE_EXISTING);
+                        }
+                    }
+                } catch (Exception e) {
+                    Log.LOGGER.warn("[ModPaths] could not fold {} into {}", old, target, e);
+                    continue;
+                }
+                try {
+                    deleteRecursive(old);
+                    folded++;
+                } catch (Exception e) {
+                    Log.LOGGER.warn("[ModPaths] could not delete {}", old, e);
+                }
+            }
+        }
+        return folded;
     }
 
     /** Moves every file in a {@link #FORMER_FOLDERS} folder whose row now points elsewhere. Never throws. */

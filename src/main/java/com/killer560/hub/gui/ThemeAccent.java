@@ -55,6 +55,18 @@ public final class ThemeAccent {
         return p == null ? amber : keepAlpha(amber, p.selected());
     }
 
+    /** The theme's button fill (amber dark brown 0x2A1A0A). */
+    public static int control(int amber) {
+        OverlayPalette p = themed();
+        return p == null ? amber : keepAlpha(amber, p.control());
+    }
+
+    /** The theme's hovered button fill (amber 0x3D2A14). */
+    public static int controlHover(int amber) {
+        OverlayPalette p = themed();
+        return p == null ? amber : keepAlpha(amber, p.controlHover());
+    }
+
     /** Text drawn over the game world or chat (always dark). A light menu theme's accent is a dark color made for a light panel
      *  (Light's blue is 3.9:1 on black, its hover 2.6:1), so it is lifted toward white until it reaches {@link #MIN_RATIO}
      *  against {@link #DARK_BG}; on Amber and every dark theme the color comes back unchanged. */

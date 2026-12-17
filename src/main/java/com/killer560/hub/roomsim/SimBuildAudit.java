@@ -17,9 +17,8 @@ import java.util.List;
  * check compares the build's own inputs; this one samples the blocks actually written inside each room's footprint
  * against the capture that should be there.
  *
- * <p>A healthy room does not score 100% (doorways, bricked doors, chests, markers and barriers are written after the
- * paste), but two different rooms still only agree about 90%, so the threshold is deliberately low: a smoke alarm that
- * never fires on a working build.
+ * <p>Only the inside of the wall ring is sampled. A healthy room scores near 100% (chests, markers and barriers are
+ * written after the paste) and a different room's capture about 55%, so 70 sits between them.
  */
 public final class SimBuildAudit {
 
@@ -74,7 +73,7 @@ public final class SimBuildAudit {
         int reported = 0;
         List<String> scores = new ArrayList<>(rooms.size());
         for (Pasted p : rooms) {
-            double share = matchShare(level, p);
+            double share = matchShare(level, p, null);
             if (share < 0) {
                 continue;   // nothing comparable
             }
@@ -89,8 +88,8 @@ public final class SimBuildAudit {
                 LOGGER.warn("Sim build: the blocks at \"{}\" (cell {},{}, pasted at {}) match its capture only "
                         + "{}% of the time. That is far below what carving doorways and adding secrets can "
                         + "account for, so what is standing there is not that room as captured - a different "
-                        + "capture, a different quarter turn, or a paste that did not finish.",
-                        p.room().name, p.gridX(), p.gridZ(), p.rotation(), percent);
+                        + "capture, a different quarter turn, or a paste that did not finish. Most missed: {}",
+                        p.room().name, p.gridX(), p.gridZ(), p.rotation(), percent, misses(level, p));
             }
         }
         synchronized (SimBuildAudit.class) {
@@ -107,7 +106,7 @@ public final class SimBuildAudit {
     }
 
     /** The share of sampled positions in this room holding the block the capture says, or -1 when nothing was comparable. */
-    private static double matchShare(ServerLevel level, Pasted p) {
+    private static double matchShare(ServerLevel level, Pasted p, java.util.Map<String, Integer> misses) {
         RoomLibrary.Room room = p.room();
         BlockPos origin = DungeonLayout.cellCenter(p.gridZ() * DungeonLayout.GRID + p.gridX());
         int worldX0 = origin.getX() - RoomLibrary.TILE / 2 - room.margin;
@@ -117,15 +116,24 @@ public final class SimBuildAudit {
         int minY = room.contentMinY();
         int maxY = room.contentMaxY();
         if (maxY < minY) return -1;
-        long volume = (long) room.sizeX * room.sizeZ * (maxY - minY + 1);
-        int stride = (int) Math.max(1, volume / SAMPLES_PER_ROOM);
+        // The margin ring is the seam the build walls up on purpose (sealOuterEdges): leave it out.
+        int lo = room.margin;
+        int hiX = room.sizeX - 1 - room.margin;
+        int hiZ = room.sizeZ - 1 - room.margin;
+        long layer = (long) (hiX - lo + 1) * (hiZ - lo + 1);
+        if (layer <= 0) return -1;
+        // Coprime with the layer, or the samples alias onto a few columns (a 33-wide room read mostly its edge row).
+        long stride = Math.max(1, layer * (maxY - minY + 1) / SAMPLES_PER_ROOM);
+        while (gcd(stride, layer) != 1) {
+            stride++;
+        }
 
         int checked = 0;
         int matched = 0;
         long index = 0;
         for (int y = minY; y <= maxY; y++) {
-            for (int x = 0; x < room.sizeX; x++) {
-                for (int z = 0; z < room.sizeZ; z++, index++) {
+            for (int x = lo; x <= hiX; x++) {
+                for (int z = lo; z <= hiZ; z++, index++) {
                     if (index % stride != 0) continue;
                     if (!room.seenColumn[z * room.sizeX + x]) {
                         continue;   // never captured: the world holds the red marker
@@ -145,12 +153,24 @@ public final class SimBuildAudit {
                     String got = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                     if (want.equals(got) || sameAir(want, got)) {
                         matched++;
+                    } else if (misses != null) {
+                        misses.merge(want + "->" + got, 1, Integer::sum);
                     }
                 }
             }
         }
         return checked == 0 ? -1 : (double) matched / checked;
     }
+
+    /** A failing room's most common wrong blocks, for the warning. */
+    private static String misses(ServerLevel level, Pasted p) {
+        java.util.Map<String, Integer> misses = new java.util.HashMap<>();
+        matchShare(level, p, misses);
+        return misses.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed())
+                .limit(5).map(e -> e.getKey() + " x" + e.getValue()).toList().toString();
+    }
+
+    private static long gcd(long a, long b) { return b == 0 ? a : gcd(b, a % b); }
 
     /** Air is air. A capture holds void_air where the world holds air and neither is a fault. */
     private static boolean sameAir(String want, String got) { return want.endsWith("air") && got.endsWith("air"); }

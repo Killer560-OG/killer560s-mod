@@ -10,6 +10,7 @@ import com.killer560.hub.profiles.BlankProfile;
 import com.killer560.hub.profiles.ProfileManager;
 import com.killer560.hub.shared.SharedWriter;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.ModPaths;
 import org.slf4j.Logger;
 
 import java.io.DataInputStream;
@@ -162,7 +163,7 @@ public final class CardReset {
     private static void backup(Cfg c) throws java.io.IOException {
         for (Path p : c.files) {
             if (Files.isRegularFile(p)) {
-                Path dir = p.getParent().resolve(BACKUP);
+                Path dir = ModPaths.config(BACKUP);
                 Files.createDirectories(dir);
                 Files.copy(p, dir.resolve(p.getFileName().toString()), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }

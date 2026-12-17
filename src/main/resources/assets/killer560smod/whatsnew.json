@@ -50,7 +50,9 @@
      "Keybinds on the numpad '.' key now work on keyboards that report it as keypad decimal. Behind the scenes: room clear time samples are saved once per batch instead of once per sample.",
      "Simon Says: no more \"Device broke\" (or restart click) before Phase 3. Fingerprint Scramble: the multiplayer server list shows pings again. The Profit Tracker card no longer says it is off while its settings work. Testing builds: switching profiles keeps your Tested and Bugged marks.",
      "Kit Check no longer reports \"Arrows 0/300\" when it cannot see your quiver (it only shows while a bow is held); it uses the last count it saw. Auto Requeue now says \"Skipped - downtime was requested.\" after a party !dt instead of blaming a party member leaving. Less log spam: no line per gold block from the crypt scan and none per item picked up outside a dungeon.",
-     "Bazaar Flip autopilot no longer stops with \"unknown menu\" on its own search page when the search result shows no price line."
+     "Bazaar Flip autopilot no longer stops with \"unknown menu\" on its own search page when the search result shows no price line.",
+     "Dungeon sim: the room check no longer warns that the Entrance, Raccoon or Temple is the wrong room on every full floor; it reads the inside of each room evenly and names the most common wrong blocks when a room really is wrong",
+     "The Auction House price buttons and the Listing Helper buttons now follow the menu theme instead of staying brown; a feature card Reset keeps its backup in one folder that profiles no longer carry or wipe, and old scattered backup folders are folded in once (this also ends a warning at every start)."
     ]
    }
   ]

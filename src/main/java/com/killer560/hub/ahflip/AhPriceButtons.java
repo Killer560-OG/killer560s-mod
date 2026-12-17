@@ -398,7 +398,7 @@ public final class AhPriceButtons {
             Quote q = qs.get(i);
             boolean on = q.available();
             boolean hover = mx >= bx && mx < bx + bw && my >= by && my < by + BUTTON_H;
-            g.fill(bx, by, bx + bw, by + BUTTON_H, hover && on ? BUTTON_BG_HOVER : BUTTON_BG);
+            g.fill(bx, by, bx + bw, by + BUTTON_H, hover && on ? ThemeAccent.controlHover(BUTTON_BG_HOVER) : ThemeAccent.control(BUTTON_BG));
             g.outline(bx, by, bw, BUTTON_H, on ? ThemeAccent.accent(BUTTON_BORDER) : BUTTON_BORDER_OFF);
             String label = label(q.kind(), false);
             g.text(font, label, bx + (bw - font.width(label)) / 2, by + 4, on ? 0xFFFFFFFF : 0xFF6E6458, false);
@@ -408,7 +408,7 @@ public final class AhPriceButtons {
             }
             boolean auto = cfg.isAutoCopy(q.kind());
             boolean tHover = mx >= tx && mx < tx + TOGGLE_W && my >= by && my < by + BUTTON_H;
-            g.fill(tx, by, tx + TOGGLE_W, by + BUTTON_H, tHover ? BUTTON_BG_HOVER : BUTTON_BG);
+            g.fill(tx, by, tx + TOGGLE_W, by + BUTTON_H, tHover ? ThemeAccent.controlHover(BUTTON_BG_HOVER) : ThemeAccent.control(BUTTON_BG));
             g.outline(tx, by, TOGGLE_W, BUTTON_H, auto ? ThemeAccent.accent(BUTTON_BORDER) : BUTTON_BORDER_OFF);
             if (auto) {
                 g.fill(tx + 3, by + 4, tx + TOGGLE_W - 3, by + BUTTON_H - 4, ThemeAccent.accent(BUTTON_BORDER));

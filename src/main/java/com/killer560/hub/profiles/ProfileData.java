@@ -73,7 +73,9 @@ public final class ProfileData {
             // An old recording of Hypixel's Auction House menus (command removed): a log.
             "ahflip-menudump.txt",
             // The Armor HUD's cache of the equipment it last saw: game state.
-            "armorhud-equipment.json"
+            "armorhud-equipment.json",
+            // A card Reset's copy of the settings it replaced: a backup on this install, not a setup.
+            "card-reset-backup"
     );
 
     /** Content the player BUILDS, kept as ONE copy shared by every profile: a profile never saves it and applying one never replaces it. Names are after PREFIX; SharedContent folds older profile copies in once. */

@@ -262,7 +262,7 @@ public final class ListingHelperFeature {
             int by = ty + 2;
             boolean hover = mouseX >= bx && mouseX < bx + buttonW && mouseY >= by && mouseY < by + buttonH;
             boolean justCopied = System.currentTimeMillis() - copiedAtMs < 1500;
-            graphics.fill(bx, by, bx + buttonW, by + buttonH, hover ? BUTTON_BG_HOVER : BUTTON_BG);
+            graphics.fill(bx, by, bx + buttonW, by + buttonH, hover ? ThemeAccent.controlHover(BUTTON_BG_HOVER) : ThemeAccent.control(BUTTON_BG));
             graphics.outline(bx, by, buttonW, buttonH, ThemeAccent.accent(BUTTON_BORDER));
             String label = justCopied ? "Copied!" : "Copy Lowest - 1";
             graphics.text(font, label, bx + (buttonW - font.width(label)) / 2, by + 4, 0xFFFFFFFF, false);
