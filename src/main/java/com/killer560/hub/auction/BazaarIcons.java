@@ -24,12 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The icon of every Bazaar product, built lazily on the render thread and cached. Preference: Hypixel's resource-pack
  * model when really loaded; the shared {@link ItemLooks} table (head texture, modern id, or 1.8 id + damage via
- * {@link LegacyItems#legacyItem}, else Pack Disabler's texture); the live item catalog; paper, counted in {@link #fallbacks}.
+ * {@link LegacyItems#legacyItem}); the live item catalog; paper, counted in {@link #fallbacks}.
  */
 public final class BazaarIcons {
 
     /** Where an icon came from. {@code FALLBACK} is the only one that means "we do not know this item". */
-    public enum Source { PACK_MODEL, SKULL, VANILLA, LEGACY, OWN_TEXTURE, CATALOG, FALLBACK }
+    public enum Source { PACK_MODEL, SKULL, VANILLA, LEGACY, CATALOG, FALLBACK }
 
     private record Resolved(ItemStack stack, Source source) {
     }
@@ -159,12 +159,6 @@ public final class BazaarIcons {
                 glint(stack, e.glint());
                 return new Resolved(stack, Source.LEGACY);
             }
-        }
-        if (e.ownTexture() != null) {
-            ItemStack stack = new ItemStack(Items.PAPER);
-            stack.set(DataComponents.ITEM_MODEL, ItemLooks.ownModel(e.ownTexture()));
-            glint(stack, e.glint());
-            return new Resolved(stack, Source.OWN_TEXTURE);
         }
         return new Resolved(new ItemStack(Items.PAPER), Source.FALLBACK);
     }

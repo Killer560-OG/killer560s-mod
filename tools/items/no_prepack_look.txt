@@ -1,4 +1,4 @@
-# SkyBlock ids with no pre-pack look and no texture of ours (gen_item_looks.py output)
+# SkyBlock ids with no pre-pack look and no bundled head (gen_item_looks.py output)
 ACCRETION_ARTIFACT
 ACCRETION_RING
 ACCRETION_TALISMAN

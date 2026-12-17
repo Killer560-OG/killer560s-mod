@@ -68,7 +68,11 @@
      "Auto Clear: a key room with no way in on foot from where you stand is now walked into from its door's near side instead of being given up at once",
      "Auto Clear: a trip to where a mob was last seen or to a room's spawn no longer lands on a spot with no way out",
      "Auto Clear: a teammate picking up a key no longer ends a room you are clearing with its starred mobs still alive",
-     "Auto Clear: a trip no longer inherits the way-out hold of an earlier trip whose search failed, so it can no longer stand still or give a room up for it"
+     "Auto Clear: a trip no longer inherits the way-out hold of an earlier trip whose search failed, so it can no longer stand still or give a room up for it",
+     "Teleport Maze: facing north, the best next pad (before any pad is a known exit) is the one ahead of you, not the one behind; Auto Teleport Maze takes the same hint.",
+     "Auto Clear: a planned trip whose first warp is aimed again from where you stand now waits for its landing's way-out check like any other warp",
+     "Auto Clear: the missing Aspect of the Void line no longer repeats every tick, a short arrival at a wither door goes again at once, and less work is done each tick while it waits",
+     "Pack Disabler: the 126 items that had only a flat picture (the 0.28 baits, bait boxes, hooks, sinker and dolphin charms, the wolf slayer drops and fragments, Golemforge's engines, andesite chunks and blueprint scraps, Ghostfly Soul, the Galatea and Garden items) now show as player heads like the talismans, each with its own skin."
     ]
    }
   ]

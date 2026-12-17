@@ -27,10 +27,10 @@ public final class BazaarCatalog {
     private static final Logger LOGGER = ModLog.get("killer560smod-bazaar");
     private static final String PATH = "/assets/killer560smod/bazaar/products.json";
 
-    /** One product's row; the look fields (skinHash, vanillaId, legacy 1.8 id, packModel, ownTexture) come from the shared
+    /** One product's row; the look fields (skinHash, vanillaId, legacy 1.8 id, packModel) come from the shared
      *  {@link ItemLooks} table, the rest from products.json. */
     public record Entry(String productId, String name, int group, String tier, String skinHash, String vanillaId,
-            String legacy, String packModel, boolean glint, boolean ultimate, String ownTexture) {
+            String legacy, String packModel, boolean glint, boolean ultimate) {
     }
 
     /** A Bazaar category ("Farming") and one of its groups ("Wheat &amp; Seeds"). */
@@ -91,7 +91,7 @@ public final class BazaarCatalog {
             Entry entry = new Entry(e.getKey(), str(o, "n"), o.has("g") ? o.get("g").getAsInt() : g.size() - 1,
                     str(o, "t"), look == null ? null : look.skinHash(), look == null ? null : look.vanillaId(),
                     look == null ? null : look.legacy(), look == null ? null : look.packModel(),
-                    look != null && (look.glint() || look.drawGlint()), o.has("u"), look == null ? null : look.ownTexture());
+                    look != null && (look.glint() || look.drawGlint()), o.has("u"));
             ids.put(entry.productId(), entry);
             if (entry.name() != null) {
                 names.putIfAbsent(entry.name().toLowerCase(Locale.ROOT), entry.productId());

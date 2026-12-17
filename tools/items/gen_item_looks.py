@@ -18,8 +18,8 @@ the fetch script), copy the pack in, run this, and read the coverage report it p
 
 For an item whose current model is one of Hypixel's ("hypixel_skyblock:..."), the look is taken from the NEWEST NEU
 snapshot in which it was not yet a pack model; failing that, from its base material when that is a real item (Hyperion
-is an iron sword underneath); failing that, from our own original texture (tools/textures) when one is drawn. The rest
-have no pre-pack look: they are printed, and written to tools/items/no_prepack_look.txt.
+is an iron sword underneath). The rest have no pre-pack look: they are printed, and written to
+tools/items/no_prepack_look.txt; owner_looks.py gives each a bundled head skin (tools/textures/head_skins.py).
 
 Run:  python -X utf8 tools/items/gen_item_looks.py <data folder>
 """
@@ -34,7 +34,6 @@ DATA = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 OUT = os.path.join(REPO, 'src', 'main', 'resources', 'assets', 'killer560smod', 'skyblock', 'item_looks.json')
-OUR_TEXTURES = os.path.join(REPO, 'src', 'main', 'resources', 'assets', 'killer560smod', 'textures', 'item', 'packdisabler')
 MISSING_OUT = os.path.join(HERE, 'no_prepack_look.txt')
 
 # NEU-REPO snapshots, newest first: the parent of each commit that moved items onto Hypixel's pack models.
@@ -55,15 +54,6 @@ catalog = {i['id']: i for i in json.load(open(L.data_path(DATA, 'items.json'), e
 bazaar = json.load(open(L.data_path(DATA, 'bazaar.json'), encoding='utf-8'))['products']
 neu, shard_table = L.load_neu(L.data_path(DATA, 'neu.zip'))
 snapshots = [L.load_neu(L.data_path(DATA, s))[0] for s in SNAPSHOTS]
-
-
-def texture_key(sbid):
-    return sbid.lower().replace(':', '_').replace('-', '_')
-
-
-our = set()
-if os.path.isdir(OUR_TEXTURES):
-    our = {f[:-4] for f in os.listdir(OUR_TEXTURES) if f.endswith('.png')}
 
 
 def neu_key(sbid):
@@ -108,8 +98,6 @@ def look_of(sbid):
         look = L.base_look(n, c)
         if L.has_look(look):
             return look, model, 'base material'
-    if texture_key(sbid) in our:
-        return {'o': texture_key(sbid)}, model, 'our texture'
     return {}, model, 'none'
 
 
@@ -163,11 +151,7 @@ for sbid in sorted(ids):
     look, model, where = look_of(sbid)
     if model is None and sbid in named_by_pack:
         model, where = named_by_pack[sbid], 'current (named by the pack)'
-    # A real pre-pack look always beats our art (killer560: our textures are for items that never had one). Where
-    # both exist the row still names the texture as 'o', but ItemLooks uses 'o' only when s/i/l are all absent.
     row = dict(look)
-    if texture_key(sbid) in our and 'o' not in row:
-        row['o'] = texture_key(sbid)
     if model:
         row['m'] = model
         pack_items += 1
@@ -178,7 +162,7 @@ for sbid in sorted(ids):
 
 # A new tier of a family whose other tiers had a pre-pack look takes that family's look, so the set stays together -
 # killer560 (2026-10-07): "Some things like the gigantic fishing net have previous tiers, make sure it fits in with
-# them." Applied only when the item has no pre-pack look of its own; its 'o' texture then goes unused.
+# them." Applied only when the item has no pre-pack look of its own.
 FAMILY = {
     'GIGANTIC_FISHING_NET': 'TURBO_FISHING_NET',          # Basic/Medium/Turbo nets were all a cobweb
     'ARCHER_DUNGEON_ABILITY_1': 'ARCHER_DUNGEON_ABILITY_2',  # tiers 2 and 3 are a bow
@@ -222,17 +206,16 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 out = {
     'source': 'tools/items/gen_item_looks.py: Hypixel /v2/resources/skyblock/items + /v2/skyblock/bazaar, '
               'NotEnoughUpdates-REPO (MIT, Moulberry; data only) master and ' + ', '.join(
-                  s[4:14] for s in SNAPSHOTS) + '; o = our own textures',
+                  s[4:14] for s in SNAPSHOTS) + '; k = bundled head skins',
     'items': rows,
 }
 # The owner-approved bundled-skin heads and vanilla forms (texredo3-1117) override the rows above.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import owner_looks  # noqa: E402
 owner_looks.apply(out)
-# A row on a model that already has a bundled head wears that head by id too, not our texture.
+# A row on a model that already has a bundled head wears that head by id too.
 for r in rows.values():
     if r.get('m') in out['models'] and not any(k in r for k in ('s', 'i', 'l', 'k')):
-        r.pop('o', None)
         r['k'] = out['models'][r['m']]
 missing = [m for m in missing if not (L.has_look(rows[m]) or rows[m].get("k"))]
 # A row with nothing to draw is left out; missing still lists it.
@@ -240,7 +223,7 @@ out['items'] = {k: r for k, r in out['items'].items() if 'k' in r or L.has_look(
 with open(OUT, 'w', encoding='utf-8') as f:
     json.dump(out, f, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
 with open(MISSING_OUT, 'w', encoding='utf-8', newline='\n') as f:
-    f.write('# SkyBlock ids with no pre-pack look and no texture of ours (gen_item_looks.py output)\n')
+    f.write('# SkyBlock ids with no pre-pack look and no bundled head (gen_item_looks.py output)\n')
     for m in missing:
         f.write(m + '\n')
 print('rows', len(rows), 'file', os.path.getsize(OUT), 'bytes')

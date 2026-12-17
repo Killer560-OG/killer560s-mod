@@ -229,7 +229,7 @@ public final class TeleportMazeSolverFeature {
         double bestDiff = Double.MAX_VALUE;
         for (BlockPos it : candidates) {
             float targetYaw = (float) (Math.atan2(it.getZ() + 0.5 - pos.z, it.getX() + 0.5 - pos.x) * 180.0 / Math.PI) - 90f;
-            double diff = Math.abs(Mth.wrapDegrees(targetYaw) - Mth.wrapDegrees(yaw));
+            double diff = Math.abs(Mth.wrapDegrees(targetYaw - yaw));
             if (diff < bestDiff) {
                 bestDiff = diff;
                 bestPad = it;

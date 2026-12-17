@@ -922,9 +922,14 @@ final class Autopilot {
             finishHoldUntilMs = 0;
             return false;
         }
-        LOGGER.info("[Autopilot] nothing left, but the cleared room's key is still dropping - waiting up to {} ms", FINISH_KEY_WAIT_MS);
+        if (finishHoldSaid != finishHoldUntilMs) {   // once per wait, not on every call during it
+            finishHoldSaid = finishHoldUntilMs;
+            LOGGER.info("[Autopilot] nothing left, but the cleared room's key is still dropping - waiting up to {} ms", FINISH_KEY_WAIT_MS);
+        }
         return true;
     }
+
+    private static long finishHoldSaid;
 
     /** Whether a "nothing left" after a clear waits for its key: only a room that may drop one, and none was picked up
      *  since the clear began (that pickup was its drop). Public for the testkit (1201-logic-acplay). */

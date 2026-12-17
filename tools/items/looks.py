@@ -155,7 +155,7 @@ def base_look(neu_item, cat_item):
 
 
 def has_look(look):
-    return bool(look.get('s') or look.get('i') or look.get('o')
+    return bool(look.get('s') or look.get('i') or look.get('k')
                 or (look.get('l') and not look['l'].startswith('minecraft:paper')
                     and not look['l'].startswith('minecraft:skull')))
 

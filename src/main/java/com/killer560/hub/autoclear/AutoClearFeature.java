@@ -887,6 +887,7 @@ public final class AutoClearFeature {
         travelStarted = false;
         skippedRooms.clear();
         skippedMobs.clear();
+        publishedTick = Long.MIN_VALUE / 2;
         lastTripGoal = null;   // a goal from an earlier clear made this clear's first trip there "never land" (achype6)
         sameGoalTrips = 0;
         doorTarget = -1;
@@ -2171,6 +2172,15 @@ public final class AutoClearFeature {
      * that order (the head may be behind a door that stays shut), so it is moved to the front rather than assumed.
      */
     private static void publishPlan(DungeonLayout layout, int picked, List<Integer> order) {
+        // Asked every tick while no room is held (and at wither doors); the estimate walks a map path per room, so the
+        // same plan goes out again only every PUBLISH_EVERY_TICKS.
+        int key = java.util.Objects.hash(picked, order, roomsCleared, pendingClears.size(), skippedRooms.size());
+        long now = ClearExecutor.clientTick();
+        if (key == publishedKey && now - publishedTick < PUBLISH_EVERY_TICKS) {
+            return;
+        }
+        publishedKey = key;
+        publishedTick = now;
         List<String> names = new java.util.ArrayList<>();
         List<Integer> rooms = new java.util.ArrayList<>();
         names.add(layout.name(picked));
@@ -2203,6 +2213,10 @@ public final class AutoClearFeature {
         com.killer560.hub.autoroutes.RunPlan.publish(com.killer560.hub.autoroutes.RunPlan.Source.AUTO_CLEAR, names, null,
                 roomsCleared + leftAtDeath, estimateSeconds(layout, priced));
     }
+
+    private static int publishedKey;
+    private static long publishedTick = Long.MIN_VALUE / 2;
+    static final int PUBLISH_EVERY_TICKS = 10;
 
     /** Seconds a room's clear takes, travel excluded, before this run has cleared one (Dungeon Autopilot's start value). */
     static final double CLEAR_SECONDS_GUESS = 12.0;
@@ -2739,6 +2753,7 @@ public final class AutoClearFeature {
     }
     /** The tick this door was last found out of reach after a trip to it (0: never). */
     private static long doorShortTick = 0L;
+    private static long doorShortAt = Long.MIN_VALUE;
     private static boolean saidNoKey = false;
     /** Our last click on the door: its block-click sequence (the server acks it, util/ChestWindows), -1 none waiting. */
     private static int doorClickSeq = -1;
@@ -2902,6 +2917,7 @@ public final class AutoClearFeature {
             doorTripDone = -1;
             doorFacedWaiting = -1;
             doorShortTick = 0L;
+            doorShortAt = Long.MIN_VALUE;
             saidNoKey = false;
             doorClickSeq = -1;
             doorAccepted = false;
@@ -3057,8 +3073,10 @@ public final class AutoClearFeature {
         if (!inReach) {
             // A correction, a mob's knockback or a trip that ended short: go in again, at once and then every 2 s.
             action = "waiting for the door to come into reach";
-            if (now - doorShortTick >= 40) {
+            long at = player.blockPosition().asLong();
+            if (now - doorShortTick >= 40 || at != doorShortAt) {   // the same short spot again: every 2 s, not every tick
                 doorShortTick = now;
+                doorShortAt = at;
                 doorTripDone = -1;
                 LOGGER.info("[AutoClear] wither door {} is {} blocks away, out of reach - going to it again", door,
                         String.format(Locale.US, "%.1f", Math.sqrt(new AABB(target).distanceToSqr(eye))));

@@ -258,7 +258,7 @@ for pid in sorted(bazaar):
         unmatched_group.append(pid + ' (' + name + ')')
     if tier:
         entry['t'] = tier
-    if not (look.get('s') or look.get('i') or look.get('o')
+    if not (look.get('s') or look.get('i') or look.get('k')
             or (look.get('l') and not look['l'].startswith('minecraft:paper'))):
         after_paper.append(pid + ' (' + name + ')' + (' [pack model ' + look['m'] + ']' if look.get('m') else ''))
     products[pid] = entry

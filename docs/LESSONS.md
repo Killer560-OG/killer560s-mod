@@ -74,7 +74,8 @@ project CLAUDE.md. Compiling lessons
   Bazaar Items, Recipe, More), so the parent of the Bazaar one (26169fe) already had 299 items on pack models. The
   pre-pack look comes from the newest snapshot where an item was not yet a pack model: 26169fe, then 0046933 (the
   parent of the first conversion), then 60e030e (April). With those, 95 of the 1,366 pack-model items have no old
-  look anywhere (`tools/items/gen_item_looks.py`); they are the ones with our own textures.
+  look anywhere (`tools/items/gen_item_looks.py`); they wear bundled head skins (`tools/items/owner_looks.py`, drawn by
+  `tools/textures/head_skins.py`).
 - **Refreshing Pack Disabler's item table** (2026-11-03): `python -X utf8 tools/items/fetch_item_sources.py <dir>
   --client-jar <26.3 client jar>` (Hypixel items + bazaar, the reference master and every snapshot the generator lists), copy the
   client's cached Hypixel pack (`<instance>/minecraft/downloads/<uuid>/<sha1>`, read only) to `<dir>/hypixel-pack.zip`,
@@ -84,8 +85,7 @@ project CLAUDE.md. Compiling lessons
   "resourcepack" commit to `SNAPSHOTS`, or those items fall back to their base material. Read the coverage report: a
   pack model no row names is either a state variant (codex tiers, belts, capsules - fine, matching is by id) or an id
   neither source knows yet. Check head skins live (`tools/items/check_item_skins.py <item_looks.json>`: 1,285/1,285 on 2026-11-03).
-  Two traps: rerunning `tools/textures/draw_textures.py` rewrites every model/definition json with LF (git shows them
-  all modified; restore the ones that did not really change), and Hypixel menus show items WITHOUT their SkyBlock id, so
+  One trap: Hypixel menus show items WITHOUT their SkyBlock id, so
   `ItemLooks.idForModel` maps a Hypixel model back to the one id (or ids with one shared look) that uses it.
 - Hypixel's pack (97, 2026-11-02) has NO menu or button models (every item model is under `item/`), so a menu button
   that "looks different" is a vanilla change: Minecraft 26.3 redrew `map.png`/`filled_map.png` (the only vanilla item

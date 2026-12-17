@@ -500,6 +500,7 @@ public final class ClearExecutor {
         replans = 0;
         heldReplans = 0;
         replanPending = false;
+        resetGoal();
         if (!runPlanned(List.of(hop), at, to, -1, complete, player, "direct, one warp", to)) {
             goalFastArrival = false;
             return false;
@@ -575,15 +576,23 @@ public final class ClearExecutor {
     }
 
     private static void etherPath(BlockPos to, int tileIdx, Runnable complete) {
+        java.util.function.Predicate<BlockPos> veto = nextNearVeto;
+        nextNearVeto = null;   // dropped with a request that does not start, never left for the next goal
         if (pathPending || replanPending) {
             return;
         }
         replans = 0;
         heldReplans = 0;
-        goalFinishSelf = false;
-        goalNearVeto = nextNearVeto;
-        nextNearVeto = null;
+        resetGoal();
+        goalNearVeto = veto;
         plan(to, tileIdx, complete);
+    }
+
+    /** A new goal (or none): no finish-on-landing, no near veto. */
+    private static void resetGoal() {
+        goalFinishSelf = false;
+        goalNearVeto = null;
+        nextNearVeto = null;
     }
 
     /** The caller's veto on a plan that ends NEAR its block instead of on it (set for one goal, its replans included). */
@@ -1379,8 +1388,7 @@ public final class ClearExecutor {
                         at.distanceTo(from)), hit.pos().toShortString());
                 return false;
             }
-            Vec3 look = TeleportUtils.getLook(rot.yaw(), rot.pitch()).scale(60.0);
-            list.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, eye.add(look))));
+            list.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, Vec3.atLowerCornerOf(hit.pos()))));
             reaimed = true;
         }
         String impossible = implausible(at, list, hopRange());
@@ -1528,9 +1536,9 @@ public final class ClearExecutor {
         if (rot == null) {
             return;
         }
-        Vec3 look = TeleportUtils.getLook(rot.yaw(), rot.pitch()).scale(60.0);
         List<ClearNode> swapped = new ArrayList<>(current);
-        swapped.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, eye.add(look))));
+        // points[1] is the landing: hopHeld judges the way-out hold by its room.
+        swapped.set(0, new ClearNode.EtherNode(at, rot.yaw(), rot.pitch(), 0xFFA500, List.of(eye, Vec3.atLowerCornerOf(hit.pos()))));
         nodes = swapped;
         position = null;
     }
@@ -1942,6 +1950,7 @@ public final class ClearExecutor {
     }
 
     public static void cancel() {
+        resetGoal();
         handBack = false;   // a slot to give back (backSlot) still goes back
         nextHandBack = false;
         handBefore = -1;
@@ -2955,6 +2964,7 @@ public final class ClearExecutor {
     }
 
     private static void reset() {
+        resetGoal();
         backSlot = -1;
         searchFuture = null;
         gateHold = null;
@@ -3671,9 +3681,17 @@ public final class ClearExecutor {
                 }
             }
         }
-        ModChat.send(CHAT, ModChat.bad("Could not find "), ModChat.value(String.join(", ", ids)));
+        String missing = String.join(", ", ids);
+        if (!missing.equals(missingSaid) || clientTicks - missingSaidTick >= 100) {   // primes ask every tick: once per 5 s
+            missingSaid = missing;
+            missingSaidTick = clientTicks;
+            ModChat.send(CHAT, ModChat.bad("Could not find "), ModChat.value(missing));
+        }
         return false;
     }
+
+    private static String missingSaid;
+    private static long missingSaidTick;
 
     /** Horizontal blocks between the planned block and where the standing eye (1.62) would land this look; 0 if unknown. */
     private static double standingMissBlocks(Vec3 feet, float yaw, float pitch, BlockPos block) {
