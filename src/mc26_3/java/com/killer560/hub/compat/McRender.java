@@ -241,11 +241,24 @@ public final class McRender {
                 && !net.minecraft.client.Minecraft.getInstance().options.improvedTransparency().get() ? 2 : 1;
     }
 
-    /** Submits world geometry; a through-walls type gets its depth-only draw too ({@code EspTypes.depthPass}). */
+    /**
+     * Submits world geometry. A through-walls type and its depth-only draw ({@code EspTypes.depthPass}) go to the phase
+     * drawn AFTER translucent terrain: in the custom geometry phase, which runs before it, the depth they leave hid every
+     * stained glass and water block behind the shape.
+     */
     public static void submitGeometry(SubmitNodeCollector collector, PoseStack poseStack, RenderType type, Geometry geometry) {
-        collector.order(0).submitCustomGeometry(poseStack, type, geometry::draw);
         RenderType depth = com.killer560.hub.util.EspTypes.depthPass(type);
-        if (depth != null && !net.minecraft.client.Minecraft.getInstance().options.improvedTransparency().get()) collector.order(0).submitCustomGeometry(poseStack, depth, geometry::draw);
+        boolean throughWalls = depth != null;
+        if (throughWalls && net.minecraft.client.Minecraft.getInstance().options.improvedTransparency().get()) depth = null;
+        SubmitNodeCollector.CustomGeometryRenderer draw = geometry::draw;
+        if (throughWalls && collector.order(0) instanceof net.minecraft.client.renderer.SubmitNodeCollection late) {
+            PoseStack.Pose pose = poseStack.last().copy();
+            late.afterTerrain.submit(new net.minecraft.client.renderer.feature.CustomFeatureRenderer.Submit(pose, type, draw));
+            if (depth != null) late.afterTerrain.submit(new net.minecraft.client.renderer.feature.CustomFeatureRenderer.Submit(pose, depth, draw));
+            return;
+        }
+        collector.order(0).submitCustomGeometry(poseStack, type, draw);
+        if (depth != null) collector.order(0).submitCustomGeometry(poseStack, depth, draw);
     }
 
     /** Makes a pipeline write no color. */

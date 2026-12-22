@@ -64,6 +64,11 @@ public final class RightClick {
     private static boolean unpaired;
     private static long clickTick = Long.MIN_VALUE / 2;
     private static BlockPos clickPos;
+    /** {@link #clickPos} is a block that takes the click ({@link #takesClick}). */
+    private static boolean clickTaken;
+    /** The use {@link #onUse} judged last, and whether it was the second half of a click such a block took. */
+    private static ServerboundUseItemPacket judgedUse;
+    private static boolean useTaken;
     private static volatile int lastUseOnSequence = -1;
 
     /** The prediction sequence of the last block click that left this client (the server acks it, util/ChestWindows). */
@@ -172,11 +177,13 @@ public final class RightClick {
         unpaired = !player.getItemInHand(McPackets.useItemOnHand(p)).isEmpty();
         clickTick = ActionGate.currentTick();
         clickPos = McPackets.useItemOnHitResult(p).getBlockPos().immutable();
+        clickTaken = takesClick(player.level(), clickPos);
         clickItem = itemId(player, McPackets.useItemOnHand(p));
         lastUseOnSequence = McPackets.useItemOnSequence(p);
-        LOGGER.info("[RightClick] block click seq {} at {} face {} with {} (slot {}) | server look {} | shift {} | screen {}",
+        LOGGER.info("[RightClick] block click seq {} at {} face {} with {} (slot {}) | server look {} | shift {} | screen {}{}",
                 McPackets.useItemOnSequence(p), clickPos.toShortString(), McPackets.useItemOnHitResult(p).getDirection(), clickItem,
-                player.getInventory().getSelectedSlot() + 1, sentLook(), player.getLastSentInput().shift(), screen());
+                player.getInventory().getSelectedSlot() + 1, sentLook(), player.getLastSentInput().shift(), screen(),
+                clickTaken ? " | the block takes the click" : "");
     }
 
     /** A use is leaving: the server traces it now, along the look it last heard. */
@@ -189,10 +196,7 @@ public final class RightClick {
         itemUseEye = sentEye(player, null);
         itemUseLook = Vec3.directionFromRotation(McPackets.useItemXRot(p), McPackets.useItemYRot(p));
         itemUseHeardLook = Vec3.directionFromRotation(sentPitch, sentYaw);
-        // A No Blink use carries its own look and Hypixel honors it: the ray is that look, not the last heard one.
-        boolean ownLook = AutoHooks.blink.useCarriesLook();
-        BlockHitResult ray = ownLook ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
-                : serverRay(player, sentYaw, sentPitch);
+        BlockHitResult ray = useRay(player, p);
         String rayText = ray == null ? "meets nothing in " + SERVER_TRACE + " (a right click in the air)"
                 : "meets " + blockName(player, ray.getBlockPos()) + " at " + ray.getBlockPos().toShortString()
                 + String.format(Locale.US, " %.2f away", ray.getLocation().distanceTo(sentEye(player, ray)));
@@ -201,6 +205,8 @@ public final class RightClick {
                 + " " + (ActionGate.currentTick() - clickTick) + " tick(s) ago";
         // A block half sent this same tick pairs as it should; an older click eats the use.
         boolean sameTick = unpaired && clickTick == ActionGate.currentTick();
+        judgedUse = p;
+        useTaken = sameTick && ray != null && clickTaken;
         boolean pairs = unpaired && ray != null && !sameTick;
         boolean spent = pairs && spending;
         if (pairs && !spent) {
@@ -214,7 +220,8 @@ public final class RightClick {
                 player.getLastSentInput().shift(), screen(), clickText, rayText,
                 spent ? " -> pairs with that click on purpose (a use with no ability): the click is paired now"
                         : pairs ? " -> Hypixel takes this use as that click's second half: no ability, it replays the click's verdict"
-                        : sameTick && ray != null ? " -> pairs with its own block half (one right click)" : "");
+                        : sameTick && ray != null ? " -> pairs with its own block half (one right click)"
+                        + (useTaken ? ": the block takes the click, no ability" : "") : "");
         if (pairs && !spent) {
             LOGGER.warn(line);
         } else if (unpaired || ActionGate.currentTick() - clickTick <= LOG_AFTER_CLICK_TICKS) {
@@ -580,6 +587,9 @@ public final class RightClick {
     public static void reset() {
         unpaired = false;
         clickPos = null;
+        clickTaken = false;
+        judgedUse = null;
+        useTaken = false;
         clickItem = null;
         sentKnown = false;
     }
@@ -701,6 +711,24 @@ public final class RightClick {
     public static boolean takesClick(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
         net.minecraft.world.level.block.state.BlockState s = level.getBlockState(pos);
         return opens(s.getBlock()) || s.getMenuProvider(level, pos) != null;
+    }
+
+    /**
+     * True when {@code use} is the second half of a right click on a block that takes the click ({@link #takesClick}):
+     * the block click left this tick and the server's ray for the use meets a block, so the server pairs the two and
+     * nothing comes of the right click but the block's own answer. Measured on Hypixel while sneaking with an Aspect of
+     * the Void: no warp from a click on a chest (opened or not), a hopper or a lever. A use whose ray meets nothing is a
+     * right click in the air and still fires, whatever was clicked before it. Either send tap may ask first.
+     */
+    public static boolean takenByBlock(LocalPlayer player, ServerboundUseItemPacket use) {
+        return use == judgedUse ? useTaken
+                : clickTaken && unpaired && clickTick == ActionGate.currentTick() && useRay(player, use) != null;
+    }
+
+    /** The ray the server traces a use along: the look it last heard, or the use's own under No Blink (Hypixel honors it). */
+    private static BlockHitResult useRay(LocalPlayer player, ServerboundUseItemPacket p) {
+        return AutoHooks.blink.useCarriesLook() ? serverRay(player, McPackets.useItemYRot(p), McPackets.useItemXRot(p))
+                : serverRay(player, sentYaw, sentPitch);
     }
 
     /** A block a right click without sneaking would open or flip instead of using the item. */

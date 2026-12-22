@@ -344,6 +344,18 @@ mod menu (rows, sliders, tooltips, themes, animation) and the painted main menu 
   behind or around a fill tinted 2-5 % of its pixels against 100 % with none (thru, depth-tested, BoxBatch and Secret Waypoints
   fills alike), a through-walls outline lost up to 60 % and a line up to 80 % of its control pixels; after, 100 % in every scene, Improved
   Transparency off and on. A test that sets the yaw must use the nearest equal yaw, or Grim flags AimModulo360.
+- **A highlight that writes depth BEFORE translucent terrain erases every stained glass and water block behind it**
+  (killer560, 2026-12-22: "Why is this cutting off the glass too", F7 Maxor with I Hate Diorite on). The green surface in
+  his shots was the Maxor Aggro Sphere (Through Walls on, alone: its surface passes through your own feet), not a glass
+  pillar. Classic transparency (Improved Transparency off) draws, in one pass, the translucent feature phases, THEN
+  translucent terrain, then the `afterTerrain` phase (`LevelRenderer.executeClassicTransparency`, same order on 26.2). The
+  sphere's depth-only draw left the depth of its near face, so the purple pillar behind failed its depth test exactly inside
+  the sphere's outline while opaque blocks, drawn earlier, stayed. `McRender.submitGeometry` now puts a through-walls type and
+  its depth draw straight into `SubmitNodeCollection.afterTerrain` (a `CustomFeatureRenderer.Submit`): glass and water behind
+  are drawn first and nothing paints over the shape. A depth-TESTED fill cannot have both with one depth buffer: drawn before
+  terrain with depth it hides the translucent blocks behind its own faces, without depth water paints over it (the entry
+  above), after terrain it vanishes behind glass. It stays as it was; a big see-through volume uses `FILLED_SHELL` (no depth
+  write). Tests: testkit 1222-boss-sphere-glass (his spot, the far pillar inside the sphere's outline) and 1222-esp-glass-<family>.
 
 - **26.3 Improved Transparency (OIT) crashes a blended custom render type that has no OIT pipelines** ("Render type X does not
   have OIT pipelines set up", the frame throws): a type whose pipeline blends is drawn through the OIT stages when the option is

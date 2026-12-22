@@ -598,6 +598,30 @@ Key rooms, and Blink, Inventory Walk, Zero Ping Etherwarp and Zero Ping Chain (t
 - **"warp to X not sent - X+1 is not the next spot" with X one above the ice is a pillar, not a height bug.** Ice Fill's
   obstacles stand at feet height on each floor (the identifier's must-be-solid blocks sit there too), so aiming at one
   resolves to standing on top of it; his 33 refusals at -121 71 -59 (2026-11-02) were that pillar, correctly refused.
+- **A real block click on a block that takes the click makes no warp, sneaking or not; a bare use past one still does**
+  (zpew-chest-click, his logger sessions 11-16 to 12-13, main and alpha). Sneaking Aspect of the Void right clicks (block
+  click + use in one tick) on a chest: 8 of 8 no warp (7 closed ones, which opened, and 1 already open); hopper 3 of 3,
+  lever 1 of 1, stone button 1 of 1. So Zero Ping Etherwarp predicts nothing for the use behind such a click
+  (`RightClick.takenByBlock`, asked in the one send tap, so it holds for every source and for the mod's own block
+  half): the camera used to sit on the false landing for the whole Give Up After. Only the click's own second half
+  counts (block click this tick AND the use's server ray meets a block): after an aura's lone click on a chest, a use
+  whose ray is in the air is a right click in the air and must stay predicted, or the next chained prediction starts
+  from the wrong place. A BARE use whose 4.5 ray meets a chest still fires (alpha 12-04, use seq 437: ray on the opened
+  chest 0.47 away, landed), so Aimed Warps, Left Click Etherwarp, Warps Per Tick extras and AP3, which send no block
+  half, need nothing. A flick onto a chest (heard look still in the air) is predicted along the use's look while the
+  server casts along the heard one: the open heard-look item above, not this rule.
+- **Hypixel fires the ability from the BLOCK half and answers in a fixed order**: in 191 of 191 isolated warping clicks
+  (144 main, 47 alpha; no other use within 14 ticks) the teleport arrived before the server's resend of the clicked
+  block, and 129 of 132 clicks that made no warp still got that resend. "The clicked block came back and no teleport
+  came first" is therefore proof that click made no warp, a round trip after it. Not used yet: the hx test server fires
+  from the use half, so the resend comes first there and a camera recovery built on it cannot be proven until
+  `HxAbilities` fires from the block half (`dungeon.blockClicks` only models the taken click).
+- **Still open: `sendBlockHalf` and `unpairable` treat a takes-click block as clickable while sneaking** (`!sneaking &&
+  opens`). Alpha 12-04 tick 10652: the block half of a path warp went to a closed chest, the chest opened, the warp was
+  lost and planned again 7 ticks later. Refusing it moves route and sim timing (the sim's `blockWins` lets a sneaking
+  click warp too), so it needs its own job with the route and sim cases. Also measured: `onUse`'s "second half of an
+  older click" verdict was wrong for 4 of 6 isolated uses on main (they warped); never drop a use or a prediction on it
+  alone.
 
 ## Ticks, timing and clocks
 

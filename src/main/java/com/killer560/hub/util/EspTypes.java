@@ -17,8 +17,10 @@ import java.util.Optional;
  * {@link #FILLED} / {@link #LINES} are the depth-tested ones (replacing vanilla's {@code debugFilledBox} and
  * {@code LINES_TRANSLUCENT}), {@link #FILLED_THRU} / {@link #LINES_THRU} the through-walls ones: the depth test always
  * passes and writes nothing, then {@link #depthPass} writes depth only where the box is the nearest surface. Writing the
- * depth of a box behind a wall would let water behind that wall paint over it. Each has its Improved Transparency (OIT) pipelines, or 26.3
- * with that option on throws every frame.
+ * depth of a box behind a wall would let water behind that wall paint over it. Both through-walls draws are submitted
+ * after translucent terrain ({@code McRender.submitGeometry}), so stained glass and water behind one stay drawn; a
+ * depth-tested fill still hides the translucent blocks behind its own faces. Each has its Improved Transparency (OIT)
+ * pipelines, or 26.3 with that option on throws every frame.
  * <p>
  * {@link #init()} must run at client init, before the renderer precompiles its pipeline list (called from the client entrypoint).
  */

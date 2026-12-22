@@ -1082,7 +1082,7 @@ public final class EtherwarpPathfinder {
         FloorGraphs g = graph;
         return g != null && graphLevel == Minecraft.getInstance().level && g.warmDone();
     }
-    private static FloorTiles graphTiles;
+    private static volatile FloorTiles graphTiles;
     private static volatile Level graphLevel;
     private static volatile double graphRange;
     private static boolean graphSim;
@@ -1588,6 +1588,20 @@ public final class EtherwarpPathfinder {
 
     /** How close a same-room fallback landing must be to an unreachable target: blocks across, and up or down. */
     private static final int NEAR_RADIUS = 5;
+
+    /** Whether a plan for this goal may not end on {@code land}: outside the tile asked for, or further from the block
+     *  than any plan's "near" landing. */
+    static boolean missesGoal(BlockPos land, BlockPos to, int tileIdx) {
+        FloorTiles tiles = graphTiles;
+        if (land.equals(to) || tileIdx >= 0 && tiles == null) {
+            return false;
+        }
+        return tileIdx >= 0
+                ? tiles.tileOf(land.getX(), land.getY(), land.getZ())
+                        != ((tileIdx / DungeonLayout.GRID) / 2) * 6 + (tileIdx % DungeonLayout.GRID) / 2
+                : Math.abs(land.getX() - to.getX()) > NEAR_RADIUS || Math.abs(land.getY() - to.getY()) > NEAR_RADIUS
+                        || Math.abs(land.getZ() - to.getZ()) > NEAR_RADIUS;
+    }
 
     /**
      * A target in the room he is standing in: first exactly, kept inside the room; then, if the exact block cannot be

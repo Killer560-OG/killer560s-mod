@@ -5,6 +5,7 @@ import com.killer560.hub.livemap.autoclear.TeleportUtils;
 import com.killer560.hub.modules.Activities;
 import com.killer560.hub.pathfinding.MoveHooks;
 import com.killer560.hub.util.ModLog;
+import com.killer560.hub.util.RightClick;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
@@ -42,7 +43,9 @@ import java.util.Locale;
  * while the server has him sneaking (the last input packet sent) is predicted with the same voxel walk Auto Routes aims
  * with ({@link TeleportUtils#getEtherPos}), from the sneaking eye along the packet's own rotation, 57 + tuners blocks.
  * A use sent while earlier ones are still pending - in a later tick or the same one - is cast from the last pending
- * landing (Chain From Prediction). A use with no landing predicts nothing.
+ * landing (Chain From Prediction). A use with no landing predicts nothing, and neither does the use half of a right click
+ * on a block that takes the click (a chest, a lever: {@link RightClick#takenByBlock}): the server answers with the
+ * block and no warp, so the camera would sit on a landing that never comes until the timeout.
  *
  * <p><b>The server's answer.</b> Each server position packet is matched against the oldest pending prediction: within
  * {@link #MATCH_BLOCKS} it is a hit (logged with the error and the round trip), and so is the standing-eye landing of a
@@ -136,6 +139,7 @@ public final class ZeroPingEtherwarp {
     private static long misses;
     private static long timeouts;
     private static long noLanding;
+    private static long takenByBlock;
     private static long cameraFrames;
     private static double lastErrorBlocks = -1;
     private static long lastLatencyMs = -1;
@@ -287,8 +291,10 @@ public final class ZeroPingEtherwarp {
         if (packet instanceof ServerboundUseItemOnPacket useOn) {
             ItemStack held = player.getItemInHand(McPackets.useItemOnHand(useOn));
             if (etherwarpRange(held) > 0) {
-                LOGGER.info("[ZPEW] use-on-block {} with an etherwarp item (not predicted: the use packet that follows is)",
-                        McPackets.useItemOnHitResult(useOn).getBlockPos().toShortString());
+                BlockPos at = McPackets.useItemOnHitResult(useOn).getBlockPos();
+                LOGGER.info("[ZPEW] use-on-block {} with an etherwarp item (not predicted: {})", at.toShortString(),
+                        RightClick.takesClick(mc.level, at) ? "the block takes the click, so the use that follows is not either"
+                                : "the use packet that follows is");
             }
             return;
         }
@@ -322,6 +328,12 @@ public final class ZeroPingEtherwarp {
         boolean sneaking = player.getLastSentInput().shift();
         if (!sneaking) {
             LOGGER.info("[ZPEW] etherwarp item used without the server having sneak (Instant Transmission) - not predicted");
+            return;
+        }
+        if (RightClick.takenByBlock(player, use)) {
+            takenByBlock++;
+            LOGGER.info("[ZPEW] etherwarp use by {} - not predicted (its right click went to a block that takes the click: "
+                    + "no warp comes of it)", source.label());
             return;
         }
         Prediction last;
@@ -1029,6 +1041,9 @@ public final class ZeroPingEtherwarp {
     public static long timeouts() { return timeouts; }
 
     public static long noLanding() { return noLanding; }
+
+    /** Etherwarp uses not predicted because their right click went to a block that takes it. */
+    public static long takenByBlock() { return takenByBlock; }
 
     public static long cameraFrames() { return cameraFrames; }
 

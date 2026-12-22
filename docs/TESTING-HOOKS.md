@@ -236,7 +236,8 @@ Testkit 95-perf-livemap runs it.
 `util/EspDepthTestHook.setForced(family, AABB)` draws one green test shape through a shared highlight helper family from
 COLLECT_SUBMITS (families: thru-fill, depth-fill, block-fill, waypoint-fill, thru-outline, depth-outline, thru-line,
 depth-line, and waypoint-depth: Secret Waypoints' depth-tested fill); `setForced(null, null)` stops it. Testkit
-1103-esp-depth-<family> puts water behind, in front of and around it; 1104-zfight-* draws it on a white cube's own faces.
+1103-esp-depth-<family> puts water behind, in front of and around it; 1104-zfight-* draws it on a white cube's own faces;
+1222-esp-glass-<family> puts stained glass behind a through-walls fill and asserts the glass still shows under it.
 
 ## Hidden room (`livemap/RoomStatus.hiddenForTest`)
 
