@@ -391,16 +391,32 @@ public final class RouteExecutor {
     }
 
     // ---- logging only (no behavior reads these) ----
-    /** The last "held:" reason logged and the {@link #execTicks} it went out, for {@link #logHold}'s rate limit. */
+    /** The last two "held:" reasons logged (key and node) and the {@link #execTicks} each went out, for the rate limit. */
     private static String lastHoldKey;
+    private static int lastHoldIdx;
     private static long lastHoldTick;
+    private static String prevHoldKey;
+    private static int prevHoldIdx;
+    private static long prevHoldTick;
 
-    /** A wait that can repeat every tick: logged when its key changes, else at most once per 20 route ticks. */
-    private static void logHold(String key, String format, Object... args) {
-        if (key.equals(lastHoldKey) && execTicks - lastHoldTick < 20 && execTicks >= lastHoldTick) {
-            return;
+    /**
+     * A wait that can repeat every tick is logged at most once per 20 route ticks per reason, two reasons alternating
+     * included. Callers ask this before building the line's arguments.
+     */
+    private static boolean holdDue(String key, int idx) {
+        long since = key.equals(lastHoldKey) && idx == lastHoldIdx ? execTicks - lastHoldTick
+                : key.equals(prevHoldKey) && idx == prevHoldIdx ? execTicks - prevHoldTick : Long.MAX_VALUE;
+        return since < 0 || since >= 20;
+    }
+
+    private static void logHold(String key, int idx, String format, Object... args) {
+        if (!key.equals(lastHoldKey) || idx != lastHoldIdx) {
+            prevHoldKey = lastHoldKey;
+            prevHoldIdx = lastHoldIdx;
+            prevHoldTick = lastHoldTick;
         }
         lastHoldKey = key;
+        lastHoldIdx = idx;
         lastHoldTick = execTicks;
         LOGGER.info("[AutoRoutes] held: " + format, args);
     }
@@ -1113,7 +1129,7 @@ public final class RouteExecutor {
         LOGGER.info("[AutoRoutes] Started \"{}\" from node {} ({}) at sample {} of {}, {} tick(s) after the last warp sent", r.roomName(),
                 r.indexOf(startNode), startNode.type, cursor, r.path().size(),
                 com.killer560.hub.livemap.autoclear.ClearExecutor.ticksSinceLastWarp());
-        lastHoldKey = null;
+        lastHoldKey = prevHoldKey = null;
         lastHoldTick = 0;
         AutoRoutesConfig startCfg = AutoRoutesConfig.getInstance();
         LOGGER.info("[AutoRoutes] start state: player {} | {} node(s) in order, first #{} | {} | {} mode | etherwarps/s {} "
@@ -1653,8 +1669,10 @@ public final class RouteExecutor {
             return false;
         }
         if (acting) {
-            logHold("keys-override", "fresh movement key during node {} (path-less) - overridden for its action",
-                    nodeTag(activeNode));
+            if (holdDue("keys-override", 0)) {
+                logHold("keys-override", 0, "fresh movement key during node {} (path-less) - overridden for its action",
+                        nodeTag(activeNode));
+            }
         }
         return acting;
     }
@@ -1705,8 +1723,10 @@ public final class RouteExecutor {
         if (!closeHeld()) {
             return false;
         }
-        logHold("iwclose:" + traceIndex(node), "{}: Inventory Walk holds a container close for a still tick - keys up and "
-                + "the use waits, so the close never reaches the server with the sneak down (GrimAC MultiActionsD)", what);
+        if (holdDue("iwclose:", traceIndex(node))) {
+            logHold("iwclose:", traceIndex(node), "{}: Inventory Walk holds a container close for a still tick - keys up and "
+                    + "the use waits, so the close never reaches the server with the sneak down (GrimAC MultiActionsD)", what);
+        }
         return true;
     }
 
@@ -1803,10 +1823,12 @@ public final class RouteExecutor {
                 clearMovement();
                 wantSneak = false;
                 applyFallbackKeys(client);
-                logHold("screen-await:" + traceIndex(activeNode), "node {} waits under a screen ({}) - await done {}, "
-                                + "{} tick(s) since firing; keys off", nodeTag(activeNode),
-                        McCompat.screen(client) == null ? "none" : McCompat.screen(client).getClass().getSimpleName(),
-                        awaitPhaseDone, actionAge);
+                if (holdDue("screen-await:", traceIndex(activeNode))) {
+                    logHold("screen-await:", traceIndex(activeNode), "node {} waits under a screen ({}) - await done {}, "
+                                    + "{} tick(s) since firing; keys off", nodeTag(activeNode),
+                            McCompat.screen(client) == null ? "none" : McCompat.screen(client).getClass().getSimpleName(),
+                            awaitPhaseDone, actionAge);
+                }
                 if (awaitPhaseDone) {
                     // The await was met a tick before the chest's window arrived (the secret count and the window
                     // come in either order): the action had started but sent nothing, so it starts over, cleanly,
@@ -1878,8 +1900,10 @@ public final class RouteExecutor {
             if (activeNode != null && awaitHeld) {
                 // Waiting on its await, the node is waiting for HIM: turning to click the chest it waits for is not
                 // taking the route back (found 2026-10-05, 62-argrim: the await stopped as "you moved the camera").
-                logHold("camera-await", "you turned the camera while node {} waits on its await - not a takeover, "
-                        + "the camera ease is dropped", nodeTag(activeNode));
+                if (holdDue("camera-await", 0)) {
+                    logHold("camera-await", 0, "you turned the camera while node {} waits on its await - not a takeover, "
+                            + "the camera ease is dropped", nodeTag(activeNode));
+                }
                 RouteRotation.clear();
             } else if (!route.path().isEmpty() || activeNode != null || !stackQueue.isEmpty()) {
                 LOGGER.info("[AutoRoutes] camera moved by you during node {} (step {}, {} stacked, recorded path {}) - "
@@ -1943,8 +1967,10 @@ public final class RouteExecutor {
         if (MimicKiller.isBusy() && mayYieldToMimic()) {
             // Kill Mimic has the hands: no node starts and nothing moves until it is done. A node already waiting on
             // its await keeps counting - the mimic's death may be the very secret it waits for.
-            logHold("mimic", "Kill Mimic has the hands - route paused at node {} (await done {}), sneak let go",
-                    nodeTag(activeNode), awaitPhaseDone);
+            if (holdDue("mimic", 0)) {
+                logHold("mimic", 0, "Kill Mimic has the hands - route paused at node {} (await done {}), sneak let go",
+                        nodeTag(activeNode), awaitPhaseDone);
+            }
             clearMovement();
             forceSneak = false;
             wantSneak = false;
@@ -1985,16 +2011,28 @@ public final class RouteExecutor {
             // (arsneak-1116): that click's own movement packet must still report the click's look (RotationPlace
             // post-flying, util/TurnFirst) and its unpaired click needs the warp's look heard before the use, so the
             // use cannot go before the second tick after it whatever goes in this one.
-            logHold("orderE", "node {}: a {} already went out this server tick - acting next tick so no hotbar swap "
-                    + "follows it (GrimAC PacketOrderE)", nodeTag(activeNode), com.killer560.hub.util.HotbarSelect.orderConflict());
+            if (holdDue("orderE", 0)) {
+                logHold("orderE", 0, "node {}: a {} already went out this server tick - acting next tick so no hotbar swap "
+                        + "follows it (GrimAC PacketOrderE)", nodeTag(activeNode), com.killer560.hub.util.HotbarSelect.orderConflict());
+            }
+            TrapWalk.Phase twPhase = trapWalk ? TrapWalk.phase() : TrapWalk.Phase.IDLE;
+            if (twPhase == TrapWalk.Phase.PLANNING || twPhase == TrapWalk.Phase.WALKING || twPhase == TrapWalk.Phase.ALIGNING) {
+                // A trap walk or align still takes this tick's step, or its plan falls a step behind him; at the body's
+                // current yaw, since a turn after that use is GrimAC BadPacketsJ. An end it reaches is handled next tick.
+                clearMovement();
+                applyDrive(player, TrapWalk.tick(client, player), false);
+                heldTrapSteps++;
+            }
             if (sneakAheadOfMetAwait()) {
                 // tl1127-await-confirm: the block click that meets this node's await is already out, so its warp's sneak
                 // goes in this tick's input packet, behind the click (the server takes the click unsneaked, as a vanilla
                 // click then shift would be). Sent a tick later it was still "fresh" on the click-gap tick and the
                 // both-eyes rule held the use one more tick (his 11-27 runs: 42 of 124 click-met warps at click + 4).
                 wantSneak = true;
-                logHold("orderE-sneak", "node {}: its await is met by that click - the warp's sneak goes out in this "
-                        + "tick, behind it", nodeTag(activeNode));
+                if (holdDue("orderE-sneak", 0)) {
+                    logHold("orderE-sneak", 0, "node {}: its await is met by that click - the warp's sneak goes out in this "
+                            + "tick, behind it", nodeTag(activeNode));
+                }
             }
             applyFallbackKeys(client);
             return;
@@ -2085,7 +2123,9 @@ public final class RouteExecutor {
                             nextNode, ordered.size());
                     complete(); // a walk node at the end keeps going until it runs into something
                 } else {
-                    logHold("walk-end", "last node was a walk - sprinting on until it runs into something");
+                    if (holdDue("walk-end", 0)) {
+                        logHold("walk-end", 0, "last node was a walk - sprinting on until it runs into something");
+                    }
                 }
                 return;
             }
@@ -2472,11 +2512,16 @@ public final class RouteExecutor {
 
     /** One tick of TrapWalk's keys and body yaw (null = at rest or re-planning: no keys). */
     private static void applyDrive(LocalPlayer player, TrapWalk.Drive d) {
+        applyDrive(player, d, true);
+    }
+
+    /** {@code turn} false: the keys only, at the body's current yaw. */
+    private static void applyDrive(LocalPlayer player, TrapWalk.Drive d, boolean turn) {
         if (d == null) {
             return;
         }
         float delta = Mth.wrapDegrees(d.yaw() - player.getYRot());
-        if (Math.abs(delta) > 1e-4f) {
+        if (turn && Math.abs(delta) > 1e-4f) {
             turnBody(player, player.getYRot() + delta, player.getXRot());
         }
         wantForward = d.forward();
@@ -2605,7 +2650,7 @@ public final class RouteExecutor {
                     execTicks);
         }
         RouteTimes.began(route, node, execTicks);
-        lastHoldKey = null; // a new node: its first wait logs at once
+        lastHoldKey = prevHoldKey = null; // a new node: its first wait logs at once
         activeNode = node;
         step = Step.PREP;
         stepTicks = 0;
@@ -3200,8 +3245,10 @@ public final class RouteExecutor {
         int want = Math.max(RouteNode.MIN_JUMPS, Math.min(RouteNode.MAX_JUMPS, node.jumpCount));
         if (step == Step.PREP) {
             if (!player.onGround() && stepTicks <= JUMP_GROUND_TIMEOUT) {
-                logHold("jump-ground:" + traceIndex(node), "node {} JUMP: jump {} of {} waits for the ground ({} of {} "
-                        + "tick(s))", nodeTag(node), jumpsDone + 1, want, stepTicks, JUMP_GROUND_TIMEOUT);
+                if (holdDue("jump-ground:", traceIndex(node))) {
+                    logHold("jump-ground:", traceIndex(node), "node {} JUMP: jump {} of {} waits for the ground ({} of {} "
+                            + "tick(s))", nodeTag(node), jumpsDone + 1, want, stepTicks, JUMP_GROUND_TIMEOUT);
+                }
                 return;
             }
             wantJump = true;
@@ -3894,8 +3941,10 @@ public final class RouteExecutor {
                                 player.position());
                         stop("the path planner did not answer");
                     } else {
-                        logHold("plan:" + traceIndex(node), "node {} PATH: waiting for the planner ({} of {} tick(s))",
-                                nodeTag(node), stepTicks, PLAN_TIMEOUT);
+                        if (holdDue("plan:", traceIndex(node))) {
+                            logHold("plan:", traceIndex(node), "node {} PATH: waiting for the planner ({} of {} tick(s))",
+                                    nodeTag(node), stepTicks, PLAN_TIMEOUT);
+                        }
                     }
                     return;
                 }
@@ -4144,8 +4193,8 @@ public final class RouteExecutor {
         TrapWalk.Drive d = TrapWalk.tick(client, player);
         TrapWalk.Phase phase = TrapWalk.phase();
         RouteNode dest = route.pathDestination(node);
-        String pair = "Path #" + (route.indexOf(node) + 1) + " -> #" + (dest == null ? "?" : route.indexOf(dest) + 1);
         if (phase == TrapWalk.Phase.REFUSED) {
+            String pair = "Path #" + (route.indexOf(node) + 1) + " -> #" + (dest == null ? "?" : route.indexOf(dest) + 1);
             String why = TrapWalk.refusal();
             LOGGER.info("[AutoRoutes] Node #{} PATH: trap-room walk refused - {}", route.indexOf(node) + 1, why);
             AutoRoutesFeature.chatBad(pair + ": can't walk it in a trap room - " + why + ".");
@@ -4175,20 +4224,7 @@ public final class RouteExecutor {
             return;
         }
         wantSneak = false;
-        if (d == null) {
-            return; // planning, or holding still while a re-plan lands: no keys this tick
-        }
-        float delta = Mth.wrapDegrees(d.yaw() - player.getYRot());
-        if (Math.abs(delta) > 1e-4f) {
-            turnBody(player, player.getYRot() + delta, player.getXRot());
-        }
-        wantForward = d.forward();
-        wantBackward = d.backward();
-        wantLeft = d.left();
-        wantRight = d.right();
-        wantJump = d.jump();
-        wantSneak = d.sneak();
-        wantSprint = d.sprint() && !player.isInWater();
+        applyDrive(player, d); // null: planning, or holding still while a re-plan lands - no keys this tick
     }
 
     /** The hops this flight of {@code node}'s pair flies: the saved ones, or the rest planned again from here. */
@@ -4214,6 +4250,13 @@ public final class RouteExecutor {
         return hopReplans;
     }
 
+    /** Trap walk steps taken under a PacketOrderE hold - read by the testkit. */
+    private static int heldTrapSteps;
+
+    public static int heldTrapSteps() {
+        return heldTrapSteps;
+    }
+
     /**
      * A saved path hop that cannot go from here - no look from his spot lands on its block (one now stands in its line),
      * or its landing block is gone - held with no limit until his left click: 41 ticks stepping onto a spot he already
@@ -4230,8 +4273,10 @@ public final class RouteExecutor {
             return false;
         }
         if (replanPending == 1) {
-            logHold("replan:" + traceIndex(node), "Etherwarp (path hop {}): planning the rest of the pair again from here",
-                    hopIndex + 1);
+            if (holdDue("replan:", traceIndex(node))) {
+                logHold("replan:", traceIndex(node), "Etherwarp (path hop {}): planning the rest of the pair again from here",
+                        hopIndex + 1);
+            }
             return true;
         }
         if (replansThisPair >= MAX_REPLANS) {
@@ -4285,8 +4330,10 @@ public final class RouteExecutor {
             return true;
         }
         if (replanPending == 1) {
-            logHold("replan:" + traceIndex(node), "node {} PATH: planning its one-block pair from where you stand",
-                    nodeTag(node));
+            if (holdDue("replan:", traceIndex(node))) {
+                logHold("replan:", traceIndex(node), "node {} PATH: planning its one-block pair from where you stand",
+                        nodeTag(node));
+            }
             return true;
         }
         if (replanPending == 2 || replansThisPair >= MAX_REPLANS) {
@@ -4467,11 +4514,13 @@ public final class RouteExecutor {
             rot = TeleportUtils.exactEtherwarpDirection(eye, warpTarget, range);
         }
         if (rot == null) {
-            logHold("noray:" + what, "Etherwarp ({}): no ray from {} ({} off the look's spot {}) lands on {} - the look "
-                            + "is left as it was (yaw {} pitch {})", what, fmt(at),
-                    String.format(Locale.ROOT, "%.2f", at.distanceTo(warpAimFrom)), fmt(warpAimFrom),
-                    warpTarget.toShortString(), String.format(Locale.ROOT, "%.2f", warpYaw),
-                    String.format(Locale.ROOT, "%.2f", warpPitch));
+            if (holdDue("noray:", what.hashCode())) {
+                logHold("noray:", what.hashCode(), "Etherwarp ({}): no ray from {} ({} off the look's spot {}) lands on {} - the look "
+                                + "is left as it was (yaw {} pitch {})", what, fmt(at),
+                        String.format(Locale.ROOT, "%.2f", at.distanceTo(warpAimFrom)), fmt(warpAimFrom),
+                        warpTarget.toShortString(), String.format(Locale.ROOT, "%.2f", warpYaw),
+                        String.format(Locale.ROOT, "%.2f", warpPitch));
+            }
             return AIM_NO_RAY;
         }
         LOGGER.info("[AutoRoutes] Etherwarp ({}): re-aimed from {} ({} off {}) at {}: yaw {} pitch {}", what, fmt(at),
@@ -4649,8 +4698,10 @@ public final class RouteExecutor {
                             ItemIdentity.skyblockId(player.getMainHandItem()), slot + 1);
                     select(client, player, slot);
                 } else {
-                    logHold("noether:" + traceIndex(node), "Etherwarp: {} in hand at the send and no etherwarp item in "
-                            + "the hotbar now", ItemIdentity.skyblockId(player.getMainHandItem()));
+                    if (holdDue("noether:", traceIndex(node))) {
+                        logHold("noether:", traceIndex(node), "Etherwarp: {} in hand at the send and no etherwarp item in "
+                                + "the hotbar now", ItemIdentity.skyblockId(player.getMainHandItem()));
+                    }
                 }
             }
             // His left click goes out this tick in handleKeybinds, after us, aimed by his view: GrimAC judges the hit by the
@@ -4668,8 +4719,10 @@ public final class RouteExecutor {
             if (!AutoRoutesConfig.getInstance().isLegitMode() && blockWaitTicks == 0 && pickWaitBlock == null
                     && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack)) {
                 BODY.giveBack(player);
-                logHold("hisattack:" + traceIndex(node), "Etherwarp ({}): your attack goes out this tick - the body faces "
-                        + "your view for it, the warp goes after", nodeTag(node));
+                if (holdDue("hisattack:", traceIndex(node))) {
+                    logHold("hisattack:", traceIndex(node), "Etherwarp ({}): your attack goes out this tick - the body faces "
+                            + "your view for it, the warp goes after", nodeTag(node));
+                }
                 return false;
             }
             // A warp goes after his own queued right click, not before it in one tick: his block click after our bare
@@ -4679,8 +4732,10 @@ public final class RouteExecutor {
                     && (warpRetries > 0 || (lineWaitTicks == 0 && warpAimHoldTicks == 0 && blockWaitTicks == 0))
                     && com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyUse)) {
                 BODY.giveBack(player);
-                logHold("hisuse:" + traceIndex(node), "Etherwarp ({}): your right click goes out this tick - the warp is sent "
-                        + "after it", nodeTag(node));
+                if (holdDue("hisuse:", traceIndex(node))) {
+                    logHold("hisuse:", traceIndex(node), "Etherwarp ({}): your right click goes out this tick - the warp is sent "
+                            + "after it", nodeTag(node));
+                }
                 return false;
             }
             // A right click on a block may be waiting on the server for its second half (util/RightClick): the server
@@ -4688,8 +4743,10 @@ public final class RouteExecutor {
             // Turned here, while the sneak is still on its way to the server, it costs no tick.
             if (!AutoRoutesConfig.getInstance().isLegitMode()
                     && com.killer560.hub.util.RightClick.mustTurnFirst(player, zpFeet, warpYaw, warpPitch, "[AutoRoutes] Etherwarp", true)) {
-                logHold("turnearly:" + traceIndex(node), "Etherwarp ({}): a block click is unpaired - turning the body to "
-                        + "the warp's look while the sneak is on its way ({} tick(s) in AIM)", nodeTag(node), stepTicks);
+                if (holdDue("turnearly:", traceIndex(node))) {
+                    logHold("turnearly:", traceIndex(node), "Etherwarp ({}): a block click is unpaired - turning the body to "
+                            + "the warp's look while the sneak is on its way ({} tick(s) in AIM)", nodeTag(node), stepTicks);
+                }
                 turnBody(player, player.getYRot() + Mth.wrapDegrees(warpYaw - player.getYRot()),
                         Mth.clamp(warpPitch, -90f, 90f));
             }
@@ -4705,16 +4762,20 @@ public final class RouteExecutor {
                             + "the last input packet)", stepTicks, player.position());
                     stop("couldn't start sneaking for the etherwarp");
                 } else {
-                    logHold("sneak:" + traceIndex(node), "Etherwarp ({}): waiting for the sneak to reach the server ({} of "
-                            + "{} tick(s), client shift {})", nodeTag(node), stepTicks, SNEAK_TIMEOUT,
-                            player.isShiftKeyDown());
+                    if (holdDue("sneak:", traceIndex(node))) {
+                        logHold("sneak:", traceIndex(node), "Etherwarp ({}): waiting for the sneak to reach the server ({} of "
+                                + "{} tick(s), client shift {})", nodeTag(node), stepTicks, SNEAK_TIMEOUT,
+                                player.isShiftKeyDown());
+                    }
                 }
                 return false;
             }
             if (chainHeld()) {
-                logHold("chainhold:" + traceIndex(node), "Etherwarp ({}): a chain broke {} tick(s) ago - nothing is sent "
-                        + "until its warps are answered ({} tick(s) left)", nodeTag(node), execTicks - chainHoldFrom,
-                        chainHoldTicks() - (execTicks - chainHoldFrom));
+                if (holdDue("chainhold:", traceIndex(node))) {
+                    logHold("chainhold:", traceIndex(node), "Etherwarp ({}): a chain broke {} tick(s) ago - nothing is sent "
+                            + "until its warps are answered ({} tick(s) left)", nodeTag(node), execTicks - chainHoldFrom,
+                            chainHoldTicks() - (execTicks - chainHoldFrom));
+                }
                 return false;
             }
             if (sneakReadyAge < 0) {
@@ -4741,15 +4802,19 @@ public final class RouteExecutor {
                         : pickWhy, blockWaitTicks > 0 ? blockWaitTicks : pickHeldTicks, clicked);
             }
             if (!warpAimReady(player)) {
-                logHold("legitaim:" + traceIndex(node), "Etherwarp ({}): legit camera turn still settling ({} off, {} "
-                        + "tick(s), gives up past {})", nodeTag(node), RouteRotation.error(), stepTicks, WARP_AIM_GIVE_UP);
+                if (holdDue("legitaim:", traceIndex(node))) {
+                    logHold("legitaim:", traceIndex(node), "Etherwarp ({}): legit camera turn still settling ({} off, {} "
+                            + "tick(s), gives up past {})", nodeTag(node), RouteRotation.error(), stepTicks, WARP_AIM_GIVE_UP);
+                }
                 return false;
             }
             // Etherwarps Per Second: not before the pace allows. Sneak stays held while it waits.
             if (execTicks < Math.ceil(nextWarpAt - 1e-9)) {
                 warpPacedTicks++;
-                logHold("pace:" + traceIndex(node), "Etherwarp ({}): paced by Etherwarps Per Second - next warp at tick {}, "
-                        + "now {}", nodeTag(node), String.format(Locale.ROOT, "%.1f", nextWarpAt), execTicks);
+                if (holdDue("pace:", traceIndex(node))) {
+                    logHold("pace:", traceIndex(node), "Etherwarp ({}): paced by Etherwarps Per Second - next warp at tick {}, "
+                            + "now {}", nodeTag(node), String.format(Locale.ROOT, "%.1f", nextWarpAt), execTicks);
+                }
                 return false;
             }
             // The use goes out now, from where the server has him now: aim from here if he moved since the aim was
@@ -4759,8 +4824,10 @@ public final class RouteExecutor {
             int aim = reaimIfMoved(player, what);
             if (aim == AIM_NO_RAY && !AutoRoutesConfig.getInstance().isLegitMode() && lineUnseen(player)) {
                 if (warpAimHoldTicks == 0) {
-                    logHold("unseen:" + traceIndex(node), "Etherwarp ({}): the line to {} crosses a chunk this client was never "
-                            + "sent - the saved look goes from its spot", what, warpTarget.toShortString());
+                    if (holdDue("unseen:", traceIndex(node))) {
+                        logHold("unseen:", traceIndex(node), "Etherwarp ({}): the line to {} crosses a chunk this client was never "
+                                + "sent - the saved look goes from its spot", what, warpTarget.toShortString());
+                    }
                 }
                 warpYaw = warpSavedYaw;
                 warpPitch = warpSavedPitch;
@@ -4771,8 +4838,10 @@ public final class RouteExecutor {
                 return false;
             }
             if (aim != AIM_OK && AutoRoutesConfig.getInstance().isLegitMode()) {
-                logHold("legitreaim:" + traceIndex(node), "Etherwarp ({}): look changed at the send ({}) - legit camera "
-                        + "turns to it first", what, aim == AIM_CHANGED ? "re-aimed from here" : "no ray from here");
+                if (holdDue("legitreaim:", traceIndex(node))) {
+                    logHold("legitreaim:", traceIndex(node), "Etherwarp ({}): look changed at the send ({}) - legit camera "
+                            + "turns to it first", what, aim == AIM_CHANGED ? "re-aimed from here" : "no ray from here");
+                }
                 aimAt(warpYaw, warpPitch, node);
                 return false;
             }
@@ -4835,8 +4904,10 @@ public final class RouteExecutor {
                         com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0,
                         player.getYRot() + Mth.wrapDegrees(warpYaw - player.getYRot()), Mth.clamp(warpPitch, -90f, 90f));
                 if (both == null) {
-                    logHold("freshsneak:" + traceIndex(node), "Etherwarp ({}): no look lands on {} from both the standing and "
-                            + "the crouched eye - waiting a tick for the sneak to reach the server", what, warpTarget.toShortString());
+                    if (holdDue("freshsneak:", traceIndex(node))) {
+                        logHold("freshsneak:", traceIndex(node), "Etherwarp ({}): no look lands on {} from both the standing and "
+                                + "the crouched eye - waiting a tick for the sneak to reach the server", what, warpTarget.toShortString());
+                    }
                     return false;
                 }
                 if (both[0] != warpYaw || both[1] != warpPitch) {
@@ -4859,14 +4930,18 @@ public final class RouteExecutor {
                     : com.killer560.hub.util.RightClick.heardFeet(player),
                     warpYaw, warpPitch)) && turnFirst(player, warpYaw, warpPitch, "[AutoRoutes] Etherwarp")) {
                 warpTurnFirstTicks++;
-                logHold("turnfirst:" + traceIndex(node), "Etherwarp ({}): waiting for the server to hear the look first "
-                        + "(a block click is unpaired), {} tick(s) so far", what, warpTurnFirstTicks);
+                if (holdDue("turnfirst:", traceIndex(node))) {
+                    logHold("turnfirst:", traceIndex(node), "Etherwarp ({}): waiting for the server to hear the look first "
+                            + "(a block click is unpaired), {} tick(s) so far", what, warpTurnFirstTicks);
+                }
                 return false;
             }
             if (com.killer560.hub.modules.Modules.installed("playerstats")
                     && com.killer560.hub.playerstats.PlayerStatsFeature.manaTooLowForAotv(player.getMainHandItem())) {
-                logHold("mana:" + traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
-                        + "action bar says so); the use goes once mana is back", what);
+                if (holdDue("mana:", traceIndex(node))) {
+                    logHold("mana:", traceIndex(node), "Etherwarp ({}): held - not enough mana for Aspect of the Void (the "
+                            + "action bar says so); the use goes once mana is back", what);
+                }
                 return false;
             }
             if (clickGapHolds(player, node, what)) {
@@ -4926,8 +5001,10 @@ public final class RouteExecutor {
                 RouteNode.PathHop next = hops(node).get(hopIndex + 1);
                 float nextYaw = RouteCoords.toRealYaw(frame, next.yaw());
                 if (!com.killer560.hub.util.RightClick.heard(player, nextYaw, next.pitch())) {
-                    logHold("prehop:" + traceIndex(node), "path hop {} in flight - body turned to hop {}'s look early "
-                            + "(a block click is unpaired)", hopIndex + 1, hopIndex + 2);
+                    if (holdDue("prehop:", traceIndex(node))) {
+                        logHold("prehop:", traceIndex(node), "path hop {} in flight - body turned to hop {}'s look early "
+                                + "(a block click is unpaired)", hopIndex + 1, hopIndex + 2);
+                    }
                     turnBody(player, player.getYRot() + Mth.wrapDegrees(nextYaw - player.getYRot()),
                             Mth.clamp(next.pitch(), -90f, 90f));
                 }
@@ -5557,8 +5634,10 @@ public final class RouteExecutor {
         }
         useAttackYields++;
         BODY.giveBack(player);
-        logHold("useattack:" + traceIndex(node), "node {}: your attack goes out this tick - the use goes after",
-                nodeTag(node));
+        if (holdDue("useattack:", traceIndex(node))) {
+            logHold("useattack:", traceIndex(node), "node {}: your attack goes out this tick - the use goes after",
+                    nodeTag(node));
+        }
         return true;
     }
 
@@ -5630,13 +5709,17 @@ public final class RouteExecutor {
             // The mirror of the etherwarp's rule: the use goes out once the last input packet said shift UP. planSneak
             // releases before a use node, so this only waits when one was reached still sneaking (no settle ticks).
             if (player.getLastSentInput().shift() && stepTicks <= SNEAK_TIMEOUT) {
-                logHold("unsneak:" + traceIndex(node), "node {} USE_ITEM: waiting for the server to have shift up ({} of {} "
-                        + "tick(s))", nodeTag(node), stepTicks, SNEAK_TIMEOUT);
+                if (holdDue("unsneak:", traceIndex(node))) {
+                    logHold("unsneak:", traceIndex(node), "node {} USE_ITEM: waiting for the server to have shift up ({} of {} "
+                            + "tick(s))", nodeTag(node), stepTicks, SNEAK_TIMEOUT);
+                }
                 return;
             }
             if (!aimReady()) {
-                logHold("aim:" + traceIndex(node), "node {} USE_ITEM: legit camera turn settling ({} tick(s))",
-                        nodeTag(node), stepTicks);
+                if (holdDue("aim:", traceIndex(node))) {
+                    logHold("aim:", traceIndex(node), "node {} USE_ITEM: legit camera turn settling ({} tick(s))",
+                            nodeTag(node), stepTicks);
+                }
                 return;
             }
             if (node.item == null) {
@@ -5645,8 +5728,10 @@ public final class RouteExecutor {
             }
             // A block click may be unpaired on the server (util/RightClick): the use's look reaches it first.
             if (turnFirst(player, useYaw, usePitch, "[AutoRoutes] Use node")) {
-                logHold("useturn:" + traceIndex(node), "node {} USE_ITEM: waiting for the server to hear the look first "
-                        + "(a block click is unpaired)", nodeTag(node));
+                if (holdDue("useturn:", traceIndex(node))) {
+                    logHold("useturn:", traceIndex(node), "node {} USE_ITEM: waiting for the server to hear the look first "
+                            + "(a block click is unpaired)", nodeTag(node));
+                }
                 return;
             }
             if (useWaitsForHeldClose(node, "node " + nodeTag(node) + " USE_ITEM")) {
@@ -5919,13 +6004,17 @@ public final class RouteExecutor {
         }
         if (step == Step.AIM) {
             if (player.getLastSentInput().shift() && stepTicks <= SNEAK_TIMEOUT) {
-                logHold("cryptunsneak:" + traceIndex(node), "node {}: waiting for the server to have shift up ({} of {} "
-                        + "tick(s))", nodeTag(node), stepTicks, SNEAK_TIMEOUT);
+                if (holdDue("cryptunsneak:", traceIndex(node))) {
+                    logHold("cryptunsneak:", traceIndex(node), "node {}: waiting for the server to have shift up ({} of {} "
+                            + "tick(s))", nodeTag(node), stepTicks, SNEAK_TIMEOUT);
+                }
                 return;
             }
             if (AutoRoutesConfig.getInstance().isLegitMode() && player.getXRot() != MimicKiller.STRAIGHT_DOWN) {
-                logHold("cryptlegitaim:" + traceIndex(node), "node {}: legit camera turning straight down (pitch {}, {} of "
-                        + "{} tick(s))", nodeTag(node), player.getXRot(), stepTicks, CRYPT_AIM_GIVE_UP);
+                if (holdDue("cryptlegitaim:", traceIndex(node))) {
+                    logHold("cryptlegitaim:", traceIndex(node), "node {}: legit camera turning straight down (pitch {}, {} of "
+                            + "{} tick(s))", nodeTag(node), player.getXRot(), stepTicks, CRYPT_AIM_GIVE_UP);
+                }
                 // Legit: the camera must read exactly 90.0 before the first use - aimReady's timeout would fire it at
                 // whatever it reads. Past CRYPT_AIM_GIVE_UP it moves on with nothing used.
                 if (stepTicks > CRYPT_AIM_GIVE_UP) {
@@ -5942,8 +6031,10 @@ public final class RouteExecutor {
                 return;
             }
             if (!aimReady()) {
-                logHold("cryptaim:" + traceIndex(node), "node {}: legit aim settling ({} tick(s))", nodeTag(node),
-                        stepTicks);
+                if (holdDue("cryptaim:", traceIndex(node))) {
+                    logHold("cryptaim:", traceIndex(node), "node {}: legit aim settling ({} tick(s))", nodeTag(node),
+                            stepTicks);
+                }
                 return;
             }
             // THE SERVER MUST ALREADY HAVE 90.0. A held use on the floor is a use-on-block packet, which carries no
@@ -5960,8 +6051,10 @@ public final class RouteExecutor {
                 cryptDownTicks = 0;
             }
             if (cryptDownTicks < 2) {
-                logHold("cryptdown:" + traceIndex(node), "node {}: look at pitch 90.0 for {} of 2 tick(s) before holding "
-                        + "use (pitch now {})", nodeTag(node), cryptDownTicks, player.getXRot());
+                if (holdDue("cryptdown:", traceIndex(node))) {
+                    logHold("cryptdown:", traceIndex(node), "node {}: look at pitch 90.0 for {} of 2 tick(s) before holding "
+                            + "use (pitch now {})", nodeTag(node), cryptDownTicks, player.getXRot());
+                }
                 return;
             }
             // HOLD the use key, as a player holding right click does (killer560, 2026-10-06: "only have the crypt node
@@ -6225,8 +6318,10 @@ public final class RouteExecutor {
             // A sceptre bat steers toward where he looks, so turning to the next mob sends the last one's bats after it
             // (96-ar-1015-cryptaim "2 mobs": the first mob lived, its bats went off toward the second): the look stays
             // until they land.
-            logHold("cryptbats:" + traceIndex(node), "node {} CRYPT: keeping the look on mob {} until its {} bat(s) land",
-                    nodeTag(node), cryptTarget, cryptBats.size());
+            if (holdDue("cryptbats:", traceIndex(node))) {
+                logHold("cryptbats:", traceIndex(node), "node {} CRYPT: keeping the look on mob {} until its {} bat(s) land",
+                        nodeTag(node), cryptTarget, cryptBats.size());
+            }
             return true;
         }
         if (target == null) {
@@ -6239,8 +6334,10 @@ public final class RouteExecutor {
                 }
             }
             if (target == null) {
-                logHold("cryptbats:" + traceIndex(node), "node {} CRYPT: no crypt mob owed a use - waiting for {} bat(s) "
-                        + "in flight to land ({} mob(s) seen)", nodeTag(node), cryptBats.size(), cryptShots.size());
+                if (holdDue("cryptbats:", traceIndex(node))) {
+                    logHold("cryptbats:", traceIndex(node), "node {} CRYPT: no crypt mob owed a use - waiting for {} bat(s) "
+                            + "in flight to land ({} mob(s) seen)", nodeTag(node), cryptBats.size(), cryptShots.size());
+                }
                 return true; // its last bats are still flying
             }
         }
@@ -6367,8 +6464,10 @@ public final class RouteExecutor {
         } else if (player.getXRot() != MimicKiller.STRAIGHT_DOWN) {
             // Legit: the key is only down while the camera reads exactly 90.0 - vanilla's held use fires at the
             // camera's rotation, so a drifted camera gets the key up and the aim back, never a use at another pitch.
-            logHold("usedrift:" + traceIndex(node), "node {}: legit camera drifted off pitch 90.0 ({}) - use key up "
-                    + "while it turns back", nodeTag(node), player.getXRot());
+            if (holdDue("usedrift:", traceIndex(node))) {
+                logHold("usedrift:", traceIndex(node), "node {}: legit camera drifted off pitch 90.0 ({}) - use key up "
+                        + "while it turns back", nodeTag(node), player.getXRot());
+            }
             client.options.keyUse.setDown(false);
             if (!RouteRotation.isActive() || RouteRotation.settled(1.0f)) {
                 RouteRotation.beginApproach(player.getYRot(), MimicKiller.STRAIGHT_DOWN, false, 0f, 0f);
@@ -6533,8 +6632,10 @@ public final class RouteExecutor {
         }
         if (step == Step.AIM) {
             if (!aimReady()) {
-                logHold("boomaim:" + traceIndex(node), "node {} BOOM: legit camera turn settling ({} tick(s))",
-                        nodeTag(node), stepTicks);
+                if (holdDue("boomaim:", traceIndex(node))) {
+                    logHold("boomaim:", traceIndex(node), "node {} BOOM: legit camera turn settling ({} tick(s))",
+                            nodeTag(node), stepTicks);
+                }
                 return;
             }
             // A dig before his use_item or attack in one tick is GrimAC experimental PacketOrderI (type=place/use or attack,
@@ -6542,8 +6643,10 @@ public final class RouteExecutor {
             if (!AutoRoutesConfig.getInstance().isLegitMode() && (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)
                     || com.killer560.hub.util.ActionGate.hisClickQueued(client.options.keyAttack))) {
                 BODY.giveBack(player); // his click carries his view, not the body turned for the boom (RotationPlace)
-                logHold("boomuse:" + traceIndex(node),"node {} BOOM: your right click goes out this tick - the boom goes after",
-                        nodeTag(node));
+                if (holdDue("boomuse:", traceIndex(node))) {
+                    logHold("boomuse:", traceIndex(node),"node {} BOOM: your right click goes out this tick - the boom goes after",
+                            nodeTag(node));
+                }
                 if (com.killer560.hub.util.ActionGate.hisUseGoesThisTick(client)) {
                     hisBoomAt = execTicks;
                 }
@@ -6576,8 +6679,10 @@ public final class RouteExecutor {
             }
             if (!com.killer560.hub.util.DigWindow.mayDigOrHold(hit.getBlockPos())) {
                 // The tap is a dig: with another block dug this server tick (a breaker linger) it is GrimAC MultiBreak.
-                logHold("boomwindow:" + traceIndex(node), "node {} BOOM: a dig already went this server tick - the tap goes"
-                        + " next tick (GrimAC MultiBreak)", nodeTag(node));
+                if (holdDue("boomwindow:", traceIndex(node))) {
+                    logHold("boomwindow:", traceIndex(node), "node {} BOOM: a dig already went this server tick - the tap goes"
+                            + " next tick (GrimAC MultiBreak)", nodeTag(node));
+                }
                 return;
             }
             if (!AutoRoutesConfig.getInstance().isLegitMode()
@@ -6587,8 +6692,10 @@ public final class RouteExecutor {
                 if (aimTurns(hit.getBlockPos()) <= AIM_TRIES) {
                     turnBody(player, player.getYRot() + Mth.wrapDegrees(boomAimYaw - player.getYRot()),
                             Mth.clamp(boomAimPitch, -90f, 90f));
-                    logHold("boomturn:" + traceIndex(node), "node {} BOOM: turning to the tap's look - it goes next tick",
-                            nodeTag(node));
+                    if (holdDue("boomturn:", traceIndex(node))) {
+                        logHold("boomturn:", traceIndex(node), "node {} BOOM: turning to the tap's look - it goes next tick",
+                                nodeTag(node));
+                    }
                     return;
                 }
                 LOGGER.info("[AutoRoutes] Node #{} BOOM: the look the server has never struck {} after {} turn(s) - "
@@ -6984,9 +7091,11 @@ public final class RouteExecutor {
             }
             int required = Math.min(needed, charges[1]);
             if (charges[0] < required) {
-                logHold("charges:" + traceIndex(node), "node {} DUNGEON_BREAKER: {} of {} charge(s) needed ({} standing in "
-                                + "reach, max {}), waited {} of {} tick(s)", nodeTag(node), charges[0], required, needed,
-                        charges[1], breakerWaitTicks, BREAKER_WAIT_TIMEOUT);
+                if (holdDue("charges:", traceIndex(node))) {
+                    logHold("charges:", traceIndex(node), "node {} DUNGEON_BREAKER: {} of {} charge(s) needed ({} standing in "
+                                    + "reach, max {}), waited {} of {} tick(s)", nodeTag(node), charges[0], required, needed,
+                            charges[1], breakerWaitTicks, BREAKER_WAIT_TIMEOUT);
+                }
                 breakerWaitTicks++;
                 if (!breakerWaitSaid) {
                     breakerWaitSaid = true;
@@ -7033,8 +7142,10 @@ public final class RouteExecutor {
                 return;
             }
             if (breakerYieldsToClick(client, player)) {
-                logHold("breakeruse:" + traceIndex(node), "node {} DUNGEON_BREAKER: his left click goes this tick - the"
-                        + " dig goes next tick (GrimAC MultiBreak)", nodeTag(node));
+                if (holdDue("breakeruse:", traceIndex(node))) {
+                    logHold("breakeruse:", traceIndex(node), "node {} DUNGEON_BREAKER: his left click goes this tick - the"
+                            + " dig goes next tick (GrimAC MultiBreak)", nodeTag(node));
+                }
                 return;
             }
             if (AutoRoutesConfig.getInstance().breakBurst()) {
@@ -7094,8 +7205,10 @@ public final class RouteExecutor {
                 // movement packet, which carries that look (util/BeforeMove) - vanilla's own order.
                 if (!com.killer560.hub.util.DigWindow.mayDigOrHold(pos)) {
                     // Another dig (the linger, Breaker Aura, his hand) already went this server tick: GrimAC MultiBreak.
-                    logHold("breakerwindow:" + traceIndex(node), "node {} DUNGEON_BREAKER: a dig already went this server"
-                            + " tick - {} goes next tick (GrimAC MultiBreak)", nodeTag(node), pos.toShortString());
+                    if (holdDue("breakerwindow:", traceIndex(node))) {
+                        logHold("breakerwindow:", traceIndex(node), "node {} DUNGEON_BREAKER: a dig already went this server"
+                                + " tick - {} goes next tick (GrimAC MultiBreak)", nodeTag(node), pos.toShortString());
+                    }
                     return;
                 }
                 // Dug only on a look the server has ALREADY processed (killer560, 2026-11-02: "Spend the extra tick").
@@ -7110,8 +7223,10 @@ public final class RouteExecutor {
                         continue;
                     }
                     turnBodyToward(player, digPoint(player, pos));
-                    logHold("breakeraim:" + traceIndex(node), "node {} DUNGEON_BREAKER: turning to {} - dug next tick on"
-                            + " the look the server then has", nodeTag(node), pos.toShortString());
+                    if (holdDue("breakeraim:", traceIndex(node))) {
+                        logHold("breakeraim:", traceIndex(node), "node {} DUNGEON_BREAKER: turning to {} - dug next tick on"
+                                + " the look the server then has", nodeTag(node), pos.toShortString());
+                    }
                     return;
                 }
                 breakerQueue.remove(0);
@@ -7153,9 +7268,11 @@ public final class RouteExecutor {
                 com.killer560.hub.dungeonbreaker.ObsidianDig.Result r = OBSIDIAN.tick(client, player, BREAKER_RANGE_SQ,
                         () -> true, obsidianAim(player));
                 if (r == com.killer560.hub.dungeonbreaker.ObsidianDig.Result.RUNNING) {
-                    logHold("obsidian:" + traceIndex(node), "node {} DUNGEON_BREAKER: obsidian dig at {} running ({} tick(s) "
-                                    + "in CONFIRM)", nodeTag(node),
-                            obsidianDigPos == null ? "?" : obsidianDigPos.toShortString(), stepTicks);
+                    if (holdDue("obsidian:", traceIndex(node))) {
+                        logHold("obsidian:", traceIndex(node), "node {} DUNGEON_BREAKER: obsidian dig at {} running ({} tick(s) "
+                                        + "in CONFIRM)", nodeTag(node),
+                                obsidianDigPos == null ? "?" : obsidianDigPos.toShortString(), stepTicks);
+                    }
                     return;
                 }
                 LOGGER.info("[AutoRoutes] Node #{} DUNGEON_BREAKER: obsidian dig at {} ended: {} ({} tick(s))",
@@ -7234,8 +7351,10 @@ public final class RouteExecutor {
                 // A dig the server did not take (a block still standing a round trip after its dig): sent again. The
                 // route never moves on past a standing block (killer560, 2026-10-19: "No Dungeon Breaker block may ever
                 // be left unbroken"); the BreakNode re-mines whatever still stands every tick (BreakNode.java:100).
-                logHold("breakredig:" + traceIndex(node), "node {} DUNGEON_BREAKER: re-dug a block still standing a round "
-                        + "trip after its dig ({} of {} gone, {} tick(s))", nodeTag(node), gone, breakerSent.size(), stepTicks);
+                if (holdDue("breakredig:", traceIndex(node))) {
+                    logHold("breakredig:", traceIndex(node), "node {} DUNGEON_BREAKER: re-dug a block still standing a round "
+                            + "trip after its dig ({} of {} gone, {} tick(s))", nodeTag(node), gone, breakerSent.size(), stepTicks);
+                }
             } else if (stepTicks > BREAKER_TIMEOUT + serverLagTicks()) {
                 StringBuilder standing = new StringBuilder();
                 for (BlockPos pos : breakerSent) {
@@ -7252,8 +7371,10 @@ public final class RouteExecutor {
                 stop(gone == 0 ? "dungeon breaker didn't break the blocks"
                         : "dungeon breaker left " + (breakerSent.size() - gone - awayNow) + " block(s) standing: " + standing);
             } else {
-                logHold("breakconfirm:" + traceIndex(node), "node {} DUNGEON_BREAKER: {} of {} sent block(s) gone, {} of {} "
-                        + "tick(s)", nodeTag(node), gone, breakerSent.size(), stepTicks, BREAKER_TIMEOUT);
+                if (holdDue("breakconfirm:", traceIndex(node))) {
+                    logHold("breakconfirm:", traceIndex(node), "node {} DUNGEON_BREAKER: {} of {} sent block(s) gone, {} of {} "
+                            + "tick(s)", nodeTag(node), gone, breakerSent.size(), stepTicks, BREAKER_TIMEOUT);
+                }
             }
         }
     }
@@ -7337,8 +7458,10 @@ public final class RouteExecutor {
         int slot = ItemIdentity.findHotbarSlotById(player, BREAKER_ID);
         int[] charges = slot < 0 ? null : breakerCharges(player.getInventory().getItem(slot));
         if (charges == null || charges[0] <= 0) {
-            logHold("redigcharges:" + traceIndex(node), "node {} DUNGEON_BREAKER: {} block(s) still standing but {} - "
-                    + "waiting", nodeTag(node), again.size(), slot < 0 ? "no Dungeon Breaker in the hotbar" : "no charges");
+            if (holdDue("redigcharges:", traceIndex(node))) {
+                logHold("redigcharges:", traceIndex(node), "node {} DUNGEON_BREAKER: {} block(s) still standing but {} - "
+                        + "waiting", nodeTag(node), again.size(), slot < 0 ? "no Dungeon Breaker in the hotbar" : "no charges");
+            }
             return false;
         }
         select(client, player, slot);
@@ -8247,20 +8370,26 @@ public final class RouteExecutor {
             return false;
         }
         if (com.killer560.hub.util.HotbarSelect.usesInWireTick() >= com.killer560.hub.zpew.ZeroPingEtherwarpConfig.getInstance().warpCap()) {
-            logHold("zpcap", "Zero Ping Chain ({}): this tick already carries the mode's cap of warps - the next goes next tick", nodeTag(node));
+            if (holdDue("zpcap", 0)) {
+                logHold("zpcap", 0, "Zero Ping Chain ({}): this tick already carries the mode's cap of warps - the next goes next tick", nodeTag(node));
+            }
             return false;
         }
         if (inFlight.size() >= MAX_IN_FLIGHT) {
-            logHold("zpmax:" + traceIndex(node), "Zero Ping Chain ({}): {} warps in flight - waiting for the server's "
-                    + "landings", nodeTag(node), inFlight.size());
+            if (holdDue("zpmax:", traceIndex(node))) {
+                logHold("zpmax:", traceIndex(node), "Zero Ping Chain ({}): {} warps in flight - waiting for the server's "
+                        + "landings", nodeTag(node), inFlight.size());
+            }
             return false;
         }
         Vec3 eye = new Vec3(actionOrigin.x, actionOrigin.y + TeleportUtils.eyeHeight(true), actionOrigin.z);
         double range = com.killer560.hub.livemap.autoclear.ClearExecutor.hopRange() + 1.0;
         TeleportUtils.RaycastResult shot = TeleportUtils.getEtherPos(eye, warpYaw, Mth.clamp(warpPitch, -90f, 90f), range);
         if (!landsOnPlanned(shot) || Minecraft.getInstance().level == null) {
-            logHold("zpnoray:" + traceIndex(node), "Zero Ping Chain ({}): the sent look does not land on {} from {} - "
-                    + "waiting for the server's landing", nodeTag(node), warpTarget.toShortString(), fmt(actionOrigin));
+            if (holdDue("zpnoray:", traceIndex(node))) {
+                logHold("zpnoray:", traceIndex(node), "Zero Ping Chain ({}): the sent look does not land on {} from {} - "
+                        + "waiting for the server's landing", nodeTag(node), warpTarget.toShortString(), fmt(actionOrigin));
+            }
             return false;
         }
         double standY = com.killer560.hub.etherwarpoverlay.EtherwarpOverlayFeature.standYOn(Minecraft.getInstance().level,
@@ -8287,8 +8416,10 @@ public final class RouteExecutor {
         }
         net.minecraft.world.phys.AABB box = player.getBoundingBox().move(predicted.subtract(player.position()));
         if (!next.contains(frame, RouteCoords.toReal(frame, next.relativePos()), cfg.getHeight(), box)) {
-            logHold("zpring:" + traceIndex(node), "Zero Ping Chain ({}): predicted landing {} is outside node #{}'s ring - "
-                    + "waiting for the server's landing", nodeTag(node), fmt(predicted), route.indexOf(next) + 1);
+            if (holdDue("zpring:", traceIndex(node))) {
+                logHold("zpring:", traceIndex(node), "Zero Ping Chain ({}): predicted landing {} is outside node #{}'s ring - "
+                        + "waiting for the server's landing", nodeTag(node), fmt(predicted), route.indexOf(next) + 1);
+            }
             return false;
         }
         inFlight.addLast(new InFlight(node, predicted, warpTarget, com.killer560.hub.livemap.autoclear.ClearExecutor.clientTick()));

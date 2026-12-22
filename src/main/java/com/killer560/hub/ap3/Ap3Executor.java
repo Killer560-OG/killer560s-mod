@@ -407,6 +407,7 @@ public final class Ap3Executor {
         holdDir = null;
         bendPX = bendPZ = bendVX = bendVZ = 0;
         bendDir = null;
+        steerLogs = turnLogs = 0;
         waitUntilMs = 0L;
         queue.clear(); swHeld.clear();
         lastTerminalDone = null;
@@ -7030,10 +7031,12 @@ public final class Ap3Executor {
             az += 0.2 * (Math.cos(f) - Math.cos(w));
         }
         bendStep(ax, az, friction);
-        LOGGER.info("[AP3] held walk: the body was turned from {} to {} before the move (another feature's turn) - keys"
-                        + " re-picked for that yaw: {}{}{}{}{}",
-                String.format(Locale.US, "%.2f", was), String.format(Locale.US, "%.2f", yaw),
-                wantForward ? "W" : "", wantBackward ? "S" : "", wantLeft ? "A" : "", wantRight ? "D" : "", ground ? "" : " (in the air)");
+        if (++turnLogs <= 40) { // a held dig turns the body every tick
+            LOGGER.info("[AP3] held walk: the body was turned from {} to {} before the move (another feature's turn) - keys"
+                            + " re-picked for that yaw: {}{}{}{}{}",
+                    String.format(Locale.US, "%.2f", was), String.format(Locale.US, "%.2f", yaw),
+                    wantForward ? "W" : "", wantBackward ? "S" : "", wantLeft ? "A" : "", wantRight ? "D" : "", ground ? "" : " (in the air)");
+        }
     }
 
     /**
@@ -7111,7 +7114,9 @@ public final class Ap3Executor {
         }
     }
 
+    /** Held-walk log lines this run (turn re-picks, steering), capped at 40 each; reset in stop(). */
     private static int steerLogs;
+    private static int turnLogs;
 
     /** A use already went out this tick, ahead of its movement packet (a use from START, outside his keys): a look
      *  change in that packet is GrimAC BadPacketsJ (ap3holddig-1110: 12 in a run with a use every tick). */

@@ -554,6 +554,9 @@ public final class Ap3TrapWalk {
             return null;
         }
         Ap3RoutePlanner.Plan fresh = pendingSeq >= acceptFrom ? pending : null;
+        if (fresh != null && plan != null && stepIndex < pendingAt) {
+            fresh = null; // a re-plan begins at the step it was planned for, so it is kept until then
+        }
         if (fresh != null) {
             pending = null;
             boolean wasFirst = pendingFirst;
@@ -915,6 +918,7 @@ public final class Ap3TrapWalk {
         Ap3RoutePlanner.Options options = options(model, start, gate, first);
         planStart = start;
         planModel = model;
+        pending = null;
         pendingAt = at;
         planning = true;
         final Ap3RouteMath.RouteState from = start.copy();

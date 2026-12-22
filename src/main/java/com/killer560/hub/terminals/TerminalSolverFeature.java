@@ -108,11 +108,9 @@ public final class TerminalSolverFeature {
     private static List<ItemStack> clickStabilitySnapshot = List.of();
     private static List<ItemStack> previousItemsSnapshot = List.of();
 
-    // --- Auto Terminals (cheat only), clicking from the per-frame solve() results; see tickAutoClick. ---
+    // Auto Terminals (cheat only) click from the per-frame solve() results; see tickAutoClick.
     // The delay is rolled once after each click and stored as the next-eligible timestamp, so the gate does not jitter per frame.
     private static long nextAutoClickAllowedAtMs;
-    // Per-slot pending set: a sent click stays pending until its slot is seen to change (checkPendingClicks); order-free
-    // types pick another non-pending highlight meanwhile, and an unconfirmed click is retried after retryTimeoutMs.
     /** {@code left}: clicks sent on this slot whose answers are still due (a Rubix pane burst several times), so the pane
      *  stays pending until its last answer and is never clicked again from a half-answered color. */
     private record PendingClick(int slot, long firstSentAtMs, long sentAtMs, ItemStack snapshot, int attempt, int left) {
@@ -121,6 +119,8 @@ public final class TerminalSolverFeature {
         }
     }
 
+    // A sent click stays pending until its slot is seen to change (checkPendingClicks); order-free types pick another
+    // non-pending highlight meanwhile, and an unconfirmed click is retried after retryTimeoutMs.
     private static final Map<Integer, PendingClick> pendingClicks = new LinkedHashMap<>();
 
     /** A Rubix PICKUP click predicts locally: the slot reads EMPTY until the server answers, and a dropped click never
@@ -183,9 +183,9 @@ public final class TerminalSolverFeature {
     private static final long MIN_RETRY_TIMEOUT_MS = 600;
     private static final long MAX_LATENCY_BASED_RETRY_TIMEOUT_MS = 1500;
 
-    // ---- Hypixel's click limit: a terminal takes at most 5 clicks in 10 server ticks and drops the rest silently.
+    // Hypixel's click limit: a terminal takes at most 5 clicks in 10 server ticks and drops the rest silently.
     // Every send is noted here; a paced click waits for room and Burst Finish waits until its burst (at most 5) fits.
-    // The window carries one tick of margin for server tick jitter. ----
+    // The window carries one tick of margin for server tick jitter.
     static final int CLICK_LIMIT = 5;
     static final long CLICK_LIMIT_WINDOW_MS = 550;
     private static final long[] recentClickAtMs = new long[CLICK_LIMIT];
@@ -214,10 +214,9 @@ public final class TerminalSolverFeature {
     private static Integer melodyCurrentColumn;
     private static Integer melodyCorrectColumn;
     private static int lastMelodyClickedRow = -1;
-    /** Rows (bit per index into melodyButtons) Auto Melody has clicked on this board and not seen MISSED since; neither
-     *  the live nor the lookahead path clicks a row whose bit is set. A bit clears only when the pane is seen MOVING on
-     *  that row after the click ({@link #melodyClickedColumn}): the click missed and the row is due again. A lookahead
-     *  click's row counts as seen only from its first frame on that row, since a fresh row's pane may start anywhere. */
+    /** Rows (bit per index into melodyButtons) Auto Melody has clicked on this board; no path clicks a set row. A bit
+     *  clears only when the pane is seen MOVING on that row after the click ({@link #melodyClickedColumn}): it missed.
+     *  A lookahead click's row counts as seen only from its first frame on that row (a fresh pane may start anywhere). */
     private static int melodyRowsClicked;
     /** Per clicked row: the pane's column when the row was clicked (live or lookahead; a burst's early click goes before its row shows). */
     private static final int[] melodyClickedColumn = new int[8];
@@ -250,7 +249,7 @@ public final class TerminalSolverFeature {
     /** Lookahead clicks dropped because they would have arrived after the pane stepped (testkit reads it). */
     static int melodyLookaheadDropped;
     private static boolean melodyPingDemand;
-    /** Lookahead clicks actually sent since the game started. Read by the testkit (275-277); nothing in the mod reads it. */
+    /** Lookahead clicks actually sent since the game started. Read by the testkit; nothing in the mod reads it. */
     static int melodyLookaheadFired;
     /** Lookahead clicks queued (each is then fired or dropped). Read by the testkit; nothing in the mod reads it. */
     static int melodyLookaheadQueued;
@@ -275,9 +274,9 @@ public final class TerminalSolverFeature {
     private TerminalSolverFeature() {
     }
 
-    // Identity of the tracked terminal: refreshState compares the live container id and screen to spot a quick reopen.
     private static final String DIAG_TAG = "[AutoTerms]";
 
+    // Identity of the tracked terminal: refreshState compares the live container id and screen to spot a quick reopen.
     private static int diagContainerId = -1;
     private static int diagScreenIdentity;
 
@@ -323,16 +322,16 @@ public final class TerminalSolverFeature {
         }
     }
 
-    /** Sends the local-only "X took Y.Ys to complete" message if a terminal was tracked. Called right before
-     *  {@link #currentType}/{@link #terminalOpenedAtMs} are overwritten, so it reports the terminal just finished;
-     *  a close to no screen is posted on the first tick after it ({@link #ensureCloseWatcherRegistered}). */
     /** True while the solver is timing a terminal (it reports that one's close itself). */
     public static boolean timing() { return currentType != null && terminalOpenedAtMs > 0; }
 
+    /** Hands the tracked terminal's time to Terminal Timers. Called right before {@link #currentType} and
+     *  {@link #terminalOpenedAtMs} are overwritten, so it reports the terminal just finished; a close to no screen
+     *  is caught by {@link #ensureCloseWatcherRegistered}. */
     private static void reportTerminalCompletion() {
         if (currentType == null || terminalOpenedAtMs <= 0) return;
         double seconds = (System.currentTimeMillis() - terminalOpenedAtMs) / 1000.0;
-        // Reset even with the toggle below off, so a stale opened-at time never gives a bogus duration later.
+        // Reset first, so a stale opened-at time never gives a bogus duration later.
         terminalOpenedAtMs = 0L;
         // Posted by Terminal Timers once the "completed a terminal!" line confirms a real solve.
         if (com.killer560.hub.modules.Modules.installed("splittimers")) {
@@ -340,10 +339,9 @@ public final class TerminalSolverFeature {
         }
     }
 
-    /** {@link #refreshState} only runs in a screen's render pass, so a close to NO screen was unseen and a same-type
-     *  terminal opened next inherited the old one's state. Registered lazily from the first refreshState, this tick
-     *  hook ends tracking after {@link #CLOSE_CONFIRM_TICKS} screenless ticks; the debounce keeps a close+reopen across
-     *  a tick boundary a quick reopen, never a bogus "took 0.1s". */
+    /** {@link #refreshState} only runs in a screen's render pass, so a close to NO screen needs this tick hook: it ends
+     *  tracking after {@link #CLOSE_CONFIRM_TICKS} screenless ticks. The debounce keeps a close+reopen across a tick
+     *  boundary a quick reopen, never a bogus "took 0.1s". */
     private static void ensureCloseWatcherRegistered() {
         if (closeWatcherRegistered) return;
         closeWatcherRegistered = true;
@@ -384,8 +382,8 @@ public final class TerminalSolverFeature {
         }
     }
 
-    // ---- "Send Mel Coords On Open": hooked into beginTerminal so it fires once per open, not on the duplicate
-    // "Screen opened" packet (refreshState routes that elsewhere). ----
+    // Send Mel Coords On Open: called from beginTerminal so it fires once per open, not on the duplicate
+    // "Screen opened" packet (refreshState routes that elsewhere).
 
     /** Where the last Melody callout was sent from; a re-open of the same terminal must not spam the party. */
     private static net.minecraft.world.phys.Vec3 lastMelodySendPos = null;
@@ -534,8 +532,8 @@ public final class TerminalSolverFeature {
         }
     }
 
-    // ---- All-slots-loaded gate: a board counts as loaded only when the server has described every window slot;
-    // a half-filled board read as an empty solve and clicked nothing. ----
+    // A board counts as loaded only when the server has described every window slot: a half-filled one solves as
+    // empty and nothing is clicked.
     private static final long BOARD_LOAD_TIMEOUT_MS = 3000L;
     private static int loadedContainerId = -1;
     private static final java.util.BitSet loadedSlots = new java.util.BitSet();
@@ -573,7 +571,7 @@ public final class TerminalSolverFeature {
 
     /** @return whether all {@code count} window slots of container {@code containerId} are described. A container no packet was
      *  seen for (a sim filling the menu directly) passes, and so does one still incomplete after 3 s, so a window that never
-     *  fills is solved as before. */
+     *  fills is still solved. */
     static boolean boardLoaded(int containerId, int count, long now) {
         return containerId != loadedContainerId || loadedSlots.nextClearBit(0) >= count
                 || now - terminalOpenedAtMs >= BOARD_LOAD_TIMEOUT_MS;
@@ -641,18 +639,13 @@ public final class TerminalSolverFeature {
         stickySlot = -1;
     }
 
-    /** Auto Terminals (cheat only, see {@link TerminalSolverConfig#isAutoTerminalsEnabled}): sends a click for the slot
-     *  {@link #currentHighlights} says is next (a {@code ContainerInput.CLONE} no-op click; a real left/right PICKUP
-     *  for Rubix). Melody is separate ({@link #tickMelodyAutoClick}).
-     *  <p>The rolled Min/Max delay is the minimum gap between sends; each sent click stays in {@link #pendingClicks}
-     *  until the server's answer is seen on its slot. Order-free types pick another non-pending slot meanwhile
-     *  (cadence is the delay, not ping). Numbers needs strict order, so its confirm releases the next click
-     *  (cadence max(delay, ping)); no optimistic next-number click, since a dropped one would put later clicks out of
-     *  order. A click unconfirmed after {@link #retryTimeoutMs} is re-sent. */
+    /** Auto Terminals (cheat only): clicks the slot {@link #currentHighlights} says is next (a no-op
+     *  {@code ContainerInput.CLONE}; a real left/right PICKUP for Rubix), at least the rolled Min/Max delay apart.
+     *  Numbers waits for each answer (a dropped click would put later ones out of order). Melody: {@link #tickMelodyAutoClick}. */
     private static void tickAutoClick(ContainerScreen screen, TerminalType type, List<ItemStack> items) {
         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
         if (!cfg.isAutoTerminalsEnabled()) return;
-        // First Click Delay replaces the fixed 500 ms settle (still timed from stabilizedAtMs, re-armed by a container or screen change).
+        // First Click Delay is this path's settle window (timed from stabilizedAtMs, re-armed by a container or screen change).
         if (!(type == TerminalType.MELODY && cfg.isNoFirstClickDelayMelody())
                 && System.currentTimeMillis() - stabilizedAtMs < cfg.getFirstClickDelayMs()) {
             // See stabilizedAtMs: lets the double-open finish before the first click. Stream Safe's hand sets off meanwhile.
@@ -901,8 +894,8 @@ public final class TerminalSolverFeature {
             }
             if (!any) return;
         }
-        // never past Hypixel's limit: a burst takes only the room left in the window
         if (clickedThisWireTick() || !ActionGate.tryAct(ActionGate.Actor.TERMINAL_SOLVER, screen)) return;
+        // Never past Hypixel's limit: a burst takes only the room left in the window.
         sendBurst(screen, type, items, now, Math.min(cfg.getBurstClicks(), budget), retryTimeout);
         // At least 75 ms (1.5 server ticks) even at delay 0: catch-up ticks under 50 ms apart put two bursts in one server tick.
         nextAutoClickAllowedAtMs = now + Math.max(cfg.getBurstDelayMs(), MIN_BURST_GAP_MS);
@@ -910,10 +903,9 @@ public final class TerminalSolverFeature {
 
     private static final long MIN_BURST_GAP_MS = 75;
 
-    /** One burst, in one tick, through the one click path: up to {@code limit} clicks. Numbers in their order, a Rubix pane as
-     *  many times as it needs (right clicks for a negative count), every other type one click per highlight. A slot whose
-     *  click still awaits its answer is skipped; an overdue one goes again. Each slot is pending as usual, so a lost click is
-     *  re-sent after the retry timeout. */
+    /** One burst in one tick: up to {@code limit} clicks. Numbers in their order, a Rubix pane as many times as it needs
+     *  (right clicks for a negative count), every other type one click per highlight. A slot still awaiting its answer is
+     *  skipped; each sent slot is pending as usual, so a lost click goes again after the retry timeout. */
     private static void sendBurst(ContainerScreen screen, TerminalType type, List<ItemStack> items, long now, int limit, long retryTimeout) {
         int sent = 0;
         List<Integer> slots = type == TerminalType.NUMBERS ? numberOrder(items) : new ArrayList<>(currentHighlights.keySet());
@@ -1030,10 +1022,9 @@ public final class TerminalSolverFeature {
     public record AutoClickTarget(int slot, int button, ContainerInput clickType) {
     }
 
-    /** @return which highlighted slot to click next, and how. Numbers must be the current primary entry, never the
-     *  muted "following" tier; other types have no order. Rubix uses the signed click direction its label encodes
-     *  (see {@link #solveRubix}). Public and parameterized so Termism can pass its own highlights (its local clicks
-     *  apply instantly, so it uses this no-exclusion form). */
+    /** @return which highlighted slot to click next, and how. Numbers must be the current primary entry, never the muted
+     *  "following" tier; Rubix clicks in the signed direction its label encodes ({@link #solveRubix}). Termism passes its
+     *  own highlights through this no-exclusion form (its local clicks apply instantly). */
     public static AutoClickTarget pickAutoClickTarget(TerminalType type, Map<Integer, SlotHighlight> highlights) {
         return pickAutoClickTarget(type, highlights, Set.of());
     }
@@ -1121,12 +1112,9 @@ public final class TerminalSolverFeature {
         return true;
     }
 
-    /** {@code slotClicked} is the shared click path (see {@link #sendTerminalClick}), so it also runs other installed
-     *  mods' slot-click mixins, and one that throws would crash the game from this call. Another mod's solver can be
-     *  left half-initialized because {@link com.killer560.hub.terminals.mixin.TerminalSolverSlotMixin} cancels
-     *  {@code extractTooltip} while Custom GUI shows. So the path is non-fatal: report it, treat the click as never
-     *  sent, and let the caller stand down.
-     *  @return whether the click actually reached the server. */
+    /** Runs the shared {@code slotClicked} path, and with it other mods' slot-click mixins: one that throws (its solver
+     *  half-initialized because {@code TerminalSolverSlotMixin} cancels {@code extractTooltip} under Custom GUI) is
+     *  reported instead of crashing the game, and the caller stands down. @return whether the click reached the server. */
     static boolean invokeSlotClicked(AbstractContainerScreen<?> screen, Slot slot, int button, ContainerInput clickType) {
         try {
             int sentBefore = containerInputs;
@@ -1157,17 +1145,9 @@ public final class TerminalSolverFeature {
         }
     }
 
-    /** Melody's real-time auto-click, not driven by {@link #currentHighlights}/{@link #solve}. Each frame it finds the
-     *  moving lime-pane indicator and the target-marker pane and derives:
-     *  <ul>
-     *  <li>{@code buttonRow}: index into {@link #melodyButtons} of the button sharing the lime slot's chest row.
-     *  <li>{@code current}: the indicator's column in that row ({@code limeSlot%9 - 1}).
-     *  <li>{@code correct}: the target column ({@code targetSlot - 1}), kept from the last frame a target was found.
-     *  </ul>
-     *  When {@code current == correct}, that row's button is clicked, guarded against re-firing for the same row
-     *  (a match can stay true for several frames). See {@link #queueMelodyLookaheadClicks} for the click-ahead burst.
-     *  <p>The marker pane can be MAGENTA or PURPLE, so the scan uses {@link #paneDyeColor}/{@link #isMelodyEndpointColor}
-     *  as the rendering does, not a single Item check. */
+    /** Melody's real-time auto-click, not driven by {@link #currentHighlights}: each frame it reads the moving lime pane's
+     *  row and column and the target marker's column (MAGENTA or PURPLE, {@link #isMelodyEndpointColor}; kept from the
+     *  last frame one was found), and clicks the row's button when they match, once per row. */
     private static void tickMelodyAutoClick(ContainerScreen screen, List<ItemStack> items) {
         long scanAt = System.currentTimeMillis();
         long prevScan = melodyLastScanMs;
@@ -1357,14 +1337,9 @@ public final class TerminalSolverFeature {
         return -1;
     }
 
-    /** A match at {@code matchedRow} gambles that the SAME column stays correct for the rows queued, clicking them
-     *  ahead one tick (~50 ms) further out per row; each is re-validated right before it fires
-     *  ({@link #fireDueMelodyLookaheadClicks}) since the board can close or change mid-burst.
-     *  <p>{@link TerminalSolverConfig.MelodySkipMode#EDGES} (default) bursts only when the matched target is the FIRST or
-     *  LAST track slot ({@code matchedColumn} {@value #MELODY_FIRST_TRACK_COLUMN} or {@value #MELODY_LAST_TRACK_COLUMN})
-     *  and then clicks {@link TerminalSolverConfig#getMelodyLookaheadClicks} extra rows; a middle-slot match clicks live,
-     *  one row at a time. {@link TerminalSolverConfig.MelodySkipMode#ALL} fires from any match, ignores the lookahead
-     *  count and bursts every remaining row. */
+    /** A match at {@code matchedRow} gambles that the SAME column stays correct for the rows queued (how many:
+     *  {@link #melodyLookaheadRows}), clicked one a tick; each is re-validated right before it fires
+     *  ({@link #fireDueMelodyLookaheadClicks}), since the board can close or change mid-burst. */
     private static void queueMelodyLookaheadClicks(int matchedRow, int matchedColumn) {
         int extraRows = melodyLookaheadRows(matchedRow, matchedColumn, melodyButtons.length - 1);
         if (extraRows <= 0) {
@@ -1384,8 +1359,8 @@ public final class TerminalSolverFeature {
         }
     }
 
-    /** How many rows after {@code matchedRow} a proper click on {@code matchedColumn} (0-4) bursts, by Skip Mode and
-     *  Lookahead (see {@link #queueMelodyLookaheadClicks}); Termism's practice Melody asks the same rule. */
+    /** How many rows after {@code matchedRow} a proper click on {@code matchedColumn} (0-4) bursts: every remaining row in
+     *  Skip Mode ALL, up to Lookahead rows after an edge column in EDGES, else 0. Termism's practice Melody asks the same rule. */
     static int melodyLookaheadRows(int matchedRow, int matchedColumn, int lastRow) {
         TerminalSolverConfig cfg = TerminalSolverConfig.getInstance();
         if (cfg.getMelodySkipMode() == TerminalSolverConfig.MelodySkipMode.ALL) return Math.max(0, lastRow - matchedRow);
@@ -1450,11 +1425,9 @@ public final class TerminalSolverFeature {
         return column == MELODY_FIRST_TRACK_COLUMN || column == MELODY_LAST_TRACK_COLUMN;
     }
 
-    /** Fires the burst's next row, one click a tick, while the pane is still seen on the column the burst started on and a
-     *  click sent now still reaches it there. A row the board does not show active yet is clicked EARLY (the edge skip):
-     *  Hypixel starts the next row at the click and only draws it at the pane's next step, so an early click is taken
-     *  when that row's target is the same column. A row already shown is clicked only with the pane on ITS target.
-     *  Runs after the frame's scan; {@code shownRow} is the row the board shows now. */
+    /** Fires the burst's next row, one click a tick, while the pane is still seen on the burst's column and a click sent
+     *  now still reaches it there. A row past {@code shownRow} (the row the board shows) is clicked EARLY: Hypixel starts
+     *  the next row at the click and only draws it at the pane's next step. A shown row needs the pane on ITS target. */
     private static void fireDueMelodyLookaheadClicks(ContainerScreen screen, int shownRow) {
         long now = System.currentTimeMillis();
         while (!scheduledMelodyClicks.isEmpty()) {
@@ -1600,14 +1573,12 @@ public final class TerminalSolverFeature {
     }
 
     /** The slot the Custom GUI last drew as Melody's moving piece, or -1 when the last frame drew none. Read by the
-     *  testkit (218-menu-term-melody-jump) to tell "drawn" from "computed"; nothing in the mod reads it. */
+     *  testkit to tell "drawn" from "computed"; nothing in the mod reads it. */
     static int melodyDrawnMovingSlot = -1;
 
-    /** @return the slot of Melody's moving piece (the lime pane on the row being played), or -1 if none. Recomputed from
-     *  the slots every frame, so a board that jumps rows, a resend or a reopen draws right on the next frame.
-     *  <p>Found by position, not color: the row being played is the last row whose button is lime terracotta, and its
-     *  lime pane is the piece; with no lit button, the last lime pane. A finished row keeps its marker, so no pane
-     *  color is a singleton. Only that one slot is colored as moving. */
+    /** @return the slot of Melody's moving piece, or -1: the lime pane on the last row whose button is lime terracotta
+     *  (with no lit button, the last lime pane). Found by position, not color: a finished row keeps its marker, so no
+     *  pane color is a singleton. Recomputed every frame, so a row jump, resend or reopen draws right on the next one. */
     static int findMelodyMovingSlot(List<Slot> slots, int slotCount) {
         int limit = Math.min(slotCount, slots.size());
         int activeRow = -1;
@@ -1625,13 +1596,8 @@ public final class TerminalSolverFeature {
         return lastLime;
     }
 
-    /** Per-role coloring:
-     *  <ul>
-     *  <li>The two purple pieces (fixed track endpoints) -&gt; same color as the panel border.
-     *  <li>The moving piece ({@link #findMelodyMovingSlot}) -&gt; its own color, MELODY_MOVING.
-     *  <li>The real buttons (full block items, not panes) -&gt; same color as the endpoints/mover.
-     *  <li>Everything else (the static track base) -&gt; a light orange.
-     *  </ul> */
+    /** One color setting per role: the buttons (block items, not panes), the two track endpoints, the moving piece
+     *  ({@link #findMelodyMovingSlot}) and the rest of the track. */
     private static int melodySlotColor(ItemStack stack, boolean moving) {
         DyeColor pane = paneDyeColor(stack);
         if (pane == null) return color(TerminalSolverConfig.OverlayColor.MELODY_BUTTON);
@@ -1820,10 +1786,9 @@ public final class TerminalSolverFeature {
                 : new PendingClick(slot, previous.firstSentAtMs(), now, previous.snapshot(), previous.attempt() + 1));
     }
 
-    /** Melody's live "is a row button correct right now" question for Hover Terminals, on the same mechanic as
-     *  {@link #tickMelodyAutoClick} (lime indicator -> row/column, magenta or purple endpoint -> target column). It
-     *  keeps its own last-seen target column, since Auto Melody's is only updated while Auto Terminals runs.
-     *  @return the clay button slot to click this frame, or -1. */
+    /** Hover Terminals' live Melody question, read as {@link #tickMelodyAutoClick} reads it, with its own last-seen target
+     *  column (Auto Melody's is only updated while Auto Terminals runs).
+     *  @return the button slot to click this frame, or -1. */
     static int melodyMatchedButtonSlot(List<ItemStack> items) {
         Integer limeSlot = null;
         Integer targetSlot = null;
@@ -1873,10 +1838,9 @@ public final class TerminalSolverFeature {
     /** A terminal ended (solved, closed, tracking dropped): the pointer Hide Mouse Cursor hid comes back now, not 3 s after the last click. */
     static void endAutoClicks() { lastAutoClickAtMs = 0L; }
 
-    /** Where {@code slotIndex} of the open terminal is DRAWN right now, in GUI units: {@code out[0]}/{@code out[1]} the
-     *  center, {@code out[2]} the drawn cell width. The Custom GUI panel when it is showing (the same layout its render
-     *  and click hit test use), the vanilla slot otherwise. Fake Cursor aims with it.
-     *  @return false when the slot cannot be placed (no layout yet, or out of range). */
+    /** Where {@code slotIndex} of the open terminal is DRAWN right now, in GUI units ({@code out[0]}/{@code out[1]} the
+     *  center, {@code out[2]} the cell width): on the Custom GUI panel when it shows, else the vanilla slot. Fake Cursor
+     *  aims with it. @return false when the slot cannot be placed (no layout yet, or out of range). */
     static boolean slotCenterGui(AbstractContainerScreen<?> screen, int slotIndex, float[] out) {
         if (isCustomGuiActive()) {
             CustomGuiLayout layout = computeCustomGuiLayout(screen);
@@ -1944,7 +1908,7 @@ public final class TerminalSolverFeature {
         return bounds;
     }
 
-    // ---- Diagnostics for a terminal the solver cannot read: the evidence goes in the log, once each, at INFO.
+    // Diagnostics for a terminal the solver cannot read: the evidence goes in the log, once each, at INFO.
 
     /** The terminal phrases, for spotting a title that is clearly a terminal but matched no pattern. */
     private static final String[] TERMINAL_PHRASES = {"Correct all the panes", "Change all to same color", "Click in order",
@@ -2069,10 +2033,6 @@ public final class TerminalSolverFeature {
         return result;
     }
 
-    /** "Click in order!": red-pane detection as Panes, but the order is each pane's stack COUNT. No label of our own
-     *  (vanilla draws the count). Only the next click (bright) and the one after (muted) are highlighted; an optional
-     *  fainter 3rd tier is {@link TerminalSolverConfig#isNumbersThreeTierReveal()}. Self-correcting each frame: a
-     *  clicked pane stops being red, so the re-sorted list advances. */
     /** @return how many numbered panes (red = still to click, lime = clicked) a "Click in order!" board holds. */
     private static int countNumberPanes(List<ItemStack> items) {
         int count = 0;
@@ -2096,6 +2056,9 @@ public final class TerminalSolverFeature {
         return slots;
     }
 
+    /** "Click in order!": the order is each red pane's stack COUNT; no label of our own (vanilla draws the count). Only the
+     *  next click (bright) and the one after (muted) are highlighted, plus an optional fainter third
+     *  ({@link TerminalSolverConfig#isNumbersThreeTierReveal()}); a clicked pane stops being red, so each frame advances. */
     private static Map<Integer, SlotHighlight> solveNumbers(List<ItemStack> items) {
         List<Integer> slots = numberOrder(items);
         Map<Integer, SlotHighlight> result = new LinkedHashMap<>();
@@ -2120,7 +2083,7 @@ public final class TerminalSolverFeature {
     }
 
     /** "What starts with: '<letter>'?": select every item whose color-stripped name starts with the letter, ignoring
-     *  case. Already-selected items glint and are excluded, with a Golden Apple allowlist. */
+     *  case. Already-picked items ({@link #selected}) are excluded. */
     private static Map<Integer, SlotHighlight> solveStartsWith(TerminalType type, String title, List<ItemStack> items) {
         Matcher matcher = type.titlePattern().matcher(title);
         if (!matcher.matches()) return Map.of();
@@ -2180,10 +2143,9 @@ public final class TerminalSolverFeature {
     // (refreshState) or a new Termism puzzle (TermismPracticeScreen#resetRubixTarget).
     private static int rubixTargetColorIndex = -1;
 
-    /** "Change all to same color!": each click cycles a pane forward one step through {@link #RUBIX_COLOR_ORDER}. The
-     *  first run for a puzzle tries every target color and commits to the fewest total clicks (a "3 or 4 forward"
-     *  pane is cheaper clicked backward); later frames reuse it ({@link #rubixTargetColorIndex}). Each label is the
-     *  signed click count: positive = normal clicks, negative = backward. */
+    /** "Change all to same color!": each click cycles a pane one step through {@link #RUBIX_COLOR_ORDER}. The first solve
+     *  of a puzzle commits to the target color with the fewest total clicks (3 or 4 forward is cheaper clicked backward);
+     *  later frames reuse it. Each label is the signed click count: positive = left clicks, negative = right clicks. */
     private static Map<Integer, SlotHighlight> solveRubix(List<ItemStack> items) {
         List<int[]> panes = new ArrayList<>();
         for (int i = 0; i < items.size(); i++) {

@@ -418,13 +418,10 @@ final class Ap3RoutePlanner {
             onFoot.beam = beams[stage];
             onFoot.budgetMs = Math.max(1, Math.min(o.budgetMs / 4, 250));
             Plan probe = search(start, gates, blocked, terrain, m, onFoot, field);
-            if (probe.complete) {
-                return probe;
-            }
             if (running == null || probe.gatesReached > running.gatesReached) {
                 running = probe;
             }
-            if ((System.nanoTime() - began) / 1_000_000L >= o.budgetMs / 2) {
+            if (probe.complete || (System.nanoTime() - began) / 1_000_000L >= o.budgetMs / 2) {
                 break; // half the budget is the most the probing may ever take
             }
         }
@@ -432,7 +429,10 @@ final class Ap3RoutePlanner {
         Options withJumps = o.copy();
         withJumps.budgetMs = Math.max(1, o.budgetMs - spentMs);
         Plan jumping = search(start, gates, blocked, terrain, m, withJumps, field);
-        // If neither finishes, hand back whichever got further rather than the later one by default.
+        // The faster plan wins; running only on an exact tie. If neither finishes, whichever got further.
+        if (running.complete) {
+            return jumping.complete && jumping.ticks < running.ticks ? jumping : running;
+        }
         return jumping.complete || jumping.gatesReached >= running.gatesReached ? jumping : running;
     }
 
@@ -478,8 +478,6 @@ final class Ap3RoutePlanner {
         Plan best = null;
         int bestJumps = Integer.MAX_VALUE;
         int bestClips = Integer.MAX_VALUE;
-        Plan noJump = null;
-        int noJumpClips = Integer.MAX_VALUE;
         Plan fallback = null;
         int membersLeft = configs.length;
         for (int[] cfg : configs) {
@@ -515,11 +513,6 @@ final class Ap3RoutePlanner {
                     clips++;
                 }
             }
-            if (jumps == 0 && (noJump == null || p.ticks < noJump.ticks
-                    || (p.ticks == noJump.ticks && clips < noJumpClips))) {
-                noJump = p;
-                noJumpClips = clips;
-            }
             if (best == null || p.ticks < best.ticks
                     || (p.ticks == best.ticks && jumps < bestJumps)
                     || (p.ticks == best.ticks && jumps == bestJumps && clips < bestClips)) {
@@ -528,13 +521,7 @@ final class Ap3RoutePlanner {
                 bestClips = clips;
             }
         }
-        // A route that never leaves the ground wins outright, even when a jumping one is a tick or two quicker.
-        // Running over a gap it can cross is nearly always faster. Comparing ticks first is what let a jumping plan one tick shorter keep winning, and that
-        // margin is inside the noise of a re-plan anyway. Jumping is for gaps that genuinely cannot be run - if no
-        // jumpless plan was found, `best` still carries one that does.
-        if (noJump != null) {
-            return noJump;
-        }
+        // Fastest wins; fewer jumps (so a running plan) only on a tick tie, as ordered above.
         if (best != null) {
             return best;
         }
@@ -675,9 +662,8 @@ final class Ap3RoutePlanner {
         lo.beam = Math.min(6000, o.beam * 2);
         lo.budgetMs = Math.max(200, Math.min(leftMs, Math.max(600, o.budgetMs / 2)));
         Field field = new Field(from, leg, blocked, terrain, lo, m.maxUpStep);
-        // Running first here too: this path was handing back plans with two and four jumps in them. The jumpless preference lives in portfolio(), which this never goes through, so a leg that could
-        // be run was being jumped whenever jumping happened to be a tick quicker. Half the leg's allowance is
-        // plenty: with jumps off the search either finds the way across quickly or runs out of places to stand.
+        // Running first, because a jumping beam can crowd out the running answer (Options.preferRunning); the
+        // jumping search then still runs and the faster of the two wins, running on a tie.
         if (o.allowJump) {
             Options run = lo.copy();
             run.allowJump = false;
@@ -685,7 +671,9 @@ final class Ap3RoutePlanner {
             Plan onFoot = search(from, leg, blocked, terrain, m, run,
                     new Field(from, leg, blocked, terrain, run, m.maxUpStep));
             if (onFoot.complete) {
-                return List.of(onFoot.steps);
+                lo.budgetMs = Math.max(1, Math.min(lo.budgetMs, (deadline - System.nanoTime()) / 1_000_000L));
+                Plan jumped = search(from, leg, blocked, terrain, m, lo, field);
+                return List.of(jumped.complete && jumped.ticks < onFoot.ticks ? jumped.steps : onFoot.steps);
             }
         }
         Plan p = search(from, leg, blocked, terrain, m, lo, field);

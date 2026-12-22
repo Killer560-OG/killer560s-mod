@@ -410,14 +410,14 @@ public class Ap3EditScreen extends Screen implements MenuThemedScreen {
      * The Type dropdown's pick. A yaw or pitch box that appears for a node that never had that angle starts at his
      * current view, as a freshly placed node would. Going the other way, a box that lay along an east or west yaw has
      * its width and length swapped, so dropping the yaw does not turn the box on the ground (the same rule
-     * {@link Ap3Node#clearUnusedFields()} applies on apply).
+     * {@link Ap3Node#clearUnusedFields()} applies on apply), and swapped back when a yaw type returns with that yaw.
      */
     private void chooseType(Ap3Node.Type t) {
         capture();
         Ap3Node.Type old = type;
         type = t;
         typeOpen = false;
-        if (old.usesYaw() && !t.usesYaw()) {
+        if (old.usesYaw() != t.usesYaw() && (old.usesYaw() || yawKnown)) {
             Double yaw = parse(pending.get("Yaw"));
             if (yaw != null && Math.abs(Math.abs(Math.round(Mth.wrapDegrees(yaw.floatValue()) / 90f) * 90f) - 90f) < 1e-3f) {
                 String wv = pending.get("Width");

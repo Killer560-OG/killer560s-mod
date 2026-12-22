@@ -400,27 +400,35 @@ public final class RoutePathPlanner {
 
     /**
      * The world blocks the route's Dungeon Breaker nodes break before {@code src}'s pair flies: every DUNGEON_BREAKER
-     * node numbered before {@code src}, or stacked on its tile. Breaker Aura's list is not read. Client thread.
+     * node that fires before {@code src} in run order (a late-added node fires where it is reached), or stacked on its
+     * tile. Breaker Aura's list is not read. Client thread.
      */
     public static List<BlockPos> breakerBlocksBefore(Route route, RouteCoords.Frame frame, RouteNode src) {
         List<BlockPos> out = new ArrayList<>();
         if (route == null || frame == null || src == null) {
             return out;
         }
-        int at = route.indexOf(src);
-        RouteNode dest = route.pathDestination(src);
-        List<RouteNode> nodes = route.nodes();
-        for (int i = 0; i < nodes.size(); i++) {
-            RouteNode n = nodes.get(i);
-            if (n.type != RouteNode.Type.DUNGEON_BREAKER) {
-                continue;
-            }
-            boolean before = i < at;
-            if ((!before && !sameTile(n, src)) || onArrivalTile(n, dest)) {
-                continue;
-            }
+        for (RouteNode n : breakersBefore(route, src)) {
             for (BlockPos rel : n.breakerBlocks) {
                 out.add(RouteCoords.toRealBlock(frame, rel));
+            }
+        }
+        return out;
+    }
+
+    /** The breaker nodes that fire before {@code src}'s pair, in list order. */
+    private static List<RouteNode> breakersBefore(Route route, RouteNode src) {
+        List<RouteNode> out = new ArrayList<>();
+        java.util.Map<RouteNode, Integer> rank = new java.util.IdentityHashMap<>();
+        for (RouteNode n : route.runOrder(route.startNode(), false)) {
+            rank.put(n, rank.size());
+        }
+        int at = rank.getOrDefault(src, -1);
+        RouteNode dest = route.pathDestination(src);
+        for (RouteNode n : route.nodes()) {
+            if (n.type == RouteNode.Type.DUNGEON_BREAKER && (rank.getOrDefault(n, Integer.MAX_VALUE) < at || sameTile(n, src))
+                    && !onArrivalTile(n, dest)) {
+                out.add(n);
             }
         }
         return out;
@@ -450,15 +458,9 @@ public final class RoutePathPlanner {
         if (route == null) {
             return h;
         }
-        int at = route.indexOf(src);
-        RouteNode dest = route.pathDestination(src);
-        List<RouteNode> nodes = route.nodes();
-        for (int i = 0; i < nodes.size(); i++) {
-            RouteNode n = nodes.get(i);
-            if (n.type == RouteNode.Type.DUNGEON_BREAKER && (i < at || sameTile(n, src)) && !onArrivalTile(n, dest)) {
-                for (BlockPos b : n.breakerBlocks) {
-                    h = h * 31 + b.hashCode();
-                }
+        for (RouteNode n : breakersBefore(route, src)) {
+            for (BlockPos b : n.breakerBlocks) {
+                h = h * 31 + b.hashCode();
             }
         }
         return h;
